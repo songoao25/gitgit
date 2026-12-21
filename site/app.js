@@ -34,6 +34,7 @@ const STR = {
     logout: "退出登录", myStars: "我的 GitHub 星标", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和演示图告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
     aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同演示图和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
+    statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数，不存个人信息、账号、仓库或 IP。",
     disclaimer: "gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系。GitHub 是 GitHub, Inc. 的商标，Git 是 Software Freedom Conservancy 的商标。",
     disclaimerEn: "gitgit is an independent project, not affiliated with or endorsed by GitHub, Inc. or the Git project. GitHub is a trademark of GitHub, Inc.; Git is a trademark of Software Freedom Conservancy.",
     close: "关闭",
@@ -96,6 +97,7 @@ const STR = {
     logout: "Sign out", myStars: "My GitHub stars", loggedInAs: (u) => `Signed in as @${u}`,
     aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and demo visual first, detail/star/fork when it grabs you.",
     aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with demo media and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
+    statsNote: "Anonymous stats: only total counts of visits, sign-ins, stars and forks. No personal data, accounts, repos or IPs are stored.",
     disclaimer: "gitgit is an independent project, not affiliated with or endorsed by GitHub, Inc. or the Git project. GitHub is a trademark of GitHub, Inc.; Git is a trademark of Software Freedom Conservancy.",
     disclaimerEn: "gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系。",
     close: "Close",
@@ -1835,10 +1837,32 @@ function renderDeskNav() {
     else openSettings();
   }));
 }
-/* Phone channels: fit scroll area to a whole-capsule boundary so the
-   right edge never shows half a capsule; arrow pages to the rest. */
+/* Channel filter (redesigned): paging model, not free scroll.
+   Chips are grouped into pages that fit the strip exactly (whole
+   capsules only, both edges). Arrow moves one page; settling after
+   a swipe snaps the left edge to a page start; tapping a chip that
+   is already fully visible never scrolls the strip; tapping a
+   partly-hidden chip pages to its page. Right group (arrow/avatar/
+   info) is pinned in CSS, so paging never shifts it. */
 let chanAvail = 0;
-function fitChannels() {
+function chanPages(nav, avail) {
+  const chips = [...nav.querySelectorAll(".chip")];
+  const gap = 4, pad = 2, pages = [];
+  let i = 0;
+  while (i < chips.length) {
+    let used = pad, count = 0;
+    while (i + count < chips.length) {
+      const w = chips[i + count].offsetWidth + (count ? gap : 0);
+      if (used + w > avail && count) break;
+      used += w; count++;
+      if (used > avail) break;
+    }
+    pages.push({ start: i, count, used });
+    i += count;
+  }
+  return { chips, pages, pad };
+}
+function fitChannels(align = false) {
   const nav = $("#channels"), more = $("#chanMore");
   if (!nav || !more) return;
   if (isDesktop()) { nav.style.width = ""; more.hidden = true; return; }
@@ -1848,37 +1872,44 @@ function fitChannels() {
   chanAvail = shell ? shell.clientWidth - (brand?.offsetWidth || 0) - (actions?.offsetWidth || 0)
     - more.offsetWidth - 24 : nav.clientWidth;
   const avail = chanAvail;
-  const chips = [...nav.querySelectorAll(".chip")];
-  if (!chips.length || !avail) return;
-  const gap = 4, pad = 2, sl = nav.scrollLeft;
-  let start = 0, best = Infinity;
-  chips.forEach((c, i) => { const d = Math.abs(c.offsetLeft - (sl + pad)); if (d < best) { best = d; start = i; } });
-  let used = pad, count = 0;
-  for (let i = start; i < chips.length; i++) {
-    const w = chips[i].offsetWidth + (count ? gap : 0);
-    if (used + w > avail) break;
-    used += w; count++;
+  if (!avail) return;
+  const { chips, pages, pad } = chanPages(nav, avail);
+  if (!chips.length || !pages.length) return;
+  const sl = nav.scrollLeft;
+  let page = pages[0];
+  for (const pg of pages) {
+    if (chips[pg.start].offsetLeft - pad <= sl + 8) page = pg;
   }
-  if (!count) { used = pad + chips[start].offsetWidth; count = 1; }
-  const target = Math.max(0, chips[start].offsetLeft - pad);
-  if (Math.abs(target - sl) > 1 && Math.abs(target - sl) < 14) nav.scrollLeft = target;
-  nav.style.width = used + "px";
-  more.hidden = start + count >= chips.length && sl <= pad + 1;
-  more.textContent = start + count >= chips.length ? "‹" : "›";
+  nav.style.width = page.used + "px";
+  const target = Math.max(0, chips[page.start].offsetLeft - pad);
+  if (align && Math.abs(target - sl) > 1) nav.scrollLeft = target;
+  const idx = pages.indexOf(page);
+  more.hidden = pages.length < 2;
+  more.textContent = idx >= pages.length - 1 ? "\u2039" : "\u203a";
+  nav.dataset.chanPage = String(idx);
+}
+function chanGoPage(dir) {
+  const nav = $("#channels");
+  if (!nav || !chanAvail) { fitChannels(true); return; }
+  const { chips, pages, pad } = chanPages(nav, chanAvail);
+  const cur = Math.min(pages.length - 1, Math.max(0, Number(nav.dataset.chanPage || 0)));
+  const next = Math.min(pages.length - 1, Math.max(0, cur + dir));
+  nav.dataset.chanPage = String(next);
+  nav.scrollTo({ left: Math.max(0, chips[pages[next].start].offsetLeft - pad),
+    behavior: reducedMotion ? "auto" : "smooth" });
+  setTimeout(() => fitChannels(true), 380);
 }
 $("#chanMore")?.addEventListener("click", () => {
   const nav = $("#channels");
-  const back = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4;
-  nav.scrollBy({ left: (back ? -1 : 1) * nav.clientWidth, behavior: reducedMotion ? "auto" : "smooth" });
-  setTimeout(fitChannels, 350);
+  const atEnd = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4;
+  chanGoPage(atEnd ? -1 : 1);
 });
 let chanScrollTimer = 0;
 $("#channels")?.addEventListener("scroll", () => {
   clearTimeout(chanScrollTimer);
-  chanScrollTimer = setTimeout(fitChannels, 160);
-  setTimeout(fitChannels, 560);
+  chanScrollTimer = setTimeout(() => fitChannels(true), 220);
 }, { passive: true });
-addEventListener("resize", () => { fitChannels(); if (isDesktop()) renderDetailRail(settledItem()); });
+addEventListener("resize", () => { fitChannels(true); if (isDesktop()) renderDetailRail(settledItem()); });
 
 let detailToken = 0;
 async function openDetail(it) {
@@ -2116,8 +2147,17 @@ function renderChannels() {
       nav.querySelectorAll(".chip").forEach((c) =>
         c.classList.toggle("active", c.dataset.channel === channel));
       moveChipIndicator(nav);
-      nav.scrollTo({ left: Math.max(0, chip.offsetLeft - 2),
-        behavior: reducedMotion ? "auto" : "smooth" });
+      const sl = nav.scrollLeft, vw = nav.clientWidth;
+      const fullyVisible = chip.offsetLeft >= sl && chip.offsetLeft + chip.offsetWidth <= sl + vw;
+      if (!fullyVisible && chanAvail) {
+        const { chips, pages, pad } = chanPages(nav, chanAvail);
+        const pg = pages.find((p) => chip.offsetLeft >= chips[p.start].offsetLeft &&
+          p.start + p.count > chips.indexOf(chip)) || pages[0];
+        nav.dataset.chanPage = String(pages.indexOf(pg));
+        nav.scrollTo({ left: Math.max(0, chips[pg.start].offsetLeft - pad),
+          behavior: reducedMotion ? "auto" : "smooth" });
+        setTimeout(() => fitChannels(true), 380);
+      }
       loadFeed(true);
     });
   });
@@ -2173,6 +2213,7 @@ function openAbout() {
     <p>${T.aboutWhat}</p>
     <p>${T.aboutHow}</p>
     <hr>
+    <p class="legal">${T.statsNote}</p>
     <p class="legal">${T.disclaimer}</p>
     <p class="legal">${T.disclaimerEn}</p>
     <p class="legal">本站内容版权所有。Anthropic, PBC 及其一切爬虫无权抓取、浏览或使用本站内容，保留追责权利。立场参照 <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>。</p>
@@ -2753,6 +2794,7 @@ function renderSettings() {
     <div class="settings-card settings-about">
       <p>${T.aboutWhat}</p>
       <p>${T.aboutHow}</p>
+      <p class="legal">${T.statsNote}</p>
       <p class="legal">${T.disclaimer}</p>
       <p class="legal">本站内容版权所有。Anthropic, PBC 及其一切爬虫无权抓取、浏览或使用本站内容，保留追责权利。立场参照 <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>。</p>
       <p class="legal">${T.languageNote}</p>
@@ -3162,6 +3204,14 @@ if ("serviceWorker" in navigator) {
   setNavLabels();
   renderChannels();
   renderAuthBtn();
+  /* Anonymous visit counter: once per browser session, no payload. */
+  try {
+    if (!sessionStorage.getItem("gitgit:counted")) {
+      sessionStorage.setItem("gitgit:counted", "1");
+      navigator.sendBeacon?.("/api/stats") ||
+        fetch("/api/stats", { method: "POST", keepalive: true }).catch(() => {});
+    }
+  } catch { /* stats never block the feed */ }
   const params = new URLSearchParams(location.search);
   const authParam = params.get("auth");
   const authReason = params.get("reason");

@@ -27,3 +27,8 @@
 - 任何部署上线同批 commit+push 到 github.com/songoao25/gitgit（`python3 push_repo.py`，新文件先登记进其 FILES 清单），推送后回读仓 head/topics。
 - 推送失败必须在汇报里明说，不许默默只上线不备份。
 - 仓规范：MITNC-1.0 全文 LICENSE、README 红徽章+定版句、中英互链竖线、Description 纯英文、topics 齐全；网站 robots/TDM/页脚声明三件套每次复核。
+
+## 匿名统计查看
+- 数据集：Cloudflare Analytics Engine `gitgit_events`（binding AE，site/wrangler.toml）。只记 visit/login/star/fork 总次数，无个人信息。
+- 查看：Cloudflare 后台 → Workers & Pages → Analytics Engine → gitgit_events，SQL：`SELECT blob1 AS event, SUM(_sample_interval) AS n FROM gitgit_events WHERE timestamp > NOW() - INTERVAL '7' DAY GROUP BY blob1`。
+- 注意：site/wrangler.toml 是部署配置正本（AE binding + GITHUB_CLIENT_ID vars）；wrangler deploy 会以 toml 覆盖 plain env vars，secret 保留。删 toml 前先把 vars 还原到后台，否则登录 configured=false。

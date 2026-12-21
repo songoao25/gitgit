@@ -3759,3 +3759,26 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
   #channels .chip.active { font-weight: 700; }
   .profile-tabs button { font-weight: 700; }
 }
+
+/* v40 topbar solid + avatar concentric (松松滑动截图):
+   white blur mask over channels came from chip/auth backdrop-blur
+   over bright media. Phone/tablet topbar is now solid theme base,
+   controls solid surfaces, zero backdrop blur in the bar. Avatar
+   image 36 centered in the 44 button (4px ring each side),
+   fallback letter fills the same circle: one center. */
+@media (max-width: 1023px) {
+  #topbar { background: var(--bg-deep); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .topbar-shell { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #channels .chip, .topbar-shell .glass-btn, .topbar-shell #authBtn {
+    background: var(--card-2); backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  #channels .chip.active { background: var(--card); }
+  .topbar-shell #authBtn { display: grid; place-items: center; }
+  .topbar-shell #authBtn img { width: var(--sp-36); height: var(--sp-36); margin: 0; display: block; align-self: center; justify-self: center; }
+}
+@media (max-width: 1023px) {
+  .topbar-shell #authBtn, .topbar-shell #authBtn:has(img) {
+    width: var(--sp-44); height: var(--sp-44); padding: 0;
+  }
+  .topbar-shell #infoBtn { width: var(--sp-44); height: var(--sp-44); }
+}

@@ -176,4 +176,10 @@ check("v40 no rate text when signed in or cached", app.includes("data.partial &&
 check("v40 topbar right group pinned", css.includes("#chanMore { margin-left: auto; flex: none; }") && css.includes("#chanMore[hidden] { display: block; visibility: hidden; }"));
 check("v40 authBtn fixed width no jitter", css.includes(".topbar-shell #authBtn { width: var(--sp-44); min-width: var(--sp-44); padding: 0; }"));
 check("v40 chip weight stable on switch", css.includes("#channels .chip.active { font-weight: 700; }"));
+check("v40 stats anonymous counters", app.includes('sendBeacon?.("/api/stats")') && app.includes("statsNote"));
+check("v40 stats server events", readFileSync(new URL("../site/functions/_lib/stats.js", import.meta.url), "utf8").includes("writeDataPoint"));
+check("v40 topbar solid no white blur", css.includes("#topbar { background: var(--bg-deep); backdrop-filter: none;"));
+check("v40 channel paging model", app.includes("function chanPages") && app.includes("fullyVisible"));
+check("v40 avatar concentric 36 in 44", css.includes(".topbar-shell #authBtn img { width: var(--sp-36); height: var(--sp-36); margin: 0; display: block; align-self: center; justify-self: center; }"));
+check("v40 optical centering grid", css.includes(".topbar-shell #authBtn { display: grid; place-items: center; }") && css.includes("align-self: center; justify-self: center;"));
 process.exit(fails ? 1 : 0);

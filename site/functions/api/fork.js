@@ -1,6 +1,7 @@
 /* POST /api/fork {full_name} — real GitHub fork with the user's token.
    UI asks for confirmation first; this endpoint just executes. */
 import { json, getSession, ghFetch, validFullName } from "../_lib/session.js";
+import { countEvent } from "../_lib/stats.js";
 
 export async function onRequestPost({ request, env }) {
   const sess = await getSession(env, request);
@@ -14,6 +15,7 @@ export async function onRequestPost({ request, env }) {
   const res = await ghFetch(sess.token, `/repos/${body.full_name}/forks`, { method: "POST", body: "{}" });
   if (res.status === 401) return json({ error: "unauthorized" }, 401);
   if (res.status !== 202 && res.status !== 201) return json({ error: `github ${res.status}` }, 502);
+  countEvent(env, "fork");
   const fork = await res.json().catch(() => ({}));
   return json({ ok: true, full_name: body.full_name, fork_url: fork.html_url || `https://github.com/${sess.login}/${body.full_name.split("/")[1]}` });
 }

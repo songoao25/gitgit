@@ -7,6 +7,7 @@ import {
   ghFetch, parseCookies, unsealJSON, makeSessionCookie,
   oauthCookie, REDIRECT_URI,
 } from "../../_lib/session.js";
+import { countEvent } from "../../_lib/stats.js";
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
@@ -75,6 +76,7 @@ export async function onRequestGet({ request, env }) {
   }
   const me = await meRes.json();
 
+  countEvent(env, "login");
   const headers = new Headers({
     Location: "https://gitgit.songsong.win/?auth=ok",
     "Cache-Control": "no-store",
