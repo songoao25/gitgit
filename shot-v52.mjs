@@ -55,7 +55,7 @@ await pg.goto(BASE + "/", { waitUntil: "domcontentloaded" });
 await pg.waitForSelector(".card[data-full] .rail-btn", { timeout: 30000 });
 await pg.waitForTimeout(1800);
 const shots = [];
-const shot = async (name) => { await pg.screenshot({ path: `screenshots/v52-${name}-390.png` }); shots.push(name); };
+const shot = async (name) => { await pg.screenshot({ path: `screenshots/v52-${name}-390.png`, animations: "disabled", timeout: 60000 }); shots.push(name); };
 const measure = () => pg.evaluate(() => {
   const vis = [...document.querySelectorAll("main:not([hidden])")][0];
   const first = vis ? [...vis.querySelectorAll("*")].find(e => {
@@ -82,6 +82,17 @@ await pg.evaluate(() => { [...document.querySelectorAll("#channels .chip")]
   .find(c => c.textContent.trim() === "资讯")?.click(); });
 await pg.waitForTimeout(1600);
 await shot("news"); report.news = await measure();
+await pg.evaluate(() => document.querySelector(".card[data-full] .act-share")?.click());
+await pg.waitForTimeout(900);
+await shot("news-share");
+report.newsShare = await pg.evaluate(() => ({
+  card: !!document.querySelector(".share-card"),
+  title: document.querySelector(".share-card h3")?.textContent?.slice(0, 20) }));
+await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(700);
+await pg.evaluate(() => document.querySelector(".card[data-full] .news-read")?.click());
+await pg.waitForTimeout(900);
+await shot("news-post");
+await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(700);
 /* back to hot, comments empty then list */
 await pg.evaluate(() => { [...document.querySelectorAll("#channels .chip")]
   .find(c => c.textContent.trim() === "热门")?.click(); });
@@ -115,8 +126,28 @@ report.menuIcons = await pg.evaluate(() =>
     viewBox: r.querySelector("svg")?.getAttribute("viewBox") })));
 await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(700);
 report.follow = await pg.evaluate(() => {
-  const b = document.querySelector(".card[data-full] [data-follow]");
-  return b ? { text: b.textContent, h: Math.round(b.getBoundingClientRect().height) } : null;
+  const card = document.querySelector(".card[data-full]");
+  const cx = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
+  const av = card.querySelector(".rail-avatar-btn");
+  const plus = card.querySelector(".rail-plus");
+  const btns = [...card.querySelectorAll(".rail-btn")];
+  return {
+    leftFollowPill: !!card.querySelector(".card-info [data-follow]"),
+    railAvatar: !!av, plus: !!plus,
+    avatarDx: av && btns[0] ? +(cx(av) - cx(btns[0])).toFixed(1) : null,
+    plusDx: av && plus ? +(cx(plus) - cx(av)).toFixed(1) : null,
+    railLater: !!card.querySelector(".act-later"),
+    railOrder: [...card.querySelector(".rail-actions").children]
+      .map((e) => e.className.split(" ")[0] + ":" + (e.className.match(/act-\w+/)?.[0] || "")),
+    railAlign: btns.map((b) => {
+      const ic = b.querySelector(".ic"), lb = b.querySelector(".label");
+      return { btn: b.className.match(/act-\w+/)?.[0],
+        iconDx: +(cx(ic) - cx(b)).toFixed(1),
+        labelDx: +(cx(lb) - cx(b)).toFixed(1),
+        iconLabelGap: Math.round(lb.getBoundingClientRect().top -
+          ic.getBoundingClientRect().bottom) };
+    }),
+  };
 });
 await pg.evaluate(() => { const it = settledItem(); if (it) openDetail(it); });
 await pg.waitForTimeout(1100);
@@ -138,6 +169,28 @@ for (const [name, fn] of [
   await pg.waitForTimeout(1100);
   await shot(name); report[name] = await measure();
 }
+report.fps = await pg.evaluate(async () => {
+  showView("home");
+  const feed = document.querySelector("#feed");
+  feed.scrollTop = 0;
+  await new Promise((r) => setTimeout(r, 300));
+  const frames = [];
+  let last = performance.now();
+  const t0 = last;
+  await new Promise((done) => {
+    const step = (t) => {
+      frames.push(t - last); last = t;
+      feed.scrollTop += feed.clientHeight / 22; /* fast continuous swipe */
+      if (t - t0 < 2000) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+  frames.shift();
+  const avg = frames.reduce((a, b) => a + b, 0) / frames.length;
+  return { fps: Math.round(1000 / avg), frames: frames.length,
+    longFrames: frames.filter((f) => f > 34).length,
+    worstMs: Math.round(Math.max(...frames)) };
+});
 await pg.evaluate(() => { showView("home"); openGuide(); });
 await pg.waitForTimeout(900); await shot("guide");
 await pg.evaluate(() => { openInstallSheet(); });

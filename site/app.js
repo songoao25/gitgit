@@ -968,15 +968,29 @@ function cardSummary(it) {
    avatar/name = homepage entry, follow pill beside it (抖音式).
    Own repos get no follow pill. State from followingSet, synced
    by toggleFollow and profile data. */
-function authorRowHTML(it, cls = "") {
+function authorRowHTML(it, cls = "", withFollow = true) {
   const self = auth.user &&
     auth.user.login.toLowerCase() === String(it.owner).toLowerCase();
   const following = followingSet.has(String(it.owner).toLowerCase());
-  return `<div class="author-row ${cls}">
+  return `<div class="author-line ${cls}">
     <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
       <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" onerror="this.remove()"></span><span class="author-name">${esc(it.owner)}</span><span class="chev" aria-hidden="true">›</span>
     </button>
-    ${self ? "" : `<button class="follow-pill${following ? " on" : ""}" data-follow="${esc(it.owner)}" aria-pressed="${following}">${following ? T.followingBtn : T.follow}</button>`}
+    ${!withFollow || self ? "" : `<button class="follow-pill${following ? " on" : ""}" data-follow="${esc(it.owner)}" aria-pressed="${following}">${following ? T.followingBtn : T.follow}</button>`}
+  </div>`;
+}
+/* Rail top: author avatar (homepage entry) with Douyin-style +
+   follow badge under it; badge hides once following / own repo. */
+function railAuthorHTML(it) {
+  const self = auth.user &&
+    auth.user.login.toLowerCase() === String(it.owner).toLowerCase();
+  const following = followingSet.has(String(it.owner).toLowerCase());
+  return `<div class="rail-author">
+    <button class="rail-avatar-btn" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
+      <span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" onerror="this.remove()">
+    </button>
+    ${self || following ? "" :
+      `<button class="rail-plus" data-follow-plus="${esc(it.owner)}" aria-label="${T.follow} ${esc(it.owner)}">+</button>`}
   </div>`;
 }
 function refreshFollowBtns(login) {
@@ -986,6 +1000,8 @@ function refreshFollowBtns(login) {
     b.setAttribute("aria-pressed", String(following));
     b.textContent = following ? T.followingBtn : T.follow;
   });
+  document.querySelectorAll(`[data-follow-plus="${CSS.escape(login)}"]`)
+    .forEach((b) => { if (following) b.remove(); });
 }
 function wireAuthorRow(scope) {
   scope.querySelectorAll("[data-author]").forEach((el) =>
@@ -998,6 +1014,11 @@ function wireAuthorRow(scope) {
     el.addEventListener("click", (e) => {
       e.stopPropagation();
       toggleFollow(el.dataset.follow);
+    }));
+  scope.querySelectorAll("[data-follow-plus]").forEach((el) =>
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleFollow(el.dataset.followPlus);
     }));
 }
 function cardHTML(it) {
@@ -1013,7 +1034,7 @@ function cardHTML(it) {
       <div class="carousel-dots">${slides.map((_, i) => `<span class="dot${i === 0 ? " on" : ""}"></span>`).join("")}</div>` : ""}
     </div>
     <div class="card-info">
-      ${authorRowHTML(it)}
+      ${authorRowHTML(it, "", false)}
       <h2 class="repo-title" data-act="detail">${esc(it.name)}</h2>
       <p class="hook">${esc(shortHook(it))}</p>
       <p class="card-summary">${esc(cardSummary(it))}</p>
@@ -1030,11 +1051,11 @@ function cardHTML(it) {
     </div>
   </div>
   <div class="rail-actions">
+    ${railAuthorHTML(it)}
     <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label rail-count">${fmt(it.stars)}</span></button>
     <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle"><span class="rail-icon">${ICONS.fork}</span></span><span class="label rail-count">${fmt(it.forks)}</span></button>
     <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(it.full_name)}">${T.comments}</span></button>
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
-    <button class="rail-btn act-later" aria-label="${T.later}"><span class="circle"><span class="rail-icon">${ICONS.bookmark}</span></span><span class="label">${T.later}</span></button>
   </div>`;
 }
 function refreshStarBtn(card) {
@@ -1322,10 +1343,62 @@ const observer = new IntersectionObserver((entries) => {
         const inner = cards[i].querySelector(".card-inner");
         if (!inner) continue;
         const d = Math.min(1, Math.abs(pos - i));
-        inner.style.transform = `scale(${1 - d * 0.028})`;
-        inner.style.opacity = String(1 - d * 0.38);
+        inner.style.transform = `scale(${1 - d * 0.02})`;
       }
     });
+  }, { passive: true });
+})();
+
+/* Douyin-style pull-to-refresh: at the very top, pull down with
+   rubber-band resistance, spinner indicator follows, release past
+   threshold refreshes the feed. Transform-only, rAF-throttled. */
+(function wirePullRefresh() {
+  const ind = document.createElement("div");
+  ind.className = "ptr-indicator";
+  ind.innerHTML = `<span class="spinner"></span>`;
+  document.body.appendChild(ind);
+  let startY = 0, pull = 0, active = false, refreshing = false;
+  let armed = false;
+  const setPull = (px) => {
+    /* Industry PTR: indicator tracks pull length in real time,
+       rotation + scale proportional to progress, arms at threshold
+       with a haptic tick, spinner spins freely while refreshing. */
+    const prog = Math.min(1, px / 64);
+    ind.style.transform =
+      `translate(-50%, ${px - 56}px) scale(${0.7 + prog * 0.3})`;
+    ind.style.opacity = String(Math.min(1, px / 40));
+    ind.classList.toggle("armed", prog >= 1);
+    if (prog >= 1 && !armed) { armed = true; navigator.vibrate?.(10); }
+    if (prog < 1) armed = false;
+    if (!refreshing)
+      ind.querySelector(".spinner").style.transform =
+        `rotate(${prog * 270}deg)`;
+  };
+  feedEl.addEventListener("touchstart", (e) => {
+    if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home") {
+      startY = e.touches[0].clientY; pull = 0; active = true;
+    }
+  }, { passive: true });
+  feedEl.addEventListener("touchmove", (e) => {
+    if (!active) return;
+    const dy = e.touches[0].clientY - startY;
+    if (dy <= 0 || feedEl.scrollTop > 0) { pull = 0; setPull(0); return; }
+    pull = Math.min(110, dy * 0.45); /* rubber band */
+    setPull(pull);
+  }, { passive: true });
+  feedEl.addEventListener("touchend", async () => {
+    if (!active) return;
+    active = false;
+    if (pull >= 64 && !refreshing) {
+      refreshing = true;
+      ind.classList.add("refreshing");
+      setPull(76);
+      freshSeed();
+      try { await loadFeed(true); } catch { /* keep current */ }
+      refreshing = false;
+      ind.classList.remove("refreshing");
+    }
+    pull = 0; setPull(0);
   }, { passive: true });
 })();
 
@@ -2292,16 +2365,6 @@ function wireCard(card, it) {
   card.querySelector(".act-share").addEventListener("click", () => shareRepo(it));
   card.querySelector(".act-comment")?.addEventListener("click", () => openComments(it));
   card.querySelector(".act-fork").addEventListener("click", () => openForkSheet(it));
-  const laterBtn = card.querySelector(".act-later");
-  const syncLater = () => laterBtn.classList.toggle("starred",
-    laterList.some((x) => x.full_name === it.full_name));
-  syncLater();
-  laterBtn.addEventListener("click", () => {
-    const i = laterList.findIndex((x) => x.full_name === it.full_name);
-    if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
-    else { laterList.unshift({ full_name: it.full_name, ts: Date.now() }); learnTaste(it, 1.2); toast(T.laterDone); }
-    persistPrefs(); syncLater();
-  });
   card.querySelector(".card-info")?.addEventListener("click", (e) => {
     if (e.target.closest("[data-author], .topic-chip, a, button")) return;
     if (String(getSelection() || "").length > 0) return; // text selection wins
@@ -3169,40 +3232,77 @@ function newsCardHTML(it) {
   </div>
   <div class="rail-actions">
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
-    <button class="rail-btn act-later" aria-label="${T.later}"><span class="circle"><span class="rail-icon">${ICONS.bookmark}</span></span><span class="label">${T.later}</span></button>
   </div>`;
 }
 function openNewsPost(it) {
   tuneNewsRatio(0.01);
   openSheet(`
-    <p class="legal">${esc(T.newsTag)} · ${esc(it.source)}${it.published ? " · " + new Date(it.published).toLocaleString() : ""}</p>
-    <h2>${esc(it.title)}</h2>
-    ${it.image ? `<img class="news-post-img" src="${esc(it.image)}" alt="">` : ""}
-    <p class="news-post-body">${esc(it.summary || "")}</p>
+    <h2 class="detail-title">${esc(it.title)}</h2>
+    <p class="detail-meta"><span class="detail-repo">${esc(it.source)}</span><span>${esc(T.newsTag)}</span>${it.published ? `<span>${esc(relTime(it.published))}</span>` : ""}</p>
+    <div class="author-line author-card">
+      <span class="meta-author news-source">
+        <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.source || "?")[0].toUpperCase())}</span></span>
+        <span class="author-name">${esc(it.source)}</span>
+      </span>
+    </div>
+    ${it.image ? `<p class="sheet-label">${LANG === "zh" ? "资讯配图" : "News image"}</p>
+    <div class="gallery news-gallery"><figure class="gallery-item">
+      <img src="${esc(it.image)}" alt="" onerror="this.closest('.gallery-item').remove()">
+      <figcaption>${LANG === "zh" ? "资讯配图" : "News image"}</figcaption></figure></div>` : ""}
+    <p class="sheet-label">${esc(T.newsTag)}</p>
+    <p id="detailSummary">${esc(it.summary || "")}</p>
     <div class="sheet-actions">
-      <a class="btn primary" href="${esc(it.url)}" target="_blank" rel="noopener">${T.readOriginal}</a>
+      <div class="detail-actions4">
+        <button class="btn primary" id="newsShare">${ICONS.share}${T.share}</button>
+        <button class="btn" id="newsLater">${ICONS.bookmark}${T.later}</button>
+      </div>
+      <a class="news-read-small" href="${esc(it.url)}" target="_blank" rel="noopener">${T.readOriginal}<span aria-hidden="true">›</span></a>
     </div>`);
   setSheetFull(true);
+  $("#newsShare")?.addEventListener("click", () => openNewsSharePreview(it));
+  $("#newsLater")?.addEventListener("click", () => {
+    const i = laterList.findIndex((x) => x.full_name === it.full_name);
+    if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
+    else { laterList.unshift({ full_name: it.full_name, ts: Date.now(), news: it }); toast(T.laterDone); }
+    persistPrefs();
+  });
+}
+/* Share cards, two types, preview first — never straight to the
+   system share sheet: repo = poster image card, news = article
+   card (image/source/title/summary). System share only from the
+   preview's own button. */
+function openNewsSharePreview(it) {
+  openSheet(`
+    <h2>${T.posterPreview}</h2>
+    <div class="share-card">
+      ${it.image ? `<img class="share-card-img" src="${esc(it.image)}" alt="" onerror="this.remove()">` : ""}
+      <div class="share-card-body">
+        <p class="share-card-src">${esc(T.newsTag)} · ${esc(it.source)}</p>
+        <h3>${esc(it.title)}</h3>
+        <p class="share-card-sum">${esc(it.summary || "")}</p>
+        <p class="share-card-brand">gitgit · ${esc(T.newsTag)}</p>
+      </div>
+    </div>
+    <div class="sheet-actions poster-actions">
+      <button class="btn primary" id="newsShareNow">${ICONS.share}${T.shareNow}</button>
+      <button class="btn" id="newsCopy">${ICONS.check}${T.copyLink}</button>
+    </div>`);
+  $("#newsShareNow")?.addEventListener("click", async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: it.title, text: it.summary || "", url: it.url });
+      else { await navigator.clipboard.writeText(it.url); toast(T.shareCopied); }
+    } catch { /* user cancelled */ }
+  });
+  $("#newsCopy")?.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(it.url); toast(T.shareCopied); }
+    catch { toast(it.url); }
+  });
 }
 function wireNewsCard(card, it) {
   card.querySelectorAll('[data-act="news"]').forEach((el) =>
     el.addEventListener("click", () => openNewsPost(it)));
-  card.querySelector(".act-share")?.addEventListener("click", async () => {
-    try {
-      if (navigator.share) await navigator.share({ title: it.title, url: it.url });
-      else { await navigator.clipboard.writeText(it.url); toast(T.copied); }
-    } catch { /* user cancelled */ }
-  });
-  const laterBtn = card.querySelector(".act-later");
-  const sync = () => laterBtn?.classList.toggle("starred",
-    laterList.some((x) => x.full_name === it.full_name));
-  sync();
-  laterBtn?.addEventListener("click", () => {
-    const i = laterList.findIndex((x) => x.full_name === it.full_name);
-    if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
-    else { laterList.unshift({ full_name: it.full_name, ts: Date.now(), news: it }); toast(T.laterDone); }
-    persistPrefs(); sync();
-  });
+  card.querySelector(".act-share")?.addEventListener("click", () =>
+    openNewsSharePreview(it));
 }
 
 /* ---------- comments (self-hosted, D1) ----------
@@ -3239,12 +3339,20 @@ async function refreshCommentCounts() {
   } catch { /* counts are decoration; stay silent */ }
   commentCountsBusy = false;
 }
+function relTime(ts) {
+  const t = typeof ts === "number" ? ts : Date.parse(ts);
+  if (!t) return "";
+  const ageH = (Date.now() - t) / 3600000;
+  if (ageH < 1) return LANG === "zh" ? "刚刚" : "just now";
+  if (ageH < 24) return LANG === "zh" ? `${Math.floor(ageH)} 小时前` : `${Math.floor(ageH)}h ago`;
+  return new Date(t).toLocaleDateString(LANG === "zh" ? "zh-CN" : "en-US");
+}
 function commentNode(c, depth) {
   const mine = auth.user && auth.user.login === c.login;
   return `<div class="comment" style="--depth:${Math.min(depth, 3)}">
     <img class="comment-avatar" src="${esc(c.avatar || "")}" alt="" loading="lazy">
     <div class="comment-main">
-      <div class="comment-head"><b>@${esc(c.login)}</b><span>${esc(newsTime(c.created_at))}</span></div>
+      <div class="comment-head"><b>@${esc(c.login)}</b><span>${esc(relTime(c.created_at))}</span></div>
       <p class="comment-body">${esc(c.body)}</p>
       <div class="comment-actions">
         <button data-reply="${c.id}" data-reply-login="${esc(c.login)}">${T.commentReply}</button>

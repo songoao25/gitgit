@@ -46,7 +46,7 @@ check("profile proxy when signed in", app.includes("/api/profile?login="));
 check("no toast when content showing", !app.includes("toast(T.profilePartial)"));
 
 check("no 喜欢/收藏 residue", !/喜欢|收藏/.test(app.slice(app.indexOf("zh: {"), app.indexOf("en: {"))));
-check("rail four buttons", app.includes("act-fork") && app.includes("act-later") && !app.includes("act-github"));
+check("rail buttons avatar star fork comment share, later in detail", app.includes("act-fork") && app.includes("railAuthorHTML") && app.includes("detailLater") && !app.includes("act-github"));
 check("profile three tabs", app.includes('data-tab="forks"') && app.includes("starredGroups"));
 check("sheet detent", app.includes("setSheetFull"));
 check("notifications scope for inbox blend", session.includes("notifications"));
@@ -326,5 +326,7 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   check("v52 badge only when loaded", app.includes("syncBadge") && css.includes(".media-badge.show"));
   check("v52 rail no circle disc", css.includes("rail Douyin-style") && css.includes(".rail-btn .ic {\n  width: 28px"));
   check("v52 author row follow everywhere", app.includes("authorRowHTML") && app.includes("data-follow") && css.includes(".follow-pill"));
+  check("v52 rail avatar plus, no later", app.includes("railAuthorHTML") && app.includes("data-follow-plus") && !app.includes('class="rail-btn act-later"'));
+  check("v52 share preview both types", app.includes("openNewsSharePreview") && app.includes("openPosterPreview") && css.includes(".share-card"));
 }
 process.exit(fails ? 1 : 0);
