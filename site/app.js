@@ -156,12 +156,24 @@ async function loadAuth() {
 }
 function renderAuthBtn() {
   const btn = $("#authBtn");
+  const meBtn = document.querySelector('[data-nav="me"]');
   if (auth.user) {
     btn.innerHTML = `<img src="${esc(auth.user.avatar)}" alt="">`;
     btn.setAttribute("aria-label", T.loggedInAs(auth.user.login));
+    if (meBtn) {
+      meBtn.querySelector("svg")?.remove();
+      if (!meBtn.querySelector("img")) {
+        const img = document.createElement("img");
+        img.className = "nav-avatar";
+        img.alt = "";
+        meBtn.prepend(img);
+      }
+      meBtn.querySelector("img").src = auth.user.avatar;
+    }
   } else {
     btn.textContent = T.login;
     btn.setAttribute("aria-label", T.login);
+    if (meBtn && meBtn.querySelector("img")) location.reload();
   }
 }
 function isStarred(full) {
@@ -648,6 +660,7 @@ $("#authBtn").addEventListener("click", () => {
   $("#sheetLater").addEventListener("click", closeSheet);
   $("#logoutBtn").addEventListener("click", async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    clearPending();
     auth.user = null;
     auth.starred = new Set();
     renderAuthBtn();
