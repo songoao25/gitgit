@@ -3382,3 +3382,4 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 #authBtn .avatar-fallback { position: absolute; inset: 0; display: grid; place-items: center; }
 #authBtn img { position: relative; }
 .detail-rail .stats { flex-wrap: wrap; }
+#channels { scroll-padding-inline: var(--sp-2); }

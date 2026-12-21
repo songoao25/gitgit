@@ -428,10 +428,16 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
 /* ---------- hook shortening / freshness / who-for ---------- */
 /* One clean sentence, no ellipsis truncation: strip the repo-name prefix,
    take the first sentence, and if still long cut at a clause boundary. */
+function decodeEnt(t) {
+  return String(t || "").replace(/&nbsp;/g, " ").replace(/&middot;/g, "·").replace(/&rarr;/g, "→")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
 function shortHook(it) {
   const brag = /(trending|🏆|🥇|#1\b|number one|claimed the|on (january|february|march|april|may|june|july|august|september|october|november|december) \d)/i;
   const clean = (raw) => {
     let t = String(raw || "").trim();
+    t = t.replace(/&nbsp;/g, " ").replace(/&middot;/g, "·").replace(/&rarr;/g, "→")
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
     t = t.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").replace(/\s+/g, " ").trim();
     const prefix = new RegExp("^" + String(it.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[:：-]\\s*", "i");
     t = t.replace(prefix, "");
@@ -455,7 +461,7 @@ function shortHook(it) {
   s = s.replace(/\s*\([^)]{0,4}$/, "").trim();
     while (dangling.test(s)) s = s.replace(dangling, "").trim();
     s = s.replace(/[,;:]+$/, "").trim();
-    if (!/[.!?。！？]$/.test(s)) s += ".";
+    if (!/[.!?。！？]$/.test(s)) s += "…";
   }
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -798,7 +804,7 @@ function mediaListOf(it) {
 function carouselSlides(it) {
   const og = { t: "img", u: `https://opengraph.githubassets.com/1/${it.full_name}`, k: "og" };
   const list = mediaListOf(it);
-  if (list.length) return [...list.slice(0, 5), og];
+  if (list.length) return [...list.slice(0, 5).map((x) => x.t === "video" ? { ...x, poster: og.u } : x), og];
   /* no README visuals: smart info carousel, never an empty cover */
   const info = [{ t: "info", k: "hook", text: shortHook(it) }];
   if (it.install) info.push({ t: "info", k: "install", text: it.install });
@@ -838,7 +844,7 @@ function wireCover(img, sources, onDone) {
 }
 function slideHTML(x, first) {
   if (x.t === "info") return `<div class="slide slide-info"><div class="info-slide info-${x.k}"><p>${esc(x.text || "")}</p></div></div>`;
-  if (x.t === "video") return `<div class="slide slide-demo"><video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}"></video></div>`;
+  if (x.t === "video") return `<div class="slide slide-demo"><video class="slide-media" src="${esc(x.u)}" ${x.poster ? `poster="${esc(x.poster)}"` : ""} muted loop playsinline preload="${first ? "auto" : "metadata"}"></video></div>`;
   return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}"><img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
 }
 function cardHTML(it) {
@@ -1738,7 +1744,7 @@ function renderDetailRail(it) {
           ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata"></video>`
             : `<img src="${esc(x.u)}" alt="" loading="eager" onerror="this.closest('.gallery-item').remove()">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
-      <div class="detail-rail-sec"><h4>README</h4><p id="drSummary">${esc(d.summary || d.description || T.noSummary)}</p>
+      <div class="detail-rail-sec"><h4>README</h4><p id="drSummary">${esc(decodeEnt(d.summary || d.description || T.noSummary))}</p>
         ${d.readmeLang ? `<p class="readme-lang">${d.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}</div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
         ${(d.topics || []).length ? `<div class="who-tags">${d.topics.slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}</div>
@@ -1820,7 +1826,9 @@ function fitChannels() {
     used += w; count++;
   }
   if (!count) { used = pad + chips[start].offsetWidth; count = 1; }
-  nav.style.width = (used + Math.max(0, chips[start].offsetLeft - pad - sl)) + "px";
+  const target = Math.max(0, chips[start].offsetLeft - pad);
+  if (Math.abs(target - sl) > 1 && Math.abs(target - sl) < 14) nav.scrollLeft = target;
+  nav.style.width = used + "px";
   more.hidden = start + count >= chips.length && sl <= pad + 1;
   more.textContent = start + count >= chips.length ? "‹" : "›";
 }
@@ -1874,7 +1882,7 @@ function renderDetail(detail, keepScroll = false) {
           : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
-    <p id="detailSummary">${esc(detail.summary || detail.description || T.noSummary)}</p>
+    <p id="detailSummary">${esc(decodeEnt(detail.summary || detail.description || T.noSummary))}</p>
     ${detail.readmeLang ? `<p class="readme-lang">${detail.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}
     <p style="margin-bottom:6px;font-weight:700;color:var(--text)">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
