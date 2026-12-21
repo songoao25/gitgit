@@ -184,4 +184,17 @@ check("v40 avatar concentric 36 in 44", css.includes(".topbar-shell #authBtn img
 check("v40 optical centering grid", css.includes(".topbar-shell #authBtn { display: grid; place-items: center; }") && css.includes("align-self: center; justify-self: center;"));
 check("v40 disclaimer human words", app.includes("gitgit 是独立小工具，和 GitHub 官方没关系") && !app.includes("Software Freedom Conservancy"));
 check("v40 sheet single silhouette", css.includes("#sheet { border-top: none; corner-shape: squircle; }") && css.includes(".sheet-head { border-radius: 0; }"));
+check("v40 detail meta one line", css.includes(".detail-meta { display: flex;") && css.includes("flex-wrap: nowrap; overflow: hidden;"));
+check("v40 detail buttons uniform", css.includes(".sheet-actions .btn { height: var(--sp-48);") && app.includes('id="detailNotInterested">${ICONS.close}'));
+check("v40 readme license filter", app.includes("function cleanSummary") && app.includes("SPDX-License-Identifier"));
+check("v40 no static inline styles", !/style="(font|margin|color|padding)/.test(app));
+{
+  const defined = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]));
+  const jsInjected = new Set(["--lang", "--amb-a", "--amb-b", "--amb-c", "--sheet-p", "--px", "--py"]);
+  const undef = [...new Set([...css.matchAll(/var\((--[a-z0-9-]+)/gi)].map((m) => m[1]))]
+    .filter((v) => !defined.has(v) && !jsInjected.has(v));
+  check("v40 no undefined css vars " + undef.join(","), undef.length === 0);
+}
+check("v40 audit loop mask+indicator", css.includes("#topbar { mask-image: none;") && css.includes(".chip-indicator { background: var(--card); }"));
+check("v40 motion springs only", !/transition:[^;]*\dms ease[;,)]/.test(css) && !css.includes("cubic-bezier(0.32"));
 process.exit(fails ? 1 : 0);

@@ -89,7 +89,7 @@ const STR = {
     forkBtn: "Fork it", cancel: "Cancel",
     forked: "Forked", forkFail: "Fork failed, try again", ownRepo: "This is your own repo",
     copied: "Copied", copy: "Copy", install: "Install / use",
-    whoFor: "Who it's for", openGithub: "Open on GitHub", notInterested: "Not interested — show less like this",
+    whoFor: "Who it's for", openGithub: "Open on GitHub", notInterested: "Not interested",
     notInterestedDone: "Got it, less like this",
     detailLoading: "Loading detail…", noSummary: "No README summary here — open it on GitHub.",
     shareCopied: "Link copied",
@@ -698,7 +698,7 @@ function openInstallSheet() {
     <h2>${ICONS.homePlus}${T.addHome}</h2>
     <p>${T.addHomeBody}</p>
     ${isStandaloneApp()
-      ? `<p style="font-weight:700;color:var(--text)">${T.addHomeDone}</p>`
+      ? `<p class="sheet-strong">${T.addHomeDone}</p>`
       : `<ol class="install-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}
          ${inApp ? `<li>${esc(T.addHomeWechat)}</li>` : ""}</ol>`}
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
@@ -876,7 +876,7 @@ function cardSummary(it) {
   const raw = String(it.summary_zh || it.summary || it.description || "");
   const para = raw.split(/\n\s*\n/).map((x) => x.replace(/[#>*`_\[\]()]/g, " ").replace(/\s+/g, " ").trim())
     .find((x) => x.length >= 40 && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation/i.test(x)) || "";
-  return decodeEnt(para).slice(0, 420);
+  return cleanSummary(para).slice(0, 420);
 }
 function cardHTML(it) {
   const fresh = freshness(it);
@@ -1665,7 +1665,7 @@ function openLoginSheet(it, type) {
     : type === "follow" ? T.pendingFollow(it.login)
     : type === "star" ? T.pendingStar(it.full_name) : "";
   const pendingLine = pendingText
-    ? `<p style="font-weight:700;color:var(--text)">${esc(pendingText)}</p>` : "";
+    ? `<p class="sheet-strong">${esc(pendingText)}</p>` : "";
   openSheet(`
     <h2>${T.loginTitle}</h2>
     ${pendingLine}
@@ -1780,7 +1780,7 @@ function renderDetailRail(it) {
           ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata"></video>`
             : `<img src="${esc(x.u)}" alt="" loading="eager" onerror="this.closest('.gallery-item').remove()">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
-      <div class="detail-rail-sec"><h4>README</h4><p id="drSummary">${esc(decodeEnt(d.summary || d.description || T.noSummary))}</p>
+      <div class="detail-rail-sec"><h4>README</h4><p id="drSummary">${esc(cleanSummary(d.summary || d.description || T.noSummary))}</p>
         ${d.readmeLang ? `<p class="readme-lang">${d.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}</div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
         ${(d.topics || []).length ? `<div class="who-tags">${d.topics.slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}</div>
@@ -1805,7 +1805,7 @@ function renderDetailRail(it) {
     rail.querySelector("#drLater").addEventListener("click", () => toggleLater(d));
     rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
-    wireTranslate(rail.querySelector("#drSummary"), d.summary || d.description || "");
+    wireTranslate(rail.querySelector("#drSummary"), cleanSummary(d.summary || d.description || ""));
     const cp = rail.querySelector("#drCopy");
     if (cp) cp.addEventListener("click", async () => { try { await navigator.clipboard.writeText(d.install); toast(T.copied); } catch {} });
   };
@@ -1857,7 +1857,7 @@ function chanPages(nav, avail) {
       used += w; count++;
       if (used > avail) break;
     }
-    pages.push({ start: i, count, used });
+    pages.push({ start: i, count, used: used + pad });
     i += count;
   }
   return { chips, pages, pad };
@@ -1933,13 +1933,21 @@ async function openDetail(it) {
     detail.readmeLang !== it.readmeLang;
   if (enriched) renderDetail(detail, true);
 }
+const LICENSE_RE = /(SPDX-License-Identifier|Licensed under|Apache License|MIT License|BSD [23]-Clause|ISC License|Unlicense|GNU (General|Affero|Lesser) Public License|Permission is hereby granted|Copyright \(c\)|©\s*\d{4}|All rights reserved|Redistribution and use|许可证|版权所有)/i;
+function cleanSummary(t) {
+  return decodeEnt(String(t || ""))
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .split(/\n{2,}/)
+    .filter((para) => !LICENSE_RE.test(para))
+    .join("\n\n").trim();
+}
 function renderDetail(detail, keepScroll = false) {
   const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
   openSheet(`
     <h2>${esc(shortHook(detail))}</h2>
-    <p style="font-weight:700;color:var(--text)">${esc(detail.owner)} / ${esc(detail.name)} · <span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span> · ${T.fork} ${fmt(detail.forks)}${detail.language ? " · " + esc(detail.language) : ""}${detail.license ? " · " + esc(detail.license) : ""}</p>
+    <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}</p>
     ${(() => { const slides = carouselSlides(detail); return `
-    <p style="margin:14px 0 8px;font-weight:700;color:var(--text)">${T.gallery}</p>
+    <p class="sheet-label">${T.gallery}</p>
     <div class="gallery">${slides.map((x) => `
       <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
         ${x.t === "video"
@@ -1947,14 +1955,14 @@ function renderDetail(detail, keepScroll = false) {
           : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
-    <p id="detailSummary">${esc(decodeEnt(detail.summary || detail.description || T.noSummary))}</p>
+    <p id="detailSummary">${esc(cleanSummary(detail.summary || detail.description || T.noSummary))}</p>
     ${detail.readmeLang ? `<p class="readme-lang">${detail.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}
-    <p style="margin-bottom:6px;font-weight:700;color:var(--text)">${T.whoFor}</p>
+    <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${(detail.topics || []).length ? `<div class="who-tags">${detail.topics.slice(0, 8).map((t) =>
       `<button class="topic topic-link" data-topic="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}
     ${detail.install ? `
-      <p style="margin:14px 0 8px;font-weight:700;color:var(--text)">${T.install}</p>
+      <p class="sheet-label">${T.install}</p>
       <div class="install-row"><code>${esc(detail.install)}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
     ${(detail.homepage || (detail.deploy || []).length) ? `<div class="detail-links">
       ${detail.homepage ? `<a class="topic topic-link" href="${esc(detail.homepage)}" target="_blank" rel="noopener">${homepageLabel(detail.homepage)}</a>` : ""}
@@ -1965,14 +1973,14 @@ function renderDetail(detail, keepScroll = false) {
       <button class="btn primary" id="detailFork">${ICONS.fork}${T.fork}</button>
       <div class="detail-secondary">
         <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
-        <button class="btn danger-ghost" id="detailNotInterested">${T.notInterested}</button>
+        <button class="btn danger-ghost" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
       </div>
     </div>`);
   document.querySelectorAll(".gallery-item img").forEach((img) =>
     img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
   wireTranslate($("#detailSummary"),
-    detail.summary || detail.description || "");
+    cleanSummary(detail.summary || detail.description || ""));
   $("#detailFork").addEventListener("click", () => openForkSheet(detail));
   $("#detailLater").addEventListener("click", () => toggleLater(detail));
   document.querySelectorAll("[data-topic]").forEach((b) =>
@@ -2166,7 +2174,7 @@ $("#searchBtn")?.addEventListener("click", () => openSearch());
 $("#infoBtn").addEventListener("click", async () => {
   await ensureAuth();
   openSheet(`
-    <h2 class="brand" style="font-size:28px">gitgit</h2>
+    <h2 class="brand brand-lg">gitgit</h2>
     <p>${T.aboutWhat}</p>
     <div class="menu-list">
       <button class="menu-row" id="infoSearch">${ICONS.search}<span>${T.search}</span><span class="chev" aria-hidden="true">›</span></button>
@@ -2209,7 +2217,7 @@ $("#authBtn").addEventListener("click", async () => {
 });
 function openAbout() {
   openSheet(`
-    <h2 class="brand" style="font-size:28px">gitgit</h2>
+    <h2 class="brand brand-lg">gitgit</h2>
     <p>${T.aboutWhat}</p>
     <p>${T.aboutHow}</p>
     <hr>
@@ -2509,7 +2517,7 @@ function starredGroups(items) {
     groups.get(k).push(it);
   }
   return [...groups.entries()].sort((a, b) => b[1].length - a[1].length)
-    .map(([lang, list]) => `<h3 class="star-group-title"><span class="lang-dot" style="background:${LANG_COLORS[lang] || "#8b949e"}"></span>${esc(lang)} · ${list.length}</h3>
+    .map(([lang, list]) => `<h3 class="star-group-title"><span class="lang-dot" style="--lang:${LANG_COLORS[lang] || "#8b949e"}"></span>${esc(lang)} · ${list.length}</h3>
       <div class="work-grid">${list.map(workTile).join("")}</div>`).join("");
 }
 function renderProfile() {

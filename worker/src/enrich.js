@@ -69,7 +69,9 @@ function cleanInline(s) {
     .trim();
 }
 
+const LICENSE_RE = /(SPDX-License-Identifier|Licensed under the|Apache License|MIT License|GNU (General|Affero|Lesser) Public License|Permission is hereby granted|Copyright \(c\)|All rights reserved|Redistribution and use)/i;
 export function extractParagraphs(md) {
+  md = md.replace(/<!--[\s\S]*?-->/g, "\n\n");
   const noCode = md.replace(/```[\s\S]*?```/g, "\n\n").replace(/~~~[\s\S]*?~~~/g, "\n\n");
   const paras = [];
   for (const raw of noCode.split(/\n\s*\n/)) {
@@ -79,6 +81,7 @@ export function extractParagraphs(md) {
     if (lines[0].startsWith("#")) lines.shift();
     const text = cleanInline(lines.join(" "));
     if (text.length < 40) continue;
+    if (LICENSE_RE.test(text)) continue; // license/comment headers never shown
     if (/^(table of contents|contents|license|contributing|installation|usage|features|about|overview|screenshot|demo)$/i.test(text)) continue;
     if ((text.match(/https?:\/\//g) || []).length > 2) continue;
     if ((text.match(/[·|•]/g) || []).length >= 4) continue; // nav / language-switcher rows
