@@ -44,7 +44,7 @@ const STR = {
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有喜欢的项目",
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", demo: "在线演示", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S Star · F Fork", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」收藏", followingEmpty: "你还没关注作者，刷到喜欢的点头像旁的 + 关注",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S Star · F Fork", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」收藏", followingEmpty: "你还没关注作者，刷到喜欢的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `${s} star`,
     evForks: (s) => `fork ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
@@ -83,7 +83,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing liked yet",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", restore: "Restore", clearAll: "Clear all", poster: "Share poster", demo: "Live demo", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -678,7 +678,7 @@ function borrowFromPool(it) {
   const hit = feedPool?.byName.get(it.full_name);
   if (!hit) return it;
   return { ...it, hook: hit.hook || it.hook, media: hit.media || it.media,
-    install: hit.install || it.install, summary: hit.summary || it.summary,
+    install: hit.install || it.install, summary: hit.summary || it.summary, summary_zh: hit.summary_zh || it.summary_zh,
     deploy: hit.deploy || it.deploy, score: hit.score || it.score,
     channels: hit.channels || it.channels };
 }
@@ -686,10 +686,61 @@ function borrowFromPool(it) {
 
 /* Repo detail, browser-direct: pool hit first (already enriched hourly),
    otherwise GitHub API + raw README parsed locally. */
+/* README by system language: zh -> README.zh-CN.md variants first,
+   other languages match their suffix, else default README (labelled). */
+function readmeCandidates() {
+  const lang = (navigator.language || "en").toLowerCase();
+  const base = lang.split("-")[0];
+  if (base === "zh") return ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
+    "README.zh.md", "README_zh-CN.md", "README-zh.md", "docs/README.zh-CN.md"];
+  if (base === "en") return ["README.en.md", "README_EN.md"];
+  return [`README.${base}.md`, `README_${base.toUpperCase()}.md`, `README-${base}.md`,
+    `README.${lang}.md`];
+}
+const readmeLangCache = new Map();
+async function fetchLocalizedSummary(full, branch) {
+  const key = full + "|" + (navigator.language || "");
+  if (readmeLangCache.has(key)) return readmeLangCache.get(key);
+  let out = null;
+  for (const name of readmeCandidates()) {
+    try {
+      const res = await fetchTimeout(
+        `https://raw.githubusercontent.com/${full}/${branch}/${name}`, {}, 6000);
+      if (!res.ok) continue;
+      const md = (await res.text()).slice(0, 300000);
+      const paras = [];
+      for (const raw of md.replace(/```[\s\S]*?```/g, "\n\n").split(/\n\s*\n/)) {
+        const text = raw.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+          .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+          .replace(/<[^>]+>/g, "").replace(/[*_`~>#]/g, "")
+          .replace(/\s+/g, " ").trim();
+        if (text.length >= 40 && (text.match(/https?:\/\//g) || []).length <= 2) paras.push(text);
+        if (paras.length >= 3) break;
+      }
+      if (paras.length) {
+        out = { summary: paras.map((t) => t.slice(0, 420)).join("\n\n"),
+          readmeLang: "localized", readmeFile: name };
+        break;
+      }
+    } catch { /* try next candidate */ }
+  }
+  readmeLangCache.set(key, out);
+  return out;
+}
 async function fetchRepoDetail(full) {
   await loadFeedPool().catch(() => null);
   const hit = feedPool?.byName.get(full);
-  if (hit?.enriched_at) return hit;
+  if (hit?.enriched_at) {
+    const item = { ...hit };
+    if (LANG === "zh" && item.summary_zh) {
+      item.summary = item.summary_zh; item.readmeLang = "localized";
+    } else if (LANG === "zh") {
+      const loc = await fetchLocalizedSummary(full, item.default_branch || "main");
+      if (loc) Object.assign(item, loc);
+      else item.readmeLang = "original";
+    }
+    return item;
+  }
   const item = borrowFromPool(normalizeRepo(await ghDirect(`/repos/${full}`)));
   try {
     const res = await fetch(`https://raw.githubusercontent.com/${full}/${item.default_branch}/README.md`);
@@ -730,6 +781,13 @@ async function fetchRepoDetail(full) {
       if (deploy.length) item.deploy = deploy;
     }
   } catch { /* card data still renders */ }
+  if (LANG === "zh") {
+    if (item.summary_zh) { item.summary = item.summary_zh; item.readmeLang = "localized"; }
+    else {
+      const loc = await fetchLocalizedSummary(full, item.default_branch || "main");
+      if (loc) Object.assign(item, loc); else item.readmeLang = "original";
+    }
+  }
   return item;
 }
 
@@ -1013,17 +1071,30 @@ async function openForkSheet(it) {
     }
   });
 }
-async function shareRepo(it) {
-  const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
-  const text = `${it.hook || it.description || it.full_name} — gitgit`;
-  if (navigator.share) {
-    try { await navigator.share({ title: `gitgit · ${it.full_name}`, text, url }); return; } catch { /* cancelled */ }
-  }
-  try {
-    await navigator.clipboard.writeText(url);
-    toast(T.shareCopied);
-  } catch { toast(url); }
+
+/* Homepage link label by actual nature — never call an official site a
+   demo or vice versa; unsure gets the neutral 项目主页. */
+function homepageLabel(url) {
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(url) ? url : "https://" + url); }
+  catch { return T.linkHome; }
+  const host = u.hostname.toLowerCase(), path = u.pathname.toLowerCase();
+  if (/(^|\.)(demo|play|app|sandbox|preview)\./.test(host) ||
+      /\/(demo|play|playground|sandbox)(\/|$)/.test(path) ||
+      /\.(vercel\.app|netlify\.app|pages\.dev|hf\.space)$/.test(host) ||
+      host === "huggingface.co" && path.startsWith("/spaces/"))
+    return T.linkDemo;
+  if (/(^|\.)(docs|documentation|wiki|learn)\./.test(host) ||
+      /\/(docs|documentation|wiki|guide|guides)(\/|$)/.test(path))
+    return T.linkDocs;
+  if (/(^|\.)(download|downloads|releases)\./.test(host) ||
+      /\/(download|downloads|releases)(\/|$)/.test(path))
+    return T.linkDownload;
+  if (/\.github\.io$/.test(host)) return T.linkHome;
+  if (path === "/" || path === "") return T.linkOfficial;
+  return T.linkHome;
 }
+function shareRepo(it) { openPosterPreview(it); }
 async function openDetail(it) {
   openSheet(`<h2>${esc(shortHook(it))}</h2><p>${T.detailLoading}</p>`);
   let detail = it;
@@ -1039,6 +1110,7 @@ async function openDetail(it) {
       <img class="sheet-media" alt="">
     </div>
     <p>${esc(detail.summary || detail.description || T.noSummary)}</p>
+    ${detail.readmeLang ? `<p class="readme-lang">${detail.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}
     <p style="margin-bottom:6px;font-weight:700;color:var(--text)">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${(detail.topics || []).length ? `<div class="who-tags">${detail.topics.slice(0, 8).map((t) =>
@@ -1046,29 +1118,25 @@ async function openDetail(it) {
     ${detail.install ? `
       <p style="margin:14px 0 8px;font-weight:700;color:var(--text)">${T.install}</p>
       <div class="install-row"><code>${esc(detail.install)}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
-    <div class="sheet-actions">
-      <button class="btn primary" id="detailStar">${isStarred(detail.full_name) ? ICONS.star : ICONS.starOutline}${T.star}</button>
-      <button class="btn" id="detailFork">${ICONS.fork}${T.fork}</button>
-      ${detail.homepage ? `<a class="btn" href="${esc(detail.homepage)}" target="_blank" rel="noopener">${T.demo}</a>` : ""}
+    ${(detail.homepage || (detail.deploy || []).length) ? `<div class="detail-links">
+      ${detail.homepage ? `<a class="topic topic-link" href="${esc(detail.homepage)}" target="_blank" rel="noopener">${homepageLabel(detail.homepage)}</a>` : ""}
       ${(detail.deploy || []).map((d) =>
-        `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>`).join("")}
-      <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
-      <button class="btn" id="detailPoster">${ICONS.image}${T.poster}</button>
-      <a class="btn github" href="${esc(detail.url)}" target="_blank" rel="noopener">${ICONS.github}${T.openGithub}</a>
-      <button class="btn danger-ghost" id="detailNotInterested">${T.notInterested}</button>
+        `<a class="topic topic-link" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>`).join("")}
+    </div>` : ""}
+    <div class="sheet-actions">
+      <button class="btn primary" id="detailFork">${ICONS.fork}${T.fork}</button>
+      <div class="detail-secondary">
+        <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
+        <button class="btn danger-ghost" id="detailNotInterested">${T.notInterested}</button>
+      </div>
     </div>`);
   const sheetImg = document.querySelector(".sheet-cover .sheet-media");
   if (sheetImg) wireCover(sheetImg, coverSources(detail), (ok) => {
     sheetImg.closest(".sheet-cover").classList.toggle("has-img", ok);
   });
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
-  $("#detailStar").addEventListener("click", async (e) => {
-    await toggleStar(detail, card);
-    e.currentTarget.innerHTML = (isStarred(detail.full_name) ? ICONS.star : ICONS.starOutline) + T.star;
-  });
   $("#detailFork").addEventListener("click", () => openForkSheet(detail));
   $("#detailLater").addEventListener("click", () => toggleLater(detail));
-  $("#detailPoster").addEventListener("click", () => makePoster(detail));
   document.querySelectorAll("[data-topic]").forEach((b) =>
     b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
   $("#detailNotInterested").addEventListener("click", () => markNotInterested(detail, card));
@@ -1178,9 +1246,12 @@ function moveChipIndicator(nav, animate = true) {
   const active = nav.querySelector(".chip.active");
   const ind = nav.querySelector(".chip-indicator");
   if (!active || !ind) return;
+  const w = active.offsetWidth;
+  if (!w) { nav.classList.remove("indicator-ready"); return; }
   if (!animate) ind.style.transition = "none";
-  ind.style.width = active.offsetWidth + "px";
+  ind.style.width = w + "px";
   ind.style.transform = `translateX(${active.offsetLeft}px)`;
+  nav.classList.add("indicator-ready");
   if (!animate) requestAnimationFrame(() => { ind.style.transition = ""; });
 }
 function renderChannels() {
@@ -1188,7 +1259,18 @@ function renderChannels() {
   nav.innerHTML = `<span class="chip-indicator" aria-hidden="true"></span>` +
     CHANNEL_IDS.map((id) =>
     `<button class="chip${id === channel ? " active" : ""}" data-channel="${id}">${T.channels[id]}</button>`).join("");
+  /* Position synchronously first — rAF can be throttled on iOS when the
+     page loads in background, which left an unpositioned 2px indicator
+     line and a capsule-less active chip. rAF/fonts/resize re-measure. */
+  moveChipIndicator(nav, false);
   requestAnimationFrame(() => moveChipIndicator(nav, false));
+  document.fonts?.ready.then(() => moveChipIndicator(nav, false));
+  if (!nav.dataset.indicatorWatch) {
+    nav.dataset.indicatorWatch = "1";
+    addEventListener("resize", () => moveChipIndicator(nav, false));
+    addEventListener("orientationchange", () =>
+      setTimeout(() => moveChipIndicator(nav, false), 120));
+  }
   nav.querySelectorAll(".chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       if (chip.dataset.channel === channel && feedMode === "home" && currentView === "home") return;
@@ -1996,11 +2078,9 @@ function openCardMenu(it, card) {
   $("#menuBlock").addEventListener("click", () => blockAuthor(it, card));
 }
 
-/* Share poster: OG cover + hook + QR, drawn on canvas, system share first. */
-async function makePoster(it) {
-  closeSheet();
-  toast(T.loading);
-  try {
+/* Share poster: preview first, then share/save/copy on confirm. */
+async function buildPosterBlob(it) {
+  {
     const { qrMatrix } = await import("/qr.js");
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
@@ -2048,21 +2128,63 @@ async function makePoster(it) {
     ctx.fillStyle = "rgba(255,255,255,0.7)";
     ctx.fillText("gitgit.songsong.win", 60, 1385);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    const file = new File([blob], `gitgit-${it.name}.png`, { type: "image/png" });
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: it.full_name, text: hook });
-    } else {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = file.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      toast(T.copied);
-    }
-  } catch {
-    toast(T.profileError);
+    if (!blob) throw new Error("poster_blob");
+    return { blob, hook, url };
   }
 }
+async function openPosterPreview(it) {
+  const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
+  openSheet(`
+    <h2>${T.posterPreview}</h2>
+    <div class="poster-preview" id="posterPreview">
+      <div class="poster-skeleton" aria-label="${T.posterMaking}"></div>
+      <p class="poster-status">${T.posterMaking}</p>
+    </div>
+    <div class="sheet-actions poster-actions">
+      <button class="btn primary" id="posterShare" disabled>${ICONS.share}${T.shareNow}</button>
+      <button class="btn" id="posterSave" disabled>${ICONS.image}${T.saveImage}</button>
+      <button class="btn" id="posterCopy">${ICONS.check}${T.copyLink}</button>
+    </div>`);
+  let built = null, objUrl = null;
+  const fail = () => {
+    const box = $("#posterPreview");
+    if (!box) return;
+    box.innerHTML = `<p class="poster-status">${T.posterFail}</p>
+      <button class="btn" id="posterRetry">${T.retry}</button>`;
+    $("#posterRetry")?.addEventListener("click", () => openPosterPreview(it));
+  };
+  try {
+    built = await buildPosterBlob(it);
+    objUrl = URL.createObjectURL(built.blob);
+    const box = $("#posterPreview");
+    if (!box) return;
+    box.innerHTML = `<img class="poster-img" src="${objUrl}" alt="${esc(it.full_name)}">`;
+    $("#posterShare").disabled = false;
+    $("#posterSave").disabled = false;
+  } catch { fail(); }
+  $("#posterShare")?.addEventListener("click", async () => {
+    if (!built) return;
+    const file = new File([built.blob], `gitgit-${it.name}.png`, { type: "image/png" });
+    try {
+      if (navigator.canShare?.({ files: [file] }))
+        await navigator.share({ files: [file], title: it.full_name, text: built.hook });
+      else if (navigator.share)
+        await navigator.share({ title: `gitgit · ${it.full_name}`, text: built.hook, url });
+      else throw new Error("no_share");
+    } catch (e) { if (e?.name !== "AbortError") toast(T.posterFail); }
+  });
+  $("#posterSave")?.addEventListener("click", () => {
+    if (!built || !objUrl) return;
+    const a = document.createElement("a");
+    a.href = objUrl; a.download = `gitgit-${it.name}.png`; a.click();
+    toast(T.copied);
+  });
+  $("#posterCopy")?.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(url); toast(T.shareCopied); }
+    catch { toast(url); }
+  });
+}
+function makePoster(it) { openPosterPreview(it); }
 
 function routeFromLocation() {
   const m = location.pathname.match(/^\/@([\w-]+)\/?$/);
@@ -2163,4 +2285,54 @@ if ("serviceWorker" in navigator) {
     if (!auth.user && authReason !== "denied" && authReason !== "secret")
       setTimeout(() => openLoginSheet(null, "me"), 650);
   }
+})();
+
+/* ---------- continuous curvature fallback ----------
+   corner-shape: squircle where supported (CSS). Elsewhere, clip key
+   surfaces to a superellipse (exponent 4, Apple-style continuous
+   curvature) polygon sized to the element, so image/border/background
+   share one silhouette with no leaked corners. Pills and avatars are
+   semicircles/circles already and are exempt. */
+(function squircleFallback() {
+  const forced = new URLSearchParams(location.search).has("squircle-fallback");
+  if (!forced && CSS.supports("corner-shape: squircle")) return;
+  document.body.classList.add("squircle-fallback");
+  const SEL = ".card .media,.work-tile,.work-og,.author-row,.settings-card," +
+    ".settings-row-btn,.segmented,.btn,.follow-btn,.search-box input," +
+    ".sheet-cover,#sheet,.install-row,.profile-partial,.skeleton .sk-media";
+  const seen = new WeakSet();
+  const corner = (cx, cy, r, a0) => {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) {
+      const a = a0 + (i / 8) * Math.PI / 2;
+      const c = Math.cos(a), s = Math.sin(a), e = 0.5; // 2/n, n=4
+      pts.push([cx + r * Math.sign(c) * Math.abs(c) ** e,
+                cy + r * Math.sign(s) * Math.abs(s) ** e]);
+    }
+    return pts;
+  };
+  const apply = (el) => {
+    const w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    const cs = getComputedStyle(el);
+    const rad = (v) => Math.min(parseFloat(v) || 0, w / 2, h / 2);
+    const tl = rad(cs.borderTopLeftRadius), tr = rad(cs.borderTopRightRadius);
+    const br = rad(cs.borderBottomRightRadius), bl = rad(cs.borderBottomLeftRadius);
+    if (!tl && !tr && !br && !bl) return;
+    const pts = [
+      ...corner(tl, tl, tl, Math.PI), ...corner(w - tr, tr, tr, -Math.PI / 2),
+      ...corner(w - br, h - br, br, 0), ...corner(bl, h - bl, bl, Math.PI / 2),
+    ];
+    el.style.clipPath = "polygon(" +
+      pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",") + ")";
+  };
+  const ro = new ResizeObserver((es) => es.forEach((e) => apply(e.target)));
+  const scan = (root) => {
+    const els = root.matches?.(SEL) ? [root] : [...(root.querySelectorAll?.(SEL) || [])];
+    els.forEach((el) => { if (!seen.has(el)) { seen.add(el); ro.observe(el); } apply(el); });
+  };
+  scan(document);
+  new MutationObserver((ms) => ms.forEach((m) =>
+    m.addedNodes.forEach((n) => { if (n.nodeType === 1) scan(n); })))
+    .observe(document.body, { childList: true, subtree: true });
 })();

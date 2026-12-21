@@ -1871,3 +1871,60 @@ html[data-theme="light"] .settings-card {
 .card { content-visibility: auto; contain-intrinsic-size: auto 100svh; }
 .work-tile { content-visibility: auto; contain-intrinsic-size: auto 320px; }
 .topic, .topic-link { min-height: 36px; display: inline-flex; align-items: center; }
+
+/* ---------- v19 topbar indicator hardening + continuous curvature ----------
+   Indicator is an enhancement only: until JS has measured and positioned
+   it (indicator-ready), it stays invisible and the active chip carries its
+   own capsule. A not-yet-positioned indicator must never render as the
+   2px vertical line seen on iPhone, nor leave 热门 without a capsule. */
+.chip-indicator { opacity: 0; }
+#channels.indicator-ready .chip-indicator { opacity: 1; }
+.chip.active { background: var(--card-2); border-color: var(--glass-border); }
+#channels.indicator-ready .chip.active { background: transparent; }
+.discover-channels .chip.active { background: var(--card-2); }
+
+/* Continuous curvature (Apple squircle) site-wide: every non-pill,
+   non-circle radius uses corner-shape where supported. Pills (999) and
+   avatars (50%) are already semicircles/circles — continuous by
+   construction — and stay untouched. Unsupported browsers get a JS
+   superellipse clip-path fallback (see app.js squircle fallback), which
+   clips image, border and background together so no corner leaks. */
+@supports (corner-shape: squircle) {
+  .card .media, .skeleton .sk-media, .skeleton .sk, .work-tile, .work-og,
+  .author-row, .settings-card, .settings-row-btn, .segmented,
+  .segmented button, .btn, .follow-btn, .search-box input, .sheet-cover,
+  .sheet-media, .install-row, .copy-btn, .profile-partial, #sheet,
+  .discover-card, .topic-card, .poster-card, .sk-retry, .profile-btn,
+  .library-row, .history-row, .search-row, .detail-card {
+    corner-shape: squircle;
+  }
+}
+body.squircle-fallback .card .media,
+body.squircle-fallback .work-tile { box-shadow: none; }
+
+/* poster preview sheet */
+.poster-preview { display: grid; justify-items: center; gap: 12px; }
+.poster-img {
+  width: min(100%, 340px); aspect-ratio: 3 / 4; object-fit: contain;
+  border-radius: var(--r-lg); border: 1px solid var(--border);
+  box-shadow: var(--shadow); background: #0d1117;
+}
+.poster-skeleton {
+  width: min(100%, 340px); aspect-ratio: 3 / 4; border-radius: var(--r-lg);
+  background: linear-gradient(100deg, var(--card) 40%, var(--card-2) 50%, var(--card) 60%);
+  background-size: 200% 100%; animation: poster-shimmer 1.4s ease infinite;
+}
+@keyframes poster-shimmer { to { background-position: -200% 0; } }
+.poster-status { color: var(--muted); font-size: 14px; text-align: center; margin: 0; }
+.poster-actions .btn[disabled] { opacity: 0.45; }
+@supports (corner-shape: squircle) {
+  .poster-img, .poster-skeleton { corner-shape: squircle; }
+}
+@media (prefers-reduced-motion: reduce) { .poster-skeleton { animation: none; } }
+
+/* detail sheet: one primary (Fork), rest secondary — rail owns
+   save/share/GitHub, detail must not repeat them */
+.detail-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.detail-secondary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.detail-secondary .btn { min-height: 48px; }
+.readme-lang { color: var(--muted); font-size: 12.5px; margin-top: -6px; }

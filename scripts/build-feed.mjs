@@ -84,6 +84,19 @@ async function enrichOne(item) {
       item.deploy = deploy;
     }
   } catch { /* metadata-only fallback */ }
+  /* Chinese README variant for zh-system detail sheets. */
+  for (const name of ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
+                      "README.zh.md", "README_zh-CN.md", "README-zh.md"]) {
+    try {
+      const r = await fetch(
+        `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/${name}`,
+        { headers: { "User-Agent": HEADERS["User-Agent"] } });
+      if (!r.ok) continue;
+      const parsed = parseReadme((await r.text()).slice(0, 300000),
+        item.full_name, item.default_branch);
+      if (parsed.summary) { item.summary_zh = parsed.summary; break; }
+    } catch { /* next candidate */ }
+  }
   if (!item.hook) item.hook = cleanDescription(item.description);
   item.enriched_at = new Date().toISOString();
 }
@@ -108,7 +121,7 @@ async function main() {
         if (old) {
           const keep = {
             hook: old.hook, media: old.media, install: old.install,
-            summary: old.summary, deploy: old.deploy, enriched_at: old.enriched_at,
+            summary: old.summary, summary_zh: old.summary_zh, deploy: old.deploy, enriched_at: old.enriched_at,
           };
           Object.assign(old, fresh, keep);
           old.channels = [...new Set([...(old.channels || []), channel])];
