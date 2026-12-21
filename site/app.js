@@ -996,7 +996,7 @@ function renderChannels() {
     });
   });
 }
-$("#searchBtn").addEventListener("click", () => openSearch());
+$("#searchBtn")?.addEventListener("click", () => openSearch());
 $("#infoBtn").addEventListener("click", async () => {
   await ensureAuth();
   openSheet(`

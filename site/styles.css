@@ -1467,3 +1467,16 @@ body[data-view="profile"] #topbar { display: none; }
   .hook { font-size: 14.5px; -webkit-line-clamp: 2; }
   .rail-btn .circle { width: 44px; height: 44px; }
 }
+/* v13 fix: card-info back in flow (was absolute in immersive layer) */
+.card-info {
+  position: static; left: auto; right: auto; bottom: auto; z-index: auto;
+  text-shadow: none; gap: 10px;
+}
+.meta-author { color: var(--muted); font-size: 15.5px; font-weight: 600; min-height: 30px; }
+.hook { color: var(--text); font-size: 16.5px; font-weight: 400; -webkit-line-clamp: 3; }
+.stats { color: var(--muted); font-size: 14.5px; }
+.rail-btn { color: var(--text); filter: none; }
+.rail-btn .label { color: var(--text); }
+#authBtn { flex: none; }
+#infoBtn { flex: none; }
+.repo-title { font-size: clamp(24px, 6.6vw, 31px); }
