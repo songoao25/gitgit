@@ -1,6 +1,10 @@
 # gitgit
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/songoao25/gitgit)](https://github.com/songoao25/gitgit/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/songoao25/gitgit)](https://github.com/songoao25/gitgit/forks)
+[![Last commit](https://img.shields.io/github/last-commit/songoao25/gitgit)](https://github.com/songoao25/gitgit/commits)
+[![Issues](https://img.shields.io/github/issues/songoao25/gitgit)](https://github.com/songoao25/gitgit/issues)
 [![Live](https://img.shields.io/badge/live-gitgit.songsong.win-black.svg)](https://gitgit.songsong.win)
 [![Cloudflare Pages](https://img.shields.io/badge/Cloudflare-Pages-f38020.svg)](https://pages.cloudflare.com)
 
@@ -65,5 +69,4 @@ production secret（OAuth App 回调地址：
 
 ## 许可证
 
-本项目及作者个人全部开源项目均采用 MITNC-1.0（MIT + No Claude）许可证。
-见 [LICENSE](LICENSE)。
+本项目及作者个人全部开源项目均采用 [MITNC-1.0（MIT + No Claude）](LICENSE) 许可证。
