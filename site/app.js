@@ -11,7 +11,7 @@
 const LANG = (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en";
 const STR = {
   zh: {
-    channels: { following: "关注", recommend: "热门", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "关注", recommend: "热门", news: "资讯", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "正在为你挑项目…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
@@ -50,7 +50,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", reviewApprove: "通过", reviewReject: "拒绝",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -74,7 +74,7 @@ const STR = {
     srcMentioned: "与你相关", srcFollowing: "关注的人更新", srcRelated: "星标相关", srcLiveNew: "实时新项目",
   },
   en: {
-    channels: { following: "Following", recommend: "Hot", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "Following", recommend: "Hot", news: "News", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "Picking projects for you…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
@@ -113,7 +113,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", reviewApprove: "Approve", reviewReject: "Reject",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -140,7 +140,8 @@ const STR = {
 const T = STR[LANG];
 document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
 
-const CHANNEL_IDS = ["recommend", "following", "today", "new", "ai", "selfhosted", "tools", "fun", "python", "typescript", "rust", "go"];
+const CHANNEL_IDS = ["recommend", "following", "news"];
+const DISCOVER_CHANNEL_IDS = ["today", "new", "ai", "selfhosted", "tools", "fun", "python", "typescript", "rust", "go"];
 const LANG_COLORS = { Python: "#3572A5", TypeScript: "#3178c6", JavaScript: "#f1e05a", Rust: "#dea584", Go: "#00ADD8", Java: "#b07219", "C++": "#f34b7d", C: "#555555", Swift: "#F05138", Kotlin: "#A97BFF", Ruby: "#701516", PHP: "#4F5D95", Shell: "#89e051", Vue: "#41b883", Dart: "#00B4AB", Zig: "#ec915c", Lua: "#000080", Haskell: "#5e5086", Elixir: "#6e4a7e" };
 
 const $ = (s) => document.querySelector(s);
@@ -981,10 +982,15 @@ function makeCard(it) {
   card.className = "card";
   card.dataset.full = it.full_name;
   card.style.setProperty("--lang", LANG_COLORS[it.language] || "#2f81f7");
-  card.innerHTML = cardHTML(it);
-  wireCarousel(card, it);
-  refreshStarBtn(card);
-  wireCard(card, it);
+  if (it.kind === "news") {
+    card.innerHTML = newsCardHTML(it);
+    wireNewsCard(card, it);
+  } else {
+    card.innerHTML = cardHTML(it);
+    wireCarousel(card, it);
+    refreshStarBtn(card);
+    wireCard(card, it);
+  }
   observer.observe(card);
   return card;
 }
@@ -1176,7 +1182,10 @@ const observer = new IntersectionObserver((entries) => {
       if (settledFull && settledSince) {
         const dwell = (Date.now() - settledSince) / 1000;
         const prev = itemByFull.get(settledFull);
-        if (prev && dwell >= 6) learnTaste(prev, 0.5);
+        if (prev?.kind === "news") {
+          if (dwell >= 6) tuneNewsRatio(0.02);
+          else if (dwell < 1.2) tuneNewsRatio(-0.02);
+        } else if (prev && dwell >= 6) learnTaste(prev, 0.5);
         else if (prev && dwell < 1.2) learnTaste(prev, -0.15);
       }
       settledFull = full; settledSince = Date.now();
@@ -1648,7 +1657,17 @@ async function loadFeed(reset) {
       return;
     }
     let items;
-    if (channel === "following") {
+    if (channel === "news") {
+      const all = await loadNews();
+      items = all.filter((it) => !rendered.has(it.full_name)).slice(0, 16);
+      page = 1;
+      hasMore = all.length > items.length;
+      if (!items.length && reset) {
+        feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
+        feedEl.innerHTML = emptyState(ICONS.compass, T.newsEmpty);
+        return;
+      }
+    } else if (channel === "following") {
       const res = await fetch("/api/following-feed");
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "following failed");
@@ -1692,6 +1711,22 @@ async function loadFeed(reset) {
             }
           }
         } catch { /* pool only */ }
+      }
+      /* small news share mixed into Hot, ratio adapts to dwell */
+      if (channel === "recommend") {
+        const news = (await loadNews()).filter((it) =>
+          !rendered.has(it.full_name) && !items.some((x) => x.full_name === it.full_name));
+        if (news.length) {
+          const every = Math.max(3, Math.round(1 / newsRatio()));
+          const merged = [];
+          let ni = 0;
+          items.forEach((it, i) => {
+            merged.push(it);
+            if (i >= 2 && (i - 2) % every === every - 1 && ni < news.length)
+              merged.push(news[ni++]);
+          });
+          items = merged;
+        }
       }
       page += 1;
       hasMore = localQueue.length > 0;
@@ -2753,7 +2788,7 @@ async function renderDiscover() {
   discoverLoaded = true;
   discoverEl.innerHTML = `
     <h2 class="discover-title">${T.browseChannels}</h2>
-    <div class="discover-channels">${CHANNEL_IDS.map((id) =>
+    <div class="discover-channels">${DISCOVER_CHANNEL_IDS.map((id) =>
       `<button class="chip discover-chip" data-channel="${id}">${T.channels[id]}</button>`).join("")}</div>
     <h2 class="discover-title">${T.topicRank}</h2>
     <div class="discover-channels" id="topicRank"></div>
@@ -3002,6 +3037,89 @@ function renderSettings() {
   });
 }
 
+
+/* ---------- news （资讯） ----------
+   High-quality public RSS via /api/news (edge-cached 30 min).
+   A small share mixes into Hot; the share adapts to dwell:
+   lingering on news raises it, quick-skipping lowers it. */
+let newsCache = null, newsCacheAt = 0;
+const newsRatio = () => {
+  const r = store.get("newsRatio", 0.12);
+  return Math.max(0.03, Math.min(0.3, r));
+};
+function tuneNewsRatio(delta) {
+  store.set("newsRatio", Math.max(0.03, Math.min(0.3, newsRatio() + delta)));
+}
+async function loadNews() {
+  if (newsCache && Date.now() - newsCacheAt < 900000) return newsCache;
+  try {
+    const res = await fetch("/api/news");
+    if (!res.ok) throw new Error("news failed");
+    const data = await res.json();
+    newsCache = (data.items || []).map((n, i) => ({
+      kind: "news", full_name: "news:" + hashNum(n.url).toString(36),
+      owner: n.source, name: n.title, title: n.title, source: n.source,
+      url: n.url, summary: n.summary, image: n.image, published: n.published,
+      stars: 0, forks: 0, topics: [], channels: ["news"],
+    }));
+    newsCacheAt = Date.now();
+  } catch { newsCache = newsCache || []; }
+  return newsCache;
+}
+function newsCardHTML(it) {
+  const when = it.published ? new Date(it.published).toLocaleDateString() : "";
+  return `
+  <div class="card-inner">
+    <div class="media news-media" data-act="news">
+      ${it.image
+        ? `<img class="news-img" src="${esc(it.image)}" alt="" loading="lazy" onerror="this.remove()">`
+        : `<div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)}</span><span class="fb-name">${esc(T.newsTag)}</span></div>`}
+      <span class="media-badge">${esc(T.newsTag)}</span>
+    </div>
+    <div class="card-info">
+      <div class="meta-author news-source"><span>${esc(it.source)}</span><span class="news-when">${esc(when)}</span></div>
+      <h2 class="repo-title news-title" data-act="news">${esc(it.title)}</h2>
+      <p class="card-summary">${esc(it.summary || "")}</p>
+      <div class="topic-row"><span class="smart-chip">${esc(T.newsTag)} · ${esc(it.source)}</span></div>
+    </div>
+  </div>
+  <div class="rail-actions">
+    <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
+    <button class="rail-btn act-later" aria-label="${T.later}"><span class="circle"><span class="rail-icon">${ICONS.bookmark}</span></span><span class="label">${T.later}</span></button>
+  </div>`;
+}
+function openNewsPost(it) {
+  tuneNewsRatio(0.01);
+  openSheet(`
+    <p class="legal">${esc(T.newsTag)} · ${esc(it.source)}${it.published ? " · " + new Date(it.published).toLocaleString() : ""}</p>
+    <h2>${esc(it.title)}</h2>
+    ${it.image ? `<img class="news-post-img" src="${esc(it.image)}" alt="">` : ""}
+    <p class="news-post-body">${esc(it.summary || "")}</p>
+    <div class="sheet-actions">
+      <a class="btn primary" href="${esc(it.url)}" target="_blank" rel="noopener">${T.readOriginal}</a>
+    </div>`);
+  setSheetFull(true);
+}
+function wireNewsCard(card, it) {
+  card.querySelectorAll('[data-act="news"]').forEach((el) =>
+    el.addEventListener("click", () => openNewsPost(it)));
+  card.querySelector(".act-share")?.addEventListener("click", async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: it.title, url: it.url });
+      else { await navigator.clipboard.writeText(it.url); toast(T.copied); }
+    } catch { /* user cancelled */ }
+  });
+  const laterBtn = card.querySelector(".act-later");
+  const sync = () => laterBtn?.classList.toggle("starred",
+    laterList.some((x) => x.full_name === it.full_name));
+  sync();
+  laterBtn?.addEventListener("click", () => {
+    const i = laterList.findIndex((x) => x.full_name === it.full_name);
+    if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
+    else { laterList.unshift({ full_name: it.full_name, ts: Date.now(), news: it }); toast(T.laterDone); }
+    persistPrefs(); sync();
+  });
+}
 
 /* ---------- comments (self-hosted, D1) ----------
    Counts: batch-fetched for rendered cards, cached 5 min locally

@@ -285,4 +285,14 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   check("v49 sensitive held for review", api.includes('verdict.held ? "held"') && mod.includes("normalizeText"));
   check("v49 d1 binding", fs.readFileSync(new URL("../site/wrangler.toml", import.meta.url), "utf8").includes("gitgit-comments"));
 }
+// v50 three channels + news mix
+{
+  check("v50 three top channels", app.includes('const CHANNEL_IDS = ["recommend", "following", "news"];'));
+  check("v50 news dwell ratio", app.includes("tuneNewsRatio(0.02)") && app.includes("tuneNewsRatio(-0.02)") && app.includes("newsRatio()"));
+  check("v50 news mixed small share", app.includes("small news share mixed into Hot"));
+  check("v50 news post sheet", app.includes("openNewsPost") && app.includes("readOriginal"));
+  const fs = await import("node:fs");
+  const api = fs.readFileSync(new URL("../site/functions/api/news.js", import.meta.url), "utf8");
+  check("v50 news public sources cached", api.includes("hnrss.org") && api.includes("s-maxage=1800"));
+}
 process.exit(fails ? 1 : 0);
