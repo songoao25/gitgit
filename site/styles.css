@@ -2718,3 +2718,47 @@ html[data-theme="light"] .card .media {
   .rail-actions { gap: var(--sp-10); bottom: calc(var(--sp-14) + var(--safe-bottom)); }
   .rail-btn .circle { width: 44px; height: 44px; }
 }
+
+/* ---------- v25: loading first-frame theme (松松截图白闪) ----------
+   Root cause: --amb-* only existed via @property initial-value
+   var() (invalid in Safari) + JS inline after media sampling, so
+   body background was invalid until then -> transparent -> white
+   canvas under dark topbar/white text. Fix: ambient defaults are
+   real theme tokens from first frame; html/body always carry the
+   theme base color; media/skeleton placeholders are themed. */
+html[data-theme="dark"] {
+  --amb-a: #10151d; --amb-b: #0d1117; --amb-c: #0a0e14;
+  color-scheme: dark;
+}
+html[data-theme="light"] {
+  --amb-a: #eef2f7; --amb-b: #f6f8fa; --amb-c: #e8edf3;
+  color-scheme: light;
+}
+html, body { background-color: var(--bg-deep); color: var(--text); }
+body {
+  background:
+    radial-gradient(115% 58% at 16% -8%, color-mix(in srgb, var(--amb-a, var(--bg)) 58%, transparent), transparent 60%),
+    radial-gradient(105% 52% at 90% 10%, color-mix(in srgb, var(--amb-b, var(--bg)) 46%, transparent), transparent 58%),
+    radial-gradient(120% 62% at 50% 114%, color-mix(in srgb, var(--amb-c, var(--bg-deep)) 34%, transparent), transparent 62%),
+    var(--bg-deep);
+  background-attachment: fixed;
+}
+.card .media, .carousel .slide { background: var(--card-2); }
+.carousel .slide-media { background: var(--card-2); }
+.carousel .slide-og .slide-media { background: var(--card); }
+.skeleton {
+  background: radial-gradient(90% 60% at 50% 38%, var(--amb-a, var(--bg)) 0%, var(--bg-deep) 72%);
+  color: var(--text);
+}
+.skeleton .sk { background: var(--card-2); }
+#loading { color: var(--text); background: var(--glass); border: 1px solid var(--glass-border); }
+/* v25 rail: smaller, wholly below cover lower edge, touch >=44 */
+.rail-actions { right: var(--sp-12); bottom: calc(var(--sp-24) + var(--safe-bottom)); gap: var(--sp-12); }
+.rail-btn { min-width: 48px; min-height: 44px; gap: var(--sp-4); }
+.rail-btn .circle { width: 46px; height: 46px; }
+.rail-btn .ic { width: 22px; height: 22px; }
+.rail-btn .label { font-size: 12px; }
+@media (max-height: 500px) {
+  .rail-actions { gap: var(--sp-8); bottom: calc(var(--sp-12) + var(--safe-bottom)); }
+  .rail-btn .circle { width: 44px; height: 44px; }
+}

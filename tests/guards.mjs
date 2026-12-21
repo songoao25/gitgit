@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../site/app.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../site/styles.css", import.meta.url), "utf8");
 const glass = readFileSync(new URL("../site/glass.js", import.meta.url), "utf8");
+const index = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const session = readFileSync(new URL("../site/functions/_lib/session.js", import.meta.url), "utf8");
 let fails = 0;
 const check = (name, ok) => { console.log((ok ? "PASS" : "FAIL") + " " + name); if (!ok) fails++; };
@@ -94,4 +95,11 @@ check("v24 fine badge/dots", css.includes(".carousel-dots .dot { width: 5px") &&
   if (undef.length) console.log("  undefined classes: " + undef.join(", "));
   check("hard constraint: only library classes in templates", undef.length === 0);
 }
+// v25 first-frame theme: no white flash, ambient defaults themed
+check("first-frame inline theme bg", index.includes('e.style.backgroundColor=d?"#010409":"#ffffff"') && index.includes("color-scheme:dark"));
+check("ambient defaults dark+light", css.includes('--amb-a: #10151d') && css.includes('--amb-a: #eef2f7'));
+check("html body theme base", css.includes("html, body { background-color: var(--bg-deep); color: var(--text); }"));
+check("media placeholder themed not white", css.includes(".carousel .slide-og .slide-media { background: var(--card); }"));
+check("v25 rail smaller below cover", css.includes(".rail-btn .circle { width: 46px; height: 46px; }") && css.includes(".rail-btn .ic { width: 22px; height: 22px; }"));
+check("v25 rail touch >=44", css.includes(".rail-btn { min-width: 48px; min-height: 44px;"));
 process.exit(fails ? 1 : 0);
