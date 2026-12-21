@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../site/app.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../site/styles.css", import.meta.url), "utf8");
+const glass = readFileSync(new URL("../site/glass.js", import.meta.url), "utf8");
 let fails = 0;
 const check = (name, ok) => { console.log((ok ? "PASS" : "FAIL") + " " + name); if (!ok) fails++; };
 // zh strings: 星标/复刻 unified (Star/Fork only as gloss after 星标/复刻)
@@ -22,4 +23,34 @@ check("alignment flex rows", /\.settings-row-btn[^{]*\{[^}]*align-items: center/
 check("cover 2:1 full width", css.includes(".card .media { width: 100%; aspect-ratio: 2 / 1;"));
 check("glass tint contrast dark .84", css.includes("rgba(22,27,34,0.84)"));
 check("channel layering padding 136", css.includes("padding-top: calc(136px"));
+
+// v23 single-source contour + unified upper-left light
+check("glass lens radius from host", glass.includes("radius: radiusOf(el, cs)"));
+check("glass no default radius 32 reliance", !/radius:\s*32/.test(glass));
+check("glass skips transparent ghost", glass.includes("isTransparent(cs.backgroundColor)"));
+check("surface covers border box", css.includes(".lg-surface-layer") && css.includes("inset: -1px"));
+check("surface inherits radius+corner-shape", css.includes("border-radius: inherit") && css.includes("corner-shape: inherit"));
+check("host border transparent when glass", css.includes(".lg-host") && /\.lg-host \{[^}]*border-color: transparent !important/.test(css));
+check("light source tokens", css.includes("--edge-hl") && css.includes("--hl-top") && glass.includes("lightAngle: -120"));
+check("chip indicator fill only", /\.chip-indicator \{[^}]*border-color: transparent/.test(css.slice(css.indexOf("v23"))));
+check("guide title centered no pad", css.includes("#sheetBody .guide-head h2 { padding-right: 0"));
+check("cover 12px margins", css.includes(".card { padding-left: 12px; padding-right: 12px; }"));
+
+check("no tr-btn trace in app", !app.includes("tr-btn"));
+check("ambient bg vars", css.includes("@property --amb-a") && app.includes("ambFromCard"));
+check("tags two-row clamp", css.includes("max-height: 80px; overflow: hidden"));
+check("topbar mask", css.includes("mask-image: linear-gradient(180deg, #000 74%"));
+
+check("default channel hot first", app.includes('CHANNEL_IDS = ["recommend", "following"'));
+check("live supplement merge", app.includes("/api/live-feed") && app.includes("source_label"));
+check("segmented groove track", css.includes("#channels {") && css.includes("inset 0 1px 3px"));
+check("glass only chrome", !glass.includes("#sheet .btn"));
+
+check("profile proxy when signed in", app.includes("/api/profile?login="));
+check("no toast when content showing", app.includes("data.partial && !data.works.length"));
+
+check("no 喜欢/收藏 residue", !/喜欢|收藏/.test(app.slice(app.indexOf("zh: {"), app.indexOf("en: {"))));
+check("rail four buttons", app.includes("act-fork") && app.includes("act-later") && !app.includes("act-github"));
+check("profile three tabs", app.includes('data-tab="forks"') && app.includes("starredGroups"));
+check("sheet detent", app.includes("setSheetFull"));
 process.exit(fails ? 1 : 0);

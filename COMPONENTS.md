@@ -106,3 +106,16 @@
 - Terminology: zh 星标/复刻 everywhere incl. detail meta and works stats; Star/Fork only as gloss.
 - Translation chain: cache -> browser Translator -> Microsoft Edge free -> Google free -> MyMemory, all visitor-IP, failure falls back to original with small 译 entry.
 - Guards: `node tests/guards.mjs` (15 assertions) must pass before deploy.
+
+## v23 圆角轮廓单源 + 光源规范（写死）
+- 一个控件只有一个轮廓：宿主 border-radius + corner-shape(squircle) 是唯一剪影；边框、clip-path、玻璃 surface、透镜高光边全部继承同一剪影，禁止内层再画一圈框（双层描边事故）。
+- 玻璃 surface 覆盖宿主完整 border box（inset:-1px）、border-radius/corner-shape: inherit、承载唯一边框；宿主边框/背景透明。透镜 radius 必须读宿主实际圆角，禁止引擎默认值。透明 ghost 按钮不上透镜。
+- 光源全局左上：玻璃 lightAngle -120；CSS 高光只用 --edge-hl 令牌（上边最亮、左边次之、下边微影），投影正下方 --drop。深浅两色令牌在 styles.css v23 块，禁止各组件自创高光方向。
+- 频道指示器只填充不描边，选中胶囊边框是唯一轮廓。
+- 封面近屏宽定死：手机左右边距 12px、严格 2:1、文案左缘对齐封面、侧轨只占信息区右侧 76px。
+- 引导页光学居中：标题/术语/按钮组与 sheet 同中心（偏差≤1px），行图标与文字块垂直居中对齐。
+- 翻译零痕迹：卡片/详情不出现译文·原文小字，系统语言直接显示，开关与目标语言只在设置，失败静默原文。
+- 自适应背景：当前媒体主色（canvas 取色缓存，视频取首帧）混色整页，竖刷/横滑平滑过渡（@property 颜色过渡），深浅色混向主题底保证对比度。
+- 标签限行：智能标签+topics 合并最多两行（80px），超出收起，禁止半截裁切。
+- 竖刷顶栏遮罩：渐变+模糊+mask，上一卡文字在顶栏下自然淡出；卡片吸附节奏与封面位置统一。
+- iOS27 令牌正本见 DESIGN.md「iOS 27 液态玻璃体系」；新组件先查令牌表，偏离登记。

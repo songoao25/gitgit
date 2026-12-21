@@ -2210,3 +2210,243 @@ body:not([data-view="home"]) #channels { display: none; }
 .guide-terms { margin: 10px 0 14px; font-size: 13px; }
 /* v51: cover height strictly 2:1 (kill legacy height:100%) */
 .card .media { height: auto; }
+
+/* ---------- v23: single-source contour + unified light + guide center
+   + near-screen-width cover (松松批圆角双层描边/光源没适配/引导没居中/
+   封面太小). Contour rule: ONE outline per control — host radius +
+   corner-shape is the silhouette; border, clip, glass surface and
+   specular rim all inherit it, never a second frame inside.
+   Light source: upper-left everywhere (glass lightAngle -120):
+   top edge brightest, left edge weaker, bottom edge faint shade,
+   drop shadow straight below. Tokens below are the only highlight. */
+html[data-theme="dark"] {
+  --hl-top: rgba(255,255,255,0.30); --hl-left: rgba(255,255,255,0.11);
+  --hl-bottom: rgba(255,255,255,0.05); --drop: 0 4px 16px rgba(0,0,0,0.24);
+}
+html[data-theme="light"] {
+  --hl-top: rgba(255,255,255,0.95); --hl-left: rgba(255,255,255,0.55);
+  --hl-bottom: rgba(31,35,40,0.07); --drop: 0 4px 16px rgba(31,35,40,0.12);
+}
+:root {
+  --edge-hl: inset 0 1px 0 var(--hl-top), inset 1px 0 0 var(--hl-left),
+    inset 0 -1px 0 var(--hl-bottom);
+}
+/* glass host: outline lives on the surface layer only */
+.lg-host {
+  position: relative; isolation: isolate;
+  background: transparent !important; border-color: transparent !important;
+}
+.lg-surface-layer {
+  position: absolute; inset: -1px; z-index: -1; pointer-events: none;
+  border: 1px solid transparent; border-radius: inherit;
+  corner-shape: inherit; box-shadow: var(--edge-hl);
+}
+.lg-on { box-shadow: var(--drop) !important; }
+/* every control/card edge lit from the same upper-left source */
+.btn, .mirror-link, .settings-row-btn, .follow-btn, .chip, .topic-chip,
+.smart-chip, .glass-btn, #authBtn, #backPill, .sheet-close,
+.rail-btn .circle, .segmented, .search-box input, .install-row,
+.guide-ic, .empty-ic, .switch {
+  box-shadow: var(--edge-hl), var(--drop);
+}
+.btn.primary, .btn.github { box-shadow: var(--edge-hl), var(--drop); }
+.btn.danger-ghost { box-shadow: none; }
+.work-tile, .author-row, .settings-card, .discover-card, .topic-card,
+.gallery-item, .poster-img, .sheet-cover, .sheet-media {
+  box-shadow: var(--edge-hl), var(--drop);
+}
+.card .media { box-shadow: var(--edge-hl), 0 18px 44px rgba(0,0,0,0.34); }
+html[data-theme="light"] .card .media {
+  box-shadow: var(--edge-hl), 0 18px 44px rgba(31,35,40,0.18);
+}
+#sheet { box-shadow: inset 0 1px 0 var(--hl-top), var(--shadow); }
+/* channel indicator: fill only, active chip border is the one outline */
+.chip-indicator {
+  top: 0; height: 100%; border-color: transparent;
+  box-shadow: var(--edge-hl);
+}
+/* squircle clip fallback: clipped silhouette replaces shadow too */
+body.squircle-fallback .btn, body.squircle-fallback .mirror-link,
+body.squircle-fallback .work-tile, body.squircle-fallback .card .media,
+body.squircle-fallback .gallery-item, body.squircle-fallback .poster-img,
+body.squircle-fallback .settings-card, body.squircle-fallback .author-row {
+  box-shadow: none;
+}
+/* cover near screen width (v1): 12px side margins, 2:1, text aligned
+   to cover edge, rail column reserved only on the info block */
+.card { padding-left: 12px; padding-right: 12px; }
+.card-info { padding-right: 76px; }
+@media (min-width: 700px) { .card { padding-left: 20px; padding-right: 20px; } }
+/* guide optical centering: title/terms/buttons share sheet center;
+   #sheetBody h2 padding-right must not pull the guide title left */
+#sheetBody .guide-head { text-align: center; }
+#sheetBody .guide-head h2 { padding-right: 0; text-align: center; }
+.guide-brand { text-align: center; }
+#sheetBody .guide-terms { text-align: center; margin-left: auto; margin-right: auto; }
+.guide-row { align-items: center; padding-left: 0; padding-right: 0; }
+.guide-row p { flex: 1 1 auto; min-width: 0; }
+.guide-list, .guide-head, .guide-terms { width: 100%; }
+
+/* ---------- v23b: adaptive ambient bg, tag clamp, topbar mask,
+   zero-trace translation ----------
+   Apple Music wash: --amb-a/b/c sampled from current media, mixed
+   toward theme base in JS; @property makes the retint cross-fade. */
+@property --amb-a { syntax: "<color>"; inherits: true; initial-value: #10151d; }
+@property --amb-b { syntax: "<color>"; inherits: true; initial-value: #0d1117; }
+@property --amb-c { syntax: "<color>"; inherits: true; initial-value: #0a0e14; }
+html[data-theme="light"] {
+  --amb-a: #eef2f7; --amb-b: #f6f8fa; --amb-c: #e8edf3;
+}
+:root { transition: --amb-a 720ms ease, --amb-b 720ms ease, --amb-c 720ms ease; }
+body {
+  background:
+    radial-gradient(120% 70% at 18% -6%, var(--amb-a), transparent 62%),
+    radial-gradient(110% 65% at 88% 12%, var(--amb-b), transparent 60%),
+    radial-gradient(130% 80% at 50% 112%, var(--amb-c), transparent 65%),
+    var(--bg-deep);
+  background-attachment: fixed;
+}
+#feed { background: transparent; }
+.card { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  :root { transition: none; }
+}
+/* tags: smart + topics merged, max two rows, never half-cut */
+.topic-row {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  max-height: 80px; overflow: hidden; align-content: flex-start;
+}
+.topic-chip, .smart-chip { height: 36px; min-height: 36px; flex: none; }
+/* swipe: topbar zone carries a gradient blur mask so the outgoing
+   card's text dissolves under it instead of colliding with channels */
+#topbar {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg-deep) 88%, transparent) 58%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  mask-image: linear-gradient(180deg, #000 74%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 74%, transparent);
+  padding-bottom: 18px;
+}
+/* translation leaves no trace on cards/detail */
+.tr-btn, .hook-row { display: none !important; }
+
+/* ---------- v23c: perf + Apple grouped lists ----------
+   Glass lenses only on floating chrome; list surfaces plain.
+   Backdrop blur kept only where it earns it (topbar mask, badges). */
+.chip, .topic-chip, .glass-btn, #authBtn, #backPill, #toast {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.menu-list {
+  margin: 14px 0 0; border-radius: var(--r-lg); overflow: hidden;
+  background: var(--card); border: 1px solid var(--border);
+  box-shadow: var(--edge-hl);
+  corner-shape: squircle;
+}
+.menu-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 52px; padding: 0 16px; text-align: left;
+  font-size: 16px; font-weight: 600; color: var(--text);
+  background: transparent; position: relative;
+}
+.menu-row + .menu-row::before {
+  content: ""; position: absolute; left: 48px; right: 0; top: 0;
+  height: 1px; background: var(--border);
+}
+.menu-row .ic { width: 21px; height: 21px; color: var(--muted); flex: none; }
+.menu-row > span:not(.chev) { flex: 1 1 auto; min-width: 0; }
+.menu-row .chev { color: var(--muted); font-size: 20px; font-weight: 400; flex: none; }
+.menu-row:active { background: var(--card-2); }
+/* settings: grouped list rows, not full-width centered capsules */
+.settings-card { padding: 0; overflow: hidden; }
+.settings-card .segmented { margin: 12px; }
+.settings-card .settings-row, .settings-card .settings-row-btn {
+  min-height: 52px; padding: 0 16px; width: 100%;
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  justify-content: flex-start; border-radius: 0; position: relative;
+  font-size: 16px; font-weight: 600;
+}
+.settings-card > * + *::before {
+  content: ""; position: absolute; left: 16px; right: 0; top: 0;
+  height: 1px; background: var(--border);
+}
+.settings-card .settings-row-btn .ic { width: 21px; height: 21px; color: var(--muted); }
+.settings-card .settings-row-btn:active { background: var(--card-2); transform: none; }
+.settings-about { padding: 14px 16px; }
+.settings-card .empty-state { padding: 22px 20px; }
+.settings-card > * { position: relative; }
+.settings-card > .segmented::before, .settings-card > .empty-state::before { display: none; }
+#sheetBody .guide-row p { margin: 0; }
+
+/* v23d audit fixes */
+.settings-card .settings-row-btn { background: transparent; margin: 0; box-shadow: none; }
+.settings-card .settings-switch-row { justify-content: space-between; }
+#feed {
+  mask-image: linear-gradient(180deg, transparent 0, #000 128px);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 128px);
+}
+#topbar {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg-deep) 92%, transparent) 72%, transparent);
+  mask-image: linear-gradient(180deg, #000 86%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent);
+}
+
+/* v23e: iOS27 segmented channel track + source labels */
+#channels {
+  background: color-mix(in srgb, var(--card-2) 72%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  padding: 3px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.22), inset 0 -1px 0 var(--hl-bottom);
+  corner-shape: squircle;
+}
+#channels .chip {
+  background: transparent; border-color: transparent; box-shadow: none;
+  min-height: 38px;
+}
+#channels .chip.active { color: var(--text); font-weight: 750; }
+.chip-indicator {
+  top: 3px; height: calc(100% - 6px);
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--edge-hl), 0 3px 10px rgba(0,0,0,0.20);
+  transition: transform 440ms var(--ease-snappy), width 440ms var(--ease-snappy);
+}
+.source-label {
+  padding: 3px 10px; border-radius: var(--r-pill);
+  font-size: 12.5px; font-weight: 750; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
+/* v23f: iOS27 liquid-glass toast — small capsule, upper-left light */
+#toast {
+  bottom: calc(28px + var(--safe-bottom));
+  max-width: min(84vw, 360px);
+  padding: 9px 16px; border-radius: var(--r-pill);
+  font-size: 13.5px; font-weight: 650; line-height: 1.45;
+  background: var(--glass); color: var(--text);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(20px) saturate(1.7);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  box-shadow: var(--edge-hl), 0 10px 30px rgba(0,0,0,0.28);
+  corner-shape: squircle;
+}
+.settings-card { gap: 0; }
+
+/* v23g: profile full page (no black slab), sheet detents, star groups */
+#profile, #discover, #settings, #search, #library { background: transparent; }
+#profile { padding-top: calc(8px + var(--safe-top)); }
+.profile-topbar { padding-top: 4px; }
+#sheet { transition: height 440ms var(--ease-snappy), max-height 440ms var(--ease-snappy), border-radius 440ms var(--ease-snappy); }
+#sheet.full {
+  height: 100dvh; max-height: 100dvh; border-radius: 0;
+  padding-top: var(--safe-top);
+}
+.star-group-title {
+  display: flex; align-items: center; gap: 8px;
+  margin: 20px 2px 10px; font-size: 15px; font-weight: 750; color: var(--text);
+}
+.star-group-title .lang-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.profile-tabs button { flex: 1; }
