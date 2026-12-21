@@ -64,7 +64,7 @@ function release(el) {
   el.querySelector(":scope > .lg-surface-layer")?.remove();
 }
 function scan() {
-  document.querySelectorAll("#infoBtn, #authBtn, #backPill, .chip-indicator")
+  document.querySelectorAll("#infoBtn, #authBtn, #backPill")
     .forEach((el) => apply(el));
   // v23 perf: lenses ONLY on floating chrome (topbar/rail). Sheet and
   // list buttons are plain surfaces — SVG displacement on every big

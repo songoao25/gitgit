@@ -44,7 +44,7 @@ const STR = {
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的项目", emptyForks: "还没有复刻的项目",
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "演示与截图", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "演示与截图", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `${s} star`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
@@ -106,7 +106,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Demo & screenshots", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Demo & screenshots", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -778,10 +778,15 @@ function mediaListOf(it) {
 function carouselSlides(it) {
   const og = { t: "img", u: `https://opengraph.githubassets.com/1/${it.full_name}`, k: "og" };
   const list = mediaListOf(it);
-  return list.length ? [...list.slice(0, 5), og] : [og];
+  if (list.length) return [...list.slice(0, 5), og];
+  /* no README visuals: smart info carousel, never an empty cover */
+  const info = [{ t: "info", k: "hook", text: shortHook(it) }];
+  if (it.install) info.push({ t: "info", k: "install", text: it.install });
+  info.push({ t: "info", k: "stats", text: `${fmt(it.stars)} ★ · ${fmt(it.forks)} ⑂${it.language ? " · " + it.language : ""}` });
+  return [og, ...info];
 }
 function mediaKindLabel(x) {
-  return x.k === "og" ? T.mediaOg : x.t === "video" ? T.mediaVideo
+  return x.t === "info" ? T.mediaDemo : x.k === "og" ? T.mediaOg : x.t === "video" ? T.mediaVideo
     : x.t === "gif" ? T.mediaGif : x.k === "arch" ? T.mediaArch
     : x.k === "demo" ? T.mediaDemo : T.mediaShot;
 }
@@ -812,6 +817,7 @@ function wireCover(img, sources, onDone) {
   tryNext();
 }
 function slideHTML(x, first) {
+  if (x.t === "info") return `<div class="slide slide-info"><div class="info-slide info-${x.k}"><p>${esc(x.text || "")}</p></div></div>`;
   if (x.t === "video") return `<div class="slide"><video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}"></video></div>`;
   return `<div class="slide${x.k === "og" ? " slide-og" : ""}"><img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
 }
@@ -912,6 +918,31 @@ function wireCarousel(card, it) {
       if (next && next.loading === "lazy") next.loading = "eager";
     });
   }, { passive: true });
+  /* smart auto-carousel: image 3.5s, GIF one pass (~4.5s), video on
+     ended; manual swipe pauses one round; off-card stops. */
+  let timer = 0, pauseUntil = 0;
+  const curIdx = () => Math.min(slides.length - 1, Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(step, 600);
+  };
+  const step = () => {
+    if (!card.isConnected) return;
+    if (!card.classList.contains("settled") || document.hidden || Date.now() < pauseUntil) { schedule(); return; }
+    const idx = curIdx(), x = slides[idx];
+    const vid = track.children[idx]?.querySelector("video");
+    const wait = x.t === "video" ? Math.min(20000, Math.max(3500, (vid?.duration || 6) * 1000))
+      : x.t === "gif" ? 4500 : 3500;
+    timer = setTimeout(() => {
+      if (!card.classList.contains("settled") || Date.now() < pauseUntil) { schedule(); return; }
+      const next = (curIdx() + 1) % slides.length;
+      track.scrollTo({ left: next * track.clientWidth, behavior: "smooth" });
+      schedule();
+    }, wait);
+  };
+  track.addEventListener("touchstart", () => { pauseUntil = Date.now() + 7000; }, { passive: true });
+  track.addEventListener("wheel", () => { pauseUntil = Date.now() + 7000; }, { passive: true });
+  schedule();
 }
 function skeletonCard() {
   const card = document.createElement("section");
@@ -2420,10 +2451,12 @@ function renderRightRail(items) {
 function themePref() { return document.documentElement.dataset.themePref || "system"; }
 function applyTheme(pref) {
   try { localStorage.setItem("gitgit:theme", pref); } catch { /* private mode */ }
-  const dark = pref === "dark" ||
-    (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.documentElement.dataset.themePref = pref;
+  const dark = pref === "dark" || (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const e = document.documentElement;
+  e.dataset.theme = dark ? "dark" : "light";
+  e.dataset.themePref = pref;
+  e.style.backgroundColor = dark ? "#010409" : "#ffffff";
+  e.style.colorScheme = dark ? "dark" : "light";
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
   if (themePref() === "system") applyTheme("system");
@@ -2435,9 +2468,6 @@ function openSettings() {
   settingsEl.scrollTop = 0;
 }
 function renderSettings() {
-  const pref = themePref();
-  const seg = (id, label) =>
-    `<button data-theme="${id}" class="${pref === id ? "active" : ""}" aria-pressed="${pref === id}">${label}</button>`;
   settingsEl.innerHTML = `
   <div class="settings-wrap">
     <div class="profile-topbar">
@@ -2446,11 +2476,7 @@ function renderSettings() {
       <span class="icon-btn" aria-hidden="true"></span>
     </div>
     <h3 class="settings-title">${T.appearance}</h3>
-    <div class="settings-card">
-      <div class="segmented" role="group" aria-label="${T.appearance}">
-        ${seg("system", T.themeSystem)}${seg("light", T.themeLight)}${seg("dark", T.themeDark)}
-      </div>
-    </div>
+    <div class="settings-card"><div class="segmented" role="group" aria-label="${T.appearance}">${[["system",T.themeSystem],["light",T.themeLight],["dark",T.themeDark]].map(([id,label])=>`<button data-theme="${id}" class="${themePref()===id?"active":""}" aria-pressed="${themePref()===id}">${label}</button>`).join("")}</div></div>
     <h3 class="settings-title">${T.trSettings}</h3>
     <div class="settings-card">
       <div class="settings-row settings-switch-row"><span>${T.trSettings}</span>
@@ -2497,8 +2523,7 @@ function renderSettings() {
     </div>
   </div>`;
   wireSegmented(settingsEl, "settings");
-  settingsEl.querySelectorAll("[data-theme]").forEach((b) =>
-    b.addEventListener("click", () => { applyTheme(b.dataset.theme); renderSettings(); }));
+  settingsEl.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => { applyTheme(b.dataset.theme); renderSettings(); }));
   $("#settingsBack")?.addEventListener("click", () => {
     showView("home"); history.pushState(null, "", "/");
   });

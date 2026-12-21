@@ -2762,3 +2762,78 @@ body {
   .rail-actions { gap: var(--sp-8); bottom: calc(var(--sp-12) + var(--safe-bottom)); }
   .rail-btn .circle { width: 44px; height: 44px; }
 }
+/* ---------- v26: dark only + channel crescent + sheet corners ----------
+   松松定版只深色；滑块去玻璃透镜月牙；sheet 顶角/关闭钮同轮廓。 */
+html, html[data-theme="light"] {
+  --bg: #0d1117; --bg-deep: #010409; --card: #161b22; --card-2: #21262d;
+  --border: rgba(240,246,252,0.12); --text: #f0f6fc; --muted: #9198a1;
+  --accent: #2f81f7; --sheet: #161b22;
+  --glass: rgba(22,27,34,0.84); --glass-border: rgba(240,246,252,0.22);
+  --amb-a: #10151d; --amb-b: #0d1117; --amb-c: #0a0e14;
+  color-scheme: dark;
+}
+#channels { overflow-x: auto; overflow-y: hidden; }
+.chip-indicator { overflow: hidden; clip-path: inset(0 round var(--r-pill)); }
+.chip-indicator .lg-surface-layer { display: none; }
+/* sheet: one silhouette — top corners, head, close share tokens */
+#sheet {
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  corner-shape: squircle; overflow: hidden;
+  border: 1px solid var(--border); border-bottom: none;
+}
+#sheet.full { border-radius: 0; }
+.sheet-head { border-radius: inherit; background: var(--sheet); }
+.sheet-close {
+  border-radius: var(--r-circle); corner-shape: squircle;
+  overflow: hidden; border: 1px solid var(--glass-border);
+  background: var(--glass);
+}
+.sheet-close .lg-surface-layer, .glass-btn .lg-surface-layer {
+  border-radius: inherit; corner-shape: inherit; overflow: hidden;
+}
+.menu-list, .settings-card, .discover-card { border-radius: var(--r-lg); corner-shape: squircle; overflow: hidden; }
+/* smart info slides for repos without README visuals */
+.slide-info { background: var(--card-2); }
+.info-slide {
+  position: absolute; inset: 0; display: flex; align-items: center;
+  padding: var(--sp-24) var(--sp-28); color: var(--text);
+}
+.info-slide p { margin: 0; font-size: 20px; line-height: 1.5; font-weight: 700; }
+.info-install p { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 600; word-break: break-all; }
+.info-stats p { font-size: 24px; }
+
+/* v27 iOS27+GitHub large-radius ladder, one staircase site-wide */
+:root {
+  --r-xs: 10px; --r-sm: 14px; --r-md: 18px; --r-lg: 24px;
+  --r-xl: 28px; --r-sheet: 32px; --r-pill: 999px;
+}
+.menu-list, .settings-card, .discover-card, .work-tile, .author-row,
+.topic-card, .gallery-item { border-radius: var(--r-lg); corner-shape: squircle; }
+#sheet { border-radius: var(--r-sheet) var(--r-sheet) 0 0; corner-shape: squircle; }
+#sheet.full { border-radius: 0; }
+.btn, .mirror-link, .follow-btn, .install-row { border-radius: var(--r-md); corner-shape: squircle; }
+.segmented { border-radius: var(--r-pill); corner-shape: squircle; overflow: hidden; }
+.segmented button { border-radius: var(--r-pill); corner-shape: squircle; }
+.card .media, .skeleton .sk-media { border-radius: var(--r-xl); corner-shape: squircle; }
+.chip, .topic-chip, .smart-chip, #channels, .chip-indicator { border-radius: var(--r-pill); corner-shape: squircle; }
+
+/* v28 both themes per iOS27: dark elevation by brightening,
+   light elevation by shadow; first frame themed, no flash */
+html[data-theme="dark"] {
+  --bg: #0d1117; --bg-deep: #010409; --card: #161b22; --card-2: #21262d;
+  --border: rgba(240,246,252,0.12); --text: #f0f6fc; --muted: #9198a1;
+  --accent: #2f81f7; --sheet: #161b22; --glass: rgba(22,27,34,0.84);
+  --glass-border: rgba(240,246,252,0.22);
+  --amb-a: #10151d; --amb-b: #0d1117; --amb-c: #0a0e14;
+  --shadow: 0 18px 50px rgba(0,0,0,0.5); color-scheme: dark;
+}
+html[data-theme="light"] {
+  --bg: #f6f8fa; --bg-deep: #ffffff; --card: #ffffff; --card-2: #eaeef2;
+  --border: rgba(31,35,40,0.12); --text: #1f2328; --muted: #59636e;
+  --accent: #0969da; --sheet: #ffffff; --glass: rgba(255,255,255,0.9);
+  --glass-border: rgba(31,35,40,0.16);
+  --amb-a: #eef2f7; --amb-b: #f6f8fa; --amb-c: #e8edf3;
+  --shadow: 0 12px 36px rgba(31,35,40,0.14); color-scheme: light;
+}
+html[data-theme="light"] .menu-list, html[data-theme="light"] .settings-card,
+html[data-theme="light"] .work-tile { box-shadow: var(--edge-hl), var(--shadow); }

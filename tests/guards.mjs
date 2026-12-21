@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../site/app.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../site/styles.css", import.meta.url), "utf8");
+const manifest = readFileSync(new URL("../site/manifest.webmanifest", import.meta.url), "utf8");
 const glass = readFileSync(new URL("../site/glass.js", import.meta.url), "utf8");
 const index = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const session = readFileSync(new URL("../site/functions/_lib/session.js", import.meta.url), "utf8");
@@ -87,7 +88,7 @@ check("v24 fine badge/dots", css.includes(".carousel-dots .dot { width: 5px") &&
   // pages may only use library classes: every class in app templates
   // must be defined in styles.css (act-* are JS hooks styled via .rail-btn)
   const cssClasses = new Set([...clean.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((x) => x[1]));
-  const hooks = new Set(["act-star", "act-fork", "act-share", "act-later"]);
+  const hooks = new Set(["act-star", "act-fork", "act-share", "act-later", "info-"]);
   const used = new Set();
   for (const m of app.matchAll(/class="([^"$]+)"/g)) m[1].split(/\s+/).forEach((c) => c && used.add(c));
   for (const m of app.matchAll(/class="([^"]*)\$\{/g)) m[1].split(/\s+/).forEach((c) => c && used.add(c));
@@ -96,10 +97,18 @@ check("v24 fine badge/dots", css.includes(".carousel-dots .dot { width: 5px") &&
   check("hard constraint: only library classes in templates", undef.length === 0);
 }
 // v25 first-frame theme: no white flash, ambient defaults themed
-check("first-frame inline theme bg", index.includes('e.style.backgroundColor=d?"#010409":"#ffffff"') && index.includes("color-scheme:dark"));
+check("first-frame inline theme bg", index.includes('e.style.backgroundColor="#010409"') && index.includes("color-scheme:dark"));
 check("ambient defaults dark+light", css.includes('--amb-a: #10151d') && css.includes('--amb-a: #eef2f7'));
 check("html body theme base", css.includes("html, body { background-color: var(--bg-deep); color: var(--text); }"));
 check("media placeholder themed not white", css.includes(".carousel .slide-og .slide-media { background: var(--card); }"));
 check("v25 rail smaller below cover", css.includes(".rail-btn .circle { width: 46px; height: 46px; }") && css.includes(".rail-btn .ic { width: 22px; height: 22px; }"));
 check("v25 rail touch >=44", css.includes(".rail-btn { min-width: 48px; min-height: 44px;"));
+check("both themes first frame", index.includes('d?"dark":"light"') && index.includes('media="(prefers-color-scheme: light)"'));
+check("appearance system/light/dark", app.includes('["light",T.themeLight]') && app.includes('["system",T.themeSystem]'));
+check("dark only manifest", manifest.includes('"background_color":"#010409"'));
+check("channel indicator no glass crescent", !glass.includes(".chip-indicator\")") && css.includes("clip-path: inset(0 round var(--r-pill))"));
+check("sheet corners single silhouette", css.includes("#sheet {\n  border-radius: var(--r-sheet) var(--r-sheet) 0 0;") && css.includes(".sheet-close {\n  border-radius: var(--r-circle)"));
+check("smart auto carousel", app.includes("pauseUntil = Date.now() + 7000") && app.includes("x.t === \"gif\" ? 4500 : 3500"));
+check("no-image info slides", app.includes("smart info carousel") && css.includes(".info-slide {"));
+check("v27 large radius ladder", css.includes("--r-lg: 24px") && css.includes("--r-sheet: 32px") && css.includes(".segmented { border-radius: var(--r-pill)"));
 process.exit(fails ? 1 : 0);
