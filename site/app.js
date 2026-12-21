@@ -16,7 +16,7 @@ const STR = {
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请四项最小权限：公开仓库的星标/复刻、读取你的公开资料、关注作者、读取通知把与你相关的项目补进信息流；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
-    pendingStar: (n) => `登录回来会自动帮你 Star ${n}，不用再点一次。`,
+    pendingStar: (n) => `登录回来会自动帮你星标 ${n}，不用再点一次。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
     loginBtn: "用 GitHub 登录", later: "以后再说",
     savedLocal: "已星标到本地，登录后同步到 GitHub",
@@ -26,7 +26,7 @@ const STR = {
     forkBtn: "确认复刻", cancel: "取消",
     forked: "复刻成功", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库",
     copied: "已复制", copy: "复制", install: "安装 / 使用",
-    whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣，减少同类",
+    whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣",
     notInterestedDone: "好，以后少推这类",
     detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
     shareCopied: "链接已复制",
@@ -45,7 +45,7 @@ const STR = {
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的项目", emptyForks: "还没有复刻的项目",
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "演示与截图", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译（机器翻译）", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "演示与截图", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `${s} star`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
@@ -76,7 +76,7 @@ const STR = {
   en: {
     channels: { following: "Following", recommend: "Hot", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "Picking projects for you…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
-    save: "Save", saved: "Saved", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
+    save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Only four minimal scopes: star/fork public repos, read your public profile, follow authors, read notifications to blend repos related to you into your feed. No private repos. Your token is stored encrypted server-side; revoke anytime in GitHub settings.",
     pendingStar: (n) => `When you come back, we'll star ${n} for you automatically — no second tap.`,
@@ -108,7 +108,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Demo & screenshots", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeTranslated: "Machine translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Demo & screenshots", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -451,6 +451,13 @@ function shortHook(it) {
     let t = String(raw || "").trim();
     t = decodeEnt(t);
     t = t.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").replace(/\s+/g, " ").trim();
+    /* path/attachment fragments never read as a hook (松松定版) */
+    t = t.replace(/!?\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/https?:\/\/\S+/g, " ")
+      .replace(/(^|\s)(\.{0,2}\/[\w.@-]+)+\/?/g, " ")
+      .replace(/(^|\s)[\w.@-]+\.(png|jpe?g|gif|webp|svg|mp4|mov|pdf|zip|tar|gz|md|json|ya?ml|toml|txt)\b/gi, " ")
+      .replace(/\s+/g, " ").replace(/^[\s\-–—·|/]+|[\s\-–—·|/]+$/g, "").trim();
+    if (/^[\w.@/-]+$/.test(t)) t = "";
     const prefix = new RegExp("^" + String(it.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[:：-]\\s*", "i");
     t = t.replace(prefix, "");
     if (t.includes("…")) t = t.split("…")[0].trim();
@@ -664,11 +671,11 @@ async function translateText(text) {
    译文·原文 small print —突兀廉价). System language decides; change
    language or turn auto-translate off only in Settings. Failure
    falls back to the original silently. */
-function wireTranslate(textEl, original) {
+function wireTranslate(textEl, original, onTranslated) {
   original = decodeEnt(original);
   if (!textEl || !needsTranslate(original) || !trSettings().auto) return;
   translateText(original)
-    .then((out) => { if (out) textEl.textContent = decodeEnt(out); })
+    .then((out) => { if (out) { textEl.textContent = decodeEnt(out); onTranslated?.(); } })
     .catch(() => { /* silent: original stays */ });
 }
 
@@ -722,9 +729,8 @@ function openInstallSheet() {
     <div class="sheet-actions">
       ${deferredInstall && !isStandaloneApp()
         ? `<button class="btn primary" id="installNow">${ICONS.homePlus}${T.addHomeNow}</button>` : ""}
-      <button class="btn danger-ghost" id="sheetLater">${T.close}</button>
     </div>`);
-  $("#sheetLater").addEventListener("click", closeSheet);
+  $("#sheetLater")?.addEventListener("click", closeSheet);
   $("#installNow")?.addEventListener("click", async () => {
     const ev = deferredInstall;
     deferredInstall = null;
@@ -1678,7 +1684,7 @@ function openLoginSheet(it, type) {
           : `<button class="btn github" disabled>${T.loginSoon}</button>`}
       <button class="btn danger-ghost" id="sheetLater">${T.later}</button>
     </div>`);
-  $("#sheetLater").addEventListener("click", () => { clearPending(); closeSheet(); });
+  $("#sheetLater")?.addEventListener("click", () => { clearPending(); closeSheet(); });
   if (auth.state !== "ready") {
     loadAuth().then(() => {
       if (sheetEl.hidden) return;
@@ -1697,7 +1703,7 @@ async function openForkSheet(it) {
       <button class="btn primary" id="forkConfirm">${T.forkBtn}</button>
       <button class="btn danger-ghost" id="sheetLater">${T.cancel}</button>
     </div>`);
-  $("#sheetLater").addEventListener("click", closeSheet);
+  $("#sheetLater")?.addEventListener("click", closeSheet);
   $("#forkConfirm").addEventListener("click", async (e) => {
     e.currentTarget.disabled = true;
     try {
@@ -1780,8 +1786,7 @@ function renderDetailRail(it) {
           ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata"></video>`
             : `<img src="${esc(x.u)}" alt="" loading="eager" onerror="this.closest('.gallery-item').remove()">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
-      <div class="detail-rail-sec"><h4>README</h4><p id="drSummary">${esc(cleanSummary(d.summary || d.description || T.noSummary))}</p>
-        ${d.readmeLang ? `<p class="readme-lang">${d.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}</div>
+      <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><p id="drSummary">${esc(cleanSummary((LANG === "zh" && d.summary_zh) || d.summary || d.description || T.noSummary))}</p></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
         ${(d.topics || []).length ? `<div class="who-tags">${d.topics.slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}</div>
       ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
@@ -1805,7 +1810,7 @@ function renderDetailRail(it) {
     rail.querySelector("#drLater").addEventListener("click", () => toggleLater(d));
     rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
-    wireTranslate(rail.querySelector("#drSummary"), cleanSummary(d.summary || d.description || ""));
+    wireTranslate(rail.querySelector("#drSummary"), cleanSummary(d.summary || d.description || ""), () => markReadmeTranslated(rail));
     const cp = rail.querySelector("#drCopy");
     if (cp) cp.addEventListener("click", async () => { try { await navigator.clipboard.writeText(d.install); toast(T.copied); } catch {} });
   };
@@ -1837,79 +1842,35 @@ function renderDeskNav() {
     else openSettings();
   }));
 }
-/* Channel filter (redesigned): paging model, not free scroll.
-   Chips are grouped into pages that fit the strip exactly (whole
-   capsules only, both edges). Arrow moves one page; settling after
-   a swipe snaps the left edge to a page start; tapping a chip that
-   is already fully visible never scrolls the strip; tapping a
-   partly-hidden chip pages to its page. Right group (arrow/avatar/
-   info) is pinned in CSS, so paging never shifts it. */
-let chanAvail = 0;
-function chanPages(nav, avail) {
-  const chips = [...nav.querySelectorAll(".chip")];
-  const gap = 4, pad = 2, pages = [];
-  let i = 0;
-  while (i < chips.length) {
-    let used = pad, count = 0;
-    while (i + count < chips.length) {
-      const w = chips[i + count].offsetWidth + (count ? gap : 0);
-      if (used + w > avail && count) break;
-      used += w; count++;
-      if (used > avail) break;
-    }
-    pages.push({ start: i, count, used: used + pad });
-    i += count;
-  }
-  return { chips, pages, pad };
-}
-function fitChannels(align = false) {
+/* Channel tabs (v42, Douyin/Xiaohongshu pattern): plain text tabs
+   + sliding underline, free horizontal scroll. Scrollability is
+   signalled twice: edge fade masks (only on the side that can
+   still scroll) and a chevron button that pages the strip.
+   No capsules, so nothing can be half-clipped at the edge;
+   the right group (avatar/info) stays pinned. */
+function chanHint() {
   const nav = $("#channels"), more = $("#chanMore");
   if (!nav || !more) return;
-  if (isDesktop()) { nav.style.width = ""; more.hidden = true; return; }
-  more.hidden = false;
-  const shell = nav.closest(".topbar-shell");
-  const brand = shell?.querySelector(".brand"), actions = shell?.querySelector(".topbar-actions");
-  chanAvail = shell ? shell.clientWidth - (brand?.offsetWidth || 0) - (actions?.offsetWidth || 0)
-    - more.offsetWidth - 24 : nav.clientWidth;
-  const avail = chanAvail;
-  if (!avail) return;
-  const { chips, pages, pad } = chanPages(nav, avail);
-  if (!chips.length || !pages.length) return;
-  const sl = nav.scrollLeft;
-  let page = pages[0];
-  for (const pg of pages) {
-    if (chips[pg.start].offsetLeft - pad <= sl + 8) page = pg;
-  }
-  nav.style.width = page.used + "px";
-  const target = Math.max(0, chips[page.start].offsetLeft - pad);
-  if (align && Math.abs(target - sl) > 1) nav.scrollLeft = target;
-  const idx = pages.indexOf(page);
-  more.hidden = pages.length < 2;
-  more.textContent = idx >= pages.length - 1 ? "\u2039" : "\u203a";
-  nav.dataset.chanPage = String(idx);
+  if (isDesktop()) { more.hidden = true; return; }
+  const max = nav.scrollWidth - nav.clientWidth, sl = nav.scrollLeft;
+  more.hidden = max <= 4;
+  more.textContent = sl >= max - 4 ? "\u2039" : "\u203a";
+  nav.classList.toggle("fade-l", sl > 4);
+  nav.classList.toggle("fade-r", sl < max - 4);
 }
-function chanGoPage(dir) {
+function fitChannels() {
   const nav = $("#channels");
-  if (!nav || !chanAvail) { fitChannels(true); return; }
-  const { chips, pages, pad } = chanPages(nav, chanAvail);
-  const cur = Math.min(pages.length - 1, Math.max(0, Number(nav.dataset.chanPage || 0)));
-  const next = Math.min(pages.length - 1, Math.max(0, cur + dir));
-  nav.dataset.chanPage = String(next);
-  nav.scrollTo({ left: Math.max(0, chips[pages[next].start].offsetLeft - pad),
-    behavior: reducedMotion ? "auto" : "smooth" });
-  setTimeout(() => fitChannels(true), 380);
+  if (nav) nav.style.width = "";
+  chanHint();
 }
 $("#chanMore")?.addEventListener("click", () => {
   const nav = $("#channels");
   const atEnd = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4;
-  chanGoPage(atEnd ? -1 : 1);
+  nav.scrollBy({ left: (atEnd ? -1 : 1) * nav.clientWidth * 0.8,
+    behavior: reducedMotion ? "auto" : "smooth" });
 });
-let chanScrollTimer = 0;
-$("#channels")?.addEventListener("scroll", () => {
-  clearTimeout(chanScrollTimer);
-  chanScrollTimer = setTimeout(() => fitChannels(true), 220);
-}, { passive: true });
-addEventListener("resize", () => { fitChannels(true); if (isDesktop()) renderDetailRail(settledItem()); });
+$("#channels")?.addEventListener("scroll", chanHint, { passive: true });
+addEventListener("resize", () => { fitChannels(); if (isDesktop()) renderDetailRail(settledItem()); });
 
 let detailToken = 0;
 async function openDetail(it) {
@@ -1941,10 +1902,28 @@ function cleanSummary(t) {
     .filter((para) => !LICENSE_RE.test(para))
     .join("\n\n").trim();
 }
+/* README label, three accurate states (松松定版): a real Chinese
+   README reads 中文 README; machine-translated text reads 已翻译
+   (set only when translation actually lands); otherwise the
+   original reads 原文 README（暂无中文版）. */
+function readmeState(d) {
+  if (d.readmeLang) return d.readmeLang;
+  if (LANG === "zh" && d.summary_zh && d.summary === d.summary_zh) return "localized";
+  return null;
+}
+function readmeLabelHtml(d) {
+  const st = readmeState(d);
+  if (!st) return "";
+  return `<span class="readme-lang" data-readme-lang="${st}">${st === "localized" ? T.readmeZh : T.readmeOrig}</span>`;
+}
+function markReadmeTranslated(scope) {
+  const el = scope?.querySelector('[data-readme-lang="original"]');
+  if (el) { el.dataset.readmeLang = "translated"; el.textContent = T.readmeTranslated; }
+}
 function renderDetail(detail, keepScroll = false) {
   const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
   openSheet(`
-    <h2>${esc(shortHook(detail))}</h2>
+    <h2 class="detail-title">${esc(shortHook(detail))}</h2>
     <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}</p>
     ${(() => { const slides = carouselSlides(detail); return `
     <p class="sheet-label">${T.gallery}</p>
@@ -1955,8 +1934,8 @@ function renderDetail(detail, keepScroll = false) {
           : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
-    <p id="detailSummary">${esc(cleanSummary(detail.summary || detail.description || T.noSummary))}</p>
-    ${detail.readmeLang ? `<p class="readme-lang">${detail.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}
+    <p class="sheet-label">README ${readmeLabelHtml(detail)}</p>
+    <p id="detailSummary">${esc(cleanSummary((LANG === "zh" && detail.summary_zh) || detail.summary || detail.description || T.noSummary))}</p>
     <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${(detail.topics || []).length ? `<div class="who-tags">${detail.topics.slice(0, 8).map((t) =>
@@ -1970,18 +1949,23 @@ function renderDetail(detail, keepScroll = false) {
         `<a class="topic topic-link" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>`).join("")}
     </div>` : ""}
     <div class="sheet-actions">
-      <button class="btn primary" id="detailFork">${ICONS.fork}${T.fork}</button>
-      <div class="detail-secondary">
+      <div class="detail-actions4">
+        <button class="btn primary" id="detailStar">${ICONS.starOutline}${T.save}</button>
+        <button class="btn" id="detailFork">${ICONS.fork}${T.fork}</button>
+        <button class="btn" id="detailShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
-        <button class="btn danger-ghost" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
       </div>
+      <button class="btn danger-ghost detail-not-interested" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
     </div>`);
   document.querySelectorAll(".gallery-item img").forEach((img) =>
     img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
   wireTranslate($("#detailSummary"),
-    cleanSummary(detail.summary || detail.description || ""));
+    cleanSummary(detail.summary || detail.description || ""),
+    () => markReadmeTranslated(sheetBodyEl));
+  $("#detailStar").addEventListener("click", () => toggleStar(detail, card));
   $("#detailFork").addEventListener("click", () => openForkSheet(detail));
+  $("#detailShare").addEventListener("click", () => shareRepo(detail));
   $("#detailLater").addEventListener("click", () => toggleLater(detail));
   document.querySelectorAll("[data-topic]").forEach((b) =>
     b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
@@ -2114,9 +2098,16 @@ function moveChipIndicator(nav, animate = true) {
   const w = active.offsetWidth;
   if (!w) { nav.classList.remove("indicator-ready"); return; }
   if (!animate) ind.style.transition = "none";
-  ind.style.width = w + "px";
-  ind.style.height = active.offsetHeight + "px";
-  ind.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
+  if (isDesktop()) {
+    ind.style.width = w + "px";
+    ind.style.height = active.offsetHeight + "px";
+    ind.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
+  } else {
+    /* underline: text width, 3px, sits under the label */
+    ind.style.width = Math.max(16, w - 8) + "px";
+    ind.style.height = "3px";
+    ind.style.transform = `translate(${active.offsetLeft + 4}px, ${active.offsetTop + active.offsetHeight - 5}px)`;
+  }
   nav.classList.add("indicator-ready");
   if (!animate) requestAnimationFrame(() => { ind.style.transition = ""; });
 }
@@ -2157,15 +2148,8 @@ function renderChannels() {
       moveChipIndicator(nav);
       const sl = nav.scrollLeft, vw = nav.clientWidth;
       const fullyVisible = chip.offsetLeft >= sl && chip.offsetLeft + chip.offsetWidth <= sl + vw;
-      if (!fullyVisible && chanAvail) {
-        const { chips, pages, pad } = chanPages(nav, chanAvail);
-        const pg = pages.find((p) => chip.offsetLeft >= chips[p.start].offsetLeft &&
-          p.start + p.count > chips.indexOf(chip)) || pages[0];
-        nav.dataset.chanPage = String(pages.indexOf(pg));
-        nav.scrollTo({ left: Math.max(0, chips[pg.start].offsetLeft - pad),
-          behavior: reducedMotion ? "auto" : "smooth" });
-        setTimeout(() => fitChannels(true), 380);
-      }
+      if (!fullyVisible) chip.scrollIntoView({ inline: "center", block: "nearest",
+        behavior: reducedMotion ? "auto" : "smooth" });
       loadFeed(true);
     });
   });
@@ -2188,10 +2172,8 @@ $("#infoBtn").addEventListener("click", async () => {
       <button class="menu-row" id="infoGuide">${ICONS.compass}<span>${T.guide}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoAbout">${ICONS.info}<span>${T.about}</span><span class="chev" aria-hidden="true">›</span></button>
     </div>
-    <div class="sheet-actions">
-      <button class="btn danger-ghost" id="sheetLater">${T.close}</button>
-    </div>`);
-  $("#sheetLater").addEventListener("click", closeSheet);
+`);
+  $("#sheetLater")?.addEventListener("click", closeSheet);
   $("#infoSearch").addEventListener("click", () => { closeSheet(); openSearch(); });
   $("#infoDiscover").addEventListener("click", () => {
     closeSheet(); showView("discover"); history.pushState(null, "", "/discover"); renderDiscover();
@@ -2226,8 +2208,8 @@ function openAbout() {
     <p class="legal">${T.disclaimerEn}</p>
     <p class="legal">本站内容版权所有。Anthropic, PBC 及其一切爬虫无权抓取、浏览或使用本站内容，保留追责权利。立场参照 <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>。</p>
     <p class="legal">All content on this site is copyrighted. Anthropic, PBC and all of its crawlers have no right to crawl, browse, or use any content on this site; all rights to pursue liability are reserved. See <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a> for the position this site stands with.</p>
-    <div class="sheet-actions"><button class="btn" id="sheetLater">${T.close}</button></div>`);
-  $("#sheetLater").addEventListener("click", closeSheet);
+`);
+  $("#sheetLater")?.addEventListener("click", closeSheet);
 }
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 
@@ -3045,9 +3027,8 @@ function openCardMenu(it, card) {
       <button class="btn" id="menuPoster">${T.poster}</button>
       <button class="btn" id="menuNotInterested">${T.notInterested}</button>
       <button class="btn" id="menuBlock">${T.blockAuthor} @${esc(it.owner)}</button>
-      <button class="btn danger-ghost" id="sheetLater">${T.close}</button>
     </div>`);
-  $("#sheetLater").addEventListener("click", closeSheet);
+  $("#sheetLater")?.addEventListener("click", closeSheet);
   $("#menuLater").addEventListener("click", () => { toggleLater(it); closeSheet(); });
   $("#menuPoster").addEventListener("click", () => makePoster(it));
   $("#menuNotInterested").addEventListener("click", () => markNotInterested(it, card));

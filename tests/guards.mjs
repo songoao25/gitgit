@@ -179,7 +179,7 @@ check("v40 chip weight stable on switch", css.includes("#channels .chip.active {
 check("v40 stats anonymous counters", app.includes('sendBeacon?.("/api/stats")') && app.includes("statsNote"));
 check("v40 stats server events", readFileSync(new URL("../site/functions/_lib/stats.js", import.meta.url), "utf8").includes("writeDataPoint"));
 check("v40 topbar solid no white blur", css.includes("#topbar { background: var(--bg-deep); backdrop-filter: none;"));
-check("v40 channel paging model", app.includes("function chanPages") && app.includes("fullyVisible"));
+check("v42 channel text tabs scroll hint", app.includes("function chanHint") && app.includes("fullyVisible") && !app.includes("function chanPages"));
 check("v40 avatar concentric 36 in 44", css.includes(".topbar-shell #authBtn img { width: var(--sp-36); height: var(--sp-36); margin: 0; display: block; align-self: center; justify-self: center; }"));
 check("v40 optical centering grid", css.includes(".topbar-shell #authBtn { display: grid; place-items: center; }") && css.includes("align-self: center; justify-self: center;"));
 check("v40 disclaimer human words", app.includes("gitgit 是独立小工具，和 GitHub 官方没关系") && !app.includes("Software Freedom Conservancy"));
@@ -197,4 +197,22 @@ check("v40 no static inline styles", !/style="(font|margin|color|padding)/.test(
 }
 check("v40 audit loop mask+indicator", css.includes("#topbar { mask-image: none;") && css.includes(".chip-indicator { background: var(--card); }"));
 check("v40 motion springs only", !/transition:[^;]*\dms ease[;,)]/.test(css) && !css.includes("cubic-bezier(0.32"));
+// v41 Primer emphasis: accent-muted fill, no blue border/dot
+check("v41 smart chip primer no blue border", css.includes(".smart-chip, .source-label {\n  background: var(--accent-muted);\n  border: 1px solid transparent;") && css.includes(".smart-chip::before { content: none; }"));
+check("v41 accent-muted token", css.includes("--accent-muted: color-mix(in srgb, var(--accent) 15%, transparent)"));
+check("v41 starred neutral border", css.includes(".rail-btn.starred .circle { border-color: var(--glass-border); }"));
+// v41 profile topbar name centered regardless of side widths
+check("v41 profile topbar grid center", css.includes("grid-template-columns: 1fr auto 1fr") && css.includes(".profile-top-name {\n  justify-self: center;"));
+check("v42 topbar text tabs underline", css.includes("#channels .chip {\n    flex: none; height: 44px;") && css.includes("border-radius: 0; corner-shape: round;") && app.includes('ind.style.height = "3px"'));
+check("v42 channel edge fade hint", css.includes("#channels.fade-r") && css.includes("#channels.fade-l.fade-r") && app.includes('classList.toggle("fade-r"'));
+check("v42 detail four actions", app.includes("detail-actions4") && app.includes('id="detailStar"') && app.includes('id="detailShare"') && app.includes("detail-not-interested"));
+check("v42 detail meta one line", css.includes(".detail-meta .detail-repo {\n  flex: 0 1 auto; min-width: 0; white-space: nowrap;"));
+check("v42 readme three states", app.includes("readmeTranslated") && app.includes("markReadmeTranslated") && app.includes('data-readme-lang="original"'));
+check("v42 copy terms unified", !app.includes("不感兴趣，减少同类") && !app.includes("会自动帮你 Star") && app.includes('save: "Star", saved: "Starred"') && app.includes('later: "稍后看"'));
+check("v42 secondary page template", css.includes(".discover-title, .install-sub, .star-group-title") && css.includes("#sheetBody h2 { font-size: 22px;"));
+check("v42 no sheet bottom close text", !app.includes('id="sheetLater">${T.close}'));
+check("v42 hook fragment filter", app.includes("path/attachment fragments never read as a hook"));
+check("v42 avatar info same size", css.includes(".topbar-shell #authBtn, .topbar-shell #infoBtn { width: var(--sp-44); height: var(--sp-44);"));
+check("v42 search single thin focus", css.includes(".search-box input:focus {\n  border-color: var(--accent); box-shadow: none; outline: none;"));
+check("v42 app overscroll locked", css.includes("html, body { overscroll-behavior: none; }"));
 process.exit(fails ? 1 : 0);

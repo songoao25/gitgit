@@ -3815,3 +3815,170 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 .info-hook, .slide-shot { }
 .detail-meta .detail-repo { min-width: var(--sp-64); }
 .sheet-actions .btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* v41 Primer selected/emphasis system (松松: 蓝色描边怪).
+   GitHub Primer never stacks blue text + blue border + blue tint:
+   topic/emphasis chip = accent-muted fill + accent text + transparent
+   border; neutral selected (channel/segmented/nav) = neutral solid
+   fill, no colored border; tab selected = text underline; primary
+   action = solid accent fill; starred = gold icon fill on neutral
+   surface, border stays neutral. Focus ring is the only blue outline. */
+:root { --accent-muted: color-mix(in srgb, var(--accent) 15%, transparent); }
+.smart-chip, .source-label {
+  background: var(--accent-muted);
+  border: 1px solid transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+.smart-chip::before { content: none; }
+.copy-btn { background: var(--accent-muted); font-weight: 600; }
+.rail-btn.starred .circle { border-color: var(--glass-border); }
+.topic-chip { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* v41 profile topbar name truly centered (松松量测修正): left back
+   44 vs right actions 90 in flex space-between shifted the name
+   ~23px off center. Grid 1fr/auto/1fr pins name to bar center
+   regardless of side widths; long names ellipsis, never push. */
+.profile-topbar {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+}
+.profile-topbar > :first-child { justify-self: start; }
+.profile-topbar > :last-child { justify-self: end; }
+.profile-top-name {
+  justify-self: center; text-align: center;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* v42 topbar text tabs (抖音/小红书 pattern, 松松定版): channels are
+   plain text labels, active = full-strength text + sliding underline
+   (indicator reused as the underline). Free horizontal scroll with
+   edge fade masks + chevron as the scroll hint. No capsules, so the
+   strip edge can never half-clip a rounded shape. Desktop keeps the
+   vertical list with row fill. */
+@media (max-width: 1023px) {
+  #channels {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; align-items: center; gap: var(--sp-20);
+    padding: 0 var(--sp-4); margin: 0;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; scroll-snap-type: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #channels::-webkit-scrollbar { display: none; }
+  #channels.fade-r {
+    mask-image: linear-gradient(90deg, var(--c-76a24952) calc(100% - 28px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, var(--c-76a24952) calc(100% - 28px), transparent);
+  }
+  #channels.fade-l {
+    mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 28px);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 28px);
+  }
+  #channels.fade-l.fade-r {
+    mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 28px, var(--c-76a24952) calc(100% - 28px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 28px, var(--c-76a24952) calc(100% - 28px), transparent);
+  }
+  #channels .chip {
+    flex: none; height: 44px; min-height: 44px;
+    padding: 0 var(--sp-2);
+    background: transparent; border: none; box-shadow: none;
+    border-radius: 0; corner-shape: round;
+    font-size: 16px; font-weight: 600;
+    color: color-mix(in srgb, var(--text) 62%, transparent);
+    scroll-snap-align: none;
+  }
+  #channels .chip.active {
+    background: transparent; border: none; box-shadow: none;
+    color: var(--text); font-weight: 700;
+  }
+  #channels .chip-indicator {
+    background: var(--text); border: none; box-shadow: none;
+    border-radius: var(--rad-2); corner-shape: round;
+  }
+  #chanMore { width: 28px; min-width: 28px; color: var(--muted); }
+}
+/* v42 not-interested is a real button: same height/surface as later,
+   only the label stays muted (松松: 必须按钮形态同高同底). */
+.detail-secondary .btn { height: var(--sp-48); background: var(--card-2); border: 1px solid var(--border); }
+.detail-secondary #detailNotInterested { color: var(--muted); }
+
+/* v42 detail layout system (全审计重排): one section rhythm —
+   label 20 above / 10 below, title->meta 6, meta->first section 18,
+   gallery->next label 20, actions 24 above. Meta is one true line:
+   repo ellipsizes, stats never wrap (was folding to 3 lines). */
+#channels .chip-indicator { clip-path: none; }
+#sheetBody .detail-title { font-size: 22px; line-height: 1.3; margin-bottom: var(--sp-6); }
+.detail-meta {
+  font-size: 13.5px; font-weight: 600; color: var(--muted);
+  gap: var(--sp-10); margin-bottom: var(--sp-18); height: var(--sp-20);
+}
+.detail-meta .detail-repo {
+  flex: 0 1 auto; min-width: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 700;
+}
+.detail-meta > span { flex: none; white-space: nowrap; }
+.sheet-label, .sheet-label-tight {
+  margin: var(--sp-20) 0 var(--sp-10);
+  font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--muted); text-transform: uppercase;
+}
+.detail-meta + .sheet-label { margin-top: 0; }
+.gallery { margin-bottom: 0; }
+#detailSummary { font-size: 15px; line-height: 1.7; color: var(--text); margin: 0; }
+.readme-lang {
+  font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none;
+  color: var(--accent); background: var(--accent-muted);
+  padding: var(--sp-2) var(--sp-8); border-radius: var(--r-pill);
+  margin-left: var(--sp-6); vertical-align: 1px;
+}
+.who-tags { gap: var(--sp-8); margin-bottom: var(--sp-8); }
+.install-row { margin-bottom: 0; }
+.detail-links { margin-top: var(--sp-14); display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.sheet-actions { margin-top: var(--sp-24); gap: var(--sp-10); }
+#sheetBody .detail-meta { font-size: 13.5px; margin-bottom: var(--sp-18); }
+#sheetBody .sheet-label, #sheetBody .sheet-label-tight { font-size: 13px; margin: var(--sp-20) 0 var(--sp-10); }
+#sheetBody .detail-meta + .sheet-label { margin-top: 0; }
+#sheetBody #detailSummary { color: var(--text); margin-bottom: 0; }
+
+/* v42 secondary-page template (体系化): every secondary page/sheet
+   uses the same hierarchy — page title (topbar 16/800 centered, or
+   sheet h2 22/750), subtitle muted 15, section title 17/800,
+   group label 13/700 muted, grouped card r-lg, row 52px with
+   21px muted icon + chevron, primary solid accent / secondary
+   card-2 bordered / ghost only for cancel-skip. */
+#sheetBody h2 { font-size: 22px; font-weight: 750; line-height: 1.3; }
+.discover-title, .install-sub, .star-group-title {
+  font-size: 17px; font-weight: 800; color: var(--text); letter-spacing: -0.2px;
+}
+.discover-title { margin: var(--sp-24) auto var(--sp-12); }
+.install-sub { margin: var(--sp-24) 0 var(--sp-10); }
+.settings-title { margin: var(--sp-20) var(--sp-4) var(--sp-10); letter-spacing: 0.04em; }
+.settings-card, .menu-list { border-radius: var(--r-lg); }
+.sheet-actions .btn, .btn.primary { min-height: var(--sp-48); }
+/* v42 avatar + info same size, measured equal */
+.topbar-shell #authBtn, .topbar-shell #infoBtn { width: var(--sp-44); height: var(--sp-44); flex: none; }
+
+/* v42 search: compact top, GitHub-style single thin focus border
+   (was blue border + 3px ring + edge shadow = double outline). */
+#search { padding-top: calc(var(--sp-6) + var(--safe-top)); }
+.search-box { margin: var(--sp-6) 0 var(--sp-12); }
+.search-box input { box-shadow: none; }
+.search-box input:focus {
+  border-color: var(--accent); box-shadow: none; outline: none;
+}
+.search-tabs { margin-bottom: var(--sp-12); }
+#search .empty-state { padding-top: var(--sp-48); }
+
+/* v42 app-feel audit: no browser pull/overscroll glow, no callout,
+   full-viewport svh + safe areas already; lock overscroll here. */
+html, body { overscroll-behavior: none; }
+body { -webkit-touch-callout: none; }
+input, textarea { font-size: 16px; }
+/* v42 detail four-action set: 星标/复刻/分享/稍后看 one shape
+   (48px, same radius), star primary; 不感兴趣 secondary ghost. */
+.detail-actions4 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-10); }
+.detail-actions4 .btn { height: var(--sp-48); }
+.sheet-actions .detail-not-interested {
+  height: var(--sp-40); min-height: var(--sp-40);
+  background: transparent; border: none; color: var(--muted);
+  font-size: 14px; font-weight: 600;
+}
