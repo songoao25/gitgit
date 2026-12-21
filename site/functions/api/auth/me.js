@@ -1,6 +1,6 @@
 /* GET /api/auth/me — login state + starred names for star-state echo.
    Never errors for anonymous visitors. */
-import { json, getSession, getStarred } from "../../_lib/session.js";
+import { json, getSession, getStarred, makeSessionCookie, sessionCookie, SESSION_MAX_AGE } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
   const configured = !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
@@ -9,6 +9,21 @@ export async function onRequestGet({ request, env }) {
   let starred = [];
   try {
     starred = (await getStarred(env, sess)).names;
-  } catch { /* state echo is best-effort */ }
-  return json({ configured, user: { login: sess.login, avatar: sess.avatar }, starred });
+  } catch (e) {
+    /* Token revoked/expired at GitHub: clear the dead session quietly;
+       the next personal action routes through unified re-login.
+       Transient failures keep the session (best-effort echo). */
+    if (e?.status === 401) {
+      return json({ configured, user: null, starred: [] }, 200,
+        { "Set-Cookie": sessionCookie("", 0) });
+    }
+  }
+  /* Sliding renewal: past half-life, re-seal for another full term so
+     active users never hit expiry. */
+  const headers = {};
+  const now = Math.floor(Date.now() / 1000);
+  if (!sess.exp || sess.exp - now < SESSION_MAX_AGE / 2) {
+    headers["Set-Cookie"] = await makeSessionCookie(env, sess);
+  }
+  return json({ configured, user: { login: sess.login, avatar: sess.avatar }, starred }, 200, headers);
 }

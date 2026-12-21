@@ -263,7 +263,7 @@ function sessionExpired(it, type) {
   else openLoginSheet(null, "me");
 }
 function isStarred(full) {
-  return auth.user ? auth.starred.has(full) : localSaved.has(full);
+  return !!auth.user && auth.starred.has(full); /* logged-out never shows starred */
 }
 
 /* ---------- pending action across GitHub login ----------
@@ -341,7 +341,7 @@ function springSheetTo(target, velocity, springName, onDone) {
     for (let i = 0; i < steps; i++) { const a = -k * (x - target) - c * v; v += a * h; x += v * h; }
     if (target === 0 && x < 0) x = x * 0.35; // rubber-band past rest
     applySheetY(x);
-    if (Math.abs(x - target) > 0.6 || Math.abs(v) > 12) requestAnimationFrame(frame);
+    if (Math.abs(x - target) > 1.5 || Math.abs(v) > 30) requestAnimationFrame(frame);
     else { applySheetY(target); onDone?.(); }
   }
   requestAnimationFrame(frame);
@@ -380,7 +380,7 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
   let drag = null;
   const start = (e, fromHead) => {
     if (!sheetOpen || e.button > 0) return;
-    drag = { id: e.pointerId, fromHead, startY: e.clientY, baseY: sheetY,
+    drag = { id: e.pointerId, fromHead, startY: e.clientY, startClientY: e.clientY, baseY: sheetY,
       active: fromHead, samples: [{ y: e.clientY, t: performance.now() }] };
     if (fromHead) { sheetAnim++; }
   };
@@ -405,9 +405,9 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
     const s = drag.samples;
     const dt = Math.max(1, s[s.length - 1].t - s[0].t);
     const velocity = wasActive ? (s[s.length - 1].y - s[0].y) / dt * 1000 : 0;
+    const dy = s[s.length - 1].y - drag.startClientY;
     drag = null;
     if (!wasActive) return;
-    const dy = s[s.length - 1].y - s[0].y;
     if (!sheetFull && (dy < -60 || velocity < -550)) {
       setSheetFull(true); springSheetTo(0, velocity, "smooth"); return;
     }
@@ -873,8 +873,23 @@ function wireCover(img, sources, onDone) {
 function slideFallbackHTML(it) {
   return `<div class="slide-fallback" aria-hidden="true"><span class="fb-owner">${esc(it.owner)}</span><span class="fb-name">${esc(it.name)}</span><span class="fb-hook">${esc(shortHook(it))}</span>${it.language ? `<span class="fb-lang">${esc(it.language)}</span>` : ""}</div>`;
 }
+function infoSlideHTML(x, it) {
+  if (x.k === "stats") return `<div class="info-slide info-stats">
+    <span class="info-label">${ICONS.star}${T.save} · ${T.fork}</span>
+    <div class="info-stat-grid">
+      <span><b>${fmt(it.stars)}</b><small>${T.save}</small></span>
+      <span><b>${fmt(it.forks)}</b><small>${T.fork}</small></span>
+      ${it.language ? `<span><b>${esc(it.language)}</b><small>${T.langRank}</small></span>` : ""}
+    </div></div>`;
+  if (x.k === "install") return `<div class="info-slide info-install">
+    <span class="info-label">${ICONS.code}${T.install}</span>
+    <code>${esc(x.text || "")}</code></div>`;
+  return `<div class="info-slide info-hook">
+    <span class="info-label">${ICONS.compass}${esc(it.owner)} / ${esc(it.name)}</span>
+    <p>${esc(x.text || "")}</p></div>`;
+}
 function slideHTML(x, first, it) {
-  if (x.t === "info") return `<div class="slide slide-info"><div class="info-slide info-${x.k}"><p>${esc(x.text || "")}</p></div></div>`;
+  if (x.t === "info") return `<div class="slide slide-info">${infoSlideHTML(x, it)}</div>`;
   if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}" onloadeddata="this.classList.add('loaded');this.closest('.slide').classList.add('slide-loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></video></div>`;
   return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded');this.closest('.slide').classList.add('slide-loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
 }
@@ -916,8 +931,8 @@ function cardHTML(it) {
     </div>
   </div>
   <div class="rail-actions">
-    <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label">${T.save}</span></button>
-    <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle"><span class="rail-icon">${ICONS.fork}</span></span><span class="label">${T.fork}</span></button>
+    <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label rail-count">${fmt(it.stars)}</span></button>
+    <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle"><span class="rail-icon">${ICONS.fork}</span></span><span class="label rail-count">${fmt(it.forks)}</span></button>
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
     <button class="rail-btn act-later" aria-label="${T.later}"><span class="circle"><span class="rail-icon">${ICONS.bookmark}</span></span><span class="label">${T.later}</span></button>
   </div>`;
@@ -930,7 +945,6 @@ function refreshStarBtn(card) {
   btn.classList.toggle("starred", on);
   btn.setAttribute("aria-pressed", String(on));
   btn.querySelector(".rail-icon").innerHTML = on ? ICONS.star : ICONS.starOutline;
-  btn.querySelector(".label").textContent = on ? T.saved : T.save;
 }
 function makeCard(it) {
   const card = document.createElement("section");
@@ -1614,20 +1628,10 @@ async function toggleStar(it, card) {
   const full = it.full_name;
   await ensureAuth();
   if (!auth.user) {
-    if (localSaved.has(full)) {
-      localSaved.delete(full);
-      it.stars = Math.max(0, it.stars - 1);
-      persistPrefs();
-      if (card) refreshStarBtn(card);
-    } else {
-      localSaved.add(full);
-      it.stars += 1;
-      if (it.language) langPref[it.language.toLowerCase()] = (langPref[it.language.toLowerCase()] || 0) + 1;
-      persistPrefs();
-      if (card) refreshStarBtn(card);
-      savePending("star", it);
-      openLoginSheet(it, "star");
-    }
+    /* No optimistic starred state before login succeeds: remember the
+       intent, route through unified login, execute after callback. */
+    savePending("star", it);
+    openLoginSheet(it, "star");
     return;
   }
   await setStar(it, card, !auth.starred.has(full));
@@ -3043,47 +3047,75 @@ async function buildPosterBlob(it) {
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, 1080, 1440);
+    const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+    /* ambient gradient stage, brand header */
+    const grad = ctx.createLinearGradient(0, 0, 0, 1440);
+    grad.addColorStop(0, "#161b22"); grad.addColorStop(0.55, "#0d1117"); grad.addColorStop(1, "#010409");
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 1080, 1440);
+    ctx.fillStyle = "#fff"; ctx.font = "800 56px Georgia, serif";
+    ctx.fillText("gitgit", 72, 108);
+    ctx.font = "600 30px -apple-system, 'PingFang SC', sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.fillText(LANG === "zh" ? "像刷抖音一样刷 GitHub" : "Swipe GitHub like a feed", 72, 156);
+    /* cover, rounded + hairline */
+    rr(72, 196, 936, 468, 32); ctx.save(); ctx.clip();
+    ctx.fillStyle = "#21262d"; ctx.fillRect(72, 196, 936, 468);
     try {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
+      const img = new Image(); img.crossOrigin = "anonymous";
       await new Promise((resolve, reject) => {
         img.onload = resolve; img.onerror = reject;
         img.src = `https://opengraph.githubassets.com/1/${it.full_name}`;
       });
-      ctx.drawImage(img, 60, 120, 960, 480);
-    } catch { /* poster without cover still works */ }
-    ctx.fillStyle = "#fff";
-    ctx.font = "800 54px -apple-system, 'PingFang SC', sans-serif";
+      ctx.drawImage(img, 72, 196, 936, 468);
+    } catch { /* typographic fallback below still reads */
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.font = "800 72px Georgia, serif"; ctx.textAlign = "center";
+      ctx.fillText(it.name, 540, 448); ctx.textAlign = "left";
+    }
+    ctx.restore();
+    rr(72, 196, 936, 468, 32);
+    ctx.strokeStyle = "rgba(240,246,252,0.16)"; ctx.lineWidth = 2; ctx.stroke();
+    /* repo + hook */
+    ctx.fillStyle = "rgba(255,255,255,0.6)";
+    ctx.font = "600 34px -apple-system, 'PingFang SC', sans-serif";
+    ctx.fillText(`@${it.owner}`, 72, 748);
+    ctx.fillStyle = "#fff"; ctx.font = "800 64px -apple-system, 'PingFang SC', sans-serif";
+    ctx.fillText(it.name, 72, 824);
     const hook = shortHook(it);
-    const words = hook.split(/\s+/);
-    let line = ""; let y = 700;
-    for (const w of words) {
-      if (ctx.measureText(line + " " + w).width > 900 && line) {
-        ctx.fillText(line, 60, y); y += 72; line = w;
-        if (y > 900) break;
+    ctx.font = "500 40px -apple-system, 'PingFang SC', sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.82)";
+    let line = "", y = 896;
+    for (const w of hook.split(/\s+/)) {
+      if (ctx.measureText(line + " " + w).width > 936 && line) {
+        ctx.fillText(line, 72, y); y += 58; line = w;
+        if (y > 1010) break;
       } else line = line ? line + " " + w : w;
     }
-    if (line && y <= 900) ctx.fillText(line, 60, y);
-    ctx.font = "600 38px -apple-system, 'PingFang SC', sans-serif";
-    ctx.fillStyle = "rgba(255,255,255,0.75)";
-    ctx.fillText(`@${it.owner} / ${it.name} · ★ ${fmt(it.stars)}`, 60, 1010);
+    if (line && y <= 1010) ctx.fillText(line, 72, y);
+    /* stat chips */
+    const chips = [`★ ${fmt(it.stars)}`, `${T.fork} ${fmt(it.forks)}`,
+      ...(it.language ? [it.language] : [])];
+    let cx = 72; ctx.font = "700 32px -apple-system, 'PingFang SC', sans-serif";
+    for (const c of chips) {
+      const w = ctx.measureText(c).width + 48;
+      rr(cx, 1064, w, 60, 30); ctx.fillStyle = "rgba(255,255,255,0.09)"; ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillText(c, cx + 24, 1105); cx += w + 18;
+    }
+    /* footer: scan hint + QR card */
+    ctx.fillStyle = "#fff"; ctx.font = "700 36px -apple-system, 'PingFang SC', sans-serif";
+    ctx.fillText(LANG === "zh" ? "扫码刷这个项目" : "Scan to swipe this repo", 72, 1288);
+    ctx.font = "600 30px -apple-system, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.fillText("gitgit.songsong.win", 72, 1340);
     const matrix = qrMatrix(url);
-    const cell = 7;
-    const qSize = matrix.length * cell;
-    const qx = 1080 - 60 - qSize; const qy = 1440 - 60 - qSize;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(qx - 18, qy - 18, qSize + 36, qSize + 36);
+    const cell = 6, qSize = matrix.length * cell;
+    const qx = 1080 - 72 - qSize - 24, qy = 1440 - 72 - qSize - 24;
+    rr(qx - 24, qy - 24, qSize + 48, qSize + 48, 28);
+    ctx.fillStyle = "#fff"; ctx.fill();
     ctx.fillStyle = "#000";
     matrix.forEach((row, r) => row.forEach((dark, c) => {
       if (dark) ctx.fillRect(qx + c * cell, qy + r * cell, cell, cell);
     }));
-    ctx.fillStyle = "#fff";
-    ctx.font = "800 64px Georgia, serif";
-    ctx.fillText("gitgit", 60, 1330);
-    ctx.font = "600 30px -apple-system, sans-serif";
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
-    ctx.fillText("gitgit.songsong.win", 60, 1385);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("poster_blob");
     return { blob, hook, url };

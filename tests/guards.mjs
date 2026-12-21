@@ -215,4 +215,7 @@ check("v42 hook fragment filter", app.includes("path/attachment fragments never 
 check("v42 avatar info same size", css.includes(".topbar-shell #authBtn, .topbar-shell #infoBtn { width: var(--sp-44); height: var(--sp-44);"));
 check("v42 search single thin focus", css.includes(".search-box input:focus {\n  border-color: var(--accent); box-shadow: none; outline: none;"));
 check("v42 app overscroll locked", css.includes("html, body { overscroll-behavior: none; }"));
+check("v42 session sliding renewal", readFileSync(new URL("../site/functions/api/auth/me.js", import.meta.url), "utf8").includes("Sliding renewal") && readFileSync(new URL("../site/functions/_lib/session.js", import.meta.url), "utf8").includes("90 * 86400"));
+check("v42 star direct fork confirm", app.includes("function openForkSheet") && !app.includes("starConfirm"));
+check("v42 logged-out star no optimistic", app.includes("No optimistic starred state before login succeeds") && app.includes("return !!auth.user && auth.starred.has(full)"));
 process.exit(fails ? 1 : 0);

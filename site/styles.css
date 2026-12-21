@@ -3982,3 +3982,34 @@ input, textarea { font-size: 16px; }
   background: transparent; border: none; color: var(--muted);
   font-size: 14px; font-weight: 600;
 }
+/* v42 rail counts (抖音式): star/fork numbers under buttons,
+   share/later keep text; stats row drops duplicated counts on
+   phone/tablet where the rail carries them. */
+.rail-btn .label.rail-count { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 1023px) {
+  .stats .stat-star, .stats .stat-fork { display: none; }
+}
+
+/* v42 info carousel redesign: labeled sections, Octicons, stat grid */
+.slide-info { background: linear-gradient(180deg, var(--card-2), var(--card)); }
+.info-slide {
+  flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: var(--sp-16); padding: var(--sp-28);
+}
+.info-label {
+  display: inline-flex; align-items: center; gap: var(--sp-6);
+  font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--muted); text-transform: uppercase;
+}
+.info-label .ic { width: 15px; height: 15px; }
+.info-hook p { font-size: 22px; line-height: 1.45; font-weight: 700; letter-spacing: -0.2px; }
+.info-install code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 15px; font-weight: 600; line-height: 1.6; word-break: break-all;
+  background: var(--bg-deep); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: var(--sp-16); width: 100%;
+}
+.info-stat-grid { display: flex; gap: var(--sp-28); width: 100%; }
+.info-stat-grid > span { display: flex; flex-direction: column; gap: var(--sp-4); }
+.info-stat-grid b { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+.info-stat-grid small { font-size: 13px; font-weight: 600; color: var(--muted); }

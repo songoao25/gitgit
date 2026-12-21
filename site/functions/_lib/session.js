@@ -19,7 +19,7 @@ export const GH_HEADERS = {
    request origin, so preview/host-header tricks cannot alter it. */
 export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
 export const OAUTH_SCOPE = "public_repo read:user user:follow notifications";
-export const SESSION_MAX_AGE = 30 * 86400;
+export const SESSION_MAX_AGE = 90 * 86400; /* sliding: renewed on use, see auth/me */
 
 export function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -128,7 +128,7 @@ export async function getStarred(env, sess) {
   for (let page = 1; page <= 3; page++) {
     const res = await ghFetch(sess.token,
       `/user/starred?per_page=100&page=${page}&sort=created&direction=desc`);
-    if (!res.ok) throw new Error(`github ${res.status}`);
+    if (!res.ok) { const e = new Error(`github ${res.status}`); e.status = res.status; throw e; }
     const batch = await res.json();
     for (const r of batch) {
       names.push(r.full_name);
