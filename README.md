@@ -6,7 +6,7 @@
 
 **Swipe through GitHub like a short-video feed.**
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+**English** | [简体中文](README.zh-CN.md)
 
 gitgit turns GitHub into a vertical, full-screen feed: one repository per
 screen, swipe up for the next great project. Each card leads with a one-line
