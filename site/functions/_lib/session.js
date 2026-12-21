@@ -1,4 +1,3 @@
-import { edgeGet, edgePut } from "./edge-cache.js";
 /* gitgit session + GitHub API helpers.
    Auth follows OAuth 2.0 security best practice:
    - Authorization Code + PKCE (S256) + state, exact registered redirect_uri
@@ -107,16 +106,6 @@ export async function getSession(env, request) {
     if (sess.exp && sess.exp < Math.floor(Date.now() / 1000)) return null;
     return sess;
   }
-  /* Legacy KV sessions (pre-fix logins): best-effort read. */
-  if (env.GITGIT_KV && /^[a-f0-9]{32,}$/.test(value)) {
-    try {
-      const raw = await env.GITGIT_KV.get(`sess:${value}`);
-      if (raw) {
-        const legacy = JSON.parse(raw);
-        if (legacy.token && legacy.login) return legacy;
-      }
-    } catch { /* anonymous */ }
-  }
   return null;
 }
 
@@ -131,30 +120,10 @@ export async function ghFetch(token, path, init = {}) {
   });
 }
 
-/* User's starred repo names, edge-cached 30 min (KV writes are capped
-   at 1,000/day free). Also returns language/topic weights. */
+/* User's starred repo names + language/topic weights. Once per page
+   load from /api/auth/me; no KV, no server cache. */
 export async function getStarred(env, sess) {
-  const cacheKey = `starred:${sess.login}`;
-  const cached = await edgeGet(cacheKey);
-  if (cached) return cached;
-  const names = [];
-  const langs = {};
-  const topics = {};
-  for (let page = 1; page <= 3; page++) {
-    const res = await ghFetch(sess.token, `/user/starred?per_page=100&page=${page}`);
-    if (!res.ok) break;
-    const repos = await res.json();
-    if (!repos.length) break;
-    for (const r of repos) {
-      names.push(r.full_name);
-      if (r.language) langs[r.language.toLowerCase()] = (langs[r.language.toLowerCase()] || 0) + 1;
-      for (const t of r.topics || []) topics[t] = (topics[t] || 0) + 1;
-    }
-    if (repos.length < 100) break;
-  }
-  const data = { names, langs, topics };
-  await edgePut(cacheKey, data, 1800);
-  return data;
+  return { names, langs, topics };
 }
 
 export function validFullName(s) {

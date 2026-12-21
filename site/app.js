@@ -1,15 +1,19 @@
 "use strict";
-/* gitgit v5 — swipe GitHub like a short-video feed.
-   Content cards (hook first), daily snapshot recommendation, real GitHub
-   login/star/fork when configured, local prefs otherwise.
+/* gitgit — swipe GitHub like a short-video feed.
+   Zero-quota architecture: the recommendation pool is a static feed.json
+   rebuilt hourly by GitHub Actions and fetched from GitHub raw; ranking,
+   shuffle and personalization run locally in the browser. Public reads
+   (search/topic/profile/detail) call the GitHub API directly from the
+   browser. Only OAuth + star/fork/follow go through thin Pages Functions,
+   because the token lives in an httpOnly cookie JS must never read.
    Motion: apple-motion springs only (smooth/snappy/bouncy), sampled in JS. */
 
 const LANG = (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en";
 const STR = {
   zh: {
-    channels: { following: "关注", recommend: "推荐", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "关注", recommend: "热门", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "正在为你挑项目…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "Star", fork: "Fork", share: "分享", detail: "详情",
-    login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
+    save: "收藏", saved: "已收藏", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请三项最小权限：公开仓库的 Star/Fork、读取你的公开资料、关注作者；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
     pendingStar: (n) => `登录回来会自动帮你 Star ${n}，不用再点一次。`,
@@ -29,7 +33,7 @@ const STR = {
     authOk: "登录成功，Star 和 Fork 都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次" }, authSoon: "GitHub 登录即将开放",
     logout: "退出登录", myStars: "我的 GitHub Star", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和演示图告诉你它在干啥，感兴趣再点开详情、Star 或 Fork。",
-    aboutHow: "推荐是实时的：每次打开和上滑都会现场从 GitHub 拉热门、新项目、AI、自托管等频道的新组合，按热度、活跃度和你的口味排序；演示图和钩子句按需补齐并缓存。",
+    aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同演示图和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
     disclaimer: "gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系。GitHub 是 GitHub, Inc. 的商标，Git 是 Software Freedom Conservancy 的商标。",
     disclaimerEn: "gitgit is an independent project, not affiliated with or endorsed by GitHub, Inc. or the Git project. GitHub is a trademark of GitHub, Inc.; Git is a trademark of Software Freedom Conservancy.",
     close: "关闭",
@@ -37,7 +41,7 @@ const STR = {
     works: "作品", liked: "喜欢", followers: "粉丝", followingCount: "关注", likesCount: "获赞", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
-    profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试",
+    profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有喜欢的项目",
     backToProfile: "← 主页", hotAuthors: "热门作者", browseChannels: "刷频道",
     editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", demo: "在线演示", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S Star · F Fork", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」收藏", followingEmpty: "你还没关注作者，刷到喜欢的点头像旁的 + 关注",
@@ -46,9 +50,9 @@ const STR = {
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
   },
   en: {
-    channels: { following: "Following", recommend: "For You", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "Following", recommend: "Hot", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "Picking projects for you…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
-    login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
+    save: "Save", saved: "Saved", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Only three minimal scopes: star/fork public repos, read your public profile, follow authors. No private repos. Your token is stored encrypted server-side; revoke anytime in GitHub settings.",
     pendingStar: (n) => `When you come back, we'll star ${n} for you automatically — no second tap.`,
@@ -68,7 +72,7 @@ const STR = {
     authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization" }, authSoon: "GitHub sign-in coming soon",
     logout: "Sign out", myStars: "My GitHub stars", loggedInAs: (u) => `Signed in as @${u}`,
     aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and demo visual first, detail/star/fork when it grabs you.",
-    aboutHow: "Recommendations are realtime: every open and swipe draws a fresh mix live from GitHub across hot, new, AI, self-hosted and more channels, ranked by heat, activity and your taste; demo media and hooks are enriched on demand and cached.",
+    aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with demo media and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
     disclaimer: "gitgit is an independent project, not affiliated with or endorsed by GitHub, Inc. or the Git project. GitHub is a trademark of GitHub, Inc.; Git is a trademark of Software Freedom Conservancy.",
     disclaimerEn: "gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系。",
     close: "Close",
@@ -76,7 +80,7 @@ const STR = {
     works: "Works", liked: "Liked", followers: "Followers", followingCount: "Following", likesCount: "Likes", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
     pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
-    profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again",
+    profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing liked yet",
     backToProfile: "← Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
     editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", restore: "Restore", clearAll: "Clear all", poster: "Share poster", demo: "Live demo", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
@@ -187,20 +191,9 @@ async function ensureAuth() {
 }
 function renderAuthBtn() {
   const btn = $("#authBtn");
-  const meBtn = document.querySelector('[data-nav="me"]');
   if (auth.user) {
     btn.innerHTML = `<img src="${esc(auth.user.avatar)}" alt="">`;
     btn.setAttribute("aria-label", T.loggedInAs(auth.user.login));
-    if (meBtn) {
-      meBtn.querySelector("svg")?.remove();
-      if (!meBtn.querySelector("img")) {
-        const img = document.createElement("img");
-        img.className = "nav-avatar";
-        img.alt = "";
-        meBtn.prepend(img);
-      }
-      meBtn.querySelector("img").src = auth.user.avatar;
-    }
   } else if (auth.state !== "ready") {
     btn.textContent = "…";
     btn.setAttribute("aria-label", T.loginLoading);
@@ -209,7 +202,6 @@ function renderAuthBtn() {
     btn.removeAttribute("aria-busy");
     btn.textContent = T.login;
     btn.setAttribute("aria-label", T.login);
-    if (meBtn && meBtn.querySelector("img")) location.reload();
   }
 }
 function isStarred(full) {
@@ -348,6 +340,9 @@ const ICONS = {
   plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   gear: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>',
+  heartOutline: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7-4.6-9.3-8.7C1.2 8.4 3 5 6.2 5c1.9 0 3.2 1 4 2.2h3.6C14.6 6 15.9 5 17.8 5c3.2 0 5 3.4 3.5 6.8C19 15.9 12 20.5 12 20.5z" transform="scale(0.92) translate(1,0)"/></svg>',
+  heartFilled: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 20.5s-7-4.6-9.3-8.7C1.2 8.4 3 5 6.2 5c1.9 0 3.2 1 4 2.2h3.6C14.6 6 15.9 5 17.8 5c3.2 0 5 3.4 3.5 6.8C19 15.9 12 20.5 12 20.5z" transform="scale(0.92) translate(1,0)"/></svg>',
+  code: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg>',
   heart: '<svg viewBox="0 0 24 24" width="92" height="92" fill="currentColor"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(0.92) translate(1,0)"/></svg>',
 };
 
@@ -365,34 +360,34 @@ function mediaSrc(it) {
 }
 function cardHTML(it) {
   const fresh = freshness(it);
-  const isSelf = auth.user && auth.user.login.toLowerCase() === String(it.owner).toLowerCase();
-  const src = esc(mediaSrc(it));
+  const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
+  const topics = (it.topics || []).slice(0, 5);
   return `
-  <div class="media" data-act="detail">
-    <div class="media-fallback">${esc(it.name)}</div>
-    <img class="media-bg" alt="" aria-hidden="true" loading="lazy" src="${src}">
-    <img class="media-fg" alt="" loading="lazy" src="${src}">
-  </div>
-  <div class="card-shade" aria-hidden="true"></div>
-  <div class="card-info">
-    <button class="meta-author" data-author="${esc(it.owner)}">@${esc(it.owner)}</button>
-    <h2 class="hook">${esc(shortHook(it))}</h2>
-    <div class="stats">
-      <span class="repo-name">${esc(it.name)}</span>
-      <span>★ ${fmt(it.stars)}</span>
-      ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
-      ${fresh ? `<span>${esc(fresh)}</span>` : ""}
+  <div class="card-inner">
+    <div class="media" data-act="detail">
+      <div class="media-fallback">${esc(it.name)}</div>
+      <img class="media-fg" alt="" loading="lazy" src="${esc(og)}">
+    </div>
+    <div class="card-info">
+      <button class="meta-author" data-author="${esc(it.owner)}">
+        <img src="${esc(it.avatar)}" alt="" loading="lazy"><span>${esc(it.owner)}</span>
+      </button>
+      <h2 class="repo-title" data-act="detail">${esc(it.owner)} <span class="slash">/</span> ${esc(it.name)}</h2>
+      <p class="hook">${esc(shortHook(it))}</p>
+      <div class="stats">
+        <span>★ ${fmt(it.stars)}</span>
+        <span class="stat-fork">⑂ ${fmt(it.forks)}</span>
+        ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
+        ${fresh ? `<span>${esc(fresh)}</span>` : ""}
+      </div>
+      ${topics.length ? `<div class="topic-row">${topics.map((t) =>
+        `<button class="topic-chip" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
     </div>
   </div>
   <div class="rail-actions">
-    <div class="rail-avatar">
-      <button class="rail-avatar-btn" data-author="${esc(it.owner)}" aria-label="@${esc(it.owner)}"><img src="${esc(it.avatar)}" alt="" loading="lazy"></button>
-      ${isSelf ? "" : `<button class="rail-plus act-follow" aria-label="${T.follow}">${ICONS.plus}</button>`}
-    </div>
-    <button class="rail-btn act-star" aria-label="${T.star}"><span class="rail-icon">${ICONS.starOutline}</span><span class="label">${fmt(it.stars)}</span></button>
-    <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="rail-icon">${ICONS.fork}</span><span class="label">${fmt(it.forks)}</span></button>
-    <button class="rail-btn act-share" aria-label="${T.share}"><span class="rail-icon">${ICONS.share}</span><span class="label">${T.share}</span></button>
-    <button class="rail-btn act-detail" aria-label="${T.detail}"><span class="rail-icon">${ICONS.detail}</span><span class="label">${T.detail}</span></button>
+    <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.heartOutline}</span></span><span class="label">${T.save}</span></button>
+    <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
+    <a class="rail-btn act-github" href="${esc(it.url)}" target="_blank" rel="noopener" aria-label="GitHub"><span class="circle"><span class="rail-icon">${ICONS.code}</span></span><span class="label">GitHub</span></a>
   </div>`;
 }
 function refreshStarBtn(card) {
@@ -402,9 +397,8 @@ function refreshStarBtn(card) {
   const on = isStarred(full);
   btn.classList.toggle("starred", on);
   btn.setAttribute("aria-pressed", String(on));
-  btn.querySelector(".rail-icon").innerHTML = on ? ICONS.star : ICONS.starOutline;
-  const it = itemByFull.get(full);
-  if (it) btn.querySelector(".label").textContent = fmt(it.stars);
+  btn.querySelector(".rail-icon").innerHTML = on ? ICONS.heartFilled : ICONS.heartOutline;
+  btn.querySelector(".label").textContent = on ? T.saved : T.save;
 }
 function makeCard(it) {
   const card = document.createElement("section");
@@ -412,18 +406,9 @@ function makeCard(it) {
   card.dataset.full = it.full_name;
   card.style.setProperty("--lang", LANG_COLORS[it.language] || "#2f81f7");
   card.innerHTML = cardHTML(it);
-  const imgs = [...card.querySelectorAll(".media img")];
   const fg = card.querySelector(".media-fg");
-  fg.addEventListener("load", () => { imgs.forEach((i) => i.classList.add("loaded")); card.querySelector(".media").classList.add("has-img"); });
-  setTimeout(() => {
-    const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
-    if (!fg.classList.contains("loaded") && fg.src !== og) imgs.forEach((i) => { i.src = og; });
-  }, 3500);
-  fg.addEventListener("error", () => {
-    const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
-    if (fg.src !== og) imgs.forEach((i) => { i.src = og; });
-    else imgs.forEach((i) => i.remove());
-  });
+  fg.addEventListener("load", () => { fg.classList.add("loaded"); card.querySelector(".media").classList.add("has-img"); });
+  fg.addEventListener("error", () => fg.remove());
   refreshStarBtn(card);
   wireCard(card, it);
   observer.observe(card);
@@ -434,15 +419,17 @@ function skeletonCard() {
   card.className = "card skeleton";
   card.setAttribute("aria-label", T.loading);
   card.innerHTML = `
-    <div class="sk-stage"><span class="sk-brand">gitgit</span></div>
-    <div class="rail-actions sk-rail" aria-hidden="true">
-      <span class="sk sk-circle big"></span><span class="sk sk-circle"></span>
-      <span class="sk sk-circle"></span><span class="sk sk-circle"></span>
+    <div class="card-inner" aria-hidden="true">
+      <div class="sk sk-media"></div>
+      <div class="card-info">
+        <span class="sk sk-author"></span>
+        <span class="sk sk-title"></span>
+        <span class="sk sk-hook"></span>
+        <span class="sk sk-stats"></span>
+      </div>
     </div>
-    <div class="card-info" aria-hidden="true">
-      <span class="sk sk-author"></span>
-      <span class="sk sk-hook"></span>
-      <span class="sk sk-stats"></span>
+    <div class="rail-actions sk-rail" aria-hidden="true">
+      <span class="sk sk-circle"></span><span class="sk sk-circle"></span><span class="sk sk-circle"></span>
     </div>`;
   return card;
 }
@@ -480,6 +467,199 @@ const observer = new IntersectionObserver((entries) => {
   }
 }, { root: feedEl, threshold: 0.6 });
 
+
+/* ---------- GitHub direct (browser -> api.github.com) ----------
+   Public reads use the visitor's own IP quota; no Cloudflare quota.
+   Authenticated writes stay on thin server proxies (token is httpOnly). */
+async function ghDirect(path) {
+  const res = await fetch(`https://api.github.com${path}`, {
+    headers: { Accept: "application/vnd.github+json" },
+  });
+  if (res.status === 403 || res.status === 429) {
+    const err = new Error("rate_limited");
+    err.rateLimited = true;
+    throw err;
+  }
+  if (!res.ok) throw new Error(`github ${res.status}`);
+  return res.json();
+}
+function normalizeRepo(r, sourceChannel) {
+  return {
+    full_name: r.full_name,
+    name: r.name,
+    owner: r.owner?.login || r.full_name.split("/")[0],
+    avatar: r.owner?.avatar_url || `https://github.com/${r.full_name.split("/")[0]}.png?size=80`,
+    description: r.description || null,
+    hook: r.description || null,
+    media: null, install: null, summary: null, deploy: [],
+    stars: r.stargazers_count ?? r.stars ?? 0,
+    forks: r.forks_count ?? r.forks ?? 0,
+    language: r.language || null,
+    topics: r.topics || [],
+    license: r.license?.spdx_id && r.license.spdx_id !== "NOASSERTION" ? r.license.spdx_id : null,
+    created_at: r.created_at || null,
+    pushed_at: r.pushed_at || null,
+    default_branch: r.default_branch || "main",
+    url: r.html_url || `https://github.com/${r.full_name}`,
+    homepage: r.homepage || null,
+    channels: sourceChannel ? [sourceChannel] : [],
+    score: 0,
+  };
+}
+/* Borrow hook/media/install from the static pool when we have it. */
+function borrowFromPool(it) {
+  const hit = feedPool?.byName.get(it.full_name);
+  if (!hit) return it;
+  return { ...it, hook: hit.hook || it.hook, media: hit.media || it.media,
+    install: hit.install || it.install, summary: hit.summary || it.summary,
+    deploy: hit.deploy || it.deploy, score: hit.score || it.score,
+    channels: hit.channels || it.channels };
+}
+
+
+/* Repo detail, browser-direct: pool hit first (already enriched hourly),
+   otherwise GitHub API + raw README parsed locally. */
+async function fetchRepoDetail(full) {
+  await loadFeedPool().catch(() => null);
+  const hit = feedPool?.byName.get(full);
+  if (hit?.enriched_at) return hit;
+  const item = borrowFromPool(normalizeRepo(await ghDirect(`/repos/${full}`)));
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com/${full}/${item.default_branch}/README.md`);
+    if (res.ok) {
+      const md = (await res.text()).slice(0, 300000);
+      const noCode = md.replace(/```[\s\S]*?```/g, "\n\n");
+      const paras = [];
+      for (const raw of noCode.split(/\n\s*\n/)) {
+        const text = raw.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+          .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+          .replace(/<[^>]+>/g, "").replace(/[*_`~>#]/g, "")
+          .replace(/\s+/g, " ").trim();
+        if (text.length >= 40 && (text.match(/https?:\/\//g) || []).length <= 2) paras.push(text);
+        if (paras.length >= 3) break;
+      }
+      if (paras.length) {
+        item.summary = paras.map((t) => t.slice(0, 420)).join("\n\n");
+        if (!item.hook || item.hook === item.description) item.hook = paras[0].slice(0, 112);
+      }
+      const img = md.match(/!\[[^\]]*\]\(([^)\s]+)\)/) || md.match(/<img[^>]+src=["']([^"']+)["']/i);
+      if (img && !item.media) {
+        const u = img[1];
+        if (/^https?:\/\//i.test(u) && !/(shields\.io|badge|\.svg)/i.test(u)) item.media = u;
+        else if (!/^(data:|#)/.test(u)) {
+          item.media = `https://raw.githubusercontent.com/${full}/${item.default_branch}/${u.replace(/^\.\//, "")}`;
+        }
+      }
+      const installLine = md.split("\n").map((l) => l.trim().replace(/^\$\s*/, ""))
+        .find((l) => /^(npm|pnpm|yarn|bun|pip|pipx|uv|brew|cargo|go|docker|git|npx)\b/i.test(l) &&
+          /\b(install|add|clone|run|get|create|init|up|pull)\b/i.test(l) && l.length <= 140);
+      if (installLine && !item.install) item.install = installLine;
+      const deploy = [];
+      for (const m of md.matchAll(/https:\/\/(?:deploy\.workers\.cloudflare\.com|vercel\.com\/new|app\.netlify\.com\/start)[^\s)"'<>]*/g)) {
+        const label = m[0].includes("cloudflare") ? "Deploy to Cloudflare"
+          : m[0].includes("vercel") ? "Deploy to Vercel" : "Deploy to Netlify";
+        if (!deploy.some((d) => d.label === label)) deploy.push({ label, url: m[0] });
+      }
+      if (deploy.length) item.deploy = deploy;
+    }
+  } catch { /* card data still renders */ }
+  return item;
+}
+
+/* ---------- static feed pool (GitHub Actions hourly -> feed.json) ---------- */
+const FEED_URLS = [
+  "https://raw.githubusercontent.com/songoao25/gitgit/main/site/feed.json",
+  "/feed.json",
+];
+let feedPool = null;       // {generated_at, items, byName}
+let feedPoolPromise = null;
+async function loadFeedPool() {
+  if (feedPool) return feedPool;
+  if (feedPoolPromise) return feedPoolPromise;
+  feedPoolPromise = (async () => {
+    let lastErr = null;
+    for (const url of FEED_URLS) {
+      try {
+        const res = await fetch(url, { cache: "no-cache" });
+        if (!res.ok) throw new Error(`feed ${res.status}`);
+        const data = await res.json();
+        if (!data.items?.length) throw new Error("feed empty");
+        feedPool = { generated_at: data.generated_at, items: data.items,
+          byName: new Map(data.items.map((i) => [i.full_name, i])) };
+        return feedPool;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error("feed failed");
+  })();
+  try { return await feedPoolPromise; }
+  finally { feedPoolPromise = null; }
+}
+function hashNum(str) {
+  let h = 2166136261;
+  for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  h ^= h >>> 13; h = Math.imul(h, 2246822519); h ^= h >>> 16;
+  return h >>> 0;
+}
+const hashRand = (str) => (hashNum(str) % 10000) / 10000;
+
+/* Local ranking: pool score x session-seeded shuffle x taste weights,
+   diversity pass (no same author back-to-back, no 3 same-language). */
+function orderLocal(items, chan, seed) {
+  const now = Date.now();
+  const scored = items.map((it) => {
+    let w = (it.score || 50) * (0.55 + 0.9 * hashRand(`${seed}:${chan}:${it.full_name}`));
+    if (chan === "today" && it.created_at) {
+      const age = Math.max(1, (now - Date.parse(it.created_at)) / 86400000);
+      w += Math.min(40, Math.log10(it.stars / age + 1) * 18);
+    }
+    if (it.language) {
+      const lp = langPref[it.language.toLowerCase()] || 0;
+      w *= Math.max(0.4, 1 + lp * 0.08);
+    }
+    if (seen.has(it.full_name)) w *= 0.35;
+    if (!it.media) w *= 0.94;
+    return { it, w };
+  }).sort((a, b) => b.w - a.w);
+  const out = [];
+  const pool = scored.map((x) => x.it);
+  while (pool.length) {
+    let idx = pool.findIndex((it) => {
+      const prev = out[out.length - 1];
+      const prev2 = out[out.length - 2];
+      if (prev && it.owner === prev.owner) return false;
+      if (prev && prev2 && it.language && it.language === prev.language && it.language === prev2.language) return false;
+      return true;
+    });
+    if (idx < 0) idx = 0;
+    out.push(pool.splice(idx, 1)[0]);
+  }
+  return out;
+}
+let localQueue = [];   // ordered remainder for current channel+seed
+let localQueueKey = "";
+function nextLocalBatch(chan, count) {
+  const key = `${chan}:${sessionSeed}`;
+  if (localQueueKey !== key) {
+    localQueueKey = key;
+    let items = feedPool.items.filter((it) =>
+      chan === "recommend" || (it.channels || []).includes(chan));
+    if (items.length < 12) items = feedPool.items;
+    items = items.filter((it) =>
+      !notInterested.has(it.full_name) &&
+      !blockedAuthors.has(it.owner.toLowerCase()) &&
+      !(auth.user && auth.starred.has(it.full_name)));
+    localQueue = orderLocal(items, chan, sessionSeed);
+  }
+  const batch = [];
+  while (localQueue.length && batch.length < count) {
+    const it = localQueue.shift();
+    if (!rendered.has(it.full_name)) batch.push(it);
+  }
+  return batch;
+}
+
+/* Static-pool feed: download once, rank locally, page from the queue.
+   Following channel is the one live server query (needs the token). */
 /* Realtime feed: per-session seed, every batch is a fresh server draw;
    already-rendered + not-interested names are excluded server-side. */
 let sessionSeed = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -493,6 +673,7 @@ async function loadFeed(reset) {
   $("#loadingText").textContent = T.loading;
   if (reset) {
     page = 0; hasMore = true; rendered.clear();
+    localQueue = []; localQueueKey = "";
     feedEl.innerHTML = "";
     feedEl.appendChild(skeletonCard());
     feedEl.scrollTop = 0;
@@ -505,39 +686,39 @@ async function loadFeed(reset) {
       feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
       return;
     }
-    const exclude = [...rendered].slice(-60).concat([...notInterested].slice(-30)).join(",");
-    const qs = new URLSearchParams({
-      channel, page: String(page + 1), seed: sessionSeed,
-      exclude, lp: JSON.stringify(langPref),
-    });
-    const res = await fetch(channel === "following" ? "/api/following-feed" : `/api/feed?${qs}`);
-    const data = await res.json();
-    page = data.page || 1;
-    hasMore = !!data.has_more;
-    let items = (data.items || []).filter((it) =>
-      !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
-      !blockedAuthors.has(it.owner.toLowerCase()));
-    if (channel === "following") hasMore = false;
-    if (channel === "following" && !items.length && reset) {
-      feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-      feedEl.innerHTML = `<div class="page-msg" style="color:rgba(255,255,255,.75);padding-top:38svh">${T.followingEmpty}</div>`;
-      return;
+    let items;
+    if (channel === "following") {
+      const res = await fetch("/api/following-feed");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "following failed");
+      page = 1;
+      hasMore = false;
+      items = (data.items || []).map(borrowFromPool).filter((it) =>
+        !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
+        !blockedAuthors.has(it.owner.toLowerCase()));
+      if (!items.length && reset) {
+        feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
+        feedEl.innerHTML = `<div class="page-msg" style="color:rgba(255,255,255,.75);padding-top:38svh">${T.followingEmpty}</div>`;
+        return;
+      }
+    } else {
+      await loadFeedPool();
+      if (auth.state !== "ready") loadAuth(); // star-state echo, non-blocking
+      items = nextLocalBatch(channel, 12);
+      page += 1;
+      hasMore = localQueue.length > 0;
+      if (!items.length && reset) throw new Error("pool exhausted");
     }
-    // local taste: language preference + seen deprioritized, stable otherwise
-    items = items.map((it, i) => ({
-      it,
-      rank: i - (it.language ? (langPref[it.language.toLowerCase()] || 0) * 0.6 : 0) + (seen.has(it.full_name) ? 6 : 0),
-    })).sort((a, b) => a.rank - b.rank).map((x) => x.it);
-    feedEl.querySelectorAll(".skeleton").forEach((s) => s.remove());
+    feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
     for (const it of items) {
       rendered.add(it.full_name);
       itemByFull.set(it.full_name, it);
       feedEl.appendChild(makeCard(it));
     }
-    if (page === 1 && channel === "recommend") renderRightRail(items);
+    if (page === 1 && channel === "recommend") renderRightRail(feedPool ? feedPool.items : items);
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard());
   } catch {
-    feedEl.querySelectorAll(".skeleton").forEach((s) => s.remove());
+    feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(feedErrorCard());
   } finally {
     loadingFeed = false;
@@ -669,9 +850,7 @@ async function openDetail(it) {
   openSheet(`<h2>${esc(shortHook(it))}</h2><p>${T.detailLoading}</p>`);
   let detail = it;
   try {
-    const res = await fetch(`/api/repo?full_name=${encodeURIComponent(it.full_name)}`);
-    const data = await res.json();
-    if (data.item) detail = { ...it, ...data.item };
+    detail = { ...it, ...(await fetchRepoDetail(it.full_name)) };
   } catch { /* use card data */ }
   itemByFull.set(detail.full_name, detail);
   const media = detail.media || `https://opengraph.githubassets.com/1/${detail.full_name}`;
@@ -792,12 +971,11 @@ function wireCard(card, it) {
   });
   card.querySelectorAll("[data-author]").forEach((el) =>
     el.addEventListener("click", (e) => { e.stopPropagation(); openProfile(it.owner); }));
-  const plus = card.querySelector(".act-follow");
-  if (plus) plus.addEventListener("click", (e) => { e.stopPropagation(); followFromFeed(it, plus); });
   card.querySelector(".act-star").addEventListener("click", () => toggleStar(it, card));
-  card.querySelector(".act-fork").addEventListener("click", () => openForkSheet(it));
   card.querySelector(".act-share").addEventListener("click", () => shareRepo(it));
-  card.querySelector(".act-detail").addEventListener("click", () => openDetail(it));
+  card.querySelector(".repo-title")?.addEventListener("click", () => openDetail(it));
+  card.querySelectorAll(".topic-chip").forEach((chip) =>
+    chip.addEventListener("click", () => openTopicFeed(chip.dataset.topic)));
 }
 
 /* ---------- top bar ---------- */
@@ -819,6 +997,34 @@ function renderChannels() {
   });
 }
 $("#searchBtn").addEventListener("click", () => openSearch());
+$("#infoBtn").addEventListener("click", async () => {
+  await ensureAuth();
+  openSheet(`
+    <h2 class="brand" style="font-size:28px">gitgit</h2>
+    <p>${T.aboutWhat}</p>
+    <div class="sheet-actions">
+      <button class="btn" id="infoSearch">${T.search}</button>
+      <button class="btn" id="infoDiscover">${T.navDiscover}</button>
+      <button class="btn" id="infoMe">${T.navMe}${auth.user ? " · @" + esc(auth.user.login) : ""}</button>
+      <button class="btn" id="infoLibrary">${T.history} / ${T.later}</button>
+      <button class="btn" id="infoSettings">${T.settings}</button>
+      <button class="btn" id="infoAbout">${T.about}</button>
+      <button class="btn danger-ghost" id="sheetLater">${T.close}</button>
+    </div>`);
+  $("#sheetLater").addEventListener("click", closeSheet);
+  $("#infoSearch").addEventListener("click", () => { closeSheet(); openSearch(); });
+  $("#infoDiscover").addEventListener("click", () => {
+    closeSheet(); showView("discover"); history.pushState(null, "", "/discover"); renderDiscover();
+  });
+  $("#infoMe").addEventListener("click", () => {
+    closeSheet();
+    if (auth.user) openProfile(auth.user.login);
+    else { store.set("pendingAction", { type: "me", ts: Date.now() }); openLoginSheet(null, "me"); }
+  });
+  $("#infoLibrary").addEventListener("click", () => { closeSheet(); renderLibrary("history"); });
+  $("#infoSettings").addEventListener("click", () => { closeSheet(); openSettings(); });
+  $("#infoAbout").addEventListener("click", () => openAbout());
+});
 $("#authBtn").addEventListener("click", async () => {
   await ensureAuth();
   if (!auth.user) { openLoginSheet(); return; }
@@ -901,42 +1107,9 @@ function showView(name) {
   libraryEl.hidden = name !== "library";
     $("#channels").style.visibility =
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
-  document.querySelectorAll("#bottomNav .nav-btn").forEach((b) => {
-    const key = b.dataset.nav;
-    b.classList.toggle("active",
-      (key === "home" && name === "home") ||
-      (key === "discover" && name === "discover") ||
-      (key === "me" && name === "profile" && profileCtx?.data?.is_self));
-  });
-  moveNavSlider();
   if (name !== "home" || feedMode !== "author") backPill.hidden = true;
 }
-function setNavLabels() {
-  document.querySelector('[data-nav-label="home"]').textContent = T.navHome;
-  document.querySelector('[data-nav-label="discover"]').textContent = T.navDiscover;
-  document.querySelector('[data-nav-label="me"]').textContent = T.navMe;
-  backPill.textContent = T.backToProfile;
-}
-document.querySelectorAll("#bottomNav .nav-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const key = btn.dataset.nav;
-    if (key === "home") {
-      if (feedMode !== "home") { feedMode = "home"; freshSeed(); loadFeed(true); }
-      else if (currentView === "home") { freshSeed(); loadFeed(true); } // tap home = realtime refresh
-      showView("home");
-      history.pushState(null, "", "/");
-    } else if (key === "discover") {
-      showView("discover");
-      history.pushState(null, "", "/discover");
-      renderDiscover();
-    } else if (key === "me") {
-      ensureAuth().then(() => {
-        if (auth.user) openProfile(auth.user.login);
-        else { store.set("pendingAction", { type: "me", ts: Date.now() }); openLoginSheet(null, "me"); }
-      });
-    }
-  });
-});
+function setNavLabels() { backPill.textContent = T.backToProfile; }
 backPill.addEventListener("click", () => {
   if (listBack) { const fn = listBack.fn; listBack = null; backPill.hidden = true; fn(); }
   else if (authorCtx) openProfile(authorCtx.login, false, authorCtx.tab);
@@ -958,14 +1131,31 @@ async function openProfile(login, push = true, tab = "works") {
   profileEl.scrollTop = 0;
   if (push) history.pushState(null, "", `/@${login}`);
   try {
-    let data = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const res = await fetch(`/api/user?login=${encodeURIComponent(login)}`);
-      data = await res.json().catch(() => null);
-      if (res.ok && data?.user) break;
-      if (attempt < 2) await new Promise((r) => setTimeout(r, 1200));
+    await loadFeedPool().catch(() => null);
+    const [u, repos, starred] = await Promise.all([
+      ghDirect(`/users/${login}`),
+      ghDirect(`/users/${login}/repos?per_page=100&sort=pushed`).catch(() => []),
+      ghDirect(`/users/${login}/starred?per_page=60`).catch(() => []),
+    ]);
+    const shape = (r) => borrowFromPool(normalizeRepo(r));
+    const data = {
+      user: {
+        login: u.login, name: u.name || u.login, avatar: u.avatar_url,
+        bio: u.bio || "", followers: u.followers || 0, following: u.following || 0,
+        public_repos: u.public_repos || 0, html_url: u.html_url, created_at: u.created_at,
+      },
+      works: repos.filter((r) => !r.fork).map(shape)
+        .sort((a, b) => b.stars - a.stars || Date.parse(b.pushed_at || 0) - Date.parse(a.pushed_at || 0)),
+      liked: starred.map(shape),
+      is_self: !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase(),
+      is_following: false,
+    };
+    if (auth.user && !data.is_self) {
+      try {
+        const res = await fetch(`/api/follow?login=${encodeURIComponent(login)}`);
+        if (res.ok) data.is_following = !!(await res.json()).following;
+      } catch { /* leave false */ }
     }
-    if (!data?.user) throw new Error(data?.error || "profile failed");
     if (!profileCtx || profileCtx.login !== login) return;
     profileCtx.data = data;
     renderProfile();
@@ -1134,8 +1324,8 @@ async function renderDiscover() {
     });
   });
   try {
-    const res = await fetch("/api/feed?channel=recommend&page=1");
-    const data = await res.json();
+    await loadFeedPool();
+    const data = { items: feedPool.items };
     const byOwner = new Map();
     for (const it of data.items || []) {
       const cur = byOwner.get(it.owner);
@@ -1287,17 +1477,6 @@ function renderSettings() {
   });
 }
 
-/* ---------- liquid-glass nav slider + auto-hide chrome ---------- */
-/* Slider position is pure CSS (equal grid columns + index transform);
-   JS only sets the index. No offset measuring — that was the misalignment bug. */
-function moveNavSlider() {
-  const nav = $("#bottomNav");
-  const btns = [...nav.querySelectorAll(".nav-btn")];
-  const idx = btns.findIndex((b) => b.classList.contains("active"));
-  nav.dataset.activeIndex = idx < 0 ? "" : String(idx);
-}
-
-/* Bottom nav is always visible (user cancelled auto-hide 2026-12-21). */
 
 /* ---------- search / topic / library / poster ---------- */
 let listBack = null; // {label, fn}
@@ -1323,10 +1502,25 @@ async function openTopicFeed(topic) {
   closeSheet();
   toast(`#${topic.replace(/^lang:/, "")}`);
   try {
-    const res = await fetch(`/api/topic?topic=${encodeURIComponent(topic)}&seed=${sessionSeed}`);
-    const data = await res.json();
-    if (!res.ok || !data.items?.length) { toast(data.message || T.profileError); return; }
-    const items = data.items.filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
+    await loadFeedPool().catch(() => null);
+    let poolItems = [];
+    if (feedPool) {
+      poolItems = topic.startsWith("lang:")
+        ? feedPool.items.filter((it) => (it.language || "").toLowerCase() === topic.slice(5).toLowerCase())
+        : feedPool.items.filter((it) => (it.topics || []).includes(topic.toLowerCase()));
+    }
+    let items = orderLocal(poolItems, "recommend", sessionSeed);
+    if (items.length < 8) {
+      const q = topic.startsWith("lang:")
+        ? `language:${topic.slice(5)} stars:>50`
+        : `topic:${topic.toLowerCase()} stars:>20`;
+      const data = await ghDirect(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=30`);
+      const seenNames = new Set(items.map((i) => i.full_name));
+      items = items.concat((data.items || []).map((r) => borrowFromPool(normalizeRepo(r)))
+        .filter((it) => !seenNames.has(it.full_name)));
+    }
+    items = items.filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
+    if (!items.length) { toast(T.profileError); return; }
     openListFeed(items, items[0].full_name, `← #${topic.replace(/^lang:/, "")}`,
       () => { showView("discover"); renderDiscover(); });
   } catch { toast(T.profileError); }
@@ -1376,9 +1570,16 @@ async function runSearch(q) {
   const box = $("#searchResults");
   box.innerHTML = `<div class="page-msg"><span class="spinner"></span></div>`;
   try {
-    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&type=${searchTab}`);
-    const data = await res.json();
-    if (!res.ok) { box.innerHTML = `<div class="page-msg">${esc(data.message || T.profileError)}</div>`; return; }
+    await loadFeedPool().catch(() => null);
+    let data;
+    if (searchTab === "users") {
+      const r = await ghDirect(`/search/users?q=${encodeURIComponent(q)}&per_page=30`);
+      data = { users: (r.items || []).map((u) => ({ login: u.login, avatar: u.avatar_url, type: u.type, url: u.html_url })) };
+    } else {
+      const ghQ = searchTab === "topics" ? `topic:${q.replace(/\s+/g, "-").toLowerCase()}` : q;
+      const r = await ghDirect(`/search/repositories?q=${encodeURIComponent(ghQ)}&sort=stars&order=desc&per_page=30`);
+      data = { items: (r.items || []).map((repo) => borrowFromPool(normalizeRepo(repo))) };
+    }
     if (searchTab === "users") {
       box.innerHTML = (data.users || []).map((u) => `
         <button class="author-row" data-login="${esc(u.login)}">
@@ -1396,8 +1597,8 @@ async function runSearch(q) {
         tile.addEventListener("click", () =>
           openListFeed(items, tile.dataset.full, `← ${T.search}`, () => openSearch())));
     }
-  } catch {
-    box.innerHTML = `<div class="page-msg">${T.profileError}</div>`;
+  } catch (e) {
+    box.innerHTML = `<div class="page-msg">${esc(e.rateLimited ? T.rateLimited : T.profileError)}</div>`;
   }
 }
 
@@ -1429,11 +1630,7 @@ async function renderLibrary(tab) {
   for (const entry of list.slice(0, 30)) {
     let it = itemByFull.get(entry.full_name);
     if (!it) {
-      try {
-        const res = await fetch(`/api/repo?full_name=${encodeURIComponent(entry.full_name)}`);
-        const data = await res.json();
-        it = data.item;
-      } catch { it = null; }
+      try { it = await fetchRepoDetail(entry.full_name); } catch { it = null; }
     }
     if (it) { items.push(it); itemByFull.set(it.full_name, it); }
   }
@@ -1568,9 +1765,7 @@ async function resumePending(pending, execute) {
   let card = feedEl.querySelector(`.card[data-full="${CSS.escape(pending.full_name)}"]`);
   if (!card) {
     try {
-      const res = await fetch(`/api/repo?full_name=${encodeURIComponent(pending.full_name)}`);
-      const data = await res.json();
-      if (data.item) it = { ...it, ...data.item };
+      it = { ...it, ...(await fetchRepoDetail(pending.full_name)) };
     } catch { /* fall back to the remembered snapshot */ }
     if (!it || !it.full_name) return;
     rendered.add(it.full_name);
@@ -1630,12 +1825,11 @@ if ("serviceWorker" in navigator) {
   }
   if (repoParam && /^[\w.-]+\/[\w.-]+$/.test(repoParam)) {
     try {
-      const res = await fetch(`/api/repo?full_name=${encodeURIComponent(repoParam)}`);
-      const data = await res.json();
-      if (data.item && !rendered.has(data.item.full_name)) {
-        rendered.add(data.item.full_name);
-        itemByFull.set(data.item.full_name, data.item);
-        feedEl.prepend(makeCard(data.item));
+      const item = await fetchRepoDetail(repoParam);
+      if (item && !rendered.has(item.full_name)) {
+        rendered.add(item.full_name);
+        itemByFull.set(item.full_name, item);
+        feedEl.prepend(makeCard(item));
         feedEl.scrollTop = 0;
       }
     } catch { /* ignore deep link failure */ }

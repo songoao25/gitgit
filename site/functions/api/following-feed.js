@@ -2,7 +2,6 @@
    follows on GitHub, queried live (following list + repository search). */
 import { json, getSession, ghFetch, GH_HEADERS } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
-import { getSnapshot } from "../_lib/edge-cache.js";
 
 export async function onRequestGet({ request, env }) {
   const sess = await getSession(env, request);
@@ -34,17 +33,13 @@ export async function onRequestGet({ request, env }) {
     } catch { /* partial is fine */ }
   }
 
-  /* Borrow demo media/hooks from the snapshot when available. */
-  const snap = await getSnapshot(env);
-  const snapIndex = new Map(((snap && snap.items) || []).map((i) => [i.full_name, i]));
+  /* Client borrows demo media/hooks from the static feed pool. */
   const items = [...byName.values()]
     .sort((a, b) => Date.parse(b.pushed_at) - Date.parse(a.pushed_at))
     .slice(0, 40)
     .map((r) => {
       const it = normalizeRepo(r);
-      const hit = snapIndex.get(it.full_name);
-      it.media = hit?.media || null;
-      it.hook = hit?.hook || cleanDescription(it.description);
+      it.hook = cleanDescription(it.description);
       it.score = scoreRepo(it);
       it.channels = channelTags(it);
       return it;

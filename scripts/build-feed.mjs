@@ -1,0 +1,172 @@
+#!/usr/bin/env node
+/* Build site/feed.json — the static recommendation pool.
+   Run hourly by GitHub Actions (.github/workflows/feed.yml) on the
+   workflow's own GITHUB_TOKEN quota (free for public repos), so the
+   feed costs zero Cloudflare quota: browsers download feed.json from
+   GitHub raw and rank/shuffle/personalize locally.
+   Local run: node scripts/build-feed.mjs (token optional). */
+import { readFile, writeFile } from "node:fs/promises";
+import { parseReadme, cleanDescription, scoreRepo, channelTags, normalizeRepo }
+  from "../site/functions/_lib/enrich.js";
+
+const OUT = new URL("../site/feed.json", import.meta.url);
+const TOKEN = process.env.GITHUB_TOKEN || "";
+const HEADERS = {
+  Accept: "application/vnd.github+json",
+  "User-Agent": "gitgit-feed-builder (gitgit.songsong.win)",
+  ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}),
+};
+const DAY = 86400000;
+const iso = (d) => new Date(Date.now() - d * DAY).toISOString().slice(0, 10);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* Query pool per channel: [channel, query, sort]. Rotates hourly so the
+   pool composition turns over instead of freezing on one list. */
+function queries() {
+  const rot = Math.floor(Date.now() / 3600000);
+  const pick = (arr) => arr[rot % arr.length];
+  return [
+    ["recommend", `stars:>500 pushed:>${iso(14)}`, "stars"],
+    ["recommend", `created:>${iso(60)} stars:>100`, "stars"],
+    ["recommend", `topic:${pick(["ai-agent", "llm", "cli", "self-hosted"])} stars:>200 pushed:>${iso(30)}`, "updated"],
+    ["today", `pushed:>${iso(7)} stars:>200 created:>${iso(365)}`, "updated"],
+    ["today", `created:>${iso(30)} stars:>50`, "stars"],
+    ["new", `created:>${iso(30)} stars:>20`, "stars"],
+    ["new", `created:>${iso(14)} stars:>10`, "updated"],
+    ["ai", `topic:${pick(["llm", "ai-agent", "machine-learning", "mcp"])} stars:>100 pushed:>${iso(60)}`, "stars"],
+    ["ai", `topic:${pick(["rag", "ollama", "generative-ai", "chatgpt"])} stars:>50 pushed:>${iso(60)}`, "updated"],
+    ["selfhosted", `topic:self-hosted stars:>100 pushed:>${iso(90)}`, "stars"],
+    ["tools", `topic:${pick(["developer-tools", "cli", "terminal"])} stars:>100 pushed:>${iso(60)}`, "stars"],
+    ["tools", `topic:${pick(["productivity", "devops", "automation"])} stars:>100 pushed:>${iso(90)}`, "updated"],
+    ["fun", `topic:${pick(["game", "creative-coding", "emulator", "generative-art"])} stars:>100 pushed:>${iso(90)}`, "stars"],
+    ["python", `language:Python stars:>300 pushed:>${iso(30)}`, "stars"],
+    ["typescript", `language:TypeScript stars:>300 pushed:>${iso(30)}`, "stars"],
+    ["rust", `language:Rust stars:>200 pushed:>${iso(30)}`, "stars"],
+    ["go", `language:Go stars:>200 pushed:>${iso(30)}`, "stars"],
+  ];
+}
+
+async function searchRepos(q, sort) {
+  const params = new URLSearchParams({ q, per_page: "50", sort, order: "desc" });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(`https://api.github.com/search/repositories?${params}`, { headers: HEADERS });
+    if (res.ok) return (await res.json()).items || [];
+    if ((res.status === 403 || res.status === 429) && attempt < 2) {
+      const reset = Number(res.headers.get("x-ratelimit-reset") || 0) * 1000;
+      const wait = Math.min(70000, Math.max(5000, reset - Date.now() + 1000));
+      console.log(`search rate-limited, waiting ${Math.round(wait / 1000)}s`);
+      await sleep(wait);
+      continue;
+    }
+    throw new Error(`search ${res.status}`);
+  }
+  return [];
+}
+
+async function enrichOne(item) {
+  const url = `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/README.md`;
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": HEADERS["User-Agent"] } });
+    if (res.ok) {
+      const md = (await res.text()).slice(0, 300000);
+      const parsed = parseReadme(md, item.full_name, item.default_branch);
+      item.hook = parsed.hook || cleanDescription(item.description);
+      item.summary = parsed.summary;
+      item.media = parsed.media;
+      item.install = parsed.install;
+      const deploy = [];
+      const deployRe = /https:\/\/(?:deploy\.workers\.cloudflare\.com|vercel\.com\/new|app\.netlify\.com\/start)[^\s)"'<>]*/g;
+      for (const m of md.matchAll(deployRe)) {
+        const label = m[0].includes("cloudflare") ? "Deploy to Cloudflare"
+          : m[0].includes("vercel") ? "Deploy to Vercel" : "Deploy to Netlify";
+        if (!deploy.some((d) => d.label === label)) deploy.push({ label, url: m[0] });
+      }
+      item.deploy = deploy;
+    }
+  } catch { /* metadata-only fallback */ }
+  if (!item.hook) item.hook = cleanDescription(item.description);
+  item.enriched_at = new Date().toISOString();
+}
+
+async function main() {
+  const now = Date.now();
+  let prev = { items: [] };
+  try { prev = JSON.parse(await readFile(OUT, "utf8")); } catch { /* first build */ }
+  const byName = new Map();
+  for (const it of prev.items || []) byName.set(it.full_name, it);
+
+  const errors = [];
+  let searchOk = 0;
+  for (const [channel, q, sort] of queries()) {
+    try {
+      const repos = await searchRepos(q, sort);
+      searchOk++;
+      for (const r of repos) {
+        if (r.fork || r.archived) continue;
+        const fresh = normalizeRepo(r, channel);
+        const old = byName.get(fresh.full_name);
+        if (old) {
+          const keep = {
+            hook: old.hook, media: old.media, install: old.install,
+            summary: old.summary, deploy: old.deploy, enriched_at: old.enriched_at,
+          };
+          Object.assign(old, fresh, keep);
+          old.channels = [...new Set([...(old.channels || []), channel])];
+          old.last_seen = now;
+        } else {
+          fresh.last_seen = now;
+          byName.set(fresh.full_name, fresh);
+        }
+      }
+      console.log(channel, "ok, pool", byName.size);
+    } catch (e) {
+      errors.push(`${channel}: ${e.message}`);
+      console.log(channel, "failed:", e.message);
+    }
+    if (!TOKEN) await sleep(1500); // unauthenticated search is 10/min
+  }
+  if (!searchOk && !(prev.items || []).length) {
+    throw new Error("all searches failed and no previous feed to keep");
+  }
+
+  let items = [...byName.values()].filter((it) => now - (it.last_seen || now) < 14 * DAY);
+  for (const it of items) it.score = scoreRepo(it, now);
+  items.sort((a, b) => b.score - a.score);
+  items = items.slice(0, 420);
+
+  /* Enrich stale/missing README data, highest score first, bounded. */
+  const stale = (it) => !it.enriched_at || now - Date.parse(it.enriched_at) > 7 * DAY;
+  const candidates = items.filter(stale).slice(0, 360);
+  let done = 0;
+  const queue = [...candidates];
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (queue.length) {
+      const it = queue.shift();
+      await enrichOne(it);
+      if (++done % 60 === 0) console.log("enriched", done, "/", candidates.length);
+    }
+  }));
+
+  for (const it of items) {
+    it.score = scoreRepo(it, now);
+    it.channels = channelTags(it);
+    delete it.last_seen;
+  }
+  items.sort((a, b) => b.score - a.score);
+
+  const feed = {
+    generated_at: new Date(now).toISOString(),
+    source: "github-actions",
+    count: items.length,
+    enriched_count: items.filter((i) => i.enriched_at).length,
+    with_media: items.filter((i) => i.media).length,
+    search_ok: searchOk,
+    errors,
+    items,
+  };
+  await writeFile(OUT, JSON.stringify(feed));
+  console.log(`feed.json: ${feed.count} repos, ${feed.enriched_count} enriched, ${feed.with_media} with media, search_ok=${searchOk}`);
+  if (feed.count < 300) console.log("WARNING: pool below 300");
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

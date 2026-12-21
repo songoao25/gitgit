@@ -22,20 +22,23 @@ README, so you get it at a glance before deciding to star, fork, or move on.
   activity), repo metadata second
 - **Intent channels** — For You, Today, New, AI, Self-hosted, Dev Tools,
   Fun, plus Python / TypeScript / Rust / Go
-- **Daily auto-updating recommendations** — a Cloudflare Worker
-  (`gitgit-feed`) runs on a 6-hour cron (Beijing 02:00 / 08:00 / 14:00 /
-  20:00), pulls GitHub Search across channels, enriches each repo from its
-  README (hook, demo media, install command), scores and dedupes them, and
-  stores a snapshot in KV. The feed reads the snapshot with a date-seeded
-  shuffle: stable within a day, a fresh batch tomorrow
+- **Hourly auto-updating recommendations, zero server quota** — GitHub
+  Actions (`.github/workflows/feed.yml`) rebuilds a static pool of 300+
+  repos every hour on the workflow's own token: GitHub Search across
+  channels, README enrichment (hook, demo media, install command),
+  scoring and dedupe, committed as `site/feed.json`. Browsers download
+  the pool from GitHub raw and rank/shuffle/personalize locally, so the
+  feed costs no Cloudflare quota at all
 - **Personalized** — signed-in ranking learns from your starred
   languages/topics and hides what you already starred; signed-out uses
   local seen/saved/not-interested signals (long-press a card for
   "not interested")
-- **Real GitHub sign-in, star & fork** — OAuth (`public_repo read:user`),
-  token stored server-side only (KV session, httpOnly cookie). Double-tap
-  to star. Until OAuth credentials are configured the UI honestly shows
-  "sign-in coming soon" and saves stay local
+- **Real GitHub sign-in, star & fork** — OAuth Authorization Code + PKCE
+  (`public_repo read:user user:follow`); the token lives in an AES-GCM
+  encrypted httpOnly cookie that JS can never read, and star/fork/follow
+  go through thin server proxies for exactly that reason. Public reads
+  (search, topics, profiles, detail) call the GitHub API directly from
+  the browser. Double-tap to star
 - **Detail sheet** — README summary, install command with one-tap copy,
   who it's for, star/fork/open-on-GitHub
 - **GitHub palette + Apple design language** — liquid-glass floating
@@ -48,14 +51,15 @@ GitHub, Inc. or the Git project.
 
 ## How it works
 
-- `site/` — front end (plain HTML/CSS/JS, no build step) + Pages Functions
-  (`/api/feed`, `/api/repo`, `/api/auth/*`, `/api/star`, `/api/fork`)
-- `worker/` — `gitgit-feed` Worker: cron snapshot builder writing to KV
-  (`snapshot:v2`); `/api/feed` serves it with `source` + `generated_at`
-  so freshness is verifiable, and falls back to live GitHub Search, then
-  seed data, if the snapshot is missing or stale
-- No GitHub token is used for feed building: unauthenticated Search + raw
-  README fetches, budgeted per run; enrichment accumulates across runs
+- `site/` — front end (plain HTML/CSS/JS, no build step) + thin Pages
+  Functions only where the token is required (`/api/auth/*`, `/api/star`,
+  `/api/fork`, `/api/follow`, `/api/following-feed`)
+- `scripts/build-feed.mjs` + `.github/workflows/feed.yml` — hourly pool
+  builder; `site/feed.json` carries `generated_at` so freshness is
+  verifiable, and the browser falls back to the deployed copy if GitHub
+  raw is unreachable
+- `worker/` — retired snapshot Worker, cron disabled; Cloudflare only
+  hosts static files plus the auth/action proxies, KV is no longer used
 
 Motion follows the [apple-motion](https://github.com/songoao25/apple-motion)
 spring system (smooth / snappy / bouncy only).
@@ -65,8 +69,6 @@ spring system (smooth / snappy / bouncy only).
 ```sh
 cd site
 wrangler pages deploy . --project-name gitgit --branch main
-cd ../worker
-wrangler deploy
 ```
 
 GitHub sign-in needs `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` set as

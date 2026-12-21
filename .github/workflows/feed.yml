@@ -1,0 +1,41 @@
+name: Build feed pool
+
+# Hourly static recommendation pool. Runs on the workflow GITHUB_TOKEN
+# (free for public repos) so gitgit costs zero Cloudflare quota:
+# browsers fetch site/feed.json from GitHub raw and rank locally.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: feed
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build feed.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/build-feed.mjs
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- site/feed.json; then
+            echo "feed.json unchanged"
+            exit 0
+          fi
+          git config user.name "gitgit-feed[bot]"
+          git config user.email "gitgit-feed@users.noreply.github.com"
+          git add site/feed.json
+          git commit -m "feed: hourly pool refresh"
+          git push
