@@ -1,21 +1,37 @@
-/* GET /api/auth/login — start GitHub OAuth. Env GITHUB_CLIENT_ID /
-   GITHUB_CLIENT_SECRET are injected as Pages secrets; until then this
-   returns not_configured and the UI shows 登录即将开放. */
-import { json } from "../../_lib/session.js";
+/* GET /api/auth/login — start GitHub OAuth (Authorization Code + PKCE).
+   state + code_verifier are sealed into a 10-minute httpOnly cookie;
+   nothing is written to KV, so callback verification cannot lose a race
+   against KV eventual consistency. */
+import {
+  json, REDIRECT_URI, OAUTH_SCOPE, oauthCookie,
+  sealJSON, randomToken, pkceChallenge,
+} from "../../_lib/session.js";
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ env }) {
   if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
     return json({ error: "not_configured", message: "GitHub 登录即将开放" }, 503);
   }
-  const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
-  if (env.GITGIT_KV) await env.GITGIT_KV.put(`oauth-state:${state}`, "1", { expirationTtl: 600 });
-  const origin = new URL(request.url).origin;
+  const state = randomToken(32);
+  const verifier = randomToken(48);
+  const challenge = await pkceChallenge(verifier);
+  const sealed = await sealJSON(env, "gitgit-oauth-v1", {
+    state, verifier, exp: Math.floor(Date.now() / 1000) + 600,
+  });
   const params = new URLSearchParams({
     client_id: env.GITHUB_CLIENT_ID,
-    redirect_uri: `${origin}/api/auth/callback`,
-    scope: "public_repo read:user user:follow",
+    redirect_uri: REDIRECT_URI,
+    scope: OAUTH_SCOPE,
     state,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
     allow_signup: "true",
   });
-  return Response.redirect(`https://github.com/login/oauth/authorize?${params}`, 302);
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: `https://github.com/login/oauth/authorize?${params}`,
+      "Set-Cookie": oauthCookie(sealed, 600),
+      "Cache-Control": "no-store",
+    },
+  });
 }

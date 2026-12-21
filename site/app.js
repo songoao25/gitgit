@@ -7,11 +7,11 @@
 const LANG = (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en";
 const STR = {
   zh: {
-    channels: { recommend: "推荐", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "关注", recommend: "推荐", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "正在为你挑项目…", star: "Star", fork: "Fork", share: "分享", detail: "详情",
     login: "登录", loginSoon: "登录即将开放",
     loginTitle: "用 GitHub 登录",
-    loginBody: "用 GitHub 官方登录页授权，gitgit 不碰你的密码。权限只用于帮你 Star / Fork 公开仓库，不碰私有仓库；登录凭证只存在服务端，你随时可以在 GitHub 设置里撤销授权。",
+    loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请三项最小权限：公开仓库的 Star/Fork、读取你的公开资料、关注作者；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
     pendingStar: (n) => `登录回来会自动帮你 Star ${n}，不用再点一次。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你 Fork ${n}。`,
     loginBtn: "用 GitHub 登录", later: "以后再说",
@@ -26,31 +26,31 @@ const STR = {
     notInterestedDone: "好，以后少推这类",
     detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
     shareCopied: "链接已复制",
-    authOk: "登录成功，Star 和 Fork 都是真的了", authErr: "登录没成功，再试一次", authSoon: "GitHub 登录即将开放",
+    authOk: "登录成功，Star 和 Fork 都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次" }, authSoon: "GitHub 登录即将开放",
     logout: "退出登录", myStars: "我的 GitHub Star", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和演示图告诉你它在干啥，感兴趣再点开详情、Star 或 Fork。",
-    aboutHow: "推荐每天自动更新：服务端定时抓取热门、新项目、AI、自托管等频道，读每个仓库的 README 提炼钩子句和演示图，再按热度、活跃度和你的口味排序。",
+    aboutHow: "推荐是实时的：每次打开和上滑都会现场从 GitHub 拉热门、新项目、AI、自托管等频道的新组合，按热度、活跃度和你的口味排序；演示图和钩子句按需补齐并缓存。",
     disclaimer: "gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系。GitHub 是 GitHub, Inc. 的商标，Git 是 Software Freedom Conservancy 的商标。",
     disclaimerEn: "gitgit is an independent project, not affiliated with or endorsed by GitHub, Inc. or the Git project. GitHub is a trademark of GitHub, Inc.; Git is a trademark of Software Freedom Conservancy.",
     close: "关闭",
     navHome: "首页", navDiscover: "发现", navMe: "我",
-    works: "作品", liked: "喜欢", followers: "粉丝", followingCount: "关注",
+    works: "作品", liked: "喜欢", followers: "粉丝", followingCount: "关注", likesCount: "获赞", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有喜欢的项目",
     backToProfile: "← 主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", demo: "在线演示", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S Star · F Fork", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」收藏", followingEmpty: "你还没关注作者，刷到喜欢的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `${s} star`,
     evForks: (s) => `fork ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
   },
   en: {
-    channels: { recommend: "For You", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "Following", recommend: "For You", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "Picking projects for you…", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     login: "Sign in", loginSoon: "Sign-in coming soon",
     loginTitle: "Sign in with GitHub",
-    loginBody: "You authorize on GitHub's official sign-in page — gitgit never touches your password. Access is only used to star/fork public repos for you, never private ones; your token stays server-side and you can revoke access anytime in GitHub settings.",
+    loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Only three minimal scopes: star/fork public repos, read your public profile, follow authors. No private repos. Your token is stored encrypted server-side; revoke anytime in GitHub settings.",
     pendingStar: (n) => `When you come back, we'll star ${n} for you automatically — no second tap.`,
     pendingFork: (n) => `When you come back, you'll land on this card to confirm forking ${n}.`,
     loginBtn: "Sign in with GitHub", later: "Later",
@@ -65,21 +65,21 @@ const STR = {
     notInterestedDone: "Got it, less like this",
     detailLoading: "Loading detail…", noSummary: "No README summary here — open it on GitHub.",
     shareCopied: "Link copied",
-    authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authSoon: "GitHub sign-in coming soon",
+    authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization" }, authSoon: "GitHub sign-in coming soon",
     logout: "Sign out", myStars: "My GitHub stars", loggedInAs: (u) => `Signed in as @${u}`,
     aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and demo visual first, detail/star/fork when it grabs you.",
-    aboutHow: "Recommendations refresh daily: the server regularly pulls hot, new, AI, self-hosted and more channels, reads each README for its hook and demo media, then ranks by heat, activity and your taste.",
+    aboutHow: "Recommendations are realtime: every open and swipe draws a fresh mix live from GitHub across hot, new, AI, self-hosted and more channels, ranked by heat, activity and your taste; demo media and hooks are enriched on demand and cached.",
     disclaimer: "gitgit is an independent project, not affiliated with or endorsed by GitHub, Inc. or the Git project. GitHub is a trademark of GitHub, Inc.; Git is a trademark of Software Freedom Conservancy.",
     disclaimerEn: "gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系。",
     close: "Close",
     navHome: "Home", navDiscover: "Discover", navMe: "Me",
-    works: "Works", liked: "Liked", followers: "Followers", followingCount: "Following",
+    works: "Works", liked: "Liked", followers: "Followers", followingCount: "Following", likesCount: "Likes", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
     pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again",
     emptyWorks: "No public works yet", emptyLiked: "Nothing liked yet",
     backToProfile: "← Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", restore: "Restore", clearAll: "Clear all", poster: "Share poster", demo: "Live demo", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -88,7 +88,7 @@ const STR = {
 const T = STR[LANG];
 document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
 
-const CHANNEL_IDS = ["recommend", "today", "new", "ai", "selfhosted", "tools", "fun", "python", "typescript", "rust", "go"];
+const CHANNEL_IDS = ["following", "recommend", "today", "new", "ai", "selfhosted", "tools", "fun", "python", "typescript", "rust", "go"];
 const LANG_COLORS = { Python: "#3572A5", TypeScript: "#3178c6", JavaScript: "#f1e05a", Rust: "#dea584", Go: "#00ADD8", Java: "#b07219", "C++": "#f34b7d", C: "#555555", Swift: "#F05138", Kotlin: "#A97BFF", Ruby: "#701516", PHP: "#4F5D95", Shell: "#89e051", Vue: "#41b883", Dart: "#00B4AB", Zig: "#ec915c", Lua: "#000080", Haskell: "#5e5086", Elixir: "#6e4a7e" };
 
 const $ = (s) => document.querySelector(s);
@@ -134,7 +134,13 @@ const localSaved = new Set(store.get("saved", []));
 const notInterested = new Set(store.get("notInterested", []));
 const seen = new Set(store.get("seen", []));
 const langPref = store.get("langPref", {});
+const blockedAuthors = new Set(store.get("blockedAuthors", []));
+const laterList = store.get("later", []); // [{full_name, ts}]
+let historyList = store.get("history", []); // [{full_name, ts}] newest first
 function persistPrefs() {
+  store.set("blockedAuthors", [...blockedAuthors]);
+  store.set("later", laterList);
+  store.set("history", historyList.slice(0, 120));
   store.set("saved", [...localSaved].slice(-500));
   store.set("notInterested", [...notInterested].slice(-500));
   store.set("seen", [...seen].slice(-800));
@@ -263,6 +269,7 @@ function shortHook(it) {
       s.lastIndexOf(" — ", 64), s.lastIndexOf(" - ", 64), s.lastIndexOf(":", 64));
     s = (cut >= 30 ? s.slice(0, cut) : s.slice(0, s.lastIndexOf(" ", 64))).trim();
     const dangling = /\s+(across|following|into|with|without|for|to|of|the|a|an|and|or|that|your|you|its|their|on|in|by|from|as|at|self-hosted|pretraining|meets)$/i;
+  s = s.replace(/\s*\([^)]{0,4}$/, "").trim();
     while (dangling.test(s)) s = s.replace(dangling, "").trim();
     s = s.replace(/[,;:]+$/, "").trim();
     if (!/[.!?。！？]$/.test(s)) s += ".";
@@ -303,11 +310,14 @@ function whoFor(it) {
 
 /* ---------- icons ---------- */
 const ICONS = {
-  star: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
-  starOutline: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
-  fork: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="5" r="2.4"/><circle cx="18" cy="5" r="2.4"/><circle cx="12" cy="19" r="2.4"/><path d="M6 7.4v3.1a3 3 0 0 0 3 3h.6M18 7.4v3.1a3 3 0 0 1-3 3h-.6M12 13.5v3.1"/></svg>',
-  share: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L8 7.5M12 4l4 3.5"/><path d="M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6"/></svg>',
-  detail: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h8"/></svg>',
+  star: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
+  starOutline: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
+  fork: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="5" r="2.4"/><circle cx="18" cy="5" r="2.4"/><circle cx="12" cy="19" r="2.4"/><path d="M6 7.4v3.1a3 3 0 0 0 3 3h.6M18 7.4v3.1a3 3 0 0 1-3 3h-.6M12 13.5v3.1"/></svg>',
+  share: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L8 7.5M12 4l4 3.5"/><path d="M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6"/></svg>',
+  detail: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h8"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
+  back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>',
   heart: '<svg viewBox="0 0 24 24" width="92" height="92" fill="currentColor"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(0.92) translate(1,0)"/></svg>',
 };
 
@@ -324,31 +334,35 @@ function mediaSrc(it) {
   return it.media || `https://opengraph.githubassets.com/1/${it.full_name}`;
 }
 function cardHTML(it) {
-  const langColor = LANG_COLORS[it.language] || "#2f81f7";
   const fresh = freshness(it);
+  const isSelf = auth.user && auth.user.login.toLowerCase() === String(it.owner).toLowerCase();
+  const src = esc(mediaSrc(it));
   return `
-  <div class="card-inner">
-    <div class="media" data-act="detail">
-      <div class="media-fallback">${esc(it.name)}</div>
-      <img alt="" loading="lazy" src="${esc(mediaSrc(it))}">
-    </div>
+  <div class="media" data-act="detail">
+    <div class="media-fallback">${esc(it.name)}</div>
+    <img class="media-bg" alt="" aria-hidden="true" loading="lazy" src="${src}">
+    <img class="media-fg" alt="" loading="lazy" src="${src}">
+  </div>
+  <div class="card-shade" aria-hidden="true"></div>
+  <div class="card-info">
+    <button class="meta-author" data-author="${esc(it.owner)}">@${esc(it.owner)}</button>
     <h2 class="hook">${esc(shortHook(it))}</h2>
-    <div class="meta">
-      <img src="${esc(it.avatar)}" alt="" loading="lazy">
-      <div class="repo-name"><span class="owner">${esc(it.owner)} /</span> ${esc(it.name)}</div>
-    </div>
     <div class="stats">
+      <span class="repo-name">${esc(it.name)}</span>
       <span>★ ${fmt(it.stars)}</span>
       ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
-      ${it.license ? `<span class="stat-license">${esc(it.license)}</span>` : ""}
       ${fresh ? `<span>${esc(fresh)}</span>` : ""}
     </div>
-    <div class="actions">
-      <button class="rail-btn act-star" aria-label="${T.star}"><span class="circle">${ICONS.starOutline}</span><span class="label">${fmt(it.stars)}</span></button>
-      <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle">${ICONS.fork}</span><span class="label">${fmt(it.forks)}</span></button>
-      <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle">${ICONS.share}</span></button>
-      <button class="rail-btn act-detail" aria-label="${T.detail}"><span class="circle">${ICONS.detail}</span></button>
+  </div>
+  <div class="rail-actions">
+    <div class="rail-avatar">
+      <button class="rail-avatar-btn" data-author="${esc(it.owner)}" aria-label="@${esc(it.owner)}"><img src="${esc(it.avatar)}" alt="" loading="lazy"></button>
+      ${isSelf ? "" : `<button class="rail-plus act-follow" aria-label="${T.follow}">${ICONS.plus}</button>`}
     </div>
+    <button class="rail-btn act-star" aria-label="${T.star}"><span class="rail-icon">${ICONS.starOutline}</span><span class="label">${fmt(it.stars)}</span></button>
+    <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="rail-icon">${ICONS.fork}</span><span class="label">${fmt(it.forks)}</span></button>
+    <button class="rail-btn act-share" aria-label="${T.share}"><span class="rail-icon">${ICONS.share}</span><span class="label">${T.share}</span></button>
+    <button class="rail-btn act-detail" aria-label="${T.detail}"><span class="rail-icon">${ICONS.detail}</span><span class="label">${T.detail}</span></button>
   </div>`;
 }
 function refreshStarBtn(card) {
@@ -357,7 +371,10 @@ function refreshStarBtn(card) {
   if (!btn || !full) return;
   const on = isStarred(full);
   btn.classList.toggle("starred", on);
-  btn.querySelector(".circle").innerHTML = on ? ICONS.star : ICONS.starOutline;
+  btn.setAttribute("aria-pressed", String(on));
+  btn.querySelector(".rail-icon").innerHTML = on ? ICONS.star : ICONS.starOutline;
+  const it = itemByFull.get(full);
+  if (it) btn.querySelector(".label").textContent = fmt(it.stars);
 }
 function makeCard(it) {
   const card = document.createElement("section");
@@ -365,12 +382,17 @@ function makeCard(it) {
   card.dataset.full = it.full_name;
   card.style.setProperty("--lang", LANG_COLORS[it.language] || "#2f81f7");
   card.innerHTML = cardHTML(it);
-  const img = card.querySelector(".media img");
-  img.addEventListener("load", () => { img.classList.add("loaded"); card.querySelector(".media").classList.add("has-img"); });
-  img.addEventListener("error", () => {
+  const imgs = [...card.querySelectorAll(".media img")];
+  const fg = card.querySelector(".media-fg");
+  fg.addEventListener("load", () => { imgs.forEach((i) => i.classList.add("loaded")); card.querySelector(".media").classList.add("has-img"); });
+  setTimeout(() => {
     const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
-    if (img.src !== og) img.src = og;
-    else img.remove();
+    if (!fg.classList.contains("loaded") && fg.src !== og) imgs.forEach((i) => { i.src = og; });
+  }, 3500);
+  fg.addEventListener("error", () => {
+    const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
+    if (fg.src !== og) imgs.forEach((i) => { i.src = og; });
+    else imgs.forEach((i) => i.remove());
   });
   refreshStarBtn(card);
   wireCard(card, it);
@@ -380,7 +402,7 @@ function makeCard(it) {
 function skeletonCard() {
   const card = document.createElement("section");
   card.className = "card skeleton";
-  card.innerHTML = `<div class="card-inner"><div class="sk sk-media"></div><div class="sk sk-hook"></div><div class="sk sk-line"></div></div>`;
+  card.innerHTML = `<div class="sk sk-full"></div><div class="card-info"><div class="sk sk-line"></div><div class="sk sk-hook"></div></div>`;
   return card;
 }
 
@@ -389,18 +411,28 @@ const observer = new IntersectionObserver((entries) => {
     if (!e.isIntersecting) continue;
     const card = e.target;
     const full = card.dataset.full;
-    if (full && !seen.has(full)) { seen.add(full); persistPrefs(); }
+    if (full) {
+      if (!seen.has(full)) seen.add(full);
+      historyList = [{ full_name: full, ts: Date.now() },
+        ...historyList.filter((h) => h.full_name !== full)].slice(0, 120);
+      persistPrefs();
+    }
     const cards = [...feedEl.querySelectorAll(".card[data-full]")];
     const idx = cards.indexOf(card);
     // preload next media
     for (const next of cards.slice(idx + 1, idx + 4)) {
-      const img = next.querySelector(".media img");
-      if (img && img.loading === "lazy") img.loading = "eager";
+      next.querySelectorAll(".media img").forEach((img) => { if (img.loading === "lazy") img.loading = "eager"; });
     }
     if (feedMode === "home" && idx >= cards.length - 4 && hasMore && !loadingFeed) loadFeed(false);
   }
 }, { root: feedEl, threshold: 0.6 });
 
+/* Realtime feed: per-session seed, every batch is a fresh server draw;
+   already-rendered + not-interested names are excluded server-side. */
+let sessionSeed = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+function freshSeed() {
+  sessionSeed = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
 async function loadFeed(reset) {
   if (loadingFeed) return;
   loadingFeed = true;
@@ -413,11 +445,30 @@ async function loadFeed(reset) {
     feedEl.scrollTop = 0;
   }
   try {
-    const res = await fetch(`/api/feed?channel=${channel}&page=${page + 1}`);
+    if (channel === "following" && !auth.user) {
+      store.set("pendingAction", { type: "following", ts: Date.now() });
+      openLoginSheet(null, "me");
+      feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
+      return;
+    }
+    const exclude = [...rendered].slice(-60).concat([...notInterested].slice(-30)).join(",");
+    const qs = new URLSearchParams({
+      channel, page: String(page + 1), seed: sessionSeed,
+      exclude, lp: JSON.stringify(langPref),
+    });
+    const res = await fetch(channel === "following" ? "/api/following-feed" : `/api/feed?${qs}`);
     const data = await res.json();
-    page = data.page;
+    page = data.page || 1;
     hasMore = !!data.has_more;
-    let items = (data.items || []).filter((it) => !rendered.has(it.full_name) && !notInterested.has(it.full_name));
+    let items = (data.items || []).filter((it) =>
+      !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
+      !blockedAuthors.has(it.owner.toLowerCase()));
+    if (channel === "following") hasMore = false;
+    if (channel === "following" && !items.length && reset) {
+      feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
+      feedEl.innerHTML = `<div class="page-msg" style="color:rgba(255,255,255,.75);padding-top:38svh">${T.followingEmpty}</div>`;
+      return;
+    }
     // local taste: language preference + seen deprioritized, stable otherwise
     items = items.map((it, i) => ({
       it,
@@ -446,10 +497,12 @@ async function toggleStar(it, card) {
   if (!auth.user) {
     if (localSaved.has(full)) {
       localSaved.delete(full);
+      it.stars = Math.max(0, it.stars - 1);
       persistPrefs();
       if (card) refreshStarBtn(card);
     } else {
       localSaved.add(full);
+      it.stars += 1;
       if (it.language) langPref[it.language.toLowerCase()] = (langPref[it.language.toLowerCase()] || 0) + 1;
       persistPrefs();
       if (card) refreshStarBtn(card);
@@ -463,8 +516,14 @@ async function toggleStar(it, card) {
 async function setStar(it, card, want) {
   const full = it.full_name;
   // optimistic
-  if (want) auth.starred.add(full); else auth.starred.delete(full);
-  if (card) refreshStarBtn(card);
+  if (want) { auth.starred.add(full); it.stars += 1; } else { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
+  if (card) {
+    refreshStarBtn(card);
+    if (want) {
+      const icon = card.querySelector(".act-star .rail-icon");
+      icon.classList.remove("pop"); void icon.offsetWidth; icon.classList.add("pop");
+    }
+  }
   try {
     const res = await fetch("/api/star", {
       method: "POST",
@@ -474,7 +533,8 @@ async function setStar(it, card, want) {
     if (!res.ok) throw new Error("star failed");
     toast(want ? T.starred : T.unstarred);
   } catch {
-    if (want) auth.starred.delete(full); else auth.starred.add(full);
+    if (want) { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
+    else { auth.starred.add(full); it.stars += 1; }
     if (card) refreshStarBtn(card);
     toast(T.starFail);
   }
@@ -555,12 +615,19 @@ async function openDetail(it) {
     <p>${esc(detail.summary || detail.description || T.noSummary)}</p>
     <p style="margin-bottom:6px;font-weight:700;color:var(--text)">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
+    ${(detail.topics || []).length ? `<div class="who-tags">${detail.topics.slice(0, 8).map((t) =>
+      `<button class="topic topic-link" data-topic="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}
     ${detail.install ? `
       <p style="margin:14px 0 8px;font-weight:700;color:var(--text)">${T.install}</p>
       <div class="install-row"><code>${esc(detail.install)}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
     <div class="sheet-actions">
       <button class="btn primary" id="detailStar">${isStarred(detail.full_name) ? "★ " + T.star : T.star}</button>
       <button class="btn" id="detailFork">${T.fork}</button>
+      ${detail.homepage ? `<a class="btn" href="${esc(detail.homepage)}" target="_blank" rel="noopener">${T.demo}</a>` : ""}
+      ${(detail.deploy || []).map((d) =>
+        `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>`).join("")}
+      <button class="btn" id="detailLater">${T.later}</button>
+      <button class="btn" id="detailPoster">${T.poster}</button>
       <a class="btn github" href="${esc(detail.url)}" target="_blank" rel="noopener">${T.openGithub}</a>
       <button class="btn danger-ghost" id="detailNotInterested">${T.notInterested}</button>
     </div>`);
@@ -570,6 +637,10 @@ async function openDetail(it) {
     e.currentTarget.textContent = isStarred(detail.full_name) ? "★ " + T.star : T.star;
   });
   $("#detailFork").addEventListener("click", () => openForkSheet(detail));
+  $("#detailLater").addEventListener("click", () => toggleLater(detail));
+  $("#detailPoster").addEventListener("click", () => makePoster(detail));
+  document.querySelectorAll("[data-topic]").forEach((b) =>
+    b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
   $("#detailNotInterested").addEventListener("click", () => markNotInterested(detail, card));
   const copyBtn = $("#copyInstall");
   if (copyBtn) copyBtn.addEventListener("click", async () => {
@@ -602,6 +673,25 @@ function heartBurst(card, x, y) {
   });
   setTimeout(() => el.remove(), 900);
 }
+async function followFromFeed(it, btn) {
+  if (!auth.user) {
+    store.set("pendingAction", { type: "follow", login: it.owner, ts: Date.now() });
+    openLoginSheet({ login: it.owner }, "follow");
+    return;
+  }
+  try {
+    const res = await fetch("/api/follow", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ login: it.owner, following: true }),
+    });
+    if (!res.ok) throw new Error("follow failed");
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    btn.classList.add("done");
+    btn.disabled = true;
+    setTimeout(() => btn.remove(), 1000);
+    toast(T.followed);
+  } catch { toast(T.followFail); }
+}
 function wireCard(card, it) {
   /* Gesture zones: double-tap star + long-press not-interested live ONLY on
      the media; text zones keep system selection / word selection. */
@@ -610,7 +700,7 @@ function wireCard(card, it) {
   let clickTimer = null;
   let pressTimer = null;
   media.addEventListener("pointerdown", () => {
-    pressTimer = setTimeout(() => markNotInterested(it, card), 700);
+    pressTimer = setTimeout(() => openCardMenu(it, card), 650);
   });
   const cancelPress = () => clearTimeout(pressTimer);
   media.addEventListener("pointerup", cancelPress);
@@ -632,7 +722,10 @@ function wireCard(card, it) {
     lastTap = now;
     clickTimer = setTimeout(() => openDetail(it), 330);
   });
-  card.querySelector(".meta").addEventListener("click", (e) => { e.stopPropagation(); openProfile(it.owner); });
+  card.querySelectorAll("[data-author]").forEach((el) =>
+    el.addEventListener("click", (e) => { e.stopPropagation(); openProfile(it.owner); }));
+  const plus = card.querySelector(".act-follow");
+  if (plus) plus.addEventListener("click", (e) => { e.stopPropagation(); followFromFeed(it, plus); });
   card.querySelector(".act-star").addEventListener("click", () => toggleStar(it, card));
   card.querySelector(".act-fork").addEventListener("click", () => openForkSheet(it));
   card.querySelector(".act-share").addEventListener("click", () => shareRepo(it));
@@ -648,6 +741,8 @@ function renderChannels() {
     chip.addEventListener("click", () => {
       channel = chip.dataset.channel;
       feedMode = "home";
+      freshSeed();
+      freshSeed();
       showView("home");
       history.pushState(null, "", "/");
       renderChannels();
@@ -655,6 +750,7 @@ function renderChannels() {
     });
   });
 }
+$("#searchBtn").addEventListener("click", () => openSearch());
 $("#authBtn").addEventListener("click", () => {
   if (!auth.user) { openLoginSheet(); return; }
   openSheet(`
@@ -693,6 +789,17 @@ document.addEventListener("gesturestart", (e) => e.preventDefault());
 
 document.addEventListener("keydown", (e) => {
   if (!sheetEl.hidden && e.key === "Escape") { closeSheet(); return; }
+  if (e.key === "s" || e.key === "S" || e.key === "f" || e.key === "F") {
+    if (currentView !== "home" || !sheetEl.hidden) return;
+    const cards = [...feedEl.querySelectorAll(".card[data-full]")];
+    const idx = Math.round(feedEl.scrollTop / feedEl.clientHeight);
+    const card = cards[idx];
+    const it = card && itemByFull.get(card.dataset.full);
+    if (!it) return;
+    if (e.key.toLowerCase() === "s") toggleStar(it, card);
+    else openForkSheet(it);
+    return;
+  }
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== " ") return;
   e.preventDefault();
   feedEl.scrollBy({ top: (e.key === "ArrowUp" ? -1 : 1) * feedEl.clientHeight, behavior: reducedMotion ? "auto" : "smooth" });
@@ -703,6 +810,9 @@ document.addEventListener("keydown", (e) => {
 /* ---------- views: home / discover / profile / author feed ---------- */
 const profileEl = $("#profile");
 const discoverEl = $("#discover");
+const settingsEl = $("#settings");
+const searchEl = $("#search");
+const libraryEl = $("#library");
 const backPill = $("#backPill");
 let currentView = "home";
 let profileCtx = null; // {login, data, tab, scrollTop}
@@ -710,9 +820,16 @@ let authorCtx = null;  // {login, tab}
 
 function showView(name) {
   currentView = name;
+  document.body.dataset.view = name;
+  document.body.dataset.feedMode = feedMode;
   feedEl.hidden = name !== "home";
   profileEl.hidden = name !== "profile";
   discoverEl.hidden = name !== "discover";
+  settingsEl.hidden = name !== "settings";
+  searchEl.hidden = name !== "search";
+  libraryEl.hidden = name !== "library";
+  document.body.classList.remove("chrome-hidden");
+  requestAnimationFrame(moveNavSlider);
   $("#channels").style.visibility =
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   document.querySelectorAll("#bottomNav .nav-btn").forEach((b) => {
@@ -734,7 +851,8 @@ document.querySelectorAll("#bottomNav .nav-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const key = btn.dataset.nav;
     if (key === "home") {
-      if (feedMode !== "home") { feedMode = "home"; loadFeed(true); }
+      if (feedMode !== "home") { feedMode = "home"; freshSeed(); loadFeed(true); }
+      else if (currentView === "home") { freshSeed(); loadFeed(true); } // tap home = realtime refresh
       showView("home");
       history.pushState(null, "", "/");
     } else if (key === "discover") {
@@ -748,7 +866,8 @@ document.querySelectorAll("#bottomNav .nav-btn").forEach((btn) => {
   });
 });
 backPill.addEventListener("click", () => {
-  if (authorCtx) openProfile(authorCtx.login, false, authorCtx.tab);
+  if (listBack) { const fn = listBack.fn; listBack = null; backPill.hidden = true; fn(); }
+  else if (authorCtx) openProfile(authorCtx.login, false, authorCtx.tab);
 });
 
 async function openProfile(login, push = true, tab = "works") {
@@ -786,11 +905,20 @@ async function openProfile(login, push = true, tab = "works") {
 }
 
 function workTile(it) {
-  const cover = it.media || `https://opengraph.githubassets.com/1/${it.full_name}`;
-  return `<button class="work-tile" data-full="${esc(it.full_name)}">
-    <img src="${esc(cover)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='https://opengraph.githubassets.com/1/${esc(it.full_name)}'">
-    <span class="work-shade"></span>
-    <span class="work-meta"><span class="work-name">${esc(it.name)}</span><span class="work-stars">★ ${fmt(it.stars)}</span></span>
+  /* OG image IS the cover: shown complete at strict 2:1, never cropped.
+     Fallback only if OG fails: language-color block + repo name. */
+  const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
+  const langColor = LANG_COLORS[it.language] || "#2f81f7";
+  return `<button class="work-tile" data-full="${esc(it.full_name)}" style="--lang:${langColor}">
+    <span class="work-og">
+      <span class="work-fallback">${esc(it.name)}</span>
+      <img src="${esc(og)}" alt="" loading="lazy" onerror="this.remove()">
+    </span>
+    <span class="work-info">
+      <span class="work-name">${esc(it.owner)} / ${esc(it.name)}</span>
+      <span class="work-hook">${esc(shortHook(it))}</span>
+      <span class="work-stats">★ ${fmt(it.stars)} · Fork ${fmt(it.forks)}${it.language ? ` · ${esc(it.language)}` : ""}</span>
+    </span>
   </button>`;
 }
 
@@ -798,21 +926,35 @@ function renderProfile() {
   const { data, tab } = profileCtx;
   const u = data.user;
   const items = tab === "works" ? data.works : data.liked;
+  const totalStars = data.works.reduce((sum, it) => sum + (it.stars || 0), 0);
   const followBtn = data.is_self
     ? `<a class="follow-btn ghost" href="https://github.com/${esc(u.login)}" target="_blank" rel="noopener">${T.editOnGithub}</a>`
-    : `<button class="follow-btn${data.is_following ? " ghost" : ""}" id="followBtn">${data.is_following ? T.followingBtn : T.follow}</button>`;
+    : `<button class="follow-btn${data.is_following ? " ghost" : ""}" id="followBtn" aria-pressed="${!!data.is_following}">${data.is_following ? T.followingBtn : T.follow}</button>
+       <a class="follow-btn ghost slim" href="https://github.com/${esc(u.login)}" target="_blank" rel="noopener">${T.githubHome}</a>`;
   profileEl.innerHTML = `
+  <div class="profile-topbar">
+    <button class="icon-btn" id="profileBack" aria-label="Back">${ICONS.back}</button>
+    <span class="profile-top-name">@${esc(u.login)}</span>
+    <span class="profile-top-actions"><button class="icon-btn" id="profileShare" aria-label="${T.share}">${ICONS.share}</button><button class="icon-btn" id="profileSettings" aria-label="${T.settings}">${ICONS.gear}</button></span>
+  </div>
   <div class="profile-head">
-    <img class="profile-avatar" src="${esc(u.avatar)}" alt="">
+    <div class="profile-row">
+      <img class="profile-avatar" src="${esc(u.avatar)}" alt="">
+      <div class="profile-counts">
+        <span><b>${fmt(totalStars)}</b><small>${T.likesCount}</small></span>
+        <span><b>${fmt(u.following)}</b><small>${T.followingCount}</small></span>
+        <span><b>${fmt(u.followers)}</b><small>${T.followers}</small></span>
+        <span><b>${fmt(data.works.length)}</b><small>${T.works}</small></span>
+      </div>
+    </div>
     <div class="profile-name">${esc(u.name)}</div>
     <div class="profile-login">@${esc(u.login)}</div>
     ${u.bio ? `<p class="profile-bio">${esc(u.bio)}</p>` : ""}
-    <div class="profile-counts">
-      <span><b>${fmt(u.following)}</b><small>${T.followingCount}</small></span>
-      <span><b>${fmt(u.followers)}</b><small>${T.followers}</small></span>
-      <span><b>${fmt(data.works.length)}</b><small>${T.works}</small></span>
-    </div>
-    ${followBtn}
+    <div class="profile-actions">${followBtn}</div>
+    ${data.is_self ? `<div class="profile-actions">
+      <button class="follow-btn ghost" id="profileHistory">${T.history}</button>
+      <button class="follow-btn ghost" id="profileLater">${T.later}</button>
+    </div>` : ""}
   </div>
   <div class="profile-tabs">
     <button data-tab="works" class="${tab === "works" ? "active" : ""}">${T.works}</button>
@@ -829,6 +971,19 @@ function renderProfile() {
   });
   const fb = $("#followBtn");
   if (fb) fb.addEventListener("click", () => toggleFollow(u.login));
+  $("#profileSettings")?.addEventListener("click", () => openSettings());
+  $("#profileHistory")?.addEventListener("click", () => renderLibrary("history"));
+  $("#profileLater")?.addEventListener("click", () => renderLibrary("later"));
+  $("#profileBack")?.addEventListener("click", () => {
+    feedMode = "home"; showView("home"); history.pushState(null, "", "/");
+  });
+  $("#profileShare")?.addEventListener("click", async () => {
+    const url = `${location.origin}/@${u.login}`;
+    try {
+      if (navigator.share) await navigator.share({ title: `@${u.login} — gitgit`, url });
+      else { await navigator.clipboard.writeText(url); toast(T.shareCopied); }
+    } catch { /* user cancelled */ }
+  });
   if (currentView === "profile") showView("profile");
 }
 
@@ -858,6 +1013,7 @@ async function toggleFollow(login) {
 }
 
 function openAuthorFeed(login, items, startFull, tab) {
+  listBack = null;
   profileCtx.scrollTop = profileEl.scrollTop;
   authorCtx = { login, tab };
   feedMode = "author";
@@ -884,14 +1040,20 @@ async function renderDiscover() {
     <h2 class="discover-title">${T.browseChannels}</h2>
     <div class="discover-channels">${CHANNEL_IDS.map((id) =>
       `<button class="chip discover-chip" data-channel="${id}">${T.channels[id]}</button>`).join("")}</div>
+    <h2 class="discover-title">${T.topicRank}</h2>
+    <div class="discover-channels" id="topicRank"></div>
+    <h2 class="discover-title">${T.langRank}</h2>
+    <div class="discover-channels" id="langRank"></div>
     <h2 class="discover-title">${T.hotAuthors}</h2>
     <div id="hotAuthors"><div class="page-msg"><span class="spinner"></span></div></div>
-    <button class="about-link" id="aboutLink">gitgit · ${LANG === "zh" ? "关于" : "About"}</button>`;
-  $("#aboutLink")?.addEventListener("click", openAbout);
+    <button class="about-link" id="aboutLink">gitgit · ${T.settings}</button>`;
+  $("#aboutLink")?.addEventListener("click", () => openSettings());
   discoverEl.querySelectorAll(".discover-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       channel = chip.dataset.channel;
       feedMode = "home";
+      freshSeed();
+      freshSeed();
       showView("home");
       history.pushState(null, "", "/");
       renderChannels();
@@ -907,6 +1069,21 @@ async function renderDiscover() {
       if (!cur || it.stars > cur.stars) byOwner.set(it.owner, it);
     }
     const authors = [...byOwner.values()].sort((a, b) => b.stars - a.stars).slice(0, 12);
+    const topicCount = new Map(); const langCount = new Map();
+    for (const it of data.items || []) {
+      for (const t of it.topics || []) topicCount.set(t, (topicCount.get(t) || 0) + 1);
+      if (it.language) langCount.set(it.language, (langCount.get(it.language) || 0) + 1);
+    }
+    const topTopics = [...topicCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14);
+    const topLangs = [...langCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    $("#topicRank").innerHTML = topTopics.map(([t, n]) =>
+      `<button class="chip discover-chip" data-topic="${esc(t)}">#${esc(t)} · ${n}</button>`).join("");
+    $("#langRank").innerHTML = topLangs.map(([l, n]) =>
+      `<button class="chip discover-chip" data-lang="${esc(l)}">${esc(l)} · ${n}</button>`).join("");
+    discoverEl.querySelectorAll("[data-topic]").forEach((b) =>
+      b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
+    discoverEl.querySelectorAll("[data-lang]").forEach((b) =>
+      b.addEventListener("click", () => openTopicFeed(`lang:${b.dataset.lang}`)));
     $("#hotAuthors").innerHTML = authors.map((it) => `
       <button class="author-row" data-login="${esc(it.owner)}">
         <img src="${esc(it.avatar)}" alt="" loading="lazy">
@@ -944,10 +1121,402 @@ function renderRightRail(items) {
     row.addEventListener("click", () => openProfile(row.dataset.login));
   });
 }
+
+/* ---------- theme + settings ---------- */
+function themePref() { return document.documentElement.dataset.themePref || "system"; }
+function applyTheme(pref) {
+  try { localStorage.setItem("gitgit:theme", pref); } catch { /* private mode */ }
+  const dark = pref === "dark" ||
+    (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.themePref = pref;
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+  if (themePref() === "system") applyTheme("system");
+});
+function openSettings() {
+  renderSettings();
+  showView("settings");
+  history.pushState(null, "", "/settings");
+  settingsEl.scrollTop = 0;
+}
+function renderSettings() {
+  const pref = themePref();
+  const seg = (id, label) =>
+    `<button data-theme="${id}" class="${pref === id ? "active" : ""}" aria-pressed="${pref === id}">${label}</button>`;
+  settingsEl.innerHTML = `
+  <div class="settings-wrap">
+    <div class="profile-topbar">
+      <button class="icon-btn" id="settingsBack" aria-label="Back">${ICONS.back}</button>
+      <span class="profile-top-name">${T.settings}</span>
+      <span class="icon-btn" aria-hidden="true"></span>
+    </div>
+    <h3 class="settings-title">${T.appearance}</h3>
+    <div class="settings-card">
+      <div class="segmented" role="group" aria-label="${T.appearance}">
+        ${seg("system", T.themeSystem)}${seg("light", T.themeLight)}${seg("dark", T.themeDark)}
+      </div>
+    </div>
+    <h3 class="settings-title">${T.account}</h3>
+    <div class="settings-card">
+      ${auth.user
+        ? `<div class="settings-row"><img class="settings-avatar" src="${esc(auth.user.avatar)}" alt=""><span>@${esc(auth.user.login)}</span></div>
+           <button class="settings-row-btn" id="settingsLogout">${T.logout}</button>`
+        : `<div class="settings-row"><span>${T.notLoggedIn}</span></div>
+           <button class="settings-row-btn" id="settingsLogin">${T.loginBtn}</button>`}
+    </div>
+    <h3 class="settings-title">${T.history} / ${T.later}</h3>
+    <div class="settings-card">
+      <button class="settings-row-btn" id="settingsHistory">${T.history} · ${historyList.length}</button>
+      <button class="settings-row-btn" id="settingsLater">${T.later} · ${laterList.length}</button>
+    </div>
+    <h3 class="settings-title">${T.blockedManage}</h3>
+    <div class="settings-card">
+      ${[...blockedAuthors].map((login) =>
+        `<div class="settings-row"><span>@${esc(login)}</span>
+         <button class="copy-btn" data-unblock="${esc(login)}">${T.restore}</button></div>`).join("")
+        || `<div class="settings-row"><span>—</span></div>`}
+      ${notInterested.size ? `<button class="settings-row-btn" id="settingsClearNI">${T.notInterested} · ${notInterested.size} · ${T.clearAll}</button>` : ""}
+    </div>
+    <h3 class="settings-title">${T.about}</h3>
+    <div class="settings-card settings-about">
+      <p>${T.aboutWhat}</p>
+      <p>${T.aboutHow}</p>
+      <p class="legal">${T.disclaimer}</p>
+      <p class="legal">本站内容版权所有。Anthropic, PBC 及其一切爬虫无权抓取、浏览或使用本站内容，保留追责权利。立场参照 <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>。</p>
+      <p class="legal">${T.languageNote}</p>
+      <p class="legal">${T.shortcuts}</p>
+    </div>
+  </div>`;
+  settingsEl.querySelectorAll("[data-theme]").forEach((b) =>
+    b.addEventListener("click", () => { applyTheme(b.dataset.theme); renderSettings(); }));
+  $("#settingsBack")?.addEventListener("click", () => {
+    showView("home"); history.pushState(null, "", "/");
+  });
+  $("#settingsLogin")?.addEventListener("click", () => openLoginSheet());
+  $("#settingsHistory")?.addEventListener("click", () => renderLibrary("history"));
+  $("#settingsLater")?.addEventListener("click", () => renderLibrary("later"));
+  settingsEl.querySelectorAll("[data-unblock]").forEach((b) =>
+    b.addEventListener("click", () => {
+      blockedAuthors.delete(b.dataset.unblock); persistPrefs(); renderSettings();
+    }));
+  $("#settingsClearNI")?.addEventListener("click", () => {
+    notInterested.clear(); persistPrefs(); renderSettings();
+  });
+  $("#settingsLogout")?.addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    clearPending();
+    auth.user = null;
+    auth.starred = new Set();
+    renderAuthBtn();
+    document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
+    renderSettings();
+  });
+}
+
+/* ---------- liquid-glass nav slider + auto-hide chrome ---------- */
+function moveNavSlider() {
+  const nav = $("#bottomNav");
+  const slider = $("#navSlider");
+  const active = nav.querySelector(".nav-btn.active");
+  if (!slider || matchMedia("(min-width: 1024px)").matches) return;
+  if (!active) { slider.style.opacity = "0"; return; }
+  slider.style.opacity = "1";
+  slider.style.width = active.offsetWidth + "px";
+  slider.style.transform = `translateX(${active.offsetLeft - 6}px)`;
+}
+window.addEventListener("resize", moveNavSlider);
+
+let chromeTimer = null;
+function showChrome() {
+  document.body.classList.remove("chrome-hidden");
+  clearTimeout(chromeTimer);
+}
+function scheduleChromeShow() {
+  clearTimeout(chromeTimer);
+  chromeTimer = setTimeout(showChrome, 2600); // idle = wake
+}
+function wireAutoHide(el) {
+  let lastTop = 0;
+  let ticking = false;
+  el.addEventListener("scroll", () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const top = el.scrollTop;
+      const delta = top - lastTop;
+      if (Math.abs(delta) < 48) return; // threshold: no jitter
+      lastTop = top;
+      if (delta > 0 && top > 80) document.body.classList.add("chrome-hidden");
+      else document.body.classList.remove("chrome-hidden");
+      scheduleChromeShow();
+    });
+  }, { passive: true });
+}
+wireAutoHide(feedEl);
+wireAutoHide(profileEl);
+wireAutoHide(discoverEl);
+document.addEventListener("pointerdown", () => {
+  if (document.body.classList.contains("chrome-hidden")) showChrome();
+}, { passive: true });
+
+/* ---------- search / topic / library / poster ---------- */
+let listBack = null; // {label, fn}
+function openListFeed(items, startFull, backLabel, backFn) {
+  authorCtx = null;
+  listBack = { label: backLabel, fn: backFn };
+  feedMode = "author";
+  hasMore = false;
+  rendered.clear();
+  feedEl.innerHTML = "";
+  for (const it of items) {
+    rendered.add(it.full_name);
+    itemByFull.set(it.full_name, it);
+    feedEl.appendChild(makeCard(it));
+  }
+  showView("home");
+  backPill.textContent = backLabel;
+  backPill.hidden = false;
+  const start = feedEl.querySelector(`.card[data-full="${CSS.escape(startFull)}"]`);
+  feedEl.scrollTop = start ? start.offsetTop : 0;
+}
+async function openTopicFeed(topic) {
+  closeSheet();
+  toast(`#${topic.replace(/^lang:/, "")}`);
+  try {
+    const res = await fetch(`/api/topic?topic=${encodeURIComponent(topic)}&seed=${sessionSeed}`);
+    const data = await res.json();
+    if (!res.ok || !data.items?.length) { toast(data.message || T.profileError); return; }
+    const items = data.items.filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
+    openListFeed(items, items[0].full_name, `← #${topic.replace(/^lang:/, "")}`,
+      () => { showView("discover"); renderDiscover(); });
+  } catch { toast(T.profileError); }
+}
+
+let searchTab = "repos";
+function openSearch() {
+  renderSearch();
+  showView("search");
+  history.pushState(null, "", "/search");
+  setTimeout(() => $("#searchInput")?.focus(), 60);
+}
+function renderSearch() {
+  searchEl.innerHTML = `
+  <div class="settings-wrap">
+    <div class="profile-topbar">
+      <button class="icon-btn" id="searchBack" aria-label="Back">${ICONS.back}</button>
+      <span class="profile-top-name">${T.search}</span>
+      <span class="icon-btn" aria-hidden="true"></span>
+    </div>
+    <div class="search-box">
+      <input id="searchInput" type="search" placeholder="${T.searchHint}"
+        autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="segmented search-tabs" role="group">
+      ${[["repos", T.searchRepos], ["users", T.searchUsers], ["topics", T.searchTopics]]
+        .map(([id, label]) => `<button data-stab="${id}" class="${searchTab === id ? "active" : ""}">${label}</button>`).join("")}
+    </div>
+    <div id="searchResults"></div>
+  </div>`;
+  $("#searchBack").addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
+  searchEl.querySelectorAll("[data-stab]").forEach((b) =>
+    b.addEventListener("click", () => { searchTab = b.dataset.stab; renderSearch(); $("#searchInput")?.focus(); }));
+  let timer = null;
+  $("#searchInput").addEventListener("input", (e) => {
+    clearTimeout(timer);
+    const q = e.target.value.trim();
+    if (!q) { $("#searchResults").innerHTML = ""; return; }
+    timer = setTimeout(() => runSearch(q), 450);
+  });
+  $("#searchInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") runSearch(e.target.value.trim());
+  });
+}
+async function runSearch(q) {
+  if (!q) return;
+  const box = $("#searchResults");
+  box.innerHTML = `<div class="page-msg"><span class="spinner"></span></div>`;
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&type=${searchTab}`);
+    const data = await res.json();
+    if (!res.ok) { box.innerHTML = `<div class="page-msg">${esc(data.message || T.profileError)}</div>`; return; }
+    if (searchTab === "users") {
+      box.innerHTML = (data.users || []).map((u) => `
+        <button class="author-row" data-login="${esc(u.login)}">
+          <img src="${esc(u.avatar)}" alt="" loading="lazy">
+          <span class="author-main"><b>@${esc(u.login)}</b><small>${esc(u.type || "")}</small></span>
+        </button>`).join("") || `<div class="page-msg">—</div>`;
+      box.querySelectorAll(".author-row").forEach((row) =>
+        row.addEventListener("click", () => openProfile(row.dataset.login)));
+    } else {
+      const items = (data.items || []).filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
+      box.innerHTML = items.length
+        ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
+        : `<div class="page-msg">—</div>`;
+      box.querySelectorAll(".work-tile").forEach((tile) =>
+        tile.addEventListener("click", () =>
+          openListFeed(items, tile.dataset.full, `← ${T.search}`, () => openSearch())));
+    }
+  } catch {
+    box.innerHTML = `<div class="page-msg">${T.profileError}</div>`;
+  }
+}
+
+async function renderLibrary(tab) {
+  showView("library");
+  const list = tab === "later" ? laterList : historyList;
+  libraryEl.innerHTML = `
+  <div class="settings-wrap">
+    <div class="profile-topbar">
+      <button class="icon-btn" id="libraryBack" aria-label="Back">${ICONS.back}</button>
+      <span class="profile-top-name">${tab === "later" ? T.later : T.history}</span>
+      <span class="icon-btn" aria-hidden="true"></span>
+    </div>
+    <div class="segmented search-tabs" role="group">
+      <button data-ltab="history" class="${tab === "history" ? "active" : ""}">${T.history}</button>
+      <button data-ltab="later" class="${tab === "later" ? "active" : ""}">${T.later}</button>
+    </div>
+    <div id="libraryList"><div class="page-msg"><span class="spinner"></span></div></div>
+  </div>`;
+  $("#libraryBack").addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
+  libraryEl.querySelectorAll("[data-ltab]").forEach((b) =>
+    b.addEventListener("click", () => renderLibrary(b.dataset.ltab)));
+  const box = $("#libraryList");
+  if (!list.length) {
+    box.innerHTML = `<div class="page-msg">${tab === "later" ? T.emptyLater : T.emptyHistory}</div>`;
+    return;
+  }
+  const items = [];
+  for (const entry of list.slice(0, 30)) {
+    let it = itemByFull.get(entry.full_name);
+    if (!it) {
+      try {
+        const res = await fetch(`/api/repo?full_name=${encodeURIComponent(entry.full_name)}`);
+        const data = await res.json();
+        it = data.item;
+      } catch { it = null; }
+    }
+    if (it) { items.push(it); itemByFull.set(it.full_name, it); }
+  }
+  box.innerHTML = items.length
+    ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
+    : `<div class="page-msg">—</div>`;
+  box.querySelectorAll(".work-tile").forEach((tile) =>
+    tile.addEventListener("click", () =>
+      openListFeed(items, tile.dataset.full, `← ${tab === "later" ? T.later : T.history}`,
+        () => renderLibrary(tab))));
+}
+
+function toggleLater(it) {
+  const i = laterList.findIndex((x) => x.full_name === it.full_name);
+  if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
+  else { laterList.unshift({ full_name: it.full_name, ts: Date.now() }); toast(T.laterDone); }
+  persistPrefs();
+}
+function blockAuthor(it, card) {
+  blockedAuthors.add(it.owner.toLowerCase());
+  persistPrefs();
+  closeSheet();
+  toast(T.blockedDone);
+  if (card) {
+    const next = card.nextElementSibling;
+    card.remove();
+    if (next) next.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
+  }
+}
+function openCardMenu(it, card) {
+  openSheet(`
+    <h2>${esc(it.owner)} / ${esc(it.name)}</h2>
+    <div class="sheet-actions">
+      <button class="btn" id="menuLater">${T.later}</button>
+      <button class="btn" id="menuPoster">${T.poster}</button>
+      <button class="btn" id="menuNotInterested">${T.notInterested}</button>
+      <button class="btn" id="menuBlock">${T.blockAuthor} @${esc(it.owner)}</button>
+      <button class="btn danger-ghost" id="sheetLater">${T.close}</button>
+    </div>`);
+  $("#sheetLater").addEventListener("click", closeSheet);
+  $("#menuLater").addEventListener("click", () => { toggleLater(it); closeSheet(); });
+  $("#menuPoster").addEventListener("click", () => makePoster(it));
+  $("#menuNotInterested").addEventListener("click", () => markNotInterested(it, card));
+  $("#menuBlock").addEventListener("click", () => blockAuthor(it, card));
+}
+
+/* Share poster: OG cover + hook + QR, drawn on canvas, system share first. */
+async function makePoster(it) {
+  closeSheet();
+  toast(T.loading);
+  try {
+    const { qrMatrix } = await import("/qr.js");
+    const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080; canvas.height = 1440;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#0d1117"; ctx.fillRect(0, 0, 1080, 1440);
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      await new Promise((resolve, reject) => {
+        img.onload = resolve; img.onerror = reject;
+        img.src = `https://opengraph.githubassets.com/1/${it.full_name}`;
+      });
+      ctx.drawImage(img, 60, 120, 960, 480);
+    } catch { /* poster without cover still works */ }
+    ctx.fillStyle = "#fff";
+    ctx.font = "800 54px -apple-system, 'PingFang SC', sans-serif";
+    const hook = shortHook(it);
+    const words = hook.split(/\s+/);
+    let line = ""; let y = 700;
+    for (const w of words) {
+      if (ctx.measureText(line + " " + w).width > 900 && line) {
+        ctx.fillText(line, 60, y); y += 72; line = w;
+        if (y > 900) break;
+      } else line = line ? line + " " + w : w;
+    }
+    if (line && y <= 900) ctx.fillText(line, 60, y);
+    ctx.font = "600 38px -apple-system, 'PingFang SC', sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.fillText(`@${it.owner} / ${it.name} · ★ ${fmt(it.stars)}`, 60, 1010);
+    const matrix = qrMatrix(url);
+    const cell = 7;
+    const qSize = matrix.length * cell;
+    const qx = 1080 - 60 - qSize; const qy = 1440 - 60 - qSize;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(qx - 18, qy - 18, qSize + 36, qSize + 36);
+    ctx.fillStyle = "#000";
+    matrix.forEach((row, r) => row.forEach((dark, c) => {
+      if (dark) ctx.fillRect(qx + c * cell, qy + r * cell, cell, cell);
+    }));
+    ctx.fillStyle = "#fff";
+    ctx.font = "800 64px Georgia, serif";
+    ctx.fillText("gitgit", 60, 1330);
+    ctx.font = "600 30px -apple-system, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    ctx.fillText("gitgit.songsong.win", 60, 1385);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    const file = new File([blob], `gitgit-${it.name}.png`, { type: "image/png" });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: it.full_name, text: hook });
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(T.copied);
+    }
+  } catch {
+    toast(T.profileError);
+  }
+}
+
 function routeFromLocation() {
   const m = location.pathname.match(/^\/@([\w-]+)\/?$/);
   if (m) { openProfile(m[1], false); return true; }
   if (location.pathname === "/discover") { showView("discover"); renderDiscover(); return true; }
+  if (location.pathname === "/settings") { renderSettings(); showView("settings"); return true; }
+  if (location.pathname === "/search") { renderSearch(); showView("search"); return true; }
+  if (location.pathname === "/library") { renderLibrary("history"); showView("library"); return true; }
   showView("home");
   return false;
 }
@@ -984,6 +1553,9 @@ async function resumePending(pending, execute) {
   }
 }
 
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
 (async function boot() {
   const pending = readPending();
   if (pending && CHANNEL_IDS.includes(pending.channel)) channel = pending.channel;
@@ -992,6 +1564,7 @@ async function resumePending(pending, execute) {
   renderAuthBtn();
   const params = new URLSearchParams(location.search);
   const authParam = params.get("auth");
+  const authReason = params.get("reason");
   const repoParam = params.get("repo");
   if (authParam || repoParam) history.replaceState(null, "", location.pathname);
   await loadAuth();
@@ -1006,6 +1579,10 @@ async function resumePending(pending, execute) {
     if (auth.user && authParam !== "error" && authParam !== "soon" && profileCtx?.data && !profileCtx.data.is_following) {
       await toggleFollow(pending.login);
     }
+  } else if (pending && pending.type === "following") {
+    clearPending();
+    if (auth.user) { channel = "following"; renderChannels(); await loadFeed(true); }
+    else routeFromLocation();
   } else if (pending && pending.type === "me") {
     clearPending();
     if (auth.user) await openProfile(auth.user.login, false);
@@ -1027,5 +1604,5 @@ async function resumePending(pending, execute) {
   }
   if (authParam === "ok" && !pending) toast(T.authOk);
   else if (authParam === "soon") toast(T.authSoon);
-  else if (authParam === "error") toast(T.authErr);
+  else if (authParam === "error") toast(T.authReason[authReason] || T.authErr);
 })();

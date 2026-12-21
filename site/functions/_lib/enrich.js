@@ -172,6 +172,7 @@ export function normalizeRepo(r, sourceChannel) {
     pushed_at: r.pushed_at || null,
     default_branch: r.default_branch || "main",
     url: r.html_url || `https://github.com/${r.full_name}`,
+    homepage: r.homepage || null,
     channels: sourceChannel ? [sourceChannel] : [],
     hook: null, media: null, install: null, summary: null,
     enriched_at: null, score: 0,

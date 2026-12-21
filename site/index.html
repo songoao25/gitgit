@@ -20,34 +20,43 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://github.com/the-shop/mitnc">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/styles.css?v=16">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>(function(){try{var t=localStorage.getItem("gitgit:theme")||"system";var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.documentElement.dataset.themePref=t;}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
+<link rel="stylesheet" href="/styles.css?v=21">
 </head>
 <body>
 <header id="topbar">
-  <div class="top-row">
-    <div class="brand" aria-label="gitgit">gitgit</div>
-    <button id="authBtn" class="glass-btn" aria-label="GitHub 登录"></button>
-  </div>
+  <div class="brand" aria-label="gitgit">gitgit</div>
   <nav id="channels" aria-label="Channels"></nav>
+  <button id="searchBtn" class="glass-btn icon-only" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></button>
+  <button id="authBtn" class="glass-btn" aria-label="GitHub 登录"></button>
 </header>
 <aside id="rightRail" hidden></aside>
 
 <main id="feed" aria-live="polite"></main>
 <main id="profile" hidden></main>
 <main id="discover" hidden></main>
+<main id="settings" hidden></main>
+<main id="search" hidden></main>
+<main id="library" hidden></main>
 <button id="backPill" class="glass-btn" hidden></button>
 
 <nav id="bottomNav" aria-label="Main">
+  <span id="navSlider" aria-hidden="true"></span>
   <button data-nav="home" class="nav-btn active">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/></svg>
     <span data-nav-label="home">首页</span>
   </button>
   <button data-nav="discover" class="nav-btn">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
     <span data-nav-label="discover">发现</span>
   </button>
   <button data-nav="me" class="nav-btn">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.5-3.2 4.2-4.8 7.5-4.8s6 1.6 7.5 4.8"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.5-3.2 4.2-4.8 7.5-4.8s6 1.6 7.5 4.8"/></svg>
     <span data-nav-label="me">我</span>
   </button>
 </nav>
@@ -61,6 +70,6 @@
   <div id="sheetBody"></div>
 </section>
 
-<script src="/app.js?v=16" defer></script>
+<script src="/app.js?v=21" defer></script>
 </body>
 </html>
