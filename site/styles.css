@@ -3782,3 +3782,10 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
   }
   .topbar-shell #infoBtn { width: var(--sp-44); height: var(--sp-44); }
 }
+
+/* v40 sheet single silhouette: double arc came from border-top
+   following round radius while squircle clip cut another curve,
+   plus sheet-head redrawing the same radius. One contour only:
+   no border, head square (clipped by sheet overflow). */
+#sheet { border-top: none; corner-shape: squircle; }
+.sheet-head { border-radius: 0; }

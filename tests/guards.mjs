@@ -43,7 +43,7 @@ check("live supplement merge", app.includes("/api/live-feed") && app.includes("s
 check("segmented groove track", css.includes("#channels {") && css.includes("inset 0 1px 3px"));
 
 check("profile proxy when signed in", app.includes("/api/profile?login="));
-check("no toast when content showing", app.includes("data.partial && !data.works.length"));
+check("no toast when content showing", app.includes("data.partial && !hasContent && !auth.user"));
 
 check("no 喜欢/收藏 residue", !/喜欢|收藏/.test(app.slice(app.indexOf("zh: {"), app.indexOf("en: {"))));
 check("rail four buttons", app.includes("act-fork") && app.includes("act-later") && !app.includes("act-github"));
@@ -182,4 +182,6 @@ check("v40 topbar solid no white blur", css.includes("#topbar { background: var(
 check("v40 channel paging model", app.includes("function chanPages") && app.includes("fullyVisible"));
 check("v40 avatar concentric 36 in 44", css.includes(".topbar-shell #authBtn img { width: var(--sp-36); height: var(--sp-36); margin: 0; display: block; align-self: center; justify-self: center; }"));
 check("v40 optical centering grid", css.includes(".topbar-shell #authBtn { display: grid; place-items: center; }") && css.includes("align-self: center; justify-self: center;"));
+check("v40 disclaimer human words", app.includes("gitgit 是独立小工具，和 GitHub 官方没关系") && !app.includes("Software Freedom Conservancy"));
+check("v40 sheet single silhouette", css.includes("#sheet { border-top: none; corner-shape: squircle; }") && css.includes(".sheet-head { border-radius: 0; }"));
 process.exit(fails ? 1 : 0);
