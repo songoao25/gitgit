@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../site/app.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../site/styles.css", import.meta.url), "utf8");
 const glass = readFileSync(new URL("../site/glass.js", import.meta.url), "utf8");
+const session = readFileSync(new URL("../site/functions/_lib/session.js", import.meta.url), "utf8");
 let fails = 0;
 const check = (name, ok) => { console.log((ok ? "PASS" : "FAIL") + " " + name); if (!ok) fails++; };
 // zh strings: 星标/复刻 unified (Star/Fork only as gloss after 星标/复刻)
@@ -53,4 +54,6 @@ check("no 喜欢/收藏 residue", !/喜欢|收藏/.test(app.slice(app.indexOf("z
 check("rail four buttons", app.includes("act-fork") && app.includes("act-later") && !app.includes("act-github"));
 check("profile three tabs", app.includes('data-tab="forks"') && app.includes("starredGroups"));
 check("sheet detent", app.includes("setSheetFull"));
+check("notifications scope for inbox blend", session.includes("notifications"));
+check("sheet head solid bg", css.includes(".sheet-head {\n  flex: none; position: relative; padding: 10px 20px 6px;\n  background: var(--sheet);"));
 process.exit(fails ? 1 : 0);

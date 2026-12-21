@@ -1600,6 +1600,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 #sheet[hidden] { display: none; }
 .sheet-head {
   flex: none; position: relative; padding: 10px 20px 6px;
+  background: var(--sheet); z-index: 2;
+  border-radius: 28px 28px 0 0;
   touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
 }
 .sheet-head:active { cursor: grabbing; }

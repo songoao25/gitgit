@@ -18,7 +18,7 @@ export const GH_HEADERS = {
 /* Exact value registered on the GitHub OAuth App — never built from the
    request origin, so preview/host-header tricks cannot alter it. */
 export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
-export const OAUTH_SCOPE = "public_repo read:user user:follow";
+export const OAUTH_SCOPE = "public_repo read:user user:follow notifications";
 export const SESSION_MAX_AGE = 30 * 86400;
 
 export function json(data, status = 200, extraHeaders = {}) {
