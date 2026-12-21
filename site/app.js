@@ -957,11 +957,13 @@ const ambCache = new Map();
 let ambLast = null;
 function ambAdjust([r, g, b], dark) {
   const mix = (c, t, k) => Math.round(c + (t - c) * k);
-  const gray = (r + g + b) / 3, boost = (c) => Math.max(0, Math.min(255, gray + (c - gray) * 1.5));
+  const gray = (r + g + b) / 3, boost = (c) => Math.max(0, Math.min(255, gray + (c - gray) * 1.18));
   [r, g, b] = [boost(r), boost(g), boost(b)];
+  /* v24: wash is atmosphere only — mixed far toward theme base so the
+     bottom of the feed never becomes a saturated color slab */
   return dark
-    ? [mix(r, 8, 0.52), mix(g, 10, 0.52), mix(b, 16, 0.48)]
-    : [mix(r, 255, 0.70), mix(g, 255, 0.70), mix(b, 255, 0.68)];
+    ? [mix(r, 8, 0.70), mix(g, 10, 0.70), mix(b, 16, 0.68)]
+    : [mix(r, 255, 0.84), mix(g, 255, 0.84), mix(b, 255, 0.83)];
 }
 function ambApply(colors) {
   if (!colors?.length) return;

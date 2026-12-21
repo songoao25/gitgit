@@ -56,4 +56,13 @@ check("profile three tabs", app.includes('data-tab="forks"') && app.includes("st
 check("sheet detent", app.includes("setSheetFull"));
 check("notifications scope for inbox blend", session.includes("notifications"));
 check("sheet head solid bg", css.includes(".sheet-head {\n  flex: none; position: relative; padding: 10px 20px 6px;\n  background: var(--sheet);"));
+
+// v24 feed rebalance: slim track, v1 vertical rhythm, restrained wash
+check("v24 slim channel track", css.includes("color-mix(in srgb, var(--card-2) 42%, transparent)"));
+check("v24 track/slider/chip same capsule", (css.match(/corner-shape: squircle/g)||[]).length >= 3 && css.includes("#channels .chip {\n  min-height: 34px"));
+check("v24 no channel mask crescent", css.includes("mask-image: none; -webkit-mask-image: none;\n}\n#channels .chip"));
+check("v24 cover biased rhythm", css.includes("padding-top: clamp(20px, 7svh, 68px)"));
+check("v24 rail aligned bottom", css.includes(".rail-actions { right: 14px; bottom: calc(30px"));
+check("v24 ambient restrained", css.includes("var(--amb-c) 34%") && app.includes("mix(r, 8, 0.70)"));
+check("v24 fine badge/dots", css.includes(".carousel-dots .dot { width: 5px") && css.includes("font-size: 11.5px"));
 process.exit(fails ? 1 : 0);
