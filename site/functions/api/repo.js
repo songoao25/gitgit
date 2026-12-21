@@ -1,22 +1,20 @@
 /* gitgit /api/repo?full_name=owner/repo — detail layer data.
-   Snapshot first, then KV detail cache, then live GitHub + README parse. */
+   Snapshot first, then edge detail cache, then live GitHub + README parse. */
 import { json, ghFetch, validFullName } from "../_lib/session.js";
 import { parseReadme, cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
+import { edgeGet, edgePut, getSnapshot } from "../_lib/edge-cache.js";
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const full = url.searchParams.get("full_name") || "";
   if (!validFullName(full)) return json({ error: "bad full_name" }, 400);
 
-  if (env.GITGIT_KV) {
-    const cached = await env.GITGIT_KV.get(`detail:v2:${full}`);
-    if (cached) return json({ source: "cache", item: JSON.parse(cached) });
-    const raw = await env.GITGIT_KV.get("snapshot:v2");
-    if (raw) {
-      const snap = JSON.parse(raw);
-      const hit = (snap.items || []).find((i) => i.full_name === full);
-      if (hit && hit.enriched_at && hit.deploy !== undefined) return json({ source: "snapshot", generated_at: snap.generated_at, item: hit });
-    }
+  const cached = await edgeGet(`detail:v2:${full}`);
+  if (cached) return json({ source: "cache", item: cached });
+  const snap = await getSnapshot(env);
+  if (snap) {
+    const hit = (snap.items || []).find((i) => i.full_name === full);
+    if (hit && hit.enriched_at && hit.deploy !== undefined) return json({ source: "snapshot", generated_at: snap.generated_at, item: hit });
   }
 
   try {
@@ -49,7 +47,7 @@ export async function onRequestGet({ request, env }) {
     item.enriched_at = new Date().toISOString();
     item.score = scoreRepo(item);
     item.channels = channelTags(item);
-    if (env.GITGIT_KV) await env.GITGIT_KV.put(`detail:v2:${full}`, JSON.stringify(item), { expirationTtl: 21600 });
+    await edgePut(`detail:v2:${full}`, item, 21600);
     return json({ source: "github-live", item });
   } catch (e) {
     return json({ error: "fetch failed" }, 502);

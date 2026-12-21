@@ -1,19 +1,15 @@
 /* GET /api/user?login=xxx — author profile: bio, counts, works (own repos
-   sorted by stars), liked (starred repos). KV-cached 30 min; demo media and
+   sorted by stars), liked (starred repos). edge-cached 30 min; demo media and
    hooks are borrowed from the daily snapshot when available. */
 import { json, getSession, ghFetch } from "../_lib/session.js";
 import { normalizeRepo, cleanDescription } from "../_lib/enrich.js";
+import { edgeGet, edgePut, getSnapshot } from "../_lib/edge-cache.js";
 
 const LOGIN_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/;
 
 async function snapshotIndex(env) {
-  if (!env.GITGIT_KV) return new Map();
-  try {
-    const raw = await env.GITGIT_KV.get("snapshot:v2");
-    if (!raw) return new Map();
-    const snap = JSON.parse(raw);
-    return new Map((snap.items || []).map((i) => [i.full_name, i]));
-  } catch { return new Map(); }
+  const snap = await getSnapshot(env);
+  return new Map(((snap && snap.items) || []).map((i) => [i.full_name, i]));
 }
 
 function shape(r, snap) {
@@ -30,14 +26,8 @@ export async function onRequestGet({ request, env }) {
   const sess = await getSession(env, request).catch(() => null);
   const token = sess?.token || env.GITHUB_SEARCH_TOKEN || null;
 
-  let payload = null;
   const cacheKey = `user:${login.toLowerCase()}`;
-  if (env.GITGIT_KV) {
-    try {
-      const cached = await env.GITGIT_KV.get(cacheKey);
-      if (cached) { try { payload = JSON.parse(cached); } catch { /* refetch */ } }
-    } catch { /* KV hiccup: fall through to live fetch */ }
-  }
+  let payload = await edgeGet(cacheKey);
 
   if (!payload) {
     try {
@@ -66,7 +56,7 @@ export async function onRequestGet({ request, env }) {
         liked: starred.map((r) => shape(r, snap)),
         fetched_at: new Date().toISOString(),
       };
-      if (env.GITGIT_KV) await env.GITGIT_KV.put(cacheKey, JSON.stringify(payload), { expirationTtl: 1800 });
+      await edgePut(cacheKey, payload, 1800);
     } catch {
       return json({ error: "fetch failed" }, 502);
     }

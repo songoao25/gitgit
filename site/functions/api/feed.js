@@ -2,7 +2,7 @@
    Every batch draws live from GitHub Search: a per-channel query pool,
    seeded-random query + GitHub page (1-5) + sort rotation, so different
    users/moments/batches get different combinations — never a fixed daily
-   list. Identical query draws are merged through a 90s KV cache
+   list. Identical query draws are merged through a 90s edge cache
    (stale-while-revalidate to 5min) to respect GitHub Search rate limits
    (10/min unauthenticated, 30/min with GITHUB_SEARCH_TOKEN secret if set).
    Enrichment (hook/demo media) is on-demand: KV/snapshot hit used inline,
@@ -11,7 +11,8 @@
    when GitHub is unreachable/rate-limited. Response labels source
    (live/cache/snapshot/seed) + generated_at honestly. */
 import { getSession, getStarred, json, GH_HEADERS } from "../_lib/session.js";
-import { cleanDescription, scoreRepo, channelTags, normalizeRepo, parseReadme } from "../_lib/enrich.js";
+import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
+import { edgeGet, edgePut, getSnapshot } from "../_lib/edge-cache.js";
 
 const DAY = 86400000;
 const iso = (d) => new Date(Date.now() - d * DAY).toISOString().slice(0, 10);
@@ -141,20 +142,12 @@ async function drawBatch(env, channel, seed, page, waitUntil) {
   const ghPage = 1 + (Math.floor(pick / pool.length) % 5);
   const cacheKey = `feedcache:${hashNum(`${channel}|${q}|${sort}|${ghPage}`).toString(36)}`;
 
-  let cached = null;
-  if (env.GITGIT_KV) {
-    try {
-      const raw = await env.GITGIT_KV.get(cacheKey);
-      if (raw) cached = JSON.parse(raw);
-    } catch { /* live below */ }
-  }
+  const cached = await edgeGet(cacheKey);
   const refresh = async () => {
     const r = await ghSearch(env, q, sort, ghPage);
     if (!r.ok || !r.items.length) return null;
     const payload = { items: shapeAll(r.items, channel), generated_at: new Date().toISOString() };
-    if (env.GITGIT_KV) {
-      try { await env.GITGIT_KV.put(cacheKey, JSON.stringify(payload), { expirationTtl: 3600 }); } catch { /* quota */ }
-    }
+    await edgePut(cacheKey, payload, 3600);
     return payload;
   };
 
@@ -173,68 +166,32 @@ async function drawBatch(env, channel, seed, page, waitUntil) {
 }
 
 async function snapshotFallback(env, channel) {
-  if (!env.GITGIT_KV) return null;
-  try {
-    const raw = await env.GITGIT_KV.get("snapshot:v2");
-    if (!raw) return null;
-    const snap = JSON.parse(raw);
-    let items = snap.items || [];
-    if (channel !== "recommend" && channel !== "hot") {
-      const filtered = items.filter((it) => (it.channels || []).includes(channel));
-      if (filtered.length >= 8) items = filtered;
-    }
-    if (!items.length) return null;
-    return { items, source: "snapshot", generated_at: snap.generated_at };
-  } catch { return null; }
+  const snap = await getSnapshot(env);
+  if (!snap) return null;
+  let items = snap.items || [];
+  if (channel !== "recommend" && channel !== "hot") {
+    const filtered = items.filter((it) => (it.channels || []).includes(channel));
+    if (filtered.length >= 8) items = filtered;
+  }
+  if (!items.length) return null;
+  return { items, source: "snapshot", generated_at: snap.generated_at };
 }
 
-/* On-demand enrichment: KV enrich cache + snapshot media inline; misses
-   enriched async (README fetch) and written back, never blocking. */
-async function enrichPage(env, items, waitUntil) {
-  if (!env.GITGIT_KV) return;
-  let snapIndex = null;
-  const misses = [];
+/* Enrichment from the snapshot only (media/hook/install precomputed by
+   the Worker 4x/day). No per-item KV reads/writes in the request path:
+   KV free writes are 1,000/day and enrich-on-request was burning them.
+   Non-snapshot items fall back to description + OG image; the detail
+   endpoint parses README live (edge-cached) when a user opens it. */
+async function enrichPage(env, items) {
+  const snap = await getSnapshot(env);
+  if (!snap) return;
+  const index = new Map((snap.items || []).map((i) => [i.full_name, i]));
   for (const it of items) {
-    try {
-      const raw = await env.GITGIT_KV.get(`enrich:${it.full_name}`);
-      if (raw) {
-        const e = JSON.parse(raw);
-        if (e.media) it.media = e.media;
-        if (e.hook) it.hook = e.hook;
-        if (e.install) it.install = e.install;
-        continue;
-      }
-    } catch { /* miss */ }
-    misses.push(it);
-  }
-  if (misses.length) {
-    try {
-      const raw = await env.GITGIT_KV.get("snapshot:v2");
-      if (raw) snapIndex = new Map((JSON.parse(raw).items || []).map((i) => [i.full_name, i]));
-    } catch { /* no snapshot */ }
-    for (const it of misses) {
-      const hit = snapIndex?.get(it.full_name);
-      if (hit?.media) it.media = hit.media;
-      if (hit?.hook) it.hook = hit.hook;
-    }
-  }
-  const todo = misses.filter((it) => !it.media).slice(0, 6);
-  if (todo.length && waitUntil) {
-    waitUntil((async () => {
-      for (const it of todo) {
-        try {
-          const branch = it.default_branch || "main";
-          const res = await fetch(`https://raw.githubusercontent.com/${it.full_name}/${branch}/README.md`,
-            { headers: { "User-Agent": GH_HEADERS["User-Agent"] } });
-          if (!res.ok) continue;
-          const parsed = parseReadme((await res.text()).slice(0, 200000), it.full_name, branch);
-          await env.GITGIT_KV.put(`enrich:${it.full_name}`, JSON.stringify({
-            media: parsed.media, hook: parsed.hook, install: parsed.install,
-            enriched_at: new Date().toISOString(),
-          }), { expirationTtl: 7 * 86400 });
-        } catch { /* next batch retries */ }
-      }
-    })());
+    const hit = index.get(it.full_name);
+    if (!hit) continue;
+    if (hit.media) it.media = hit.media;
+    if (hit.hook) it.hook = hit.hook;
+    if (hit.install) it.install = hit.install;
   }
 }
 
@@ -339,7 +296,7 @@ export async function onRequestGet(context) {
 
   const ordered = orderItems(items, channel, `${seed}:${page}`, personal, langPref);
   const pageItems = ordered.slice(0, PAGE_SIZE);
-  await enrichPage(env, pageItems, waitUntil).catch(() => {});
+  await enrichPage(env, pageItems).catch(() => {});
 
   return json({
     channel, page, seed,

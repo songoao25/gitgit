@@ -9,7 +9,7 @@ const STR = {
   zh: {
     channels: { following: "关注", recommend: "推荐", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "正在为你挑项目…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "Star", fork: "Fork", share: "分享", detail: "详情",
-    login: "登录", loginSoon: "登录即将开放",
+    login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请三项最小权限：公开仓库的 Star/Fork、读取你的公开资料、关注作者；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
     pendingStar: (n) => `登录回来会自动帮你 Star ${n}，不用再点一次。`,
@@ -48,7 +48,7 @@ const STR = {
   en: {
     channels: { following: "Following", recommend: "For You", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "Picking projects for you…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
-    login: "Sign in", loginSoon: "Sign-in coming soon",
+    login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Only three minimal scopes: star/fork public repos, read your public profile, follow authors. No private repos. Your token is stored encrypted server-side; revoke anytime in GitHub settings.",
     pendingStar: (n) => `When you come back, we'll star ${n} for you automatically — no second tap.`,
@@ -147,18 +147,43 @@ function persistPrefs() {
   store.set("langPref", langPref);
 }
 
-/* ---------- auth state ---------- */
-const auth = { configured: false, user: null, starred: new Set() };
+/* ---------- auth state machine ----------
+   unknown: /api/auth/me not yet confirmed (initial, or every retry so
+     far failed). UI must show "checking", NEVER "coming soon", and no
+     entry point may decide logged-out from this state.
+   ready:   server explicitly answered (configured true or false) after
+     retries. Only ready+configured===false may show "coming soon".
+   A known user is sticky: transient failures never log them out. */
+const auth = { state: "unknown", configured: null, user: null, starred: new Set() };
+let authPromise = null;
 async function loadAuth() {
-  try {
-    const res = await fetch("/api/auth/me");
-    const data = await res.json();
-    auth.configured = !!data.configured;
-    auth.user = data.user || null;
-    auth.starred = new Set(data.starred || []);
-  } catch { /* anonymous */ }
-  renderAuthBtn();
-  document.querySelectorAll(".card[data-full]").forEach((card) => refreshStarBtn(card));
+  if (authPromise) return authPromise;
+  authPromise = (async () => {
+    const delays = [0, 400, 1200, 3000];
+    for (const delay of delays) {
+      if (delay) await new Promise((r) => setTimeout(r, delay));
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (typeof data.configured !== "boolean") continue;
+        auth.configured = data.configured;
+        auth.user = data.user || null;
+        auth.starred = new Set(data.starred || []);
+        auth.state = "ready";
+        break;
+      } catch { /* retry with backoff */ }
+    }
+    renderAuthBtn();
+    document.querySelectorAll(".card[data-full]").forEach((card) => refreshStarBtn(card));
+    return auth;
+  })();
+  try { return await authPromise; } finally { authPromise = null; }
+}
+/* Gate for every personal action: resolve unknown first, then decide. */
+async function ensureAuth() {
+  if (auth.state !== "ready") await loadAuth();
+  return auth;
 }
 function renderAuthBtn() {
   const btn = $("#authBtn");
@@ -176,7 +201,12 @@ function renderAuthBtn() {
       }
       meBtn.querySelector("img").src = auth.user.avatar;
     }
+  } else if (auth.state !== "ready") {
+    btn.textContent = "…";
+    btn.setAttribute("aria-label", T.loginLoading);
+    btn.setAttribute("aria-busy", "true");
   } else {
+    btn.removeAttribute("aria-busy");
     btn.textContent = T.login;
     btn.setAttribute("aria-label", T.login);
     if (meBtn && meBtn.querySelector("img")) location.reload();
@@ -468,6 +498,7 @@ async function loadFeed(reset) {
     feedEl.scrollTop = 0;
   }
   try {
+    if (channel === "following") await ensureAuth();
     if (channel === "following" && !auth.user) {
       store.set("pendingAction", { type: "following", ts: Date.now() });
       openLoginSheet(null, "me");
@@ -518,6 +549,7 @@ async function loadFeed(reset) {
 /* ---------- actions ---------- */
 async function toggleStar(it, card) {
   const full = it.full_name;
+  await ensureAuth();
   if (!auth.user) {
     if (localSaved.has(full)) {
       localSaved.delete(full);
@@ -564,6 +596,7 @@ async function setStar(it, card, want) {
   }
 }
 function openLoginSheet(it, type) {
+  if (auth.user) { closeSheet(); return; } // logged-in: never a login sheet
   const pendingText = !type ? ""
     : type === "fork" ? T.pendingFork(it.full_name)
     : type === "follow" ? T.pendingFollow(it.login)
@@ -575,14 +608,24 @@ function openLoginSheet(it, type) {
     ${pendingLine}
     <p>${T.loginBody}</p>
     <div class="sheet-actions">
-      ${auth.configured
-        ? `<a class="btn github" href="/api/auth/login">${T.loginBtn}</a>`
-        : `<button class="btn github" disabled>${T.loginSoon}</button>`}
+      ${auth.state !== "ready"
+        ? `<button class="btn github" disabled aria-busy="true">${T.loginLoading}</button>`
+        : auth.configured
+          ? `<a class="btn github" href="/api/auth/login">${T.loginBtn}</a>`
+          : `<button class="btn github" disabled>${T.loginSoon}</button>`}
       <button class="btn danger-ghost" id="sheetLater">${T.later}</button>
     </div>`);
   $("#sheetLater").addEventListener("click", () => { clearPending(); closeSheet(); });
+  if (auth.state !== "ready") {
+    loadAuth().then(() => {
+      if (sheetEl.hidden) return;
+      if (auth.user) { closeSheet(); return; }
+      openLoginSheet(it, type); // re-render with the confirmed state
+    });
+  }
 }
-function openForkSheet(it) {
+async function openForkSheet(it) {
+  await ensureAuth();
   if (!auth.user) { savePending("fork", it); openLoginSheet(it, "fork"); return; }
   openSheet(`
     <h2>${esc(T.forkTitle(it.full_name))}</h2>
@@ -698,6 +741,7 @@ function heartBurst(card, x, y) {
   setTimeout(() => el.remove(), 900);
 }
 async function followFromFeed(it, btn) {
+  await ensureAuth();
   if (!auth.user) {
     store.set("pendingAction", { type: "follow", login: it.owner, ts: Date.now() });
     openLoginSheet({ login: it.owner }, "follow");
@@ -775,7 +819,8 @@ function renderChannels() {
   });
 }
 $("#searchBtn").addEventListener("click", () => openSearch());
-$("#authBtn").addEventListener("click", () => {
+$("#authBtn").addEventListener("click", async () => {
+  await ensureAuth();
   if (!auth.user) { openLoginSheet(); return; }
   openSheet(`
     <h2>${esc(T.loggedInAs(auth.user.login))}</h2>
@@ -789,6 +834,8 @@ $("#authBtn").addEventListener("click", () => {
   $("#logoutBtn").addEventListener("click", async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     clearPending();
+    auth.state = "ready";
+    auth.configured = true;
     auth.user = null;
     auth.starred = new Set();
     renderAuthBtn();
@@ -852,8 +899,7 @@ function showView(name) {
   settingsEl.hidden = name !== "settings";
   searchEl.hidden = name !== "search";
   libraryEl.hidden = name !== "library";
-  document.body.classList.remove("chrome-hidden");
-  $("#channels").style.visibility =
+    $("#channels").style.visibility =
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   document.querySelectorAll("#bottomNav .nav-btn").forEach((b) => {
     const key = b.dataset.nav;
@@ -884,8 +930,10 @@ document.querySelectorAll("#bottomNav .nav-btn").forEach((btn) => {
       history.pushState(null, "", "/discover");
       renderDiscover();
     } else if (key === "me") {
-      if (auth.user) openProfile(auth.user.login);
-      else { store.set("pendingAction", { type: "me", ts: Date.now() }); openLoginSheet(null, "me"); }
+      ensureAuth().then(() => {
+        if (auth.user) openProfile(auth.user.login);
+        else { store.set("pendingAction", { type: "me", ts: Date.now() }); openLoginSheet(null, "me"); }
+      });
     }
   });
 });
@@ -1012,6 +1060,7 @@ function renderProfile() {
 }
 
 async function toggleFollow(login) {
+  await ensureAuth();
   if (!auth.user) {
     store.set("pendingAction", { type: "follow", login, ts: Date.now() });
     openLoginSheet({ login }, "follow");
@@ -1248,39 +1297,7 @@ function moveNavSlider() {
   nav.dataset.activeIndex = idx < 0 ? "" : String(idx);
 }
 
-let chromeTimer = null;
-function showChrome() {
-  document.body.classList.remove("chrome-hidden");
-  clearTimeout(chromeTimer);
-}
-function scheduleChromeShow() {
-  clearTimeout(chromeTimer);
-  chromeTimer = setTimeout(showChrome, 2600); // idle = wake
-}
-function wireAutoHide(el) {
-  let lastTop = 0;
-  let ticking = false;
-  el.addEventListener("scroll", () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      ticking = false;
-      const top = el.scrollTop;
-      const delta = top - lastTop;
-      if (Math.abs(delta) < 48) return; // threshold: no jitter
-      lastTop = top;
-      if (delta > 0 && top > 80) document.body.classList.add("chrome-hidden");
-      else document.body.classList.remove("chrome-hidden");
-      scheduleChromeShow();
-    });
-  }, { passive: true });
-}
-wireAutoHide(feedEl);
-wireAutoHide(profileEl);
-wireAutoHide(discoverEl);
-document.addEventListener("pointerdown", () => {
-  if (document.body.classList.contains("chrome-hidden")) showChrome();
-}, { passive: true });
+/* Bottom nav is always visible (user cancelled auto-hide 2026-12-21). */
 
 /* ---------- search / topic / library / poster ---------- */
 let listBack = null; // {label, fn}

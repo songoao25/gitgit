@@ -2,6 +2,7 @@
    follows on GitHub, queried live (following list + repository search). */
 import { json, getSession, ghFetch, GH_HEADERS } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
+import { getSnapshot } from "../_lib/edge-cache.js";
 
 export async function onRequestGet({ request, env }) {
   const sess = await getSession(env, request);
@@ -34,13 +35,8 @@ export async function onRequestGet({ request, env }) {
   }
 
   /* Borrow demo media/hooks from the snapshot when available. */
-  let snapIndex = new Map();
-  if (env.GITGIT_KV) {
-    try {
-      const raw = await env.GITGIT_KV.get("snapshot:v2");
-      if (raw) snapIndex = new Map((JSON.parse(raw).items || []).map((i) => [i.full_name, i]));
-    } catch { /* no snapshot */ }
-  }
+  const snap = await getSnapshot(env);
+  const snapIndex = new Map(((snap && snap.items) || []).map((i) => [i.full_name, i]));
   const items = [...byName.values()]
     .sort((a, b) => Date.parse(b.pushed_at) - Date.parse(a.pushed_at))
     .slice(0, 40)

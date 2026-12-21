@@ -1,6 +1,7 @@
 /* POST /api/auth/logout — clear the session cookie and best-effort revoke
    the GitHub grant so the token stops working everywhere. */
 import { getSession, sessionCookie, oauthCookie } from "../../_lib/session.js";
+import { edgeDelete } from "../../_lib/edge-cache.js";
 
 export async function onRequestPost({ request, env }) {
   const sess = await getSession(env, request);
@@ -19,9 +20,7 @@ export async function onRequestPost({ request, env }) {
       });
     } catch { /* cookie cleared regardless */ }
   }
-  if (sess?.login && env.GITGIT_KV) {
-    try { await env.GITGIT_KV.delete(`starred:${sess.login}`); } catch { /* ignore */ }
-  }
+  if (sess?.login) await edgeDelete(`starred:${sess.login}`);
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",

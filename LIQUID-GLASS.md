@@ -1,35 +1,44 @@
-# 液态玻璃选型（2026-12-21 定版）
+# 液态玻璃选型（2026-12-21 二次定版，覆盖旧结论）
 
 以后网页版液态玻璃悬浮控件默认按此选型，不再重新调研。
+第一版选 bilalgursen 并手工移植，用户真机批评「像塑料、廉价」——
+原因是移植只剩 blur+saturate 假玻璃，且 Safari 无折射。二次选型
+不看星数，看真实效果与 iPhone Safari 能否真折射。
 
 ## 选定
 
-**主力：[bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)**（7,460 星，MIT，2026-12-15 仍活跃）
-- 已 star + fork 到 `songoao25/liquid-glass`（2026-12-21 回读验证）。
-- WebGL2 折射透镜 + 弹簧物理，控件齐全：GlassButton / GlassTabs（选中透镜滑动，正是悬浮标签栏）/ GlassButtonGroup / GlassCard / GlassMenu 等。
-- React 19 + Tailwind v4。**React 项目直接用原库**（copy `src/components/liquid-glass/` 或按其文档安装）。
+**主力：[gentpan/liquidglass](https://github.com/gentpan/liquidglass)**（51 星，MIT，2026-11 活跃）
+- 已 star + fork 到 `songoao25/liquidglass`（2026-12-21 回读验证）。
+- 原理：用 SVG feDisplacementMap 弯折元素**自身像素**（普通 CSS
+  `filter: url()`），Chrome / Safari / Firefox 全引擎真折射；不靠
+  `backdrop-filter: url()`（仅 Chromium 支持，Safari 显示为空）。
+- 原生 Web Components（lg-navbar / lg-segmented / lg-button / lg-dock…），
+  零依赖，引擎 `lib/liquid-glass.js` 24.8KB + 组件 `lib/components.js` 61KB。
+- 演示 hero（玻璃导航胶囊压在照片上）效果最接近 Apple，克制不花哨。
+- 用法：两文件并排自托管，`<script type="module" src="/components.js">`
+  后直接写 `<lg-navbar>`；玻璃压图片时给容器 `data-lg-backdrop="img"`。
+- gitgit 已落地：底栏 `<lg-navbar id="bottomNav">`，引擎与组件 vendored
+  在 `site/liquid-glass.js`、`site/components.js`（保留 MIT 头），
+  接线 `site/glass.js` 同步选中态。注意 copy 层须与真实按钮同排版
+  （两行图标+文字时覆盖 `.lg-nav__copy > span`），indicator 用半透明
+  tint 不要白实心，否则塑料感回来。
 
-**原生 JS 项目（无框架，如 gitgit）**：不引入 React，移植其技术路线原生实现——
-`backdrop-filter: blur + saturate` 打底、inset 高光描边、镜面渐变、选中透镜 spring 滑动；
-Chrome 额外可用 SVG 位移滤镜做折射（参考 shuding/liquid-glass 的 SVG shader 路线），
-Safari/iOS 不支持 `backdrop-filter: url()`，必须降级到 blur+saturate+高光，不许破相。
-gitgit 的实现见 `site/styles.css` v12 段，保留 MIT 署名注释。
+## 候选对比（2026-12-21 实查，演示站本机网络超时，改看仓内演示图）
 
-## 候选对比（2026-12-21 实查）
-
-| 项目 | 星 | 路线 | 框架 | 维护 | 结论 |
-|---|---|---|---|---|---|
-| bilalgursen/liquid-glass | 7,460 | WebGL2 折射+弹簧 | React 19 | 活跃 | **主力**：星最多、控件最全、效果最好 |
-| rdev/liquid-glass-react | 6,978 | WebGL | React | 2025-06 后停更、仓 99MB | 不选：停更 |
-| AndrewPrifer/liquid-dom | 2,625 | WebGPU | React/Three | 活跃 | 重型场景（3D 合成）才考虑，WebGPU 兼容面窄 |
-| 0kzh/glisse | 2,593 | WebGL | npm 库 | 活跃 | 备选 |
-| dashersw/liquid-glass-js | 2,024 | WebGL+html2canvas 采样 | 原生 JS | 2025-06 后停更 | 不选：靠 html2canvas 截图采样，性能与准确性差 |
-| shuding/liquid-glass | 1,256 | SVG 位移滤镜 | copy-paste 18KB | 活跃 | 原生折射参考；Safari 不支持 backdrop SVG 滤镜，只作 Chrome 增强 |
+| 项目 | 星 | 路线 | Safari 真折射 | 结论 |
+|---|---|---|---|---|
+| gentpan/liquidglass | 51 | 自身像素位移+Web Components | ✅ 全引擎 | **主力**：效果克制、原生、体积小 |
+| pavlonekrasov/liquid-glass-web | 34 | 物理建模+棱镜色散，React | ✅ 声称 | React 绑定，原生站不划算；备选 |
+| weihdong/liquid-glass | 69 | GLSL SDF，单 HTML 37KB | ✅ 自绘背景纹理 | 色散过头彩虹边；只折射自控背景，任意 DOM 不行 |
+| lzq20121022-tech/the-best-liquid-glass | 7 | WebGL2 Snell+色散 98KB | ✅ | 仓 128MB、太新太小众 |
+| iyinchao/liquid-glass-studio | 905 | WebGL2/WebGPU | 部分 | 演示/调参台性质，非控件库 |
+| samasante/liquid-glass | 707 | React 透镜 | — | React 绑定，2026-06 后未更新 |
+| Glass-HQ/liquid-glass | 573 | WebGL2 worker+DOM 捕获 | ✅ 同像素 | 引擎极重（捕获整页 DOM），React，过度工程 |
+| bilalgursen/liquid-glass | 7,463 | WebGL2 折射，React | — | 旧选淘汰：React 绑定+手工移植成塑料；React 项目仍可考虑 |
 
 ## 性能注意
 
-- WebGL 折射每控件一个上下文/画布，浏览器上下文上限约 8–16 个：悬浮控件控制在个位数，
-  列表里每行一个玻璃钮是禁区，那种场景用 backdrop-filter 原生路线。
-- backdrop-filter 本身也贵：同屏大面积 blur 控件 ≤3 个，动画只动 transform/opacity。
-- 移动端优先降级：blur 半径 18–24px、saturate 1.6–1.8 已足够像，折射是锦上添花不是必需。
-- 选中透镜滑动用等宽网格 + transform 百分比定位，不用 JS 量测 offset（gitgit 曾因此错位）。
+- 位移滤镜只挂悬浮控件（个位数），列表行禁用；动画只动 lens 位置。
+- backdrop-filter 大面积 blur 同屏 ≤3 个；与 SVG filter 同元素叠加
+  在 Chromium 会溢出巨型光晕，二选一。
+- 选中透镜对齐靠等宽网格，不用 JS 量测 offset。

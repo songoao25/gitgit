@@ -1,6 +1,7 @@
 /* POST /api/star {full_name, starred} — real GitHub star/unstar with the
    user's own token (server-side session). */
 import { json, getSession, ghFetch, validFullName } from "../_lib/session.js";
+import { edgeDelete } from "../_lib/edge-cache.js";
 
 export async function onRequestPost({ request, env }) {
   const sess = await getSession(env, request);
@@ -14,6 +15,6 @@ export async function onRequestPost({ request, env }) {
     headers: { "Content-Length": "0" },
   });
   if (res.status !== 204) return json({ error: `github ${res.status}` }, 502);
-  if (env.GITGIT_KV) await env.GITGIT_KV.delete(`starred:${sess.login}`);
+  await edgeDelete(`starred:${sess.login}`);
   return json({ ok: true, full_name: body.full_name, starred: want });
 }

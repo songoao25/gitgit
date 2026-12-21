@@ -1,3 +1,4 @@
+import { edgeGet, edgePut } from "./edge-cache.js";
 /* gitgit session + GitHub API helpers.
    Auth follows OAuth 2.0 security best practice:
    - Authorization Code + PKCE (S256) + state, exact registered redirect_uri
@@ -130,16 +131,12 @@ export async function ghFetch(token, path, init = {}) {
   });
 }
 
-/* User's starred repo names, KV-cached 10 min. Also returns language/topic
-   weights for personalized ranking. */
+/* User's starred repo names, edge-cached 30 min (KV writes are capped
+   at 1,000/day free). Also returns language/topic weights. */
 export async function getStarred(env, sess) {
   const cacheKey = `starred:${sess.login}`;
-  if (env.GITGIT_KV) {
-    const cached = await env.GITGIT_KV.get(cacheKey);
-    if (cached) {
-      try { return JSON.parse(cached); } catch { /* refetch */ }
-    }
-  }
+  const cached = await edgeGet(cacheKey);
+  if (cached) return cached;
   const names = [];
   const langs = {};
   const topics = {};
@@ -156,9 +153,7 @@ export async function getStarred(env, sess) {
     if (repos.length < 100) break;
   }
   const data = { names, langs, topics };
-  if (env.GITGIT_KV) {
-    try { await env.GITGIT_KV.put(cacheKey, JSON.stringify(data), { expirationTtl: 600 }); } catch { /* quota */ }
-  }
+  await edgePut(cacheKey, data, 1800);
   return data;
 }
 

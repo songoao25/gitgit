@@ -1232,3 +1232,79 @@ html[data-theme="light"] #authBtn, html[data-theme="light"] #searchBtn {
 html[data-theme="light"] #navSlider {
   background: linear-gradient(180deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.28) 30%, rgba(255,255,255,0.14) 65%, rgba(255,255,255,0.30) 100%);
 }
+
+/* v14 liquid glass: gentpan/liquidglass engine (MIT) — own-pixel
+   displacement refraction, works in Safari/iOS too. Backdrop blur is
+   only the frost behind; the lens bend comes from /glass.js. */
+#bottomNav, #navSlider, #authBtn, #searchBtn {
+  backdrop-filter: blur(14px) saturate(1.7);
+  -webkit-backdrop-filter: blur(14px) saturate(1.7);
+}
+#bottomNav {
+  background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06) 45%, rgba(255,255,255,0.10));
+}
+#navSlider {
+  background: linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.10) 30%, rgba(255,255,255,0.04) 65%, rgba(255,255,255,0.12) 100%);
+  transition: opacity 200ms ease; /* lens x is spring-driven by glass.js */
+}
+html[data-theme="light"] #bottomNav {
+  background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.30) 45%, rgba(255,255,255,0.42));
+}
+
+/* v14.1: filter+backdrop-filter together bleed in Chromium; frost via tint only */
+#bottomNav, #navSlider, #authBtn, #searchBtn {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#bottomNav { background: linear-gradient(180deg, rgba(28,32,40,0.72), rgba(18,20,24,0.62) 45%, rgba(24,28,36,0.68)); }
+html[data-theme="light"] #bottomNav { background: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(244,246,248,0.66) 45%, rgba(255,255,255,0.72)); }
+
+/* v15 gentpan lg-navbar bottom bar; always visible, no auto-hide */
+#bottomNav {
+  display: inline-flex; align-items: stretch; gap: 4px; padding: 6px;
+  color: #fff;
+  --lg-tint: rgba(255,255,255,0.14);
+  --lg-fallback: blur(16px) saturate(1.7);
+  transform: translateX(-50%);
+}
+#bottomNav .nav-btn {
+  flex: 1; height: 52px; padding: 5px 12px 4px;
+  flex-direction: column; gap: 2px; justify-content: center;
+  border-radius: 999px; color: rgba(255,255,255,0.72);
+}
+#bottomNav .nav-btn.active { color: #fff; }
+body[data-view="profile"] #bottomNav, body[data-view="discover"] #bottomNav,
+body[data-view="settings"] #bottomNav, body[data-view="search"] #bottomNav,
+body[data-view="library"] #bottomNav { color: var(--text); }
+body[data-view="profile"] #bottomNav .nav-btn, body[data-view="discover"] #bottomNav .nav-btn,
+body[data-view="settings"] #bottomNav .nav-btn, body[data-view="search"] #bottomNav .nav-btn,
+body[data-view="library"] #bottomNav .nav-btn { color: var(--muted); }
+body[data-view="profile"] #bottomNav .nav-btn.active, body[data-view="discover"] #bottomNav .nav-btn.active,
+body[data-view="settings"] #bottomNav .nav-btn.active { color: var(--text); }
+html[data-theme="light"] #bottomNav { --lg-tint: rgba(255,255,255,0.45); }
+body.chrome-hidden #bottomNav { transform: translateX(-50%); opacity: 1; pointer-events: auto; }
+@media (min-width: 1024px) {
+  #bottomNav { transform: none; flex-direction: column; align-items: stretch; }
+  #bottomNav .nav-btn { flex-direction: row; justify-content: flex-start; height: 44px; }
+}
+/* v15.1 align gentpan copy layer with real buttons */
+#bottomNav { --lg-indicator: rgba(255,255,255,0.30); }
+#bottomNav .lg-nav__copy { padding: 6px; gap: 4px; align-items: stretch; }
+#bottomNav .lg-nav__copy > span {
+  flex: 1; height: 52px; padding: 5px 12px 4px;
+  flex-direction: column; gap: 2px; justify-content: center;
+  font-size: 10.5px; font-weight: 700; color: #10131a;
+}
+#bottomNav .lg-nav__copy svg { width: 22px; height: 22px; }
+html[data-theme="light"] #bottomNav { --lg-indicator: rgba(255,255,255,0.72); }
+@media (min-width: 1024px) {
+  #bottomNav .lg-nav__copy { flex-direction: column; }
+  #bottomNav .lg-nav__copy > span { flex-direction: row; justify-content: flex-start; height: 44px; font-size: 14px; }
+}
+/* v15.2 indicator is a clear lens, not a white pill */
+#bottomNav { --lg-indicator: rgba(255,255,255,0.20); }
+#bottomNav .lg-nav__copy > span { color: #fff; }
+html[data-theme="light"] #bottomNav { --lg-indicator: rgba(255,255,255,0.55); }
+html[data-theme="light"] #bottomNav .lg-nav__copy > span { color: #10131a; }
+#bottomNav .nav-btn svg, #bottomNav .lg-nav__copy svg { width: 22px; height: 22px; flex: none; }
+#bottomNav .nav-btn > span, #bottomNav .lg-nav__copy > span > span { line-height: 1.15; flex: none; }

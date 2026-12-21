@@ -26,7 +26,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>(function(){try{var t=localStorage.getItem("gitgit:theme")||"system";var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.documentElement.dataset.themePref=t;}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
-<link rel="stylesheet" href="/styles.css?v=25">
+<link rel="stylesheet" href="/styles.css?v=32">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -55,8 +55,7 @@
 <main id="library" hidden></main>
 <button id="backPill" class="glass-btn" hidden></button>
 
-<nav id="bottomNav" aria-label="Main">
-  <span id="navSlider" aria-hidden="true"></span>
+<lg-navbar id="bottomNav" aria-label="Main">
   <button data-nav="home" class="nav-btn active">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/></svg>
     <span data-nav-label="home">首页</span>
@@ -69,7 +68,7 @@
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.5-3.2 4.2-4.8 7.5-4.8s6 1.6 7.5 4.8"/></svg>
     <span data-nav-label="me">我</span>
   </button>
-</nav>
+</lg-navbar>
 
 <div id="loading" hidden><span class="spinner" aria-hidden="true"></span><span id="loadingText"></span></div>
 <div id="toast" role="status" hidden></div>
@@ -80,6 +79,7 @@
   <div id="sheetBody"></div>
 </section>
 
-<script src="/app.js?v=25" defer></script>
+<script src="/app.js?v=32" defer></script>
+<script type="module" src="/glass.js?v=32"></script>
 </body>
 </html>

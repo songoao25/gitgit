@@ -1,7 +1,8 @@
 /* GET /api/topic?topic=llm&seed= — realtime vertical feed for one topic
-   (or language: prefix lang:Python). Seeded page draw + 90s KV cache. */
+   (or language: prefix lang:Python). Seeded page draw + 90s edge cache. */
 import { json, GH_HEADERS } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
+import { edgeGet, edgePut, getSnapshot } from "../_lib/edge-cache.js";
 
 function hashNum(str) {
   let h = 2166136261;
@@ -18,12 +19,8 @@ export async function onRequestGet({ request, env }) {
   const sort = ["stars", "updated", "stars"][hashNum(seed + topic) % 3];
 
   const cacheKey = `topic:${topic.toLowerCase()}:${sort}:${ghPage}`;
-  if (env.GITGIT_KV) {
-    try {
-      const cached = await env.GITGIT_KV.get(cacheKey);
-      if (cached) return json({ ...JSON.parse(cached), source: "cache" });
-    } catch { /* live */ }
-  }
+  const cached = await edgeGet(cacheKey);
+  if (cached) return json({ ...cached, source: "cache" });
   const q = topic.startsWith("lang:")
     ? `language:${topic.slice(5)} stars:>50`
     : `topic:${topic.toLowerCase()} stars:>20`;
@@ -41,13 +38,8 @@ export async function onRequestGet({ request, env }) {
   }
   if (!res.ok) return json({ error: `github ${res.status}` }, 502);
   const data = await res.json();
-  let snapIndex = new Map();
-  if (env.GITGIT_KV) {
-    try {
-      const raw = await env.GITGIT_KV.get("snapshot:v2");
-      if (raw) snapIndex = new Map((JSON.parse(raw).items || []).map((i) => [i.full_name, i]));
-    } catch { /* none */ }
-  }
+  const snap = await getSnapshot(env);
+  const snapIndex = new Map(((snap && snap.items) || []).map((i) => [i.full_name, i]));
   const payload = {
     topic,
     generated_at: new Date().toISOString(),
@@ -61,8 +53,6 @@ export async function onRequestGet({ request, env }) {
       return it;
     }),
   };
-  if (env.GITGIT_KV) {
-    try { await env.GITGIT_KV.put(cacheKey, JSON.stringify(payload), { expirationTtl: 90 }); } catch { /* quota */ }
-  }
+  await edgePut(cacheKey, payload, 90);
   return json({ ...payload, source: "live" });
 }

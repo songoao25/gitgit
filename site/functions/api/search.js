@@ -1,7 +1,8 @@
 /* GET /api/search?q=&type=repos|users|topics — realtime GitHub Search,
-   2-min KV cache merges identical queries; rate limit -> 429 human error. */
+   2-min edge cache merges identical queries; rate limit -> 429 human error. */
 import { json, GH_HEADERS } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
+import { edgeGet, edgePut } from "../_lib/edge-cache.js";
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
@@ -11,12 +12,8 @@ export async function onRequestGet({ request, env }) {
   if (!q) return json({ error: "empty_query" }, 400);
 
   const cacheKey = `search:${type}:${q.toLowerCase()}`;
-  if (env.GITGIT_KV) {
-    try {
-      const cached = await env.GITGIT_KV.get(cacheKey);
-      if (cached) return json({ ...JSON.parse(cached), source: "cache" });
-    } catch { /* live */ }
-  }
+  const cached = await edgeGet(cacheKey);
+  if (cached) return json({ ...cached, source: "cache" });
 
   const headers = { ...GH_HEADERS };
   if (env.GITHUB_SEARCH_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_SEARCH_TOKEN}`;
@@ -58,8 +55,6 @@ export async function onRequestGet({ request, env }) {
     };
   }
   payload.generated_at = new Date().toISOString();
-  if (env.GITGIT_KV) {
-    try { await env.GITGIT_KV.put(cacheKey, JSON.stringify(payload), { expirationTtl: 120 }); } catch { /* quota */ }
-  }
+  await edgePut(cacheKey, payload, 120);
   return json({ ...payload, source: "live" });
 }
