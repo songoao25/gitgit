@@ -50,7 +50,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -113,7 +113,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -3198,9 +3198,9 @@ async function loadNews() {
     if (!res.ok) throw new Error("news failed");
     const data = await res.json();
     newsCache = (data.items || []).map((n, i) => ({
-      kind: "news", full_name: "news:" + hashNum(n.url).toString(36),
+      kind: "news", full_name: "news/" + hashNum(n.url).toString(36), /* slash form: valid comment key */
       owner: n.source, name: n.title, title: n.title, source: n.source,
-      url: n.url, summary: n.summary, image: n.image, published: n.published,
+      url: n.url, summary: (n.summary || "").replace(/\s*\[(?:\.\.\.|…)\]\s*$/, ""), image: n.image, published: n.published,
       stars: 0, forks: 0, topics: [], channels: ["news"],
     }));
     newsCacheAt = Date.now();
@@ -3231,34 +3231,62 @@ function newsCardHTML(it) {
     </div>
   </div>
   <div class="rail-actions">
+    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(it.full_name)}">${T.comments}</span></button>
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
   </div>`;
 }
 function openNewsPost(it) {
   tuneNewsRatio(0.01);
+  const imgLabel = LANG === "zh" ? "资讯配图" : "News image";
+  const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label">${imgLabel}</p>
+    <div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item">
+      <img src="${esc(src)}" alt="" loading="eager" decoding="async"
+        onload="this.classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">
+      <figcaption>${imgLabel}</figcaption></figure>`).join("")}</div>` : "";
   openSheet(`
-    <h2 class="detail-title">${esc(it.title)}</h2>
+    <h2 class="detail-title" id="newsTitle">${esc(it.title)}</h2>
     <p class="detail-meta"><span class="detail-repo">${esc(it.source)}</span><span>${esc(T.newsTag)}</span>${it.published ? `<span>${esc(relTime(it.published))}</span>` : ""}</p>
-    <div class="author-line author-card">
-      <span class="meta-author news-source">
-        <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.source || "?")[0].toUpperCase())}</span></span>
-        <span class="author-name">${esc(it.source)}</span>
-      </span>
+    <div id="newsGallery">${galleryHTML(it.image ? [it.image] : [])}</div>
+    <p class="sheet-label">${esc(T.newsBody)}</p>
+    <div class="news-body" id="newsBody">
+      ${it.summary ? `<p>${esc(it.summary)}</p>` : ""}
+      <p class="news-loading"><span class="spinner"></span><span>${esc(T.newsLoading)}</span></p>
     </div>
-    ${it.image ? `<p class="sheet-label">${LANG === "zh" ? "资讯配图" : "News image"}</p>
-    <div class="gallery news-gallery"><figure class="gallery-item">
-      <img src="${esc(it.image)}" alt="" onerror="this.closest('.gallery-item').remove()">
-      <figcaption>${LANG === "zh" ? "资讯配图" : "News image"}</figcaption></figure></div>` : ""}
-    <p class="sheet-label">${esc(T.newsTag)}</p>
-    <p id="detailSummary">${esc(it.summary || "")}</p>
     <div class="sheet-actions">
-      <div class="detail-actions4">
-        <button class="btn primary" id="newsShare">${ICONS.share}${T.share}</button>
+      <div class="detail-actions4 news-actions">
+        <button class="btn primary" id="newsComment">${ICONS.comment}${T.comments}</button>
+        <button class="btn" id="newsShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="newsLater">${ICONS.bookmark}${T.later}</button>
       </div>
       <a class="news-read-small" href="${esc(it.url)}" target="_blank" rel="noopener">${T.readOriginal}<span aria-hidden="true">›</span></a>
     </div>`);
   setSheetFull(true);
+  requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; });
+  wireTranslate($("#newsTitle"), it.title);
+  /* Full text in-site: RSS only carries an excerpt ending in [...];
+     /api/news?article= extracts the original body. Summary shows
+     instantly, paragraphs replace it, each auto-translated. */
+  fetch(`/api/news?article=${encodeURIComponent(it.url)}`)
+    .then((r) => r.json())
+    .then((art) => {
+      const bodyEl = $("#newsBody");
+      if (!bodyEl) return;
+      const paras = art.paragraphs || [];
+      if (paras.length) {
+        bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
+        bodyEl.querySelectorAll("p").forEach((el, i) => wireTranslate(el, paras[i]));
+      } else {
+        bodyEl.querySelector(".news-loading")?.remove();
+        if (!it.summary) bodyEl.innerHTML = `<p>${esc(it.title)}</p>`;
+        else bodyEl.querySelectorAll("p").forEach((el) => wireTranslate(el, it.summary));
+      }
+      const imgs = (art.images || []).filter(Boolean);
+      const gal = $("#newsGallery");
+      if (gal && imgs.length > 1) gal.innerHTML = galleryHTML(imgs);
+      else if (gal && !it.image && imgs.length) gal.innerHTML = galleryHTML(imgs);
+    })
+    .catch(() => { $("#newsBody .news-loading")?.remove(); });
+  $("#newsComment")?.addEventListener("click", () => openComments(it));
   $("#newsShare")?.addEventListener("click", () => openNewsSharePreview(it));
   $("#newsLater")?.addEventListener("click", () => {
     const i = laterList.findIndex((x) => x.full_name === it.full_name);
@@ -3303,6 +3331,10 @@ function wireNewsCard(card, it) {
     el.addEventListener("click", () => openNewsPost(it)));
   card.querySelector(".act-share")?.addEventListener("click", () =>
     openNewsSharePreview(it));
+  card.querySelector(".act-comment")?.addEventListener("click", () =>
+    openComments(it));
+  wireTranslate(card.querySelector(".news-title"), it.title);
+  wireTranslate(card.querySelector(".news-summary"), it.summary || "");
 }
 
 /* ---------- comments (self-hosted, D1) ----------
@@ -3365,7 +3397,7 @@ function commentNode(c, depth) {
   </div>`;
 }
 async function openComments(it) {
-  learnTaste(it, 0.4);
+  if (it.kind !== "news") learnTaste(it, 0.4);
   await ensureAuth().catch(() => {});
   let replyTo = null;
   /* Douyin-style half sheet: title is just 评论 (+ count once known),
@@ -3438,7 +3470,7 @@ async function openComments(it) {
       if (!res.ok) throw new Error(data.error || "failed");
       input.value = ""; replyTo = null;
       $("#commentReplyTag").hidden = true;
-      learnTaste(it, 1.5);
+      if (it.kind !== "news") learnTaste(it, 1.5);
       if (data.held) toast(T.commentHeld);
       else load();
     } catch { toast(T.commentFail); }

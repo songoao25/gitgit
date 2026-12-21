@@ -1,7 +1,7 @@
 # gitgit 运营手册（长期）
 
 ## 架构与额度
-- 推荐池：GitHub Actions 每小时（:07）`scripts/build-feed.mjs` 抓取生成 `site/feed.json` 提交回仓；浏览器从 raw.githubusercontent 拉取、失败回退站内 `/feed.json`，本地排序。Cloudflare 只托管静态 + auth/star/fork/follow 薄接口，KV 零依赖。
+- 推荐池：GitHub Actions 每小时（UTC :23，避开整点调度拥堵；巡查 UTC :17/:47，池龄 >70 分钟自动补触发）`scripts/build-feed.mjs` 抓取生成 `site/feed.json` 提交回仓；浏览器从 raw.githubusercontent 拉取、失败回退站内 `/feed.json`，本地排序。Cloudflare 只托管静态 + auth/star/fork/follow 薄接口，KV 零依赖。**池归 Actions 所有：`push_repo.py` 不得推送本地 `site/feed.json`**（2026-12-21 事故：本地旧池随每次部署推送覆盖 Actions 新池，`generated_at` 停滞 5 小时+；已改为 FILES 排除 feed.json + `base_tree` 保留远端文件）。
 - 额度：Actions 公开仓免费（GITHUB_TOKEN）；访客公开读走其 IP 额度（未登录 60/时，限流有缓存/池兜底+人话提示）；star/fork/关注走用户自己令牌额度。Pages Functions 只在登录/动作时计请求。
 - 监控：每月看一次 Cloudflare Pages 请求量与 Actions 成功率（仓 Actions 页）；feed.json `generated_at` 超过 3 小时未更新即查 Actions。池子 <200 时构建脚本拒绝覆盖旧池并以失败告警（Actions 红叉 + GitHub 邮件）。
 

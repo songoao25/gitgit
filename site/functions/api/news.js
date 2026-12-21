@@ -106,7 +106,7 @@ function parseFeed(xml, source, filter) {
     }
     if (!title || title.length < 12 || !/^https?:/.test(link)) continue;
     const summary = stripHtml(tag(b, "description") || tag(b, "summary") || tag(b, "content"))
-      .slice(0, 420);
+      .replace(/\s*\[(?:\.\.\.|…)\]\s*$/, "").slice(0, 420);
     if (filter && !TECH_RE.test(title + " " + summary)) continue;
     /* RSS-carried image first (media/enclosure/content img, largest
        srcset candidate); article og:image fills the rest later. */
@@ -129,7 +129,127 @@ function parseFeed(xml, source, filter) {
   return items;
 }
 
-export async function onRequestGet() {
+
+/* ---- full article text (站内看完) ----
+   RSS descriptions are excerpts ending in [...] — the detail sheet
+   fetches the original page through here and extracts the body:
+   JSON-LD articleBody first, else <article>/<main> paragraphs with
+   boilerplate filtered. Edge-cached 6h; SSRF-guarded (https only,
+   no IP literals / localhost / credentials / odd ports). */
+function decodeAll(s) {
+  return decode(String(s || ""))
+    .replace(/&nbsp;/gi, " ").replace(/&rsquo;|&lsquo;/gi, "'")
+    .replace(/&rdquo;|&ldquo;/gi, '"').replace(/&mdash;/gi, "—")
+    .replace(/&ndash;/gi, "–").replace(/&hellip;/gi, "…")
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+const BOILER = /(subscribe|sign up|sign in|cookie|advertisement|read more|related (stories|articles)|all rights reserved|follow us|share this|newsletter|terms of (use|service)|privacy policy|skip to (content|main)|enable javascript|your browser)/i;
+function parasFromHtml(html) {
+  let scope = html;
+  const arts = [...html.matchAll(/<article[\s>][\s\S]*?<\/article>/gi)].map((m) => m[0]);
+  if (arts.length) scope = arts.sort((a, b) => b.length - a.length)[0];
+  else {
+    const main = html.match(/<main[\s>][\s\S]*?<\/main>/i);
+    if (main) scope = main[0];
+  }
+  scope = scope
+    .replace(/<(script|style|nav|header|footer|aside|form|button|svg|noscript|iframe)[\s>][\s\S]*?<\/\1>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ");
+  const seen = new Set(); const out = []; let total = 0;
+  for (const m of scope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)) {
+    const t = decodeAll(m[1].replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " "))
+      .replace(/\s+/g, " ").trim();
+    if (t.length < 40 || BOILER.test(t) || seen.has(t)) continue;
+    seen.add(t); out.push(t); total += t.length;
+    if (out.length >= 40 || total > 14000) break;
+  }
+  return out;
+}
+function articleImages(html, base, cover) {
+  const out = cover ? [cover] : [];
+  const scope = (html.match(/<article[\s>][\s\S]*?<\/article>/i) || [html])[0];
+  for (const m of scope.matchAll(/<img[^>]+>/gi)) {
+    const srcset = m[0].match(/srcset="([^"]+)"/i)?.[1] || "";
+    const cands = srcset.split(",").map((x) => x.trim().split(/\s+/))
+      .filter((x) => x[0]).sort((a, b) => (parseInt(b[1]) || 0) - (parseInt(a[1]) || 0));
+    const img = cleanNewsImg(cands[0]?.[0] || m[0].match(/(?:data-src|src)="([^"]+)"/i)?.[1] || "", base);
+    if (img && !out.includes(img)) out.push(img);
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+async function fetchArticle(rawUrl) {
+  let u;
+  try { u = new URL(rawUrl); } catch { return null; }
+  const host = u.hostname.toLowerCase();
+  if (u.protocol !== "https:" || u.username || u.password ||
+      (u.port && u.port !== "443") || !host.includes(".") ||
+      host === "localhost" || host.endsWith(".local") ||
+      /^[\d.]+$/.test(host) || host.includes(":")) return null;
+  try {
+    const res = await fetch(u.href, {
+      signal: AbortSignal.timeout(10000), redirect: "follow",
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; gitgit/1.0; +https://gitgit.songsong.win)",
+        Accept: "text/html" },
+      cf: { cacheTtl: 21600, cacheEverything: true },
+    });
+    if (!res.ok || !/text\/html/i.test(res.headers.get("content-type") || "")) return null;
+    const reader = res.body.getReader(); const dec = new TextDecoder();
+    let html = "";
+    while (html.length < 1500000) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      html += dec.decode(value, { stream: true });
+    }
+    reader.cancel().catch(() => {});
+    const base = res.url || u.href;
+    let paras = [];
+    for (const m of html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+      try {
+        const walk = (x) => {
+          if (!x || typeof x !== "object" || paras.length) return;
+          if (typeof x.articleBody === "string" && x.articleBody.length > 300) {
+            paras = x.articleBody.split(/\n{2,}|\r\n\r\n/).map((t) =>
+              decodeAll(t).replace(/\s+/g, " ").trim()).filter((t) => t.length >= 40);
+            return;
+          }
+          for (const v of Object.values(x)) walk(v);
+        };
+        walk(JSON.parse(decodeAll(m[1])));
+      } catch { /* not json-ld we can use */ }
+      if (paras.length) break;
+    }
+    if (paras.join(" ").length < 600) {
+      const fromHtml = parasFromHtml(html);
+      if (fromHtml.join(" ").length > paras.join(" ").length) paras = fromHtml;
+    }
+    paras = paras.flatMap((t) => {
+      if (t.length <= 700) return [t];
+      const parts = []; let rest = t;
+      while (rest.length > 700) {
+        let cut = rest.lastIndexOf(". ", 700);
+        if (cut < 300) cut = rest.indexOf(". ", 700);
+        if (cut < 0) break;
+        parts.push(rest.slice(0, cut + 1).trim()); rest = rest.slice(cut + 2).trim();
+      }
+      if (rest) parts.push(rest);
+      return parts;
+    });
+    const cover = metaImage(html, base);
+    return { paragraphs: paras.slice(0, 40), image: cover,
+      images: articleImages(html, base, cover) };
+  } catch { return null; }
+}
+
+export async function onRequestGet({ request }) {
+  const articleUrl = new URL(request.url).searchParams.get("article");
+  if (articleUrl) {
+    const art = await fetchArticle(articleUrl);
+    if (!art || !art.paragraphs.length)
+      return json({ paragraphs: [], image: "", images: [] }, 200,
+        { "Cache-Control": "public, max-age=300, s-maxage=900" });
+    return json(art, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600" });
+  }
   const settled = await Promise.allSettled(FEEDS.map(async (f) => {
     const res = await fetch(f.url, {
       signal: AbortSignal.timeout(8000),
