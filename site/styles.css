@@ -150,7 +150,7 @@
   --sp-20: 20px;
   --sp-22: 22px;
   --sp-24: 24px;
-  --sp-252: 252px;
+  --sp-252: 252px; --sp-264: 264px; --sp-348: 348px;
   --sp-26: 26px;
   --sp-268: 268px;
   --sp-28: 28px;
@@ -3081,7 +3081,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
     border-top: 1px solid var(--border); padding-top: var(--sp-14);
     justify-content: space-between;
   }
-  #feed, #profile, #discover, #settings, #search, #library { padding-left: 264px; }
+  #feed, #profile, #discover, #settings, #search, #library { padding-left: var(--sp-264); }
   .card { padding-top: var(--sp-28); }
   .card-inner { width: min(700px, 100%); padding-top: clamp(var(--sp-12), 2svh, var(--sp-28)); }
   .rail-actions { right: var(--sp-24); }
@@ -3099,7 +3099,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
     box-shadow: var(--drop);
   }
   #rightRail h3 { font-size: 16px; font-weight: 750; margin-bottom: var(--sp-10); }
-  #feed, #profile, #discover { padding-right: 348px; }
+  #feed, #profile, #discover { padding-right: var(--sp-348); }
   .card-inner { width: min(720px, 100%); }
   .rail-actions { right: var(--sp-20); }
 }
@@ -3145,7 +3145,88 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 }
 
 @media (min-width: 1024px) {
-  .chip-indicator { clip-path: none; top: var(--sp-0, 0px); }
+  .chip-indicator { clip-path: none; top: var(--sp-0); }
   #rightRail .author-row { padding: var(--sp-10) var(--sp-12); gap: var(--sp-10); }
   #rightRail .author-row img { width: 36px; height: 36px; border-radius: var(--r-circle); flex: none; }
+}
+
+/* ---------- v33 audit fixes (v32/v31 screenshots rejected) ----------
+   1) Phone channels: NO fade mask, NO heavy shadow/gradient eating
+      今日精选 — brand smaller, capsules tighter, channel area wider,
+      every visible button fully readable.
+   2) Vertical rhythm: cover+info one group, balanced top/bottom,
+      cover->author gap small (was margin-top:auto middle void).
+   3) Desktop left-nav indicator: JS now sets Y+height too (dome fix).
+   4) Desktop cover->info gap same group rhythm. */
+#topbar { background: none; }
+#feed { mask-image: none; -webkit-mask-image: none; }
+.topbar-shell { gap: var(--sp-6); }
+.topbar-shell .brand { font-size: 20px; }
+#channels {
+  mask-image: none; -webkit-mask-image: none;
+  gap: var(--sp-4); padding: var(--sp-2); margin-right: 0;
+  scroll-padding-inline: var(--sp-8);
+}
+#channels .chip {
+  min-height: 38px; height: 38px; padding: 0 var(--sp-11);
+  font-size: 13.5px; box-shadow: none;
+}
+.chip-indicator { top: 0; height: 38px; box-shadow: none; }
+.topbar-shell .glass-btn, .topbar-shell #authBtn {
+  height: 40px; min-width: 40px; box-shadow: none;
+}
+.topbar-shell .glass-btn.icon-only, .topbar-shell #authBtn:has(img) { width: 40px; }
+.topbar-shell .topbar-actions { gap: var(--sp-6); }
+/* cover+info group: centered rhythm, no middle void */
+.card { padding-top: calc(var(--sp-76) + var(--safe-top)); padding-bottom: calc(var(--sp-16) + var(--safe-bottom)); }
+.card-inner {
+  justify-content: center; gap: var(--sp-24);
+  padding-top: 0; padding-bottom: 0;
+}
+.card-info { margin-top: 0; }
+.rail-actions { bottom: calc(var(--sp-28) + var(--safe-bottom)); }
+@media (min-width: 700px) and (max-width: 1023px) {
+  .card { padding-top: calc(var(--sp-84) + var(--safe-top)); }
+  .card-inner { justify-content: center; gap: var(--sp-28); }
+}
+@media (min-width: 1024px) {
+  .topbar-shell .brand { font-size: 27px; }
+  #channels { mask-image: none; -webkit-mask-image: none; gap: var(--sp-4); padding: 0; }
+  #channels .chip { min-height: 40px; height: 40px; padding: 0 var(--sp-16); font-size: 14.5px; }
+  .chip-indicator {
+    top: 0; height: 40px; border-radius: var(--r-md);
+    corner-shape: squircle; clip-path: none; box-shadow: none;
+  }
+  .card { padding-top: var(--sp-20); padding-bottom: var(--sp-20); }
+  .card-inner { justify-content: center; gap: var(--sp-28); padding-top: 0; }
+}
+@media (max-height: 500px) {
+  .card { padding-top: calc(var(--sp-64) + var(--safe-top)); }
+  .card-inner { justify-content: center; gap: var(--sp-14); }
+}
+
+/* v33 media fit: screenshots/architecture/OG contain complete on an
+   ambient stage (never cover-cropped banner fragments); only demo
+   GIF/video covers the frame. Desktop indicator round, not squircle
+   (superellipse on a wide pill domes the top/bottom edges). */
+.carousel .slide { background: radial-gradient(120% 130% at 50% 0%, var(--card-2), var(--card) 78%); }
+.carousel .slide-media { object-fit: contain; background: transparent; }
+.carousel .slide-demo .slide-media { object-fit: cover; }
+.carousel .slide-og .slide-media { object-fit: contain; }
+@media (min-width: 1024px) {
+  .chip-indicator { corner-shape: round; }
+  #channels .chip { corner-shape: round; }
+}
+
+/* v33 rail icon optical centering: measured bbox centroid vs circle
+   center (star -1/-1.9, fork -1/-1, share -1.7/-1, later -1/-1),
+   per-icon translate brings visual centroid to Δ<=1px. */
+.rail-btn.act-star .ic { transform: translate(1px, 1.5px); }
+.rail-btn.act-fork .ic { transform: translate(1px, 1px); }
+.rail-btn.act-share .ic { transform: translate(1.5px, 1px); }
+.rail-btn.act-later .ic { transform: translate(1px, 1px); }
+@media (min-width: 1024px) {
+  /* channels column must not keep the phone pill radius: 999px on a
+     212x750 overflow box clips the first item into an ellipse dome */
+  #channels { border-radius: var(--r-md); corner-shape: round; }
 }

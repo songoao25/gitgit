@@ -122,4 +122,14 @@ check("v31 no specular highlight", css.includes("--edge-hl: 0 0 0 transparent"))
 check("v31 breakpoints tablet desktop rail", css.includes("max-width: 780px") && css.includes("width: 248px") && css.includes("#rightRail {\n    display: block"));
 check("v32 original skeleton no shell", css.includes(".topbar-shell {\n  background: transparent; border: none; box-shadow: none;"));
 check("v32 big white primary", css.includes(".btn.primary { background: var(--text); color: var(--bg-deep);"));
+// v33 audit fixes: no channel fade/shadow, group rhythm, dome, media gate
+check("v33 channels no fade mask", css.includes("#channels {\n  mask-image: none; -webkit-mask-image: none;\n  gap: var(--sp-4);"));
+check("v33 topbar no gradient shadow", css.includes("#topbar { background: none; }"));
+check("v33 cover-info group centered", css.includes(".card-inner {\n  justify-content: center; gap: var(--sp-24);") && css.includes(".card-info { margin-top: 0; }"));
+check("v33 indicator Y+height JS", app.includes("translate(${active.offsetLeft}px, ${active.offsetTop}px)") && app.includes("ind.style.height = active.offsetHeight"));
+check("v33 desktop indicator round not squircle dome", css.includes(".chip-indicator { corner-shape: round; }"));
+check("v33 media quality gate", app.includes("LOW_MEDIA") && app.includes("x.h <= 80") && app.includes("mediaQuality"));
+check("v33 shot contain demo cover", css.includes(".carousel .slide-demo .slide-media { object-fit: cover; }") && css.includes(".carousel .slide-media { object-fit: contain; background: transparent; }"));
+check("v33 rail icon optical translate", css.includes(".rail-btn.act-star .ic { transform: translate(1px, 1.5px); }") && css.includes(".rail-btn.act-share .ic { transform: translate(1.5px, 1px); }"));
+check("v33 desktop channels no pill dome clip", css.includes("#channels { border-radius: var(--r-md); corner-shape: round; }"));
 process.exit(fails ? 1 : 0);

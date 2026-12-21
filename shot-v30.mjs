@@ -28,7 +28,7 @@ async function shot(name, w, h, theme, clipH) {
   else await page.screenshot({ path: `screenshots/${name}.png` });
   await ctx.close();
 }
-await shot("v32-dark-feed", 390, 844, "dark");
+if(!process.env.ONLY_DESKTOP) await shot("v32-dark-feed", 390, 844, "dark");
 await shot("v32-dark-topbar", 390, 844, "dark", 150);
 await shot("v32-light-feed", 390, 844, "light");
 await shot("v32-light-topbar", 390, 844, "light", 150);

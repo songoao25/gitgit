@@ -769,10 +769,28 @@ function coverSources(it) {
 /* Smart media: README demo video/GIF/screenshots mined at pool build,
    ranked demo-first; OG card is the last slide / fallback, never the
    only thing shown when the README has real visuals. */
+/* Media quality gate (v33): banners/buttons/badges/low-info images
+   never reach the cover. Deploy buttons (h<=80), open-in-cloud
+   buttons, banner/header art and extreme-aspect strips are dropped;
+   survivors re-rank demo video/GIF > screenshot > architecture,
+   wide images up. All dropped -> OG + info carousel fallback. */
+const LOW_MEDIA = /(deploy-on|open-btn|open-in|button|badge|shields\.io|banner|header[-_]?image|sponsor|star-history|skillicons)/i;
+function mediaQuality(x) {
+  if (!x || !x.u || LOW_MEDIA.test(x.u)) return -1;
+  if (x.h && x.h <= 80) return -1;
+  if (x.w && x.w < 240) return -1;
+  if (x.w && x.h && (x.w / x.h > 4 || x.w / x.h < 0.25)) return -1;
+  let s = x.t === "video" ? 100 : x.t === "gif" ? 90 : x.k === "demo" ? 80 : x.k === "arch" ? 45 : 60;
+  if (x.w >= 800) s += 10; else if (x.w >= 480) s += 5;
+  return s;
+}
 function mediaListOf(it) {
-  const list = Array.isArray(it.media_list) ? it.media_list.filter((x) => x && x.u) : [];
+  const list = (Array.isArray(it.media_list) ? it.media_list : [])
+    .map((x, i) => ({ x, i, q: mediaQuality(x) })).filter((r) => r.q >= 0)
+    .sort((a, b) => b.q - a.q || a.i - b.i).map((r) => r.x);
   if (list.length) return list.slice(0, 6);
-  if (it.media) return [{ t: /\.gif(\?|$)/i.test(it.media) ? "gif" : "img", u: it.media, k: "demo" }];
+  if (it.media && mediaQuality({ u: it.media, k: "demo" }) >= 0)
+    return [{ t: /\.gif(\?|$)/i.test(it.media) ? "gif" : "img", u: it.media, k: "demo" }];
   return [];
 }
 function carouselSlides(it) {
@@ -818,8 +836,8 @@ function wireCover(img, sources, onDone) {
 }
 function slideHTML(x, first) {
   if (x.t === "info") return `<div class="slide slide-info"><div class="info-slide info-${x.k}"><p>${esc(x.text || "")}</p></div></div>`;
-  if (x.t === "video") return `<div class="slide"><video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}"></video></div>`;
-  return `<div class="slide${x.k === "og" ? " slide-og" : ""}"><img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
+  if (x.t === "video") return `<div class="slide slide-demo"><video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}"></video></div>`;
+  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}"><img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
 }
 function cardHTML(it) {
   const fresh = freshness(it);
@@ -1214,7 +1232,7 @@ async function fetchLocalizedSummary(full, branch) {
 }
 /* Browser twin of enrich.js extractMediaList (detail direct chain). */
 function extractMediaClient(md, full, branch) {
-  const BAD = /(shields\.io|badge|codecov|travis|circleci|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg(\?|$)|actions\/workflows|skillicons|devicon)/i;
+  const BAD = /(shields\.io|badge|codecov|travis|circleci|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg(\?|$)|actions\/workflows|skillicons|devicon|deploy-on|open-btn|open-in|button)/i;
   const LOGO = /(^|[\/_-])(logo|icon|favicon|avatar|banner|header|cover|og[-_]?image)([\/_.-]|$)/i;
   const found = []; let m, pos = 0;
   const mdImg = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
@@ -1222,8 +1240,10 @@ function extractMediaClient(md, full, branch) {
   const htmlImg = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
   while ((m = htmlImg.exec(md)) && found.length < 56) {
     const w = m[0].match(/width=["']?(\d+)/i);
+    const h = m[0].match(/height=["']?(\d+)/i);
     if (w && parseInt(w[1], 10) < 240) continue;
-    found.push({ url: m[1], alt: "", w: w ? +w[1] : null, pos: pos++ });
+    if (h && parseInt(h[1], 10) <= 80) continue;
+    found.push({ url: m[1], alt: "", w: w ? +w[1] : null, h: h ? +h[1] : null, pos: pos++ });
   }
   const vid = /<(?:video|source)[^>]+src=["']([^"']+)["'][^>]*>|\[[^\]]*\]\(([^)\s]+\.(?:mp4|webm|mov)(?:\?[^)\s]*)?)\)/gi;
   while ((m = vid.exec(md)) && found.length < 64) found.push({ url: m[1] || m[2], alt: "demo video", pos: pos++ });
@@ -1871,7 +1891,8 @@ function moveChipIndicator(nav, animate = true) {
   if (!w) { nav.classList.remove("indicator-ready"); return; }
   if (!animate) ind.style.transition = "none";
   ind.style.width = w + "px";
-  ind.style.transform = `translateX(${active.offsetLeft}px)`;
+  ind.style.height = active.offsetHeight + "px";
+  ind.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
   nav.classList.add("indicator-ready");
   if (!animate) requestAnimationFrame(() => { ind.style.transition = ""; });
 }

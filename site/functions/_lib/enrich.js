@@ -2,7 +2,7 @@
    command, summary; repo scoring; channel tagging. Used by the gitgit-feed
    Worker (snapshot builder) and copied to Pages Functions for /api/repo. */
 
-const BAD_MEDIA = /(shields\.io|badge|codecov|travis|circleci|appveyor|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg(\?|$)|actions\/workflows|wakatime|hits\.|visitor|profile-counter|readme-typing|skillicons|devicon)/i;
+const BAD_MEDIA = /(shields\.io|badge|codecov|travis|circleci|appveyor|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg(\?|$)|actions\/workflows|wakatime|hits\.|visitor|profile-counter|readme-typing|skillicons|devicon|deploy-on|open-btn|open-in|button)/i;
 
 function resolveMedia(url, fullName, branch) {
   if (!url) return null;
@@ -38,6 +38,7 @@ export function extractMediaList(md, fullName, branch) {
     const h = tag.match(/height=["']?(\d+)/i);
     const alt = tag.match(/alt=["']([^"']*)["']/i);
     if (w && parseInt(w[1], 10) < 240) continue; // logo / avatar sized
+    if (h && parseInt(h[1], 10) <= 80) continue; // deploy/badge button strip
     found.push({ url: m[1], alt: alt?.[1] || "", w: w ? +w[1] : null,
       h: h ? +h[1] : null, pos: pos++ });
   }
@@ -64,6 +65,7 @@ export function extractMediaList(md, fullName, branch) {
     const isShot = /(screenshot|screen|ui|界面|截图|主页|dashboard)/.test(hint);
     const isArch = /(architecture|diagram|flow|pipeline|架构|流程|原理)/.test(hint);
     if (!isVideo && !isGif && LOGO_MEDIA.test(u) && !isShot && !isDemo) continue;
+    if (c.w && c.h && (c.w / c.h > 4 || c.w / c.h < 0.25)) continue; // banner strip
     seen.add(u);
     let score = isVideo ? 100 : isGif ? 90 : 50;
     if (isDemo) score += 30;
