@@ -54,14 +54,6 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 }
 .icon-btn:active{transform:scale(.9)}
 
-#channelTitle{
-  position:fixed;z-index:20;pointer-events:none;
-  top:calc(74px + var(--safe-top));left:50%;transform:translateX(-50%);
-  width:100%;max-width:600px;padding:0 20px;
-}
-#channelTitle h1{font-family:Georgia,"Songti SC",serif;font-size:30px;font-weight:700;text-shadow:0 2px 18px rgba(0,0,0,.65)}
-#channelTitle p{margin-top:4px;font-size:13.5px;color:var(--muted);text-shadow:0 1px 10px rgba(0,0,0,.65)}
-
 /* ---------- feed ---------- */
 #feed{
   height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory;
@@ -74,28 +66,39 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 }
 .card .ambient{
   position:absolute;inset:-40px;background-size:cover;background-position:center;
-  filter:blur(60px) saturate(1.15) brightness(.34);transform:scale(1.1);
+  filter:blur(70px) saturate(1.6) brightness(.26);transform:scale(1.2);
 }
 .card .scrim{
   position:absolute;inset:0;
-  background:linear-gradient(to bottom,rgba(10,10,12,.55),rgba(10,10,12,.05) 30%,rgba(10,10,12,.05) 52%,rgba(10,10,12,.92) 90%);
+  background:
+    radial-gradient(120% 70% at 50% 38%,rgba(10,10,12,0) 40%,rgba(10,10,12,.45) 100%),
+    linear-gradient(to bottom,rgba(10,10,12,.70),rgba(10,10,12,.10) 26%,rgba(10,10,12,.16) 58%,rgba(10,10,12,.94) 92%);
 }
 .card-inner{
-  position:relative;flex:1;width:100%;max-width:600px;margin:0 auto;
-  display:flex;flex-direction:column;justify-content:flex-end;
-  padding:calc(64px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
+  position:relative;flex:1;width:100%;max-width:620px;margin:0 auto;
+  display:flex;flex-direction:column;justify-content:center;gap:24px;
+  padding:calc(62px + var(--safe-top)) 14px calc(24px + var(--safe-bottom));
 }
 .preview{
-  position:relative;margin:auto 0 30px;width:100%;aspect-ratio:1200/630;border-radius:18px;overflow:hidden;
+  position:relative;flex:0 0 auto;width:100%;height:min(50dvh,460px);border-radius:22px;overflow:hidden;
   background:linear-gradient(135deg,#23232b,#141419 60%,#1d1d26);
   border:1px solid rgba(255,255,255,.12);
-  box-shadow:0 24px 60px rgba(0,0,0,.55);
+  box-shadow:0 30px 80px rgba(0,0,0,.65);
   display:grid;place-items:center;
 }
-.preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .8s var(--spring-smooth)}
+.preview-bg{
+  position:absolute;inset:-30px;background-size:cover;background-position:center;
+  filter:blur(46px) saturate(1.9) brightness(.34);transform:scale(1.15);
+}
+.preview::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(10,10,12,.38),rgba(10,10,12,0) 30%,rgba(10,10,12,0) 70%,rgba(10,10,12,.42));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .8s var(--spring-smooth)}
 .preview img.loaded{opacity:1}
 .preview .fallback{
-  padding:24px;text-align:center;font-family:Georgia,"Songti SC",serif;
+  position:relative;padding:24px;text-align:center;font-family:Georgia,"Songti SC",serif;
   font-size:clamp(26px,7vw,40px);font-weight:700;line-height:1.15;word-break:break-word;
 }
 .preview .fallback small{display:block;margin-top:10px;font-family:inherit;font-size:14px;font-weight:400;color:var(--muted)}
@@ -200,4 +203,13 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.15s !important}
   #feed{scroll-behavior:auto}
+}
+
+/* info sits on the ambient backdrop — keep it legible */
+.info{text-shadow:0 1px 14px rgba(0,0,0,.55)}
+@media (max-height:620px){
+  .card-inner{gap:14px;padding-top:calc(60px + var(--safe-top));padding-bottom:calc(16px + var(--safe-bottom))}
+  .preview{height:38dvh}
+  .desc{-webkit-line-clamp:2}
+  .rail{gap:12px}
 }
