@@ -28,12 +28,6 @@ check("glass tint contrast dark .84", css.includes("rgba(22,27,34,0.84)"));
 check("channel layering padding 136", css.includes("padding-top: calc(var(--sp-136)"));
 
 // v23 single-source contour + unified upper-left light
-check("glass lens radius from host", glass.includes("radius: radiusOf(el, cs)"));
-check("glass no default radius 32 reliance", !/radius:\s*32/.test(glass));
-check("glass skips transparent ghost", glass.includes("isTransparent(cs.backgroundColor)"));
-check("surface covers border box", css.includes(".lg-surface-layer") && css.includes("inset: calc(var(--sp-1) * -1)"));
-check("surface inherits radius+corner-shape", css.includes("border-radius: inherit") && css.includes("corner-shape: inherit"));
-check("host border transparent when glass", css.includes(".lg-host") && /\.lg-host \{[^}]*border-color: transparent !important/.test(css));
 check("light source tokens", css.includes("--edge-hl") && css.includes("--hl-top") && glass.includes("lightAngle: -120"));
 check("chip indicator fill only", /\.chip-indicator \{[^}]*border-color: transparent/.test(css.slice(css.indexOf("v23"))));
 check("guide title centered no pad", css.includes("#sheetBody .guide-head h2 { padding-right: 0"));
@@ -47,7 +41,6 @@ check("topbar mask", /mask-image: linear-gradient\(180deg, var\(--c-[0-9a-f]+\) 
 check("default channel hot first", app.includes('CHANNEL_IDS = ["recommend", "following"'));
 check("live supplement merge", app.includes("/api/live-feed") && app.includes("source_label"));
 check("segmented groove track", css.includes("#channels {") && css.includes("inset 0 1px 3px"));
-check("glass only chrome", !glass.includes("#sheet .btn"));
 
 check("profile proxy when signed in", app.includes("/api/profile?login="));
 check("no toast when content showing", app.includes("data.partial && !data.works.length"));
@@ -115,11 +108,18 @@ check("v27 large radius ladder", css.includes("--r-lg: 24px") && css.includes("-
 // v29 topbar redesign + single glass highlight + Octicons audit
 check("v29 integrated glass shell", index.includes('class="topbar-shell"') && css.includes(".topbar-shell {"));
 check("v29 no two-row topbar", !index.includes("topbar-row"));
-check("v29 channels both-edge fade", css.includes("calc(100% - 18px), transparent"));
-check("v29 indicator clipped pill", css.includes(".chip-indicator {\n  top: var(--sp-4); left: 0; height: 36px;"));
-check("v29 single highlight layer", css.includes(":root { --edge-hl: inset 0 1px 0 var(--hl-top); }") && glass.includes("specular: 0.16, specularWidth: 1"));
-check("v29 glass clip follows radius", css.includes("clip-path: inset(0 round var(--r-pill));\n  box-shadow: var(--edge-hl);"));
+check("v29 channels both-edge fade", css.includes("calc(100% - 12px), transparent"));
+check("v29 indicator clipped pill", css.includes(".chip-indicator {\n  top: var(--sp-2); height: 40px;"));
 check("v29 all icons octicons", (app.match(/_oct\(/g)||[]).length >= 21 && (app.match(/_ic\(/g)||[]).length <= 2);
 check("v29 icon ladder", css.includes(".rail-btn .ic { width: 22px") && css.includes(".glass-btn .ic, .sheet-close .ic, .icon-btn .ic { width: 18px"));
 check("v29 optical center grid", css.includes(".rail-btn .circle, .icon-btn, .sheet-close, .glass-btn.icon-only {\n  display: grid; place-items: center;"));
+check("v30 topbar CSS glass no lens", !glass.includes('"#infoBtn, #authBtn') && css.includes("corner-shape: round"));
+check("v30 concentric shell chip", css.includes(".topbar-shell {\n  height: 60px") && css.includes("#channels .chip {\n  min-height: 40px; height: 40px"));
+check("v30 channel action isolation", css.includes("margin-right: var(--sp-10)") && css.includes("border-left: 1px solid var(--border)"));
+check("v30 desktop column", css.includes("max-width: 1120px") && css.includes("width: min(760px, 100%)") && css.includes("right: calc(50% - var(--sp-452))"));
+check("v31 no liquid glass lens loaded", !index.includes("glass.js") && css.includes(".lg-surface-layer { display: none !important; }"));
+check("v31 no specular highlight", css.includes("--edge-hl: 0 0 0 transparent"));
+check("v31 breakpoints tablet desktop rail", css.includes("max-width: 780px") && css.includes("width: 248px") && css.includes("#rightRail {\n    display: block"));
+check("v32 original skeleton no shell", css.includes(".topbar-shell {\n  background: transparent; border: none; box-shadow: none;"));
+check("v32 big white primary", css.includes(".btn.primary { background: var(--text); color: var(--bg-deep);"));
 process.exit(fails ? 1 : 0);

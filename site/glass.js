@@ -1,4 +1,7 @@
-/* gitgit liquid glass — gentpan/liquidglass engine (MIT), vendored
+/* v30: topbar/capsule controls get NO lens (CSS glass only).
+   Root cause: lens circular radius != squircle/clip silhouette.
+   Lens only on true circles (rail) + back pill.
+   gitgit liquid glass — gentpan/liquidglass engine (MIT), vendored
    /liquid-glass.js. Own-pixel SVG displacement refraction renders in
    Safari/iOS, Chrome and Firefox. The lens sits on a surface layer
    BEHIND the label (the library's Surface pattern): rim bends,
@@ -64,7 +67,7 @@ function release(el) {
   el.querySelector(":scope > .lg-surface-layer")?.remove();
 }
 function scan() {
-  document.querySelectorAll("#infoBtn, #authBtn, #backPill")
+  document.querySelectorAll("#backPill")
     .forEach((el) => apply(el));
   // v23 perf: lenses ONLY on floating chrome (topbar/rail). Sheet and
   // list buttons are plain surfaces — SVG displacement on every big
