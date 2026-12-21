@@ -12,27 +12,27 @@ const LANG = (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" 
 const STR = {
   zh: {
     channels: { following: "关注", recommend: "热门", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "正在为你挑项目…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "Star", fork: "Fork", share: "分享", detail: "详情",
-    save: "收藏", saved: "已收藏", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
+    loading: "正在为你挑项目…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
+    save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
-    loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请三项最小权限：公开仓库的 Star/Fork、读取你的公开资料、关注作者；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
+    loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请三项最小权限：公开仓库的星标/复刻、读取你的公开资料、关注作者；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
     pendingStar: (n) => `登录回来会自动帮你 Star ${n}，不用再点一次。`,
-    pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你 Fork ${n}。`,
+    pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
     loginBtn: "用 GitHub 登录", later: "以后再说",
-    savedLocal: "已收藏到本地，登录后同步为 GitHub Star",
-    starred: "已 Star 到你的 GitHub", unstarred: "已取消 Star", starFail: "Star 没成功，稍后再试",
-    forkTitle: (n) => `Fork ${n}？`,
-    forkBody: "会把这个仓库 Fork 到你的 GitHub 账号下，随时可以在 GitHub 里删掉。",
-    forkBtn: "确认 Fork", cancel: "取消",
-    forked: "Fork 成功", forkFail: "Fork 没成功，稍后再试", ownRepo: "这是你自己的仓库",
+    savedLocal: "已星标到本地，登录后同步到 GitHub",
+    starred: "已星标到你的 GitHub", unstarred: "已取消星标", starFail: "星标没成功，稍后再试",
+    forkTitle: (n) => `复刻 ${n}？`,
+    forkBody: "复刻（Fork）会把这个仓库复制一份到你的 GitHub 账号下，随时可以在 GitHub 里删掉。",
+    forkBtn: "确认复刻", cancel: "取消",
+    forked: "复刻成功", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库",
     copied: "已复制", copy: "复制", install: "安装 / 使用",
     whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣，减少同类",
     notInterestedDone: "好，以后少推这类",
     detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
     shareCopied: "链接已复制",
-    authOk: "登录成功，Star 和 Fork 都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次" }, authSoon: "GitHub 登录即将开放",
-    logout: "退出登录", myStars: "我的 GitHub Star", loggedInAs: (u) => `已登录 @${u}`,
-    aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和演示图告诉你它在干啥，感兴趣再点开详情、Star 或 Fork。",
+    authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次" }, authSoon: "GitHub 登录即将开放",
+    logout: "退出登录", myStars: "我的 GitHub 星标", loggedInAs: (u) => `已登录 @${u}`,
+    aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和演示图告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
     aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同演示图和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
     disclaimer: "gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系。GitHub 是 GitHub, Inc. 的商标，Git 是 Software Freedom Conservancy 的商标。",
     disclaimerEn: "gitgit is an independent project, not affiliated with or endorsed by GitHub, Inc. or the Git project. GitHub is a trademark of GitHub, Inc.; Git is a trademark of Software Freedom Conservancy.",
@@ -44,10 +44,32 @@ const STR = {
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有喜欢的项目",
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "演示与截图", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S Star · F Fork", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」收藏", followingEmpty: "你还没关注作者，刷到喜欢的点头像旁的 + 关注",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不喜欢的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "演示与截图", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到喜欢的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `${s} star`,
-    evForks: (s) => `fork ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
+    evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
+    translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文",
+    addHome: "添加到主屏幕", addHomeShort: "装到桌面",
+    addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
+    apkTitle: "gitgit 安卓 APK（官方）",
+    apkBody: "安卓专属安装包，包名 win.songsong.gitgit，全屏打开、深链直达作者主页。下载后点开安装，系统若拦「未知来源」，允许浏览器安装即可。版本 1.0.0，有新版会在这里更新链接。",
+    apkBtn: "下载 gitgit APK · v1.0.0",
+    xapkSteps: "XAPK 安装教程：先装一个 XAPK 安装器（如 APKPure 客户端或 SAI），用它打开下载的 .xapk 文件，按提示完成；普通 .apk 直接点开装。装完核对包名 com.github.android 再登录。",
+    addHomeNow: "现在添加到主屏幕", addHomeDone: "已经在主屏幕上了",
+    addHomeIos: "iPhone（Safari）：点底部「分享」按钮 → 向下找到「添加到主屏幕」→ 点「添加」。",
+    addHomeAndroid: "安卓（Chrome）：点右上角「⋮」菜单 → 点「安装应用」或「添加到主屏幕」。",
+    addHomeWechat: "在微信/抖音里打开的：先点右上角「…」选「在浏览器打开」，再按上面步骤添加。",
+    ghAppTitle: "想要 GitHub 官方 App？",
+    ghAppBody: "上面是 gitgit 本身（网页加主屏幕或官方 APK，优先推荐）。如果你还想装 GitHub 官方安卓 App，它的包名是 com.github.android。Google Play 打不开时可以用下面镜像站下载，多个链接防挂，点开跳转镜像站：",
+    ghAppWarn: "镜像站是第三方网站，不是 GitHub 官方托管；XAPK 格式需要安装器才能装。下载后请核对包名 com.github.android，签名与来源风险自担。",
+    guide: "新手引导", guideTitle: "30 秒看懂 gitgit",
+    guideWhat: "这里刷的是 GitHub 上的开源项目：一屏一个，图和一句话先告诉你它能干啥。",
+    guideSwipe: "上下滑换项目，左右滑看演示图；点图或标题看详情。",
+    guideStar: "点星星「星标」就是给它 Star（收藏点赞）；双击图也可以。详情里「复刻」是把项目复制到自己账号。",
+    guideAuthor: "点头像看作者主页和 TA 的全部作品；英文简介会自动译成中文，点小字「原文」可切回。",
+    guideTerms: "仓库＝一个开源项目 · 星标 Star＝收藏点赞 · 复刻 Fork＝复制一份到自己账号",
+    guideStart: "开始刷", guideSkip: "跳过",
   },
   en: {
     channels: { following: "Following", recommend: "Hot", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
@@ -83,10 +105,32 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing liked yet",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Demo & screenshots", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Demo & screenshots", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
+    translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated",
+    addHome: "Add to Home Screen", addHomeShort: "Install",
+    addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
+    apkTitle: "gitgit Android APK (official)",
+    apkBody: "Android package win.songsong.gitgit, fullscreen with deep links to author pages. If Android blocks unknown sources, allow your browser to install. Version 1.0.0; new versions will update this link.",
+    apkBtn: "Download gitgit APK · v1.0.0",
+    xapkSteps: "XAPK guide: install an XAPK installer first (e.g. the APKPure app or SAI), open the downloaded .xapk with it and follow the prompts; plain .apk files install directly. Verify package com.github.android before signing in.",
+    addHomeNow: "Add to Home Screen now", addHomeDone: "Already on your home screen",
+    addHomeIos: "iPhone (Safari): tap Share → scroll to “Add to Home Screen” → Add.",
+    addHomeAndroid: "Android (Chrome): tap the ⋮ menu → “Install app” or “Add to Home screen”.",
+    addHomeWechat: "Opened inside WeChat/Douyin: use “…” → “Open in browser” first, then follow the steps above.",
+    ghAppTitle: "Want the official GitHub app?",
+    ghAppBody: "Above is gitgit itself (home-screen web app or official APK, recommended). For GitHub's official Android app (package com.github.android), if Google Play is unreachable these mirror sites host it — several links in case one is down:",
+    ghAppWarn: "Mirrors are third-party sites, not official GitHub hosting; XAPK files need an installer. Verify the package name com.github.android after downloading; signature and source are at your own risk.",
+    guide: "Getting started", guideTitle: "gitgit in 30 seconds",
+    guideWhat: "You are swiping open-source projects from GitHub: one per screen, picture and one line first.",
+    guideSwipe: "Swipe up/down for the next project, left/right for demo shots; tap the picture or title for detail.",
+    guideStar: "Tap the star to Star it (save + like); double-tap the picture works too. Fork in detail copies it to your account.",
+    guideAuthor: "Tap an avatar for the author's page and all their works; tap Translate on hooks you can't read.",
+    guideTerms: "Glossary: repo = one open-source project · Star = save & like · Fork = copy it to your account",
+    guideStart: "Start swiping", guideSkip: "Skip",
   },
 };
 const T = STR[LANG];
@@ -244,6 +288,14 @@ function readPending() {
 }
 function clearPending() {
   try { localStorage.removeItem("gitgit:pendingAction"); } catch { /* noop */ }
+}
+
+/* Empty state component: icon + human line + optional action.
+   Never a bare dash/line. Used by settings/library/search/profile. */
+function emptyState(icon, text, actionLabel = "", actionId = "") {
+  return `<div class="empty-state"><span class="empty-ic">${icon}</span>
+    <p>${esc(text)}</p>
+    ${actionLabel ? `<button class="btn empty-action" id="${actionId}">${esc(actionLabel)}</button>` : ""}</div>`;
 }
 
 /* ---------- toast / sheet ---------- */
@@ -432,16 +484,14 @@ const _ic = (body, filled = false) =>
   `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" ${filled
     ? 'fill="currentColor"'
     : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
-const _heart = "M12 20.25C7.1 16.95 3.75 13.65 3.75 9.95 3.75 7.25 5.8 5.25 8.3 5.25c1.5 0 2.95.8 3.7 2.05.75-1.25 2.2-2.05 3.7-2.05 2.5 0 4.55 2 4.55 4.7 0 3.7-3.35 7-8.25 10.3Z";
-const _star = "M12 3.6l2.55 5.2 5.7.8-4.15 4 1 5.65L12 16.55l-5.1 2.7 1-5.65-4.15-4 5.7-.8Z";
+/* GitHub Octicons (MIT, primer/octicons) — star/fork/share/github keep
+   GitHub's own shapes so GitHub users read them with zero learning. */
+const _oct = (d) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="${d}"/></svg>`;
 const ICONS = {
-  heartOutline: _ic(`<path d="${_heart}"/>`),
-  heartFilled: _ic(`<path d="${_heart}"/>`, true),
-  heart: _ic(`<path d="${_heart}"/>`, true),
-  star: _ic(`<path d="${_star}"/>`, true),
-  starOutline: _ic(`<path d="${_star}"/>`),
-  fork: _ic('<circle cx="6" cy="5.5" r="2.3"/><circle cx="18" cy="5.5" r="2.3"/><circle cx="12" cy="18.5" r="2.3"/><path d="M6 7.8v2.7a3 3 0 0 0 3 3h.7M18 7.8v2.7a3 3 0 0 1-3 3h-.7M12 13.5v2.7"/>'),
-  share: _ic('<path d="M12 14.5V4.2m0 0L8.2 7.9M12 4.2l3.8 3.7"/><path d="M5.2 12.8v5.9a1.8 1.8 0 0 0 1.8 1.8h10a1.8 1.8 0 0 0 1.8-1.8v-5.9"/>'),
+  star: _oct("M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"),
+  starOutline: _oct("M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Zm0 2.445L6.615 5.5a.75.75 0 0 1-.564.41l-3.097.45 2.24 2.184a.75.75 0 0 1 .216.664l-.528 3.084 2.769-1.456a.75.75 0 0 1 .698 0l2.77 1.456-.53-3.084a.75.75 0 0 1 .216-.664l2.24-2.183-3.096-.45a.75.75 0 0 1-.564-.41L8 2.694Z"),
+  fork: _oct("M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z"),
+  share: _oct("M15 3a3 3 0 0 1-5.175 2.066l-3.92 2.179a2.994 2.994 0 0 1 0 1.51l3.92 2.179a3 3 0 1 1-.73 1.31l-3.92-2.178a3 3 0 1 1 0-4.133l3.92-2.178A3 3 0 1 1 15 3Zm-1.5 10a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 13.5 13Zm-9-5a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 4.5 8Zm9-5a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 13.5 3Z"),
   code: _ic('<path d="m8.2 8-4 4 4 4M15.8 8l4 4-4 4"/>'),
   github: _ic('<path d="M12 3.25a8.75 8.75 0 0 0-2.77 17.05c.44.08.6-.19.6-.42v-1.46c-2.44.53-2.95-1.18-2.95-1.18a2.33 2.33 0 0 0-.98-1.29c-.8-.55.06-.54.06-.54a1.85 1.85 0 0 1 1.35.91 1.88 1.88 0 0 0 2.56.73 1.89 1.89 0 0 1 .56-1.17c-1.95-.22-4-.98-4-4.34a3.38 3.38 0 0 1 .9-2.35 3.14 3.14 0 0 1 .08-2.31s.73-.23 2.4.9a8.34 8.34 0 0 1 4.37 0c1.67-1.13 2.4-.9 2.4-.9a3.14 3.14 0 0 1 .08 2.31 3.37 3.37 0 0 1 .9 2.35c0 3.37-2.06 4.12-4.02 4.33a2.1 2.1 0 0 1 .6 1.64v2.43c0 .24.16.51.6.42A8.75 8.75 0 0 0 12 3.25Z"/>', true),
   search: _ic('<circle cx="11" cy="11" r="6.5"/><path d="m15.8 15.8 4.2 4.2"/>'),
@@ -457,7 +507,230 @@ const ICONS = {
   plus: _ic('<path d="M12 5.2v13.6M5.2 12h13.6"/>'),
   detail: _ic('<path d="M5 6.5h14M5 12h14M5 17.5h8"/>'),
   image: _ic('<rect x="3.8" y="5" width="16.4" height="14" rx="2.4"/><circle cx="9" cy="10" r="1.7"/><path d="m4.6 17.4 4.7-4.7 3.2 3.2 2.7-2.7 4.2 4.2"/>'),
+  translate: _ic('<circle cx="12" cy="12" r="8.75"/><path d="M3.6 9.2h16.8M3.6 14.8h16.8M12 3.25c2.4 2.5 3.6 5.4 3.6 8.75S14.4 18.25 12 20.75c-2.4-2.5-3.6-5.4-3.6-8.75S9.6 5.75 12 3.25Z"/>'),
+  homePlus: _ic('<path d="m4.5 11.2 7.5-6.7 7.5 6.7"/><path d="M6.3 9.6v9.1a1.6 1.6 0 0 0 1.6 1.6h8.2a1.6 1.6 0 0 0 1.6-1.6V9.6"/><path d="M12 12.6v4.6M9.7 14.9h4.6"/>'),
+  swipe: _ic('<path d="M12 4.2v15.6m0-15.6L8.6 7.6M12 4.2l3.4 3.4M12 19.8l-3.4-3.4M12 19.8l3.4-3.4"/>'),
 };
+
+/* ---------- translation (zero-quota) ----------
+   Order: local cache -> browser built-in Translator API (on-device,
+   free) -> MyMemory free endpoint on the visitor's own IP quota.
+   Only public repo hook/summary text is sent. Translating once turns
+   on auto-translate for later cards; tapping 原文 turns it back off. */
+function trSettings() {
+  const d = { auto: true, target: "system" };
+  return { ...d, ...(store.get("trSettings", {}) || {}) };
+}
+function trTargetBase() {
+  const t = trSettings().target;
+  return t === "system" ? LANG : t;
+}
+function trTargetCode() { return trTargetBase() === "zh" ? "zh-CN" : "en"; }
+function textLang(text) {
+  const s = String(text || "");
+  const cjk = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+  const latin = (s.match(/[a-zA-Z]/g) || []).length;
+  if (cjk >= 4 && cjk * 2 >= latin) return "zh";
+  if (latin >= 8) return "en";
+  return null;
+}
+function needsTranslate(text) {
+  const src = textLang(text);
+  return !!src && src !== trTargetBase();
+}
+function trCacheGet(key) {
+  const cache = store.get("trCache", {});
+  return cache[key] || null;
+}
+function trCacheSet(key, val) {
+  const cache = store.get("trCache", {});
+  cache[key] = val;
+  const keys = Object.keys(cache);
+  if (keys.length > 240) for (const k of keys.slice(0, keys.length - 240)) delete cache[k];
+  store.set("trCache", cache);
+}
+const trHash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+async function translateChunk(text, src) {
+  if ("Translator" in window) {
+    try {
+      const avail = await Translator.availability({ sourceLanguage: src, targetLanguage: trTargetCode() });
+      if (avail !== "unavailable") {
+        const tr = await Translator.create({ sourceLanguage: src, targetLanguage: trTargetCode() });
+        const out = await tr.translate(text);
+        tr.destroy?.();
+        if (out) return out;
+      }
+    } catch { /* fall through to free endpoint */ }
+  }
+  // Google free endpoint (visitor IP, CORS-open), then MyMemory.
+  try {
+    const g = await fetchTimeout(
+      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${trTargetCode()}&dt=t&q=${encodeURIComponent(text)}`,
+      {}, 8000);
+    if (g.ok) {
+      const gj = await g.json();
+      const gout = (gj?.[0] || []).map((seg) => seg?.[0] || "").join("");
+      if (gout) return gout;
+    }
+  } catch { /* fall through */ }
+  const pair = `${src}|${trTargetCode()}`;
+  const res = await fetchTimeout(
+    `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(pair)}`,
+    {}, 9000);
+  if (!res.ok) throw new Error("translate http " + res.status);
+  const data = await res.json();
+  const out = data?.responseData?.translatedText;
+  if (!out || /QUERY LENGTH LIMIT|INVALID|NO QUERY|MYMEMORY WARNING/i.test(out)) throw new Error("translate empty");
+  return out;
+}
+async function translateText(text) {
+  const src = textLang(text);
+  if (!src || src === trTargetBase()) return text;
+  const key = trTargetCode() + ":" + trHash(text);
+  const hit = trCacheGet(key);
+  if (hit) return hit;
+  // MyMemory caps q length; split long summaries at sentence bounds.
+  const chunks = [];
+  let rest = String(text).trim();
+  while (rest.length > 420) {
+    let cut = Math.max(rest.lastIndexOf(". ", 420), rest.lastIndexOf("。", 420),
+      rest.lastIndexOf("\n", 420));
+    if (cut < 160) cut = rest.lastIndexOf(" ", 420);
+    if (cut < 160) cut = 420;
+    chunks.push(rest.slice(0, cut + 1).trim());
+    rest = rest.slice(cut + 1).trim();
+  }
+  if (rest) chunks.push(rest);
+  const parts = [];
+  for (const c of chunks) parts.push(await translateChunk(c, src));
+  const out = parts.join(trTargetBase() === "zh" ? "" : " ");
+  trCacheSet(key, out);
+  return out;
+}
+/* Auto-translate by default (system Chinese sees Chinese hooks with no
+   button to hunt for); a small 译文·原文 text entry toggles back.
+   Failure falls back to the original silently. Settings can turn
+   auto-translate off and pick the target language. */
+function wireTranslate(textEl, btnEl, original) {
+  if (!textEl || !btnEl || !needsTranslate(original)) { btnEl?.remove(); return null; }
+  let translated = null, showing = "orig", busy = false, failed = false;
+  const render = () => {
+    textEl.textContent = showing === "tr" && translated ? translated : original;
+    btnEl.textContent = busy ? T.translating
+      : showing === "tr" ? `${T.trMark} · ${T.showOriginal}`
+      : translated ? T.showTranslation : T.translate;
+    btnEl.disabled = busy;
+    btnEl.setAttribute("aria-pressed", String(showing === "tr"));
+  };
+  const run = async () => {
+    if (busy) return;
+    if (showing === "tr") { showing = "orig"; render(); return; }
+    if (translated) { showing = "tr"; render(); return; }
+    busy = true; render();
+    try {
+      translated = await translateText(original);
+      showing = "tr"; failed = false;
+    } catch { failed = true; showing = "orig"; }
+    busy = false; render();
+  };
+  btnEl.addEventListener("click", (e) => { e.stopPropagation(); run(); });
+  render();
+  if (trSettings().auto) run();
+  return btnEl;
+}
+
+/* ---------- add to home screen (no APK, no surprise popup) ----------
+   Chrome's own install popup is captured and suppressed; the entry
+   lives in the info sheet + Settings, and only the user's tap here
+   may trigger the native prompt. */
+let deferredInstall = null;
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+});
+addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  toast(T.addHomeDone);
+});
+const isStandaloneApp = () =>
+  matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function openInstallSheet() {
+  const ua = navigator.userAgent || "";
+  const ios = /iphone|ipad|ipod/i.test(ua);
+  const inApp = /micromessenger|aweme|douyin|toutiao/i.test(ua);
+  const steps = ios
+    ? [T.addHomeIos, T.addHomeAndroid]
+    : [T.addHomeAndroid, T.addHomeIos];
+  openSheet(`
+    <h2>${ICONS.homePlus}${T.addHome}</h2>
+    <p>${T.addHomeBody}</p>
+    ${isStandaloneApp()
+      ? `<p style="font-weight:700;color:var(--text)">${T.addHomeDone}</p>`
+      : `<ol class="install-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}
+         ${inApp ? `<li>${esc(T.addHomeWechat)}</li>` : ""}</ol>`}
+    <h3 class="install-sub">${esc(T.apkTitle)}</h3>
+    <p>${esc(T.apkBody)}</p>
+    <div class="mirror-list">
+      <a class="mirror-link" href="/download/gitgit-1.0.0.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+    </div>
+    <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
+    <p>${esc(T.ghAppBody)}</p>
+    <div class="mirror-list">
+      ${[
+        ["Uptodown · 1.289.1 XAPK", "https://github-android.en.uptodown.com/android/download"],
+        ["APKMirror · 1.287.0 APK", "https://www.apkmirror.com/apk/github/github-2/github-1-287-0-release/github-1-287-0-4-android-apk-download/"],
+        ["APKPure", "https://apkpure.net/github/com.github.android/download"],
+        ["AndroidPot", "https://androidpot.net/apps/github-apk"],
+      ].map(([label, url]) =>
+        `<a class="mirror-link" href="${url}" target="_blank" rel="noopener noreferrer">${esc(label)}<span aria-hidden="true">↗</span></a>`).join("")}
+    </div>
+    <p>${esc(T.xapkSteps)}</p>
+    <p class="install-warn">${esc(T.ghAppWarn)}</p>
+    <div class="sheet-actions">
+      ${deferredInstall && !isStandaloneApp()
+        ? `<button class="btn primary" id="installNow">${ICONS.homePlus}${T.addHomeNow}</button>` : ""}
+      <button class="btn danger-ghost" id="sheetLater">${T.close}</button>
+    </div>`);
+  $("#sheetLater").addEventListener("click", closeSheet);
+  $("#installNow")?.addEventListener("click", async () => {
+    const ev = deferredInstall;
+    deferredInstall = null;
+    if (!ev) return;
+    ev.prompt();
+    const choice = await ev.userChoice.catch(() => null);
+    if (choice?.outcome === "accepted") closeSheet();
+  });
+}
+
+/* ---------- first-visit guide (one screen, skippable) ---------- */
+function openGuide() {
+  const row = (icon, text) =>
+    `<div class="guide-row"><span class="guide-ic">${icon}</span><p>${esc(text)}</p></div>`;
+  openSheet(`
+    <div class="guide-head">
+      <div class="brand guide-brand">gitgit</div>
+      <h2>${T.guideTitle}</h2>
+    </div>
+    <div class="guide-list">
+      ${row(ICONS.compass, T.guideWhat)}
+      ${row(ICONS.swipe, T.guideSwipe)}
+      ${row(ICONS.starOutline, T.guideStar)}
+      ${row(ICONS.person, T.guideAuthor)}
+    </div>
+    <p class="guide-terms">${esc(T.guideTerms)}</p>
+    <div class="sheet-actions">
+      <button class="btn primary" id="guideStart">${T.guideStart}</button>
+      <button class="btn danger-ghost" id="guideSkip">${T.guideSkip}</button>
+    </div>`);
+  const done = () => { store.set("guideSeen", true); closeSheet(); };
+  $("#guideStart").addEventListener("click", done);
+  $("#guideSkip").addEventListener("click", done);
+}
+function maybeShowGuide() {
+  if (store.get("guideSeen", false)) return;
+  if (location.pathname !== "/" || sheetOpen) return;
+  setTimeout(() => { if (!sheetOpen) openGuide(); }, 700);
+}
 
 /* ---------- cards ---------- */
 let channel = "recommend";
@@ -546,7 +819,7 @@ function cardHTML(it) {
         <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(it.owner)}</span>
       </button>
       <h2 class="repo-title" data-act="detail">${esc(it.owner)} <span class="slash">/</span> ${esc(it.name)}</h2>
-      <p class="hook">${esc(shortHook(it))}</p>
+      <div class="hook-row"><p class="hook">${esc(shortHook(it))}</p><button class="tr-btn" type="button" aria-label="${T.translate}"></button></div>
       <div class="stats">
         <span class="stat-star">${ICONS.star}${fmt(it.stars)}</span>
         <span class="stat-fork">⑂ ${fmt(it.forks)}</span>
@@ -559,7 +832,7 @@ function cardHTML(it) {
     </div>
   </div>
   <div class="rail-actions">
-    <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.heartOutline}</span></span><span class="label">${T.save}</span></button>
+    <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label">${T.save}</span></button>
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
     <a class="rail-btn act-github" href="${esc(it.url)}" target="_blank" rel="noopener" aria-label="GitHub"><span class="circle"><span class="rail-icon">${ICONS.code}</span></span><span class="label">GitHub</span></a>
   </div>`;
@@ -571,7 +844,7 @@ function refreshStarBtn(card) {
   const on = isStarred(full);
   btn.classList.toggle("starred", on);
   btn.setAttribute("aria-pressed", String(on));
-  btn.querySelector(".rail-icon").innerHTML = on ? ICONS.heartFilled : ICONS.heartOutline;
+  btn.querySelector(".rail-icon").innerHTML = on ? ICONS.star : ICONS.starOutline;
   btn.querySelector(".label").textContent = on ? T.saved : T.save;
 }
 function makeCard(it) {
@@ -680,6 +953,11 @@ const observer = new IntersectionObserver((entries) => {
       const item = itemByFull.get(next.dataset.full);
       if (item) for (const x of carouselSlides(item).slice(0, 2))
         if (x.t !== "video") { const pre = new Image(); pre.src = x.u; }
+    }
+    for (const near of [cards[idx + 1], cards[idx - 1]]) {
+      const nFull = near?.dataset.full;
+      if (nFull && !detailCacheGet(nFull) && feedPool?.byName.has(nFull))
+        fetchRepoDetail(nFull).catch(() => {});
     }
     if (feedMode === "home" && idx >= cards.length - 4 && hasMore && !loadingFeed) loadFeed(false);
   }
@@ -853,7 +1131,35 @@ function extractMediaClient(md, full, branch) {
   return scored.sort((a, b) => b._s - a._s || a._p - b._p).slice(0, 8)
     .map(({ _s, _p, ...r }) => r);
 }
+const detailCache = new Map();
+function detailCacheGet(full) {
+  const hit = detailCache.get(full);
+  if (hit && Date.now() - hit.ts < 3600000) return hit.item;
+  const stored = store.get("detailCache", {});
+  const rec = stored[full];
+  if (rec && Date.now() - rec.ts < 3600000) {
+    detailCache.set(full, rec);
+    return rec.item;
+  }
+  return null;
+}
+function detailCacheSet(full, item) {
+  const rec = { ts: Date.now(), item };
+  detailCache.set(full, rec);
+  const stored = store.get("detailCache", {});
+  stored[full] = rec;
+  const keys = Object.keys(stored);
+  if (keys.length > 40) for (const k of keys.slice(0, keys.length - 40)) delete stored[k];
+  store.set("detailCache", stored);
+}
 async function fetchRepoDetail(full) {
+  const cached = detailCacheGet(full);
+  if (cached) return cached;
+  const item = await fetchRepoDetailFresh(full);
+  if (item) detailCacheSet(full, item);
+  return item;
+}
+async function fetchRepoDetailFresh(full) {
   await loadFeedPool().catch(() => null);
   const hit = feedPool?.byName.get(full);
   if (hit?.enriched_at) {
@@ -1049,7 +1355,7 @@ async function loadFeed(reset) {
         !blockedAuthors.has(it.owner.toLowerCase()));
       if (!items.length && reset) {
         feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-        feedEl.innerHTML = `<div class="page-msg" style="color:rgba(255,255,255,.75);padding-top:38svh">${T.followingEmpty}</div>`;
+        feedEl.innerHTML = emptyState(ICONS.person, T.followingEmpty);
         return;
       }
     } else {
@@ -1217,13 +1523,29 @@ function homepageLabel(url) {
   return T.linkHome;
 }
 function shareRepo(it) { openPosterPreview(it); }
+let detailToken = 0;
 async function openDetail(it) {
-  openSheet(`<h2>${esc(shortHook(it))}</h2><p>${T.detailLoading}</p>`);
+  const token = ++detailToken;
+  const t0 = performance.now();
+  // Instant first paint from card/pool data already in hand; README and
+  // media enrich in the background and only missing blocks update.
+  renderDetail(it);
+  requestAnimationFrame(() => {
+    window.__detailFirstPaintMs = Math.round(performance.now() - t0);
+  });
   let detail = it;
   try {
     detail = { ...it, ...(await fetchRepoDetail(it.full_name)) };
-  } catch { /* use card data */ }
+  } catch { return; }
+  if (token !== detailToken || sheetEl.hidden) return;
   itemByFull.set(detail.full_name, detail);
+  const enriched = detail.summary !== it.summary ||
+    (detail.media_list || []).length !== (it.media_list || []).length ||
+    detail.readmeLang !== it.readmeLang;
+  if (enriched) renderDetail(detail, true);
+}
+function renderDetail(detail, keepScroll = false) {
+  const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
   openSheet(`
     <h2>${esc(shortHook(detail))}</h2>
     <p style="font-weight:700;color:var(--text)">${esc(detail.owner)} / ${esc(detail.name)} · <span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span> · Fork ${fmt(detail.forks)}${detail.language ? " · " + esc(detail.language) : ""}${detail.license ? " · " + esc(detail.license) : ""}</p>
@@ -1236,7 +1558,8 @@ async function openDetail(it) {
           : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
-    <p>${esc(detail.summary || detail.description || T.noSummary)}</p>
+    <p id="detailSummary">${esc(detail.summary || detail.description || T.noSummary)}</p>
+    <button class="tr-btn tr-btn-detail" id="detailTranslate" type="button" aria-label="${T.translate}"></button>
     ${detail.readmeLang ? `<p class="readme-lang">${detail.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}
     <p style="margin-bottom:6px;font-weight:700;color:var(--text)">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
@@ -1260,6 +1583,8 @@ async function openDetail(it) {
   document.querySelectorAll(".gallery-item img").forEach((img) =>
     img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
+  wireTranslate($("#detailSummary"), $("#detailTranslate"),
+    detail.summary || detail.description || "");
   $("#detailFork").addEventListener("click", () => openForkSheet(detail));
   $("#detailLater").addEventListener("click", () => toggleLater(detail));
   document.querySelectorAll("[data-topic]").forEach((b) =>
@@ -1269,6 +1594,7 @@ async function openDetail(it) {
   if (copyBtn) copyBtn.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(detail.install); toast(T.copied); } catch { /* noop */ }
   });
+  if (keepScroll) sheetBodyEl.scrollTop = scroll;
 }
 function markNotInterested(it, card) {
   notInterested.add(it.full_name);
@@ -1283,17 +1609,17 @@ function markNotInterested(it, card) {
     if (hasMore && !loadingFeed) loadFeed(false);
   }
 }
-function heartBurst(card, x, y) {
+function starBurst(card, x, y) {
   const el = document.createElement("div");
-  el.className = "heart-burst";
-  el.innerHTML = ICONS.heart;
+  el.className = "star-burst";
+  el.innerHTML = ICONS.star;
   el.style.left = x + "px";
   el.style.top = y + "px";
   card.appendChild(el);
   if (!reducedMotion) {
     for (let i = 0; i < 6; i++) {
       const dot = document.createElement("span");
-      dot.className = "heart-particle";
+      dot.className = "star-particle";
       const a = (i / 6) * Math.PI * 2 + 0.4;
       dot.style.setProperty("--px", `${Math.cos(a) * 52}px`);
       dot.style.setProperty("--py", `${Math.sin(a) * 52}px`);
@@ -1351,7 +1677,7 @@ function wireCard(card, it) {
       clearTimeout(clickTimer);
       lastTap = 0;
       const rect = card.getBoundingClientRect();
-      heartBurst(card, e.clientX - rect.left, e.clientY - rect.top);
+      starBurst(card, e.clientX - rect.left, e.clientY - rect.top);
       if (!isStarred(it.full_name)) toggleStar(it, card);
       return;
     }
@@ -1360,11 +1686,16 @@ function wireCard(card, it) {
   });
   card.querySelectorAll("[data-author]").forEach((el) =>
     el.addEventListener("click", (e) => { e.stopPropagation(); openProfile(it.owner); }));
+  wireTranslate(card.querySelector(".hook"), card.querySelector(".tr-btn"), shortHook(it));
   card.querySelector(".act-star").addEventListener("click", () => toggleStar(it, card));
   card.querySelector(".act-share").addEventListener("click", () => shareRepo(it));
-  card.querySelector(".repo-title")?.addEventListener("click", () => openDetail(it));
+  card.querySelector(".card-info")?.addEventListener("click", (e) => {
+    if (e.target.closest("[data-author], .topic-chip, .tr-btn, a, button")) return;
+    if (String(getSelection() || "").length > 0) return; // text selection wins
+    openDetail(it);
+  });
   card.querySelectorAll(".topic-chip").forEach((chip) =>
-    chip.addEventListener("click", () => openTopicFeed(chip.dataset.topic)));
+    chip.addEventListener("click", (e) => { e.stopPropagation(); openTopicFeed(chip.dataset.topic); }));
 }
 
 /* ---------- top bar ---------- */
@@ -1427,6 +1758,8 @@ $("#infoBtn").addEventListener("click", async () => {
       <button class="btn" id="infoMe">${ICONS.person}${T.navMe}${auth.user ? " · @" + esc(auth.user.login) : ""}</button>
       <button class="btn" id="infoLibrary">${ICONS.clock}${T.history} / ${T.later}</button>
       <button class="btn" id="infoSettings">${ICONS.gear}${T.settings}</button>
+      <button class="btn" id="infoInstall">${ICONS.homePlus}${T.addHome}</button>
+      <button class="btn" id="infoGuide">${ICONS.compass}${T.guide}</button>
       <button class="btn" id="infoAbout">${ICONS.info}${T.about}</button>
       <button class="btn danger-ghost" id="sheetLater">${T.close}</button>
     </div>`);
@@ -1442,6 +1775,8 @@ $("#infoBtn").addEventListener("click", async () => {
   });
   $("#infoLibrary").addEventListener("click", () => { closeSheet(); renderLibrary("history"); });
   $("#infoSettings").addEventListener("click", () => { closeSheet(); openSettings(); });
+  $("#infoInstall").addEventListener("click", () => openInstallSheet());
+  $("#infoGuide").addEventListener("click", () => openGuide());
   $("#infoAbout").addEventListener("click", () => openAbout());
 });
 $("#authBtn").addEventListener("click", async () => {
@@ -1702,6 +2037,10 @@ function wireSegmented(root, key) {
 }
 function renderProfile() {
   const { data, tab } = profileCtx;
+  if (data.partial && !profileCtx.rateToasted) {
+    profileCtx.rateToasted = true;
+    setTimeout(() => toast(T.profilePartial), 350);
+  }
   const u = data.user;
   const items = tab === "works" ? data.works : data.liked;
   const totalStars = data.works.reduce((sum, it) => sum + (it.stars || 0), 0);
@@ -1738,10 +2077,10 @@ function renderProfile() {
     <button data-tab="works" class="${tab === "works" ? "active" : ""}">${T.works}</button>
     <button data-tab="liked" class="${tab === "liked" ? "active" : ""}">${T.liked}</button>
   </div>
-  ${data.partial ? `<div class="profile-partial">${esc(T.profilePartial)}</div>` : ""}
   ${items.length
     ? `<div class="work-grid">${items.map(workTile).join("")}</div>`
-    : `<div class="page-msg">${data.partial ? esc(T.profileRate) : (tab === "works" ? T.emptyWorks : T.emptyLiked)}</div>`}`;
+    : emptyState(tab === "works" ? ICONS.image : ICONS.starOutline,
+        data.partial ? T.profileRate : (tab === "works" ? T.emptyWorks : T.emptyLiked))}`;
   profileEl.querySelectorAll(".profile-tabs button").forEach((b) => {
     b.addEventListener("click", () => { profileCtx.tab = b.dataset.tab; renderProfile(); });
   });
@@ -1942,6 +2281,15 @@ function renderSettings() {
         ${seg("system", T.themeSystem)}${seg("light", T.themeLight)}${seg("dark", T.themeDark)}
       </div>
     </div>
+    <h3 class="settings-title">${T.trSettings}</h3>
+    <div class="settings-card">
+      <div class="settings-row settings-switch-row"><span>${T.trSettings}</span>
+        <button class="switch${trSettings().auto ? " on" : ""}" id="trAutoSwitch" role="switch" aria-checked="${trSettings().auto}" aria-label="${T.trSettings}"><span class="switch-knob"></span></button></div>
+      <div class="segmented" role="group" aria-label="${T.trTarget}">
+        ${[["system", T.trSystem], ["zh", T.trZh], ["en", T.trEn]].map(([id, label]) =>
+          `<button data-trtarget="${id}" class="${trSettings().target === id ? "active" : ""}" aria-pressed="${trSettings().target === id}">${label}</button>`).join("")}
+      </div>
+    </div>
     <h3 class="settings-title">${T.account}</h3>
     <div class="settings-card">
       ${auth.user
@@ -1960,8 +2308,13 @@ function renderSettings() {
       ${[...blockedAuthors].map((login) =>
         `<div class="settings-row"><span>@${esc(login)}</span>
          <button class="copy-btn" data-unblock="${esc(login)}">${T.restore}</button></div>`).join("")
-        || `<div class="settings-row"><span>—</span></div>`}
+        || emptyState(ICONS.person, T.blockedEmpty)}
       ${notInterested.size ? `<button class="settings-row-btn" id="settingsClearNI">${T.notInterested} · ${notInterested.size} · ${T.clearAll}</button>` : ""}
+    </div>
+    <h3 class="settings-title">${T.addHome} / ${T.guide}</h3>
+    <div class="settings-card">
+      <button class="settings-row-btn" id="settingsInstall">${ICONS.homePlus}${T.addHome}</button>
+      <button class="settings-row-btn" id="settingsGuide">${ICONS.compass}${T.guide}</button>
     </div>
     <h3 class="settings-title">${T.about}</h3>
     <div class="settings-card settings-about">
@@ -1980,6 +2333,20 @@ function renderSettings() {
     showView("home"); history.pushState(null, "", "/");
   });
   $("#settingsLogin")?.addEventListener("click", () => openLoginSheet());
+  $("#trAutoSwitch")?.addEventListener("click", () => {
+    const cur = trSettings();
+    store.set("trSettings", { ...cur, auto: !cur.auto });
+    renderSettings();
+    if (feedMode === "home") loadFeed(true);
+  });
+  settingsEl.querySelectorAll("[data-trtarget]").forEach((b) =>
+    b.addEventListener("click", () => {
+      store.set("trSettings", { ...trSettings(), target: b.dataset.trtarget });
+      renderSettings();
+      if (feedMode === "home") loadFeed(true);
+    }));
+  $("#settingsInstall")?.addEventListener("click", () => openInstallSheet());
+  $("#settingsGuide")?.addEventListener("click", () => openGuide());
   $("#settingsHistory")?.addEventListener("click", () => renderLibrary("history"));
   $("#settingsLater")?.addEventListener("click", () => renderLibrary("later"));
   settingsEl.querySelectorAll("[data-unblock]").forEach((b) =>
@@ -2072,7 +2439,7 @@ function renderSearch() {
       ${[["repos", T.searchRepos], ["users", T.searchUsers], ["topics", T.searchTopics]]
         .map(([id, label]) => `<button data-stab="${id}" class="${searchTab === id ? "active" : ""}">${label}</button>`).join("")}
     </div>
-    <div id="searchResults"><div class="page-msg">${esc(T.searchHint)}</div></div>
+    <div id="searchResults">${emptyState(ICONS.search, T.searchHint)}</div>
   </div>`;
   wireSegmented(searchEl, "search");
   $("#searchBack").addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
@@ -2082,7 +2449,7 @@ function renderSearch() {
   $("#searchInput").addEventListener("input", (e) => {
     clearTimeout(timer);
     const q = e.target.value.trim();
-    if (!q) { $("#searchResults").innerHTML = `<div class="page-msg">${esc(T.searchHint)}</div>`; return; }
+    if (!q) { $("#searchResults").innerHTML = emptyState(ICONS.search, T.searchHint); return; }
     timer = setTimeout(() => runSearch(q), 450);
   });
   $("#searchInput").addEventListener("keydown", (e) => {
@@ -2109,14 +2476,14 @@ async function runSearch(q) {
         <button class="author-row" data-login="${esc(u.login)}">
           <img src="${esc(u.avatar)}" alt="" loading="lazy">
           <span class="author-main"><b>@${esc(u.login)}</b><small>${esc(u.type || "")}</small></span>
-        </button>`).join("") || `<div class="page-msg">—</div>`;
+        </button>`).join("") || emptyState(ICONS.search, T.searchEmpty);
       box.querySelectorAll(".author-row").forEach((row) =>
         row.addEventListener("click", () => openProfile(row.dataset.login)));
     } else {
       const items = (data.items || []).filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
       box.innerHTML = items.length
         ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
-        : `<div class="page-msg">—</div>`;
+        : emptyState(ICONS.search, T.searchEmpty);
       wireWorkTiles(box, items);
       box.querySelectorAll(".work-tile").forEach((tile) =>
         tile.addEventListener("click", () =>
@@ -2149,7 +2516,8 @@ async function renderLibrary(tab) {
     b.addEventListener("click", () => renderLibrary(b.dataset.ltab)));
   const box = $("#libraryList");
   if (!list.length) {
-    box.innerHTML = `<div class="page-msg">${tab === "later" ? T.emptyLater : T.emptyHistory}</div>`;
+    box.innerHTML = emptyState(tab === "later" ? ICONS.bookmark : ICONS.clock,
+      tab === "later" ? T.emptyLater : T.emptyHistory);
     return;
   }
   const items = [];
@@ -2162,7 +2530,7 @@ async function renderLibrary(tab) {
   }
   box.innerHTML = items.length
     ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
-    : `<div class="page-msg">—</div>`;
+    : emptyState(ICONS.clock, T.emptyHistory);
   wireWorkTiles(box, items);
   box.querySelectorAll(".work-tile").forEach((tile) =>
     tile.addEventListener("click", () =>
@@ -2404,6 +2772,7 @@ if ("serviceWorker" in navigator) {
       }
     } catch { /* ignore deep link failure */ }
   }
+  if (!authParam && !repoParam && !pending) maybeShowGuide();
   if (authParam === "ok" && !pending) toast(T.authOk);
   else if (authParam === "soon") toast(T.authSoon);
   else if (authParam === "error") {

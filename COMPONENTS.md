@@ -84,3 +84,17 @@
 - 详情媒体画廊：全部媒体横滑大图+类型标注，点图看原图。
 - 智能标签：可自托管/一键部署/有在线演示/新手友好/活跃更新/开源免费，只凭 topics/deploy/homepage/license/pushed 真实依据生成，置于话题胶囊前。
 - 媒体挖掘正本 site/functions/_lib/enrich.js extractMediaList（浏览器孪生 extractMediaClient）：过滤徽章/logo/赞助/头像/小图标，排序 演示视频>演示 GIF>大截图>架构图。
+
+## v21 真实用户反馈（2026-12-21）
+- 翻译切换钮 `.tr-btn`：卡片钩子行与详情摘要旁的胶囊钮（译/原文/译文/翻译中），仅当文本语言与系统语言不一致时出现。零额度链：本地缓存 → 浏览器内置 Translator API（端侧免费）→ MyMemory 免费接口（访客自己 IP 额度，只送公开简介文本）；译一次记住自动翻译，点原文关闭。失败人话提示可重试。
+- 安装说明 sheet：`beforeinstallprompt` 被捕获抑制，绝不自动弹；入口常驻信息层与设置「添加到主屏幕」。文案定版：gitgit 网页加主屏幕即 App（优先），另有官方安卓 APK（win.songsong.gitgit，GitHub Release 直链）；同页附 GitHub 官方安卓 App（包名 com.github.android）镜像链接 Uptodown/APKMirror/APKPure/AndroidPot 多链接防挂，标注第三方非官方托管、XAPK 需安装器、核对包名签名自担。
+- 新手引导 sheet：首次访问一屏（是什么/怎么刷/收藏即 Star/点头像/小词典），可跳过，只出现一次；信息层与设置可重看。术语人话注：仓库＝开源项目、Star＝收藏点赞、Fork＝复制到自己账号。
+
+## v21b 定版修正（2026-12-21，覆盖 v21 翻译按钮方案）
+- 翻译：不要翻译按钮。系统中文默认自动把英文简介/钩子/详情摘要译成中文展示；设置「自动翻译」开关+目标语言（跟随系统/中文/English）；译文旁小字「译文 · 原文」可切回，失败静默回退原文。零额度链不变（缓存→浏览器 Translator API→MyMemory 访客额度）。
+- 用语图标 GitHub 化：爱心下线，收藏改「星标」，Fork 叫「复刻」；star/starOutline/fork/share 直接用 GitHub Octicons（primer/octicons，MIT）官方路径，星标选中金色填充。术语表：仓库＝开源项目、星标 Star＝收藏点赞、复刻 Fork＝复制到自己账号。
+- 新手引导：苹果/GitHub 干净排版（居中字标+细线行+Octicons 圆钮），讲清刷/星标/复刻/点头像，可跳过只首次。
+- 液态玻璃真接入：gentpan/liquidglass 引擎（site/liquid-glass.js+glass.js）自身像素位移折射，挂顶栏钮/频道选中胶囊/当前卡侧轨/sheet 按钮与关闭钮，个位数透镜不掉帧；Safari 同样真折射。玻璃底色加强（深 0.84/浅 0.90），文字对比度深≈9:1、浅≈11:1（最差背景量测口径）。
+- 频道行层级：顶栏 z40+渐变底，卡片上边距 136px，OG 卡不压频道文字。
+- 状态提示统一 toast 规范：一次性轻 toast、自动消失、不常驻、不占版面；限流等状态提示一律 toast，禁止常驻横幅占版面。
+- 安卓：gitgit 官方 APK win.songsong.gitgit（android/ 源码入仓，keystore 不入仓），站内 /download/ 直链+GitHub Release 说明；GitHub 官方 App 多镜像+XAPK 教程同页。

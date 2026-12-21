@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Splash: dark stage + centered icon, hands over to the web app. -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">#010409</item>
+        <item name="android:navigationBarColor">#010409</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

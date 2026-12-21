@@ -17,10 +17,10 @@
 | `--star` 星标语义 | `#e3b341` | `#9a6700` | 金色只给已 Star 语义，浅色压暗保对比 |
 | `--danger` | `#f85149` | `#cf222e` | 屏蔽/退出等破坏性 |
 | `--success` | `#3fb950` | `#1a7f37` | 成功提示 |
-| `--glass` 悬浮胶囊 | `rgba(22,27,34,.72)` | `rgba(255,255,255,.78)` | backdrop blur 14 + saturate 1.5；深色更不透明防文字被背景吃掉 |
+| `--glass` 悬浮胶囊 | `rgba(22,27,34,.84)` | `rgba(255,255,255,.90)` | v21 加强：最差背景（深压白图/浅压黑图）文字对比 ≈9:1 / 11:1；gentpan 折射见下 |
 | `--shadow` | `0 18px 50px rgba(0,0,0,.5)` | `0 12px 36px rgba(31,35,40,.14)` | 深色阴影只压氛围光晕；浅色阴影承担分层 |
 | 氛围光晕 | 语言色 26% | 语言色 16% | 浅色光晕减弱，防发脏 |
-| 收藏激活 | `#fe2c55` | `#fe2c55` | 唯一品牌外语义色，只出现在已收藏爱心 |
+| 星标激活 | `--star` 金 | `--star` 金 | 爱心已下线（v21）；已星标 = Octicons star-fill 金色 |
 
 语言色（`--lang`）只用于光晕、语言圆点、封面兜底底色，不做文字色（对比度不可控）。
 
@@ -63,12 +63,12 @@
 | 默认 | glass 底 + 发丝边框 + muted/主文字 |
 | 选中（频道/页签） | `--card-2` 底 + 主文字 700 |
 | 按下 | scale 0.92，apple-motion snappy 回弹 |
-| 已收藏 | 爱心填充 `#fe2c55` + 标签变色 |
+| 已星标 | Octicons star-fill 金色 + 标签变色 |
 | 禁用 | 降透明度，不可点（如登录状态未确认时显示「正在确认…」而非假禁用文案） |
 | 焦点（键盘） | 2px `--accent` outline，offset 2 |
 | 加载 | 骨架同形微光，不用转圈占满屏（页内小加载除外） |
 
-动效只用 apple-motion 三弹簧：smooth（sheet 开合/回弹）、snappy（按下/关闭滑出）、bouncy（双击爱心）。reduced-motion 直接到位。
+动效只用 apple-motion 三弹簧：smooth（sheet 开合/回弹）、snappy（按下/关闭滑出）、bouncy（双击星标）。reduced-motion 直接到位。
 
 ## Sheet（苹果规范）
 
@@ -112,14 +112,135 @@
 兜底模式下封面/作品卡阴影关闭（clip 会裁阴影），靠边框分层。
 频道滑块指示器只是增强：未定位时不可见、选中胶囊自带底色，
 定位同步执行 + 字体/resize 重测，杜绝竖线残留与胶囊消失。
-详情 sheet 只留侧边轨没有的动作：Fork 主动作，稍后看/不感兴趣
-次级行，演示/部署链接行；收藏/分享/GitHub 只在右侧轨。
+详情 sheet 只留侧边轨没有的动作：复刻 Fork 主动作，稍后看/不感兴趣
+次级行，演示/部署链接行；星标/分享/GitHub 只在右侧轨。
 分享先海报预览 sheet（分享/保存图片/复制链接），确认再系统分享。
 
 ## 动效令牌（v17，apple-motion 三弹簧）
 
 - smooth（ζ1.0）：页面转场淡入+上移 12px、封面图加载缩放落定、sheet 开合/回弹、爱心粒子扩散。
-- snappy（ζ0.85）：按下缩放（大钮 0.98 / 胶囊 0.96 / 图标钮与轨 0.94 / 卡片 0.985，220ms）、频道滑块、页签下划线、分段滑块（FLIP 位移 400–440ms）、收藏爱心弹跳、关注钮 pop、toast 上浮。
-- bouncy（ζ0.7）：只给双击爱心浮现（+6 粒子克制扩散）。
+- snappy（ζ0.85）：按下缩放（大钮 0.98 / 胶囊 0.96 / 图标钮与轨 0.94 / 卡片 0.985，220ms）、频道滑块、页签下划线、分段滑块（FLIP 位移 400–440ms）、星标弹跳、关注钮 pop、toast 上浮。
+- bouncy（ζ0.7）：只给双击星标浮现（+6 粒子克制扩散）。
 - 刷动深度：卡片离吸附点越远缩放至 0.972、透明至 0.62，rAF 跟随滚动进度，只动 transform/opacity。
 - 颜色/透明度不超调；hover 只在 fine pointer；focus-visible 2px accent 环；reduced-motion 全部直达/淡入。
+
+## 体系总纲（v22，长期运营版）
+
+目标：可长期运营十几年的高质量网站。所有经验沉淀为体系，新页面
+先查体系、只用库内组件，偏离登记（COMPONENTS.md 偏离表）。
+
+### 品牌
+- gitgit 全小写，衬线字标；不用 Git/GitHub 官方标志做品牌，
+  Octocat 只出现在「用 GitHub 登录 / 去 GitHub」语境。
+- 独立项目免责声明中英双语常驻关于页；不与 GitHub 官方混淆。
+- MITNC 三件套：页脚/关于版权封禁声明（Anthropic 及其爬虫无权
+  抓取浏览使用、MITNC-1.0 仅立场参照，不写网站采用该许可证）+
+  robots.txt 全封 ClaudeBot/anthropic-ai/Claude-Web/Claude-SearchBot/
+  Claude-User/Claude-Agent + TDM 机器可读标记。开源仓 MITNC-1.0，
+  红徽章+定版句，中英 README 竖线互链，Description 纯英文。
+
+### 骨架铁律（第一版干净骨架）
+- 深色底+语言色氛围光晕；顶部两行（字标+头像/登录+信息 /
+  频道胶囊整行横滑）；OG 圆角卡完整 2:1 居中；下方作者/大标题/
+  钩子/数据/topics；右侧星标/分享/GitHub 竖轨。
+- 无底部导航、无全屏沉浸暗罩、无左下文案层、无自动隐藏控件。
+- 顶栏 z40+渐变底，卡片上边距 136px，OG 卡永不压频道文字；
+  非首页频道行移出布局，内容顶距清顶栏，头像不被裁。
+- 双击不缩放（双击=星标）；界面不可选、内容可选（钩子/简介/
+  名字/详情/安装命令/主页简介）；手势分区：媒体双击星标+长按
+  菜单，文字双击/长按选词，滑动不误选。
+- 安全区 env(safe-area-inset-*) 全覆盖；100svh/dvh；横屏矮屏
+  媒体限高、字阶收小。
+
+### 液态玻璃（gentpan/liquidglass 定版）
+- 引擎 site/liquid-glass.js（MIT vendored）+ 接线 site/glass.js：
+  自身像素 SVG 位移折射，Safari/Chrome/Firefox 全真折射，
+  不靠 backdrop-filter:url。选型正本 LIQUID-GLASS.md。
+- 只挂悬浮控件个位数透镜：顶栏钮、频道选中胶囊、当前卡侧轨、
+  sheet 按钮/关闭钮；列表行禁用；滚动不掉帧。
+- 参数克制：refraction 5–7、bezel .38、chroma .06、specular .55；
+  边缘弯折、标签中心清晰。玻璃底色深 .84/浅 .90 保对比度。
+- CSS 玻璃（blur+saturate）只作引擎失败兜底，不作主材质。
+
+### 图标与用语（GitHub 化）
+- star/starOutline/fork/share 直接用 GitHub Octicons 官方路径
+  （primer/octicons MIT）；其余控件 24 网格 stroke 1.8 圆角端点，
+  光学中心对齐，尺寸轨 25/顶栏 22/按钮 19/数据 15。
+- 用语：星标（Star，不叫收藏）、复刻（Fork）、仓库、作品、
+  获赞/关注/粉丝；爱心图标下线。术语表 COMPONENTS.md。
+- 文案人话：钩子一句话说清干啥，过滤日期/奖项/Trending 吹嘘句，
+  不省略号截断；官网/演示/文档/下载按实际性质标注，拿不准
+  「项目主页」；不把快照池说成实时推荐。
+
+### 自动翻译
+- 系统中文默认英文简介/钩子/详情摘要直接译中文展示，无翻译
+  按钮；设置开关+目标语言（跟随系统/中文/English）；译文旁
+  小字「译文 · 原文」切回；失败静默回退原文。
+- 零额度链：本地缓存 → 浏览器 Translator API（端侧）→
+  MyMemory 免费接口（访客 IP 额度，只送公开简介文本）。
+- README 按系统语言选版（中文版优先，没有标注原文）。
+
+### 新手引导
+- 首次一屏，苹果/GitHub 干净排版：居中字标、细线行、Octicons
+  圆钮；讲清刷/星标/复刻/点头像+小词典；可跳过，只首次；
+  信息层与设置可重看。
+
+### 状态规范（空/错/限流/加载）
+- 加载：同形骨架微光+呼吸字标，失败人话原因+重试。
+- 空态：一句话+下一步动作，不空白。
+- 错误/限流：一次性轻 toast 自动消失，不常驻、不占版面；
+  内容区能显示多少显示多少（缓存/池子兜底），未知数字「—」
+  不装 0；禁止常驻横幅。
+- 登录三态 unknown→ready，未确认只显示「正在确认登录状态…」，
+  永不误报「即将开放」；失败分因（state/token/secret/user/denied）
+  人话+重试；pending 动作回跳只执行一次。
+
+### 无障碍
+- 正文对比 ≥4.5:1，次要 ≥5.5:1，玻璃控件最差背景 ≥9:1。
+- 触控区主操作 ≥44px，胶囊 ≥42px；focus-visible 2px accent 环；
+  aria-label/pressed/switch 齐全；reduced-motion 直达。
+- 深浅色跟随系统+手动三档持久化；深色不是反色（提亮分层 vs
+  阴影分层）。
+
+### 多尺寸
+- 手机单列+侧轨；平板竖屏列宽 620、作品双列；桌面左导航/
+  居中 feed；大屏右栏热门作者；320 小屏与横屏无横向溢出。
+- 作品 OG 手机单列一行一个完整 2:1，大屏双列仍完整不裁。
+
+### 性能预算
+- 首卡热启动 <700ms；滑动 60fps（中位帧 16.7ms）；CLS=0。
+- feed.json ≤600KB；图片懒加载+预加载下 3 张+async 解码；
+  动画只动 transform/opacity；backdrop blur 同屏 ≤3；
+  玻璃透镜个位数；屏外卡 content-visibility。
+
+### 零额度架构
+- GitHub Actions 每小时抓池生成 feed.json（420 仓 enrich），
+  浏览器本地排序洗牌个性化；搜索/主页/详情浏览器直连 GitHub
+  （访客额度，限流缓存兜底）；Cloudflare 只托管静态+auth/
+  star/fork/follow 薄接口；KV 清零。万级日活免费内。
+- 登录 OAuth PKCE+state，令牌 AES-GCM 加密 httpOnly cookie，
+  JS 不可读，不进日志/localStorage；最小 scope；可撤销。
+
+### SEO / 分享
+- OG/Twitter 卡齐全，og:image 永不带 ?v=；深链 /@username、
+  ?repo= 直达；海报先预览（OG+钩子+二维码+字标）再分享/
+  保存/复制链接；PWA manifest/图标/SW 离线兜底，API 不缓存。
+
+### 安装与 APK
+- 安装入口常驻信息层+设置，绝不自动弹（beforeinstallprompt
+  捕获抑制）；网页加主屏幕优先，iOS/Android/微信内步骤图示。
+- gitgit 官方 APK win.songsong.gitgit：全屏壳+深链+启动屏，
+  android/ 源码入仓、keystore 不入仓，站内 /download/ 直链+
+  GitHub Release 说明，版本更新同步入口链接。
+- GitHub 官方 App 入口：多镜像（Uptodown/APKMirror/APKPure/
+  AndroidPot）防挂+XAPK 教程+包名 com.github.android 核验+
+  第三方非官方托管声明；不重签不合并官方包。
+
+### 运营维护节奏
+- 每次更新部署同批推送 GitHub 备份，失败明说；部署 cd site
+  跑 deploy . 显式 --branch main，部署后回读首页/feed/auth/
+  主页证明 Functions 在。
+- 巡查：Actions 抓取健康（失败红叉邮件、坏池不覆盖旧池）、
+  额度账（OPS.md）、登录全分支、逐页深浅截图审计。
+- 新控件/组件/文案/圆角先登记 COMPONENTS.md 再用；偏离登记
+  理由与日期；体系每版升版注明覆盖关系。
