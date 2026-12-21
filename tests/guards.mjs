@@ -143,4 +143,9 @@ check("v35 enrich decodes entities", readFileSync(new URL("../site/functions/_li
 check("v37 desk nav no kbd hints", !app.includes('["search", ICONS.search, T.search, "/"]') && app.includes("S 星标、F 复刻"));
 check("v37 layout rhythm centered", css.includes(".card { justify-content: center; padding-top: var(--sp-24);") && css.includes(".card .media { aspect-ratio: 16 / 10; }"));
 check("v37 column width ladder", css.includes("width: min(var(--sp-720), 100%)") && css.includes("width: min(var(--sp-880), 100%)"));
+check("v38 stage flex fills height", css.includes(".card .media {\n  flex: 1 1 auto; min-height: 0; width: 100%;"));
+check("v38 summary in info stack", app.includes("card-summary") && app.includes("function cardSummary"));
+check("v38 title name only", app.includes('repo-title" data-act="detail">${esc(it.name)}'));
+check("v38 chanMore plain chevron", css.includes("#chanMore {\n  background: transparent; border: none;"));
+check("v38 fork stat octicon", app.includes('stat-fork">${ICONS.fork}'));
 process.exit(fails ? 1 : 0);

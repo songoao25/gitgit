@@ -3425,3 +3425,223 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
    screen, media contain complete inside (never cropped) */
 .card .media { aspect-ratio: 16 / 10; }
 @media (max-height: 500px) { .card .media { aspect-ratio: 2 / 1; } }
+
+/* ---------- v38 content-area reconstruction (松松定版全部重构) ----------
+   Research, three directions:
+   A Douyin immersive full-bleed + bottom-left copy overlay:
+     strongest swipe feel, but 松松 already rejected immersive
+     dark overlay / bottom-left copy layer; repo media is mostly
+     landscape screenshots, full-bleed portrait crops them apart.
+   B GitHub Primer card: structured and familiar, but reads as a
+     list/detail page, weak one-at-a-time swipe rhythm, and the
+     fixed-ratio card leaves the rest of the viewport empty.
+   C Apple Music Now Playing (CHOSEN): artwork stage flexes to
+     fill the available height, title/meta/actions form a fixed
+     stack anchored to the bottom, ambient tint behind. No void
+     at any size because the stage absorbs leftover height
+     instead of margins pooling top/bottom (v37 failure: group
+     centered, 100-210px voids, content floating mid-screen).
+   Acceptance (IntentLoop L2, audit measures these):
+   media top <= topbar+16; info bottom >= viewport-24;
+   media height >= 38% viewport; gaps 14-20 fixed;
+   rail never overlaps media; h-overflow 0; five sizes. */
+.card {
+  align-items: stretch; justify-content: flex-start;
+  padding: calc(var(--sp-72) + var(--safe-top)) var(--sp-12)
+    calc(var(--sp-16) + var(--safe-bottom));
+}
+.card-inner {
+  flex: 1; min-height: 0; width: 100%; margin: 0 auto;
+  justify-content: flex-start; gap: var(--sp-18); padding: 0;
+}
+.card .media {
+  flex: 1 1 auto; min-height: 0; width: 100%;
+  aspect-ratio: auto; max-height: none;
+}
+.carousel .slide-demo .slide-media { object-fit: contain; }
+.card-info {
+  flex: none; gap: var(--sp-10);
+  padding-right: var(--sp-68);
+}
+.meta-author { min-height: 30px; }
+.repo-title {
+  display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+.hook { -webkit-line-clamp: 2; }
+.stats { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+.topic-row {
+  flex-wrap: nowrap; overflow: hidden; max-height: none;
+  width: 100%;
+}
+.topic-row > * { flex: none; }
+.rail-actions {
+  right: var(--sp-12);
+  bottom: calc(var(--sp-16) + var(--safe-bottom));
+  gap: var(--sp-14);
+}
+.skeleton .sk-media { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; }
+@media (min-width: 700px) and (max-width: 1023px) {
+  .card {
+    padding: calc(var(--sp-84) + var(--safe-top)) var(--sp-24)
+      calc(var(--sp-24) + var(--safe-bottom));
+  }
+  .card-inner { width: min(680px, 100%); gap: var(--sp-22); }
+  .card-info { padding-right: var(--sp-76); }
+  .rail-actions {
+    right: calc(50% - var(--sp-386));
+    bottom: calc(var(--sp-24) + var(--safe-bottom));
+  }
+}
+@media (min-width: 1024px) {
+  .card {
+    align-items: stretch; justify-content: flex-start;
+    padding: var(--sp-20) var(--sp-24);
+  }
+  .card-inner {
+    flex: 1; min-height: 0; gap: var(--sp-18);
+    justify-content: flex-start;
+  }
+  .card .media { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; }
+  .card-info { padding-right: 0; gap: var(--sp-10); }
+  .rail-actions { flex: none; margin-top: var(--sp-16); }
+}
+@media (max-height: 500px) {
+  .card {
+    padding-top: calc(var(--sp-64) + var(--safe-top));
+    padding-bottom: calc(var(--sp-12) + var(--safe-bottom));
+  }
+  .card-inner { gap: var(--sp-12); }
+  .card .media { flex: 1 1 auto; min-height: 0; width: 100%; max-height: none; }
+  .hook { -webkit-line-clamp: 1; }
+  .topic-row { display: none; }
+  .rail-actions { gap: var(--sp-8); }
+}
+
+/* v38 audit round 1 fixes: summary fills the info stack so the
+   stage stays near artwork proportions; tags wrap whole (no half
+   chip); rail shrinks to fit beside info, never over media;
+   tablet splits media/info side by side; desktop width ladder
+   restored (base width:100% had overridden it). */
+.card-summary {
+  color: var(--muted); font-size: 14.5px; line-height: 1.55;
+  display: -webkit-box; -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical; overflow: hidden;
+  user-select: text; -webkit-user-select: text;
+}
+.card-summary:empty { display: none; }
+.topic-row { flex-wrap: wrap; max-height: 80px; overflow: hidden; }
+.rail-actions { gap: var(--sp-10); }
+.rail-btn { gap: var(--sp-3); }
+.rail-btn .circle { width: 44px; height: 44px; }
+@media (min-width: 700px) and (max-width: 1023px) {
+  .card-inner {
+    width: min(760px, 100%);
+    display: grid; grid-template-columns: 1.12fr 0.88fr;
+    grid-template-rows: minmax(0, 1fr); gap: var(--sp-28);
+    align-items: stretch;
+  }
+  .card .media { height: 100%; }
+  .card-info {
+    padding-right: 0; justify-content: center; gap: var(--sp-12);
+  }
+  .card-summary { -webkit-line-clamp: 8; font-size: 15px; }
+  .rail-actions {
+    position: static; flex-direction: row; flex: none;
+    width: min(760px, 100%); margin: var(--sp-20) auto 0;
+    justify-content: center; gap: var(--sp-28);
+  }
+}
+@media (min-width: 1024px) {
+  .card-inner, .rail-actions { width: min(620px, 100%); }
+  .card-summary { -webkit-line-clamp: 4; }
+  .rail-btn .circle { width: auto; height: auto; }
+}
+@media (min-width: 1280px) {
+  .card-inner, .rail-actions { width: min(var(--sp-720), 100%); }
+}
+@media (min-width: 1600px) {
+  .card-inner, .rail-actions { width: min(var(--sp-840), 100%); }
+}
+@media (min-width: 1900px) {
+  .card-inner, .rail-actions { width: min(980px, 100%); }
+  .card-summary { -webkit-line-clamp: 5; }
+}
+@media (max-height: 500px) {
+  .card-summary { display: none; }
+}
+
+/* v38 audit round 2: tablet portrait is a wide column, not a
+   split (split made a 410x988 media tower). Media stage flexes,
+   summary 6 lines, actions row under info. */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .card-inner {
+    width: min(680px, 100%); display: flex; flex-direction: column;
+    gap: var(--sp-22);
+  }
+  .card .media { height: auto; }
+  .card-info { justify-content: flex-start; padding-right: 0; }
+  .card-summary { -webkit-line-clamp: 6; }
+  .rail-actions { width: min(680px, 100%); }
+}
+
+/* v38 all-area refinement: topbar arrow plain chevron (no stray
+   circle), title is repo name only (owner in author row, no
+   duplication), hook semibold, tags compact, stats icons inline,
+   media stage ambient gradient so letterbox reads intentional. */
+#chanMore {
+  background: transparent; border: none; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  width: 28px; min-width: 28px; color: var(--muted);
+}
+.repo-title { font-size: clamp(28px, 7.6vw, 36px); letter-spacing: -0.5px; }
+.hook { font-weight: 600; }
+.topic-chip, .smart-chip {
+  padding: var(--sp-6) var(--sp-12); font-size: 13px;
+}
+.stats .ic { width: 15px; height: 15px; vertical-align: -2px; margin-right: var(--sp-4); }
+.carousel .slide {
+  background:
+    radial-gradient(90% 70% at 50% 38%, color-mix(in srgb, var(--lang, var(--accent)) 16%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--card-2), var(--card));
+}
+.media-fallback { gap: var(--sp-14); }
+@media (min-width: 1024px) {
+  .repo-title { font-size: 34px; }
+}
+@media (min-width: 1280px) { .repo-title { font-size: 36px; } }
+/* v38 independent-audit loop: dedup desktop actions (right rail
+   owns them), 1024 drops detail rail, column caps 760, phone
+   bottom safe 24, fallback grouped center, chip selected solid. */
+.card { padding-bottom: calc(var(--sp-24) + var(--safe-bottom)); }
+.rail-actions { bottom: calc(var(--sp-24) + var(--safe-bottom)); }
+.card-summary { -webkit-line-clamp: 2; }
+#channels .chip.active { color: var(--text); font-weight: 750; }
+.chip-indicator { background: var(--card-2); }
+.smart-chip::before {
+  content: ""; display: inline-block; width: 6px; height: 6px;
+  border-radius: var(--r-circle); background: var(--accent);
+  margin-right: var(--sp-6); vertical-align: 1px;
+}
+.media-fallback {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: var(--sp-10);
+}
+@media (min-width: 700px) and (max-width: 1023px) {
+  .topbar-shell { max-width: 760px; }
+  .card-summary { -webkit-line-clamp: 5; }
+}
+@media (min-width: 1024px) {
+  .rail-actions { display: none; }
+  .card-summary { -webkit-line-clamp: 5; }
+  .hook { -webkit-line-clamp: 3; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  #detailRail { display: none; }
+  #feed { padding-right: var(--sp-24); }
+  .card-inner { width: min(640px, 100%); }
+}
+@media (min-width: 1600px) {
+  .card-inner { width: min(760px, 100%); }
+  .repo-title { font-size: 38px; }
+}

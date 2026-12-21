@@ -858,6 +858,12 @@ function slideHTML(x, first) {
   if (x.t === "video") return `<div class="slide slide-demo"><video class="slide-media" src="${esc(x.u)}" ${x.poster ? `poster="${esc(x.poster)}"` : ""} muted loop playsinline preload="${first ? "auto" : "metadata"}"></video></div>`;
   return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}"><img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
 }
+function cardSummary(it) {
+  const raw = String(it.summary_zh || it.summary || it.description || "");
+  const para = raw.split(/\n\s*\n/).map((x) => x.replace(/[#>*`_\[\]()]/g, " ").replace(/\s+/g, " ").trim())
+    .find((x) => x.length >= 40 && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation/i.test(x)) || "";
+  return decodeEnt(para).slice(0, 420);
+}
 function cardHTML(it) {
   const fresh = freshness(it);
   const topics = (it.topics || []).slice(0, 3);
@@ -875,12 +881,13 @@ function cardHTML(it) {
       <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
         <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(it.owner)}</span>
       </button>
-      <h2 class="repo-title" data-act="detail">${esc(it.owner)} <span class="slash">/</span> ${esc(it.name)}</h2>
+      <h2 class="repo-title" data-act="detail">${esc(it.name)}</h2>
       <p class="hook">${esc(shortHook(it))}</p>
+      <p class="card-summary">${esc(cardSummary(it))}</p>
       <div class="stats">
         ${it.source_label ? `<span class="source-label">${esc({ mentioned: T.srcMentioned, following: T.srcFollowing, related: T.srcRelated, live_new: T.srcLiveNew }[it.source_label] || "")}</span>` : ""}
         <span class="stat-star">${ICONS.star}${fmt(it.stars)}</span>
-        <span class="stat-fork">⑂ ${fmt(it.forks)}</span>
+        <span class="stat-fork">${ICONS.fork}${fmt(it.forks)}</span>
         ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
         ${fresh ? `<span>${esc(fresh)}</span>` : ""}
       </div>
@@ -2021,6 +2028,7 @@ function wireCard(card, it) {
   card.querySelectorAll("[data-author]").forEach((el) =>
     el.addEventListener("click", (e) => { e.stopPropagation(); openProfile(it.owner); }));
   wireTranslate(card.querySelector(".hook"), shortHook(it));
+  wireTranslate(card.querySelector(".card-summary"), cardSummary(it));
   card.querySelector(".act-star").addEventListener("click", () => toggleStar(it, card));
   card.querySelector(".act-share").addEventListener("click", () => shareRepo(it));
   card.querySelector(".act-fork").addEventListener("click", () => openForkSheet(it));
