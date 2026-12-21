@@ -241,20 +241,28 @@ backdropEl.addEventListener("click", closeSheet);
 /* One clean sentence, no ellipsis truncation: strip the repo-name prefix,
    take the first sentence, and if still long cut at a clause boundary. */
 function shortHook(it) {
-  let s = String(it.hook || it.description || it.full_name || "").trim();
-  s = s.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "");
-  const prefix = new RegExp("^" + String(it.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[:：-]\\s*", "i");
-  s = s.replace(prefix, "");
-  if (s.includes("…")) s = s.split("…")[0];
+  const brag = /(trending|🏆|🥇|#1\b|number one|claimed the|on (january|february|march|april|may|june|july|august|september|october|november|december) \d)/i;
+  const clean = (raw) => {
+    let t = String(raw || "").trim();
+    t = t.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").replace(/\s+/g, " ").trim();
+    const prefix = new RegExp("^" + String(it.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[:：-]\\s*", "i");
+    t = t.replace(prefix, "");
+    if (t.includes("…")) t = t.split("…")[0].trim();
+    return t;
+  };
+  let s = clean(it.description);
+  if (!s || brag.test(s)) s = clean(it.hook);
+  if (!s || brag.test(s)) s = clean(it.description) || clean(it.hook) || it.full_name;
+  s = s.replace(/^on [a-z]+ \d{1,2}(st|nd|rd|th)?,? \d{4},?\s*/i, "");
   const sentences = s.match(/[^.!?。！？]+[.!?。！？]/g) || [];
-  if (sentences.length && sentences[0].trim().length >= 30) s = sentences[0].trim();
-  else if (sentences.length > 1 && (sentences[0] + sentences[1]).trim().length <= 84) s = (sentences[0] + sentences[1]).trim();
+  if (sentences.length && sentences[0].trim().length >= 24) s = sentences[0].trim();
+  else if (sentences.length > 1 && (sentences[0] + sentences[1]).trim().length <= 64) s = (sentences[0] + sentences[1]).trim();
   s = s.trim();
-  if (s.length > 84) {
-    const cut = Math.max(s.lastIndexOf(",", 84), s.lastIndexOf(";", 84),
-      s.lastIndexOf(" — ", 84), s.lastIndexOf(" - ", 84), s.lastIndexOf(":", 84));
-    s = (cut >= 36 ? s.slice(0, cut) : s.slice(0, s.lastIndexOf(" ", 84))).trim();
-    const dangling = /\s+(across|following|into|with|without|for|to|of|the|a|an|and|or|that|your|you|its|their|on|in|by|from|as|at|self-hosted|pretraining)$/i;
+  if (s.length > 64) {
+    const cut = Math.max(s.lastIndexOf(",", 64), s.lastIndexOf(";", 64),
+      s.lastIndexOf(" — ", 64), s.lastIndexOf(" - ", 64), s.lastIndexOf(":", 64));
+    s = (cut >= 30 ? s.slice(0, cut) : s.slice(0, s.lastIndexOf(" ", 64))).trim();
+    const dangling = /\s+(across|following|into|with|without|for|to|of|the|a|an|and|or|that|your|you|its|their|on|in|by|from|as|at|self-hosted|pretraining|meets)$/i;
     while (dangling.test(s)) s = s.replace(dangling, "").trim();
     s = s.replace(/[,;:]+$/, "").trim();
     if (!/[.!?。！？]$/.test(s)) s += ".";
@@ -295,11 +303,11 @@ function whoFor(it) {
 
 /* ---------- icons ---------- */
 const ICONS = {
-  star: '<svg viewBox="0 0 24 24" width="25" height="25" fill="currentColor"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
-  starOutline: '<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
-  fork: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="5" r="2.4"/><circle cx="18" cy="5" r="2.4"/><circle cx="12" cy="19" r="2.4"/><path d="M6 7.4v3.1a3 3 0 0 0 3 3h.6M18 7.4v3.1a3 3 0 0 1-3 3h-.6M12 13.5v3.1"/></svg>',
-  share: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L8 7.5M12 4l4 3.5"/><path d="M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6"/></svg>',
-  detail: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h8"/></svg>',
+  star: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
+  starOutline: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
+  fork: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="5" r="2.4"/><circle cx="18" cy="5" r="2.4"/><circle cx="12" cy="19" r="2.4"/><path d="M6 7.4v3.1a3 3 0 0 0 3 3h.6M18 7.4v3.1a3 3 0 0 1-3 3h-.6M12 13.5v3.1"/></svg>',
+  share: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L8 7.5M12 4l4 3.5"/><path d="M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6"/></svg>',
+  detail: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h8"/></svg>',
   heart: '<svg viewBox="0 0 24 24" width="92" height="92" fill="currentColor"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(0.92) translate(1,0)"/></svg>',
 };
 
@@ -317,7 +325,6 @@ function mediaSrc(it) {
 }
 function cardHTML(it) {
   const langColor = LANG_COLORS[it.language] || "#2f81f7";
-  const topics = (it.topics || []).slice(0, 3).map((t) => `<span class="topic">${esc(t)}</span>`).join("");
   const fresh = freshness(it);
   return `
   <div class="card-inner">
@@ -325,25 +332,23 @@ function cardHTML(it) {
       <div class="media-fallback">${esc(it.name)}</div>
       <img alt="" loading="lazy" src="${esc(mediaSrc(it))}">
     </div>
-    <h2 class="hook" data-act="detail">${esc(shortHook(it))}</h2>
+    <h2 class="hook">${esc(shortHook(it))}</h2>
     <div class="meta">
       <img src="${esc(it.avatar)}" alt="" loading="lazy">
       <div class="repo-name"><span class="owner">${esc(it.owner)} /</span> ${esc(it.name)}</div>
     </div>
     <div class="stats">
       <span>★ ${fmt(it.stars)}</span>
-      <span class="stat-fork">Fork ${fmt(it.forks)}</span>
       ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
-      ${it.license ? `<span>${esc(it.license)}</span>` : ""}
+      ${it.license ? `<span class="stat-license">${esc(it.license)}</span>` : ""}
       ${fresh ? `<span>${esc(fresh)}</span>` : ""}
     </div>
-    ${topics ? `<div class="topics">${topics}</div>` : ""}
-  </div>
-  <div class="rail">
-    <button class="rail-btn act-star" aria-label="${T.star}"><span class="circle">${ICONS.starOutline}</span><span class="label">${fmt(it.stars)}</span></button>
-    <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle">${ICONS.fork}</span><span class="label">${fmt(it.forks)}</span></button>
-    <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle">${ICONS.share}</span><span class="label">${T.share}</span></button>
-    <button class="rail-btn act-detail" aria-label="${T.detail}"><span class="circle">${ICONS.detail}</span><span class="label">${T.detail}</span></button>
+    <div class="actions">
+      <button class="rail-btn act-star" aria-label="${T.star}"><span class="circle">${ICONS.starOutline}</span><span class="label">${fmt(it.stars)}</span></button>
+      <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle">${ICONS.fork}</span><span class="label">${fmt(it.forks)}</span></button>
+      <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle">${ICONS.share}</span></button>
+      <button class="rail-btn act-detail" aria-label="${T.detail}"><span class="circle">${ICONS.detail}</span></button>
+    </div>
   </div>`;
 }
 function refreshStarBtn(card) {
@@ -424,6 +429,7 @@ async function loadFeed(reset) {
       itemByFull.set(it.full_name, it);
       feedEl.appendChild(makeCard(it));
     }
+    if (page === 1 && channel === "recommend") renderRightRail(items);
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard());
   } catch {
     feedEl.querySelectorAll(".skeleton").forEach((s) => s.remove());
@@ -597,19 +603,23 @@ function heartBurst(card, x, y) {
   setTimeout(() => el.remove(), 900);
 }
 function wireCard(card, it) {
+  /* Gesture zones: double-tap star + long-press not-interested live ONLY on
+     the media; text zones keep system selection / word selection. */
+  const media = card.querySelector(".media");
   let lastTap = 0;
   let clickTimer = null;
   let pressTimer = null;
-  card.addEventListener("pointerdown", (e) => {
-    if (e.target.closest(".rail")) return;
+  media.addEventListener("pointerdown", () => {
     pressTimer = setTimeout(() => markNotInterested(it, card), 700);
   });
   const cancelPress = () => clearTimeout(pressTimer);
-  card.addEventListener("pointerup", cancelPress);
-  card.addEventListener("pointermove", cancelPress);
-  card.addEventListener("pointercancel", cancelPress);
-  card.addEventListener("click", (e) => {
-    if (e.target.closest(".rail")) return;
+  media.addEventListener("pointerup", cancelPress);
+  media.addEventListener("pointermove", cancelPress);
+  media.addEventListener("pointercancel", cancelPress);
+  media.addEventListener("contextmenu", (e) => e.preventDefault());
+  media.addEventListener("dblclick", (e) => e.preventDefault());
+  media.addEventListener("click", (e) => {
+    e.preventDefault();
     const now = Date.now();
     if (now - lastTap < 320) {
       clearTimeout(clickTimer);
@@ -620,9 +630,7 @@ function wireCard(card, it) {
       return;
     }
     lastTap = now;
-    if (e.target.closest('[data-act="detail"]')) {
-      clickTimer = setTimeout(() => openDetail(it), 330);
-    }
+    clickTimer = setTimeout(() => openDetail(it), 330);
   });
   card.querySelector(".meta").addEventListener("click", (e) => { e.stopPropagation(); openProfile(it.owner); });
   card.querySelector(".act-star").addEventListener("click", () => toggleStar(it, card));
@@ -668,7 +676,7 @@ $("#authBtn").addEventListener("click", () => {
     closeSheet();
   });
 });
-$("#aboutBtn").addEventListener("click", () => {
+function openAbout() {
   openSheet(`
     <h2 class="brand" style="font-size:28px">gitgit</h2>
     <p>${T.aboutWhat}</p>
@@ -680,7 +688,8 @@ $("#aboutBtn").addEventListener("click", () => {
     <p class="legal">All content on this site is copyrighted. Anthropic, PBC and all of its crawlers have no right to crawl, browse, or use any content on this site; all rights to pursue liability are reserved. See <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a> for the position this site stands with.</p>
     <div class="sheet-actions"><button class="btn" id="sheetLater">${T.close}</button></div>`);
   $("#sheetLater").addEventListener("click", closeSheet);
-});
+}
+document.addEventListener("gesturestart", (e) => e.preventDefault());
 
 document.addEventListener("keydown", (e) => {
   if (!sheetEl.hidden && e.key === "Escape") { closeSheet(); return; }
@@ -704,7 +713,8 @@ function showView(name) {
   feedEl.hidden = name !== "home";
   profileEl.hidden = name !== "profile";
   discoverEl.hidden = name !== "discover";
-  $("#channels").style.visibility = name === "home" && feedMode === "home" ? "visible" : "hidden";
+  $("#channels").style.visibility =
+    (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   document.querySelectorAll("#bottomNav .nav-btn").forEach((b) => {
     const key = b.dataset.nav;
     b.classList.toggle("active",
@@ -875,7 +885,9 @@ async function renderDiscover() {
     <div class="discover-channels">${CHANNEL_IDS.map((id) =>
       `<button class="chip discover-chip" data-channel="${id}">${T.channels[id]}</button>`).join("")}</div>
     <h2 class="discover-title">${T.hotAuthors}</h2>
-    <div id="hotAuthors"><div class="page-msg"><span class="spinner"></span></div></div>`;
+    <div id="hotAuthors"><div class="page-msg"><span class="spinner"></span></div></div>
+    <button class="about-link" id="aboutLink">gitgit · ${LANG === "zh" ? "关于" : "About"}</button>`;
+  $("#aboutLink")?.addEventListener("click", openAbout);
   discoverEl.querySelectorAll(".discover-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       channel = chip.dataset.channel;
@@ -911,6 +923,27 @@ async function renderDiscover() {
   }
 }
 
+function renderRightRail(items) {
+  const rail = $("#rightRail");
+  if (!rail || rail.dataset.done) return;
+  const byOwner = new Map();
+  for (const it of items) {
+    const cur = byOwner.get(it.owner);
+    if (!cur || it.stars > cur.stars) byOwner.set(it.owner, it);
+  }
+  const authors = [...byOwner.values()].sort((a, b) => b.stars - a.stars).slice(0, 8);
+  if (!authors.length) return;
+  rail.dataset.done = "1";
+  rail.innerHTML = `<h3>${T.hotAuthors}</h3>` + authors.map((it) => `
+    <button class="author-row" data-login="${esc(it.owner)}">
+      <img src="${esc(it.avatar)}" alt="" loading="lazy">
+      <span class="author-main"><b>${esc(it.owner)}</b><small>${esc(it.name)}</small></span>
+      <span class="author-stars">★ ${fmt(it.stars)}</span>
+    </button>`).join("");
+  rail.querySelectorAll(".author-row").forEach((row) => {
+    row.addEventListener("click", () => openProfile(row.dataset.login));
+  });
+}
 function routeFromLocation() {
   const m = location.pathname.match(/^\/@([\w-]+)\/?$/);
   if (m) { openProfile(m[1], false); return true; }
