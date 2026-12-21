@@ -2828,6 +2828,9 @@ html[data-theme="dark"] {
   --border: rgba(240,246,252,0.12); --text: #f0f6fc; --muted: #9198a1;
   --accent: #2f81f7; --sheet: #161b22; --glass: rgba(22,27,34,0.84);
   --glass-border: rgba(240,246,252,0.22);
+  --topic-bg: #0b1c35; --topic-fg: #79c0ff;
+  --topic-bg-hover: #1f6feb; --topic-fg-hover: #ffffff;
+  --status-dot: #3fb950;
   --amb-a: #10151d; --amb-b: #0d1117; --amb-c: #0a0e14;
   --shadow: 0 18px 50px rgba(0,0,0,0.5); color-scheme: dark;
 }
@@ -2836,6 +2839,9 @@ html[data-theme="light"] {
   --border: rgba(31,35,40,0.12); --text: #1f2328; --muted: #59636e;
   --accent: #0969da; --sheet: #ffffff; --glass: rgba(255,255,255,0.9);
   --glass-border: rgba(31,35,40,0.16);
+  --topic-bg: #ddf4ff; --topic-fg: #0550ae;
+  --topic-bg-hover: #0969da; --topic-fg-hover: #ffffff;
+  --status-dot: #1a7f37;
   --amb-a: #eef2f7; --amb-b: #f6f8fa; --amb-c: #e8edf3;
   --shadow: 0 12px 36px rgba(31,35,40,0.14); color-scheme: light;
 }
@@ -4142,4 +4148,102 @@ input, textarea { font-size: 16px; }
   }
   #chanMore { grid-area: more; flex: none; }
   .topbar-shell .topbar-actions { grid-area: actions; flex: none; }
+}
+
+/* ---------- v48 topbar right scroll-edge + GitHub topic tags ----------
+   松松修正: 渐隐材质本身是对的,错在遮罩吃选中字/下划线左尖。
+   Right edge only: a LINEAR fade+blur material (no rounded/elliptical
+   silhouette, no hard cut) lives inside the channels column.
+   Left edge has no mask at all, so the underline's round head is
+   never faded into a point. The active label+underline rest in a
+   safe zone clear of the fade (JS: 52px right inset), and if the
+   user scrolls the active tab into the fade zone the material
+   fades itself out first — it can never eat the selected tab. */
+.channels-wrap { display: contents; }
+.channels-fade { display: none; }
+@media (max-width: 1023px) {
+  .channels-wrap {
+    display: block; position: relative; grid-area: channels;
+    min-width: 0; height: 100%;
+  }
+  #channels { height: 100%; scroll-snap-type: none; }
+  #channels .chip { scroll-snap-align: none; }
+  .channels-fade {
+    display: block; position: absolute; top: 0; right: 0; bottom: 0;
+    width: 52px; z-index: 2; pointer-events: none;
+    border-radius: 0; corner-shape: round; clip-path: none;
+    opacity: 0; transition: opacity 180ms var(--ease-smooth);
+    background: linear-gradient(90deg, transparent 0%,
+      color-mix(in srgb, var(--bg-deep) 35%, transparent) 45%,
+      color-mix(in srgb, var(--bg-deep) 78%, transparent) 75%,
+      var(--bg-deep) 100%);
+    backdrop-filter: blur(3px) saturate(1.15);
+    -webkit-backdrop-filter: blur(3px) saturate(1.15);
+    mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 100%);
+  }
+  .channels-wrap.fade-on .channels-fade { opacity: 1; }
+  /* underline: complete pill, both round heads, no clip/mask */
+  #channels .chip-indicator {
+    border-radius: var(--r-pill); corner-shape: round;
+    clip-path: none; overflow: visible;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .channels-fade { transition: none; }
+}
+
+/* GitHub topic norm (Primer): topic = blue filled pill, no border,
+   hover inverts to solid accent. Contrast (WCAG AA, small text):
+   dark #79c0ff on #0b1c35 = 8.77:1, light #0550ae on #ddf4ff =
+   6.68:1, hover white on accent >= 4.63:1. Status/smart tags are
+   NOT topics: neutral surface + border + status dot, text token
+   (>= 13:1), so state and topic never read as the same thing. */
+.topic-chip, .topic-link[data-topic], .discover-chip[data-topic] {
+  background: var(--topic-bg); color: var(--topic-fg);
+  border: 1px solid transparent; font-weight: 600;
+  border-radius: var(--r-pill); corner-shape: round; clip-path: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.topic-chip:hover, .topic-chip:focus-visible,
+.topic-link[data-topic]:hover, .topic-link[data-topic]:focus-visible,
+.discover-chip[data-topic]:hover, .discover-chip[data-topic]:focus-visible {
+  background: var(--topic-bg-hover); color: var(--topic-fg-hover);
+  border-color: transparent;
+}
+.smart-chip {
+  background: var(--card-2); color: var(--text);
+  border: 1px solid var(--border); font-weight: 600;
+  border-radius: var(--r-pill); corner-shape: round; clip-path: none;
+  display: inline-flex; align-items: center;
+}
+.smart-chip::before {
+  content: ""; width: 6px; height: 6px; flex: none;
+  border-radius: var(--r-circle); corner-shape: round;
+  background: var(--status-dot); margin-right: var(--sp-6);
+}
+/* detail audience labels + external link chips: neutral, not topic */
+.topic {
+  background: var(--card-2); color: var(--text);
+  border: 1px solid transparent; font-weight: 600;
+  border-radius: var(--r-pill); corner-shape: round; clip-path: none;
+}
+.topic-link:not([data-topic]) {
+  background: transparent; color: var(--text);
+  border: 1px solid var(--border);
+}
+
+/* v48 rail labels unified: counts and words share one type style
+   (12px/16px/700, tabular numbers), one circle->label gap (4px),
+   one rail gap (10px); button height stays 64 = 44 + 4 + 16. */
+.rail-actions { gap: var(--sp-10); }
+.rail-btn { gap: var(--sp-4); }
+.settings-card .rec-note {
+  padding: 0 var(--sp-14) var(--sp-12); margin: 0;
+  font-size: 12.5px; line-height: 1.6; color: var(--muted);
+}
+.rail-btn .label, .rail-btn .label.rail-count {
+  font-size: 12px; line-height: 16px; height: 16px;
+  font-weight: 700; letter-spacing: 0;
+  font-variant-numeric: tabular-nums; text-align: center;
 }

@@ -50,7 +50,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -113,7 +113,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -186,6 +186,10 @@ const localSaved = new Set(store.get("saved", []));
 const notInterested = new Set(store.get("notInterested", []));
 const seen = new Set(store.get("seen", []));
 const langPref = store.get("langPref", {});
+const topicPref = store.get("topicPref", {});
+const authorPref = store.get("authorPref", {});
+/* Recommendation panel prefs: 0 less / 1 standard / 2 more. */
+const recPrefs = { explore: 1, fresh: 1, personal: 1, ...store.get("recPrefs", {}) };
 const blockedAuthors = new Set(store.get("blockedAuthors", []));
 const laterList = store.get("later", []); // [{full_name, ts}]
 let historyList = store.get("history", []); // [{full_name, ts}] newest first
@@ -197,6 +201,29 @@ function persistPrefs() {
   store.set("notInterested", [...notInterested].slice(-500));
   store.set("seen", [...seen].slice(-800));
   store.set("langPref", langPref);
+  store.set("topicPref", topicPref);
+  store.set("authorPref", authorPref);
+}
+/* Local taste learning (v48, see ALGORITHM.md): behaviour weights
+   in the spirit of Σ P(action)×V(action) — star/fork are strong
+   positives, later/detail/dwell weaker, quick skip/not-interested
+   negative. Stored only on this device; nothing is uploaded. */
+function learnTaste(it, weight) {
+  if (!it || !weight) return;
+  const clamp = (v) => Math.max(-5, Math.min(8, v));
+  if (it.language) {
+    const k = it.language.toLowerCase();
+    langPref[k] = clamp((langPref[k] || 0) + weight);
+  }
+  for (const t of (it.topics || []).slice(0, 6)) {
+    const k = String(t).toLowerCase();
+    topicPref[k] = clamp((topicPref[k] || 0) + weight * 0.7);
+  }
+  if (it.owner) {
+    const k = it.owner.toLowerCase();
+    authorPref[k] = clamp((authorPref[k] || 0) + weight * 0.8);
+  }
+  persistPrefs();
 }
 
 /* ---------- auth state machine ----------
@@ -1135,11 +1162,23 @@ function ambFromCard(card) {
 new MutationObserver(() => { if (ambLast) ambApply(ambLast); })
   .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
+let settledFull = null, settledSince = 0;
 const observer = new IntersectionObserver((entries) => {
   for (const e of entries) {
     if (!e.isIntersecting) continue;
     const card = e.target;
     const full = card.dataset.full;
+    if (full && full !== settledFull) {
+      /* dwell signal: >=6s on a card is a weak positive (like
+         watch-time), <1.2s quick skip a weak negative. */
+      if (settledFull && settledSince) {
+        const dwell = (Date.now() - settledSince) / 1000;
+        const prev = itemByFull.get(settledFull);
+        if (prev && dwell >= 6) learnTaste(prev, 0.5);
+        else if (prev && dwell < 1.2) learnTaste(prev, -0.15);
+      }
+      settledFull = full; settledSince = Date.now();
+    }
     if (full) {
       if (!seen.has(full)) seen.add(full);
       historyList = [{ full_name: full, ts: Date.now() },
@@ -1468,38 +1507,88 @@ function hashNum(str) {
 }
 const hashRand = (str) => (hashNum(str) % 10000) / 10000;
 
-/* Local ranking: pool score x session-seeded shuffle x taste weights,
-   diversity pass (no same author back-to-back, no 3 same-language). */
+/* Local ranking v48 (full write-up: ALGORITHM.md). The funnel is
+   the industry one, scaled to a zero-quota static pool:
+   recall = hourly multi-query pool + signed-in live supplement;
+   ranking = pool score x freshness x media quality x local taste
+   (language/topic/author, learned on-device from behaviour
+   weights) x session-seeded jitter; re-ranking = MMR-style
+   diversity (author/language/topic similarity penalty against
+   the last 3) + a deterministic exploration slot every 6th card
+   so the feed never collapses into a filter bubble. */
 function orderLocal(items, chan, seed) {
   const now = Date.now();
+  const tasteSignals = Object.keys(langPref).length + Object.keys(topicPref).length;
+  const personalScale = [0.3, 1, 1.7][recPrefs.personal] ?? 1;
+  const freshScale = [0.3, 1, 1.8][recPrefs.fresh] ?? 1;
   const scored = items.map((it) => {
-    let w = (it.score || 50) * (0.55 + 0.9 * hashRand(`${seed}:${chan}:${it.full_name}`));
+    /* jitter deliberately small (0.82-1.18): order is mostly the
+       score, randomness only breaks near-ties within a session */
+    let w = (it.score || 50) * (0.82 + 0.36 * hashRand(`${seed}:${chan}:${it.full_name}`));
     if (chan === "today" && it.created_at) {
       const age = Math.max(1, (now - Date.parse(it.created_at)) / 86400000);
       w += Math.min(40, Math.log10(it.stars / age + 1) * 18);
     }
+    /* freshness: recently pushed repos decay-boost, half-life ~14d */
+    if (it.pushed_at || it.updated_at) {
+      const ageD = Math.max(0, (now - Date.parse(it.pushed_at || it.updated_at)) / 86400000);
+      w *= 1 + 0.12 * freshScale * Math.pow(0.5, ageD / 14);
+    }
+    /* media quality: a real demo/screenshot beats a bare card */
+    const mediaN = (it.media_list || []).length;
+    if (mediaN >= 2) w *= 1.06; else if (mediaN === 1 || it.media) w *= 1.03;
+    else w *= 0.94;
+    /* local taste: language / topic / author preferences */
     if (it.language) {
       const lp = langPref[it.language.toLowerCase()] || 0;
-      w *= Math.max(0.4, 1 + lp * 0.08);
+      w *= Math.max(0.4, Math.min(1.5, 1 + lp * 0.06 * personalScale));
+    }
+    const topics = (it.topics || []).map((t) => String(t).toLowerCase());
+    if (topics.length) {
+      const tp = topics.reduce((s, t) => s + (topicPref[t] || 0), 0) / topics.length;
+      w *= Math.max(0.5, Math.min(1.45, 1 + tp * 0.07 * personalScale));
+    }
+    if (it.owner) {
+      const ap = authorPref[it.owner.toLowerCase()] || 0;
+      w *= Math.max(0.5, Math.min(1.4, 1 + ap * 0.05 * personalScale));
     }
     if (seen.has(it.full_name)) w *= 0.35;
-    if (!it.media) w *= 0.94;
-    return { it, w };
+    return { it, w, topics: new Set(topics) };
   }).sort((a, b) => b.w - a.w);
+  /* MMR re-ranking + exploration slot */
   const out = [];
-  const pool = scored.map((x) => x.it);
+  const pool = [...scored];
+  const exploreEvery = Math.max(3, ([10, 6, 4][recPrefs.explore] ?? 6) - (tasteSignals ? 0 : 1)); // cold start explores more
   while (pool.length) {
-    let idx = pool.findIndex((it) => {
-      const prev = out[out.length - 1];
-      const prev2 = out[out.length - 2];
-      if (prev && it.owner === prev.owner) return false;
-      if (prev && prev2 && it.language && it.language === prev.language && it.language === prev2.language) return false;
-      return true;
-    });
-    if (idx < 0) idx = 0;
-    out.push(pool.splice(idx, 1)[0]);
+    const pos = out.length;
+    let bestIdx = 0, bestVal = -Infinity;
+    const topW = pool[0].w || 1;
+    for (let i = 0; i < pool.length; i++) {
+      const cand = pool[i];
+      const prev = out[pos - 1];
+      if (prev && cand.it.owner === prev.it.owner) continue; // no same author adjacent
+      let penalty = 1;
+      for (const recent of out.slice(-3)) {
+        if (cand.it.language && cand.it.language === recent.it.language) penalty *= 0.86;
+        let overlap = 0;
+        for (const t of cand.topics) if (recent.topics.has(t)) overlap++;
+        if (overlap) penalty *= Math.max(0.7, 1 - overlap * 0.08);
+      }
+      let val = cand.w * penalty;
+      /* exploration: every Nth slot prefers a strong candidate the
+         taste model knows least about (unseen topics), provided it
+         is at least 55% as strong as the best remaining — bounded
+         exploration, never a random weak card. */
+      if (pos % exploreEvery === exploreEvery - 1 && cand.w >= topW * 0.55) {
+        const known = [...cand.topics].filter((t) => topicPref[t]).length;
+        const novelty = cand.topics.size ? 1 - known / cand.topics.size : 0.5;
+        val *= 1 + novelty * 0.9 * hashRand(`${seed}:explore:${cand.it.full_name}`);
+      }
+      if (val > bestVal) { bestVal = val; bestIdx = i; }
+    }
+    out.push(pool.splice(bestIdx, 1)[0]);
   }
-  return out;
+  return out.map((x) => x.it);
 }
 let localQueue = [];   // ordered remainder for current channel+seed
 let localQueueKey = "";
@@ -1661,6 +1750,7 @@ async function setStar(it, card, want) {
       return;
     }
     if (!res.ok) throw new Error("star failed");
+    learnTaste(it, want ? 2 : -1);
     toast(want ? T.starred : T.unstarred);
   } catch {
     if (want) { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
@@ -1720,6 +1810,7 @@ async function openForkSheet(it) {
       const data = await res.json();
       if (res.status === 401) { sessionExpired(it, "fork"); return; }
       if (!res.ok) throw new Error(data.error || "fork failed");
+      learnTaste(it, 2.5);
       closeSheet();
       toast(T.forked);
       if (data.fork_url) window.open(data.fork_url, "_blank", "noopener");
@@ -1793,7 +1884,7 @@ function renderDetailRail(it) {
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
       <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><p id="drSummary">${esc(cleanSummary((LANG === "zh" && d.summary_zh) || d.summary || d.description || T.noSummary))}</p></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
-        ${(d.topics || []).length ? `<div class="who-tags">${d.topics.slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}</div>
+        ${(d.topics || []).length ? `<div class="who-tags">${d.topics.slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>
       ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
         <div class="install-row"><code>${esc(d.install)}</code><button class="copy-btn" id="drCopy">${T.copy}</button></div></div>` : ""}
       <div class="detail-links">
@@ -1848,17 +1939,24 @@ function renderDeskNav() {
   }));
 }
 /* Channel tabs (v42 text tabs + sliding underline, free scroll;
-   v47 no-overlap: edge fade masks abolished — a mask over the
-   strip faded the active underline/labels. Scrollability is
-   signalled only by the chevron in its own grid column, and the
-   strip clips only at its column boundary. */
+   v48 right scroll-edge: linear fade+blur material restored on
+   the right only — left edge mask-free so the underline round
+   head is never faded to a point. The material must never eat
+   the selected label/underline: active rests clear of it (60px
+   safe zone) and if scrolled into the fade zone it fades out. */
 function chanHint() {
   const nav = $("#channels"), more = $("#chanMore");
   if (!nav || !more) return;
-  if (isDesktop()) { more.hidden = true; return; }
+  const wrap = nav.closest(".channels-wrap");
+  if (isDesktop()) { more.hidden = true; wrap?.classList.remove("fade-on"); return; }
   const max = nav.scrollWidth - nav.clientWidth, sl = nav.scrollLeft;
   more.hidden = max <= 4;
   more.textContent = sl >= max - 4 ? "\u2039" : "\u203a";
+  const active = nav.querySelector(".chip.active");
+  const navR = nav.getBoundingClientRect();
+  const actR = active?.getBoundingClientRect();
+  const activeInFade = !!actR && actR.right > navR.right - 56 && actR.left < navR.right;
+  wrap?.classList.toggle("fade-on", max > 4 && sl < max - 4 && !activeInFade);
 }
 function fitChannels() {
   const nav = $("#channels");
@@ -1877,6 +1975,7 @@ addEventListener("resize", () => { fitChannels(); if (isDesktop()) renderDetailR
 let detailToken = 0;
 async function openDetail(it) {
   if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  learnTaste(it, 0.6);
   const token = ++detailToken;
   const t0 = performance.now();
   // Instant first paint from card/pool data already in hand; README and
@@ -1941,7 +2040,7 @@ function renderDetail(detail, keepScroll = false) {
     <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${(detail.topics || []).length ? `<div class="who-tags">${detail.topics.slice(0, 8).map((t) =>
-      `<button class="topic topic-link" data-topic="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}
+      `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
     ${detail.install ? `
       <p class="sheet-label">${T.install}</p>
       <div class="install-row"><code>${esc(detail.install)}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
@@ -1980,8 +2079,7 @@ function renderDetail(detail, keepScroll = false) {
 }
 function markNotInterested(it, card) {
   notInterested.add(it.full_name);
-  if (it.language) langPref[it.language.toLowerCase()] = (langPref[it.language.toLowerCase()] || 0) - 1;
-  persistPrefs();
+  learnTaste(it, -1.5);
   closeSheet();
   toast(T.notInterestedDone);
   if (card) {
@@ -2080,7 +2178,7 @@ function wireCard(card, it) {
   laterBtn.addEventListener("click", () => {
     const i = laterList.findIndex((x) => x.full_name === it.full_name);
     if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
-    else { laterList.unshift({ full_name: it.full_name, ts: Date.now() }); toast(T.laterDone); }
+    else { laterList.unshift({ full_name: it.full_name, ts: Date.now() }); learnTaste(it, 1.2); toast(T.laterDone); }
     persistPrefs(); syncLater();
   });
   card.querySelector(".card-info")?.addEventListener("click", (e) => {
@@ -2121,13 +2219,14 @@ function renderChannels() {
   /* Position synchronously first — rAF can be throttled on iOS when the
      page loads in background, which left an unpositioned 2px indicator
      line and a capsule-less active chip. rAF/fonts/resize re-measure. */
-  /* v47 safe zone: the active label + underline must rest fully
-     inside the strip column (6px inset), never half under a
-     neighbour zone. Only on render, never fights user scroll. */
+  /* v48 safe zone: the active label + underline must rest fully
+     inside the strip column and clear of the right fade material
+     (6px left inset, 60px right inset = 52 fade + 8 breathing).
+     Only on render, never fights user scroll. */
   const activeChip = nav.querySelector(".chip.active");
   if (activeChip && !isDesktop()) {
     const lo = activeChip.offsetLeft - 6;
-    const hi = activeChip.offsetLeft + activeChip.offsetWidth + 6 - nav.clientWidth;
+    const hi = activeChip.offsetLeft + activeChip.offsetWidth + 60 - nav.clientWidth;
     if (nav.scrollLeft > lo) nav.scrollLeft = Math.max(0, lo);
     else if (nav.scrollLeft < hi) nav.scrollLeft = Math.max(0, hi);
   }
@@ -2158,9 +2257,11 @@ function renderChannels() {
       nav.querySelectorAll(".chip").forEach((c) =>
         c.classList.toggle("active", c.dataset.channel === channel));
       moveChipIndicator(nav);
+      chanHint();
       const sl = nav.scrollLeft, vw = nav.clientWidth;
-      const fullyVisible = chip.offsetLeft >= sl + 6 && chip.offsetLeft + chip.offsetWidth <= sl + vw - 6;
-      if (!fullyVisible) chip.scrollIntoView({ inline: "center", block: "nearest",
+      const fullyVisible = chip.offsetLeft >= sl + 6 && chip.offsetLeft + chip.offsetWidth <= sl + vw - 60;
+      if (!fullyVisible) nav.scrollTo({
+        left: Math.max(0, chip.offsetLeft + chip.offsetWidth + 60 - vw),
         behavior: reducedMotion ? "auto" : "smooth" });
       loadFeed(true);
     });
@@ -2683,7 +2784,7 @@ async function renderDiscover() {
     const topTopics = [...topicCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14);
     const topLangs = [...langCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     $("#topicRank").innerHTML = topTopics.map(([t, n]) =>
-      `<button class="chip discover-chip" data-topic="${esc(t)}">#${esc(t)} · ${n}</button>`).join("");
+      `<button class="chip discover-chip" data-topic="${esc(t)}">${esc(t)} · ${n}</button>`).join("");
     $("#langRank").innerHTML = topLangs.map(([l, n]) =>
       `<button class="chip discover-chip" data-lang="${esc(l)}">${esc(l)} · ${n}</button>`).join("");
     discoverEl.querySelectorAll("[data-topic]").forEach((b) =>
@@ -2767,6 +2868,17 @@ function renderSettings() {
           `<button data-trtarget="${id}" class="${trSettings().target === id ? "active" : ""}" aria-pressed="${trSettings().target === id}">${label}</button>`).join("")}
       </div>
     </div>
+    <h3 class="settings-title">${T.recTitle}</h3>
+    <div class="settings-card">
+      ${[["explore", T.recExplore], ["fresh", T.recFresh], ["personal", T.recPersonal]].map(([key, label]) => `
+      <div class="settings-row"><span>${label}</span></div>
+      <div class="segmented" role="group" aria-label="${label}">
+        ${[[0, T.recLow], [1, T.recStd], [2, T.recHigh]].map(([v, l]) =>
+          `<button data-rec="${key}:${v}" class="${recPrefs[key] === v ? "active" : ""}" aria-pressed="${recPrefs[key] === v}">${l}</button>`).join("")}
+      </div>`).join("")}
+      <button class="settings-row-btn" id="settingsRecReset">${T.recReset}</button>
+      <p class="legal rec-note">${T.recNote}</p>
+    </div>
     <h3 class="settings-title">${T.account}</h3>
     <div class="settings-card">
       ${auth.user
@@ -2822,6 +2934,20 @@ function renderSettings() {
       renderSettings();
       if (feedMode === "home") loadFeed(true);
     }));
+  settingsEl.querySelectorAll("[data-rec]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const [key, v] = b.dataset.rec.split(":");
+      recPrefs[key] = Number(v);
+      store.set("recPrefs", recPrefs);
+      renderSettings();
+      if (feedMode === "home") loadFeed(true);
+    }));
+  $("#settingsRecReset")?.addEventListener("click", () => {
+    for (const o of [langPref, topicPref, authorPref])
+      for (const k of Object.keys(o)) delete o[k];
+    persistPrefs(); renderSettings();
+    if (feedMode === "home") loadFeed(true);
+  });
   $("#settingsInstall")?.addEventListener("click", () => openInstallSheet());
   $("#settingsGuide")?.addEventListener("click", () => openGuide());
   $("#settingsHistory")?.addEventListener("click", () => renderLibrary("history"));
@@ -3018,7 +3144,7 @@ async function renderLibrary(tab) {
 function toggleLater(it) {
   const i = laterList.findIndex((x) => x.full_name === it.full_name);
   if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
-  else { laterList.unshift({ full_name: it.full_name, ts: Date.now() }); toast(T.laterDone); }
+  else { laterList.unshift({ full_name: it.full_name, ts: Date.now() }); learnTaste(it, 1.2); toast(T.laterDone); }
   persistPrefs();
 }
 function blockAuthor(it, card) {

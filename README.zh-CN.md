@@ -52,6 +52,10 @@ gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系
 动效遵循 [apple-motion](https://github.com/songoao25/apple-motion) 弹簧体系
 （只用 smooth / snappy / bouncy 三个弹簧）。
 
+推荐算法——召回来源、排序公式、行为权重、多样性重排、探索位与
+用户可调项——写在 [ALGORITHM.zh-CN.md](ALGORITHM.zh-CN.md)
+（[English](ALGORITHM.md)）。口味只在本机学习。
+
 ## 部署
 
 ```sh

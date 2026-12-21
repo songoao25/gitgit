@@ -64,6 +64,11 @@ GitHub, Inc. or the Git project.
 Motion follows the [apple-motion](https://github.com/songoao25/apple-motion)
 spring system (smooth / snappy / bouncy only).
 
+The recommendation algorithm — recall sources, ranking formula,
+behaviour weights, diversity re-ranking, exploration slot and user
+controls — is documented in [ALGORITHM.md](ALGORITHM.md)
+([简体中文](ALGORITHM.zh-CN.md)). Taste is learned on-device only.
+
 ## Deploy
 
 ```sh

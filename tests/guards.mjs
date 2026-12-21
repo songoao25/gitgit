@@ -228,14 +228,47 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
 // controls, glyph breathing room. The v47 block is the last word
 // on the topbar; scan it for the banned overlap mechanisms.
 {
-  const v47 = css.slice(css.indexOf("v47 topbar no-overlap"));
+  const v47 = css.slice(css.indexOf("v47 topbar no-overlap"), css.indexOf("v48 topbar right scroll-edge"));
   check("v47 topbar grid zones", v47.includes('grid-template-areas: "brand channels more actions"') && v47.includes("grid-template-columns: auto minmax(0, 1fr) auto auto"));
-  check("v47 no mask over channels", v47.includes("#channels.fade-l, #channels.fade-r, #channels.fade-l.fade-r {\n    mask-image: none") && !app.includes('classList.toggle("fade-'));
+  check("v47 strip itself mask-free (fade is separate material)", v47.includes("#channels.fade-l, #channels.fade-r, #channels.fade-l.fade-r {\n    mask-image: none"));
   check("v47 brand glyph room", v47.includes(".topbar-shell .brand {\n    grid-area: brand; overflow: visible;") && v47.includes("padding: var(--sp-4) var(--sp-3) var(--sp-6)"));
   check("v47 shell overflow visible", v47.includes("overflow: visible;\n  }\n  .topbar-shell .brand"));
   check("v47 underline pill no clip", v47.includes("#channels .chip-indicator {\n    border-radius: var(--r-pill); corner-shape: round;\n    clip-path: none; overflow: visible;"));
   check("v47 no negative margin / absolute in topbar block", !/margin(-[a-z]+)?:\s*-\d/.test(v47) && !v47.includes("position: absolute"));
-  check("v47 active chip safe zone", app.includes("v47 safe zone") && app.includes("chip.offsetLeft >= sl + 6"));
+  check("v48 active chip safe zone clears fade", app.includes("v48 safe zone") && app.includes("chip.offsetLeft + chip.offsetWidth <= sl + vw - 60"));
   check("v47 strip scroll padding = inset", v47.includes("scroll-padding-inline: var(--sp-6)") && v47.includes("#channels .chip { scroll-margin-inline: var(--sp-6); }"));
+}
+// v48 right scroll-edge linear fade+blur (no elliptical outline,
+// no hard cut), selected tab never eaten; GitHub topic tags.
+{
+  const v48 = css.slice(css.indexOf("v48 topbar right scroll-edge"));
+  check("v48 fade linear no radius", v48.includes("background: linear-gradient(90deg, transparent 0%,") && v48.includes("border-radius: 0; corner-shape: round; clip-path: none;"));
+  check("v48 fade blur masked linear", v48.includes("backdrop-filter: blur(3px)") && v48.includes("mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 100%)"));
+  check("v48 fade pointer-events none", v48.includes("pointer-events: none"));
+  check("v48 fade absolute only inside channels column", v48.includes(".channels-wrap {\n    display: block; position: relative; grid-area: channels;") && !/margin(-[a-z]+)?:\s*-\d/.test(v48));
+  check("v48 fade yields to active", app.includes("activeInFade") && app.includes('wrap?.classList.toggle("fade-on"'));
+  check("v48 no snap fighting safe zone", v48.includes("#channels { height: 100%; scroll-snap-type: none; }"));
+  check("v48 underline pill round heads", v48.includes("#channels .chip-indicator {\n    border-radius: var(--r-pill); corner-shape: round;"));
+  check("v48 topic tokens AA", css.includes("--topic-fg: #79c0ff") && css.includes("--topic-fg: #0550ae") && css.includes("--topic-bg: #ddf4ff"));
+  check("v48 topic blue status neutral", v48.includes(".topic-chip, .topic-link[data-topic]") && v48.includes("background: var(--topic-bg); color: var(--topic-fg);") && v48.includes(".smart-chip {\n  background: var(--card-2); color: var(--text);"));
+  check("v48 status dot distinguishes", v48.includes("background: var(--status-dot); margin-right: var(--sp-6);"));
+  check("v48 topic no hash prefix", !app.includes('#${esc(t)}'));
+}
+// v48 rail labels unified + recommendation algorithm (behaviour
+// weights, MMR diversity, exploration slot, reduced jitter,
+// adjustable panel, ALGORITHM.md in repo).
+{
+  const v48 = css.slice(css.indexOf("v48 rail labels unified"));
+  check("v48 rail label unified type", v48.includes(".rail-btn .label, .rail-btn .label.rail-count {") && v48.includes("font-size: 12px; line-height: 16px; height: 16px;"));
+  check("v48 rail gaps unified", v48.includes(".rail-actions { gap: var(--sp-10); }") && v48.includes(".rail-btn { gap: var(--sp-4); }"));
+  check("v48 behaviour weights", app.includes("learnTaste(it, 2.5)") && app.includes("learnTaste(it, want ? 2 : -1)") && app.includes("learnTaste(it, 1.2)") && app.includes("learnTaste(it, -1.5)"));
+  check("v48 dwell signal", app.includes("dwell >= 6") && app.includes("dwell < 1.2"));
+  check("v48 taste tables local", app.includes('store.get("topicPref"') && app.includes('store.get("authorPref"'));
+  check("v48 reduced jitter", app.includes("0.82 + 0.36 * hashRand") && !app.includes("0.55 + 0.9 * hashRand"));
+  check("v48 MMR diversity", app.includes("MMR re-ranking") && app.includes("penalty *= 0.86"));
+  check("v48 exploration slot bounded", app.includes("exploreEvery") && app.includes("cand.w >= topW * 0.55"));
+  check("v48 rec panel", app.includes('data-rec="${key}:${v}"') && app.includes("settingsRecReset") && app.includes('store.get("recPrefs"'));
+  const fs = await import("node:fs");
+  check("v48 ALGORITHM docs in repo", fs.existsSync(new URL("../ALGORITHM.md", import.meta.url)) && fs.existsSync(new URL("../ALGORITHM.zh-CN.md", import.meta.url)));
 }
 process.exit(fails ? 1 : 0);
