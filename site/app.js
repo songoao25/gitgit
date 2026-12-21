@@ -963,7 +963,7 @@ function cardHTML(it) {
   <div class="rail-actions">
     <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label rail-count">${fmt(it.stars)}</span></button>
     <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle"><span class="rail-icon">${ICONS.fork}</span></span><span class="label rail-count">${fmt(it.forks)}</span></button>
-    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(it.full_name)}">·</span></button>
+    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(it.full_name)}">${T.comments}</span></button>
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
     <button class="rail-btn act-later" aria-label="${T.later}"><span class="circle"><span class="rail-icon">${ICONS.bookmark}</span></span><span class="label">${T.later}</span></button>
   </div>`;
@@ -3129,7 +3129,7 @@ const commentCountCache = store.get("commentCounts", {});
 function paintCommentCounts() {
   document.querySelectorAll("[data-comment-count]").forEach((el) => {
     const c = commentCountCache[el.dataset.commentCount];
-    el.textContent = c ? fmt(c.n) : "·";
+    el.textContent = c && c.n > 0 ? fmt(c.n) : T.comments;
   });
 }
 let commentCountsBusy = false;

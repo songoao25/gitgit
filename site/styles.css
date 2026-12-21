@@ -4312,3 +4312,14 @@ input, textarea { font-size: 16px; }
 .news-post-img { width: 100%; border-radius: var(--r-lg); margin: var(--sp-12) 0; }
 #sheetBody .news-post-body { color: var(--text); font-size: 16px; line-height: 1.7; user-select: text; }
 .news-title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+
+/* v51 rail five-button rhythm + optical centering.
+   Root cause of past misalignment: Octicon paths are not optically
+   centred in their 16px box (star mass sits high, comment tail
+   pulls the bbox down-left), and the correction lived on .ic
+   without a rule for the new comment button. Measured with
+   getBBox() against the circle centre (shot-v51.mjs asserts
+   |dx|,|dy| <= 0.5px for every rail icon). */
+.rail-btn.act-star .ic { transform: translate(1px, 2px); }
+.rail-btn.act-share .ic { transform: translate(1.75px, 1px); }
+.rail-btn.act-comment .ic { transform: translate(1px, 1px); }

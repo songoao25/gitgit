@@ -295,4 +295,12 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   const api = fs.readFileSync(new URL("../site/functions/api/news.js", import.meta.url), "utf8");
   check("v50 news public sources cached", api.includes("hnrss.org") && api.includes("s-maxage=1800"));
 }
+// v51 rail rhythm + optical centering locked by measurement
+{
+  check("v51 optical corrections", css.includes(".rail-btn.act-comment .ic { transform: translate(1px, 1px); }") && css.includes(".rail-btn.act-star .ic { transform: translate(1px, 2px); }"));
+  check("v51 comment label word not dot", app.includes('data-comment-count="${esc(it.full_name)}">${T.comments}</span>'));
+  const fs = await import("node:fs");
+  const shot = fs.readFileSync(new URL("../shot-v51.mjs", import.meta.url), "utf8");
+  check("v51 measurement guard asserts", shot.includes("Math.abs(r.iconDx) > 0.5") && shot.includes("process.exit(bad.length || rhythmBad ? 1 : 0)"));
+}
 process.exit(fails ? 1 : 0);
