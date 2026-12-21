@@ -19,7 +19,7 @@ check("no heart icon refs", !/heart/i.test(app));
 check("Octicons star path", app.includes("M8 .25a.75.75 0 0 1 .673.418"));
 check("no bare dash empty state", !app.includes('page-msg">—'));
 check("emptyState component used >=6", (app.match(/emptyState\(/g) || []).length >= 6);
-check("rate limit is toast not banner", app.includes("toast(T.profilePartial)") && !app.includes('class="profile-partial"'));
+check("rate limit silent no toast no banner", !app.includes("toast(T.profilePartial)") && !app.includes('class="profile-partial"'));
 check("auto-translate default on", app.includes("auto: true"));
 check("install prompt suppressed", app.includes('addEventListener("beforeinstallprompt"'));
 check("alignment flex rows", /\.settings-row-btn[^{]*\{[^}]*align-items: center/.test(css) || css.includes(".settings-row-btn, .btn"));
@@ -43,7 +43,7 @@ check("live supplement merge", app.includes("/api/live-feed") && app.includes("s
 check("segmented groove track", css.includes("#channels {") && css.includes("inset 0 1px 3px"));
 
 check("profile proxy when signed in", app.includes("/api/profile?login="));
-check("no toast when content showing", app.includes("data.partial && !hasContent && !auth.user"));
+check("no toast when content showing", !app.includes("toast(T.profilePartial)"));
 
 check("no 喜欢/收藏 residue", !/喜欢|收藏/.test(app.slice(app.indexOf("zh: {"), app.indexOf("en: {"))));
 check("rail four buttons", app.includes("act-fork") && app.includes("act-later") && !app.includes("act-github"));
@@ -172,7 +172,7 @@ check("v40 landscape compact rail", css.includes("@media (max-height: 500px) and
 check("v40 profile proxy when unknown auth", app.includes('let useDirect = !auth.user && auth.state === "ready"') && app.includes("res.status === 401 && !auth.user"));
 check("v40 profile sections not masked empty", app.includes("data.repos_ok") && app.includes("data.starred_ok"));
 check("v40 profile server section flags", readFileSync(new URL("../site/functions/api/profile.js", import.meta.url), "utf8").includes("repos_ok: !!repos"));
-check("v40 no rate text when signed in or cached", app.includes("data.partial && !auth.user && !hasContent"));
+check("v44 rate silent degrade", app.includes("rate-limit: silent degrade, never a toast"));
 check("v40 topbar right group pinned", css.includes("#chanMore { margin-left: auto; flex: none; }") && css.includes("#chanMore[hidden] { display: block; visibility: hidden; }"));
 check("v40 authBtn fixed width no jitter", css.includes(".topbar-shell #authBtn { width: var(--sp-44); min-width: var(--sp-44); padding: 0; }"));
 check("v40 chip weight stable on switch", css.includes("#channels .chip.active { font-weight: 700; }"));
@@ -219,5 +219,8 @@ check("v42 session sliding renewal", readFileSync(new URL("../site/functions/api
 check("v42 star direct fork confirm", app.includes("function openForkSheet") && !app.includes("starConfirm"));
 check("v42 logged-out star no optimistic", app.includes("No optimistic starred state before login succeeds") && app.includes("return !!auth.user && auth.starred.has(full)"));
 check("v43 notifications center", app.includes("openNotifications") && app.includes("notifMarkAll"));
-check("v43 topbar no fade mask", css.includes("v43 topbar: no edge fade"));
+check("v44 fade kept underline clear", css.includes("underline never sits under the mask"));
+check("v44 no rate-limit toast", !app.includes("toast(T.profilePartial)") && !app.includes("T.profileRate :"));
+check("v44 toast solid", css.includes("v44 toast solid opaque"));
+check("v45 press unified + works meta icons", css.includes("v45 press states unified") && app.includes('class="stat-item">${ICONS.fork}'));
 process.exit(fails ? 1 : 0);

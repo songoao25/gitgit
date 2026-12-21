@@ -4014,12 +4014,25 @@ input, textarea { font-size: 16px; }
 .info-stat-grid b { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
 .info-stat-grid small { font-size: 13px; font-weight: 600; color: var(--muted); }
 
-/* v43 topbar: no edge fade (松松: 去渐隐整字显示). Scroll hint is the
-   chevron alone; snap aligns whole labels, never half a word. */
+/* v43 topbar: fade material kept (修正理解), whole labels visible,
+   underline clear of mask; snap aligns whole labels. */
 @media (max-width: 1023px) {
-  #channels, #channels.fade-l, #channels.fade-r, #channels.fade-l.fade-r {
-    mask-image: none; -webkit-mask-image: none;
+  /* fade material kept; narrow 14px + scroll padding so the active
+     underline never sits under the mask (left-clip fix) */
+  #channels.fade-r {
+    mask-image: linear-gradient(90deg, var(--c-76a24952) calc(100% - 14px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, var(--c-76a24952) calc(100% - 14px), transparent);
   }
+  #channels.fade-l {
+    mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 14px);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 14px);
+  }
+  #channels.fade-l.fade-r {
+    mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 14px, var(--c-76a24952) calc(100% - 14px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 14px, var(--c-76a24952) calc(100% - 14px), transparent);
+  }
+  #channels { scroll-padding-inline: var(--sp-18); }
+  #channels .chip { scroll-margin-inline: var(--sp-18); }
   #channels { gap: var(--sp-18); scroll-snap-type: x proximity; }
   #channels .chip { scroll-snap-align: start; }
   .brand { font-size: 20px; }
@@ -4043,3 +4056,39 @@ input, textarea { font-size: 16px; }
 .notif-row:not(.unread) .notif-main b { font-weight: 500; color: var(--muted); }
 .notif-main small { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notif-dot { width: var(--sp-9); height: var(--sp-9); border-radius: var(--r-pill); background: var(--accent); flex: none; }
+
+/* v44 toast solid opaque (iOS/GitHub prompt system): no glass blur */
+#toast {
+  background: var(--card-2); backdrop-filter: none; -webkit-backdrop-filter: none;
+  border: 1px solid var(--border); color: var(--text);
+  border-radius: var(--r-pill); padding: var(--sp-10) var(--sp-18);
+  font-size: 14px; font-weight: 600; box-shadow: var(--shadow);
+  bottom: calc(var(--sp-96) + var(--safe-bottom));
+}
+/* v44 works meta one line, icon+number baseline aligned */
+.work-stats {
+  display: flex; align-items: center; gap: var(--sp-6);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.work-stats .stat-star { display: inline-flex; align-items: center; gap: var(--sp-4); }
+.work-stats .ic { width: 14px; height: 14px; }
+.work-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* v45 works meta: star/fork identical icon+number units, one line */
+.work-stats .stat-item { display: inline-flex; align-items: center; gap: var(--sp-4); }
+.work-stats .stat-lang { margin-left: var(--sp-2); }
+/* v45 press states unified (Apple HIG): large surfaces 0.985, buttons
+   0.98, chips/segmented 0.96, icon circles 0.94; rows highlight only.
+   Card press interaction kept. Transition on transform, spring ease. */
+.btn, .follow-btn, .mirror-link, .meta-author { transition: transform 180ms var(--ease-snappy); }
+.btn:active, .follow-btn:active, .mirror-link:active, .meta-author:active { transform: scale(0.98); }
+.chip:active, .topic-chip:active, .segmented button:active, .topic-link:active { transform: scale(0.96); }
+.icon-btn:active, .sheet-close:active, .glass-btn:active, #searchBtn:active { transform: scale(0.94); }
+.rail-btn:active { transform: none; }
+.rail-btn:active .circle { transform: scale(0.92); }
+.work-tile:active, .author-row:active, .notif-row:active { transform: scale(0.985); }
+.menu-row:active, .settings-row-btn:active { background: var(--card-2); transform: none; }
+.card .media:active { transform: scale(0.995); }
+@media (prefers-reduced-motion: reduce) {
+  .btn:active, .chip:active, .work-tile:active, .rail-btn:active .circle { transform: none; }
+}

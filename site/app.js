@@ -2459,7 +2459,7 @@ function workTile(it) {
     <span class="work-info">
       <span class="work-name">${esc(it.owner)} / ${esc(it.name)}</span>
       <span class="work-hook">${esc(shortHook(it))}</span>
-      <span class="work-stats"><span class="stat-star">${ICONS.star}${fmt(it.stars)}</span> · ${T.fork} ${fmt(it.forks)}${it.language ? ` · ${esc(it.language)}` : ""}</span>
+      <span class="work-stats"><span class="stat-item">${ICONS.star}${fmt(it.stars)}</span><span class="stat-item">${ICONS.fork}${fmt(it.forks)}</span>${it.language ? `<span class="stat-lang">${esc(it.language)}</span>` : ""}</span>
     </span>
   </button>`;
 }
@@ -2514,10 +2514,7 @@ function starredGroups(items) {
 function renderProfile() {
   const { data, tab } = profileCtx;
   const hasContent = data.works.length || data.liked.length || (data.forks || []).length;
-  if (data.partial && !hasContent && !auth.user && !profileCtx.rateToasted) {
-    profileCtx.rateToasted = true;
-    setTimeout(() => toast(T.profilePartial), 350);
-  }
+  /* rate-limit: silent degrade, never a toast (松松定版) */
   const u = data.user;
   const items = tab === "works" ? data.works : tab === "forks" ? (data.forks || []) : data.liked;
   const totalStars = data.works.reduce((sum, it) => sum + (it.stars || 0), 0);
@@ -2558,7 +2555,7 @@ function renderProfile() {
   ${items.length
     ? (tab === "liked" ? starredGroups(items) : `<div class="work-grid">${items.map(workTile).join("")}</div>`)
     : emptyState(tab === "works" ? ICONS.image : ICONS.starOutline,
-        (data.partial && !auth.user && !hasContent) ? T.profileRate : (tab === "works" ? T.emptyWorks : tab === "forks" ? T.emptyForks : T.emptyLiked))}`;
+        (tab === "works" ? T.emptyWorks : tab === "forks" ? T.emptyForks : T.emptyLiked))}`;
   profileEl.querySelectorAll(".profile-tabs button").forEach((b) => {
     b.addEventListener("click", () => { profileCtx.tab = b.dataset.tab; renderProfile(); });
   });
@@ -2963,7 +2960,7 @@ async function runSearch(q) {
           openListFeed(items, tile.dataset.full, `← ${T.search}`, () => openSearch())));
     }
   } catch (e) {
-    box.innerHTML = `<div class="page-msg">${esc(e.rateLimited ? T.rateLimited : T.profileError)}</div>`;
+    box.innerHTML = `<div class="page-msg">${esc(T.searchEmpty)}</div>`;
   }
 }
 
