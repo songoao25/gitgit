@@ -66,13 +66,14 @@ async function searchRepos(q, sort) {
 async function enrichOne(item) {
   const url = `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/README.md`;
   try {
-    const res = await fetch(url, { headers: { "User-Agent": HEADERS["User-Agent"] } });
+    const res = await fetch(url, { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const md = (await res.text()).slice(0, 300000);
-      const parsed = parseReadme(md, item.full_name, item.default_branch);
+      const parsed = parseReadme(md, item.full_name, item.default_branch, item.description);
       item.hook = parsed.hook || cleanDescription(item.description);
       item.summary = parsed.summary;
       item.media = parsed.media;
+      item.media_list = parsed.media_list;
       item.install = parsed.install;
       const deploy = [];
       const deployRe = /https:\/\/(?:deploy\.workers\.cloudflare\.com|vercel\.com\/new|app\.netlify\.com\/start)[^\s)"'<>]*/g;
@@ -84,18 +85,24 @@ async function enrichOne(item) {
       item.deploy = deploy;
     }
   } catch { /* metadata-only fallback */ }
-  /* Chinese README variant for zh-system detail sheets. */
-  for (const name of ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
-                      "README.zh.md", "README_zh-CN.md", "README-zh.md"]) {
-    try {
-      const r = await fetch(
-        `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/${name}`,
-        { headers: { "User-Agent": HEADERS["User-Agent"] } });
-      if (!r.ok) continue;
-      const parsed = parseReadme((await r.text()).slice(0, 300000),
-        item.full_name, item.default_branch);
+  /* Chinese README variant for zh-system detail sheets (parallel probe,
+     skipped when already known — sequential probing dominated build time). */
+  if (!item.summary_zh && !process.env.SKIP_ZH) {
+    const names = ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
+                   "README.zh.md", "README_zh-CN.md", "README-zh.md"];
+    const texts = await Promise.all(names.map(async (name) => {
+      try {
+        const r = await fetch(
+          `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/${name}`,
+          { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(8000) });
+        return r.ok ? (await r.text()).slice(0, 300000) : null;
+      } catch { return null; }
+    }));
+    for (const text of texts) {
+      if (!text) continue;
+      const parsed = parseReadme(text, item.full_name, item.default_branch, item.description);
       if (parsed.summary) { item.summary_zh = parsed.summary; break; }
-    } catch { /* next candidate */ }
+    }
   }
   if (!item.hook) item.hook = cleanDescription(item.description);
   item.enriched_at = new Date().toISOString();
@@ -120,7 +127,7 @@ async function main() {
         const old = byName.get(fresh.full_name);
         if (old) {
           const keep = {
-            hook: old.hook, media: old.media, install: old.install,
+            hook: old.hook, media: old.media, media_list: old.media_list, install: old.install,
             summary: old.summary, summary_zh: old.summary_zh, deploy: old.deploy, enriched_at: old.enriched_at,
           };
           Object.assign(old, fresh, keep);
@@ -148,7 +155,7 @@ async function main() {
   items = items.slice(0, 420);
 
   /* Enrich stale/missing README data, highest score first, bounded. */
-  const stale = (it) => !it.enriched_at || now - Date.parse(it.enriched_at) > 7 * DAY;
+  const stale = (it) => !it.enriched_at || !Array.isArray(it.media_list) || now - Date.parse(it.enriched_at) > 7 * DAY;
   const candidates = items.filter(stale).slice(0, 360);
   let done = 0;
   const queue = [...candidates];
@@ -170,6 +177,7 @@ async function main() {
   for (const it of items) {
     if (it.summary && it.summary.length > 700) it.summary = it.summary.slice(0, 700);
     if (it.topics) it.topics = it.topics.slice(0, 8);
+    if (it.media_list) it.media_list = it.media_list.slice(0, 6);
   }
   if (items.length < 200 && (prev.items || []).length >= 200) {
     console.error(`pool collapsed to ${items.length}; keeping previous feed.json`);
@@ -180,7 +188,8 @@ async function main() {
     source: "github-actions",
     count: items.length,
     enriched_count: items.filter((i) => i.summary || i.media).length,
-    with_media: items.filter((i) => i.media).length,
+    with_media: items.filter((i) => (i.media_list || []).length).length,
+    with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
     search_ok: searchOk,
     errors,
     items,
@@ -190,4 +199,37 @@ async function main() {
   if (feed.count < 300) console.log("WARNING: pool below 300");
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+async function enrichOnly() {
+  const prev = JSON.parse(await readFile(OUT, "utf8"));
+  const items = prev.items || [];
+  const queue = [...items];
+  let done = 0;
+  await Promise.all(Array.from({ length: 24 }, async () => {
+    while (queue.length) {
+      const it = queue.shift();
+      await enrichOne(it);
+      if (++done % 60 === 0) {
+        console.log("enriched", done, "/", items.length);
+        await writeFile(OUT, JSON.stringify({ ...prev, items })).catch(() => {});
+      }
+    }
+  }));
+  const now = Date.now();
+  for (const it of items) {
+    it.score = scoreRepo(it, now);
+    if (it.summary && it.summary.length > 700) it.summary = it.summary.slice(0, 700);
+    if (it.topics) it.topics = it.topics.slice(0, 8);
+    if (it.media_list) it.media_list = it.media_list.slice(0, 6);
+  }
+  items.sort((a, b) => b.score - a.score);
+  const feed = { ...prev, generated_at: new Date(now).toISOString(),
+    count: items.length,
+    enriched_count: items.filter((i) => i.summary || (i.media_list || []).length).length,
+    with_media: items.filter((i) => (i.media_list || []).length).length,
+    with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
+    items };
+  await writeFile(OUT, JSON.stringify(feed));
+  console.log(`enrich-only: ${feed.count} repos, ${feed.with_media} with media, ${feed.with_demo} with demo gif/video`);
+}
+if (process.argv.includes("--enrich-only")) enrichOnly().catch((e) => { console.error(e); process.exit(1); });
+else main().catch((e) => { console.error(e); process.exit(1); });

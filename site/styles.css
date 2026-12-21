@@ -1928,3 +1928,79 @@ body.squircle-fallback .work-tile { box-shadow: none; }
 .detail-secondary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .detail-secondary .btn { min-height: 48px; }
 .readme-lang { color: var(--muted); font-size: 12.5px; margin-top: -6px; }
+
+/* ---------- v20 smart media carousel + gallery + smart tags ----------
+   Cover stays 2:1 continuous-curvature; README demo media slides inside,
+   OG card last. Horizontal scroll-snap, direction-locked vs vertical feed. */
+.card .media { touch-action: pan-x pan-y; }
+.carousel {
+  position: absolute; inset: 0; display: flex; overflow-x: auto;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+  overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+}
+.carousel::-webkit-scrollbar { display: none; }
+.carousel .slide {
+  flex: 0 0 100%; height: 100%; scroll-snap-align: center;
+  scroll-snap-stop: always; position: relative; overflow: hidden;
+  background: var(--card-2);
+}
+.carousel .slide-media {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; display: block;
+}
+.carousel .slide-og .slide-media { background: #fff; }
+.carousel .slide-broken { display: none; }
+.media-badge {
+  position: absolute; left: 12px; bottom: 12px; z-index: 3;
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  color: #fff; background: rgba(13,17,23,0.62);
+  backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  pointer-events: none;
+}
+.carousel-dots {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  display: flex; gap: 6px; z-index: 3; pointer-events: none;
+  padding: 5px 8px; border-radius: 999px; background: rgba(13,17,23,0.38);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.carousel-dots .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(255,255,255,0.45); transition: transform 220ms ease, background 220ms ease;
+}
+.carousel-dots .dot.on { background: #fff; transform: scale(1.35); }
+.smart-chip {
+  padding: 7px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
+  color: var(--accent, #2f81f7);
+  background: color-mix(in srgb, var(--accent, #2f81f7) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #2f81f7) 38%, transparent);
+  display: inline-flex; align-items: center; min-height: 36px;
+}
+/* detail media gallery: horizontal snap, large view, kind caption */
+.gallery {
+  display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+  scrollbar-width: none; overscroll-behavior-x: contain;
+  margin: 0 -20px; padding: 2px 20px 6px;
+}
+.gallery::-webkit-scrollbar { display: none; }
+.gallery-item {
+  flex: 0 0 86%; margin: 0; scroll-snap-align: center; position: relative;
+  aspect-ratio: 16 / 10; border-radius: var(--r-lg, 20px); overflow: hidden;
+  background: var(--card-2); border: 1px solid var(--border);
+}
+.gallery-item img, .gallery-item video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; display: block; cursor: zoom-in;
+}
+.gallery-item.slide-og img { background: #fff; }
+.gallery-item figcaption {
+  position: absolute; left: 10px; bottom: 10px; padding: 3px 9px;
+  border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff;
+  background: rgba(13,17,23,0.62); backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px); pointer-events: none;
+}
+@supports (corner-shape: squircle) {
+  .gallery-item { corner-shape: squircle; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carousel-dots .dot { transition: none; }
+}

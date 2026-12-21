@@ -20,28 +20,71 @@ function resolveMedia(url, fullName, branch) {
   return `https://raw.githubusercontent.com/${fullName}/${branch || "main"}/${parts.join("/")}`;
 }
 
-export function extractMedia(md, fullName, branch) {
-  const candidates = [];
-  const mdImg = /!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
-  let m;
-  while ((m = mdImg.exec(md)) && candidates.length < 24) candidates.push(m[1]);
+/* Mine ALL valuable README media, ranked: demo video > demo GIF >
+   big screenshot > architecture diagram > other image. Badges, logos,
+   sponsor walls, avatars and tiny icons are filtered out. Each entry:
+   {t: "video"|"gif"|"img", u: url, k: "demo"|"shot"|"arch", w?, h?} */
+const LOGO_MEDIA = /(^|[\/_-])(logo|icon|favicon|avatar|banner|header|cover|og[-_]?image|social[-_]?preview)([\/_.-]|$)/i;
+export function extractMediaList(md, fullName, branch) {
+  const found = []; // {url, alt, w, h, pos}
+  let m, pos = 0;
+  const mdImg = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  while ((m = mdImg.exec(md)) && found.length < 40)
+    found.push({ url: m[2], alt: m[1] || "", pos: pos++ });
   const htmlImg = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
-  while ((m = htmlImg.exec(md)) && candidates.length < 32) {
+  while ((m = htmlImg.exec(md)) && found.length < 56) {
     const tag = m[0];
     const w = tag.match(/width=["']?(\d+)/i);
+    const h = tag.match(/height=["']?(\d+)/i);
+    const alt = tag.match(/alt=["']([^"']*)["']/i);
     if (w && parseInt(w[1], 10) < 240) continue; // logo / avatar sized
-    candidates.push(m[1]);
+    found.push({ url: m[1], alt: alt?.[1] || "", w: w ? +w[1] : null,
+      h: h ? +h[1] : null, pos: pos++ });
   }
-  const good = [];
-  for (const c of candidates) {
-    const u = resolveMedia(c, fullName, branch);
-    if (!u || BAD_MEDIA.test(u)) continue;
-    if (!/\.(gif|png|jpe?g|webp|avif)(\?|$)/i.test(u) && !/user-attachments|githubusercontent/i.test(u)) continue;
-    good.push(u);
+  const htmlVideo = /<(?:video|source)[^>]+src=["']([^"']+)["'][^>]*>/gi;
+  while ((m = htmlVideo.exec(md)) && found.length < 64)
+    found.push({ url: m[1], alt: "demo video", pos: pos++ });
+  const mdVideo = /\[[^\]]*\]\(([^)\s]+\.(?:mp4|webm|mov)(?:\?[^)\s]*)?)\)/gi;
+  while ((m = mdVideo.exec(md)) && found.length < 64)
+    found.push({ url: m[1], alt: "demo video", pos: pos++ });
+
+  const seen = new Set();
+  const scored = [];
+  for (const c of found) {
+    const u = resolveMedia(c.url, fullName, branch);
+    if (!u || seen.has(u) || BAD_MEDIA.test(u)) continue;
+    const isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(u) ||
+      /user-attachments\/assets\//i.test(u) && /\.(mp4|webm|mov)/i.test(c.url);
+    const isGif = /\.gif(\?|$)/i.test(u);
+    const isImg = /\.(png|jpe?g|webp|avif)(\?|$)/i.test(u) ||
+      /user-attachments|githubusercontent/i.test(u);
+    if (!isVideo && !isGif && !isImg) continue;
+    const hint = `${c.alt} ${u}`.toLowerCase();
+    const isDemo = /(demo|preview|showcase|in action|walkthrough|录屏|演示|效果)/.test(hint);
+    const isShot = /(screenshot|screen|ui|界面|截图|主页|dashboard)/.test(hint);
+    const isArch = /(architecture|diagram|flow|pipeline|架构|流程|原理)/.test(hint);
+    if (!isVideo && !isGif && LOGO_MEDIA.test(u) && !isShot && !isDemo) continue;
+    seen.add(u);
+    let score = isVideo ? 100 : isGif ? 90 : 50;
+    if (isDemo) score += 30;
+    if (isShot) score += 22;
+    if (isArch) score += 8;
+    if (c.w && c.w >= 800) score += 10;
+    else if (c.w && c.w >= 480) score += 5;
+    score += Math.max(0, 12 - c.pos); // earlier in README = more central
+    scored.push({
+      t: isVideo ? "video" : isGif ? "gif" : "img",
+      u, k: isDemo || isVideo || isGif ? "demo" : isArch ? "arch" : "shot",
+      ...(c.w ? { w: c.w } : {}), ...(c.h ? { h: c.h } : {}),
+      _s: score, _p: c.pos,
+    });
   }
-  if (!good.length) return null;
-  const gif = good.find((u) => /\.gif(\?|$)/i.test(u));
-  return gif || good[0];
+  scored.sort((a, b) => b._s - a._s || a._p - b._p);
+  return scored.slice(0, 8).map(({ _s, _p, ...rest }) => rest);
+}
+export function extractMedia(md, fullName, branch) {
+  const list = extractMediaList(md, fullName, branch);
+  return list.length ? list[0].u : null;
 }
 
 function cleanInline(s) {
@@ -103,13 +146,41 @@ export function extractInstall(md) {
   return fallback;
 }
 
-export function parseReadme(md, fullName, branch) {
-  if (!md) return { hook: null, summary: null, media: null, install: null };
+/* Smart hook: pick the sentence that says what it does for whom —
+   functional verbs + audience nouns, human length, no bragging/dates. */
+export function smartHook(paras, description) {
+  const brag = /(trending|#1\b|number one|star(s|red)? (this|us)|join (our|the) (discord|community)|sponsor|donat|🏆|🥇)/i;
+  const fn = /\b(build|create|manage|track|search|chat|generate|convert|monitor|deploy|host|sync|edit|write|run|automate|download|play|watch|listen|read|learn|self-host|open[- ]source|alternative|framework|tool|app|platform|engine|library|client|server|dashboard|assistant|agent)\b/i;
+  const who = /\b(for|developers?|teams?|users?|creators?|students?|anyone|everyone|your|you)\b/i;
+  const cands = [];
+  const push = (s, base) => {
+    for (const sent of String(s || "").match(/[^.!?。！？]+[.!?。！？]?/g) || []) {
+      const t = sent.trim();
+      if (t.length < 24 || t.length > 150 || brag.test(t)) continue;
+      if ((t.match(/https?:\/\//g) || []).length) continue;
+      let score = base;
+      if (fn.test(t)) score += 18;
+      if (who.test(t)) score += 8;
+      if (t.length >= 40 && t.length <= 110) score += 10;
+      if (/^(welcome|introduction|about|overview|features?|getting started)\b/i.test(t)) score -= 20;
+      cands.push({ t, score });
+    }
+  };
+  push(description, 14);
+  paras.forEach((p, i) => push(p, 12 - i * 3));
+  cands.sort((a, b) => b.score - a.score);
+  return cands.length ? truncateSentence(cands[0].t, 112) : null;
+}
+
+export function parseReadme(md, fullName, branch, description) {
+  if (!md) return { hook: null, summary: null, media: null, media_list: [], install: null };
   const paras = extractParagraphs(md);
+  const mediaList = extractMediaList(md, fullName, branch);
   return {
-    hook: truncateSentence(paras[0] || null, 112),
+    hook: smartHook(paras, description) || truncateSentence(paras[0] || null, 112),
     summary: paras.slice(0, 3).map((p) => truncateSentence(p, 420)).filter(Boolean).join("\n\n") || null,
-    media: extractMedia(md, fullName, branch),
+    media: mediaList.length ? mediaList[0].u : null,
+    media_list: mediaList,
     install: extractInstall(md),
   };
 }
@@ -129,7 +200,10 @@ export function scoreRepo(item, now = Date.now()) {
   s += Math.min(30, Math.log10(velocity + 1) * 14);
   s += pushedDays < 2 ? 14 : pushedDays < 7 ? 10 : pushedDays < 30 ? 6 : pushedDays < 90 ? 2 : -6;
   s += Math.min(0.3, item.stars ? item.forks / item.stars : 0) * 20;
-  if (item.media) s += /\.gif(\?|$)/i.test(item.media) ? 14 : 10;
+  const ml = item.media_list || [];
+  if (ml.length) s += ml[0].t === "video" ? 16 : ml[0].t === "gif" ? 14 : 10;
+  else if (item.media) s += /\.gif(\?|$)/i.test(item.media) ? 14 : 10;
+  s += Math.min(6, Math.max(0, ml.length - 1) * 2); // richer gallery ranks up
   if (item.description) s += 5;
   if (item.license) s += 4;
   s += Math.min(5, (item.topics || []).length);

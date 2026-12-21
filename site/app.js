@@ -44,7 +44,7 @@ const STR = {
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有喜欢的项目",
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S Star · F Fork", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」收藏", followingEmpty: "你还没关注作者，刷到喜欢的点头像旁的 + 关注",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "演示与截图", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S Star · F Fork", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」收藏", followingEmpty: "你还没关注作者，刷到喜欢的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `${s} star`,
     evForks: (s) => `fork ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
@@ -83,7 +83,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing liked yet",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Demo & screenshots", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -478,6 +478,38 @@ function coverSources(it) {
   const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
   return [...new Set([og, it.media].filter(Boolean))];
 }
+/* Smart media: README demo video/GIF/screenshots mined at pool build,
+   ranked demo-first; OG card is the last slide / fallback, never the
+   only thing shown when the README has real visuals. */
+function mediaListOf(it) {
+  const list = Array.isArray(it.media_list) ? it.media_list.filter((x) => x && x.u) : [];
+  if (list.length) return list.slice(0, 6);
+  if (it.media) return [{ t: /\.gif(\?|$)/i.test(it.media) ? "gif" : "img", u: it.media, k: "demo" }];
+  return [];
+}
+function carouselSlides(it) {
+  const og = { t: "img", u: `https://opengraph.githubassets.com/1/${it.full_name}`, k: "og" };
+  const list = mediaListOf(it);
+  return list.length ? [...list.slice(0, 5), og] : [og];
+}
+function mediaKindLabel(x) {
+  return x.k === "og" ? T.mediaOg : x.t === "video" ? T.mediaVideo
+    : x.t === "gif" ? T.mediaGif : x.k === "arch" ? T.mediaArch
+    : x.k === "demo" ? T.mediaDemo : T.mediaShot;
+}
+/* Smart tags with real evidence only — no invented claims. */
+function smartTags(it) {
+  const tags = [];
+  const topics = new Set((it.topics || []).map((t) => t.toLowerCase()));
+  const has = (...xs) => xs.some((x) => topics.has(x));
+  if (has("self-hosted", "selfhosted", "homelab", "docker", "home-server")) tags.push(T.tagSelfHost);
+  if ((it.deploy || []).length) tags.push(T.tagDeploy);
+  else if (it.homepage && homepageLabel(it.homepage) === T.linkDemo) tags.push(T.tagDemo);
+  if (has("beginner-friendly", "beginners", "tutorial", "learning", "education")) tags.push(T.tagBeginner);
+  if (it.pushed_at && Date.now() - Date.parse(it.pushed_at) < 7 * 86400000) tags.push(T.tagActive);
+  if (it.license && /^(MIT|Apache-2.0|GPL|BSD|MPL)/.test(it.license)) tags.push(T.tagOpenSource);
+  return tags.slice(0, 3);
+}
 function wireCover(img, sources, onDone) {
   let i = 0;
   const tryNext = () => {
@@ -491,14 +523,22 @@ function wireCover(img, sources, onDone) {
   img.addEventListener("error", tryNext);
   tryNext();
 }
+function slideHTML(x, first) {
+  if (x.t === "video") return `<div class="slide"><video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}"></video></div>`;
+  return `<div class="slide${x.k === "og" ? " slide-og" : ""}"><img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
+}
 function cardHTML(it) {
   const fresh = freshness(it);
-  const topics = (it.topics || []).slice(0, 5);
+  const topics = (it.topics || []).slice(0, 3);
+  const slides = carouselSlides(it);
+  const smart = smartTags(it);
   return `
   <div class="card-inner">
     <div class="media" data-act="detail">
       <div class="media-fallback"><span class="fb-owner">${esc(it.owner)}</span><span class="fb-name">${esc(it.name)}</span>${it.language ? `<span class="fb-lang">${esc(it.language)}</span>` : ""}</div>
-      <img class="media-fg" alt="" loading="lazy" decoding="async">
+      <div class="carousel">${slides.map((x, i) => slideHTML(x, i === 0)).join("")}</div>
+      ${slides.length > 1 ? `<span class="media-badge">${esc(mediaKindLabel(slides[0]))}</span>
+      <div class="carousel-dots">${slides.map((_, i) => `<span class="dot${i === 0 ? " on" : ""}"></span>`).join("")}</div>` : ""}
     </div>
     <div class="card-info">
       <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
@@ -512,7 +552,8 @@ function cardHTML(it) {
         ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
         ${fresh ? `<span>${esc(fresh)}</span>` : ""}
       </div>
-      ${topics.length ? `<div class="topic-row">${topics.map((t) =>
+      ${(smart.length || topics.length) ? `<div class="topic-row">${smart.map((t) =>
+        `<span class="smart-chip">${esc(t)}</span>`).join("")}${topics.map((t) =>
         `<button class="topic-chip" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
     </div>
   </div>
@@ -538,15 +579,48 @@ function makeCard(it) {
   card.dataset.full = it.full_name;
   card.style.setProperty("--lang", LANG_COLORS[it.language] || "#2f81f7");
   card.innerHTML = cardHTML(it);
-  const fg = card.querySelector(".media-fg");
-  wireCover(fg, coverSources(it), (ok) => {
-    card.querySelector(".media").classList.toggle("has-img", ok);
-    card.querySelector(".media").classList.toggle("fallback-only", !ok);
-  });
+  wireCarousel(card, it);
   refreshStarBtn(card);
   wireCard(card, it);
   observer.observe(card);
   return card;
+}
+/* Horizontal media carousel inside the 2:1 cover: scroll-snap track,
+   dots + kind badge follow, videos muted-autoplay only on the settled
+   card. Horizontal swipe is direction-locked by the browser against
+   the vertical feed; a swipe suppresses the tap-to-detail click. */
+function wireCarousel(card, it) {
+  const media = card.querySelector(".media");
+  const track = card.querySelector(".carousel");
+  const slides = carouselSlides(it);
+  const dots = [...card.querySelectorAll(".carousel-dots .dot")];
+  const badge = card.querySelector(".media-badge");
+  const firstImg = track.querySelector("img.slide-media");
+  if (firstImg) {
+    const mark = () => media.classList.add("has-img");
+    if (firstImg.complete && firstImg.naturalWidth) mark();
+    else firstImg.addEventListener("load", mark, { once: true });
+  } else media.classList.add("has-img");
+  if (slides.length < 2) return;
+  let raf = 0;
+  track.addEventListener("scroll", () => {
+    media.dataset.swipedAt = String(Date.now());
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const idx = Math.min(slides.length - 1,
+        Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+      dots.forEach((d, i) => d.classList.toggle("on", i === idx));
+      if (badge) badge.textContent = mediaKindLabel(slides[idx]);
+      track.querySelectorAll("video").forEach((v, vi) => {
+        if (vi === idx && card.classList.contains("settled")) v.play().catch(() => {});
+        else v.pause();
+      });
+      // preload the next slide so swiping never lands on blank
+      const next = track.children[idx + 1]?.querySelector("img");
+      if (next && next.loading === "lazy") next.loading = "eager";
+    });
+  }, { passive: true });
 }
 function skeletonCard() {
   const card = document.createElement("section");
@@ -593,11 +667,18 @@ const observer = new IntersectionObserver((entries) => {
     }
     const cards = [...feedEl.querySelectorAll(".card[data-full]")];
     const idx = cards.indexOf(card);
+    cards.forEach((c, ci) => {
+      c.classList.toggle("settled", ci === idx);
+      c.querySelectorAll(".carousel video").forEach((v) => {
+        if (ci === idx) v.play().catch(() => {}); else v.pause();
+      });
+    });
     // preload next covers (OG + demo) so swiping never lands on blank
     for (const next of cards.slice(idx + 1, idx + 4)) {
       next.querySelectorAll(".media img").forEach((img) => { if (img.loading === "lazy") img.loading = "eager"; });
       const item = itemByFull.get(next.dataset.full);
-      if (item) for (const src of coverSources(item)) { const pre = new Image(); pre.src = src; }
+      if (item) for (const x of carouselSlides(item).slice(0, 2))
+        if (x.t !== "video") { const pre = new Image(); pre.src = x.u; }
     }
     if (feedMode === "home" && idx >= cards.length - 4 && hasMore && !loadingFeed) loadFeed(false);
   }
@@ -658,7 +739,7 @@ function normalizeRepo(r, sourceChannel) {
     avatar: r.owner?.avatar_url || `https://github.com/${r.full_name.split("/")[0]}.png?size=80`,
     description: r.description || null,
     hook: r.description || null,
-    media: null, install: null, summary: null, deploy: [],
+    media: null, media_list: [], install: null, summary: null, deploy: [],
     stars: r.stargazers_count ?? r.stars ?? 0,
     forks: r.forks_count ?? r.forks ?? 0,
     language: r.language || null,
@@ -677,7 +758,7 @@ function normalizeRepo(r, sourceChannel) {
 function borrowFromPool(it) {
   const hit = feedPool?.byName.get(it.full_name);
   if (!hit) return it;
-  return { ...it, hook: hit.hook || it.hook, media: hit.media || it.media,
+  return { ...it, hook: hit.hook || it.hook, media: hit.media || it.media, media_list: (hit.media_list || []).length ? hit.media_list : it.media_list,
     install: hit.install || it.install, summary: hit.summary || it.summary, summary_zh: hit.summary_zh || it.summary_zh,
     deploy: hit.deploy || it.deploy, score: hit.score || it.score,
     channels: hit.channels || it.channels };
@@ -727,6 +808,50 @@ async function fetchLocalizedSummary(full, branch) {
   readmeLangCache.set(key, out);
   return out;
 }
+/* Browser twin of enrich.js extractMediaList (detail direct chain). */
+function extractMediaClient(md, full, branch) {
+  const BAD = /(shields\.io|badge|codecov|travis|circleci|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg(\?|$)|actions\/workflows|skillicons|devicon)/i;
+  const LOGO = /(^|[\/_-])(logo|icon|favicon|avatar|banner|header|cover|og[-_]?image)([\/_.-]|$)/i;
+  const found = []; let m, pos = 0;
+  const mdImg = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  while ((m = mdImg.exec(md)) && found.length < 40) found.push({ url: m[2], alt: m[1] || "", pos: pos++ });
+  const htmlImg = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
+  while ((m = htmlImg.exec(md)) && found.length < 56) {
+    const w = m[0].match(/width=["']?(\d+)/i);
+    if (w && parseInt(w[1], 10) < 240) continue;
+    found.push({ url: m[1], alt: "", w: w ? +w[1] : null, pos: pos++ });
+  }
+  const vid = /<(?:video|source)[^>]+src=["']([^"']+)["'][^>]*>|\[[^\]]*\]\(([^)\s]+\.(?:mp4|webm|mov)(?:\?[^)\s]*)?)\)/gi;
+  while ((m = vid.exec(md)) && found.length < 64) found.push({ url: m[1] || m[2], alt: "demo video", pos: pos++ });
+  const seen = new Set(), scored = [];
+  for (const c of found) {
+    let u = c.url.trim();
+    if (!u || u.startsWith("data:")) continue;
+    if (!/^https?:\/\//i.test(u)) {
+      if (u.startsWith("//")) u = "https:" + u;
+      else u = `https://raw.githubusercontent.com/${full}/${branch}/${u.replace(/^\.\//, "").replace(/^\//, "")}`;
+    }
+    if (seen.has(u) || BAD.test(u)) continue;
+    const isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(u);
+    const isGif = /\.gif(\?|$)/i.test(u);
+    const isImg = /\.(png|jpe?g|webp|avif)(\?|$)/i.test(u) || /user-attachments|githubusercontent/i.test(u);
+    if (!isVideo && !isGif && !isImg) continue;
+    const hint = `${c.alt} ${u}`.toLowerCase();
+    const isDemo = /(demo|preview|showcase|walkthrough|演示|效果)/.test(hint);
+    const isShot = /(screenshot|screen|ui|界面|截图|dashboard)/.test(hint);
+    const isArch = /(architecture|diagram|flow|pipeline|架构|流程)/.test(hint);
+    if (!isVideo && !isGif && LOGO.test(u) && !isShot && !isDemo) continue;
+    seen.add(u);
+    let score = isVideo ? 100 : isGif ? 90 : 50;
+    if (isDemo) score += 30; if (isShot) score += 22; if (isArch) score += 8;
+    if (c.w >= 800) score += 10;
+    score += Math.max(0, 12 - c.pos);
+    scored.push({ t: isVideo ? "video" : isGif ? "gif" : "img", u,
+      k: isDemo || isVideo || isGif ? "demo" : isArch ? "arch" : "shot", _s: score, _p: c.pos });
+  }
+  return scored.sort((a, b) => b._s - a._s || a._p - b._p).slice(0, 8)
+    .map(({ _s, _p, ...r }) => r);
+}
 async function fetchRepoDetail(full) {
   await loadFeedPool().catch(() => null);
   const hit = feedPool?.byName.get(full);
@@ -760,13 +885,9 @@ async function fetchRepoDetail(full) {
         item.summary = paras.map((t) => t.slice(0, 420)).join("\n\n");
         if (!item.hook || item.hook === item.description) item.hook = paras[0].slice(0, 112);
       }
-      const img = md.match(/!\[[^\]]*\]\(([^)\s]+)\)/) || md.match(/<img[^>]+src=["']([^"']+)["']/i);
-      if (img && !item.media) {
-        const u = img[1];
-        if (/^https?:\/\//i.test(u) && !/(shields\.io|badge|\.svg)/i.test(u)) item.media = u;
-        else if (!/^(data:|#)/.test(u)) {
-          item.media = `https://raw.githubusercontent.com/${full}/${item.default_branch}/${u.replace(/^\.\//, "")}`;
-        }
+      if (!(item.media_list || []).length) {
+        item.media_list = extractMediaClient(md, full, item.default_branch);
+        if (item.media_list.length) item.media = item.media_list[0].u;
       }
       const installLine = md.split("\n").map((l) => l.trim().replace(/^\$\s*/, ""))
         .find((l) => /^(npm|pnpm|yarn|bun|pip|pipx|uv|brew|cargo|go|docker|git|npx)\b/i.test(l) &&
@@ -1105,10 +1226,15 @@ async function openDetail(it) {
   openSheet(`
     <h2>${esc(shortHook(detail))}</h2>
     <p style="font-weight:700;color:var(--text)">${esc(detail.owner)} / ${esc(detail.name)} · <span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span> · Fork ${fmt(detail.forks)}${detail.language ? " · " + esc(detail.language) : ""}${detail.license ? " · " + esc(detail.license) : ""}</p>
-    <div class="sheet-cover" style="--lang:${LANG_COLORS[detail.language] || "#2f81f7"}">
-      <div class="media-fallback"><span class="fb-owner">${esc(detail.owner)}</span><span class="fb-name">${esc(detail.name)}</span>${detail.language ? `<span class="fb-lang">${esc(detail.language)}</span>` : ""}</div>
-      <img class="sheet-media" alt="">
-    </div>
+    ${(() => { const slides = carouselSlides(detail); return `
+    <p style="margin:14px 0 8px;font-weight:700;color:var(--text)">${T.gallery}</p>
+    <div class="gallery">${slides.map((x) => `
+      <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
+        ${x.t === "video"
+          ? `<video src="${esc(x.u)}" muted loop playsinline autoplay preload="metadata"></video>`
+          : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.gallery-item').remove()">`}
+        <figcaption>${esc(mediaKindLabel(x))}</figcaption>
+      </figure>`).join("")}</div>`; })()}
     <p>${esc(detail.summary || detail.description || T.noSummary)}</p>
     ${detail.readmeLang ? `<p class="readme-lang">${detail.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}
     <p style="margin-bottom:6px;font-weight:700;color:var(--text)">${T.whoFor}</p>
@@ -1130,10 +1256,8 @@ async function openDetail(it) {
         <button class="btn danger-ghost" id="detailNotInterested">${T.notInterested}</button>
       </div>
     </div>`);
-  const sheetImg = document.querySelector(".sheet-cover .sheet-media");
-  if (sheetImg) wireCover(sheetImg, coverSources(detail), (ok) => {
-    sheetImg.closest(".sheet-cover").classList.toggle("has-img", ok);
-  });
+  document.querySelectorAll(".gallery-item img").forEach((img) =>
+    img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
   $("#detailFork").addEventListener("click", () => openForkSheet(detail));
   $("#detailLater").addEventListener("click", () => toggleLater(detail));
@@ -1220,6 +1344,7 @@ function wireCard(card, it) {
   media.addEventListener("dblclick", (e) => e.preventDefault());
   media.addEventListener("click", (e) => {
     e.preventDefault();
+    if (Date.now() - Number(media.dataset.swipedAt || 0) < 260) return; // was a carousel swipe
     const now = Date.now();
     if (now - lastTap < 320) {
       clearTimeout(clickTimer);
