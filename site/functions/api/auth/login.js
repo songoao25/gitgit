@@ -13,7 +13,7 @@ export async function onRequestGet({ request, env }) {
   const params = new URLSearchParams({
     client_id: env.GITHUB_CLIENT_ID,
     redirect_uri: `${origin}/api/auth/callback`,
-    scope: "public_repo read:user",
+    scope: "public_repo read:user user:follow",
     state,
     allow_signup: "true",
   });

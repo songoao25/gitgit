@@ -74,7 +74,20 @@ async function closePage({ tab, cdp }) {
 // iPhone first card + detail sheet
 {
   const page = await openPage(390, 844, true);
-  await capture(page.cdp, "iphone-390x844-v5d");
+  await capture(page.cdp, "iphone-390x844-v6");
+  // pending-action simulation: unauthenticated star -> login sheet + saved pending
+  await evalJs(page.cdp, `document.querySelector('.card .act-star')?.click()`);
+  await sleep(700);
+  const sheetOpen = await evalJs(page.cdp, `!document.querySelector('#sheet').hidden`);
+  if (!sheetOpen) { await evalJs(page.cdp, `document.querySelector('.card .act-star')?.click()`); }
+  await sleep(1400);
+  const pend = await evalJs(page.cdp, `localStorage.getItem('gitgit:pendingAction')`);
+  console.log("PENDING_SAVED", pend);
+  await capture(page.cdp, "iphone-login-v6");
+  await evalJs(page.cdp, `document.querySelector('#sheetLater')?.click()`);
+  await sleep(900);
+  const pendAfter = await evalJs(page.cdp, `localStorage.getItem('gitgit:pendingAction')`);
+  console.log("PENDING_AFTER_LATER", pendAfter);
   await evalJs(page.cdp, `document.querySelector('.card .act-detail')?.click()`);
   for (let i = 0; i < 40; i++) {
     await sleep(500);
@@ -84,13 +97,13 @@ async function closePage({ tab, cdp }) {
     if (i === 39) console.log("detail timeout", state);
   }
   await sleep(1200);
-  await capture(page.cdp, "iphone-detail-v5d");
+  await capture(page.cdp, "iphone-detail-v6");
   await closePage(page);
 }
 // Desktop
 {
   const page = await openPage(1280, 800, false);
-  await capture(page.cdp, "desktop-1280x800-v5d");
+  await capture(page.cdp, "desktop-1280x800-v6");
   await closePage(page);
 }
 console.log("ALL DONE");

@@ -20,7 +20,7 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://github.com/the-shop/mitnc">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/styles.css?v=8">
+<link rel="stylesheet" href="/styles.css?v=14">
 </head>
 <body>
 <header id="topbar">
@@ -33,6 +33,24 @@
 </header>
 
 <main id="feed" aria-live="polite"></main>
+<main id="profile" hidden></main>
+<main id="discover" hidden></main>
+<button id="backPill" class="glass-btn" hidden></button>
+
+<nav id="bottomNav" aria-label="Main">
+  <button data-nav="home" class="nav-btn active">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/></svg>
+    <span data-nav-label="home">首页</span>
+  </button>
+  <button data-nav="discover" class="nav-btn">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
+    <span data-nav-label="discover">发现</span>
+  </button>
+  <button data-nav="me" class="nav-btn">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.5-3.2 4.2-4.8 7.5-4.8s6 1.6 7.5 4.8"/></svg>
+    <span data-nav-label="me">我</span>
+  </button>
+</nav>
 
 <div id="loading" hidden><span class="spinner" aria-hidden="true"></span><span id="loadingText"></span></div>
 <div id="toast" role="status" hidden></div>
@@ -43,6 +61,6 @@
   <div id="sheetBody"></div>
 </section>
 
-<script src="/app.js?v=8" defer></script>
+<script src="/app.js?v=14" defer></script>
 </body>
 </html>
