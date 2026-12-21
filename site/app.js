@@ -428,16 +428,26 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
 /* ---------- hook shortening / freshness / who-for ---------- */
 /* One clean sentence, no ellipsis truncation: strip the repo-name prefix,
    take the first sentence, and if still long cut at a clause boundary. */
+const ENT_MAP = { nbsp: " ", ensp: " ", emsp: " ", thinsp: " ", bull: "•", middot: "·",
+  rarr: "→", larr: "←", hellip: "…", mdash: "—", ndash: "–", copy: "©", reg: "®",
+  trade: "™", deg: "°", plusmn: "±", times: "×", divide: "÷", check: "✓", cross: "✗",
+  star: "★", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", laquo: "«", raquo: "»" };
 function decodeEnt(t) {
-  return String(t || "").replace(/&nbsp;/g, " ").replace(/&middot;/g, "·").replace(/&rarr;/g, "→")
-    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  let s = String(t || "");
+  for (let i = 0; i < 3; i++) { // double-encoded (&amp;nbsp;) too
+    const next = s.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+      .replace(/&([a-z]+);/gi, (m, n) => ENT_MAP[n.toLowerCase()] ?? m);
+    if (next === s) break;
+    s = next;
+  }
+  return s;
 }
 function shortHook(it) {
   const brag = /(trending|🏆|🥇|#1\b|number one|claimed the|on (january|february|march|april|may|june|july|august|september|october|november|december) \d)/i;
   const clean = (raw) => {
     let t = String(raw || "").trim();
-    t = t.replace(/&nbsp;/g, " ").replace(/&middot;/g, "·").replace(/&rarr;/g, "→")
-      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    t = decodeEnt(t);
     t = t.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").replace(/\s+/g, " ").trim();
     const prefix = new RegExp("^" + String(it.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[:：-]\\s*", "i");
     t = t.replace(prefix, "");
@@ -653,9 +663,10 @@ async function translateText(text) {
    language or turn auto-translate off only in Settings. Failure
    falls back to the original silently. */
 function wireTranslate(textEl, original) {
+  original = decodeEnt(original);
   if (!textEl || !needsTranslate(original) || !trSettings().auto) return;
   translateText(original)
-    .then((out) => { if (out) textEl.textContent = out; })
+    .then((out) => { if (out) textEl.textContent = decodeEnt(out); })
     .catch(() => { /* silent: original stays */ });
 }
 

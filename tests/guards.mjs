@@ -137,4 +137,7 @@ check("v34 desktop keyboard", app.includes('e.key === "ArrowLeft"') && app.inclu
 check("v34 channel whole capsule", index.includes('id="chanMore"') && app.includes("fitChannels") && css.includes("scroll-snap-type: x mandatory"));
 check("v34 true circle avatars", css.includes(".avatar-wrap, .avatar-wrap img") && css.includes("corner-shape: round; clip-path: none;"));
 check("v34 no undefined sp tokens", [...css.matchAll(/var\(--(sp-[0-9]+)\)/g)].every(m => css.includes("--" + m[1] + ":")));
+check("v35 entity decode full map", app.includes("ENT_MAP") && app.includes("bull:") && app.includes("emsp:") && app.includes("fromCodePoint"));
+check("v35 translate path decodes", app.includes("original = decodeEnt(original)") && app.includes("textEl.textContent = decodeEnt(out)"));
+check("v35 enrich decodes entities", readFileSync(new URL("../site/functions/_lib/enrich.js", import.meta.url), "utf8").includes("decodeEnt(s)"));
 process.exit(fails ? 1 : 0);

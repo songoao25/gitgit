@@ -1,6 +1,6 @@
 /* gitgit service worker: app-shell cache + offline fallback.
    API requests always go to network; feed.json is network-first below. */
-const CACHE = "gitgit-shell-v22";
+const CACHE = "gitgit-shell-v23";
 const SHELL = ["/", "/styles.css", "/app.js", "/manifest.webmanifest", "/favicon.svg"];
 
 self.addEventListener("install", (e) => {
