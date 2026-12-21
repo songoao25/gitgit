@@ -27,14 +27,16 @@ function shape(r, snap) {
 export async function onRequestGet({ request, env }) {
   const login = new URL(request.url).searchParams.get("login") || "";
   if (!LOGIN_RE.test(login)) return json({ error: "bad login" }, 400);
-  const sess = await getSession(env, request);
-  const token = sess?.token || null;
+  const sess = await getSession(env, request).catch(() => null);
+  const token = sess?.token || env.GITHUB_SEARCH_TOKEN || null;
 
   let payload = null;
   const cacheKey = `user:${login.toLowerCase()}`;
   if (env.GITGIT_KV) {
-    const cached = await env.GITGIT_KV.get(cacheKey);
-    if (cached) { try { payload = JSON.parse(cached); } catch { /* refetch */ } }
+    try {
+      const cached = await env.GITGIT_KV.get(cacheKey);
+      if (cached) { try { payload = JSON.parse(cached); } catch { /* refetch */ } }
+    } catch { /* KV hiccup: fall through to live fetch */ }
   }
 
   if (!payload) {

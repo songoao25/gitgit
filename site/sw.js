@@ -1,6 +1,6 @@
 /* gitgit service worker: app-shell cache + offline fallback.
    API/feed requests always go to network (realtime data, never stale). */
-const CACHE = "gitgit-shell-v1";
+const CACHE = "gitgit-shell-v2";
 const SHELL = ["/", "/styles.css", "/app.js", "/manifest.webmanifest", "/favicon.svg"];
 
 self.addEventListener("install", (e) => {
@@ -30,16 +30,14 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
+  // JS/CSS: network-first so deploys take effect immediately; cache = offline fallback.
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((hit) => {
-      const network = fetch(e.request).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || network;
-    })
+    fetch(e.request).then((res) => {
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+      }
+      return res;
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });

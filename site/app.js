@@ -8,7 +8,7 @@ const LANG = (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" 
 const STR = {
   zh: {
     channels: { following: "关注", recommend: "推荐", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "正在为你挑项目…", star: "Star", fork: "Fork", share: "分享", detail: "详情",
+    loading: "正在为你挑项目…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "Star", fork: "Fork", share: "分享", detail: "详情",
     login: "登录", loginSoon: "登录即将开放",
     loginTitle: "用 GitHub 登录",
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请三项最小权限：公开仓库的 Star/Fork、读取你的公开资料、关注作者；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
@@ -47,7 +47,7 @@ const STR = {
   },
   en: {
     channels: { following: "Following", recommend: "For You", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "Picking projects for you…", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
+    loading: "Picking projects for you…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     login: "Sign in", loginSoon: "Sign-in coming soon",
     loginTitle: "Sign in with GitHub",
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Only three minimal scopes: star/fork public repos, read your public profile, follow authors. No private repos. Your token is stored encrypted server-side; revoke anytime in GitHub settings.",
@@ -402,7 +402,30 @@ function makeCard(it) {
 function skeletonCard() {
   const card = document.createElement("section");
   card.className = "card skeleton";
-  card.innerHTML = `<div class="sk sk-full"></div><div class="card-info"><div class="sk sk-line"></div><div class="sk sk-hook"></div></div>`;
+  card.setAttribute("aria-label", T.loading);
+  card.innerHTML = `
+    <div class="sk-stage"><span class="sk-brand">gitgit</span></div>
+    <div class="rail-actions sk-rail" aria-hidden="true">
+      <span class="sk sk-circle big"></span><span class="sk sk-circle"></span>
+      <span class="sk sk-circle"></span><span class="sk sk-circle"></span>
+    </div>
+    <div class="card-info" aria-hidden="true">
+      <span class="sk sk-author"></span>
+      <span class="sk sk-hook"></span>
+      <span class="sk sk-stats"></span>
+    </div>`;
+  return card;
+}
+function feedErrorCard() {
+  const card = document.createElement("section");
+  card.className = "card skeleton";
+  card.innerHTML = `
+    <div class="sk-stage">
+      <span class="sk-brand">gitgit</span>
+      <p class="sk-error">${T.loadFail}</p>
+      <button class="sk-retry" type="button">${T.retry}</button>
+    </div>`;
+  card.querySelector(".sk-retry").addEventListener("click", () => loadFeed(true));
   return card;
 }
 
@@ -484,6 +507,7 @@ async function loadFeed(reset) {
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard());
   } catch {
     feedEl.querySelectorAll(".skeleton").forEach((s) => s.remove());
+    if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(feedErrorCard());
   } finally {
     loadingFeed = false;
     clearTimeout(loadingTimer);
@@ -829,7 +853,6 @@ function showView(name) {
   searchEl.hidden = name !== "search";
   libraryEl.hidden = name !== "library";
   document.body.classList.remove("chrome-hidden");
-  requestAnimationFrame(moveNavSlider);
   $("#channels").style.visibility =
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   document.querySelectorAll("#bottomNav .nav-btn").forEach((b) => {
@@ -839,6 +862,7 @@ function showView(name) {
       (key === "discover" && name === "discover") ||
       (key === "me" && name === "profile" && profileCtx?.data?.is_self));
   });
+  moveNavSlider();
   if (name !== "home" || feedMode !== "author") backPill.hidden = true;
 }
 function setNavLabels() {
@@ -1215,17 +1239,14 @@ function renderSettings() {
 }
 
 /* ---------- liquid-glass nav slider + auto-hide chrome ---------- */
+/* Slider position is pure CSS (equal grid columns + index transform);
+   JS only sets the index. No offset measuring — that was the misalignment bug. */
 function moveNavSlider() {
   const nav = $("#bottomNav");
-  const slider = $("#navSlider");
-  const active = nav.querySelector(".nav-btn.active");
-  if (!slider || matchMedia("(min-width: 1024px)").matches) return;
-  if (!active) { slider.style.opacity = "0"; return; }
-  slider.style.opacity = "1";
-  slider.style.width = active.offsetWidth + "px";
-  slider.style.transform = `translateX(${active.offsetLeft - 6}px)`;
+  const btns = [...nav.querySelectorAll(".nav-btn")];
+  const idx = btns.findIndex((b) => b.classList.contains("active"));
+  nav.dataset.activeIndex = idx < 0 ? "" : String(idx);
 }
-window.addEventListener("resize", moveNavSlider);
 
 let chromeTimer = null;
 function showChrome() {
