@@ -77,16 +77,16 @@ function cardHTML(r) {
   const og = `https://opengraph.githubassets.com/1/${r.full_name}`;
   const liked = likes.has(r.full_name);
   const topics = (r.topics || []).slice(0, 4).map((x) => `<span class="topic">${esc(x)}</span>`).join("");
+  const langColor = LANG_COLORS[r.language] || "#ff4d5e";
   const langDot = r.language
     ? `<span class="item"><span class="lang-dot" style="background:${LANG_COLORS[r.language] || "#8b8b93"}"></span>${esc(r.language)}</span>`
     : "";
   return `
-  <article class="card" data-repo="${esc(r.full_name)}">
+  <article class="card" data-repo="${esc(r.full_name)}" style="--lang:${langColor}">
     <div class="ambient" style="background-image:url('${og}')"></div>
     <div class="scrim"></div>
     <div class="card-inner">
       <div class="preview">
-        <div class="preview-bg" style="background-image:url('${og}')"></div>
         <div class="fallback">${esc(r.name)}<small>${esc(r.owner)}</small></div>
         <img src="${og}" alt="${esc(r.full_name)}" loading="lazy"
              onload="this.classList.add('loaded')" onerror="this.remove()">
