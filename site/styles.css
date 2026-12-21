@@ -4092,3 +4092,8 @@ input, textarea { font-size: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .btn:active, .chip:active, .work-tile:active, .rail-btn:active .circle { transform: none; }
 }
+
+/* v46 swipe perf: offscreen cards skip paint; inner layer contained */
+.card { content-visibility: auto; contain-intrinsic-size: auto 100dvh; }
+.card-inner { contain: layout paint; }
+#feed { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

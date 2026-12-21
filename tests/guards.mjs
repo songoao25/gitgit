@@ -223,4 +223,5 @@ check("v44 fade kept underline clear", css.includes("underline never sits under 
 check("v44 no rate-limit toast", !app.includes("toast(T.profilePartial)") && !app.includes("T.profileRate :"));
 check("v44 toast solid", css.includes("v44 toast solid opaque"));
 check("v45 press unified + works meta icons", css.includes("v45 press states unified") && app.includes('class="stat-item">${ICONS.fork}'));
+check("v46 swipe perf containment", css.includes("content-visibility: auto"));
 process.exit(fails ? 1 : 0);
