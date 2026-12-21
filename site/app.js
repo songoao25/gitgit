@@ -343,6 +343,7 @@ function springSheetTo(target, velocity, springName, onDone) {
   requestAnimationFrame(frame);
 }
 function openSheet(html) {
+  const _sb=document.querySelector("#sheetBody"); if(_sb) _sb.scrollTop=0;
   sheetBodyEl.innerHTML = html;
   sheetBodyEl.scrollTop = 0;
   if (sheetOpen) return;
@@ -562,6 +563,26 @@ async function translateChunk(text, src) {
       }
     } catch { /* fall through to free endpoint */ }
   }
+  // Microsoft Edge free translator (visitor IP, CORS-open, reachable
+  // where Google is not); auth token cached ~8 min in memory only.
+  try {
+    if (!window.__edgeTrTok || Date.now() - window.__edgeTrAt > 480000) {
+      const a = await fetchTimeout("https://edge.microsoft.com/translate/auth", {}, 8000);
+      if (a.ok) { window.__edgeTrTok = (await a.text()).trim(); window.__edgeTrAt = Date.now(); }
+    }
+    if (window.__edgeTrTok) {
+      const to = trTargetBase() === "zh" ? "zh-Hans" : trTargetCode();
+      const r = await fetchTimeout(
+        `https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${src}&to=${to}`,
+        { method: "POST", headers: { Authorization: "Bearer " + window.__edgeTrTok,
+          "Content-Type": "application/json" }, body: JSON.stringify([{ Text: text }]) }, 9000);
+      if (r.ok) {
+        const j = await r.json();
+        const out = j?.[0]?.translations?.[0]?.text;
+        if (out) return out;
+      } else window.__edgeTrTok = null;
+    }
+  } catch { /* fall through */ }
   // Google free endpoint (visitor IP, CORS-open), then MyMemory.
   try {
     const g = await fetchTimeout(
@@ -1548,7 +1569,7 @@ function renderDetail(detail, keepScroll = false) {
   const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
   openSheet(`
     <h2>${esc(shortHook(detail))}</h2>
-    <p style="font-weight:700;color:var(--text)">${esc(detail.owner)} / ${esc(detail.name)} · <span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span> · Fork ${fmt(detail.forks)}${detail.language ? " · " + esc(detail.language) : ""}${detail.license ? " · " + esc(detail.license) : ""}</p>
+    <p style="font-weight:700;color:var(--text)">${esc(detail.owner)} / ${esc(detail.name)} · <span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span> · ${T.fork} ${fmt(detail.forks)}${detail.language ? " · " + esc(detail.language) : ""}${detail.license ? " · " + esc(detail.license) : ""}</p>
     ${(() => { const slides = carouselSlides(detail); return `
     <p style="margin:14px 0 8px;font-weight:700;color:var(--text)">${T.gallery}</p>
     <div class="gallery">${slides.map((x) => `
@@ -1996,7 +2017,7 @@ function workTile(it) {
     <span class="work-info">
       <span class="work-name">${esc(it.owner)} / ${esc(it.name)}</span>
       <span class="work-hook">${esc(shortHook(it))}</span>
-      <span class="work-stats"><span class="stat-star">${ICONS.star}${fmt(it.stars)}</span> · Fork ${fmt(it.forks)}${it.language ? ` · ${esc(it.language)}` : ""}</span>
+      <span class="work-stats"><span class="stat-star">${ICONS.star}${fmt(it.stars)}</span> · ${T.fork} ${fmt(it.forks)}${it.language ? ` · ${esc(it.language)}` : ""}</span>
     </span>
   </button>`;
 }

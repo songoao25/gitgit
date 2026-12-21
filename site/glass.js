@@ -40,7 +40,7 @@ function release(el) {
   if (g) { g.destroy(); applied.delete(el); el.classList.remove("lg-on"); }
 }
 function scan() {
-  document.querySelectorAll("#infoBtn, #authBtn, .chip-indicator, #backPill")
+  document.querySelectorAll("#infoBtn, #authBtn, #backPill")
     .forEach((el) => apply(el));
   document.querySelectorAll("#sheet .btn, #sheet .sheet-close, #sheet .mirror-link")
     .forEach((el) => apply(el, { ...OPTS, refraction: 4 }));

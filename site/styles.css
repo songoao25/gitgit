@@ -2196,3 +2196,17 @@ body:not([data-view="home"]) #channels { display: none; }
 .empty-ic .ic { width: 26px; height: 26px; }
 .empty-action { min-height: 44px; padding: 0 22px; }
 .settings-card .empty-state { padding: 26px 20px; }
+
+/* v50: v1 big cover truly near-full-width; rail room only on info */
+.card { flex-direction: column; align-items: stretch; justify-content: flex-start;
+  padding-top: calc(132px + var(--safe-top)); }
+.card-inner { padding-right: 0; width: min(640px, 100%); margin: 0 auto; }
+.card-info { padding-right: 76px; }
+.chip-indicator { background: var(--glass-bg); }
+/* guide fits one screen: compact rows, buttons visible */
+.guide-head { padding: 2px 0 8px; }
+.guide-row { padding: 7px 0; }
+.guide-row p { font-size: 15px; line-height: 1.55; }
+.guide-terms { margin: 10px 0 14px; font-size: 13px; }
+/* v51: cover height strictly 2:1 (kill legacy height:100%) */
+.card .media { height: auto; }

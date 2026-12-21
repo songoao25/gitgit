@@ -98,3 +98,11 @@
 - 频道行层级：顶栏 z40+渐变底，卡片上边距 136px，OG 卡不压频道文字。
 - 状态提示统一 toast 规范：一次性轻 toast、自动消失、不常驻、不占版面；限流等状态提示一律 toast，禁止常驻横幅占版面。
 - 安卓：gitgit 官方 APK win.songsong.gitgit（android/ 源码入仓，keystore 不入仓），站内 /download/ 直链+GitHub Release 说明；GitHub 官方 App 多镜像+XAPK 教程同页。
+
+## v22b/v50/v51 guards (2026-12-21)
+- Cover spec fixed: near-full-width 2:1 (390px viewport => 354x177, top 132px under channels), demo fills, OG complete contain, rail room only on card-info (76px), never shrink media.
+- Alignment: all buttons/list rows inline-flex center; measured icon/text center delta 0px (settings).
+- Empty states: emptyState(icon,text,action) everywhere; bare dash forbidden.
+- Terminology: zh 星标/复刻 everywhere incl. detail meta and works stats; Star/Fork only as gloss.
+- Translation chain: cache -> browser Translator -> Microsoft Edge free -> Google free -> MyMemory, all visitor-IP, failure falls back to original with small 译 entry.
+- Guards: `node tests/guards.mjs` (15 assertions) must pass before deploy.
