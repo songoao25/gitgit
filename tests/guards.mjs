@@ -218,4 +218,6 @@ check("v42 app overscroll locked", css.includes("html, body { overscroll-behavio
 check("v42 session sliding renewal", readFileSync(new URL("../site/functions/api/auth/me.js", import.meta.url), "utf8").includes("Sliding renewal") && readFileSync(new URL("../site/functions/_lib/session.js", import.meta.url), "utf8").includes("90 * 86400"));
 check("v42 star direct fork confirm", app.includes("function openForkSheet") && !app.includes("starConfirm"));
 check("v42 logged-out star no optimistic", app.includes("No optimistic starred state before login succeeds") && app.includes("return !!auth.user && auth.starred.has(full)"));
+check("v43 notifications center", app.includes("openNotifications") && app.includes("notifMarkAll"));
+check("v43 topbar no fade mask", css.includes("v43 topbar: no edge fade"));
 process.exit(fails ? 1 : 0);

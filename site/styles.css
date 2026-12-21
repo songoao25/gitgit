@@ -4013,3 +4013,33 @@ input, textarea { font-size: 16px; }
 .info-stat-grid > span { display: flex; flex-direction: column; gap: var(--sp-4); }
 .info-stat-grid b { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
 .info-stat-grid small { font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* v43 topbar: no edge fade (松松: 去渐隐整字显示). Scroll hint is the
+   chevron alone; snap aligns whole labels, never half a word. */
+@media (max-width: 1023px) {
+  #channels, #channels.fade-l, #channels.fade-r, #channels.fade-l.fade-r {
+    mask-image: none; -webkit-mask-image: none;
+  }
+  #channels { gap: var(--sp-18); scroll-snap-type: x proximity; }
+  #channels .chip { scroll-snap-align: start; }
+  .brand { font-size: 20px; }
+}
+
+/* v43 notifications center */
+#notifications { overflow-y: auto; padding: calc(var(--safe-top) + var(--sp-72)) var(--sp-16) var(--sp-32); }
+#notifications .page-head { display: flex; align-items: center; justify-content: space-between; max-width: var(--sp-664); margin: 0 auto; }
+#notifications .page-head h2 { font-size: 22px; font-weight: 800; margin: 0; }
+.notif-seg { max-width: var(--sp-664); margin: var(--sp-16) auto; }
+#notifList { max-width: var(--sp-664); margin: 0 auto; display: flex; flex-direction: column; gap: var(--sp-8); }
+.notif-row {
+  display: flex; align-items: center; gap: var(--sp-12); text-align: left;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r-lg); corner-shape: squircle;
+  padding: var(--sp-14) var(--sp-16); color: var(--text); width: 100%;
+}
+.notif-row .avatar-wrap { width: var(--sp-40); height: var(--sp-40); flex: none; }
+.notif-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.notif-main b { font-size: 15px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-row:not(.unread) .notif-main b { font-weight: 500; color: var(--muted); }
+.notif-main small { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-dot { width: var(--sp-9); height: var(--sp-9); border-radius: var(--r-pill); background: var(--accent); flex: none; }

@@ -38,7 +38,7 @@ const STR = {
     disclaimer: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     disclaimerEn: "gitgit is a small independent tool, not affiliated with GitHub.",
     close: "关闭",
-    navHome: "首页", navDiscover: "发现", navMe: "我",
+    navHome: "首页", navDiscover: "发现", navMe: "我", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知，刷到好项目星标一下", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
     works: "作品", liked: "星标", forksTab: "复刻", followers: "粉丝", followingCount: "关注", likesCount: "获星", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
@@ -101,7 +101,7 @@ const STR = {
     disclaimer: "gitgit is a small independent tool, not affiliated with GitHub.",
     disclaimerEn: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     close: "Close",
-    navHome: "Home", navDiscover: "Discover", navMe: "Me",
+    navHome: "Home", navDiscover: "Discover", navMe: "Me", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications yet", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
     works: "Works", liked: "Starred", forksTab: "Forks", followers: "Followers", followingCount: "Following", likesCount: "Stars", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
     pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
@@ -535,6 +535,7 @@ const ICONS = {
   code: _oct("m11.28 3.22 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L13.94 8l-3.72-3.72a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm-6.56 0a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L2.06 8l3.72 3.72a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L.47 8.53a.75.75 0 0 1 0-1.06Z"),
   github: _ic('<path d="M12 3.25a8.75 8.75 0 0 0-2.77 17.05c.44.08.6-.19.6-.42v-1.46c-2.44.53-2.95-1.18-2.95-1.18a2.33 2.33 0 0 0-.98-1.29c-.8-.55.06-.54.06-.54a1.85 1.85 0 0 1 1.35.91 1.88 1.88 0 0 0 2.56.73 1.89 1.89 0 0 1 .56-1.17c-1.95-.22-4-.98-4-4.34a3.38 3.38 0 0 1 .9-2.35 3.14 3.14 0 0 1 .08-2.31s.73-.23 2.4.9a8.34 8.34 0 0 1 4.37 0c1.67-1.13 2.4-.9 2.4-.9a3.14 3.14 0 0 1 .08 2.31 3.37 3.37 0 0 1 .9 2.35c0 3.37-2.06 4.12-4.02 4.33a2.1 2.1 0 0 1 .6 1.64v2.43c0 .24.16.51.6.42A8.75 8.75 0 0 0 12 3.25Z"/>', true),
   search: _oct("M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"),
+  bell: _oct("M8 16a2 2 0 1 1-3.464-1h6.928A2 2 0 0 1 8 16ZM3 5a5 5 0 0 1 10 0v2.947c0 .05.015.098.042.14l1.687 2.528A.75.75 0 0 1 14.25 12h-1.5v-.75a.75.75 0 0 0-1.5 0V12h-6.5v-.75a.75.75 0 0 0-1.5 0V12h-1.5a.75.75 0 0 1-.624-1.165l1.687-2.528a.255.255 0 0 0 .042-.14Z"),
   compass: _oct("M14.184 1.143v-.001l1.422 2.464a1.75 1.75 0 0 1-.757 2.451L3.104 11.713a1.75 1.75 0 0 1-2.275-.702l-.447-.775a1.75 1.75 0 0 1 .53-2.32L11.682.573a1.748 1.748 0 0 1 2.502.57Zm-4.709 9.32h-.001l2.644 3.863a.75.75 0 1 1-1.238.848l-1.881-2.75v2.826a.75.75 0 0 1-1.5 0v-2.826l-1.881 2.75a.75.75 0 1 1-1.238-.848l2.049-2.992a.746.746 0 0 1 .293-.253l1.809-.87a.749.749 0 0 1 .944.252ZM9.436 3.92h-.001l-4.97 3.39.942 1.63 5.42-2.61Zm3.091-2.108h.001l-1.85 1.26 1.505 2.605 2.016-.97a.247.247 0 0 0 .13-.151.247.247 0 0 0-.022-.199l-1.422-2.464a.253.253 0 0 0-.161-.119.254.254 0 0 0-.197.038ZM1.756 9.157a.25.25 0 0 0-.075.33l.447.775a.25.25 0 0 0 .325.1l1.598-.769-.83-1.436-1.465 1Z"),
   clock: _oct("M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7-3.25v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5a.75.75 0 0 1 1.5 0Z"),
   bookmark: _oct("M3 2.75C3 1.784 3.784 1 4.75 1h6.5c.966 0 1.75.784 1.75 1.75v11.5a.75.75 0 0 1-1.227.579L8 11.722l-3.773 3.107A.751.751 0 0 1 3 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.91l3.023-2.489a.75.75 0 0 1 .954 0l3.023 2.49V2.75a.25.25 0 0 0-.25-.25Z"),
@@ -2168,6 +2169,7 @@ $("#infoBtn").addEventListener("click", async () => {
       <button class="menu-row" id="infoSearch">${ICONS.search}<span>${T.search}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoDiscover">${ICONS.compass}<span>${T.navDiscover}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoMe">${ICONS.person}<span>${T.navMe}${auth.user ? " · @" + esc(auth.user.login) : ""}</span><span class="chev" aria-hidden="true">›</span></button>
+      <button class="menu-row" id="infoNotif">${ICONS.bell}<span>${T.notifications}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoLibrary">${ICONS.clock}<span>${T.history} / ${T.later}</span><span class="chev" aria-hidden="true">›</span></button>
     </div>
     <div class="menu-list">
@@ -2187,6 +2189,7 @@ $("#infoBtn").addEventListener("click", async () => {
     if (auth.user) openProfile(auth.user.login);
     else { store.set("pendingAction", { type: "me", ts: Date.now() }); openLoginSheet(null, "me"); }
   });
+  $("#infoNotif").addEventListener("click", () => { closeSheet(); openNotifications(); });
   $("#infoLibrary").addEventListener("click", () => { closeSheet(); renderLibrary("history"); });
   $("#infoSettings").addEventListener("click", () => { closeSheet(); openSettings(); });
   $("#infoInstall").addEventListener("click", () => openInstallSheet());
@@ -2253,6 +2256,7 @@ const discoverEl = $("#discover");
 const settingsEl = $("#settings");
 const searchEl = $("#search");
 const libraryEl = $("#library");
+const notifEl = $("#notifications");
 const backPill = $("#backPill");
 let currentView = "home";
 let profileCtx = null; // {login, data, tab, scrollTop}
@@ -2271,12 +2275,13 @@ function showView(name) {
   settingsEl.hidden = name !== "settings";
   searchEl.hidden = name !== "search";
   libraryEl.hidden = name !== "library";
+  notifEl.hidden = name !== "notifications";
     $("#channels").style.visibility =
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   if (name !== "home" || feedMode !== "author") backPill.hidden = true;
   if (changed && !reducedMotion) {
     const el = { home: feedEl, profile: profileEl, discover: discoverEl,
-      settings: settingsEl, search: searchEl, library: libraryEl }[name];
+      settings: settingsEl, search: searchEl, library: libraryEl, notifications: notifEl }[name];
     if (el) {
       el.classList.remove("view-enter"); void el.offsetWidth;
       el.classList.add("view-enter");
@@ -3219,6 +3224,80 @@ async function resumePending(pending, execute) {
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
+
+/* ---------- notifications center (GitHub notifications scope) ---------- */
+let notifFilter = "all", notifItems = [];
+function reasonLabel(r) {
+  return { mention: T.reasonMention, team_mention: T.reasonMention,
+    participating: T.reasonParticipating, subscribed: T.reasonSubscribed,
+    author: T.reasonAuthor, comment: T.reasonComment,
+    review_requested: T.reasonReview, ci_activity: T.reasonCi,
+    assign: T.reasonAssign }[r] || r;
+}
+async function openNotifications() {
+  await ensureAuth();
+  if (!auth.user) { openLoginSheet(null, "me"); return; }
+  showView("notifications");
+  history.pushState(null, "", "/notifications");
+  notifEl.innerHTML = `<div class="page-head"><h2>${T.notifications}</h2>
+    <button class="btn ghost" id="notifMarkAll">${T.notifMarkAll}</button></div>
+    <div class="segmented notif-seg">${[["all", T.notifAll], ["unread", T.notifUnread],
+      ["mention", T.notifMention], ["participating", T.notifParticipating]]
+      .map(([k, label]) => `<button data-f="${k}" class="${k === notifFilter ? "active" : ""}">${label}</button>`).join("")}</div>
+    <div id="notifList"><div class="empty-state"><p>…</p></div></div>`;
+  notifEl.querySelectorAll(".notif-seg button").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      notifFilter = btn.dataset.f;
+      notifEl.querySelectorAll(".notif-seg button").forEach((x) =>
+        x.classList.toggle("active", x === btn));
+      renderNotifList();
+    }));
+  $("#notifMarkAll").addEventListener("click", async () => {
+    await fetch("/api/notifications", { method: "PATCH",
+      headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+    notifItems.forEach((i) => { i.unread = false; });
+    renderNotifList();
+  });
+  try {
+    const res = await fetch("/api/notifications?all=1", { cache: "no-store" });
+    if (res.status === 401) { sessionExpired(null, "me"); return; }
+    notifItems = (await res.json()).items || [];
+  } catch { notifItems = []; }
+  renderNotifList();
+}
+function renderNotifList() {
+  const list = $("#notifList");
+  if (!list) return;
+  const items = notifItems.filter((i) =>
+    notifFilter === "all" ? true
+    : notifFilter === "unread" ? i.unread
+    : notifFilter === "mention" ? /mention/.test(i.reason)
+    : ["participating", "comment", "author", "review_requested"].includes(i.reason));
+  list.innerHTML = items.length ? items.map((i) => `
+    <button class="notif-row${i.unread ? " unread" : ""}" data-id="${esc(i.id)}" data-repo="${esc(i.repo)}">
+      <span class="avatar-wrap"><span class="avatar-fallback">${esc((i.repo || "?")[0].toUpperCase())}</span>${i.avatar ? `<img src="${esc(i.avatar)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>
+      <span class="notif-main"><b>${esc(i.title)}</b>
+      <small>${esc(i.repo)} · ${esc(reasonLabel(i.reason))} · ${esc(freshness({ pushed_at: i.updated_at }))}</small></span>
+      ${i.unread ? `<span class="notif-dot" aria-label="${T.notifUnread}"></span>` : ""}
+    </button>`).join("")
+    : emptyState(ICONS.bell, T.notifEmpty);
+  list.querySelectorAll(".notif-row").forEach((row) =>
+    row.addEventListener("click", async () => {
+      const item = notifItems.find((x) => String(x.id) === row.dataset.id);
+      if (item?.unread) {
+        item.unread = false; row.classList.remove("unread");
+        row.querySelector(".notif-dot")?.remove();
+        fetch("/api/notifications", { method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: item.id }) }).catch(() => {});
+      }
+      if (row.dataset.repo) {
+        try { openDetail(borrowFromPool(normalizeRepo(await ghDirect(`/repos/${row.dataset.repo}`)))); }
+        catch { window.open(`https://github.com/${row.dataset.repo}`, "_blank", "noopener"); }
+      }
+    }));
+}
+
 (async function boot() {
   const pending = readPending();
   if (pending && CHANNEL_IDS.includes(pending.channel)) channel = pending.channel;
