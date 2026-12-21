@@ -745,7 +745,7 @@ function openGuide() {
     </div>
     <div class="guide-list">
       ${row(ICONS.compass, T.guideWhat)}
-      ${row(ICONS.swipe, desk ? (LANG === "zh" ? "↑↓ 或 J/K 换项目，←→ 看演示图；右边详情栏跟随当前项目，不用点开。" : "Up/Down or J/K for projects, Left/Right for shots; the detail rail follows the current project.") : T.guideSwipe)}
+      ${row(ICONS.swipe, desk ? (LANG === "zh" ? "↑↓ 或 J/K 换项目，←→ 看演示图，S 星标、F 复刻、L 稍后看、O 打开 GitHub，/ 搜索、? 引导；右边详情栏跟随当前项目，不用点开。" : "Up/Down or J/K for projects, Left/Right for shots, S star, F fork, L later, O open GitHub, / search, ? guide; the detail rail follows the current project.") : T.guideSwipe)}
       ${desk ? row(ICONS.search, LANG === "zh" ? "S 星标 · F 复刻 · L 稍后看 · O 打开 GitHub · / 搜索。" : "S star · F fork · L later · O open GitHub · / search.") : ""}
       ${row(ICONS.starOutline, T.guideStar)}
       ${row(ICONS.person, T.guideAuthor)}
@@ -1797,12 +1797,12 @@ function renderDeskNav() {
   nav.dataset.done = "1";
   document.querySelector(".topbar-shell .topbar-actions")?.before(nav);
   const rows = [
-    ["search", ICONS.search, T.search, "/"], ["discover", ICONS.compass, T.navDiscover, ""],
-    ["library", ICONS.clock, `${T.history} / ${T.later}`, ""], ["guide", ICONS.info, T.guide, "?"],
-    ["settings", ICONS.gear, T.settings, ""],
+    ["search", ICONS.search, T.search], ["discover", ICONS.compass, T.navDiscover],
+    ["library", ICONS.clock, `${T.history} / ${T.later}`], ["guide", ICONS.info, T.guide],
+    ["settings", ICONS.gear, T.settings],
   ];
-  nav.innerHTML = rows.map(([id, ic, label, k]) =>
-    `<button class="desk-nav-btn" data-desk="${id}">${ic}<span>${esc(label)}</span>${k ? `<kbd>${k}</kbd>` : ""}</button>`).join("");
+  nav.innerHTML = rows.map(([id, ic, label]) =>
+    `<button class="desk-nav-btn" data-desk="${id}">${ic}<span>${esc(label)}</span></button>`).join("");
   nav.querySelectorAll("[data-desk]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.desk;
     if (id === "search") openSearch();

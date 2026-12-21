@@ -140,4 +140,7 @@ check("v34 no undefined sp tokens", [...css.matchAll(/var\(--(sp-[0-9]+)\)/g)].e
 check("v35 entity decode full map", app.includes("ENT_MAP") && app.includes("bull:") && app.includes("emsp:") && app.includes("fromCodePoint"));
 check("v35 translate path decodes", app.includes("original = decodeEnt(original)") && app.includes("textEl.textContent = decodeEnt(out)"));
 check("v35 enrich decodes entities", readFileSync(new URL("../site/functions/_lib/enrich.js", import.meta.url), "utf8").includes("decodeEnt(s)"));
+check("v37 desk nav no kbd hints", !app.includes('["search", ICONS.search, T.search, "/"]') && app.includes("S 星标、F 复刻"));
+check("v37 layout rhythm centered", css.includes(".card { justify-content: center; padding-top: var(--sp-24);") && css.includes(".card .media { aspect-ratio: 16 / 10; }"));
+check("v37 column width ladder", css.includes("width: min(var(--sp-720), 100%)") && css.includes("width: min(var(--sp-880), 100%)"));
 process.exit(fails ? 1 : 0);

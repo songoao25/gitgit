@@ -150,7 +150,7 @@
   --sp-20: 20px;
   --sp-22: 22px;
   --sp-24: 24px;
-  --sp-252: 252px; --sp-264: 264px; --sp-348: 348px; --sp-244: 244px; --sp-32: 32px; --sp-320: 320px; --sp-400: 400px; --sp-440: 440px; --sp-584: 584px; --sp-664: 664px; --sp-704: 704px;
+  --sp-252: 252px; --sp-264: 264px; --sp-348: 348px; --sp-244: 244px; --sp-32: 32px; --sp-320: 320px; --sp-400: 400px; --sp-440: 440px; --sp-584: 584px; --sp-664: 664px; --sp-704: 704px; --sp-720: 720px; --sp-840: 840px; --sp-880: 880px;
   --sp-26: 26px;
   --sp-268: 268px;
   --sp-28: 28px;
@@ -3383,3 +3383,45 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 #authBtn img { position: relative; }
 .detail-rail .stats { flex-wrap: wrap; }
 #channels { scroll-padding-inline: var(--sp-2); }
+
+/* ---------- v37 layout rhythm system (five sizes, one system) ----------
+   Same group everywhere: cover -> info -> actions, one gap scale
+   (cover/info 20-24, info rows 11-12, info/actions 16-20), group
+   vertically centered so leftover space splits top/bottom evenly
+   instead of pooling at the bottom (1440 bottom void was 259px).
+   Cover ratio: phone/tablet 2/1, desktop 16/10 (taller stage fills
+   large screens; media contain, never cropped). Column width steps
+   with viewport: 640 / 680 / 620 / 720 / 840 / 880. */
+@media (min-width: 1024px) {
+  .card { justify-content: center; padding-top: var(--sp-24); padding-bottom: var(--sp-24); }
+  .card-inner { gap: var(--sp-20); }
+  .card .media { aspect-ratio: 16 / 10; }
+  .card-info { gap: var(--sp-12); padding-right: 0; }
+  .rail-actions { margin-top: var(--sp-20); }
+  .rail-btn { height: var(--sp-48); min-height: var(--sp-48); }
+  .desk-nav-btn kbd { display: none; }
+}
+@media (min-width: 1280px) {
+  .card-inner, .rail-actions { width: min(var(--sp-720), 100%); }
+  .repo-title { font-size: 32px; }
+  .hook { font-size: 17px; }
+}
+@media (min-width: 1600px) {
+  .card-inner, .rail-actions { width: min(var(--sp-840), 100%); }
+}
+@media (min-width: 1900px) {
+  .card-inner, .rail-actions { width: min(var(--sp-880), 100%); }
+}
+@media (min-width: 1024px) and (max-height: 760px) {
+  .card .media { aspect-ratio: 2 / 1; }
+  .card-inner { gap: var(--sp-14); }
+  .rail-actions { margin-top: var(--sp-14); }
+}
+/* v37 phone/tablet same centered group (later display:flex rule had
+   dropped justify-content, pooling all leftover space at the top) */
+.card-inner { justify-content: center; }
+.card-inner { padding-top: 0; }
+/* v37 cover stage 16/10 at every size: taller stage fills the
+   screen, media contain complete inside (never cropped) */
+.card .media { aspect-ratio: 16 / 10; }
+@media (max-height: 500px) { .card .media { aspect-ratio: 2 / 1; } }
