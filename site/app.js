@@ -4,6 +4,7 @@
 const STR = {
   zh: {
     channels: { hot: "热门", new: "新项目", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channelSubs: { hot: "近期活跃的高星项目，上滑刷下一个", new: "近 14 天诞生、已经有人 star 的新项目", python: "Python 生态里近期活跃的高星项目", typescript: "TypeScript 生态里近期活跃的高星项目", rust: "Rust 生态里近期活跃的高星项目", go: "Go 生态里近期活跃的高星项目" },
     like: "收藏", liked: "已收藏", share: "分享", github: "GitHub",
     loading: "加载中…", copied: "链接已复制", shareTitle: (n) => `在 gitgit 上刷到 ${n}`,
     noDesc: "这个仓库还没有介绍，点右边去 GitHub 看看。",
@@ -14,6 +15,7 @@ const STR = {
   },
   en: {
     channels: { hot: "Hot", new: "New", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channelSubs: { hot: "Recently active, high-star repos — swipe up for the next one", new: "Born in the last 14 days, already earning stars", python: "Recently active high-star projects in Python", typescript: "Recently active high-star projects in TypeScript", rust: "Recently active high-star projects in Rust", go: "Recently active high-star projects in Go" },
     like: "Save", liked: "Saved", share: "Share", github: "GitHub",
     loading: "Loading…", copied: "Link copied", shareTitle: (n) => `Found ${n} on gitgit`,
     noDesc: "No description yet — tap through to GitHub to take a look.",
@@ -217,9 +219,14 @@ for (const c of CHANNELS) {
   b.addEventListener("click", () => switchChannel(c));
   channelsEl.appendChild(b);
 }
+function renderChannelTitle() {
+  document.getElementById("channelName").textContent = t.channels[channel];
+  document.getElementById("channelSub").textContent = t.channelSubs[channel];
+}
 function switchChannel(c) {
   if (c === channel && page > 0) { feedEl.scrollTo({ top: 0, behavior: "smooth" }); return; }
   channel = c; page = 0; exhausted = false; seen.clear();
+  renderChannelTitle();
   for (const b of channelsEl.children) b.classList.toggle("active", b.dataset.channel === c);
   feedEl.innerHTML = skeletonHTML();
   feedEl.scrollTop = 0;
@@ -274,5 +281,6 @@ document.getElementById("aboutClose").addEventListener("click", closeSheet);
 backdrop.addEventListener("click", closeSheet);
 
 // first paint
+renderChannelTitle();
 feedEl.innerHTML = skeletonHTML();
 loadMore().then(() => feedEl.querySelector(".skeleton")?.remove());
