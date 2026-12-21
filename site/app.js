@@ -12,7 +12,7 @@ const LANG = (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" 
 const STR = {
   zh: {
     channels: { following: "关注", recommend: "热门", news: "资讯", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "正在为你挑项目…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
+    loading: "正在为你挑仓库…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请四项最小权限：公开仓库的星标/复刻、读取你的公开资料、关注作者、读取通知把与你相关的项目补进信息流；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
@@ -32,8 +32,8 @@ const STR = {
     shareCopied: "链接已复制",
     authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次" }, authSoon: "GitHub 登录即将开放",
     logout: "退出登录", myStars: "我的 GitHub 星标", loggedInAs: (u) => `已登录 @${u}`,
-    aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和演示图告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
-    aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同演示图和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
+    aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和项目图片告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
+    aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同项目图片和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
     statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数，不存个人信息、账号、仓库或 IP。",
     disclaimer: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     disclaimerEn: "gitgit is a small independent tool, not affiliated with GitHub.",
@@ -43,10 +43,10 @@ const STR = {
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
-    emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的项目", emptyForks: "还没有复刻的项目",
+    emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库",
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译（机器翻译）", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "演示与截图", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
-    evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `${s} star`,
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译（机器翻译）", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
+    evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `星标 ${s}`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
@@ -66,8 +66,8 @@ const STR = {
     ghAppWarn: "镜像站是第三方网站，不是 GitHub 官方托管；XAPK 格式需要安装器才能装。下载后请核对包名 com.github.android，签名与来源风险自担。",
     guide: "新手引导", guideTitle: "30 秒看懂 gitgit",
     guideWhat: "这里刷的是 GitHub 上的开源项目：一屏一个，图和一句话先告诉你它能干啥。",
-    guideSwipe: "上下滑换项目，左右滑看演示图；点图或标题看详情。",
-    guideStar: "点星星「星标」就是给它 Star；双击图也可以。详情里「复刻」是把项目复制到自己账号。",
+    guideSwipe: "上下滑换仓库，左右滑看项目图片；点图或标题看详情。",
+    guideStar: "点星星「星标」就是给它 Star；双击图也可以。详情里「复刻」是把仓库复制到自己账号。",
     guideAuthor: "点头像看作者主页和 TA 的全部作品；英文简介会自动译成中文。",
     guideTerms: "仓库＝一个开源项目 · 星标 Star＝存进星标列表 · 复刻 Fork＝复制一份到自己账号",
     guideStart: "开始刷", guideSkip: "跳过",
@@ -75,7 +75,7 @@ const STR = {
   },
   en: {
     channels: { following: "Following", recommend: "Hot", news: "News", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "Picking projects for you…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
+    loading: "Picking repos for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Only four minimal scopes: star/fork public repos, read your public profile, follow authors, read notifications to blend repos related to you into your feed. No private repos. Your token is stored encrypted server-side; revoke anytime in GitHub settings.",
@@ -95,8 +95,8 @@ const STR = {
     shareCopied: "Link copied",
     authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization" }, authSoon: "GitHub sign-in coming soon",
     logout: "Sign out", myStars: "My GitHub stars", loggedInAs: (u) => `Signed in as @${u}`,
-    aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and demo visual first, detail/star/fork when it grabs you.",
-    aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with demo media and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
+    aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and project images first, detail/star/fork when it grabs you.",
+    aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with project images and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
     statsNote: "Anonymous stats: only total counts of visits, sign-ins, stars and forks. No personal data, accounts, repos or IPs are stored.",
     disclaimer: "gitgit is a small independent tool, not affiliated with GitHub.",
     disclaimerEn: "gitgit 是独立小工具，和 GitHub 官方没关系。",
@@ -108,7 +108,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeTranslated: "Machine translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Demo & screenshots", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeTranslated: "Machine translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -192,6 +192,7 @@ const authorPref = store.get("authorPref", {});
 /* Recommendation panel prefs: 0 less / 1 standard / 2 more. */
 const recPrefs = { explore: 1, fresh: 1, personal: 1, ...store.get("recPrefs", {}) };
 const blockedAuthors = new Set(store.get("blockedAuthors", []));
+const followingSet = new Set(store.get("following", []).map((x) => String(x).toLowerCase()));
 const laterList = store.get("later", []); // [{full_name, ts}]
 let historyList = store.get("history", []); // [{full_name, ts}] newest first
 function persistPrefs() {
@@ -204,6 +205,7 @@ function persistPrefs() {
   store.set("langPref", langPref);
   store.set("topicPref", topicPref);
   store.set("authorPref", authorPref);
+  store.set("following", [...followingSet].slice(-500));
 }
 /* Local taste learning (v48, see ALGORITHM.md): behaviour weights
    in the spirit of Σ P(action)×V(action) — star/fork are strong
@@ -374,15 +376,19 @@ function springSheetTo(target, velocity, springName, onDone) {
   }
   requestAnimationFrame(frame);
 }
+let sheetMode = "";
 function setSheetFull(full) {
+  if (sheetMode === "comments") full = false; /* comments: half sheet, never full */
   sheetFull = full;
   sheetEl.classList.toggle("full", full);
 }
-function openSheet(html) {
+function openSheet(html, mode = "") {
   const _sb=document.querySelector("#sheetBody"); if(_sb) _sb.scrollTop=0;
+  sheetMode = mode;
+  sheetEl.classList.toggle("sheet-comments", mode === "comments");
   sheetBodyEl.innerHTML = html;
   sheetBodyEl.scrollTop = 0;
-  if (sheetOpen) return;
+  if (sheetOpen) { setSheetFull(false); return; }
   sheetOpen = true;
   setSheetFull(false);
   backdropEl.hidden = false;
@@ -395,6 +401,7 @@ function closeSheet(velocity = 0) {
   if (!sheetOpen) return;
   sheetOpen = false;
   springSheetTo(sheetHeight() + 24, Math.max(velocity, 0), "snappy", () => {
+    sheetMode = ""; sheetEl.classList.remove("sheet-comments", "full"); sheetFull = false;
     sheetEl.hidden = true;
     backdropEl.hidden = true;
     document.body.classList.remove("sheet-open");
@@ -579,8 +586,13 @@ const ICONS = {
   translate: _oct("M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.78 8.75a9.64 9.64 0 0 0 1.363 4.177c.255.426.542.832.857 1.215.245-.296.551-.705.857-1.215A9.64 9.64 0 0 0 10.22 8.75Zm4.44-1.5a9.64 9.64 0 0 0-1.363-4.177c-.307-.51-.612-.919-.857-1.215a9.927 9.927 0 0 0-.857 1.215A9.64 9.64 0 0 0 5.78 7.25Zm-5.944 1.5H1.543a6.507 6.507 0 0 0 4.666 5.5c-.123-.181-.24-.365-.352-.552-.715-1.192-1.437-2.874-1.581-4.948Zm-2.733-1.5h2.733c.144-2.074.866-3.756 1.58-4.948.12-.197.237-.381.353-.552a6.507 6.507 0 0 0-4.666 5.5Zm10.181 1.5c-.144 2.074-.866 3.756-1.58 4.948-.12.197-.237.381-.353.552a6.507 6.507 0 0 0 4.666-5.5Zm2.733-1.5a6.507 6.507 0 0 0-4.666-5.5c.123.181.24.365.353.552.714 1.192 1.436 2.874 1.58 4.948Z"),
   homePlus: _oct("M6.906.664a1.749 1.749 0 0 1 2.187 0l5.25 4.2c.415.332.657.835.657 1.367v7.019A1.75 1.75 0 0 1 13.25 15h-3.5a.75.75 0 0 1-.75-.75V9H7v5.25a.75.75 0 0 1-.75.75h-3.5A1.75 1.75 0 0 1 1 13.25V6.23c0-.531.242-1.034.657-1.366l5.25-4.2Zm1.25 1.171a.25.25 0 0 0-.312 0l-5.25 4.2a.25.25 0 0 0-.094.196v7.019c0 .138.112.25.25.25H5.5V8.25a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 .75.75v5.25h2.75a.25.25 0 0 0 .25-.25V6.23a.25.25 0 0 0-.094-.195Z"),
   comment: _oct("M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h1.5a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"),
+  book: _oct("M.5 2.75c0-.966.784-1.75 1.75-1.75h12.5a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-12.5A1.75 1.75 0 0 1 .5 13.25Zm1.5 0v10.5c0 .138.112.25.25.25h12.25v-12H2.25a.25.25 0 0 0-.25.25Zm1.75-.25a.75.75 0 0 1 .75-.75h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1-.75-.75Z"),
   swipe: _oct("M5.22 14.78a.75.75 0 0 0 1.06-1.06L4.56 12h8.69a.75.75 0 0 0 0-1.5H4.56l1.72-1.72a.75.75 0 0 0-1.06-1.06l-3 3a.75.75 0 0 0 0 1.06l3 3Zm5.56-6.5a.75.75 0 1 1-1.06-1.06l1.72-1.72H2.75a.75.75 0 0 1 0-1.5h8.69L9.72 2.28a.75.75 0 0 1 1.06-1.06l3 3a.75.75 0 0 1 0 1.06l-3 3Z"),
 };
+
+/* Icons site-wide: GitHub Octicons 16-grid wherever one exists
+   (menu, bell, gear, search…); _ic stroke only for the GitHub mark
+   itself. Menu rows never mix systems or duplicate a glyph. */
 
 /* ---------- translation (zero-quota) ----------
    Order: local cache -> browser built-in Translator API (on-device,
@@ -783,7 +795,7 @@ function openGuide() {
     </div>
     <div class="guide-list">
       ${row(ICONS.compass, T.guideWhat)}
-      ${row(ICONS.swipe, desk ? (LANG === "zh" ? "↑↓ 或 J/K 换项目，←→ 看演示图，S 星标、F 复刻、L 稍后看、O 打开 GitHub，/ 搜索、? 引导；右边详情栏跟随当前项目，不用点开。" : "Up/Down or J/K for projects, Left/Right for shots, S star, F fork, L later, O open GitHub, / search, ? guide; the detail rail follows the current project.") : T.guideSwipe)}
+      ${row(ICONS.swipe, desk ? (LANG === "zh" ? "↑↓ 或 J/K 换仓库，←→ 看项目图片，S 星标、F 复刻、L 稍后看、O 打开 GitHub，/ 搜索、? 引导；右边详情栏跟随当前仓库，不用点开。" : "Up/Down or J/K for repos, Left/Right for project images, S star, F fork, L later, O open GitHub, / search, ? guide; the detail rail follows the current repo.") : T.guideSwipe)}
       ${desk ? row(ICONS.search, LANG === "zh" ? "S 星标 · F 复刻 · L 稍后看 · O 打开 GitHub · / 搜索。" : "S star · F fork · L later · O open GitHub · / search.") : ""}
       ${row(ICONS.starOutline, T.guideStar)}
       ${row(ICONS.person, T.guideAuthor)}
@@ -832,22 +844,44 @@ function coverSources(it) {
    survivors re-rank demo video/GIF > screenshot > architecture,
    wide images up. All dropped -> OG + info carousel fallback. */
 const LOW_MEDIA = /(deploy-on|open-btn|open-in|button|badge|shields\.io|banner|header[-_]?image|sponsor|star-history|skillicons)/i;
+/* Honest kind: demo/shot/arch only on explicit evidence in the URL
+   (alt text is not stored in the pool); anything else is 配图.
+   Re-derived at display so the existing pool's old default-"shot"
+   labels are corrected without waiting for a rebuild. Twin of
+   enrich.js mediaKind — keep the two in sync. */
+function mediaKindOf(x) {
+  const h = String(x?.u || "").toLowerCase();
+  if (/(architecture|diagram|flowchart|pipeline|system[-_ ]?design|架构|流程图|原理图)/.test(h)) return "arch";
+  if (/(^|[\/_.\- ])(demo|preview|showcase|walkthrough)([\/_.\- ]|$)|in action|录屏|演示|效果图|实机/.test(h)) return "demo";
+  if (/(screenshot|screen[-_ ]?shot|screen[-_ ]?capture|screenshots|界面截图|应用截图|软件截图|(^|[\/_.\- ])screenshots?([\/_.\- ]|$)|(^|[\/_.\- ])(ui|dashboard)([\/_.\- ]|$)|界面|截图)/.test(h)) return "shot";
+  return "image";
+}
 function mediaQuality(x) {
   if (!x || !x.u || LOW_MEDIA.test(x.u)) return -1;
   if (x.h && x.h <= 80) return -1;
   if (x.w && x.w < 240) return -1;
   if (x.w && x.h && (x.w / x.h > 4 || x.w / x.h < 0.25)) return -1;
-  let s = x.t === "video" ? 100 : x.t === "gif" ? 90 : x.k === "demo" ? 80 : x.k === "arch" ? 45 : 60;
+  const k = mediaKindOf(x);
+  let s = x.t === "video" ? 100 : x.t === "gif" ? 90
+    : k === "demo" ? 80 : k === "shot" ? 60 : k === "arch" ? 45 : 55;
   if (x.w >= 800) s += 10; else if (x.w >= 480) s += 5;
   return s;
 }
 function mediaListOf(it) {
   const list = (Array.isArray(it.media_list) ? it.media_list : [])
-    .map((x, i) => ({ x, i, q: mediaQuality(x) })).filter((r) => r.q >= 0)
+    .map((x, i) => {
+      const derived = mediaKindOf(x);
+      /* stored demo/arch came from alt-text evidence; stored shot was
+         the old default label, so it is never trusted on its own */
+      const k = derived === "image" && (x.k === "demo" || x.k === "arch") ? x.k : derived;
+      return { x: { ...x, k }, i, q: mediaQuality(x) };
+    })
+    .filter((r) => r.q >= 0)
     .sort((a, b) => b.q - a.q || a.i - b.i).map((r) => r.x);
   if (list.length) return list.slice(0, 6);
-  if (it.media && mediaQuality({ u: it.media, k: "demo" }) >= 0)
-    return [{ t: /\.gif(\?|$)/i.test(it.media) ? "gif" : "img", u: it.media, k: "demo" }];
+  if (it.media && mediaQuality({ u: it.media }) >= 0)
+    return [{ t: /\.gif(\?|$)/i.test(it.media) ? "gif" : "img", u: it.media,
+      k: mediaKindOf({ u: it.media }) }];
   return [];
 }
 function carouselSlides(it) {
@@ -861,9 +895,10 @@ function carouselSlides(it) {
   return [og, ...info];
 }
 function mediaKindLabel(x) {
-  return x.t === "info" ? T.mediaDemo : x.k === "og" ? T.mediaOg : x.t === "video" ? T.mediaVideo
-    : x.t === "gif" ? T.mediaGif : x.k === "arch" ? T.mediaArch
-    : x.k === "demo" ? T.mediaDemo : T.mediaShot;
+  return x.t === "info" ? T.mediaInfo : x.k === "og" ? T.mediaOg
+    : x.t === "video" ? T.mediaVideo : x.t === "gif" ? T.mediaGif
+    : x.k === "arch" ? T.mediaArch : x.k === "demo" ? T.mediaDemo
+    : x.k === "shot" ? T.mediaShot : T.mediaImage;
 }
 /* Smart tags with real evidence only — no invented claims. */
 function smartTags(it) {
@@ -929,6 +964,42 @@ function cardSummary(it) {
     .find((x) => x.length >= 40 && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation/i.test(x)) || "";
   return cleanSummary(para).slice(0, 420);
 }
+/* Author row (feed + detail + desktop rail, one component):
+   avatar/name = homepage entry, follow pill beside it (抖音式).
+   Own repos get no follow pill. State from followingSet, synced
+   by toggleFollow and profile data. */
+function authorRowHTML(it, cls = "") {
+  const self = auth.user &&
+    auth.user.login.toLowerCase() === String(it.owner).toLowerCase();
+  const following = followingSet.has(String(it.owner).toLowerCase());
+  return `<div class="author-row ${cls}">
+    <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
+      <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" onerror="this.remove()"></span><span class="author-name">${esc(it.owner)}</span><span class="chev" aria-hidden="true">›</span>
+    </button>
+    ${self ? "" : `<button class="follow-pill${following ? " on" : ""}" data-follow="${esc(it.owner)}" aria-pressed="${following}">${following ? T.followingBtn : T.follow}</button>`}
+  </div>`;
+}
+function refreshFollowBtns(login) {
+  const following = followingSet.has(String(login).toLowerCase());
+  document.querySelectorAll(`[data-follow="${CSS.escape(login)}"]`).forEach((b) => {
+    b.classList.toggle("on", following);
+    b.setAttribute("aria-pressed", String(following));
+    b.textContent = following ? T.followingBtn : T.follow;
+  });
+}
+function wireAuthorRow(scope) {
+  scope.querySelectorAll("[data-author]").forEach((el) =>
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeSheet();
+      openProfile(el.dataset.author);
+    }));
+  scope.querySelectorAll("[data-follow]").forEach((el) =>
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleFollow(el.dataset.follow);
+    }));
+}
 function cardHTML(it) {
   const fresh = freshness(it);
   const topics = (it.topics || []).slice(0, 3);
@@ -942,9 +1013,7 @@ function cardHTML(it) {
       <div class="carousel-dots">${slides.map((_, i) => `<span class="dot${i === 0 ? " on" : ""}"></span>`).join("")}</div>` : ""}
     </div>
     <div class="card-info">
-      <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
-        <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(it.owner)}</span>
-      </button>
+      ${authorRowHTML(it)}
       <h2 class="repo-title" data-act="detail">${esc(it.name)}</h2>
       <p class="hook">${esc(shortHook(it))}</p>
       <p class="card-summary">${esc(cardSummary(it))}</p>
@@ -1015,6 +1084,17 @@ function wireCarousel(card, it) {
   track.querySelectorAll("video.slide-media").forEach((vid) => {
     if (vid.readyState >= 2) { vid.classList.add("loaded"); vid.closest(".slide").classList.add("slide-loaded"); }
   });
+  const syncBadge = (idx) => {
+    if (!badge) return;
+    badge.textContent = mediaKindLabel(slides[idx]);
+    const el = track.children[idx];
+    badge.classList.toggle("show",
+      slides[idx].t === "info" || el?.classList.contains("slide-loaded"));
+  };
+  syncBadge(0);
+  track.addEventListener("load", () => syncBadge(
+    Math.min(slides.length - 1,
+      Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))))), true);
   if (slides.length < 2) return;
   let raf = 0;
   track.addEventListener("scroll", () => {
@@ -1025,7 +1105,7 @@ function wireCarousel(card, it) {
       const idx = Math.min(slides.length - 1,
         Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
       dots.forEach((d, i) => d.classList.toggle("on", i === idx));
-      if (badge) badge.textContent = mediaKindLabel(slides[idx]);
+      syncBadge(idx);
       track.querySelectorAll("video").forEach((v, vi) => {
         if (vi === idx && card.classList.contains("settled")) v.play().catch(() => {});
         else v.pause();
@@ -1068,7 +1148,7 @@ function skeletonCard() {
   card.setAttribute("aria-label", T.loading);
   card.innerHTML = `
     <div class="card-inner" aria-hidden="true">
-      <div class="sk sk-media"></div>
+      <div class="sk sk-media"><span class="sk-loading"><span class="spinner"></span><span>${esc(T.loading)}</span></span></div>
       <div class="card-info">
         <span class="sk sk-author"></span>
         <span class="sk sk-title"></span>
@@ -1190,7 +1270,7 @@ const observer = new IntersectionObserver((entries) => {
       }
       settledFull = full; settledSince = Date.now();
     }
-    if (full) {
+    if (full && itemByFull.get(full)?.kind !== "news") {
       if (!seen.has(full)) seen.add(full);
       historyList = [{ full_name: full, ts: Date.now() },
         ...historyList.filter((h) => h.full_name !== full)].slice(0, 120);
@@ -1363,7 +1443,7 @@ function extractMediaClient(md, full, branch) {
     found.push({ url: m[1], alt: "", w: w ? +w[1] : null, h: h ? +h[1] : null, pos: pos++ });
   }
   const vid = /<(?:video|source)[^>]+src=["']([^"']+)["'][^>]*>|\[[^\]]*\]\(([^)\s]+\.(?:mp4|webm|mov)(?:\?[^)\s]*)?)\)/gi;
-  while ((m = vid.exec(md)) && found.length < 64) found.push({ url: m[1] || m[2], alt: "demo video", pos: pos++ });
+  while ((m = vid.exec(md)) && found.length < 64) found.push({ url: m[1] || m[2], alt: "", pos: pos++ });
   const seen = new Set(), scored = [];
   for (const c of found) {
     let u = c.url.trim();
@@ -1378,9 +1458,8 @@ function extractMediaClient(md, full, branch) {
     const isImg = /\.(png|jpe?g|webp|avif)(\?|$)/i.test(u) || /user-attachments|githubusercontent/i.test(u);
     if (!isVideo && !isGif && !isImg) continue;
     const hint = `${c.alt} ${u}`.toLowerCase();
-    const isDemo = /(demo|preview|showcase|walkthrough|演示|效果)/.test(hint);
-    const isShot = /(screenshot|screen|ui|界面|截图|dashboard)/.test(hint);
-    const isArch = /(architecture|diagram|flow|pipeline|架构|流程)/.test(hint);
+    const kind = mediaKindOf({ u: hint });
+    const isDemo = kind === "demo", isShot = kind === "shot", isArch = kind === "arch";
     if (!isVideo && !isGif && LOGO.test(u) && !isShot && !isDemo) continue;
     seen.add(u);
     let score = isVideo ? 100 : isGif ? 90 : 50;
@@ -1388,7 +1467,7 @@ function extractMediaClient(md, full, branch) {
     if (c.w >= 800) score += 10;
     score += Math.max(0, 12 - c.pos);
     scored.push({ t: isVideo ? "video" : isGif ? "gif" : "img", u,
-      k: isDemo || isVideo || isGif ? "demo" : isArch ? "arch" : "shot", _s: score, _p: c.pos });
+      k: kind, _s: score, _p: c.pos });
   }
   return scored.sort((a, b) => b._s - a._s || a._p - b._p).slice(0, 8)
     .map(({ _s, _p, ...r }) => r);
@@ -1901,9 +1980,7 @@ function renderDetailRail(it) {
     if (token !== detailRailToken) return;
     const slides = carouselSlides(d);
     rail.innerHTML = `<div class="detail-rail">
-      <button class="detail-rail-head meta-author" data-author="${esc(d.owner)}">
-        <span class="avatar-wrap"><span class="avatar-fallback">${esc((d.owner || "?")[0].toUpperCase())}</span><img src="${esc(d.avatar)}" alt="" onerror="this.remove()"></span>
-        <span>${esc(d.owner)}</span></button>
+      ${authorRowHTML(d, "detail-rail-head")}
       <h2 class="detail-rail-title">${esc(d.owner)} / ${esc(d.name)}</h2>
       <p class="detail-rail-hook">${esc(shortHook(d))}</p>
       <div class="stats"><span class="stat-star">${ICONS.star}${fmt(d.stars)}</span>
@@ -1931,13 +2008,13 @@ function renderDetailRail(it) {
         ${(d.deploy || []).map((x) => `<a class="topic topic-link" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join("")}
       </div>
       <div class="kbd-hint"><span><kbd>↑</kbd><kbd>↓</kbd>${LANG === "zh" ? "换项目" : "project"}</span>
-        <span><kbd>←</kbd><kbd>→</kbd>${LANG === "zh" ? "演示图" : "shots"}</span>
+        <span><kbd>←</kbd><kbd>→</kbd>${LANG === "zh" ? "项目图片" : "images"}</span>
         <span><kbd>S</kbd>${T.save}</span><span><kbd>F</kbd>${T.fork}</span>
         <span><kbd>L</kbd>${T.later}</span><span><kbd>/</kbd>${T.search}</span></div>
     </div>`;
     rail.scrollTop = 0;
     const card = feedEl.querySelector(`.card[data-full="${CSS.escape(d.full_name)}"]`);
-    rail.querySelector("[data-author]").addEventListener("click", () => openProfile(d.owner));
+    wireAuthorRow(rail);
     rail.querySelector("#drStar").addEventListener("click", () => toggleStar(d, card));
     rail.querySelector("#drFork").addEventListener("click", () => openForkSheet(d));
     rail.querySelector("#drShare").addEventListener("click", () => shareRepo(d));
@@ -1962,7 +2039,7 @@ function renderDeskNav() {
   document.querySelector(".topbar-shell .topbar-actions")?.before(nav);
   const rows = [
     ["search", ICONS.search, T.search], ["discover", ICONS.compass, T.navDiscover],
-    ["library", ICONS.clock, `${T.history} / ${T.later}`], ["guide", ICONS.info, T.guide],
+    ["library", ICONS.clock, `${T.history} / ${T.later}`], ["guide", ICONS.book, T.guide],
     ["settings", ICONS.gear, T.settings],
   ];
   nav.innerHTML = rows.map(([id, ic, label]) =>
@@ -1971,7 +2048,7 @@ function renderDeskNav() {
     const id = b.dataset.desk;
     if (id === "search") openSearch();
     else if (id === "discover") { showView("discover"); history.pushState(null, "", "/discover"); renderDiscover(); }
-    else if (id === "library") renderLibrary("history");
+    else if (id === "library") renderLibrary("history", null);
     else if (id === "guide") openGuide();
     else openSettings();
   }));
@@ -2068,6 +2145,7 @@ function renderDetail(detail, keepScroll = false) {
   openSheet(`
     <h2 class="detail-title">${esc(shortHook(detail))}</h2>
     <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}</p>
+    ${authorRowHTML(detail, "author-card")}
     ${(() => { const slides = carouselSlides(detail); return `
     <p class="sheet-label">${T.gallery}</p>
     <div class="gallery">${slides.map((x) => `
@@ -2106,6 +2184,7 @@ function renderDetail(detail, keepScroll = false) {
   wireTranslate($("#detailSummary"),
     cleanSummary(detail.summary || detail.description || ""),
     () => markReadmeTranslated(sheetBodyEl));
+  wireAuthorRow(sheetBodyEl);
   $("#detailStar").addEventListener("click", () => toggleStar(detail, card));
   $("#detailFork").addEventListener("click", () => openForkSheet(detail));
   $("#detailShare").addEventListener("click", () => shareRepo(detail));
@@ -2206,8 +2285,7 @@ function wireCard(card, it) {
     lastTap = now;
     clickTimer = setTimeout(() => openDetail(it), 330);
   });
-  card.querySelectorAll("[data-author]").forEach((el) =>
-    el.addEventListener("click", (e) => { e.stopPropagation(); openProfile(it.owner); }));
+  wireAuthorRow(card);
   wireTranslate(card.querySelector(".hook"), shortHook(it));
   wireTranslate(card.querySelector(".card-summary"), cardSummary(it));
   card.querySelector(".act-star").addEventListener("click", () => toggleStar(it, card));
@@ -2326,7 +2404,7 @@ $("#infoBtn").addEventListener("click", async () => {
     <div class="menu-list">
       <button class="menu-row" id="infoSettings">${ICONS.gear}<span>${T.settings}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoInstall">${ICONS.homePlus}<span>${T.addHome}</span><span class="chev" aria-hidden="true">›</span></button>
-      <button class="menu-row" id="infoGuide">${ICONS.compass}<span>${T.guide}</span><span class="chev" aria-hidden="true">›</span></button>
+      <button class="menu-row" id="infoGuide">${ICONS.book}<span>${T.guide}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoAbout">${ICONS.info}<span>${T.about}</span><span class="chev" aria-hidden="true">›</span></button>
     </div>
 `);
@@ -2341,7 +2419,7 @@ $("#infoBtn").addEventListener("click", async () => {
     else { store.set("pendingAction", { type: "me", ts: Date.now() }); openLoginSheet(null, "me"); }
   });
   $("#infoNotif").addEventListener("click", () => { closeSheet(); openNotifications(); });
-  $("#infoLibrary").addEventListener("click", () => { closeSheet(); renderLibrary("history"); });
+  $("#infoLibrary").addEventListener("click", () => { closeSheet(); renderLibrary("history", null); });
   $("#infoSettings").addEventListener("click", () => { closeSheet(); openSettings(); });
   $("#infoInstall").addEventListener("click", () => openInstallSheet());
   $("#infoGuide").addEventListener("click", () => openGuide());
@@ -2741,7 +2819,10 @@ async function toggleFollow(login) {
     openLoginSheet({ login }, "follow");
     return;
   }
-  const want = !(profileCtx?.data?.is_following);
+  const known = profileCtx?.login === login && profileCtx?.data
+    ? !!profileCtx.data.is_following
+    : followingSet.has(String(login).toLowerCase());
+  const want = !known;
   try {
     const res = await fetch("/api/follow", {
       method: "POST",
@@ -2750,6 +2831,10 @@ async function toggleFollow(login) {
     });
     if (res.status === 401) { sessionExpired(null, "me"); return; }
     if (!res.ok) throw new Error("follow failed");
+    if (want) followingSet.add(String(login).toLowerCase());
+    else followingSet.delete(String(login).toLowerCase());
+    persistPrefs();
+    refreshFollowBtns(login);
     if (profileCtx?.data && profileCtx.login === login) {
       profileCtx.data.is_following = want;
       profileCtx.data.user.followers += want ? 1 : -1;
@@ -2795,7 +2880,7 @@ async function renderDiscover() {
     <h2 class="discover-title">${T.langRank}</h2>
     <div class="discover-channels" id="langRank"></div>
     <h2 class="discover-title">${T.hotAuthors}</h2>
-    <div id="hotAuthors"><div class="page-msg"><span class="spinner"></span></div></div>
+    <div id="hotAuthors"><div class="page-msg"><span class="spinner"></span>${esc(T.loadingShort)}</div></div>
     <button class="about-link" id="aboutLink">gitgit · ${T.settings}</button>`;
   $("#aboutLink")?.addEventListener("click", () => openSettings());
   discoverEl.querySelectorAll(".discover-chip").forEach((chip) => {
@@ -2930,11 +3015,6 @@ function renderSettings() {
         : `<div class="settings-row"><span>${T.notLoggedIn}</span></div>
            <button class="settings-row-btn" id="settingsLogin">${T.loginBtn}</button>`}
     </div>
-    <h3 class="settings-title">${T.history} / ${T.later}</h3>
-    <div class="settings-card">
-      <button class="settings-row-btn" id="settingsHistory">${T.history} · ${historyList.length}</button>
-      <button class="settings-row-btn" id="settingsLater">${T.later} · ${laterList.length}</button>
-    </div>
     <h3 class="settings-title">${T.blockedManage}</h3>
     <div class="settings-card">
       ${[...blockedAuthors].map((login) =>
@@ -2946,7 +3026,7 @@ function renderSettings() {
     <h3 class="settings-title">${T.addHome} / ${T.guide}</h3>
     <div class="settings-card">
       <button class="settings-row-btn" id="settingsInstall">${ICONS.homePlus}${T.addHome}</button>
-      <button class="settings-row-btn" id="settingsGuide">${ICONS.compass}${T.guide}</button>
+      <button class="settings-row-btn" id="settingsGuide">${ICONS.book}${T.guide}</button>
     </div>
     ${auth.user?.login === "songoao25" ? `
     <h3 class="settings-title">${T.reviewTitle}</h3>
@@ -3017,8 +3097,6 @@ function renderSettings() {
   });
   $("#settingsInstall")?.addEventListener("click", () => openInstallSheet());
   $("#settingsGuide")?.addEventListener("click", () => openGuide());
-  $("#settingsHistory")?.addEventListener("click", () => renderLibrary("history"));
-  $("#settingsLater")?.addEventListener("click", () => renderLibrary("later"));
   settingsEl.querySelectorAll("[data-unblock]").forEach((b) =>
     b.addEventListener("click", () => {
       blockedAuthors.delete(b.dataset.unblock); persistPrefs(); renderSettings();
@@ -3067,20 +3145,26 @@ async function loadNews() {
   return newsCache;
 }
 function newsCardHTML(it) {
-  const when = it.published ? new Date(it.published).toLocaleDateString() : "";
+  const ageH = it.published ? Math.max(0, (Date.now() - it.published) / 3600000) : null;
+  const when = ageH === null ? "" : ageH < 1
+    ? (LANG === "zh" ? "刚刚" : "just now")
+    : ageH < 24 ? (LANG === "zh" ? `${Math.floor(ageH)} 小时前` : `${Math.floor(ageH)}h ago`)
+    : new Date(it.published).toLocaleDateString();
   return `
   <div class="card-inner">
     <div class="media news-media" data-act="news">
-      ${it.image
-        ? `<img class="news-img" src="${esc(it.image)}" alt="" loading="lazy" onerror="this.remove()">`
-        : `<div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)}</span><span class="fb-name">${esc(T.newsTag)}</span></div>`}
+      <div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)}</span><span class="fb-name">${esc(T.newsTag)}</span></div>
+      ${it.image ? `<img class="news-img" src="${esc(it.image)}" alt="" loading="lazy" onload="this.classList.add('loaded')" onerror="this.remove()">` : ""}
       <span class="media-badge">${esc(T.newsTag)}</span>
     </div>
-    <div class="card-info">
-      <div class="meta-author news-source"><span>${esc(it.source)}</span><span class="news-when">${esc(when)}</span></div>
+    <div class="card-info news-info">
+      <div class="meta-author news-source">
+        <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.source || "?")[0].toUpperCase())}</span></span>
+        <span>${esc(it.source)}</span><span class="news-when">${esc(when)}</span>
+      </div>
       <h2 class="repo-title news-title" data-act="news">${esc(it.title)}</h2>
-      <p class="card-summary">${esc(it.summary || "")}</p>
-      <div class="topic-row"><span class="smart-chip">${esc(T.newsTag)} · ${esc(it.source)}</span></div>
+      <p class="card-summary news-summary">${esc(it.summary || "")}</p>
+      <button class="news-read" data-act="news">${esc(T.readOriginal)}<span aria-hidden="true">›</span></button>
     </div>
   </div>
   <div class="rail-actions">
@@ -3160,7 +3244,7 @@ function commentNode(c, depth) {
   return `<div class="comment" style="--depth:${Math.min(depth, 3)}">
     <img class="comment-avatar" src="${esc(c.avatar || "")}" alt="" loading="lazy">
     <div class="comment-main">
-      <div class="comment-head"><b>@${esc(c.login)}</b><span>${new Date(c.created_at).toLocaleDateString()}</span></div>
+      <div class="comment-head"><b>@${esc(c.login)}</b><span>${esc(newsTime(c.created_at))}</span></div>
       <p class="comment-body">${esc(c.body)}</p>
       <div class="comment-actions">
         <button data-reply="${c.id}" data-reply-login="${esc(c.login)}">${T.commentReply}</button>
@@ -3176,16 +3260,18 @@ async function openComments(it) {
   learnTaste(it, 0.4);
   await ensureAuth().catch(() => {});
   let replyTo = null;
+  /* Douyin-style half sheet: title is just 评论 (+ count once known),
+     list scrolls inside, composer pinned to the sheet bottom. */
   openSheet(`
-    <h2>${T.comments} · ${esc(it.full_name)}</h2>
-    <div class="comment-list" id="commentList"><p class="legal">…</p></div>
+    <h2 class="comments-title" id="commentsTitle">${T.comments}</h2>
+    <div class="comment-list" id="commentList"><p class="comment-empty">…</p></div>
     <div class="comment-composer">
       <span class="comment-reply-tag" id="commentReplyTag" hidden></span>
       <input id="commentInput" maxlength="500" placeholder="${auth.user ? T.commentPlaceholder : T.commentLogin}" ${auth.user ? "" : "disabled"}>
       <button class="btn primary" id="commentSend" ${auth.user ? "" : "disabled"}>${T.commentSend}</button>
     </div>
-    ${auth.user ? "" : `<div class="sheet-actions"><button class="btn github" id="commentLoginBtn">${T.loginBtn}</button></div>`}`);
-  setSheetFull(true);
+    ${auth.user ? "" : `<div class="sheet-actions comment-login"><button class="btn github" id="commentLoginBtn">${T.loginBtn}</button></div>`}`,
+    "comments");
   $("#commentLoginBtn")?.addEventListener("click", () => openLoginSheet(it, null));
   const listEl = $("#commentList");
   const load = async () => {
@@ -3195,11 +3281,14 @@ async function openComments(it) {
       commentCountCache[it.full_name] = { n: data.count || 0, ts: Date.now() };
       store.set("commentCounts", commentCountCache);
       paintCommentCounts();
+      const titleEl = $("#commentsTitle");
+      if (titleEl) titleEl.textContent = data.count
+        ? `${T.comments} · ${fmt(data.count)}` : T.comments;
       listEl.innerHTML = data.comments?.length
         ? data.comments.map((c) => commentNode(c, 0)).join("")
-        : emptyState(ICONS.comment, T.commentEmpty);
+        : `<p class="comment-empty">${esc(T.commentEmpty)}</p>`;
       wireCommentActions();
-    } catch { listEl.innerHTML = emptyState(ICONS.comment, T.commentEmpty); }
+    } catch { listEl.innerHTML = `<p class="comment-empty">${esc(T.commentEmpty)}</p>`; }
   };
   const wireCommentActions = () => {
     listEl.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
@@ -3343,7 +3432,7 @@ function renderSearch() {
 async function runSearch(q) {
   if (!q) return;
   const box = $("#searchResults");
-  box.innerHTML = `<div class="page-msg"><span class="spinner"></span></div>`;
+  box.innerHTML = `<div class="page-msg"><span class="spinner"></span>${esc(T.loadingShort)}</div>`;
   try {
     await loadFeedPool().catch(() => null);
     let data;
@@ -3378,9 +3467,16 @@ async function runSearch(q) {
   }
 }
 
-async function renderLibrary(tab) {
+/* One canonical path to history/later: menu (or desktop nav) ->
+   /library tabs. Settings no longer duplicates the entry; back
+   returns to wherever the user came from, not always home. */
+let libraryBackFn = null;
+async function renderLibrary(tab, backFn) {
+  if (backFn !== undefined) libraryBackFn = backFn;
   showView("library");
-  const list = tab === "later" ? laterList : historyList;
+  if (location.pathname !== "/library") history.pushState(null, "", "/library");
+  const list = (tab === "later" ? laterList : historyList)
+    .filter((h) => !String(h.full_name || "").startsWith("News:"));
   libraryEl.innerHTML = `
   <div class="settings-wrap">
     <div class="profile-topbar">
@@ -3392,10 +3488,13 @@ async function renderLibrary(tab) {
       <button data-ltab="history" class="${tab === "history" ? "active" : ""}">${T.history}</button>
       <button data-ltab="later" class="${tab === "later" ? "active" : ""}">${T.later}</button>
     </div>
-    <div id="libraryList"><div class="page-msg"><span class="spinner"></span></div></div>
+    <div id="libraryList"><div class="page-msg"><span class="spinner"></span>${esc(T.loadingShort)}</div></div>
   </div>`;
   wireSegmented(libraryEl, "library");
-  $("#libraryBack").addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
+  $("#libraryBack").addEventListener("click", () => {
+    if (libraryBackFn) { const fn = libraryBackFn; libraryBackFn = null; fn(); }
+    else { showView("home"); history.pushState(null, "", "/"); }
+  });
   libraryEl.querySelectorAll("[data-ltab]").forEach((b) =>
     b.addEventListener("click", () => renderLibrary(b.dataset.ltab)));
   const box = $("#libraryList");

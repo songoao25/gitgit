@@ -4323,3 +4323,167 @@ input, textarea { font-size: 16px; }
 .rail-btn.act-star .ic { transform: translate(1px, 2px); }
 .rail-btn.act-share .ic { transform: translate(1.75px, 1px); }
 .rail-btn.act-comment .ic { transform: translate(1px, 1px); }
+
+/* v52 news card rhythm + comments half sheet + honest media labels.
+   News uses the project card's exact skeleton (media stage, author
+   row, title, summary) so swiping between them never jumps; the
+   source chip duplicate is gone, 阅读原文 is the footer action.
+   Comments are a Douyin-style half sheet: 64dvh, never full, list
+   scrolls inside, composer pinned, empty state compact. */
+.news-img { position: absolute; inset: 0; opacity: 0; transition: opacity 320ms var(--ease-smooth); }
+.news-img.loaded { opacity: 1; }
+.news-info { gap: var(--sp-10); }
+.news-source .avatar-wrap { width: 30px; height: 30px; }
+.news-source .avatar-fallback { font-size: 13px; }
+.news-title {
+  font-size: clamp(21px, 5.8vw, 27px); line-height: 1.28;
+  -webkit-line-clamp: 2;
+}
+.news-summary { -webkit-line-clamp: 3; }
+.news-read {
+  align-self: flex-start; display: inline-flex; align-items: center;
+  gap: var(--sp-2); padding: var(--sp-4) 0; border: none; background: none;
+  color: var(--accent); font-size: 14px; font-weight: 650; cursor: pointer;
+}
+.news-read span { font-size: 17px; line-height: 1; }
+.news-read:active { opacity: 0.6; }
+#sheet.sheet-comments {
+  height: 64dvh; max-height: 64dvh;
+}
+#sheet.sheet-comments.full { height: 64dvh; max-height: 64dvh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding-top: 0; }
+#sheet.sheet-comments #sheetBody {
+  display: flex; flex-direction: column; overflow: hidden;
+  flex: 1; min-height: 0;
+}
+#sheetBody .comments-title {
+  font-size: 16px; font-weight: 700; text-align: center;
+  padding-right: 0; margin: 0 0 var(--sp-10);
+}
+#sheet.sheet-comments .comment-list {
+  flex: 1; min-height: 0; overflow-y: auto;
+  padding-bottom: var(--sp-12);
+  scrollbar-width: none;
+}
+#sheet.sheet-comments .comment-list::-webkit-scrollbar { display: none; }
+.comment-empty {
+  margin: 0; padding: var(--sp-28) 0; text-align: center;
+  color: var(--muted); font-size: 14px;
+}
+#sheet.sheet-comments .comment-composer { flex: none; }
+#sheet.sheet-comments .comment-login { flex: none; margin-top: var(--sp-8); }
+@media (min-width: 1024px) {
+  #sheet.sheet-comments { height: min(64dvh, 620px); max-height: min(64dvh, 620px); }
+}
+/* GitHub Primer-style spinner: one arc on a muted track, 1s linear;
+   always paired with a visible label so loading is unmistakable. */
+.spinner {
+  width: 20px; height: 20px; flex: none;
+  border-width: 2.5px; border-style: solid;
+  border-color: color-mix(in srgb, var(--muted) 35%, transparent);
+  border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+.page-msg {
+  display: flex; align-items: center; justify-content: center;
+  gap: var(--sp-10); color: var(--muted); font-size: 14px; font-weight: 600;
+}
+.skeleton .sk-media { position: relative; display: grid; place-items: center; }
+.sk-loading {
+  display: flex; flex-direction: column; align-items: center;
+  gap: var(--sp-12); color: var(--muted);
+  font-size: 14px; font-weight: 650;
+}
+.sk-loading .spinner { width: 32px; height: 32px; border-width: 3px; }
+
+/* v52 page system (一至四级体系化审计): secondary pages carry their
+   own topbar, so they must not inherit the feed topbar clearance —
+   that double offset was the big top blank (72-90px measured).
+   One rhythm everywhere: safe-top + 6, 16 side padding, page title
+   22/800 or topbar 16/800 centered, section 17/800 with 24 above /
+   12 below (first section 14 above), group label 13/700. */
+#discover, #settings, #search, #library {
+  padding-top: calc(var(--safe-top) + var(--sp-6));
+  padding-left: var(--sp-16); padding-right: var(--sp-16);
+}
+#notifications { padding-top: calc(var(--safe-top) + var(--sp-14)); }
+#discover > .discover-title:first-child { margin-top: var(--sp-14); }
+.settings-wrap > .settings-title:first-of-type { margin-top: var(--sp-14); }
+#sheetBody > h2:first-child { margin-top: var(--sp-2); }
+@media (min-width: 1024px) {
+  #discover, #settings, #search, #library, #notifications {
+    padding-top: calc(var(--safe-top) + var(--sp-18));
+  }
+}
+/* discover/notifications are secondary pages too: feed topbar hides
+   (it was covering their titles), desktop sidebar topbar stays. */
+@media (max-width: 1023px) {
+  body[data-view="discover"] #topbar,
+  body[data-view="notifications"] #topbar { display: none; }
+}
+#sheetBody h2 .ic {
+  display: inline-flex; vertical-align: -3px;
+  margin-right: var(--sp-8); width: 22px; height: 22px;
+}
+/* kind badge only once the slide actually shows that media —
+   never label the typographic loading fallback as a screenshot. */
+.media-badge { opacity: 0; transition: opacity 240ms var(--ease-smooth); }
+.media-badge.show { opacity: 1; }
+
+/* v52 rail Douyin-style (松松定版): no circle disc — icon + count
+   directly on the background, icon 28 with a soft shadow for
+   legibility over ambient color, press scales the icon itself. */
+.rail-btn .circle {
+  background: none; border: none; box-shadow: none;
+  width: 44px; height: 40px;
+}
+.rail-btn .ic {
+  width: 28px; height: 28px;
+  filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--bg-deep) 55%, transparent));
+}
+.rail-btn .label {
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--bg-deep) 55%, transparent);
+}
+.rail-btn:active .circle { transform: scale(0.88); }
+.rail-btn.starred .circle { border: none; background: none; }
+@media (max-width: 1023px) {
+  .rail-btn { height: var(--sp-58); }
+  .rail-actions { gap: var(--sp-10); }
+}
+
+/* v52 author row: homepage entry + follow pill, one component for
+   feed / detail sheet / desktop rail. Pill = accent solid when not
+   following, neutral card-2 when following (Primer hierarchy). */
+.author-row {
+  display: flex; align-items: center; gap: var(--sp-10);
+  min-height: var(--sp-40);
+}
+.author-row .meta-author {
+  display: flex; align-items: center; gap: var(--sp-8);
+  min-width: 0; padding: var(--sp-4) 0;
+  background: none; border: none; color: var(--text);
+  font-size: 15px; font-weight: 700;
+}
+.author-row .author-name {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.author-row .chev { color: var(--muted); font-weight: 600; }
+.follow-pill {
+  flex: none; height: var(--sp-32); padding: 0 var(--sp-14);
+  border-radius: var(--r-pill); corner-shape: round;
+  background: var(--accent); color: var(--c-6aaa006d);
+  border: 1px solid transparent;
+  font-size: 13.5px; font-weight: 700;
+  transition: transform 200ms var(--ease-snappy), background 200ms var(--ease-smooth);
+}
+.follow-pill:active { transform: scale(0.94); }
+.follow-pill.on {
+  background: var(--card-2); color: var(--muted);
+  border-color: var(--border);
+}
+.author-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r-lg); corner-shape: squircle;
+  padding: var(--sp-10) var(--sp-14);
+  margin-bottom: var(--sp-4);
+}
+.author-card .meta-author { flex: 1; }

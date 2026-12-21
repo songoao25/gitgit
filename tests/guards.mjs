@@ -303,4 +303,28 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   const shot = fs.readFileSync(new URL("../shot-v51.mjs", import.meta.url), "utf8");
   check("v51 measurement guard asserts", shot.includes("Math.abs(r.iconDx) > 0.5") && shot.includes("process.exit(bad.length || rhythmBad ? 1 : 0)"));
 }
+// v52 news original images + honest media kinds + comments half sheet + Octicons/copy
+{
+  const fs = await import("node:fs");
+  const news = fs.readFileSync(new URL("../site/functions/api/news.js", import.meta.url), "utf8");
+  check("v52 news og:image fill", news.includes("fillArticleImages") && news.includes("og:image") && news.includes("twitter:image"));
+  check("v52 news image bounded+filtered", news.includes("262144") && news.includes("BAD_NEWS_IMG"));
+  const enrich = fs.readFileSync(new URL("../site/functions/_lib/enrich.js", import.meta.url), "utf8");
+  check("v52 honest media kind", enrich.includes('return "image"') && app.includes('mediaImage: "配图"') && app.includes("mediaKindOf"));
+  check("v52 info slide not demo", app.includes('x.t === "info" ? T.mediaInfo'));
+  check("v52 no default shot label", !app.includes('k: isDemo || isVideo || isGif ? "demo" : isArch ? "arch" : "shot"'));
+  check("v52 comments half sheet", app.includes('"comments"') && css.includes("#sheet.sheet-comments") && css.includes("height: 64dvh") && !app.includes("setSheetFull(true);\n  $(\"#commentLoginBtn\")"));
+  check("v52 comments title concise", app.includes('id="commentsTitle">${T.comments}</h2>'));
+  check("v52 comment empty compact", app.includes("comment-empty") && css.includes(".comment-empty"));
+  check("v52 octicons menu+book+bell", app.includes("book: _oct(") && app.includes('id="infoGuide">${ICONS.book}') && app.includes('id="infoNotif">${ICONS.bell}'));
+  check("v52 copy consistent", !app.includes("演示图") && !app.includes("还没有星标的项目") && app.includes("星标 ${s}"));
+  check("v52 history single path", !app.includes("settingsHistory") && app.includes("libraryBackFn") && app.includes('"/library"'));
+  check("v52 loading labeled primer spinner", app.includes("sk-loading") && app.includes("loadingShort") && css.includes("animation: spin 1s linear infinite"));
+  check("v52 page system no top blank", css.includes('#discover, #settings, #search, #library {\n  padding-top: calc(var(--safe-top) + var(--sp-6))')
+    && css.includes('body[data-view="notifications"] #topbar { display: none; }'));
+  check("v52 history excludes news", app.includes('kind !== "news"') && app.includes('startsWith("News:")'));
+  check("v52 badge only when loaded", app.includes("syncBadge") && css.includes(".media-badge.show"));
+  check("v52 rail no circle disc", css.includes("rail Douyin-style") && css.includes(".rail-btn .ic {\n  width: 28px"));
+  check("v52 author row follow everywhere", app.includes("authorRowHTML") && app.includes("data-follow") && css.includes(".follow-pill"));
+}
 process.exit(fails ? 1 : 0);

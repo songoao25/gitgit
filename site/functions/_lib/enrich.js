@@ -23,7 +23,17 @@ function resolveMedia(url, fullName, branch) {
 /* Mine ALL valuable README media, ranked: demo video > demo GIF >
    big screenshot > architecture diagram > other image. Badges, logos,
    sponsor walls, avatars and tiny icons are filtered out. Each entry:
-   {t: "video"|"gif"|"img", u: url, k: "demo"|"shot"|"arch", w?, h?} */
+   {t: "video"|"gif"|"img", u: url, k, w?, h?} where k is honest:
+   "demo" only on explicit demo evidence, "shot" only on explicit
+   screenshot evidence, "arch" diagram, otherwise "image" （配图） —
+   never default-label an illustration a screenshot. */
+export function mediaKind(hint) {
+  const h = String(hint || "").toLowerCase();
+  if (/(architecture|diagram|flowchart|pipeline|system[-_ ]?design|架构|流程图|原理图)/.test(h)) return "arch";
+  if (/(^|[\/_.\- ])(demo|preview|showcase|walkthrough)([\/_.\- ]|$)|in action|录屏|演示|效果图|实机/.test(h)) return "demo";
+  if (/(screenshot|screen[-_ ]?shot|screen[-_ ]?capture|screenshots|界面截图|应用截图|软件截图|(^|[\/_.\- ])screenshots?([\/_.\- ]|$)|(^|[\/_.\- ])(ui|dashboard)([\/_.\- ]|$)|界面|截图)/.test(h)) return "shot";
+  return "image";
+}
 const LOGO_MEDIA = /(^|[\/_-])(logo|icon|favicon|avatar|banner|header|cover|og[-_]?image|social[-_]?preview)([\/_.-]|$)/i;
 export function extractMediaList(md, fullName, branch) {
   const found = []; // {url, alt, w, h, pos}
@@ -44,10 +54,10 @@ export function extractMediaList(md, fullName, branch) {
   }
   const htmlVideo = /<(?:video|source)[^>]+src=["']([^"']+)["'][^>]*>/gi;
   while ((m = htmlVideo.exec(md)) && found.length < 64)
-    found.push({ url: m[1], alt: "demo video", pos: pos++ });
+    found.push({ url: m[1], alt: "", pos: pos++ });
   const mdVideo = /\[[^\]]*\]\(([^)\s]+\.(?:mp4|webm|mov)(?:\?[^)\s]*)?)\)/gi;
   while ((m = mdVideo.exec(md)) && found.length < 64)
-    found.push({ url: m[1], alt: "demo video", pos: pos++ });
+    found.push({ url: m[1], alt: "", pos: pos++ });
 
   const seen = new Set();
   const scored = [];
@@ -61,9 +71,8 @@ export function extractMediaList(md, fullName, branch) {
       /user-attachments|githubusercontent/i.test(u);
     if (!isVideo && !isGif && !isImg) continue;
     const hint = `${c.alt} ${u}`.toLowerCase();
-    const isDemo = /(demo|preview|showcase|in action|walkthrough|录屏|演示|效果)/.test(hint);
-    const isShot = /(screenshot|screen|ui|界面|截图|主页|dashboard)/.test(hint);
-    const isArch = /(architecture|diagram|flow|pipeline|架构|流程|原理)/.test(hint);
+    const kind = mediaKind(hint);
+    const isDemo = kind === "demo", isShot = kind === "shot", isArch = kind === "arch";
     if (!isVideo && !isGif && LOGO_MEDIA.test(u) && !isShot && !isDemo) continue;
     if (c.w && c.h && (c.w / c.h > 4 || c.w / c.h < 0.25)) continue; // banner strip
     seen.add(u);
@@ -76,7 +85,7 @@ export function extractMediaList(md, fullName, branch) {
     score += Math.max(0, 12 - c.pos); // earlier in README = more central
     scored.push({
       t: isVideo ? "video" : isGif ? "gif" : "img",
-      u, k: isDemo || isVideo || isGif ? "demo" : isArch ? "arch" : "shot",
+      u, k: kind,
       ...(c.w ? { w: c.w } : {}), ...(c.h ? { h: c.h } : {}),
       _s: score, _p: c.pos,
     });
