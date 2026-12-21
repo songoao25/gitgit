@@ -1,0 +1,11 @@
+name = "gitgit-feed"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "GITGIT_KV"
+id = "92a0a203ab0244a282309bc3ea0c6cc8"
+
+[triggers]
+crons = ["0 18,0,6,12 * * *"]

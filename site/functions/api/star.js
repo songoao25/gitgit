@@ -1,0 +1,19 @@
+/* POST /api/star {full_name, starred} — real GitHub star/unstar with the
+   user's own token (server-side session). */
+import { json, getSession, ghFetch, validFullName } from "../_lib/session.js";
+
+export async function onRequestPost({ request, env }) {
+  const sess = await getSession(env, request);
+  if (!sess) return json({ error: "unauthorized" }, 401);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  if (!validFullName(body.full_name)) return json({ error: "bad full_name" }, 400);
+  const want = body.starred !== false;
+  const res = await ghFetch(sess.token, `/user/starred/${body.full_name}`, {
+    method: want ? "PUT" : "DELETE",
+    headers: { "Content-Length": "0" },
+  });
+  if (res.status !== 204) return json({ error: `github ${res.status}` }, 502);
+  if (env.GITGIT_KV) await env.GITGIT_KV.delete(`starred:${sess.login}`);
+  return json({ ok: true, full_name: body.full_name, starred: want });
+}

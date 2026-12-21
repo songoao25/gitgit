@@ -2,3 +2,4 @@ __pycache__/
 screenshots/
 wrangler_run.py
 .wrangler/
+.refresh-token

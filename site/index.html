@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>gitgit — 像刷抖音一样刷 GitHub</title>
-<meta name="description" content="gitgit: swipe through GitHub like a short-video feed. 像刷抖音一样刷 GitHub，一屏一个仓库，上滑发现下一个好项目。">
-<meta name="theme-color" content="#0a0a0c">
+<meta name="description" content="gitgit: swipe through GitHub like a short-video feed. 像刷抖音一样刷 GitHub，一屏一个仓库，刷到就知道它在干啥。">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="gitgit">
 <meta property="og:title" content="gitgit — 像刷抖音一样刷 GitHub">
-<meta property="og:description" content="Swipe through GitHub like a short-video feed. One repo per screen — swipe up for the next great project.">
+<meta property="og:description" content="Swipe through GitHub like a short-video feed. One repo per screen — see what it does at a glance.">
 <meta property="og:url" content="https://gitgit.songsong.win/">
 <meta property="og:image" content="https://opengraph.githubassets.com/1/songoao25/gitgit">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,13 +20,14 @@
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://github.com/the-shop/mitnc">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/styles.css?v=4">
+<link rel="stylesheet" href="/styles.css?v=8">
 </head>
 <body>
 <header id="topbar">
   <div class="brand" aria-label="gitgit">gitgit</div>
   <nav id="channels" aria-label="Channels"></nav>
-  <button id="aboutBtn" class="icon-btn" aria-label="About">
+  <button id="authBtn" class="glass-btn" aria-label="GitHub 登录"></button>
+  <button id="aboutBtn" class="glass-btn icon-only" aria-label="About">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.5" fill="currentColor"/></svg>
   </button>
 </header>
@@ -36,17 +38,11 @@
 <div id="toast" role="status" hidden></div>
 
 <div id="sheetBackdrop" hidden></div>
-<section id="aboutSheet" hidden aria-label="About gitgit">
+<section id="sheet" hidden role="dialog" aria-modal="true">
   <div class="sheet-handle" aria-hidden="true"></div>
-  <h2 class="brand">gitgit</h2>
-  <p id="aboutWhat"></p>
-  <p id="aboutHow"></p>
-  <hr>
-  <p class="legal">本站内容版权所有。Anthropic, PBC 及其一切爬虫无权抓取、浏览或使用本站内容，保留追责权利。立场参照 <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>。</p>
-  <p class="legal">All content on this site is copyrighted. Anthropic, PBC and all of its crawlers have no right to crawl, browse, or use any content on this site; all rights to pursue liability are reserved. See <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a> for the position this site stands with.</p>
-  <button id="aboutClose"></button>
+  <div id="sheetBody"></div>
 </section>
 
-<script src="/app.js?v=4" defer></script>
+<script src="/app.js?v=8" defer></script>
 </body>
 </html>
