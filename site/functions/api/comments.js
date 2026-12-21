@@ -1,0 +1,150 @@
+/* Self-hosted comments on Cloudflare D1 (free tier: 5M row reads /
+   100k row writes per day — orders of magnitude above current use).
+   GET  /api/comments?repo=owner/name        visible tree + count
+   GET  /api/comments?counts=a/b,c/d         batch counts (<=30, cached)
+   POST /api/comments {repo, body, parent_id?}  login, rate-limited,
+        sensitive hits are HELD for review, never shown
+   POST /api/comments {action:"report", id}  login, 3 reports -> held
+   POST /api/comments {action:"delete", id}  own comment only
+   POST /api/comments {action:"review", id, approve}  owner only
+   GET  /api/comments?held=1                 owner review queue */
+import { json, getSession, validFullName } from "../_lib/session.js";
+import { moderationVerdict } from "../_lib/moderation.js";
+
+const OWNER_LOGIN = "songoao25";
+
+function rowOut(r) {
+  return {
+    id: r.id, parent_id: r.parent_id, login: r.login, avatar: r.avatar,
+    body: r.body, created_at: r.created_at, replies: [],
+  };
+}
+
+export async function onRequestGet({ request, env }) {
+  if (!env.DB) return json({ error: "comments unavailable" }, 503);
+  const url = new URL(request.url);
+
+  if (url.searchParams.get("held")) {
+    const sess = await getSession(env, request);
+    if (!sess || sess.login !== OWNER_LOGIN) return json({ error: "forbidden" }, 403);
+    const { results } = await env.DB.prepare(
+      "SELECT * FROM comments WHERE status='held' ORDER BY created_at DESC LIMIT 100").all();
+    return json({ held: results.map((r) => ({ ...rowOut(r), repo: r.repo, reports: r.reports })) });
+  }
+
+  const countsParam = url.searchParams.get("counts");
+  if (countsParam) {
+    const repos = countsParam.split(",").filter(validFullName).slice(0, 30);
+    const counts = {};
+    if (repos.length) {
+      const marks = repos.map(() => "?").join(",");
+      const { results } = await env.DB.prepare(
+        `SELECT repo, COUNT(*) AS n FROM comments
+         WHERE status='visible' AND repo IN (${marks}) GROUP BY repo`)
+        .bind(...repos).all();
+      for (const r of results) counts[r.repo] = r.n;
+    }
+    for (const r of repos) counts[r] = counts[r] || 0;
+    return json({ counts }, 200, {
+      "Cache-Control": "public, max-age=60, s-maxage=300",
+    });
+  }
+
+  const repo = url.searchParams.get("repo") || "";
+  if (!validFullName(repo)) return json({ error: "bad repo" }, 400);
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM comments WHERE repo=? AND status='visible'
+     ORDER BY created_at ASC LIMIT 300`).bind(repo).all();
+  const byId = new Map(results.map((r) => [r.id, rowOut(r)]));
+  const roots = [];
+  for (const r of results) {
+    const node = byId.get(r.id);
+    const parent = r.parent_id && byId.get(r.parent_id);
+    if (parent) parent.replies.push(node);
+    else roots.push(node);
+  }
+  roots.reverse(); /* newest threads first, replies chronological */
+  return json({ repo, count: results.length, comments: roots }, 200, {
+    "Cache-Control": "public, max-age=15, s-maxage=60",
+  });
+}
+
+export async function onRequestPost({ request, env }) {
+  if (!env.DB) return json({ error: "comments unavailable" }, 503);
+  const sess = await getSession(env, request);
+  if (!sess) return json({ error: "unauthorized" }, 401);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const now = Date.now();
+
+  if (body.action === "report") {
+    const id = Number(body.id);
+    if (!id) return json({ error: "bad id" }, 400);
+    const ins = await env.DB.prepare(
+      "INSERT OR IGNORE INTO comment_reports (comment_id, uid, created_at) VALUES (?,?,?)")
+      .bind(id, sess.uid, now).run();
+    if (ins.meta.changes) {
+      await env.DB.prepare(
+        `UPDATE comments SET reports = reports + 1,
+           status = CASE WHEN reports + 1 >= 3 THEN 'held' ELSE status END
+         WHERE id = ?`).bind(id).run();
+    }
+    return json({ ok: true });
+  }
+
+  if (body.action === "delete") {
+    const id = Number(body.id);
+    const res = await env.DB.prepare(
+      "UPDATE comments SET status='deleted' WHERE id=? AND uid=?")
+      .bind(id, sess.uid).run();
+    return json({ ok: !!res.meta.changes });
+  }
+
+  if (body.action === "review") {
+    if (sess.login !== OWNER_LOGIN) return json({ error: "forbidden" }, 403);
+    const res = await env.DB.prepare(
+      "UPDATE comments SET status=?, reports=0 WHERE id=? AND status='held'")
+      .bind(body.approve ? "visible" : "deleted", Number(body.id)).run();
+    if (body.approve) {
+      await env.DB.prepare("DELETE FROM comment_reports WHERE comment_id=?")
+        .bind(Number(body.id)).run();
+    }
+    return json({ ok: !!res.meta.changes });
+  }
+
+  /* create */
+  const repo = body.repo || "";
+  const text = String(body.body || "").trim();
+  if (!validFullName(repo)) return json({ error: "bad repo" }, 400);
+  if (!text || text.length > 500) return json({ error: "bad body" }, 400);
+  const parentId = body.parent_id ? Number(body.parent_id) : null;
+  if (parentId) {
+    const parent = await env.DB.prepare(
+      "SELECT id FROM comments WHERE id=? AND repo=? AND status='visible'")
+      .bind(parentId, repo).first();
+    if (!parent) return json({ error: "bad parent" }, 400);
+  }
+  /* rate limit: 3/min, 20/hour per account */
+  const recent = await env.DB.prepare(
+    `SELECT
+       SUM(created_at > ?) AS per_min,
+       SUM(created_at > ?) AS per_hour
+     FROM comments WHERE uid = ?`)
+    .bind(now - 60000, now - 3600000, sess.uid).first();
+  if ((recent.per_min || 0) >= 3 || (recent.per_hour || 0) >= 20) {
+    return json({ error: "rate_limited" }, 429);
+  }
+  const verdict = moderationVerdict(text);
+  const status = verdict.held ? "held" : "visible";
+  const ins = await env.DB.prepare(
+    `INSERT INTO comments (repo, parent_id, uid, login, avatar, body, status, created_at)
+     VALUES (?,?,?,?,?,?,?,?)`)
+    .bind(repo, parentId, sess.uid, sess.login, sess.avatar || "", text, status, now).run();
+  return json({
+    ok: true, held: verdict.held,
+    comment: verdict.held ? null : {
+      id: ins.meta.last_row_id, parent_id: parentId, login: sess.login,
+      avatar: sess.avatar || "", body: text, created_at: now, replies: [],
+    },
+  });
+}

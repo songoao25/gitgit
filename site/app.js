@@ -50,7 +50,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", reviewApprove: "通过", reviewReject: "拒绝",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -113,7 +113,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", reviewApprove: "Approve", reviewReject: "Reject",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -577,6 +577,7 @@ const ICONS = {
   image: _oct("M16 13.25A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25V2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75ZM1.75 2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h.94l.03-.03 6.077-6.078a1.75 1.75 0 0 1 2.412-.06L14.5 10.31V2.75a.25.25 0 0 0-.25-.25Zm12.5 11a.25.25 0 0 0 .25-.25v-.917l-4.298-3.889a.25.25 0 0 0-.344.009L4.81 13.5ZM7 6a2 2 0 1 1-3.999.001A2 2 0 0 1 7 6ZM5.5 6a.5.5 0 1 0-1 0 .5.5 0 0 0 1 0Z"),
   translate: _oct("M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.78 8.75a9.64 9.64 0 0 0 1.363 4.177c.255.426.542.832.857 1.215.245-.296.551-.705.857-1.215A9.64 9.64 0 0 0 10.22 8.75Zm4.44-1.5a9.64 9.64 0 0 0-1.363-4.177c-.307-.51-.612-.919-.857-1.215a9.927 9.927 0 0 0-.857 1.215A9.64 9.64 0 0 0 5.78 7.25Zm-5.944 1.5H1.543a6.507 6.507 0 0 0 4.666 5.5c-.123-.181-.24-.365-.352-.552-.715-1.192-1.437-2.874-1.581-4.948Zm-2.733-1.5h2.733c.144-2.074.866-3.756 1.58-4.948.12-.197.237-.381.353-.552a6.507 6.507 0 0 0-4.666 5.5Zm10.181 1.5c-.144 2.074-.866 3.756-1.58 4.948-.12.197-.237.381-.353.552a6.507 6.507 0 0 0 4.666-5.5Zm2.733-1.5a6.507 6.507 0 0 0-4.666-5.5c.123.181.24.365.353.552.714 1.192 1.436 2.874 1.58 4.948Z"),
   homePlus: _oct("M6.906.664a1.749 1.749 0 0 1 2.187 0l5.25 4.2c.415.332.657.835.657 1.367v7.019A1.75 1.75 0 0 1 13.25 15h-3.5a.75.75 0 0 1-.75-.75V9H7v5.25a.75.75 0 0 1-.75.75h-3.5A1.75 1.75 0 0 1 1 13.25V6.23c0-.531.242-1.034.657-1.366l5.25-4.2Zm1.25 1.171a.25.25 0 0 0-.312 0l-5.25 4.2a.25.25 0 0 0-.094.196v7.019c0 .138.112.25.25.25H5.5V8.25a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 .75.75v5.25h2.75a.25.25 0 0 0 .25-.25V6.23a.25.25 0 0 0-.094-.195Z"),
+  comment: _oct("M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h1.5a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"),
   swipe: _oct("M5.22 14.78a.75.75 0 0 0 1.06-1.06L4.56 12h8.69a.75.75 0 0 0 0-1.5H4.56l1.72-1.72a.75.75 0 0 0-1.06-1.06l-3 3a.75.75 0 0 0 0 1.06l3 3Zm5.56-6.5a.75.75 0 1 1-1.06-1.06l1.72-1.72H2.75a.75.75 0 0 1 0-1.5h8.69L9.72 2.28a.75.75 0 0 1 1.06-1.06l3 3a.75.75 0 0 1 0 1.06l-3 3Z"),
 };
 
@@ -961,6 +962,7 @@ function cardHTML(it) {
   <div class="rail-actions">
     <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label rail-count">${fmt(it.stars)}</span></button>
     <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle"><span class="rail-icon">${ICONS.fork}</span></span><span class="label rail-count">${fmt(it.forks)}</span></button>
+    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(it.full_name)}">·</span></button>
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
     <button class="rail-btn act-later" aria-label="${T.later}"><span class="circle"><span class="rail-icon">${ICONS.bookmark}</span></span><span class="label">${T.later}</span></button>
   </div>`;
@@ -1194,6 +1196,7 @@ const observer = new IntersectionObserver((entries) => {
       });
     });
     ambFromCard(card);
+    refreshCommentCounts();
     renderDetailRail(itemByFull.get(full));
     // preload next covers (OG + demo) so swiping never lands on blank
     for (const next of cards.slice(idx + 1, idx + 4)) {
@@ -1948,7 +1951,7 @@ function chanHint() {
   const nav = $("#channels"), more = $("#chanMore");
   if (!nav || !more) return;
   const wrap = nav.closest(".channels-wrap");
-  if (isDesktop()) { more.hidden = true; wrap?.classList.remove("fade-on"); return; }
+  if (isDesktop()) { more.hidden = true; wrap?.classList.remove("fade-on", "fade-on-l"); return; }
   const max = nav.scrollWidth - nav.clientWidth, sl = nav.scrollLeft;
   more.hidden = max <= 4;
   more.textContent = sl >= max - 4 ? "\u2039" : "\u203a";
@@ -1956,7 +1959,11 @@ function chanHint() {
   const navR = nav.getBoundingClientRect();
   const actR = active?.getBoundingClientRect();
   const activeInFade = !!actR && actR.right > navR.right - 56 && actR.left < navR.right;
+  const activeInFadeL = !!actR && actR.left < navR.left + 56 && actR.right > navR.left;
   wrap?.classList.toggle("fade-on", max > 4 && sl < max - 4 && !activeInFade);
+  /* symmetric left fade: only once scrolled, yields to active tab
+     exactly like the right side so the underline head is never eaten */
+  wrap?.classList.toggle("fade-on-l", max > 4 && sl > 4 && !activeInFadeL);
 }
 function fitChannels() {
   const nav = $("#channels");
@@ -2170,6 +2177,7 @@ function wireCard(card, it) {
   wireTranslate(card.querySelector(".card-summary"), cardSummary(it));
   card.querySelector(".act-star").addEventListener("click", () => toggleStar(it, card));
   card.querySelector(".act-share").addEventListener("click", () => shareRepo(it));
+  card.querySelector(".act-comment")?.addEventListener("click", () => openComments(it));
   card.querySelector(".act-fork").addEventListener("click", () => openForkSheet(it));
   const laterBtn = card.querySelector(".act-later");
   const syncLater = () => laterBtn.classList.toggle("starred",
@@ -2905,6 +2913,11 @@ function renderSettings() {
       <button class="settings-row-btn" id="settingsInstall">${ICONS.homePlus}${T.addHome}</button>
       <button class="settings-row-btn" id="settingsGuide">${ICONS.compass}${T.guide}</button>
     </div>
+    ${auth.user?.login === "songoao25" ? `
+    <h3 class="settings-title">${T.reviewTitle}</h3>
+    <div class="settings-card" id="reviewCard">
+      <button class="settings-row-btn" id="settingsReview">${T.reviewTitle}</button>
+    </div>` : ""}
     <h3 class="settings-title">${T.about}</h3>
     <div class="settings-card settings-about">
       <p>${T.aboutWhat}</p>
@@ -2948,6 +2961,25 @@ function renderSettings() {
     persistPrefs(); renderSettings();
     if (feedMode === "home") loadFeed(true);
   });
+  $("#settingsReview")?.addEventListener("click", async () => {
+    const card = $("#reviewCard");
+    try {
+      const res = await fetch("/api/comments?held=1");
+      const data = await res.json();
+      card.innerHTML = data.held?.length ? data.held.map((c) => `
+        <div class="settings-row"><span>@${esc(c.login)} · ${esc(c.repo)}<br>${esc(c.body)}</span></div>
+        <div class="segmented">
+          <button data-review="${c.id}:1">${T.reviewApprove}</button>
+          <button data-review="${c.id}:0">${T.reviewReject}</button>
+        </div>`).join("") : `<div class="settings-row"><span>✓</span></div>`;
+      card.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", async () => {
+        const [id, approve] = b.dataset.review.split(":");
+        await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "review", id: Number(id), approve: approve === "1" }) });
+        renderSettings();
+      }));
+    } catch { /* owner only; silent */ }
+  });
   $("#settingsInstall")?.addEventListener("click", () => openInstallSheet());
   $("#settingsGuide")?.addEventListener("click", () => openGuide());
   $("#settingsHistory")?.addEventListener("click", () => renderLibrary("history"));
@@ -2970,6 +3002,137 @@ function renderSettings() {
   });
 }
 
+
+/* ---------- comments (self-hosted, D1) ----------
+   Counts: batch-fetched for rendered cards, cached 5 min locally
+   (server also edge-caches 5 min) — one request per feed batch.
+   Posting/replying feeds the taste model (+1.5, see ALGORITHM.md). */
+const commentCountCache = store.get("commentCounts", {});
+function paintCommentCounts() {
+  document.querySelectorAll("[data-comment-count]").forEach((el) => {
+    const c = commentCountCache[el.dataset.commentCount];
+    el.textContent = c ? fmt(c.n) : "·";
+  });
+}
+let commentCountsBusy = false;
+async function refreshCommentCounts() {
+  paintCommentCounts();
+  if (commentCountsBusy) return;
+  const now = Date.now();
+  const want = [...new Set([...document.querySelectorAll("[data-comment-count]")]
+    .map((el) => el.dataset.commentCount))]
+    .filter((r) => !commentCountCache[r] || now - commentCountCache[r].ts > 300000)
+    .slice(0, 30);
+  if (!want.length) return;
+  commentCountsBusy = true;
+  try {
+    const res = await fetch(`/api/comments?counts=${want.map(encodeURIComponent).join(",")}`);
+    if (res.ok) {
+      const { counts } = await res.json();
+      for (const [repo, n] of Object.entries(counts || {}))
+        commentCountCache[repo] = { n, ts: now };
+      store.set("commentCounts", commentCountCache);
+      paintCommentCounts();
+    }
+  } catch { /* counts are decoration; stay silent */ }
+  commentCountsBusy = false;
+}
+function commentNode(c, depth) {
+  const mine = auth.user && auth.user.login === c.login;
+  return `<div class="comment" style="--depth:${Math.min(depth, 3)}">
+    <img class="comment-avatar" src="${esc(c.avatar || "")}" alt="" loading="lazy">
+    <div class="comment-main">
+      <div class="comment-head"><b>@${esc(c.login)}</b><span>${new Date(c.created_at).toLocaleDateString()}</span></div>
+      <p class="comment-body">${esc(c.body)}</p>
+      <div class="comment-actions">
+        <button data-reply="${c.id}" data-reply-login="${esc(c.login)}">${T.commentReply}</button>
+        ${mine
+          ? `<button data-del-comment="${c.id}">${T.commentDelete}</button>`
+          : `<button data-report-comment="${c.id}">${T.commentReport}</button>`}
+      </div>
+      ${(c.replies || []).map((r) => commentNode(r, depth + 1)).join("")}
+    </div>
+  </div>`;
+}
+async function openComments(it) {
+  learnTaste(it, 0.4);
+  await ensureAuth().catch(() => {});
+  let replyTo = null;
+  openSheet(`
+    <h2>${T.comments} · ${esc(it.full_name)}</h2>
+    <div class="comment-list" id="commentList"><p class="legal">…</p></div>
+    <div class="comment-composer">
+      <span class="comment-reply-tag" id="commentReplyTag" hidden></span>
+      <input id="commentInput" maxlength="500" placeholder="${auth.user ? T.commentPlaceholder : T.commentLogin}" ${auth.user ? "" : "disabled"}>
+      <button class="btn primary" id="commentSend" ${auth.user ? "" : "disabled"}>${T.commentSend}</button>
+    </div>
+    ${auth.user ? "" : `<div class="sheet-actions"><button class="btn github" id="commentLoginBtn">${T.loginBtn}</button></div>`}`);
+  setSheetFull(true);
+  $("#commentLoginBtn")?.addEventListener("click", () => openLoginSheet(it, null));
+  const listEl = $("#commentList");
+  const load = async () => {
+    try {
+      const res = await fetch(`/api/comments?repo=${encodeURIComponent(it.full_name)}`);
+      const data = await res.json();
+      commentCountCache[it.full_name] = { n: data.count || 0, ts: Date.now() };
+      store.set("commentCounts", commentCountCache);
+      paintCommentCounts();
+      listEl.innerHTML = data.comments?.length
+        ? data.comments.map((c) => commentNode(c, 0)).join("")
+        : emptyState(ICONS.comment, T.commentEmpty);
+      wireCommentActions();
+    } catch { listEl.innerHTML = emptyState(ICONS.comment, T.commentEmpty); }
+  };
+  const wireCommentActions = () => {
+    listEl.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
+      replyTo = Number(b.dataset.reply);
+      const tag = $("#commentReplyTag");
+      tag.hidden = false;
+      tag.textContent = T.replyTo(b.dataset.replyLogin) + " ×";
+      $("#commentInput")?.focus();
+    }));
+    listEl.querySelectorAll("[data-report-comment]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        if (!auth.user) { openLoginSheet(it, null); return; }
+        await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }).catch(() => {});
+        toast(T.commentReported);
+      }));
+    listEl.querySelectorAll("[data-del-comment]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete", id: Number(b.dataset.delComment) }) }).catch(() => {});
+        load();
+      }));
+  };
+  $("#commentReplyTag")?.addEventListener("click", (e) => {
+    replyTo = null; e.currentTarget.hidden = true;
+  });
+  const send = async () => {
+    const input = $("#commentInput");
+    const text = input.value.trim();
+    if (!text) return;
+    const btn = $("#commentSend");
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/comments", { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repo: it.full_name, body: text, parent_id: replyTo }) });
+      const data = await res.json();
+      if (res.status === 429) { toast(T.commentRate); return; }
+      if (!res.ok) throw new Error(data.error || "failed");
+      input.value = ""; replyTo = null;
+      $("#commentReplyTag").hidden = true;
+      learnTaste(it, 1.5);
+      if (data.held) toast(T.commentHeld);
+      else load();
+    } catch { toast(T.commentFail); }
+    finally { btn.disabled = false; }
+  };
+  $("#commentSend")?.addEventListener("click", send);
+  $("#commentInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+  load();
+}
 
 /* ---------- search / topic / library / poster ---------- */
 let listBack = null; // {label, fn}

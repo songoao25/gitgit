@@ -155,7 +155,7 @@
   --sp-268: 268px;
   --sp-28: 28px;
   --sp-280: 280px;
-  --sp-178: 178px; --sp-190: 190px; --sp-286: 286px; --sp-298: 298px;
+  --sp-178: 178px; --sp-190: 190px; --sp-286: 286px; --sp-298: 298px; --sp-354: 354px; --depth: 0;
   --sp-3: 3px;
   --sp-30: 30px;
   --sp-336: 336px;
@@ -4246,4 +4246,58 @@ input, textarea { font-size: 16px; }
   font-size: 12px; line-height: 16px; height: 16px;
   font-weight: 700; letter-spacing: 0;
   font-variant-numeric: tabular-nums; text-align: center;
+}
+
+/* v49 symmetric channel fades: left material mirrors the right
+   exactly (52px, same linear gradient stops reversed, same blur),
+   shown only once scrolled; JS yields it to the active tab just
+   like the right side, so neither underline head is ever eaten. */
+@media (max-width: 1023px) {
+  .channels-fade-l {
+    right: auto; left: 0;
+    background: linear-gradient(270deg, transparent 0%,
+      color-mix(in srgb, var(--bg-deep) 35%, transparent) 45%,
+      color-mix(in srgb, var(--bg-deep) 78%, transparent) 75%,
+      var(--bg-deep) 100%);
+    mask-image: linear-gradient(270deg, transparent, var(--c-76a24952) 100%);
+    -webkit-mask-image: linear-gradient(270deg, transparent, var(--c-76a24952) 100%);
+  }
+  .channels-wrap.fade-on-l .channels-fade-l { opacity: 1; }
+}
+
+/* v49 comments: rail gains a fifth button (comment + count);
+   rail compacts slightly so five fit the info reserve. */
+@media (max-width: 1023px) {
+  .rail-actions { gap: var(--sp-8); }
+  .rail-btn { height: var(--sp-62); }
+  .rail-btn .circle { width: 42px; height: 42px; }
+  .card-info { min-height: var(--sp-354); }
+}
+.comment-list { display: flex; flex-direction: column; gap: var(--sp-16); padding-bottom: var(--sp-16); min-height: calc(86dvh - 220px); }
+.comment { display: flex; gap: var(--sp-10); margin-left: calc(var(--depth, 0) * var(--sp-20)); }
+.comment-avatar { width: 32px; height: 32px; border-radius: var(--r-circle); corner-shape: round; flex: none; background: var(--card-2); }
+.comment-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
+.comment-head { display: flex; gap: var(--sp-8); align-items: baseline; font-size: 13px; }
+.comment-head span { color: var(--muted); font-size: 12px; }
+#sheetBody .comment-body { margin: 0; color: var(--text); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; user-select: text; }
+.comment-actions { display: flex; gap: var(--sp-16); }
+.comment-actions button {
+  background: none; border: none; padding: var(--sp-4) 0;
+  color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.comment .comment { margin-top: var(--sp-12); }
+.comment-composer {
+  position: sticky; bottom: 0; display: flex; gap: var(--sp-8); align-items: center;
+  padding: var(--sp-10) 0 calc(var(--sp-10) + var(--safe-bottom));
+  background: var(--sheet);
+}
+.comment-composer input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 var(--sp-14);
+  border: 1px solid var(--border); border-radius: var(--r-pill); corner-shape: round;
+  background: var(--card-2); color: var(--text); font-size: 15px;
+}
+.comment-reply-tag {
+  flex: none; font-size: 12px; font-weight: 600; color: var(--accent);
+  background: var(--topic-bg); border-radius: var(--r-pill); corner-shape: round;
+  padding: var(--sp-4) var(--sp-10); cursor: pointer;
 }

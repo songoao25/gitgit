@@ -6,5 +6,10 @@ compatibility_date = "2026-12-21"
 binding = "AE"
 dataset = "gitgit_events"
 
+[[d1_databases]]
+binding = "DB"
+database_name = "gitgit-comments"
+database_id = "2451ca11-dc86-4e14-b3fb-525d98e0f8d8"
+
 [vars]
 GITHUB_CLIENT_ID = "Ov23liUwHg11li0TptZf"

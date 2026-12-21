@@ -81,7 +81,7 @@ check("v24 fine badge/dots", css.includes(".carousel-dots .dot { width: 5px") &&
   // pages may only use library classes: every class in app templates
   // must be defined in styles.css (act-* are JS hooks styled via .rail-btn)
   const cssClasses = new Set([...clean.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((x) => x[1]));
-  const hooks = new Set(["act-star", "act-fork", "act-share", "act-later", "info-"]);
+  const hooks = new Set(["act-star", "act-fork", "act-share", "act-later", "act-comment", "info-"]);
   const used = new Set();
   for (const m of app.matchAll(/class="([^"$]+)"/g)) m[1].split(/\s+/).forEach((c) => c && used.add(c));
   for (const m of app.matchAll(/class="([^"]*)\$\{/g)) m[1].split(/\s+/).forEach((c) => c && used.add(c));
@@ -270,5 +270,19 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   check("v48 rec panel", app.includes('data-rec="${key}:${v}"') && app.includes("settingsRecReset") && app.includes('store.get("recPrefs"'));
   const fs = await import("node:fs");
   check("v48 ALGORITHM docs in repo", fs.existsSync(new URL("../ALGORITHM.md", import.meta.url)) && fs.existsSync(new URL("../ALGORITHM.zh-CN.md", import.meta.url)));
+}
+// v49 symmetric fades + self-hosted comments
+{
+  check("v49 left fade mirrors right", css.includes(".channels-fade-l {") && css.includes("linear-gradient(270deg, transparent 0%,") && css.includes(".channels-wrap.fade-on-l .channels-fade-l { opacity: 1; }"));
+  check("v49 left fade yields to active", app.includes("activeInFadeL") && app.includes('classList.toggle("fade-on-l"'));
+  check("v49 comment rail button", app.includes("act-comment") && app.includes("data-comment-count"));
+  check("v49 comment counts batch cache", app.includes("/api/comments?counts=") && app.includes("300000"));
+  check("v49 comment taste weight", app.includes("learnTaste(it, 1.5)") && app.includes("learnTaste(it, 0.4)"));
+  const fs = await import("node:fs");
+  const api = fs.readFileSync(new URL("../site/functions/api/comments.js", import.meta.url), "utf8");
+  const mod = fs.readFileSync(new URL("../site/functions/_lib/moderation.js", import.meta.url), "utf8");
+  check("v49 comments login+rate+report", api.includes("unauthorized") && api.includes("rate_limited") && api.includes("reports + 1 >= 3"));
+  check("v49 sensitive held for review", api.includes('verdict.held ? "held"') && mod.includes("normalizeText"));
+  check("v49 d1 binding", fs.readFileSync(new URL("../site/wrangler.toml", import.meta.url), "utf8").includes("gitgit-comments"));
 }
 process.exit(fails ? 1 : 0);
