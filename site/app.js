@@ -248,22 +248,102 @@ function toast(msg) {
 }
 const sheetEl = $("#sheet");
 const backdropEl = $("#sheetBackdrop");
+const sheetBodyEl = $("#sheetBody");
+/* Apple sheet: sticky handle head, independent content scroll, 1:1 drag
+   to dismiss with velocity inheritance, backdrop + page scale coupled. */
+let sheetY = 0, sheetAnim = 0, sheetOpen = false;
+function sheetHeight() { return sheetEl.offsetHeight || innerHeight * 0.6; }
+function applySheetY(y) {
+  sheetY = y;
+  const p = Math.min(1, Math.max(0, 1 - y / Math.max(1, sheetHeight())));
+  sheetEl.style.transform = `translateY(${y}px)`;
+  backdropEl.style.opacity = String(p);
+  document.body.style.setProperty("--sheet-p", String(p));
+}
+function springSheetTo(target, velocity, springName, onDone) {
+  const token = ++sheetAnim;
+  if (reducedMotion) { applySheetY(target); onDone?.(); return; }
+  const { k, c } = SPRINGS[springName] || SPRINGS.smooth;
+  let x = sheetY, v = velocity || 0, last = performance.now();
+  function frame(now) {
+    if (token !== sheetAnim) return;
+    const dt = Math.min(0.032, (now - last) / 1000); last = now;
+    const steps = Math.max(1, Math.round(dt / 0.004)), h = dt / steps;
+    for (let i = 0; i < steps; i++) { const a = -k * (x - target) - c * v; v += a * h; x += v * h; }
+    if (target === 0 && x < 0) x = x * 0.35; // rubber-band past rest
+    applySheetY(x);
+    if (Math.abs(x - target) > 0.6 || Math.abs(v) > 12) requestAnimationFrame(frame);
+    else { applySheetY(target); onDone?.(); }
+  }
+  requestAnimationFrame(frame);
+}
 function openSheet(html) {
-  $("#sheetBody").innerHTML = html;
+  sheetBodyEl.innerHTML = html;
+  sheetBodyEl.scrollTop = 0;
+  if (sheetOpen) return;
+  sheetOpen = true;
   backdropEl.hidden = false;
   sheetEl.hidden = false;
-  sheetEl.scrollTop = 0;
-  requestAnimationFrame(() => backdropEl.classList.add("show"));
-  springAnimate(sheetEl, 1, 0, "smooth", (x) => { sheetEl.style.transform = `translateY(${x * 105}%)`; });
+  document.body.classList.add("sheet-open");
+  applySheetY(sheetHeight());
+  springSheetTo(0, 0, "smooth");
 }
-function closeSheet() {
-  backdropEl.classList.remove("show");
-  springAnimate(sheetEl, 0, 1, "smooth", (x) => {
-    sheetEl.style.transform = `translateY(${x * 105}%)`;
-    if (x >= 0.999) { sheetEl.hidden = true; backdropEl.hidden = true; }
+function closeSheet(velocity = 0) {
+  if (!sheetOpen) return;
+  sheetOpen = false;
+  springSheetTo(sheetHeight() + 24, Math.max(velocity, 0), "snappy", () => {
+    sheetEl.hidden = true;
+    backdropEl.hidden = true;
+    document.body.classList.remove("sheet-open");
+    document.body.style.setProperty("--sheet-p", "0");
   });
 }
-backdropEl.addEventListener("click", closeSheet);
+backdropEl.addEventListener("click", () => closeSheet());
+$("#sheetClose").addEventListener("click", () => closeSheet());
+/* Drag: head always; body only when scrolled to top and pulling down. */
+(function wireSheetDrag() {
+  let drag = null;
+  const start = (e, fromHead) => {
+    if (!sheetOpen || e.button > 0) return;
+    drag = { id: e.pointerId, fromHead, startY: e.clientY, baseY: sheetY,
+      active: fromHead, samples: [{ y: e.clientY, t: performance.now() }] };
+    if (fromHead) { sheetAnim++; }
+  };
+  const move = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = e.clientY - drag.startY;
+    if (!drag.active) {
+      if (sheetBodyEl.scrollTop <= 0 && dy > 6) {
+        drag.active = true; drag.startY = e.clientY; drag.baseY = sheetY; sheetAnim++;
+      } else if (dy < -6) { drag = null; return; }
+      else return;
+    }
+    e.preventDefault();
+    drag.samples.push({ y: e.clientY, t: performance.now() });
+    if (drag.samples.length > 6) drag.samples.shift();
+    const raw = drag.baseY + (e.clientY - drag.startY);
+    applySheetY(raw < 0 ? raw * 0.32 : raw);
+  };
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const wasActive = drag.active;
+    const s = drag.samples;
+    const dt = Math.max(1, s[s.length - 1].t - s[0].t);
+    const velocity = wasActive ? (s[s.length - 1].y - s[0].y) / dt * 1000 : 0;
+    drag = null;
+    if (!wasActive) return;
+    if (sheetY > 120 || velocity > 700) closeSheet(velocity);
+    else springSheetTo(0, velocity, "smooth");
+  };
+  $("#sheetHead").addEventListener("pointerdown", (e) => {
+    if (e.target.closest("#sheetClose")) return;
+    start(e, true);
+  });
+  sheetBodyEl.addEventListener("pointerdown", (e) => start(e, false));
+  addEventListener("pointermove", move, { passive: false });
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
+})();
 
 /* ---------- hook shortening / freshness / who-for ---------- */
 /* One clean sentence, no ellipsis truncation: strip the repo-name prefix,
@@ -358,19 +438,39 @@ const itemByFull = new Map();
 function mediaSrc(it) {
   return it.media || `https://opengraph.githubassets.com/1/${it.full_name}`;
 }
+/* Cover chain: OG first (complete 2:1), then README demo media, then a
+   language-color typographic cover. Never a blank white block: the
+   fallback sits UNDER a transparent img and shows until a real image
+   has actually loaded. */
+function coverSources(it) {
+  const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
+  return [...new Set([og, it.media].filter(Boolean))];
+}
+function wireCover(img, sources, onDone) {
+  let i = 0;
+  const tryNext = () => {
+    if (i >= sources.length) { img.remove(); onDone?.(false); return; }
+    img.src = sources[i++];
+  };
+  img.addEventListener("load", () => {
+    if (img.naturalWidth > 0) { img.classList.add("loaded"); onDone?.(true); }
+    else tryNext();
+  });
+  img.addEventListener("error", tryNext);
+  tryNext();
+}
 function cardHTML(it) {
   const fresh = freshness(it);
-  const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
   const topics = (it.topics || []).slice(0, 5);
   return `
   <div class="card-inner">
     <div class="media" data-act="detail">
-      <div class="media-fallback">${esc(it.name)}</div>
-      <img class="media-fg" alt="" loading="lazy" src="${esc(og)}">
+      <div class="media-fallback"><span class="fb-owner">${esc(it.owner)}</span><span class="fb-name">${esc(it.name)}</span>${it.language ? `<span class="fb-lang">${esc(it.language)}</span>` : ""}</div>
+      <img class="media-fg" alt="" loading="lazy">
     </div>
     <div class="card-info">
-      <button class="meta-author" data-author="${esc(it.owner)}">
-        <img src="${esc(it.avatar)}" alt="" loading="lazy"><span>${esc(it.owner)}</span>
+      <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
+        <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(it.owner)}</span>
       </button>
       <h2 class="repo-title" data-act="detail">${esc(it.owner)} <span class="slash">/</span> ${esc(it.name)}</h2>
       <p class="hook">${esc(shortHook(it))}</p>
@@ -407,8 +507,10 @@ function makeCard(it) {
   card.style.setProperty("--lang", LANG_COLORS[it.language] || "#2f81f7");
   card.innerHTML = cardHTML(it);
   const fg = card.querySelector(".media-fg");
-  fg.addEventListener("load", () => { fg.classList.add("loaded"); card.querySelector(".media").classList.add("has-img"); });
-  fg.addEventListener("error", () => fg.remove());
+  wireCover(fg, coverSources(it), (ok) => {
+    card.querySelector(".media").classList.toggle("has-img", ok);
+    card.querySelector(".media").classList.toggle("fallback-only", !ok);
+  });
   refreshStarBtn(card);
   wireCard(card, it);
   observer.observe(card);
@@ -459,9 +561,11 @@ const observer = new IntersectionObserver((entries) => {
     }
     const cards = [...feedEl.querySelectorAll(".card[data-full]")];
     const idx = cards.indexOf(card);
-    // preload next media
+    // preload next covers (OG + demo) so swiping never lands on blank
     for (const next of cards.slice(idx + 1, idx + 4)) {
       next.querySelectorAll(".media img").forEach((img) => { if (img.loading === "lazy") img.loading = "eager"; });
+      const item = itemByFull.get(next.dataset.full);
+      if (item) for (const src of coverSources(item)) { const pre = new Image(); pre.src = src; }
     }
     if (feedMode === "home" && idx >= cards.length - 4 && hasMore && !loadingFeed) loadFeed(false);
   }
@@ -853,11 +957,13 @@ async function openDetail(it) {
     detail = { ...it, ...(await fetchRepoDetail(it.full_name)) };
   } catch { /* use card data */ }
   itemByFull.set(detail.full_name, detail);
-  const media = detail.media || `https://opengraph.githubassets.com/1/${detail.full_name}`;
   openSheet(`
     <h2>${esc(shortHook(detail))}</h2>
     <p style="font-weight:700;color:var(--text)">${esc(detail.owner)} / ${esc(detail.name)} · ★ ${fmt(detail.stars)} · Fork ${fmt(detail.forks)}${detail.language ? " · " + esc(detail.language) : ""}${detail.license ? " · " + esc(detail.license) : ""}</p>
-    <img class="sheet-media" src="${esc(media)}" alt="" onerror="this.remove()">
+    <div class="sheet-cover" style="--lang:${LANG_COLORS[detail.language] || "#2f81f7"}">
+      <div class="media-fallback"><span class="fb-owner">${esc(detail.owner)}</span><span class="fb-name">${esc(detail.name)}</span>${detail.language ? `<span class="fb-lang">${esc(detail.language)}</span>` : ""}</div>
+      <img class="sheet-media" alt="">
+    </div>
     <p>${esc(detail.summary || detail.description || T.noSummary)}</p>
     <p style="margin-bottom:6px;font-weight:700;color:var(--text)">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
@@ -877,6 +983,10 @@ async function openDetail(it) {
       <a class="btn github" href="${esc(detail.url)}" target="_blank" rel="noopener">${T.openGithub}</a>
       <button class="btn danger-ghost" id="detailNotInterested">${T.notInterested}</button>
     </div>`);
+  const sheetImg = document.querySelector(".sheet-cover .sheet-media");
+  if (sheetImg) wireCover(sheetImg, coverSources(detail), (ok) => {
+    sheetImg.closest(".sheet-cover").classList.toggle("has-img", ok);
+  });
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
   $("#detailStar").addEventListener("click", async (e) => {
     await toggleStar(detail, card);
@@ -1027,27 +1137,11 @@ $("#infoBtn").addEventListener("click", async () => {
 });
 $("#authBtn").addEventListener("click", async () => {
   await ensureAuth();
-  if (!auth.user) { openLoginSheet(); return; }
-  openSheet(`
-    <h2>${esc(T.loggedInAs(auth.user.login))}</h2>
-    <p>${T.loginBody}</p>
-    <div class="sheet-actions">
-      <a class="btn github" href="https://github.com/${esc(auth.user.login)}?tab=stars" target="_blank" rel="noopener">${T.myStars}</a>
-      <button class="btn" id="logoutBtn">${T.logout}</button>
-      <button class="btn danger-ghost" id="sheetLater">${T.close}</button>
-    </div>`);
-  $("#sheetLater").addEventListener("click", closeSheet);
-  $("#logoutBtn").addEventListener("click", async () => {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-    clearPending();
-    auth.state = "ready";
-    auth.configured = true;
-    auth.user = null;
-    auth.starred = new Set();
-    renderAuthBtn();
-    document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
-    closeSheet();
-  });
+  /* Avatar = my profile. Logged out: unified login, pending "me" so the
+     OAuth round-trip lands on my own profile. Logout lives in Settings. */
+  if (auth.user) { openProfile(auth.user.login); return; }
+  store.set("pendingAction", { type: "me", ts: Date.now() });
+  openLoginSheet(null, "me");
 });
 function openAbout() {
   openSheet(`
@@ -1161,20 +1255,34 @@ async function openProfile(login, push = true, tab = "works") {
     renderProfile();
   } catch {
     if (profileCtx && profileCtx.login === login) {
-      profileEl.innerHTML = `<div class="page-msg">${esc(T.profileError)}</div>`;
+      profileEl.innerHTML = `<div class="profile-topbar">
+        <button class="icon-btn" id="profileErrBack" aria-label="Back">${ICONS.back}</button>
+        <span class="profile-top-name">@${esc(login)}</span><span class="icon-btn" aria-hidden="true"></span></div>
+        <div class="page-msg">${esc(T.profileError)}</div>`;
+      $("#profileErrBack")?.addEventListener("click", () => {
+        feedMode = "home"; showView("home"); history.pushState(null, "", "/");
+      });
     }
   }
 }
 
+function wireWorkTiles(root, items) {
+  const byFull = new Map(items.map((it) => [it.full_name, it]));
+  root.querySelectorAll(".work-tile").forEach((tile) => {
+    const it = byFull.get(tile.dataset.full);
+    const img = tile.querySelector(".work-og img");
+    if (it && img) wireCover(img, coverSources(it), (ok) =>
+      tile.querySelector(".work-og").classList.toggle("has-img", ok));
+  });
+}
 function workTile(it) {
   /* OG image IS the cover: shown complete at strict 2:1, never cropped.
-     Fallback only if OG fails: language-color block + repo name. */
-  const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
+     Chain OG -> demo media -> language-color typographic cover. */
   const langColor = LANG_COLORS[it.language] || "#2f81f7";
   return `<button class="work-tile" data-full="${esc(it.full_name)}" style="--lang:${langColor}">
     <span class="work-og">
-      <span class="work-fallback">${esc(it.name)}</span>
-      <img src="${esc(og)}" alt="" loading="lazy" onerror="this.remove()">
+      <span class="work-fallback"><span class="fb-owner">${esc(it.owner)}</span><span class="fb-name">${esc(it.name)}</span>${it.language ? `<span class="fb-lang">${esc(it.language)}</span>` : ""}</span>
+      <img alt="" loading="lazy">
     </span>
     <span class="work-info">
       <span class="work-name">${esc(it.owner)} / ${esc(it.name)}</span>
@@ -1228,6 +1336,7 @@ function renderProfile() {
   profileEl.querySelectorAll(".profile-tabs button").forEach((b) => {
     b.addEventListener("click", () => { profileCtx.tab = b.dataset.tab; renderProfile(); });
   });
+  wireWorkTiles(profileEl, items);
   profileEl.querySelectorAll(".work-tile").forEach((tile) => {
     tile.addEventListener("click", () => openAuthorFeed(u.login, items, tile.dataset.full, tab));
   });
@@ -1549,7 +1658,7 @@ function renderSearch() {
       ${[["repos", T.searchRepos], ["users", T.searchUsers], ["topics", T.searchTopics]]
         .map(([id, label]) => `<button data-stab="${id}" class="${searchTab === id ? "active" : ""}">${label}</button>`).join("")}
     </div>
-    <div id="searchResults"></div>
+    <div id="searchResults"><div class="page-msg">${esc(T.searchHint)}</div></div>
   </div>`;
   $("#searchBack").addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
   searchEl.querySelectorAll("[data-stab]").forEach((b) =>
@@ -1558,7 +1667,7 @@ function renderSearch() {
   $("#searchInput").addEventListener("input", (e) => {
     clearTimeout(timer);
     const q = e.target.value.trim();
-    if (!q) { $("#searchResults").innerHTML = ""; return; }
+    if (!q) { $("#searchResults").innerHTML = `<div class="page-msg">${esc(T.searchHint)}</div>`; return; }
     timer = setTimeout(() => runSearch(q), 450);
   });
   $("#searchInput").addEventListener("keydown", (e) => {
@@ -1593,6 +1702,7 @@ async function runSearch(q) {
       box.innerHTML = items.length
         ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
         : `<div class="page-msg">—</div>`;
+      wireWorkTiles(box, items);
       box.querySelectorAll(".work-tile").forEach((tile) =>
         tile.addEventListener("click", () =>
           openListFeed(items, tile.dataset.full, `← ${T.search}`, () => openSearch())));
@@ -1637,6 +1747,7 @@ async function renderLibrary(tab) {
   box.innerHTML = items.length
     ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
     : `<div class="page-msg">—</div>`;
+  wireWorkTiles(box, items);
   box.querySelectorAll(".work-tile").forEach((tile) =>
     tile.addEventListener("click", () =>
       openListFeed(items, tile.dataset.full, `← ${tab === "later" ? T.later : T.history}`,

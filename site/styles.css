@@ -1480,3 +1480,162 @@ body[data-view="profile"] #topbar { display: none; }
 #authBtn { flex: none; }
 #infoBtn { flex: none; }
 .repo-title { font-size: clamp(24px, 6.6vw, 31px); }
+
+/* ---------- v14/v15 design system layer (see DESIGN.md) ----------
+   Primer tokens + Apple HIG spacing/radius + v1 clean skeleton.
+   Dark is not inverted light: elevation via lighter surfaces + glow,
+   light via white surfaces + soft shadow. */
+html[data-theme="dark"] {
+  --bg: #0d1117; --bg-deep: #010409; --card: #161b22; --card-2: #21262d;
+  --border: rgba(240,246,252,0.12); --text: #f0f6fc; --muted: #9198a1;
+  --accent: #2f81f7; --star: #e3b341; --danger: #f85149; --success: #3fb950;
+  --sheet: #161b22; --glass: rgba(22,27,34,0.72); --glass-border: rgba(240,246,252,0.16);
+  --shadow: 0 18px 50px rgba(0,0,0,0.5); --glow: 0.26;
+}
+html[data-theme="light"] {
+  --bg: #f6f8fa; --bg-deep: #ffffff; --card: #ffffff; --card-2: #eaeef2;
+  --border: rgba(31,35,40,0.12); --text: #1f2328; --muted: #59636e;
+  --accent: #0969da; --star: #9a6700; --danger: #cf222e; --success: #1a7f37;
+  --sheet: #ffffff; --glass: rgba(255,255,255,0.78); --glass-border: rgba(31,35,40,0.12);
+  --shadow: 0 12px 36px rgba(31,35,40,0.14); --glow: 0.16;
+}
+
+/* topbar: two rows — brand + avatar/login + info, then channels full row */
+#topbar {
+  flex-direction: column; align-items: stretch; gap: 10px;
+  padding: calc(12px + var(--safe-top)) 16px 12px;
+}
+.topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+#channels {
+  flex: none; width: 100%; gap: 8px; padding: 2px 0;
+  mask-image: linear-gradient(90deg, #000 94%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 94%, transparent);
+}
+.chip { min-height: 40px; padding: 9px 17px; font-size: 14.5px; }
+.glass-btn, #authBtn { height: 40px; min-width: 40px; }
+.glass-btn.icon-only { width: 40px; }
+#authBtn:has(img) { width: 40px; padding: 2px; border-radius: 50%; }
+#authBtn img { width: 34px; height: 34px; border-radius: 50%; display: block; }
+.card { padding-top: calc(118px + var(--safe-top)); }
+@media (min-width: 1024px) {
+  #topbar { padding: calc(14px + var(--safe-top)) 28px 12px; }
+  .card { padding-top: calc(124px + var(--safe-top)); }
+  #backPill { top: calc(118px + var(--safe-top)); }
+}
+@media (max-height: 500px) {
+  #topbar { gap: 6px; padding-bottom: 8px; }
+  .card { padding-top: calc(104px + var(--safe-top)); }
+}
+
+/* cover fallback: language-color typographic cover, never blank */
+.card .media, .work-og, .sheet-cover {
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--lang, #2f81f7) 34%, transparent), transparent 72%),
+    var(--card);
+}
+.card .media img.media-fg { background: transparent; }
+.media-fallback, .work-fallback {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px; padding: 20px;
+  text-align: center; color: var(--text); z-index: 0;
+}
+.media-fallback .fb-owner, .work-fallback .fb-owner {
+  font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0.2px;
+}
+.media-fallback .fb-name, .work-fallback .fb-name {
+  font-family: ui-serif, "New York", Georgia, "Songti SC", serif;
+  font-size: clamp(24px, 6vw, 34px); font-weight: 800; line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.media-fallback .fb-lang, .work-fallback .fb-lang {
+  margin-top: 6px; font-size: 12.5px; font-weight: 700; color: var(--muted);
+  border: 1px solid var(--border); border-radius: 999px; padding: 3px 11px;
+  background: var(--glass);
+}
+.media.has-img .media-fallback, .work-og.has-img .work-fallback,
+.sheet-cover.has-img .media-fallback { display: none; }
+.sheet-cover {
+  position: relative; aspect-ratio: 2 / 1; border-radius: 16px; overflow: hidden;
+  border: 1px solid var(--border); margin-bottom: 14px;
+}
+.sheet-cover .sheet-media {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; background: transparent; border: none; border-radius: 0;
+  margin: 0; opacity: 0; transition: opacity 300ms ease;
+}
+.sheet-cover .sheet-media.loaded { opacity: 1; }
+.work-og { position: relative; }
+.work-og img { opacity: 0; transition: opacity 300ms ease; background: transparent; }
+.work-og img.loaded { opacity: 1; }
+
+/* author avatar fallback initial */
+.avatar-wrap { position: relative; width: 30px; height: 30px; flex: none; }
+.avatar-fallback {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  border-radius: 50%; background: var(--card-2); color: var(--muted);
+  font-size: 13px; font-weight: 800; border: 1px solid var(--border);
+}
+.avatar-wrap img { position: absolute; inset: 0; width: 30px; height: 30px; border-radius: 50%; }
+
+/* touch targets + contrast pass */
+.topic-chip { min-height: 36px; display: inline-flex; align-items: center; }
+.meta-author { min-height: 40px; }
+.icon-btn { min-width: 40px; min-height: 40px; }
+.btn { min-height: 48px; }
+.follow-btn { min-height: 44px; }
+.profile-tabs button { min-height: 48px; }
+.settings-row-btn { min-height: 48px; }
+.page-msg { color: var(--muted); }
+button:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* ---------- Apple sheet (v15) ---------- */
+#sheet {
+  display: flex; flex-direction: column; overflow: hidden;
+  max-height: 88dvh; padding: 0;
+  border-radius: 28px 28px 0 0;
+}
+#sheet[hidden] { display: none; }
+.sheet-head {
+  flex: none; position: relative; padding: 10px 20px 6px;
+  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.sheet-head:active { cursor: grabbing; }
+.sheet-handle {
+  width: 40px; height: 5px; border-radius: 3px; margin: 0 auto;
+  background: var(--muted); opacity: 0.45;
+}
+.sheet-close {
+  position: absolute; right: 14px; top: 8px; width: 36px; height: 36px;
+  display: grid; place-items: center; border-radius: 50%;
+  background: var(--card-2); color: var(--muted);
+}
+#sheetBody {
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  padding: 8px 20px calc(24px + var(--safe-bottom));
+  scrollbar-width: none;
+}
+#sheetBody::-webkit-scrollbar { display: none; }
+#sheetBackdrop { transition: none; }
+body.sheet-open #feed, body.sheet-open #profile, body.sheet-open #discover,
+body.sheet-open #settings, body.sheet-open #search, body.sheet-open #library {
+  transform: scale(calc(1 - 0.04 * var(--sheet-p, 0)));
+  border-radius: calc(20px * var(--sheet-p, 0));
+  overflow: hidden;
+  transform-origin: 50% 0;
+}
+@media (min-width: 760px) {
+  #sheet { border-radius: 28px; }
+}
+/* v15 audit fixes: kill immersive-era img padding, sheet title clearance */
+.card .media img.media-fg { padding: 0; object-fit: contain; object-position: center; }
+#sheetBody h2 { padding-right: 44px; }
+/* v15 audit: back pill readable in both themes */
+#backPill {
+  background: var(--glass); color: var(--text);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  min-height: 40px; font-weight: 700;
+}
