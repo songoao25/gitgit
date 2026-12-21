@@ -6,7 +6,7 @@
 
 **像刷抖音一样刷 GitHub。**
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+[English](README.md) | **简体中文**
 
 gitgit 把 GitHub 变成可以竖着刷的全屏 feed：一屏一个仓库，上滑发现下一个
 好项目。每张卡先用一句话钩子告诉你这东西是干啥的，再配 README 里的演示图
