@@ -23,24 +23,24 @@ check("install prompt suppressed", app.includes('addEventListener("beforeinstall
 check("alignment flex rows", /\.settings-row-btn[^{]*\{[^}]*align-items: center/.test(css) || css.includes(".settings-row-btn, .btn"));
 check("cover 2:1 full width", css.includes(".card .media { width: 100%; aspect-ratio: 2 / 1;"));
 check("glass tint contrast dark .84", css.includes("rgba(22,27,34,0.84)"));
-check("channel layering padding 136", css.includes("padding-top: calc(136px"));
+check("channel layering padding 136", css.includes("padding-top: calc(var(--sp-136)"));
 
 // v23 single-source contour + unified upper-left light
 check("glass lens radius from host", glass.includes("radius: radiusOf(el, cs)"));
 check("glass no default radius 32 reliance", !/radius:\s*32/.test(glass));
 check("glass skips transparent ghost", glass.includes("isTransparent(cs.backgroundColor)"));
-check("surface covers border box", css.includes(".lg-surface-layer") && css.includes("inset: -1px"));
+check("surface covers border box", css.includes(".lg-surface-layer") && css.includes("inset: calc(var(--sp-1) * -1)"));
 check("surface inherits radius+corner-shape", css.includes("border-radius: inherit") && css.includes("corner-shape: inherit"));
 check("host border transparent when glass", css.includes(".lg-host") && /\.lg-host \{[^}]*border-color: transparent !important/.test(css));
 check("light source tokens", css.includes("--edge-hl") && css.includes("--hl-top") && glass.includes("lightAngle: -120"));
 check("chip indicator fill only", /\.chip-indicator \{[^}]*border-color: transparent/.test(css.slice(css.indexOf("v23"))));
 check("guide title centered no pad", css.includes("#sheetBody .guide-head h2 { padding-right: 0"));
-check("cover 12px margins", css.includes(".card { padding-left: 12px; padding-right: 12px; }"));
+check("cover 12px margins", css.includes(".card { padding-left: var(--sp-12); padding-right: var(--sp-12); }"));
 
 check("no tr-btn trace in app", !app.includes("tr-btn"));
 check("ambient bg vars", css.includes("@property --amb-a") && app.includes("ambFromCard"));
 check("tags two-row clamp", css.includes("max-height: 80px; overflow: hidden"));
-check("topbar mask", css.includes("mask-image: linear-gradient(180deg, #000 74%"));
+check("topbar mask", /mask-image: linear-gradient\(180deg, var\(--c-[0-9a-f]+\) 74%/.test(css));
 
 check("default channel hot first", app.includes('CHANNEL_IDS = ["recommend", "following"'));
 check("live supplement merge", app.includes("/api/live-feed") && app.includes("source_label"));
@@ -55,14 +55,43 @@ check("rail four buttons", app.includes("act-fork") && app.includes("act-later")
 check("profile three tabs", app.includes('data-tab="forks"') && app.includes("starredGroups"));
 check("sheet detent", app.includes("setSheetFull"));
 check("notifications scope for inbox blend", session.includes("notifications"));
-check("sheet head solid bg", css.includes(".sheet-head {\n  flex: none; position: relative; padding: 10px 20px 6px;\n  background: var(--sheet);"));
+check("sheet head solid bg", css.includes("background: var(--sheet);") && /\.sheet-head \{[^}]*padding: var\(--sp-10\) var\(--sp-20\) var\(--sp-6\)/.test(css));
 
 // v24 feed rebalance: slim track, v1 vertical rhythm, restrained wash
 check("v24 slim channel track", css.includes("color-mix(in srgb, var(--card-2) 42%, transparent)"));
 check("v24 track/slider/chip same capsule", (css.match(/corner-shape: squircle/g)||[]).length >= 3 && css.includes("#channels .chip {\n  min-height: 34px"));
 check("v24 no channel mask crescent", css.includes("mask-image: none; -webkit-mask-image: none;\n}\n#channels .chip"));
-check("v24 cover biased rhythm", css.includes("padding-top: clamp(20px, 7svh, 68px)"));
-check("v24 rail aligned bottom", css.includes(".rail-actions { right: 14px; bottom: calc(30px"));
+check("v24 cover biased rhythm", css.includes("padding-top: clamp(var(--sp-20), 7svh, var(--sp-68))"));
+check("v24 rail aligned bottom", css.includes(".rail-actions { right: var(--sp-14); bottom: calc(var(--sp-30)"));
 check("v24 ambient restrained", css.includes("var(--amb-c) 34%") && app.includes("mix(r, 8, 0.70)"));
 check("v24 fine badge/dots", css.includes(".carousel-dots .dot { width: 5px") && css.includes("font-size: 11.5px"));
+
+// HARD CONSTRAINT (松松 2026-12-21): component library is enforced, not
+// documented. Radius/spacing/color may ONLY come from token variables;
+// any literal outside a custom-property definition fails this guard,
+// and deployment is forbidden while guards are red.
+{
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const viol = [];
+  for (const m of clean.matchAll(/(--[\w-]+|[a-zA-Z-]+)(\s*:\s*)([^;{}]+)(;)/g)) {
+    const prop = m[1], val = m[3];
+    if (prop.startsWith("--")) continue; // token definition zone
+    if (/rgba?\([^)]*\)|hsla?\([^)]*\)|#[0-9a-fA-F]{3,8}\b/.test(val)) viol.push("color " + prop + ":" + val.trim());
+    if (prop.includes("radius") && /\d+(?:\.\d+)?(?:px|%)/.test(val)) viol.push("radius " + prop + ":" + val.trim());
+    if (/^(padding|margin|gap|row-gap|column-gap|top|right|bottom|left|inset)(-[a-z]+)?$/.test(prop)
+        && /-?\d+(?:\.\d+)?px/.test(val)) viol.push("spacing " + prop + ":" + val.trim());
+  }
+  if (viol.length) console.log("  violations:\n   " + viol.slice(0, 12).join("\n   "));
+  check("hard constraint: zero literal radius/spacing/color", viol.length === 0);
+  // pages may only use library classes: every class in app templates
+  // must be defined in styles.css (act-* are JS hooks styled via .rail-btn)
+  const cssClasses = new Set([...clean.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((x) => x[1]));
+  const hooks = new Set(["act-star", "act-fork", "act-share", "act-later"]);
+  const used = new Set();
+  for (const m of app.matchAll(/class="([^"$]+)"/g)) m[1].split(/\s+/).forEach((c) => c && used.add(c));
+  for (const m of app.matchAll(/class="([^"]*)\$\{/g)) m[1].split(/\s+/).forEach((c) => c && used.add(c));
+  const undef = [...used].filter((c) => !cssClasses.has(c) && !hooks.has(c));
+  if (undef.length) console.log("  undefined classes: " + undef.join(", "));
+  check("hard constraint: only library classes in templates", undef.length === 0);
+}
 process.exit(fails ? 1 : 0);
