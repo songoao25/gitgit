@@ -371,9 +371,10 @@ function shortHook(it) {
     if (t.includes("…")) t = t.split("…")[0].trim();
     return t;
   };
-  let s = clean(it.description);
-  if (!s || brag.test(s)) s = clean(it.hook);
-  if (!s || brag.test(s)) s = clean(it.description) || clean(it.hook) || it.full_name;
+  /* Smart hook mined from README wins over raw description. */
+  let s = clean(it.hook);
+  if (!s || s.length < 20 || brag.test(s)) s = clean(it.description);
+  if (!s || brag.test(s)) s = clean(it.hook) || clean(it.description) || it.full_name;
   s = s.replace(/^on [a-z]+ \d{1,2}(st|nd|rd|th)?,? \d{4},?\s*/i, "");
   const sentences = s.match(/[^.!?。！？]+[.!?。！？]/g) || [];
   if (sentences.length && sentences[0].trim().length >= 24) s = sentences[0].trim();
@@ -525,7 +526,7 @@ function wireCover(img, sources, onDone) {
 }
 function slideHTML(x, first) {
   if (x.t === "video") return `<div class="slide"><video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}"></video></div>`;
-  return `<div class="slide${x.k === "og" ? " slide-og" : ""}"><img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
+  return `<div class="slide${x.k === "og" ? " slide-og" : ""}"><img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
 }
 function cardHTML(it) {
   const fresh = freshness(it);
@@ -1232,7 +1233,7 @@ async function openDetail(it) {
       <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
         ${x.t === "video"
           ? `<video src="${esc(x.u)}" muted loop playsinline autoplay preload="metadata"></video>`
-          : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.gallery-item').remove()">`}
+          : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
     <p>${esc(detail.summary || detail.description || T.noSummary)}</p>

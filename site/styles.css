@@ -1942,12 +1942,15 @@ body.squircle-fallback .work-tile { box-shadow: none; }
 .carousel .slide {
   flex: 0 0 100%; height: 100%; scroll-snap-align: center;
   scroll-snap-stop: always; position: relative; overflow: hidden;
-  background: var(--card-2);
+  background: transparent; /* typographic fallback shows until media loads */
 }
 .carousel .slide-media {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: contain; display: block;
+  object-fit: contain; display: block; background: var(--card-2);
+  opacity: 0; transition: opacity 320ms ease;
 }
+.carousel .slide-media.loaded { opacity: 1; }
+.carousel video.slide-media { opacity: 1; }
 .carousel .slide-og .slide-media { background: #fff; }
 .carousel .slide-broken { display: none; }
 .media-badge {
@@ -1990,7 +1993,9 @@ body.squircle-fallback .work-tile { box-shadow: none; }
 .gallery-item img, .gallery-item video {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: contain; display: block; cursor: zoom-in;
+  opacity: 0; transition: opacity 320ms ease;
 }
+.gallery-item img.loaded, .gallery-item video { opacity: 1; }
 .gallery-item.slide-og img { background: #fff; }
 .gallery-item figcaption {
   position: absolute; left: 10px; bottom: 10px; padding: 3px 9px;

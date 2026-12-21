@@ -45,7 +45,7 @@ const probe = `JSON.stringify((() => {
 for (const theme of ["dark", "light"]) {
   const { send, ev, shot } = await session(theme);
   await send("Page.navigate", { url: BASE + "/" });
-  await sleep(4500);
+  await sleep(9000);
   // find first card whose carousel has >2 slides, scroll feed to it
   const target = await ev(`(() => {
     const cards = [...document.querySelectorAll('.card[data-full]')];
@@ -53,7 +53,7 @@ for (const theme of ["dark", "light"]) {
     if (i >= 0) cards[i].scrollIntoView();
     return i >= 0 ? cards[i].dataset.full : null;
   })()`);
-  await sleep(2500);
+  await sleep(7000);
   console.log(theme, "carousel-card", target, await ev(probe));
   await shot(`v20-${theme}-carousel`);
   // swipe carousel to second slide
