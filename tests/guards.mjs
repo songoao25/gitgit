@@ -148,4 +148,32 @@ check("v38 summary in info stack", app.includes("card-summary") && app.includes(
 check("v38 title name only", app.includes('repo-title" data-act="detail">${esc(it.name)}'));
 check("v38 chanMore plain chevron", css.includes("#chanMore {\n  background: transparent; border: none;"));
 check("v38 fork stat octicon", app.includes('stat-fork">${ICONS.fork}'));
+// v39 media fallback: per-slide typographic group under the media,
+// never an empty gradient while loading / after failure
+check("v39 per-slide fallback group", app.includes("function slideFallbackHTML") && app.includes('class="fb-hook"') && app.includes("slideHTML(x, i === 0, it)"));
+check("v39 fallback embedded under img and video", app.includes("${slideFallbackHTML(it)}<video") && app.includes("${slideFallbackHTML(it)}<img"));
+check("v39 no buried card-level fallback", !/class="media-fallback/.test(app));
+check("v39 fallback hides when loaded", css.includes(".carousel .slide-loaded .slide-fallback { opacity: 0; visibility: hidden; }"));
+check("v39 broken slide keeps slot (last rule wins)", [...css.matchAll(/\.carousel \.slide-broken \{ display: (\w+); \}/g)].at(-1)?.[1] === "block" && css.includes(".carousel .slide-broken .slide-media { display: none; }"));
+check("v39 loaded-then-error fallback returns", css.indexOf(".carousel .slide-broken .slide-fallback { opacity: 1; visibility: visible; }") > css.indexOf(".carousel .slide-loaded .slide-fallback"));
+check("v39 video gated on loadeddata, no dead poster", app.includes("onloadeddata=") && !app.includes('poster="${') && css.includes(".carousel video.slide-media { opacity: 0;") && css.includes(".carousel video.slide-media.loaded { opacity: 1; }"));
+check("v39 cached media settles fallback", app.includes('track.querySelectorAll("img.slide-media")') && app.includes('track.querySelectorAll("video.slide-media")') && app.includes("vid.readyState >= 2") && app.includes('slide.classList.add("slide-broken")'));
+check("v39 fb-name clamped two lines", /\.slide-fallback \.fb-name \{[^}]*-webkit-line-clamp: 2/.test(css));
+check("v39 phone hides fork stat", css.includes("@media (max-width: 520px) { .stats .stat-fork { display: none; } }"));
+// v39 stats row: icon+number one inline-flex unit, never wraps apart
+check("v39 stat units inline-flex nowrap", /\.stat-star, \.stat-fork \{\n  display: inline-flex; align-items: center; gap: var\(--sp-4\);\n  flex: none; white-space: nowrap;/.test(css));
+check("v39 stats items inline-flex baseline", css.includes(".stats { align-items: center; }") && /\.stats > span \{\n  display: inline-flex; align-items: center;/.test(css));
+check("v39 stats icon no stray margin", css.includes(".stats .ic { margin-right: 0; vertical-align: 0; flex: none; }"));
+// v40 rail/media distance: info stack reserves rail height + 12
+check("v40 phone info reserves rail height", css.includes(".card-info { min-height: var(--sp-298); }") && css.includes("--sp-298: 298px") && css.includes("--sp-286: 286px"));
+check("v40 rail button fixed height", css.includes(".rail-btn { height: var(--sp-64); }"));
+check("v40 landscape compact rail", css.includes("@media (max-height: 500px) and (max-width: 699px)") && css.includes(".card-info { min-height: var(--sp-190); }"));
+// v40 profile tabs: signed-in/unknown auth always proxy, no direct leak
+check("v40 profile proxy when unknown auth", app.includes('let useDirect = !auth.user && auth.state === "ready"') && app.includes("res.status === 401 && !auth.user"));
+check("v40 profile sections not masked empty", app.includes("data.repos_ok") && app.includes("data.starred_ok"));
+check("v40 profile server section flags", readFileSync(new URL("../site/functions/api/profile.js", import.meta.url), "utf8").includes("repos_ok: !!repos"));
+check("v40 no rate text when signed in or cached", app.includes("data.partial && !auth.user && !hasContent"));
+check("v40 topbar right group pinned", css.includes("#chanMore { margin-left: auto; flex: none; }") && css.includes("#chanMore[hidden] { display: block; visibility: hidden; }"));
+check("v40 authBtn fixed width no jitter", css.includes(".topbar-shell #authBtn { width: var(--sp-44); min-width: var(--sp-44); padding: 0; }"));
+check("v40 chip weight stable on switch", css.includes("#channels .chip.active { font-weight: 700; }"));
 process.exit(fails ? 1 : 0);

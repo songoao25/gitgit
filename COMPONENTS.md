@@ -145,3 +145,15 @@
 - v29 glass highlight: ONE top rim only (--edge-hl single inset, specular 0.16/1px); surface inherits host radius+corner-shape+clip.
 - v29 icons: all GitHub Octicons 16 grid (github mark excepted), ladder 15/18/20/22, grid optical centering, currentColor dark/light.
 - Feed patrol: .github/workflows/feed-patrol.yml every 30min, pool >70min stale re-triggers feed build.
+
+## v39 媒体兜底 + 数据行（2026-12-21 截图自审计修复）
+- 媒体兜底 `.slide-fallback`（`.fb-owner/.fb-name/.fb-hook/.fb-lang`）：每张轮播 slide 自带排版兜底组（作者/项目名/钩子/语言居中成组），位于媒体之下。加载中与失败态显示兜底，绝不空渐变；媒体加载成功淡入覆盖且兜底隐藏（contain 留边不露字）；单张失败保留槽位显示兜底，圆点/索引不变。视频以 loadeddata 为加载门。旧卡级 `.media-fallback` 已移除（曾被轮播不透明渐变盖住）；作品卡 `.work-fallback` 不变。
+- 数据行 `.stats > span` / `.stat-star` / `.stat-fork`：图标+数字同为 inline-flex 单元、nowrap 不折行、整行 align-items center 同基线；手机 ≤520 仍隐藏复刻数保一行。
+- 守卫：tests/guards.mjs v39 十三条（兜底嵌入位置/隐藏/破图保槽且末规则胜出/加载后出错兜底回来/视频门无死 poster/缓存结算/长名截断/手机隐藏复刻/数据行不折），独立审计变异负向测试逐个验红。
+
+## v40 侧轨/媒体距离控制（2026-12-21 松松截图重叠）
+- 手机侧轨绝对定位底锚（4×64＋3×10＝286），媒体舞台 flex 下探到信息栈；信息栈短（标题/钩子一行、无摘要、标签一行）时星标钮爬上媒体底边重叠。
+- 结构修复：手机 `.card-info` min-height 298（侧轨 286＋12），舞台让位；媒体底→侧轨顶间距恒 30px（≥12），与文案长短无关。侧轨钮定高 64。
+- 横屏手机：标签隐藏、圆钮 40、侧轨 178，信息栈预留 190，间距 24。平板侧轨为信息下静态行、桌面侧轨隐藏，均无重叠面。
+- 主页页签限流根治：已登录或 auth 未知一律走 `/api/profile` 用户令牌代理（未知态判未登录曾漏走 60/时直连）；仅代理 401 证明无会话才直连；已登录代理失败不回退直连，缓存/池兜底且不显示限流文案/toast。服务端回 per-section ok 标志，失败段不伪装空列表覆盖缓存复刻/星标。
+- 顶栏右组钉死：箭头占位保留（visibility 非 display）、右组 margin-left:auto、头像钮定宽 44、频道/页签选中不改字重，切换时头像/信息 x 不变。

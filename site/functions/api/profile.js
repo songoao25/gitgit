@@ -17,12 +17,20 @@ export async function onRequestGet({ request, env }) {
   ]);
   const body = async (r) => (r.status === "fulfilled" && r.value.ok ? r.value.json() : null);
   const [user, repos, starred] = await Promise.all([body(uR), body(reposR), body(starredR)]);
-  if (!user && !repos) {
-    const status = uR.status === "fulfilled" ? uR.value.status : 502;
-    return json({ error: `github ${status}` }, status === 404 ? 404 : 502);
+  const statusOf = (r) => (r.status === "fulfilled" ? r.value.status : 0);
+  const rateLimited = [uR, reposR, starredR].some((r) => [403, 429].includes(statusOf(r)));
+  if (!user && !repos && !starred) {
+    const status = statusOf(uR) || 502;
+    return json({ error: `github ${status}`, rate_limited: rateLimited },
+      status === 404 ? 404 : 502);
   }
+  /* Per-section ok flags: a failed repos/starred call must NOT be
+     masked as an empty list, or the client overwrites cached
+     forks/starred with [] and the tabs look empty/rate-limited. */
   return json({
     user, repos: repos || [], starred: starred || [],
+    user_ok: !!user, repos_ok: !!repos, starred_ok: !!starred,
+    rate_limited: rateLimited,
     is_following: followR.status === "fulfilled" && followR.value.status === 204,
     partial: !user || !repos || !starred,
   });

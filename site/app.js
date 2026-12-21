@@ -815,7 +815,7 @@ function mediaListOf(it) {
 function carouselSlides(it) {
   const og = { t: "img", u: `https://opengraph.githubassets.com/1/${it.full_name}`, k: "og" };
   const list = mediaListOf(it);
-  if (list.length) return [...list.slice(0, 5).map((x) => x.t === "video" ? { ...x, poster: og.u } : x), og];
+  if (list.length) return [...list.slice(0, 5), og]; /* v39: no video poster, typographic fallback covers loading */
   /* no README visuals: smart info carousel, never an empty cover */
   const info = [{ t: "info", k: "hook", text: shortHook(it) }];
   if (it.install) info.push({ t: "info", k: "install", text: it.install });
@@ -853,10 +853,22 @@ function wireCover(img, sources, onDone) {
   img.addEventListener("error", tryNext);
   tryNext();
 }
-function slideHTML(x, first) {
+/* v39: every media slide carries its OWN typographic fallback
+   (owner / name / hook / language, grouped center) UNDER the media.
+   The old single card-level fallback sat under the carousel, whose
+   opaque slide gradient covered it: slow network or a dead image
+   meant a big empty gradient. Now the fallback is what you see
+   while loading and after failure; a loaded image fades over it
+   and the fallback hides (no letterbox peek, no layout shift —
+   the stage size never depends on the image). One broken slide
+   keeps its slot and shows the fallback; dots/indices stay true. */
+function slideFallbackHTML(it) {
+  return `<div class="slide-fallback" aria-hidden="true"><span class="fb-owner">${esc(it.owner)}</span><span class="fb-name">${esc(it.name)}</span><span class="fb-hook">${esc(shortHook(it))}</span>${it.language ? `<span class="fb-lang">${esc(it.language)}</span>` : ""}</div>`;
+}
+function slideHTML(x, first, it) {
   if (x.t === "info") return `<div class="slide slide-info"><div class="info-slide info-${x.k}"><p>${esc(x.text || "")}</p></div></div>`;
-  if (x.t === "video") return `<div class="slide slide-demo"><video class="slide-media" src="${esc(x.u)}" ${x.poster ? `poster="${esc(x.poster)}"` : ""} muted loop playsinline preload="${first ? "auto" : "metadata"}"></video></div>`;
-  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}"><img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
+  if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}" onloadeddata="this.classList.add('loaded');this.closest('.slide').classList.add('slide-loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></video></div>`;
+  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded');this.closest('.slide').classList.add('slide-loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
 }
 function cardSummary(it) {
   const raw = String(it.summary_zh || it.summary || it.description || "");
@@ -872,8 +884,7 @@ function cardHTML(it) {
   return `
   <div class="card-inner">
     <div class="media" data-act="detail">
-      <div class="media-fallback"><span class="fb-owner">${esc(it.owner)}</span><span class="fb-name">${esc(it.name)}</span>${it.language ? `<span class="fb-lang">${esc(it.language)}</span>` : ""}</div>
-      <div class="carousel">${slides.map((x, i) => slideHTML(x, i === 0)).join("")}</div>
+      <div class="carousel">${slides.map((x, i) => slideHTML(x, i === 0, it)).join("")}</div>
       ${slides.length > 1 ? `<span class="media-badge">${esc(mediaKindLabel(slides[0]))}</span>
       <div class="carousel-dots">${slides.map((_, i) => `<span class="dot${i === 0 ? " on" : ""}"></span>`).join("")}</div>` : ""}
     </div>
@@ -935,12 +946,17 @@ function wireCarousel(card, it) {
   const slides = carouselSlides(it);
   const dots = [...card.querySelectorAll(".carousel-dots .dot")];
   const badge = card.querySelector(".media-badge");
-  const firstImg = track.querySelector("img.slide-media");
-  if (firstImg) {
-    const mark = () => media.classList.add("has-img");
-    if (firstImg.complete && firstImg.naturalWidth) mark();
-    else firstImg.addEventListener("load", mark, { once: true });
-  } else media.classList.add("has-img");
+  /* v39: settle every slide's fallback state, incl. cache hits that
+     finished before wiring (inline handlers cover the rest). */
+  track.querySelectorAll("img.slide-media").forEach((img) => {
+    if (!img.complete) return;
+    const slide = img.closest(".slide");
+    if (img.naturalWidth) { img.classList.add("loaded"); slide.classList.add("slide-loaded"); }
+    else slide.classList.add("slide-broken");
+  });
+  track.querySelectorAll("video.slide-media").forEach((vid) => {
+    if (vid.readyState >= 2) { vid.classList.add("loaded"); vid.closest(".slide").classList.add("slide-loaded"); }
+  });
   if (slides.length < 2) return;
   let raf = 0;
   track.addEventListener("scroll", () => {
@@ -2300,19 +2316,37 @@ async function openProfile(login, push = true, tab = "works") {
      pool fallback, and no toast when content is already showing. */
   await ensureAuth().catch(() => {});
   let uR, reposR, starredR, proxyFollowing = null;
-  if (auth.user) {
+  /* Proxy whenever signed in OR auth is still unknown (session cookie
+     may exist even if /api/auth/me retries failed — deciding
+     logged-out from unknown leaked profile tabs onto the 60/hr
+     direct quota and showed rate-limit). Only a proxy 401 proves
+     there is no session; then, and only then, direct is allowed.
+     A signed-in proxy failure never falls back to direct: cache/pool
+     content already on screen is the fallback. */
+  let useDirect = !auth.user && auth.state === "ready";
+  if (!useDirect) {
     try {
       const res = await fetchTimeout(`/api/profile?login=${encodeURIComponent(login)}`, {}, 9000);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw Object.assign(new Error(`github ${res.status}`), { rateLimited: res.status === 403 });
-      uR = data.user ? { status: "fulfilled", value: data.user } : { status: "rejected", reason: new Error("no user") };
-      reposR = { status: "fulfilled", value: data.repos || [] };
-      starredR = { status: "fulfilled", value: data.starred || [] };
-      proxyFollowing = !!data.is_following;
+      if (res.status === 401 && !auth.user) {
+        useDirect = true;
+      } else if (!res.ok) {
+        throw Object.assign(new Error(`github ${res.status}`),
+          { rateLimited: !!data.rate_limited || res.status === 403 || res.status === 429 });
+      } else {
+        const sec = (ok, value) => ok
+          ? { status: "fulfilled", value }
+          : { status: "rejected", reason: Object.assign(new Error("section failed"), { rateLimited: !!data.rate_limited }) };
+        uR = sec(data.user_ok ?? !!data.user, data.user);
+        reposR = sec(data.repos_ok ?? true, data.repos || []);
+        starredR = sec(data.starred_ok ?? true, data.starred || []);
+        proxyFollowing = !!data.is_following;
+      }
     } catch (e) {
       uR = reposR = starredR = { status: "rejected", reason: e };
     }
-  } else {
+  }
+  if (useDirect) {
     [uR, reposR, starredR] = await Promise.allSettled([
       ghDirect(`/users/${login}`),
       ghDirect(`/users/${login}/repos?per_page=100&sort=pushed`),
@@ -2356,7 +2390,7 @@ async function openProfile(login, push = true, tab = "works") {
   profileCtx.data = data;
   renderProfile();
   profileEl.scrollTop = keepScroll;
-  if (!data.partial) {
+  if (uR.status === "fulfilled" && reposR.status === "fulfilled") {
     try {
       localStorage.setItem(profileCacheKey(login),
         JSON.stringify({ ts: Date.now(), data: { ...data, works: data.works.slice(0, 60), liked: data.liked.slice(0, 60), forks: (data.forks || []).slice(0, 60) } }));
@@ -2439,7 +2473,8 @@ function starredGroups(items) {
 }
 function renderProfile() {
   const { data, tab } = profileCtx;
-  if (data.partial && !data.works.length && !profileCtx.rateToasted) {
+  const hasContent = data.works.length || data.liked.length || (data.forks || []).length;
+  if (data.partial && !hasContent && !auth.user && !profileCtx.rateToasted) {
     profileCtx.rateToasted = true;
     setTimeout(() => toast(T.profilePartial), 350);
   }
@@ -2483,7 +2518,7 @@ function renderProfile() {
   ${items.length
     ? (tab === "liked" ? starredGroups(items) : `<div class="work-grid">${items.map(workTile).join("")}</div>`)
     : emptyState(tab === "works" ? ICONS.image : ICONS.starOutline,
-        data.partial ? T.profileRate : (tab === "works" ? T.emptyWorks : tab === "forks" ? T.emptyForks : T.emptyLiked))}`;
+        (data.partial && !auth.user && !hasContent) ? T.profileRate : (tab === "works" ? T.emptyWorks : tab === "forks" ? T.emptyForks : T.emptyLiked))}`;
   profileEl.querySelectorAll(".profile-tabs button").forEach((b) => {
     b.addEventListener("click", () => { profileCtx.tab = b.dataset.tab; renderProfile(); });
   });

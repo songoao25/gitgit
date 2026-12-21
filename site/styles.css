@@ -155,6 +155,7 @@
   --sp-268: 268px;
   --sp-28: 28px;
   --sp-280: 280px;
+  --sp-178: 178px; --sp-190: 190px; --sp-286: 286px; --sp-298: 298px;
   --sp-3: 3px;
   --sp-30: 30px;
   --sp-336: 336px;
@@ -3644,4 +3645,117 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 @media (min-width: 1600px) {
   .card-inner { width: min(760px, 100%); }
   .repo-title { font-size: 38px; }
+}
+
+/* ---------- v39 audit fixes (media fallback + stats row) ----------
+   1) Per-slide typographic fallback: the old card-level fallback
+      sat UNDER the carousel and the opaque slide gradient covered
+      it, so loading/failed media was one empty gradient block.
+      Each slide now carries owner/name/hook/language grouped at
+      the optical center under its media; loaded media fades over
+      it and the fallback hides (no letterbox peek); a broken slide
+      keeps its slot showing the fallback (dots stay truthful).
+   2) Stats row: .stat-fork had no inline-flex, so the block SVG
+      pushed its number to the next line, off the row baseline.
+      Every stats item is now one inline-flex unit, icon+number
+      never wrap apart, whole row center-aligned on one baseline. */
+.slide-fallback {
+  position: absolute; inset: 0; z-index: 0;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: var(--sp-10);
+  padding: var(--sp-24) var(--sp-28);
+  text-align: center; color: var(--text);
+  transition: opacity 320ms ease, visibility 320ms;
+}
+.slide-fallback .fb-owner {
+  font-size: 14px; font-weight: 600;
+  color: color-mix(in srgb, var(--text) 72%, var(--muted));
+  letter-spacing: 0.2px; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.slide-fallback .fb-name {
+  font-family: ui-serif, "New York", Georgia, "Songti SC", serif;
+  font-size: clamp(26px, 6vw, 38px); font-weight: 800; line-height: 1.15;
+  overflow-wrap: anywhere; max-width: 100%;
+  display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+.slide-fallback .fb-hook {
+  font-size: 15px; line-height: 1.5; font-weight: 500;
+  color: color-mix(in srgb, var(--text) 72%, var(--muted));
+  max-width: 34em;
+  display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+.slide-fallback .fb-hook:empty { display: none; }
+.slide-fallback .fb-lang {
+  margin-top: var(--sp-2); font-size: 12.5px; font-weight: 700;
+  color: var(--muted); border: 1px solid var(--border);
+  border-radius: var(--r-pill); padding: var(--sp-3) var(--sp-11);
+  background: var(--glass);
+}
+.carousel .slide-media { z-index: 1; }
+.carousel video.slide-media { opacity: 0; transition: opacity 320ms ease; }
+.carousel video.slide-media.loaded { opacity: 1; }
+.carousel .slide-loaded .slide-fallback { opacity: 0; visibility: hidden; }
+.carousel .slide-broken { display: block; }
+.carousel .slide-broken .slide-media { display: none; }
+/* loaded-then-error (video decode/network): fallback must come back,
+   never the empty gradient v39 exists to kill */
+.carousel .slide-broken .slide-fallback { opacity: 1; visibility: visible; }
+.stats { align-items: center; }
+.stats > span {
+  display: inline-flex; align-items: center; gap: var(--sp-4);
+  flex: none; white-space: nowrap;
+}
+.stat-star, .stat-fork {
+  display: inline-flex; align-items: center; gap: var(--sp-4);
+  flex: none; white-space: nowrap;
+}
+.stats .ic { margin-right: 0; vertical-align: 0; flex: none; }
+.stats .lang-dot { margin-right: 0; flex: none; }
+@media (max-width: 520px) { .stats .stat-fork { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .slide-fallback, .carousel video.slide-media { transition: none; }
+}
+
+/* ---------- v40 rail/media distance control (松松截图重叠) ----------
+   Phone rail is absolute bottom-anchored (4x64 + 3x10 gap = 286)
+   while the media stage flexes down to the info stack. When the
+   info stack is short (one-line title/hook, no summary, one tag
+   row) its height fell below rail height and the star button
+   climbed over the media bottom edge. Structural fix: reserve
+   rail height + 12 in the info stack on phone, so the stage
+   yields instead. Media bottom -> rail top gap then equals
+   298 + 18 (inner gap) - 286 = 30 >= 12 at any copy length.
+   Landscape phone: labels hidden, 40px circles, rail 178,
+   info reserves 190, gap 24. Tablet rail is a static row under
+   info and desktop rail is hidden, so neither can overlap. */
+@media (max-width: 699px) {
+  .rail-btn { height: var(--sp-64); }
+  .card-info { min-height: var(--sp-298); }
+}
+@media (max-height: 500px) and (max-width: 699px) {
+  .rail-actions { gap: var(--sp-6); }
+  .rail-btn { height: var(--sp-40); min-height: var(--sp-40); }
+  .rail-btn .circle { width: var(--sp-40); height: var(--sp-40); }
+  .rail-btn .label { display: none; }
+  .card-info { min-height: var(--sp-190); }
+}
+
+/* v40 topbar right-group pin (松松: 头像/信息右对齐固定不抽搐):
+   jitter sources were chanMore hidden toggling (width appears/
+   vanishes), fitChannels resizing the channel strip, authBtn
+   width changing login-text vs avatar, and active chip font-weight
+   750 widening the chip. Pin: arrow keeps its slot (visibility,
+   not display), right group margin-left:auto, authBtn fixed 44,
+   chips one weight in both states (active = color + solid fill). */
+@media (max-width: 1023px) {
+  #chanMore { margin-left: auto; flex: none; }
+  #chanMore[hidden] { display: block; visibility: hidden; }
+  .topbar-shell .topbar-actions { flex: none; }
+  .topbar-shell #authBtn { width: var(--sp-44); min-width: var(--sp-44); padding: 0; }
+  #channels .chip { font-weight: 700; }
+  #channels .chip.active { font-weight: 700; }
+  .profile-tabs button { font-weight: 700; }
 }
