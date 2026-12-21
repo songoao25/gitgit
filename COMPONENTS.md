@@ -140,3 +140,8 @@
 - v27 圆角阶梯：10/14/18/24/28/32/pill，分组卡 24、sheet 32、按钮 18、分段/胶囊 pill，连续曲率统一。设置无外观选项，深色-only。
 
 - v28 更正：深浅色都做，iOS27 规范（深提亮/浅阴影），外观跟随系统/浅/深，首帧无闪。
+
+- v29 topbar: one floating liquid-glass shell (56px pill, squircle) = brand + scrolling channels (both-edge fade, no track/groove) + avatar/info; selected chip = single clipped pill indicator, no crescent. Directions weighed: Douyin text tabs / iOS27 integrated glass bar (chosen) / Primer header+segmented.
+- v29 glass highlight: ONE top rim only (--edge-hl single inset, specular 0.16/1px); surface inherits host radius+corner-shape+clip.
+- v29 icons: all GitHub Octicons 16 grid (github mark excepted), ladder 15/18/20/22, grid optical centering, currentColor dark/light.
+- Feed patrol: .github/workflows/feed-patrol.yml every 30min, pool >70min stale re-triggers feed build.

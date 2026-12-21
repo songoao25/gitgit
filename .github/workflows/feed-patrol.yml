@@ -1,0 +1,41 @@
+name: Feed pool patrol
+
+# Fallback: if the hourly pool is >70 minutes stale (missed/failed
+# schedule), re-trigger the build. Cheap: one checkout + one API call.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  patrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check pool age and re-trigger if stale
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          from datetime import datetime, timezone
+          d = json.load(open("site/feed.json"))
+          gen = datetime.fromisoformat(d["generated_at"].replace("Z", "+00:00"))
+          age_min = (datetime.now(timezone.utc) - gen).total_seconds() / 60
+          print(f"pool generated_at={d['generated_at']} age={age_min:.0f}min items={len(d.get('items', []))}")
+          if age_min <= 70:
+              print("fresh enough, no action")
+              raise SystemExit(0)
+          req = urllib.request.Request(
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/feed.yml/dispatches",
+              data=json.dumps({"ref": "main"}).encode(), method="POST",
+              headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                       "Accept": "application/vnd.github+json"})
+          with urllib.request.urlopen(req) as r:
+              print("dispatch status", r.status)
+          PY

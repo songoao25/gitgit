@@ -19,7 +19,7 @@ import { createGlass } from "/liquid-glass.js";
 
 const OPTS = {
   fit: true, refraction: 6, bezel: 0.38, curvature: 4, ior: 1.5,
-  chroma: 0.06, specular: 0.35, specularWidth: 2, lightAngle: -120,
+  chroma: 0.06, specular: 0.16, specularWidth: 1, lightAngle: -120,
 };
 const applied = new Map();
 

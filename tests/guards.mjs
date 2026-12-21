@@ -111,4 +111,15 @@ check("sheet corners single silhouette", css.includes("#sheet {\n  border-radius
 check("smart auto carousel", app.includes("pauseUntil = Date.now() + 7000") && app.includes("x.t === \"gif\" ? 4500 : 3500"));
 check("no-image info slides", app.includes("smart info carousel") && css.includes(".info-slide {"));
 check("v27 large radius ladder", css.includes("--r-lg: 24px") && css.includes("--r-sheet: 32px") && css.includes(".segmented { border-radius: var(--r-pill)"));
+
+// v29 topbar redesign + single glass highlight + Octicons audit
+check("v29 integrated glass shell", index.includes('class="topbar-shell"') && css.includes(".topbar-shell {"));
+check("v29 no two-row topbar", !index.includes("topbar-row"));
+check("v29 channels both-edge fade", css.includes("calc(100% - 18px), transparent"));
+check("v29 indicator clipped pill", css.includes(".chip-indicator {\n  top: var(--sp-4); left: 0; height: 36px;"));
+check("v29 single highlight layer", css.includes(":root { --edge-hl: inset 0 1px 0 var(--hl-top); }") && glass.includes("specular: 0.16, specularWidth: 1"));
+check("v29 glass clip follows radius", css.includes("clip-path: inset(0 round var(--r-pill));\n  box-shadow: var(--edge-hl);"));
+check("v29 all icons octicons", (app.match(/_oct\(/g)||[]).length >= 21 && (app.match(/_ic\(/g)||[]).length <= 2);
+check("v29 icon ladder", css.includes(".rail-btn .ic { width: 22px") && css.includes(".glass-btn .ic, .sheet-close .ic, .icon-btn .ic { width: 18px"));
+check("v29 optical center grid", css.includes(".rail-btn .circle, .icon-btn, .sheet-close, .glass-btn.icon-only {\n  display: grid; place-items: center;"));
 process.exit(fails ? 1 : 0);
