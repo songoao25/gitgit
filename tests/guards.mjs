@@ -132,4 +132,9 @@ check("v33 media quality gate", app.includes("LOW_MEDIA") && app.includes("x.h <
 check("v33 shot contain demo cover", css.includes(".carousel .slide-demo .slide-media { object-fit: cover; }") && css.includes(".carousel .slide-media { object-fit: contain; background: transparent; }"));
 check("v33 rail icon optical translate", css.includes(".rail-btn.act-star .ic { transform: translate(1px, 1.5px); }") && css.includes(".rail-btn.act-share .ic { transform: translate(1.5px, 1px); }"));
 check("v33 desktop channels no pill dome clip", css.includes("#channels { border-radius: var(--r-md); corner-shape: round; }"));
+check("v34 desktop detail rail", index.includes('id="detailRail"') && css.includes("#detailRail {") && app.includes("renderDetailRail"));
+check("v34 desktop keyboard", app.includes('e.key === "ArrowLeft"') && app.includes('k === "l"'));
+check("v34 channel whole capsule", index.includes('id="chanMore"') && app.includes("fitChannels") && css.includes("scroll-snap-type: x mandatory"));
+check("v34 true circle avatars", css.includes(".avatar-wrap, .avatar-wrap img") && css.includes("corner-shape: round; clip-path: none;"));
+check("v34 no undefined sp tokens", [...css.matchAll(/var\(--(sp-[0-9]+)\)/g)].every(m => css.includes("--" + m[1] + ":")));
 process.exit(fails ? 1 : 0);

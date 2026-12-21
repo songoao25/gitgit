@@ -238,7 +238,7 @@ async function ensureAuth() {
 function renderAuthBtn() {
   const btn = $("#authBtn");
   if (auth.user) {
-    btn.innerHTML = `<img src="${esc(auth.user.avatar)}" alt="">`;
+    btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(auth.user.avatar)}" alt="" onerror="this.remove()">`;
     btn.setAttribute("aria-label", T.loggedInAs(auth.user.login));
   } else if (auth.state !== "ready") {
     btn.textContent = "…";
@@ -718,6 +718,7 @@ function openInstallSheet() {
 
 /* ---------- first-visit guide (one screen, skippable) ---------- */
 function openGuide() {
+  const desk = matchMedia("(min-width: 1024px)").matches;
   const row = (icon, text) =>
     `<div class="guide-row"><span class="guide-ic">${icon}</span><p>${esc(text)}</p></div>`;
   openSheet(`
@@ -727,7 +728,8 @@ function openGuide() {
     </div>
     <div class="guide-list">
       ${row(ICONS.compass, T.guideWhat)}
-      ${row(ICONS.swipe, T.guideSwipe)}
+      ${row(ICONS.swipe, desk ? (LANG === "zh" ? "↑↓ 或 J/K 换项目，←→ 看演示图；右边详情栏跟随当前项目，不用点开。" : "Up/Down or J/K for projects, Left/Right for shots; the detail rail follows the current project.") : T.guideSwipe)}
+      ${desk ? row(ICONS.search, LANG === "zh" ? "S 星标 · F 复刻 · L 稍后看 · O 打开 GitHub · / 搜索。" : "S star · F fork · L later · O open GitHub · / search.") : ""}
       ${row(ICONS.starOutline, T.guideStar)}
       ${row(ICONS.person, T.guideAuthor)}
     </div>
@@ -1090,6 +1092,7 @@ const observer = new IntersectionObserver((entries) => {
       });
     });
     ambFromCard(card);
+    renderDetailRail(itemByFull.get(full));
     // preload next covers (OG + demo) so swiping never lands on blank
     for (const next of cards.slice(idx + 1, idx + 4)) {
       next.querySelectorAll(".media img").forEach((img) => { if (img.loading === "lazy") img.loading = "eager"; });
@@ -1697,8 +1700,147 @@ function homepageLabel(url) {
   return T.linkHome;
 }
 function shareRepo(it) { openPosterPreview(it); }
+
+/* ---------- v34 desktop detail rail + desk nav + channel boundary ---------- */
+const isDesktop = () => matchMedia("(min-width: 1024px)").matches;
+let detailRailToken = 0, detailRailFull = "";
+function settledItem() {
+  const card = feedEl.querySelector(".card.settled") ||
+    [...feedEl.querySelectorAll(".card[data-full]")][Math.round(feedEl.scrollTop / Math.max(1, feedEl.clientHeight))];
+  return card ? itemByFull.get(card.dataset.full) : null;
+}
+function renderDetailRail(it) {
+  const rail = $("#detailRail");
+  if (!rail || !it || !isDesktop()) return;
+  if (detailRailFull === it.full_name && rail.dataset.enriched) return;
+  detailRailFull = it.full_name;
+  const token = ++detailRailToken;
+  const paint = (d) => {
+    if (token !== detailRailToken) return;
+    const slides = carouselSlides(d);
+    rail.innerHTML = `<div class="detail-rail">
+      <button class="detail-rail-head meta-author" data-author="${esc(d.owner)}">
+        <span class="avatar-wrap"><span class="avatar-fallback">${esc((d.owner || "?")[0].toUpperCase())}</span><img src="${esc(d.avatar)}" alt="" onerror="this.remove()"></span>
+        <span>${esc(d.owner)}</span></button>
+      <h2 class="detail-rail-title">${esc(d.owner)} / ${esc(d.name)}</h2>
+      <p class="detail-rail-hook">${esc(shortHook(d))}</p>
+      <div class="stats"><span class="stat-star">${ICONS.star}${fmt(d.stars)}</span>
+        <span>${T.fork} ${fmt(d.forks)}</span>${d.language ? `<span><span class="lang-dot"></span>${esc(d.language)}</span>` : ""}
+        ${d.license ? `<span>${esc(d.license)}</span>` : ""}${freshness(d) ? `<span>${esc(freshness(d))}</span>` : ""}</div>
+      <div class="detail-rail-actions">
+        <button class="btn primary" id="drStar">${ICONS.starOutline}${T.save}</button>
+        <button class="btn" id="drFork">${ICONS.fork}${T.fork}</button>
+        <button class="btn" id="drShare">${ICONS.share}${T.share}</button>
+        <button class="btn" id="drLater">${ICONS.bookmark}${T.later}</button>
+      </div>
+      <div class="detail-rail-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
+        <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
+          ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata"></video>`
+            : `<img src="${esc(x.u)}" alt="" loading="eager" onerror="this.closest('.gallery-item').remove()">`}
+          <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
+      <div class="detail-rail-sec"><h4>README</h4><p id="drSummary">${esc(d.summary || d.description || T.noSummary)}</p>
+        ${d.readmeLang ? `<p class="readme-lang">${d.readmeLang === "localized" ? T.readmeZh : T.readmeOrig}</p>` : ""}</div>
+      <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
+        ${(d.topics || []).length ? `<div class="who-tags">${d.topics.slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}</div>
+      ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
+        <div class="install-row"><code>${esc(d.install)}</code><button class="copy-btn" id="drCopy">${T.copy}</button></div></div>` : ""}
+      <div class="detail-links">
+        <a class="topic topic-link" href="https://github.com/${esc(d.full_name)}" target="_blank" rel="noopener">${T.openGithub}</a>
+        ${d.homepage ? `<a class="topic topic-link" href="${esc(d.homepage)}" target="_blank" rel="noopener">${homepageLabel(d.homepage)}</a>` : ""}
+        ${(d.deploy || []).map((x) => `<a class="topic topic-link" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join("")}
+      </div>
+      <div class="kbd-hint"><span><kbd>↑</kbd><kbd>↓</kbd>${LANG === "zh" ? "换项目" : "project"}</span>
+        <span><kbd>←</kbd><kbd>→</kbd>${LANG === "zh" ? "演示图" : "shots"}</span>
+        <span><kbd>S</kbd>${T.save}</span><span><kbd>F</kbd>${T.fork}</span>
+        <span><kbd>L</kbd>${T.later}</span><span><kbd>/</kbd>${T.search}</span></div>
+    </div>`;
+    rail.scrollTop = 0;
+    const card = feedEl.querySelector(`.card[data-full="${CSS.escape(d.full_name)}"]`);
+    rail.querySelector("[data-author]").addEventListener("click", () => openProfile(d.owner));
+    rail.querySelector("#drStar").addEventListener("click", () => toggleStar(d, card));
+    rail.querySelector("#drFork").addEventListener("click", () => openForkSheet(d));
+    rail.querySelector("#drShare").addEventListener("click", () => shareRepo(d));
+    rail.querySelector("#drLater").addEventListener("click", () => toggleLater(d));
+    rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
+    rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
+    wireTranslate(rail.querySelector("#drSummary"), d.summary || d.description || "");
+    const cp = rail.querySelector("#drCopy");
+    if (cp) cp.addEventListener("click", async () => { try { await navigator.clipboard.writeText(d.install); toast(T.copied); } catch {} });
+  };
+  paint(it);
+  fetchRepoDetail(it.full_name).then((en) => {
+    if (token !== detailRailToken) return;
+    rail.dataset.enriched = "1";
+    paint({ ...it, ...en });
+  }).catch(() => {});
+}
+function renderDeskNav() {
+  const nav = $("#deskNav");
+  if (!nav || nav.dataset.done) return;
+  nav.dataset.done = "1";
+  document.querySelector(".topbar-shell .topbar-actions")?.before(nav);
+  const rows = [
+    ["search", ICONS.search, T.search, "/"], ["discover", ICONS.compass, T.navDiscover, ""],
+    ["library", ICONS.clock, `${T.history} / ${T.later}`, ""], ["guide", ICONS.info, T.guide, "?"],
+    ["settings", ICONS.gear, T.settings, ""],
+  ];
+  nav.innerHTML = rows.map(([id, ic, label, k]) =>
+    `<button class="desk-nav-btn" data-desk="${id}">${ic}<span>${esc(label)}</span>${k ? `<kbd>${k}</kbd>` : ""}</button>`).join("");
+  nav.querySelectorAll("[data-desk]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.desk;
+    if (id === "search") openSearch();
+    else if (id === "discover") { showView("discover"); history.pushState(null, "", "/discover"); renderDiscover(); }
+    else if (id === "library") renderLibrary("history");
+    else if (id === "guide") openGuide();
+    else openSettings();
+  }));
+}
+/* Phone channels: fit scroll area to a whole-capsule boundary so the
+   right edge never shows half a capsule; arrow pages to the rest. */
+let chanAvail = 0;
+function fitChannels() {
+  const nav = $("#channels"), more = $("#chanMore");
+  if (!nav || !more) return;
+  if (isDesktop()) { nav.style.width = ""; more.hidden = true; return; }
+  more.hidden = false;
+  const shell = nav.closest(".topbar-shell");
+  const brand = shell?.querySelector(".brand"), actions = shell?.querySelector(".topbar-actions");
+  chanAvail = shell ? shell.clientWidth - (brand?.offsetWidth || 0) - (actions?.offsetWidth || 0)
+    - more.offsetWidth - 24 : nav.clientWidth;
+  const avail = chanAvail;
+  const chips = [...nav.querySelectorAll(".chip")];
+  if (!chips.length || !avail) return;
+  const gap = 4, pad = 2, sl = nav.scrollLeft;
+  let start = 0, best = Infinity;
+  chips.forEach((c, i) => { const d = Math.abs(c.offsetLeft - (sl + pad)); if (d < best) { best = d; start = i; } });
+  let used = pad, count = 0;
+  for (let i = start; i < chips.length; i++) {
+    const w = chips[i].offsetWidth + (count ? gap : 0);
+    if (used + w > avail) break;
+    used += w; count++;
+  }
+  if (!count) { used = pad + chips[start].offsetWidth; count = 1; }
+  nav.style.width = (used + Math.max(0, chips[start].offsetLeft - pad - sl)) + "px";
+  more.hidden = start + count >= chips.length && sl <= pad + 1;
+  more.textContent = start + count >= chips.length ? "‹" : "›";
+}
+$("#chanMore")?.addEventListener("click", () => {
+  const nav = $("#channels");
+  const back = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4;
+  nav.scrollBy({ left: (back ? -1 : 1) * nav.clientWidth, behavior: reducedMotion ? "auto" : "smooth" });
+  setTimeout(fitChannels, 350);
+});
+let chanScrollTimer = 0;
+$("#channels")?.addEventListener("scroll", () => {
+  clearTimeout(chanScrollTimer);
+  chanScrollTimer = setTimeout(fitChannels, 160);
+  setTimeout(fitChannels, 560);
+}, { passive: true });
+addEventListener("resize", () => { fitChannels(); if (isDesktop()) renderDetailRail(settledItem()); });
+
 let detailToken = 0;
 async function openDetail(it) {
+  if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: "smooth" }); return; }
   const token = ++detailToken;
   const t0 = performance.now();
   // Instant first paint from card/pool data already in hand; README and
@@ -1918,6 +2060,8 @@ function renderChannels() {
     addEventListener("orientationchange", () =>
       setTimeout(() => moveChipIndicator(nav, false), 120));
   }
+  requestAnimationFrame(fitChannels);
+  document.fonts?.ready.then(fitChannels);
   nav.querySelectorAll(".chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       if (chip.dataset.channel === channel && feedMode === "home" && currentView === "home") return;
@@ -1929,8 +2073,8 @@ function renderChannels() {
       nav.querySelectorAll(".chip").forEach((c) =>
         c.classList.toggle("active", c.dataset.channel === channel));
       moveChipIndicator(nav);
-      chip.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth",
-        inline: "center", block: "nearest" });
+      nav.scrollTo({ left: Math.max(0, chip.offsetLeft - 2),
+        behavior: reducedMotion ? "auto" : "smooth" });
       loadFeed(true);
     });
   });
@@ -1996,22 +2140,32 @@ function openAbout() {
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 
 document.addEventListener("keydown", (e) => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
   if (!sheetEl.hidden && e.key === "Escape") { closeSheet(); return; }
-  if (e.key === "s" || e.key === "S" || e.key === "f" || e.key === "F") {
-    if (currentView !== "home" || !sheetEl.hidden) return;
-    const cards = [...feedEl.querySelectorAll(".card[data-full]")];
-    const idx = Math.round(feedEl.scrollTop / feedEl.clientHeight);
-    const card = cards[idx];
-    const it = card && itemByFull.get(card.dataset.full);
-    if (!it) return;
-    if (e.key.toLowerCase() === "s") toggleStar(it, card);
-    else openForkSheet(it);
+  if (currentView !== "home" || !sheetEl.hidden) return;
+  const it = settledItem();
+  const card = it && feedEl.querySelector(`.card[data-full="${CSS.escape(it.full_name)}"]`);
+  const k = e.key.toLowerCase();
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    const track = card?.querySelector(".carousel");
+    if (!track) return;
+    e.preventDefault();
+    track.dispatchEvent(new WheelEvent("wheel"));
+    track.scrollBy({ left: (e.key === "ArrowLeft" ? -1 : 1) * track.clientWidth, behavior: reducedMotion ? "auto" : "smooth" });
     return;
   }
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== " ") return;
+  if (k === "s" && it) { toggleStar(it, card); return; }
+  if (k === "f" && it) { openForkSheet(it); return; }
+  if (k === "l" && it) { toggleLater(it); return; }
+  if (k === "o" && it) { window.open("https://github.com/" + it.full_name, "_blank", "noopener"); return; }
+  if (e.key === "/") { e.preventDefault(); openSearch(); return; }
+  if (e.key === "?") { openGuide(); return; }
+  if (!["ArrowDown", "ArrowUp", " ", "j", "k"].includes(e.key) && k !== "j" && k !== "k") return;
   e.preventDefault();
-  feedEl.scrollBy({ top: (e.key === "ArrowUp" ? -1 : 1) * feedEl.clientHeight, behavior: reducedMotion ? "auto" : "smooth" });
+  const dir = (e.key === "ArrowUp" || k === "k") ? -1 : 1;
+  feedEl.scrollBy({ top: dir * feedEl.clientHeight, behavior: reducedMotion ? "auto" : "smooth" });
 });
+renderDeskNav();
 
 /* ---------- boot ---------- */
 
@@ -2277,7 +2431,7 @@ function renderProfile() {
   </div>
   <div class="profile-head">
     <div class="profile-row">
-      <img class="profile-avatar" src="${esc(u.avatar)}" alt="">
+      <span class="avatar-wrap profile-avatar-wrap"><span class="avatar-fallback">${esc((u.login||"?")[0].toUpperCase())}</span><img class="profile-avatar" src="${esc(u.avatar)}" alt="" onerror="this.remove()"></span>
       <div class="profile-counts">
         <span><b>${fmt(totalStars)}</b><small>${T.likesCount}</small></span>
         <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.following)}</b><small>${T.followingCount}</small></span>
