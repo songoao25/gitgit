@@ -1,0 +1,24 @@
+# gitgit 运营手册（长期）
+
+## 架构与额度
+- 推荐池：GitHub Actions 每小时（:07）`scripts/build-feed.mjs` 抓取生成 `site/feed.json` 提交回仓；浏览器从 raw.githubusercontent 拉取、失败回退站内 `/feed.json`，本地排序。Cloudflare 只托管静态 + auth/star/fork/follow 薄接口，KV 零依赖。
+- 额度：Actions 公开仓免费（GITHUB_TOKEN）；访客公开读走其 IP 额度（未登录 60/时，限流有缓存/池兜底+人话提示）；star/fork/关注走用户自己令牌额度。Pages Functions 只在登录/动作时计请求。
+- 监控：每月看一次 Cloudflare Pages 请求量与 Actions 成功率（仓 Actions 页）；feed.json `generated_at` 超过 3 小时未更新即查 Actions。池子 <200 时构建脚本拒绝覆盖旧池并以失败告警（Actions 红叉 + GitHub 邮件）。
+
+## 登录系统
+- OAuth Authorization Code + PKCE S256 + state；state/verifier 封存在 10 分钟 AES-GCM httpOnly cookie；会话为 AES-GCM 加密 httpOnly+Secure+SameSite=Lax cookie（30 天），令牌 JS 不可读、不进日志/localStorage；密钥由 Client Secret 派生。
+- 最小权限 `public_repo read:user user:follow`。失败原因分 state/token/secret/user/denied/soon，前端人话提示+重试 sheet（denied/secret 不自动弹）。
+- 令牌被撤销/过期：动作接口回 401，前端清登录态并走统一重登录，pending 动作只执行一次（执行前清除）。
+- 密钥轮换：GitHub OAuth App 重新生成 Client Secret → Cloudflare Pages 环境变量 `GITHUB_CLIENT_SECRET` 更新 → 重新部署。轮换会使全部现有会话失效（加密密钥随之变化），用户需重新登录，属预期。Client ID 不变。切勿把 secret 写进仓/日志/聊天。
+
+## 稳定性
+- 所有服务端 GitHub 请求 8 秒超时；浏览器公开读 9 秒、feed 池 5 秒超时；失败降级：池子→站内副本→错误卡重试；主页缓存→池数据→限流提示，永不白屏。
+- feed.json 前端校验（≥20 条且字段齐全）才采用，坏池自动切下一来源。
+- Service Worker：导航 network-first、离线兜底页；JS/CSS network-first（部署即生效）、缓存仅离线兜底；`/api/` 永不缓存。发版时 bump `index.html` 资源 `?v=` 与 SW `CACHE` 版本。
+- 部署：`cd site && wrangler pages deploy . --project-name gitgit --branch main`（必须在组装目录内、必须显式 --branch，防 functions 丢失），部署后回读首页/feed.json/auth。
+
+## 已知硬限制
+- GitHub 无推荐/Trending 官方 API：推荐为每小时快照池+本地个性化，非实时。
+- 未登录访客 GitHub API 60 次/时/IP：搜索/主页可能限流，靠缓存与池兜底。
+- iPhone Safari 无 backdrop 折射：玻璃材质为近透明薄边方案。
+- Star 状态回显最多取最近 300 个 starred。

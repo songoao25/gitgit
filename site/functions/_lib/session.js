@@ -111,6 +111,7 @@ export async function getSession(env, request) {
 
 export async function ghFetch(token, path, init = {}) {
   return fetch(`https://api.github.com${path}`, {
+    signal: AbortSignal.timeout(8000),
     ...init,
     headers: {
       ...GH_HEADERS,
@@ -123,6 +124,19 @@ export async function ghFetch(token, path, init = {}) {
 /* User's starred repo names + language/topic weights. Once per page
    load from /api/auth/me; no KV, no server cache. */
 export async function getStarred(env, sess) {
+  const names = [], langs = {}, topics = {};
+  for (let page = 1; page <= 3; page++) {
+    const res = await ghFetch(sess.token,
+      `/user/starred?per_page=100&page=${page}&sort=created&direction=desc`);
+    if (!res.ok) throw new Error(`github ${res.status}`);
+    const batch = await res.json();
+    for (const r of batch) {
+      names.push(r.full_name);
+      if (r.language) langs[r.language.toLowerCase()] = (langs[r.language.toLowerCase()] || 0) + 1;
+      for (const t of r.topics || []) topics[t] = (topics[t] || 0) + 1;
+    }
+    if (batch.length < 100) break;
+  }
   return { names, langs, topics };
 }
 

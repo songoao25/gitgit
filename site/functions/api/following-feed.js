@@ -8,6 +8,7 @@ export async function onRequestGet({ request, env }) {
   if (!sess) return json({ error: "unauthorized" }, 401);
 
   const followingRes = await ghFetch(sess.token, "/user/following?per_page=50");
+  if (followingRes.status === 401) return json({ error: "unauthorized" }, 401);
   if (!followingRes.ok) return json({ error: `github ${followingRes.status}` }, 502);
   const following = (await followingRes.json()).map((u) => u.login);
   if (!following.length) {

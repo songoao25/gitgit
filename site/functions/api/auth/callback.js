@@ -54,6 +54,7 @@ export async function onRequestGet({ request, env }) {
         "User-Agent": "gitgit (gitgit.songsong.win)",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
     });
     tokenData = await tokenRes.json().catch(() => ({}));
     if (!tokenRes.ok || !tokenData.access_token) {
@@ -65,7 +66,9 @@ export async function onRequestGet({ request, env }) {
     return fail("token");
   }
 
-  const meRes = await ghFetch(tokenData.access_token, "/user");
+  let meRes;
+  try { meRes = await ghFetch(tokenData.access_token, "/user"); }
+  catch { return fail("user"); }
   if (!meRes.ok) {
     console.log("oauth user fetch failed:", meRes.status);
     return fail("user");

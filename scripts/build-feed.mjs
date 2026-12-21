@@ -154,11 +154,19 @@ async function main() {
   }
   items.sort((a, b) => b.score - a.score);
 
+  for (const it of items) {
+    if (it.summary && it.summary.length > 700) it.summary = it.summary.slice(0, 700);
+    if (it.topics) it.topics = it.topics.slice(0, 8);
+  }
+  if (items.length < 200 && (prev.items || []).length >= 200) {
+    console.error(`pool collapsed to ${items.length}; keeping previous feed.json`);
+    process.exit(1);
+  }
   const feed = {
     generated_at: new Date(now).toISOString(),
     source: "github-actions",
     count: items.length,
-    enriched_count: items.filter((i) => i.enriched_at).length,
+    enriched_count: items.filter((i) => i.summary || i.media).length,
     with_media: items.filter((i) => i.media).length,
     search_ok: searchOk,
     errors,

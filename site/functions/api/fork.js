@@ -12,6 +12,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "own_repo", message: "这是你自己的仓库" }, 400);
   }
   const res = await ghFetch(sess.token, `/repos/${body.full_name}/forks`, { method: "POST", body: "{}" });
+  if (res.status === 401) return json({ error: "unauthorized" }, 401);
   if (res.status !== 202 && res.status !== 201) return json({ error: `github ${res.status}` }, 502);
   const fork = await res.json().catch(() => ({}));
   return json({ ok: true, full_name: body.full_name, fork_url: fork.html_url || `https://github.com/${sess.login}/${body.full_name.split("/")[1]}` });

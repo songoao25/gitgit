@@ -204,6 +204,16 @@ function renderAuthBtn() {
     btn.setAttribute("aria-label", T.login);
   }
 }
+/* Token revoked/expired server-side: drop stale login state and offer
+   re-login instead of a dead-end failure toast. */
+function sessionExpired(it, type) {
+  auth.user = null; auth.starred = new Set(); auth.state = "ready";
+  renderAuthBtn();
+  document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
+  toast(T.authReason.state);
+  if (it) { savePending(type || "star", it); openLoginSheet(it, type || "star"); }
+  else openLoginSheet(null, "me");
+}
 function isStarred(full) {
   return auth.user ? auth.starred.has(full) : localSaved.has(full);
 }
@@ -242,9 +252,12 @@ function toast(msg) {
   const el = $("#toast");
   el.textContent = msg;
   el.hidden = false;
-  springAnimate(el, 0, 1, "snappy", (x) => { el.style.opacity = x; });
+  requestAnimationFrame(() => el.classList.add("show"));
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+  toastTimer = setTimeout(() => {
+    el.classList.remove("show");
+    setTimeout(() => { el.hidden = true; }, 260);
+  }, 2600);
 }
 const sheetEl = $("#sheet");
 const backdropEl = $("#sheetBackdrop");
@@ -485,7 +498,7 @@ function cardHTML(it) {
   <div class="card-inner">
     <div class="media" data-act="detail">
       <div class="media-fallback"><span class="fb-owner">${esc(it.owner)}</span><span class="fb-name">${esc(it.name)}</span>${it.language ? `<span class="fb-lang">${esc(it.language)}</span>` : ""}</div>
-      <img class="media-fg" alt="" loading="lazy">
+      <img class="media-fg" alt="" loading="lazy" decoding="async">
     </div>
     <div class="card-info">
       <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
@@ -590,6 +603,31 @@ const observer = new IntersectionObserver((entries) => {
   }
 }, { root: feedEl, threshold: 0.6 });
 
+
+/* Swipe depth: the card leaving the snap point shrinks/fades a touch,
+   the arriving one settles to full — transform+opacity only, rAF-throttled. */
+(function wireFeedDepth() {
+  if (reducedMotion) return;
+  let ticking = false;
+  feedEl.addEventListener("scroll", () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const h = feedEl.clientHeight || 1;
+      const pos = feedEl.scrollTop / h;
+      const cards = feedEl.children;
+      for (let i = Math.max(0, Math.floor(pos) - 1);
+           i <= Math.min(cards.length - 1, Math.ceil(pos) + 1); i++) {
+        const inner = cards[i].querySelector(".card-inner");
+        if (!inner) continue;
+        const d = Math.min(1, Math.abs(pos - i));
+        inner.style.transform = `scale(${1 - d * 0.028})`;
+        inner.style.opacity = String(1 - d * 0.38);
+      }
+    });
+  }, { passive: true });
+})();
 
 /* ---------- GitHub direct (browser -> api.github.com) ----------
    Public reads use the visitor's own IP quota; no Cloudflare quota.
@@ -712,7 +750,9 @@ async function loadFeedPool() {
         const res = await fetchTimeout(url, { cache: "no-cache" }, 5000);
         if (!res.ok) throw new Error(`feed ${res.status}`);
         const data = await res.json();
-        if (!data.items?.length) throw new Error("feed empty");
+        if (!Array.isArray(data.items) || data.items.length < 20 ||
+            !data.items.every((i) => i && i.full_name && i.owner && i.name))
+          throw new Error("feed invalid");
         feedPool = { generated_at: data.generated_at, items: data.items,
           byName: new Map(data.items.map((i) => [i.full_name, i])) };
         return feedPool;
@@ -806,6 +846,8 @@ async function loadFeed(reset) {
     feedEl.innerHTML = "";
     feedEl.appendChild(skeletonCard());
     feedEl.scrollTop = 0;
+    feedEl.classList.remove("feed-enter"); void feedEl.offsetWidth;
+    feedEl.classList.add("feed-enter");
   }
   try {
     if (channel === "following") await ensureAuth();
@@ -896,6 +938,12 @@ async function setStar(it, card, want) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ full_name: full, starred: want }),
     });
+    if (res.status === 401) {
+      if (want) { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
+      if (card) refreshStarBtn(card);
+      sessionExpired(it, "star");
+      return;
+    }
     if (!res.ok) throw new Error("star failed");
     toast(want ? T.starred : T.unstarred);
   } catch {
@@ -954,6 +1002,7 @@ async function openForkSheet(it) {
         body: JSON.stringify({ full_name: it.full_name }),
       });
       const data = await res.json();
+      if (res.status === 401) { sessionExpired(it, "fork"); return; }
       if (!res.ok) throw new Error(data.error || "fork failed");
       closeSheet();
       toast(T.forked);
@@ -1048,6 +1097,16 @@ function heartBurst(card, x, y) {
   el.style.left = x + "px";
   el.style.top = y + "px";
   card.appendChild(el);
+  if (!reducedMotion) {
+    for (let i = 0; i < 6; i++) {
+      const dot = document.createElement("span");
+      dot.className = "heart-particle";
+      const a = (i / 6) * Math.PI * 2 + 0.4;
+      dot.style.setProperty("--px", `${Math.cos(a) * 52}px`);
+      dot.style.setProperty("--py", `${Math.sin(a) * 52}px`);
+      el.appendChild(dot);
+    }
+  }
   springAnimate(el, 0, 1, "bouncy", (v) => {
     el.style.transform = `translate(-50%,-50%) scale(${0.4 + v * 0.75}) rotate(${(1 - v) * -8}deg)`;
     el.style.opacity = v < 0.7 ? 1 : 1 - (v - 0.7) / 0.3;
@@ -1066,6 +1125,7 @@ async function followFromFeed(it, btn) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ login: it.owner, following: true }),
     });
+    if (res.status === 401) { sessionExpired(null, "me"); return; }
     if (!res.ok) throw new Error("follow failed");
     btn.innerHTML = ICONS.check;
     btn.classList.add("done");
@@ -1114,19 +1174,35 @@ function wireCard(card, it) {
 }
 
 /* ---------- top bar ---------- */
+function moveChipIndicator(nav, animate = true) {
+  const active = nav.querySelector(".chip.active");
+  const ind = nav.querySelector(".chip-indicator");
+  if (!active || !ind) return;
+  if (!animate) ind.style.transition = "none";
+  ind.style.width = active.offsetWidth + "px";
+  ind.style.transform = `translateX(${active.offsetLeft}px)`;
+  if (!animate) requestAnimationFrame(() => { ind.style.transition = ""; });
+}
 function renderChannels() {
   const nav = $("#channels");
-  nav.innerHTML = CHANNEL_IDS.map((id) =>
+  nav.innerHTML = `<span class="chip-indicator" aria-hidden="true"></span>` +
+    CHANNEL_IDS.map((id) =>
     `<button class="chip${id === channel ? " active" : ""}" data-channel="${id}">${T.channels[id]}</button>`).join("");
+  requestAnimationFrame(() => moveChipIndicator(nav, false));
   nav.querySelectorAll(".chip").forEach((chip) => {
     chip.addEventListener("click", () => {
+      if (chip.dataset.channel === channel && feedMode === "home" && currentView === "home") return;
       channel = chip.dataset.channel;
       feedMode = "home";
       freshSeed();
-      freshSeed();
       showView("home");
       history.pushState(null, "", "/");
-      renderChannels();
+      nav.querySelectorAll(".chip").forEach((c) =>
+        c.classList.toggle("active", c.dataset.channel === channel));
+      moveChipIndicator(nav);
+      chip.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth",
+        inline: "center", block: "nearest" });
+      setTimeout(() => moveChipIndicator(nav), 380);
       loadFeed(true);
     });
   });
@@ -1215,6 +1291,9 @@ let profileCtx = null; // {login, data, tab, scrollTop}
 let authorCtx = null;  // {login, tab}
 
 function showView(name) {
+  if (currentView === "profile" && name !== "profile" && profileCtx)
+    profileCtx.scrollTop = profileEl.scrollTop;
+  const changed = name !== currentView;
   currentView = name;
   document.body.dataset.view = name;
   document.body.dataset.feedMode = feedMode;
@@ -1227,6 +1306,15 @@ function showView(name) {
     $("#channels").style.visibility =
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   if (name !== "home" || feedMode !== "author") backPill.hidden = true;
+  if (changed && !reducedMotion) {
+    const el = { home: feedEl, profile: profileEl, discover: discoverEl,
+      settings: settingsEl, search: searchEl, library: libraryEl }[name];
+    if (el) {
+      el.classList.remove("view-enter"); void el.offsetWidth;
+      el.classList.add("view-enter");
+      setTimeout(() => el.classList.remove("view-enter"), 420);
+    }
+  }
 }
 function setNavLabels() { backPill.innerHTML = ICONS.back + `<span>${T.backToProfile}</span>`; }
 backPill.addEventListener("click", () => {
@@ -1370,6 +1458,40 @@ function workTile(it) {
   </button>`;
 }
 
+/* Sliding indicators: FLIP from the previous active button so the ink/
+   thumb travels instead of teleporting when a view re-renders. */
+const inkMemory = {};
+function placeInk(container, activeBtn, key, cls) {
+  if (!container || !activeBtn) return;
+  let ink = container.querySelector("." + cls);
+  if (!ink) {
+    ink = document.createElement("span");
+    ink.className = cls; ink.setAttribute("aria-hidden", "true");
+    container.appendChild(ink);
+  }
+  const prev = inkMemory[key];
+  const x = activeBtn.offsetLeft + (activeBtn.offsetWidth - 28) / 2;
+  if (cls === "seg-thumb") ink.style.width = activeBtn.offsetWidth + "px";
+  const tx = cls === "seg-thumb" ? activeBtn.offsetLeft : x;
+  if (prev != null && prev !== tx && !reducedMotion) {
+    ink.style.transition = "none";
+    ink.style.transform = `translateX(${prev}px)`;
+    requestAnimationFrame(() => {
+      ink.style.transition = "";
+      ink.style.transform = `translateX(${tx}px)`;
+    });
+  } else {
+    ink.style.transition = "none";
+    ink.style.transform = `translateX(${tx}px)`;
+    requestAnimationFrame(() => { ink.style.transition = ""; });
+  }
+  inkMemory[key] = tx;
+}
+function wireSegmented(root, key) {
+  const seg = root.querySelector(".segmented");
+  if (seg) requestAnimationFrame(() =>
+    placeInk(seg, seg.querySelector("button.active"), key, "seg-thumb"));
+}
 function renderProfile() {
   const { data, tab } = profileCtx;
   const u = data.user;
@@ -1415,6 +1537,8 @@ function renderProfile() {
   profileEl.querySelectorAll(".profile-tabs button").forEach((b) => {
     b.addEventListener("click", () => { profileCtx.tab = b.dataset.tab; renderProfile(); });
   });
+  requestAnimationFrame(() => placeInk(profileEl.querySelector(".profile-tabs"),
+    profileEl.querySelector(".profile-tabs button.active"), "profile", "tab-ink"));
   wireWorkTiles(profileEl, items);
   profileEl.querySelectorAll(".work-tile").forEach((tile) => {
     tile.addEventListener("click", () => openAuthorFeed(u.login, items, tile.dataset.full, tab));
@@ -1451,11 +1575,13 @@ async function toggleFollow(login) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ login, following: want }),
     });
+    if (res.status === 401) { sessionExpired(null, "me"); return; }
     if (!res.ok) throw new Error("follow failed");
     if (profileCtx?.data && profileCtx.login === login) {
       profileCtx.data.is_following = want;
       profileCtx.data.user.followers += want ? 1 : -1;
       renderProfile();
+      $("#followBtn")?.classList.add("follow-pop");
     }
     toast(want ? T.followed : T.unfollowed);
   } catch {
@@ -1639,6 +1765,7 @@ function renderSettings() {
       <p class="legal">${T.shortcuts}</p>
     </div>
   </div>`;
+  wireSegmented(settingsEl, "settings");
   settingsEl.querySelectorAll("[data-theme]").forEach((b) =>
     b.addEventListener("click", () => { applyTheme(b.dataset.theme); renderSettings(); }));
   $("#settingsBack")?.addEventListener("click", () => {
@@ -1739,6 +1866,7 @@ function renderSearch() {
     </div>
     <div id="searchResults"><div class="page-msg">${esc(T.searchHint)}</div></div>
   </div>`;
+  wireSegmented(searchEl, "search");
   $("#searchBack").addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
   searchEl.querySelectorAll("[data-stab]").forEach((b) =>
     b.addEventListener("click", () => { searchTab = b.dataset.stab; renderSearch(); $("#searchInput")?.focus(); }));
@@ -1807,6 +1935,7 @@ async function renderLibrary(tab) {
     </div>
     <div id="libraryList"><div class="page-msg"><span class="spinner"></span></div></div>
   </div>`;
+  wireSegmented(libraryEl, "library");
   $("#libraryBack").addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
   libraryEl.querySelectorAll("[data-ltab]").forEach((b) =>
     b.addEventListener("click", () => renderLibrary(b.dataset.ltab)));
@@ -2029,5 +2158,9 @@ if ("serviceWorker" in navigator) {
   }
   if (authParam === "ok" && !pending) toast(T.authOk);
   else if (authParam === "soon") toast(T.authSoon);
-  else if (authParam === "error") toast(T.authReason[authReason] || T.authErr);
+  else if (authParam === "error") {
+    toast(T.authReason[authReason] || T.authErr);
+    if (!auth.user && authReason !== "denied" && authReason !== "secret")
+      setTimeout(() => openLoginSheet(null, "me"), 650);
+  }
 })();

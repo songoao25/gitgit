@@ -17,6 +17,7 @@ export async function onRequestPost({ request, env }) {
     method: want ? "PUT" : "DELETE",
     headers: { "Content-Length": "0" },
   });
+  if (res.status === 401) return json({ error: "unauthorized" }, 401);
   if (res.status !== 204) return json({ error: `github ${res.status}` }, 502);
   return json({ ok: true, login: body.login, following: want });
 }
