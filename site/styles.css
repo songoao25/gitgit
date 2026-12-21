@@ -1639,3 +1639,33 @@ body.sheet-open #settings, body.sheet-open #search, body.sheet-open #library {
   backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5);
   min-height: 40px; font-weight: 700;
 }
+
+/* ---------- v16 icon system + profile resilience ---------- */
+.ic { width: 22px; height: 22px; flex: none; display: block; }
+.rail-btn .ic { width: 25px; height: 25px; }
+.icon-btn .ic { width: 22px; height: 22px; }
+.glass-btn .ic, .sheet-close .ic { width: 20px; height: 20px; }
+.btn .ic { width: 19px; height: 19px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#backPill { display: inline-flex; align-items: center; gap: 4px; }
+#backPill .ic { width: 18px; height: 18px; }
+.stat-star { display: inline-flex; align-items: center; gap: 4px; }
+.stat-star .ic { width: 15px; height: 15px; }
+.work-stats .stat-star { vertical-align: -2px; }
+.heart-burst .ic { width: 92px; height: 92px; }
+.follow-btn .ic { width: 18px; height: 18px; }
+/* touch targets >= 44 everywhere an icon is tapped */
+.icon-btn { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.glass-btn, #authBtn { height: 44px; min-width: 44px; }
+.glass-btn.icon-only { width: 44px; display: grid; place-items: center; }
+#authBtn:has(img) { width: 44px; }
+#authBtn img { width: 36px; height: 36px; }
+.sheet-close { width: 44px; height: 44px; top: 4px; right: 10px; }
+.rail-btn { min-width: 56px; min-height: 44px; }
+.meta-author { min-height: 44px; }
+.chip { min-height: 42px; }
+.profile-partial {
+  margin: 4px 18px 12px; padding: 10px 14px; border-radius: 14px;
+  background: var(--card-2); border: 1px solid var(--border);
+  color: var(--muted); font-size: 13.5px; line-height: 1.5; text-align: center;
+}

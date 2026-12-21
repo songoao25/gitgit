@@ -41,9 +41,9 @@ const STR = {
     works: "作品", liked: "喜欢", followers: "粉丝", followingCount: "关注", likesCount: "获赞", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
-    profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
+    profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有喜欢的项目",
-    backToProfile: "← 主页", hotAuthors: "热门作者", browseChannels: "刷频道",
+    backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
     editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "观看历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", demo: "在线演示", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S Star · F Fork", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」收藏", followingEmpty: "你还没关注作者，刷到喜欢的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `${s} star`,
     evForks: (s) => `fork ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
@@ -80,9 +80,9 @@ const STR = {
     works: "Works", liked: "Liked", followers: "Followers", followingCount: "Following", likesCount: "Likes", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
     pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
-    profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", rateLimited: "GitHub rate limit hit — wait a minute and retry",
+    profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing liked yet",
-    backToProfile: "← Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
+    backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
     editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", restore: "Restore", clearAll: "Clear all", poster: "Share poster", demo: "Live demo", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
@@ -410,20 +410,39 @@ function whoFor(it) {
   return tags.slice(0, 3);
 }
 
-/* ---------- icons ---------- */
+/* ---------- icons: one system (v16) ----------
+   24x24 grid, 1.8 stroke, round caps/joins, optical content box ~3.5-20.5.
+   Size comes from CSS (.ic), never per-icon width attrs, so icons never
+   jump sizes between screens. Selected = filled twin of the outline. */
+const _ic = (body, filled = false) =>
+  `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" ${filled
+    ? 'fill="currentColor"'
+    : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
+const _heart = "M12 20.25C7.1 16.95 3.75 13.65 3.75 9.95 3.75 7.25 5.8 5.25 8.3 5.25c1.5 0 2.95.8 3.7 2.05.75-1.25 2.2-2.05 3.7-2.05 2.5 0 4.55 2 4.55 4.7 0 3.7-3.35 7-8.25 10.3Z";
+const _star = "M12 3.6l2.55 5.2 5.7.8-4.15 4 1 5.65L12 16.55l-5.1 2.7 1-5.65-4.15-4 5.7-.8Z";
 const ICONS = {
-  star: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
-  starOutline: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>',
-  fork: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="5" r="2.4"/><circle cx="18" cy="5" r="2.4"/><circle cx="12" cy="19" r="2.4"/><path d="M6 7.4v3.1a3 3 0 0 0 3 3h.6M18 7.4v3.1a3 3 0 0 1-3 3h-.6M12 13.5v3.1"/></svg>',
-  share: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L8 7.5M12 4l4 3.5"/><path d="M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6"/></svg>',
-  detail: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h8"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-  gear: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
-  back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>',
-  heartOutline: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7-4.6-9.3-8.7C1.2 8.4 3 5 6.2 5c1.9 0 3.2 1 4 2.2h3.6C14.6 6 15.9 5 17.8 5c3.2 0 5 3.4 3.5 6.8C19 15.9 12 20.5 12 20.5z" transform="scale(0.92) translate(1,0)"/></svg>',
-  heartFilled: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 20.5s-7-4.6-9.3-8.7C1.2 8.4 3 5 6.2 5c1.9 0 3.2 1 4 2.2h3.6C14.6 6 15.9 5 17.8 5c3.2 0 5 3.4 3.5 6.8C19 15.9 12 20.5 12 20.5z" transform="scale(0.92) translate(1,0)"/></svg>',
-  code: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg>',
-  heart: '<svg viewBox="0 0 24 24" width="92" height="92" fill="currentColor"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(0.92) translate(1,0)"/></svg>',
+  heartOutline: _ic(`<path d="${_heart}"/>`),
+  heartFilled: _ic(`<path d="${_heart}"/>`, true),
+  heart: _ic(`<path d="${_heart}"/>`, true),
+  star: _ic(`<path d="${_star}"/>`, true),
+  starOutline: _ic(`<path d="${_star}"/>`),
+  fork: _ic('<circle cx="6" cy="5.5" r="2.3"/><circle cx="18" cy="5.5" r="2.3"/><circle cx="12" cy="18.5" r="2.3"/><path d="M6 7.8v2.7a3 3 0 0 0 3 3h.7M18 7.8v2.7a3 3 0 0 1-3 3h-.7M12 13.5v2.7"/>'),
+  share: _ic('<path d="M12 14.5V4.2m0 0L8.2 7.9M12 4.2l3.8 3.7"/><path d="M5.2 12.8v5.9a1.8 1.8 0 0 0 1.8 1.8h10a1.8 1.8 0 0 0 1.8-1.8v-5.9"/>'),
+  code: _ic('<path d="m8.2 8-4 4 4 4M15.8 8l4 4-4 4"/>'),
+  github: _ic('<path d="M12 3.25a8.75 8.75 0 0 0-2.77 17.05c.44.08.6-.19.6-.42v-1.46c-2.44.53-2.95-1.18-2.95-1.18a2.33 2.33 0 0 0-.98-1.29c-.8-.55.06-.54.06-.54a1.85 1.85 0 0 1 1.35.91 1.88 1.88 0 0 0 2.56.73 1.89 1.89 0 0 1 .56-1.17c-1.95-.22-4-.98-4-4.34a3.38 3.38 0 0 1 .9-2.35 3.14 3.14 0 0 1 .08-2.31s.73-.23 2.4.9a8.34 8.34 0 0 1 4.37 0c1.67-1.13 2.4-.9 2.4-.9a3.14 3.14 0 0 1 .08 2.31 3.37 3.37 0 0 1 .9 2.35c0 3.37-2.06 4.12-4.02 4.33a2.1 2.1 0 0 1 .6 1.64v2.43c0 .24.16.51.6.42A8.75 8.75 0 0 0 12 3.25Z"/>', true),
+  search: _ic('<circle cx="11" cy="11" r="6.5"/><path d="m15.8 15.8 4.2 4.2"/>'),
+  compass: _ic('<circle cx="12" cy="12" r="8.75"/><path d="m15.6 8.4-1.9 5.3-5.3 1.9 1.9-5.3Z"/>'),
+  clock: _ic('<circle cx="12" cy="12" r="8.75"/><path d="M12 7.5V12l3 1.8"/>'),
+  bookmark: _ic('<path d="M7 4.5h10a.8.8 0 0 1 .8.8v13.9a.4.4 0 0 1-.62.33L12 15.6l-5.18 3.93a.4.4 0 0 1-.62-.33V5.3a.8.8 0 0 1 .8-.8Z"/>'),
+  person: _ic('<circle cx="12" cy="8.2" r="3.7"/><path d="M5 20.2c1.2-3.2 3.9-4.8 7-4.8s5.8 1.6 7 4.8"/>'),
+  info: _ic('<circle cx="12" cy="12" r="8.75"/><path d="M12 11.2v4.6"/><circle cx="12" cy="7.9" r="1.05" fill="currentColor" stroke="none"/>'),
+  gear: _ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>'),
+  back: _ic('<path d="m14.2 5.2-6.8 6.8 6.8 6.8"/>'),
+  close: _ic('<path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/>'),
+  check: _ic('<path d="m4.8 12.6 4.6 4.6L19.2 7"/>'),
+  plus: _ic('<path d="M12 5.2v13.6M5.2 12h13.6"/>'),
+  detail: _ic('<path d="M5 6.5h14M5 12h14M5 17.5h8"/>'),
+  image: _ic('<rect x="3.8" y="5" width="16.4" height="14" rx="2.4"/><circle cx="9" cy="10" r="1.7"/><path d="m4.6 17.4 4.7-4.7 3.2 3.2 2.7-2.7 4.2 4.2"/>'),
 };
 
 /* ---------- cards ---------- */
@@ -475,7 +494,7 @@ function cardHTML(it) {
       <h2 class="repo-title" data-act="detail">${esc(it.owner)} <span class="slash">/</span> ${esc(it.name)}</h2>
       <p class="hook">${esc(shortHook(it))}</p>
       <div class="stats">
-        <span>★ ${fmt(it.stars)}</span>
+        <span class="stat-star">${ICONS.star}${fmt(it.stars)}</span>
         <span class="stat-fork">⑂ ${fmt(it.forks)}</span>
         ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
         ${fresh ? `<span>${esc(fresh)}</span>` : ""}
@@ -575,13 +594,19 @@ const observer = new IntersectionObserver((entries) => {
 /* ---------- GitHub direct (browser -> api.github.com) ----------
    Public reads use the visitor's own IP quota; no Cloudflare quota.
    Authenticated writes stay on thin server proxies (token is httpOnly). */
+function fetchTimeout(url, opts = {}, ms = 9000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  return fetch(url, { ...opts, signal: ctl.signal }).finally(() => clearTimeout(timer));
+}
 async function ghDirect(path) {
-  const res = await fetch(`https://api.github.com${path}`, {
+  const res = await fetchTimeout(`https://api.github.com${path}`, {
     headers: { Accept: "application/vnd.github+json" },
-  });
+  }, 9000);
   if (res.status === 403 || res.status === 429) {
     const err = new Error("rate_limited");
     err.rateLimited = true;
+    err.resetAt = Number(res.headers.get("x-ratelimit-reset")) * 1000 || 0;
     throw err;
   }
   if (!res.ok) throw new Error(`github ${res.status}`);
@@ -684,7 +709,7 @@ async function loadFeedPool() {
     let lastErr = null;
     for (const url of FEED_URLS) {
       try {
-        const res = await fetch(url, { cache: "no-cache" });
+        const res = await fetchTimeout(url, { cache: "no-cache" }, 5000);
         if (!res.ok) throw new Error(`feed ${res.status}`);
         const data = await res.json();
         if (!data.items?.length) throw new Error("feed empty");
@@ -959,7 +984,7 @@ async function openDetail(it) {
   itemByFull.set(detail.full_name, detail);
   openSheet(`
     <h2>${esc(shortHook(detail))}</h2>
-    <p style="font-weight:700;color:var(--text)">${esc(detail.owner)} / ${esc(detail.name)} · ★ ${fmt(detail.stars)} · Fork ${fmt(detail.forks)}${detail.language ? " · " + esc(detail.language) : ""}${detail.license ? " · " + esc(detail.license) : ""}</p>
+    <p style="font-weight:700;color:var(--text)">${esc(detail.owner)} / ${esc(detail.name)} · <span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span> · Fork ${fmt(detail.forks)}${detail.language ? " · " + esc(detail.language) : ""}${detail.license ? " · " + esc(detail.license) : ""}</p>
     <div class="sheet-cover" style="--lang:${LANG_COLORS[detail.language] || "#2f81f7"}">
       <div class="media-fallback"><span class="fb-owner">${esc(detail.owner)}</span><span class="fb-name">${esc(detail.name)}</span>${detail.language ? `<span class="fb-lang">${esc(detail.language)}</span>` : ""}</div>
       <img class="sheet-media" alt="">
@@ -973,14 +998,14 @@ async function openDetail(it) {
       <p style="margin:14px 0 8px;font-weight:700;color:var(--text)">${T.install}</p>
       <div class="install-row"><code>${esc(detail.install)}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
     <div class="sheet-actions">
-      <button class="btn primary" id="detailStar">${isStarred(detail.full_name) ? "★ " + T.star : T.star}</button>
-      <button class="btn" id="detailFork">${T.fork}</button>
+      <button class="btn primary" id="detailStar">${isStarred(detail.full_name) ? ICONS.star : ICONS.starOutline}${T.star}</button>
+      <button class="btn" id="detailFork">${ICONS.fork}${T.fork}</button>
       ${detail.homepage ? `<a class="btn" href="${esc(detail.homepage)}" target="_blank" rel="noopener">${T.demo}</a>` : ""}
       ${(detail.deploy || []).map((d) =>
         `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>`).join("")}
-      <button class="btn" id="detailLater">${T.later}</button>
-      <button class="btn" id="detailPoster">${T.poster}</button>
-      <a class="btn github" href="${esc(detail.url)}" target="_blank" rel="noopener">${T.openGithub}</a>
+      <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
+      <button class="btn" id="detailPoster">${ICONS.image}${T.poster}</button>
+      <a class="btn github" href="${esc(detail.url)}" target="_blank" rel="noopener">${ICONS.github}${T.openGithub}</a>
       <button class="btn danger-ghost" id="detailNotInterested">${T.notInterested}</button>
     </div>`);
   const sheetImg = document.querySelector(".sheet-cover .sheet-media");
@@ -990,7 +1015,7 @@ async function openDetail(it) {
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
   $("#detailStar").addEventListener("click", async (e) => {
     await toggleStar(detail, card);
-    e.currentTarget.textContent = isStarred(detail.full_name) ? "★ " + T.star : T.star;
+    e.currentTarget.innerHTML = (isStarred(detail.full_name) ? ICONS.star : ICONS.starOutline) + T.star;
   });
   $("#detailFork").addEventListener("click", () => openForkSheet(detail));
   $("#detailLater").addEventListener("click", () => toggleLater(detail));
@@ -1042,7 +1067,7 @@ async function followFromFeed(it, btn) {
       body: JSON.stringify({ login: it.owner, following: true }),
     });
     if (!res.ok) throw new Error("follow failed");
-    btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    btn.innerHTML = ICONS.check;
     btn.classList.add("done");
     btn.disabled = true;
     setTimeout(() => btn.remove(), 1000);
@@ -1113,12 +1138,12 @@ $("#infoBtn").addEventListener("click", async () => {
     <h2 class="brand" style="font-size:28px">gitgit</h2>
     <p>${T.aboutWhat}</p>
     <div class="sheet-actions">
-      <button class="btn" id="infoSearch">${T.search}</button>
-      <button class="btn" id="infoDiscover">${T.navDiscover}</button>
-      <button class="btn" id="infoMe">${T.navMe}${auth.user ? " · @" + esc(auth.user.login) : ""}</button>
-      <button class="btn" id="infoLibrary">${T.history} / ${T.later}</button>
-      <button class="btn" id="infoSettings">${T.settings}</button>
-      <button class="btn" id="infoAbout">${T.about}</button>
+      <button class="btn" id="infoSearch">${ICONS.search}${T.search}</button>
+      <button class="btn" id="infoDiscover">${ICONS.compass}${T.navDiscover}</button>
+      <button class="btn" id="infoMe">${ICONS.person}${T.navMe}${auth.user ? " · @" + esc(auth.user.login) : ""}</button>
+      <button class="btn" id="infoLibrary">${ICONS.clock}${T.history} / ${T.later}</button>
+      <button class="btn" id="infoSettings">${ICONS.gear}${T.settings}</button>
+      <button class="btn" id="infoAbout">${ICONS.info}${T.about}</button>
       <button class="btn danger-ghost" id="sheetLater">${T.close}</button>
     </div>`);
   $("#sheetLater").addEventListener("click", closeSheet);
@@ -1203,15 +1228,41 @@ function showView(name) {
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   if (name !== "home" || feedMode !== "author") backPill.hidden = true;
 }
-function setNavLabels() { backPill.textContent = T.backToProfile; }
+function setNavLabels() { backPill.innerHTML = ICONS.back + `<span>${T.backToProfile}</span>`; }
 backPill.addEventListener("click", () => {
   if (listBack) { const fn = listBack.fn; listBack = null; backPill.hidden = true; fn(); }
   else if (authorCtx) openProfile(authorCtx.login, false, authorCtx.tab);
 });
 
+/* Profile must open even when api.github.com rate-limits the visitor IP
+   (60/hr unauthenticated, shared IPs burn it fast): render instantly from
+   the hourly pool + local cache, then enrich from GitHub in background.
+   No single request may take the whole page down. */
+const profileCacheKey = (login) => `gitgit:profile:${login.toLowerCase()}`;
+function readProfileCache(login) {
+  try {
+    const raw = localStorage.getItem(profileCacheKey(login));
+    if (!raw) return null;
+    const hit = JSON.parse(raw);
+    return hit && hit.data ? hit : null;
+  } catch { return null; }
+}
+function poolProfile(login) {
+  const works = (feedPool?.items || [])
+    .filter((it) => it.owner.toLowerCase() === login.toLowerCase())
+    .sort((a, b) => b.stars - a.stars);
+  return {
+    user: { login, name: login, avatar: `https://github.com/${login}.png?size=160`,
+      bio: "", followers: 0, following: 0, public_repos: works.length,
+      html_url: `https://github.com/${login}` },
+    works, liked: [],
+    is_self: !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase(),
+    is_following: false, partial: true,
+  };
+}
 async function openProfile(login, push = true, tab = "works") {
   if (!/^[\w-]+$/.test(login)) return;
-  if (profileCtx && profileCtx.login === login && profileCtx.data) {
+  if (profileCtx && profileCtx.login === login && profileCtx.data && !profileCtx.data.partial) {
     profileCtx.tab = tab;
     renderProfile();
     showView("profile");
@@ -1220,49 +1271,76 @@ async function openProfile(login, push = true, tab = "works") {
     return;
   }
   profileCtx = { login, data: null, tab, scrollTop: 0 };
-  profileEl.innerHTML = `<div class="page-msg"><span class="spinner"></span> ${esc(T.profileLoading)}</div>`;
+  if (push) history.pushState(null, "", `/@${login}`);
+  /* Instant paint: cache first, pool second — never a spinner-only page
+     while GitHub thinks. */
+  const cached = readProfileCache(login);
+  if (cached) {
+    profileCtx.data = { ...cached.data, partial: Date.now() - cached.ts > 3600e3 };
+    renderProfile();
+  } else {
+    profileEl.innerHTML = `<div class="page-msg"><span class="spinner"></span> ${esc(T.profileLoading)}</div>`;
+  }
   showView("profile");
   profileEl.scrollTop = 0;
-  if (push) history.pushState(null, "", `/@${login}`);
-  try {
-    await loadFeedPool().catch(() => null);
-    const [u, repos, starred] = await Promise.all([
-      ghDirect(`/users/${login}`),
-      ghDirect(`/users/${login}/repos?per_page=100&sort=pushed`).catch(() => []),
-      ghDirect(`/users/${login}/starred?per_page=60`).catch(() => []),
-    ]);
-    const shape = (r) => borrowFromPool(normalizeRepo(r));
-    const data = {
-      user: {
-        login: u.login, name: u.name || u.login, avatar: u.avatar_url,
-        bio: u.bio || "", followers: u.followers || 0, following: u.following || 0,
-        public_repos: u.public_repos || 0, html_url: u.html_url, created_at: u.created_at,
-      },
-      works: repos.filter((r) => !r.fork).map(shape)
-        .sort((a, b) => b.stars - a.stars || Date.parse(b.pushed_at || 0) - Date.parse(a.pushed_at || 0)),
-      liked: starred.map(shape),
-      is_self: !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase(),
-      is_following: false,
-    };
-    if (auth.user && !data.is_self) {
-      try {
-        const res = await fetch(`/api/follow?login=${encodeURIComponent(login)}`);
-        if (res.ok) data.is_following = !!(await res.json()).following;
-      } catch { /* leave false */ }
-    }
-    if (!profileCtx || profileCtx.login !== login) return;
-    profileCtx.data = data;
+  await loadFeedPool().catch(() => null);
+  if (!profileCtx || profileCtx.login !== login) return;
+  if (!profileCtx.data) {
+    profileCtx.data = poolProfile(login);
     renderProfile();
-  } catch {
-    if (profileCtx && profileCtx.login === login) {
-      profileEl.innerHTML = `<div class="profile-topbar">
-        <button class="icon-btn" id="profileErrBack" aria-label="Back">${ICONS.back}</button>
-        <span class="profile-top-name">@${esc(login)}</span><span class="icon-btn" aria-hidden="true"></span></div>
-        <div class="page-msg">${esc(T.profileError)}</div>`;
-      $("#profileErrBack")?.addEventListener("click", () => {
-        feedMode = "home"; showView("home"); history.pushState(null, "", "/");
-      });
-    }
+  }
+  const shape = (r) => borrowFromPool(normalizeRepo(r));
+  const [uR, reposR, starredR] = await Promise.allSettled([
+    ghDirect(`/users/${login}`),
+    ghDirect(`/users/${login}/repos?per_page=100&sort=pushed`),
+    ghDirect(`/users/${login}/starred?per_page=60`),
+  ]);
+  if (!profileCtx || profileCtx.login !== login) return;
+  const prev = profileCtx.data;
+  const rateLimited = [uR, reposR, starredR].some(
+    (r) => r.status === "rejected" && r.reason?.rateLimited);
+  const notFound = uR.status === "rejected" && /github 404/.test(String(uR.reason?.message));
+  if (notFound && !prev.works.length && !cached) {
+    profileEl.innerHTML = `<div class="profile-topbar">
+      <button class="icon-btn" id="profileErrBack" aria-label="Back">${ICONS.back}</button>
+      <span class="profile-top-name">@${esc(login)}</span><span class="icon-btn" aria-hidden="true"></span></div>
+      <div class="page-msg">${esc(T.profileError)}</div>
+      <div class="page-msg"><button class="sk-retry" id="profileRetry">${esc(T.retry)}</button></div>`;
+    $("#profileErrBack")?.addEventListener("click", () => {
+      feedMode = "home"; showView("home"); history.pushState(null, "", "/");
+    });
+    $("#profileRetry")?.addEventListener("click", () => openProfile(login, false, tab));
+    return;
+  }
+  const data = { ...prev, partial: rateLimited || uR.status === "rejected" };
+  if (uR.status === "fulfilled") {
+    const u = uR.value;
+    data.user = { login: u.login, name: u.name || u.login, avatar: u.avatar_url,
+      bio: u.bio || "", followers: u.followers || 0, following: u.following || 0,
+      public_repos: u.public_repos || 0, html_url: u.html_url, created_at: u.created_at };
+  }
+  if (reposR.status === "fulfilled") {
+    data.works = reposR.value.filter((r) => !r.fork).map(shape)
+      .sort((a, b) => b.stars - a.stars || Date.parse(b.pushed_at || 0) - Date.parse(a.pushed_at || 0));
+  }
+  if (starredR.status === "fulfilled") data.liked = starredR.value.map(shape);
+  data.is_self = !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase();
+  if (auth.user && !data.is_self) {
+    try {
+      const res = await fetchTimeout(`/api/follow?login=${encodeURIComponent(login)}`, {}, 6000);
+      if (res.ok) data.is_following = !!(await res.json()).following;
+    } catch { /* leave as-is */ }
+  }
+  if (!profileCtx || profileCtx.login !== login) return;
+  const keepScroll = profileEl.scrollTop;
+  profileCtx.data = data;
+  renderProfile();
+  profileEl.scrollTop = keepScroll;
+  if (!data.partial) {
+    try {
+      localStorage.setItem(profileCacheKey(login),
+        JSON.stringify({ ts: Date.now(), data: { ...data, works: data.works.slice(0, 60), liked: data.liked.slice(0, 60) } }));
+    } catch { /* storage full: profile still works */ }
   }
 }
 
@@ -1287,7 +1365,7 @@ function workTile(it) {
     <span class="work-info">
       <span class="work-name">${esc(it.owner)} / ${esc(it.name)}</span>
       <span class="work-hook">${esc(shortHook(it))}</span>
-      <span class="work-stats">★ ${fmt(it.stars)} · Fork ${fmt(it.forks)}${it.language ? ` · ${esc(it.language)}` : ""}</span>
+      <span class="work-stats"><span class="stat-star">${ICONS.star}${fmt(it.stars)}</span> · Fork ${fmt(it.forks)}${it.language ? ` · ${esc(it.language)}` : ""}</span>
     </span>
   </button>`;
 }
@@ -1312,8 +1390,8 @@ function renderProfile() {
       <img class="profile-avatar" src="${esc(u.avatar)}" alt="">
       <div class="profile-counts">
         <span><b>${fmt(totalStars)}</b><small>${T.likesCount}</small></span>
-        <span><b>${fmt(u.following)}</b><small>${T.followingCount}</small></span>
-        <span><b>${fmt(u.followers)}</b><small>${T.followers}</small></span>
+        <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.following)}</b><small>${T.followingCount}</small></span>
+        <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.followers)}</b><small>${T.followers}</small></span>
         <span><b>${fmt(data.works.length)}</b><small>${T.works}</small></span>
       </div>
     </div>
@@ -1330,9 +1408,10 @@ function renderProfile() {
     <button data-tab="works" class="${tab === "works" ? "active" : ""}">${T.works}</button>
     <button data-tab="liked" class="${tab === "liked" ? "active" : ""}">${T.liked}</button>
   </div>
+  ${data.partial ? `<div class="profile-partial">${esc(T.profilePartial)}</div>` : ""}
   ${items.length
     ? `<div class="work-grid">${items.map(workTile).join("")}</div>`
-    : `<div class="page-msg">${tab === "works" ? T.emptyWorks : T.emptyLiked}</div>`}`;
+    : `<div class="page-msg">${data.partial ? esc(T.profileRate) : (tab === "works" ? T.emptyWorks : T.emptyLiked)}</div>`}`;
   profileEl.querySelectorAll(".profile-tabs button").forEach((b) => {
     b.addEventListener("click", () => { profileCtx.tab = b.dataset.tab; renderProfile(); });
   });
@@ -1460,7 +1539,7 @@ async function renderDiscover() {
       <button class="author-row" data-login="${esc(it.owner)}">
         <img src="${esc(it.avatar)}" alt="" loading="lazy">
         <span class="author-main"><b>${esc(it.owner)}</b><small>${esc(shortHook(it))}</small></span>
-        <span class="author-stars">★ ${fmt(it.stars)}</span>
+        <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
       </button>`).join("");
     discoverEl.querySelectorAll(".author-row").forEach((row) => {
       row.addEventListener("click", () => openProfile(row.dataset.login));
@@ -1487,7 +1566,7 @@ function renderRightRail(items) {
     <button class="author-row" data-login="${esc(it.owner)}">
       <img src="${esc(it.avatar)}" alt="" loading="lazy">
       <span class="author-main"><b>${esc(it.owner)}</b><small>${esc(it.name)}</small></span>
-      <span class="author-stars">★ ${fmt(it.stars)}</span>
+      <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
     </button>`).join("");
   rail.querySelectorAll(".author-row").forEach((row) => {
     row.addEventListener("click", () => openProfile(row.dataset.login));
@@ -1602,7 +1681,7 @@ function openListFeed(items, startFull, backLabel, backFn) {
     feedEl.appendChild(makeCard(it));
   }
   showView("home");
-  backPill.textContent = backLabel;
+  backPill.innerHTML = ICONS.back + `<span>${esc(backLabel.replace(/^←\s*/, ""))}</span>`;
   backPill.hidden = false;
   const start = feedEl.querySelector(`.card[data-full="${CSS.escape(startFull)}"]`);
   feedEl.scrollTop = start ? start.offsetTop : 0;
@@ -1911,8 +1990,11 @@ if ("serviceWorker" in navigator) {
   const authReason = params.get("reason");
   const repoParam = params.get("repo");
   if (authParam || repoParam) history.replaceState(null, "", location.pathname);
-  await loadAuth();
-  await loadFeed(true);
+  const authP = loadAuth();
+  const feedP = loadFeed(true);
+  if (!pending && !repoParam) routeFromLocation();
+  await authP;
+  await feedP;
   if (pending && (pending.type === "star" || pending.type === "fork")) {
     clearPending();
     const canExecute = !!auth.user && authParam !== "error" && authParam !== "soon";
@@ -1931,7 +2013,7 @@ if ("serviceWorker" in navigator) {
     clearPending();
     if (auth.user) await openProfile(auth.user.login, false);
     else routeFromLocation();
-  } else {
+  } else if (pending || repoParam) {
     routeFromLocation();
   }
   if (repoParam && /^[\w.-]+\/[\w.-]+$/.test(repoParam)) {
