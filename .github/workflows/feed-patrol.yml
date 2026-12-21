@@ -4,7 +4,8 @@ name: Feed pool patrol
 # schedule), re-trigger the build. Cheap: one checkout + one API call.
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    # Avoid :00/:30 (schedule congestion); patrol had zero runs on */30.
+    - cron: "17,47 * * * *"
   workflow_dispatch:
 
 permissions:
