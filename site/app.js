@@ -1847,12 +1847,11 @@ function renderDeskNav() {
     else openSettings();
   }));
 }
-/* Channel tabs (v42, Douyin/Xiaohongshu pattern): plain text tabs
-   + sliding underline, free horizontal scroll. Scrollability is
-   signalled twice: edge fade masks (only on the side that can
-   still scroll) and a chevron button that pages the strip.
-   No capsules, so nothing can be half-clipped at the edge;
-   the right group (avatar/info) stays pinned. */
+/* Channel tabs (v42 text tabs + sliding underline, free scroll;
+   v47 no-overlap: edge fade masks abolished — a mask over the
+   strip faded the active underline/labels. Scrollability is
+   signalled only by the chevron in its own grid column, and the
+   strip clips only at its column boundary. */
 function chanHint() {
   const nav = $("#channels"), more = $("#chanMore");
   if (!nav || !more) return;
@@ -1860,8 +1859,6 @@ function chanHint() {
   const max = nav.scrollWidth - nav.clientWidth, sl = nav.scrollLeft;
   more.hidden = max <= 4;
   more.textContent = sl >= max - 4 ? "\u2039" : "\u203a";
-  nav.classList.toggle("fade-l", sl > 4);
-  nav.classList.toggle("fade-r", sl < max - 4);
 }
 function fitChannels() {
   const nav = $("#channels");
@@ -2124,6 +2121,16 @@ function renderChannels() {
   /* Position synchronously first — rAF can be throttled on iOS when the
      page loads in background, which left an unpositioned 2px indicator
      line and a capsule-less active chip. rAF/fonts/resize re-measure. */
+  /* v47 safe zone: the active label + underline must rest fully
+     inside the strip column (6px inset), never half under a
+     neighbour zone. Only on render, never fights user scroll. */
+  const activeChip = nav.querySelector(".chip.active");
+  if (activeChip && !isDesktop()) {
+    const lo = activeChip.offsetLeft - 6;
+    const hi = activeChip.offsetLeft + activeChip.offsetWidth + 6 - nav.clientWidth;
+    if (nav.scrollLeft > lo) nav.scrollLeft = Math.max(0, lo);
+    else if (nav.scrollLeft < hi) nav.scrollLeft = Math.max(0, hi);
+  }
   moveChipIndicator(nav, false);
   requestAnimationFrame(() => moveChipIndicator(nav, false));
   document.fonts?.ready.then(() => moveChipIndicator(nav, false));
@@ -2152,7 +2159,7 @@ function renderChannels() {
         c.classList.toggle("active", c.dataset.channel === channel));
       moveChipIndicator(nav);
       const sl = nav.scrollLeft, vw = nav.clientWidth;
-      const fullyVisible = chip.offsetLeft >= sl && chip.offsetLeft + chip.offsetWidth <= sl + vw;
+      const fullyVisible = chip.offsetLeft >= sl + 6 && chip.offsetLeft + chip.offsetWidth <= sl + vw - 6;
       if (!fullyVisible) chip.scrollIntoView({ inline: "center", block: "nearest",
         behavior: reducedMotion ? "auto" : "smooth" });
       loadFeed(true);

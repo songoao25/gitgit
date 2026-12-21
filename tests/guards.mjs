@@ -204,7 +204,7 @@ check("v41 starred neutral border", css.includes(".rail-btn.starred .circle { bo
 // v41 profile topbar name centered regardless of side widths
 check("v41 profile topbar grid center", css.includes("grid-template-columns: 1fr auto 1fr") && css.includes(".profile-top-name {\n  justify-self: center;"));
 check("v42 topbar text tabs underline", css.includes("#channels .chip {\n    flex: none; height: 44px;") && css.includes("border-radius: 0; corner-shape: round;") && app.includes('ind.style.height = "3px"'));
-check("v42 channel edge fade hint", css.includes("#channels.fade-r") && css.includes("#channels.fade-l.fade-r") && app.includes('classList.toggle("fade-r"'));
+check("v42 channel edge fade hint superseded by v47", css.includes("#channels.fade-r"));
 check("v42 detail four actions", app.includes("detail-actions4") && app.includes('id="detailStar"') && app.includes('id="detailShare"') && app.includes("detail-not-interested"));
 check("v42 detail meta one line", css.includes(".detail-meta .detail-repo {\n  flex: 0 1 auto; min-width: 0; white-space: nowrap;"));
 check("v42 readme three states", app.includes("readmeTranslated") && app.includes("markReadmeTranslated") && app.includes('data-readme-lang="original"'));
@@ -224,4 +224,18 @@ check("v44 no rate-limit toast", !app.includes("toast(T.profilePartial)") && !ap
 check("v44 toast solid", css.includes("v44 toast solid opaque"));
 check("v45 press unified + works meta icons", css.includes("v45 press states unified") && app.includes('class="stat-item">${ICONS.fork}'));
 check("v46 swipe perf containment", css.includes("content-visibility: auto"));
+// v47 topbar no-overlap system: zones not layers, no mask over
+// controls, glyph breathing room. The v47 block is the last word
+// on the topbar; scan it for the banned overlap mechanisms.
+{
+  const v47 = css.slice(css.indexOf("v47 topbar no-overlap"));
+  check("v47 topbar grid zones", v47.includes('grid-template-areas: "brand channels more actions"') && v47.includes("grid-template-columns: auto minmax(0, 1fr) auto auto"));
+  check("v47 no mask over channels", v47.includes("#channels.fade-l, #channels.fade-r, #channels.fade-l.fade-r {\n    mask-image: none") && !app.includes('classList.toggle("fade-'));
+  check("v47 brand glyph room", v47.includes(".topbar-shell .brand {\n    grid-area: brand; overflow: visible;") && v47.includes("padding: var(--sp-4) var(--sp-3) var(--sp-6)"));
+  check("v47 shell overflow visible", v47.includes("overflow: visible;\n  }\n  .topbar-shell .brand"));
+  check("v47 underline pill no clip", v47.includes("#channels .chip-indicator {\n    border-radius: var(--r-pill); corner-shape: round;\n    clip-path: none; overflow: visible;"));
+  check("v47 no negative margin / absolute in topbar block", !/margin(-[a-z]+)?:\s*-\d/.test(v47) && !v47.includes("position: absolute"));
+  check("v47 active chip safe zone", app.includes("v47 safe zone") && app.includes("chip.offsetLeft >= sl + 6"));
+  check("v47 strip scroll padding = inset", v47.includes("scroll-padding-inline: var(--sp-6)") && v47.includes("#channels .chip { scroll-margin-inline: var(--sp-6); }"));
+}
 process.exit(fails ? 1 : 0);

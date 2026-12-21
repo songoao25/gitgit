@@ -4097,3 +4097,49 @@ input, textarea { font-size: 16px; }
 .card { content-visibility: auto; contain-intrinsic-size: auto 100dvh; }
 .card-inner { contain: layout paint; }
 #feed { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* v47 topbar no-overlap system (松松 2026-12-22 截图: brand g 左下
+   被切 / 热门下划线左端尖角 / 今日精选被渐隐裁). Root cause class:
+   a mask or clip layer painted OVER live controls. Rules, enforced
+   by tests/guards.mjs v47 checks:
+   1. Zones, not layers: phone/tablet topbar is a 4-column grid
+      (brand | channels | more | actions). Every control owns its
+      column; no control may paint into a neighbour's column, so
+      nothing can cover or clip anything else. No negative margins,
+      no absolute positioning across zones.
+   2. No mask over controls: edge-fade masks on the channel strip
+      are abolished (they faded the active underline and labels).
+      Scrollability is signalled by the chevron in its own column;
+      the strip clips only at its own column boundary.
+   3. Glyph breathing room: text zones reserve inline padding so
+      serif overhang (brand g descender) and the underline ends
+      never touch a clip boundary. Shell overflow is visible. */
+@media (max-width: 1023px) {
+  .topbar-shell {
+    display: grid; align-items: center;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "brand channels more actions";
+    overflow: visible;
+  }
+  .topbar-shell .brand {
+    grid-area: brand; overflow: visible; line-height: 1.2;
+    padding: var(--sp-4) var(--sp-3) var(--sp-6);
+    letter-spacing: 0;
+  }
+  #channels {
+    grid-area: channels; min-width: 0;
+    padding-inline: var(--sp-6);
+    scroll-padding-inline: var(--sp-6);
+    mask-image: none; -webkit-mask-image: none;
+  }
+  #channels.fade-l, #channels.fade-r, #channels.fade-l.fade-r {
+    mask-image: none; -webkit-mask-image: none;
+  }
+  #channels .chip { scroll-margin-inline: var(--sp-6); }
+  #channels .chip-indicator {
+    border-radius: var(--r-pill); corner-shape: round;
+    clip-path: none; overflow: visible;
+  }
+  #chanMore { grid-area: more; flex: none; }
+  .topbar-shell .topbar-actions { grid-area: actions; flex: none; }
+}
