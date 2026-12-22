@@ -375,8 +375,13 @@ function toast(msg) {
    interruptible everywhere, from where it came to where it goes. */
 const GestureArbiter = {
   owner: null, pointerId: null,
+  rank: { sheet: 5, carousel: 4, channel: 3, ptr: 2, feed: 1 },
   claim(name, id) {
     if (this.owner && this.pointerId !== id) return false;
+    /* v122 priority enforced in arbiter: lower rank never steals
+       from higher on same finger (carousel beats channel/ptr) */
+    if (this.owner && this.owner !== name &&
+        (this.rank[name] || 0) < (this.rank[this.owner] || 0)) return false;
     this.owner = name; this.pointerId = id; return true;
   },
   release(name, id) {
@@ -394,8 +399,8 @@ const GestureArbiter = {
   },
   /* direction lock: returns "x" | "y" | null (undecided) */
   lock(dx, dy) {
-    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) return "x";
-    if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) return "y";
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) return "x";
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.2) return "y";
     return null;
   },
   velocity(samples) {
@@ -1264,7 +1269,7 @@ function makeCard(it) {
   /* v121: no README visuals = typographic-cover card; its stage is
     收高 separately (CSS .cover-typo), image cards untouched. */
   card.className = "card " + densityClass(it)
-    + (it.kind !== "news" && !mediaListOf(it).length ? " cover-typo" : "");
+    + ((it.kind === "news" ? !it.image : !mediaListOf(it).length) ? " cover-typo" : "");
   card.dataset.full = it.full_name;
   card.style.setProperty("--lang", LANG_COLORS[it.language] || "#2f81f7");
   if (it.kind === "news") {
@@ -1655,7 +1660,11 @@ const observer = new IntersectionObserver((entries) => {
 (function wireFeedDepth() {
   if (reducedMotion) return;
   let ticking = false;
+  let scrollEndT = 0;
   feedEl.addEventListener("scroll", () => {
+    document.body.classList.add("feed-scrolling");
+    clearTimeout(scrollEndT);
+    scrollEndT = setTimeout(() => document.body.classList.remove("feed-scrolling"), 140);
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(() => {
@@ -2507,10 +2516,11 @@ function chanHint() {
   const actR = active?.getBoundingClientRect();
   const activeInFade = !!actR && actR.right > navR.right - 56 && actR.left < navR.right;
   const activeInFadeL = !!actR && actR.left < navR.left + 56 && actR.right > navR.left;
-  wrap?.classList.toggle("fade-on", max > 4 && sl < max - 4 && !activeInFade);
+  const userScrolled = nav.dataset.userScrolled === "1";
+  wrap?.classList.toggle("fade-on", userScrolled && max > 4 && sl > 4 && sl < max - 4 && !activeInFade);
   /* symmetric left fade: only once scrolled, yields to active tab
      exactly like the right side so the underline head is never eaten */
-  wrap?.classList.toggle("fade-on-l", max > 4 && sl > 4 && !activeInFadeL);
+  wrap?.classList.toggle("fade-on-l", userScrolled && max > 4 && sl > 4 && !activeInFadeL);
 }
 function fitChannels() {
   const nav = $("#channels");
@@ -2524,6 +2534,14 @@ $("#chanMore")?.addEventListener("click", () => {
     behavior: reducedMotion ? "auto" : "smooth" });
 });
 $("#channels")?.addEventListener("scroll", chanHint, { passive: true });
+/* v122 fade semantics: initial position shows tabs complete, no
+   fade eating 热门; fade appears only after user actually scrolls
+   content under an edge. Margins: strip padding-inline in CSS. */
+for (const ev of ["touchmove", "wheel", "pointerdown"])
+  $("#channels")?.addEventListener(ev, (e) => {
+    if (ev === "pointerdown" && e.pointerType === "mouse" && e.button !== 0) return;
+    e.currentTarget.dataset.userScrolled = "1";
+  }, { passive: true });
 addEventListener("resize", () => { fitChannels(); if (isDesktop()) renderDetailRail(settledItem()); });
 
 let detailToken = 0;
@@ -3629,6 +3647,19 @@ const newsRatio = () => {
 function tuneNewsRatio(delta) {
   store.set("newsRatio", Math.max(0.03, Math.min(0.3, newsRatio() + delta)));
 }
+/* v122 news content cleaning ONE system: RSS raw text (HN
+   "Article URL: ... Points: N # Comments: M", bare URLs, boilerplate)
+   never reaches a card. Server cleans too; client is second gate. */
+function cleanNewsSummary(t) {
+  return String(t || "")
+    .replace(/Article URL:\s*\S+/gi, " ")
+    .replace(/Comments URL:\s*\S+/gi, " ")
+    .replace(/#?\s*Comments:\s*\d+/gi, " ")
+    .replace(/Points:\s*\d+/gi, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/\s*\[(?:\.\.\.|…)\]\s*$/, "")
+    .replace(/\s+/g, " ").trim();
+}
 async function loadNews() {
   if (newsCache && Date.now() - newsCacheAt < 900000) return newsCache;
   try {
@@ -3637,8 +3668,8 @@ async function loadNews() {
     const data = await res.json();
     newsCache = (data.items || []).map((n, i) => ({
       kind: "news", full_name: "news/" + hashNum(n.url).toString(36), /* slash form: valid comment key */
-      owner: n.source, name: n.title, title: n.title, source: n.source,
-      url: n.url, summary: (n.summary || "").replace(/\s*\[(?:\.\.\.|…)\]\s*$/, ""), image: n.image, published: n.published,
+      owner: n.source, name: cleanNewsSummary(n.title), title: cleanNewsSummary(n.title), source: n.source,
+      url: n.url, summary: cleanNewsSummary(n.summary), image: n.image, published: n.published,
       stars: 0, forks: 0, topics: [], channels: ["news"],
     }));
     newsCacheAt = Date.now();

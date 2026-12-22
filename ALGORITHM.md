@@ -144,3 +144,5 @@ reset. The panel scales the constants above (`exploreEvery`,
 ## License
 
 MITNC-1.0, same as the rest of gitgit. See [LICENSE](LICENSE).
+
+- Comment weights: open comments +0.4, post comment +1.5 (v49, documented v122).

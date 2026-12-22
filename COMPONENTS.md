@@ -28,7 +28,7 @@
 | 页签 | `.profile-tabs` + `.tab-ink` | 下划线滑块 |
 | Sheet | `#sheet` + 把手头 | 把手固定、下拉跟手、弹簧开合；详情只留轨外动作 |
 | 侧边轨 | `.rail-actions .rail-btn .circle` | 收藏/分享/GitHub，图标 25、触控 ≥44、与文案不重叠 |
-| 图标 | `ICONS`（app.js） | 24 网格、1.8 描边、圆角端点；选中填充未选中描边 |
+| 图标 | `ICONS`（app.js） | GitHub Octicons 16 网格官方路径（v107 全量审计） |
 | Toast | `#toast` | 一句话人话结果 |
 | 骨架 | `.skeleton .sk-*` | 与真实版式同形，呼吸动画 |
 
@@ -82,7 +82,7 @@
 ## v20 智能媒体（2026-12-21）
 - 媒体轮播组件：封面 2:1 连续曲率内横滑 scroll-snap，README 演示视频/GIF/截图优先、OG 卡片兜底末位；圆点指示+类型徽章（演示/视频/动图/截图/架构图/项目卡片）；视频静音自动播仅当前卡；横滑与竖刷方向锁定，滑动抑制点按详情。
 - 详情媒体画廊：全部媒体横滑大图+类型标注，点图看原图。
-- 智能标签：可自托管/一键部署/有在线演示/新手友好/活跃更新/开源免费，只凭 topics/deploy/homepage/license/pushed 真实依据生成，置于话题胶囊前。
+- 智能标签：可自托管/一键部署/有在线演示/新手友好/开源免费，只凭 topics/deploy/homepage/license 真实依据生成（活跃在 freshness meta 不重复），置于话题胶囊前。
 - 媒体挖掘正本 site/functions/_lib/enrich.js extractMediaList（浏览器孪生 extractMediaClient）：过滤徽章/logo/赞助/头像/小图标，排序 演示视频>演示 GIF>大截图>架构图。
 
 ## v21 真实用户反馈（2026-12-21）
@@ -94,7 +94,7 @@
 - 翻译：不要翻译按钮。系统中文默认自动把英文简介/钩子/详情摘要译成中文展示；设置「自动翻译」开关+目标语言（跟随系统/中文/English）；译文旁小字「译文 · 原文」可切回，失败静默回退原文。零额度链不变（缓存→浏览器 Translator API→MyMemory 访客额度）。
 - 用语图标 GitHub 化：爱心下线，收藏改「星标」，Fork 叫「复刻」；star/starOutline/fork/share 直接用 GitHub Octicons（primer/octicons，MIT）官方路径，星标选中金色填充。术语表：仓库＝开源项目、星标 Star＝收藏点赞、复刻 Fork＝复制到自己账号。
 - 新手引导：苹果/GitHub 干净排版（居中字标+细线行+Octicons 圆钮），讲清刷/星标/复刻/点头像，可跳过只首次。
-- 液态玻璃真接入：gentpan/liquidglass 引擎（site/liquid-glass.js+glass.js）自身像素位移折射，挂顶栏钮/频道选中胶囊/当前卡侧轨/sheet 按钮与关闭钮，个位数透镜不掉帧；Safari 同样真折射。玻璃底色加强（深 0.84/浅 0.90），文字对比度深≈9:1、浅≈11:1（最差背景量测口径）。
+- 液态玻璃已抛弃（2026-12-21 松松定版，v112 删引擎）：纯 CSS 表面，禁再引入。
 - 频道行层级：顶栏 z40+渐变底，卡片上边距 136px，OG 卡不压频道文字。
 - 状态提示统一 toast 规范：一次性轻 toast、自动消失、不常驻、不占版面；限流等状态提示一律 toast，禁止常驻横幅占版面。
 - 安卓：gitgit 官方 APK win.songsong.gitgit（android/ 源码入仓，keystore 不入仓），站内 /download/ 直链+GitHub Release 说明；GitHub 官方 App 多镜像+XAPK 教程同页。
@@ -114,7 +114,7 @@
 - 频道指示器只填充不描边，选中胶囊边框是唯一轮廓。
 - 封面近屏宽定死：手机左右边距 12px、严格 2:1、文案左缘对齐封面、侧轨只占信息区右侧 76px。
 - 引导页光学居中：标题/术语/按钮组与 sheet 同中心（偏差≤1px），行图标与文字块垂直居中对齐。
-- 翻译零痕迹：卡片/详情不出现译文·原文小字，系统语言直接显示，开关与目标语言只在设置，失败静默原文。
+- 翻译（v54/v110/v114）：每卡统一「原文/译文」小字切换（meta 行右端、四面一致），多引擎竞速+冷却+状态机，失败静默。
 - 自适应背景：当前媒体主色（canvas 取色缓存，视频取首帧）混色整页，竖刷/横滑平滑过渡（@property 颜色过渡），深浅色混向主题底保证对比度。
 - 标签限行：智能标签+topics 合并最多两行（80px），超出收起，禁止半截裁切。
 - 竖刷顶栏遮罩：渐变+模糊+mask，上一卡文字在顶栏下自然淡出；卡片吸附节奏与封面位置统一。
@@ -208,3 +208,9 @@
 - 混色插值 HSL 最短色相弧 + smoothstep，中性端点保色相只淡饱和，禁 RGB 直线插值（中点发脏）。
 - 翻译状态机：元素 idle→pending→done/failed（dataset.trState）；in-flight 按缓存键去重；代次 token 防旧完成覆盖新 wire；引擎注册表 TR_ENGINES（Edge/Google 竞速+10 分钟冷却，MyMemory 兜底），禁 window 散变量、禁竞速后重复重试。
 - pending 意图注册表 PENDING_INTENTS/PENDING_RESUME：star/fork/follow/following/me 统一保存/校验/恢复分发，执行前清除恰一次；禁散落 store.set("pendingAction")。
+
+## v115–v122 收口（2026-12-22 反回顾）
+- v115 舞台单体系：按图比例钳 1.0–2.05、封顶、删写死高度层叠；v116 纵向节奏 spacer 2:3；v117 内容密度 sparse/normal/dense 联动舞台字阶行数；v121 字标封面单独收高 1.6/38svh。
+- v118 圆形单源 44 真圆禁 squircle；v120 顶栏双钮光学直径统一；v119 手势区 touch-action 无祖先否决+混色同心光晕四周均匀。
+- v122：顶栏渐隐初始完整、用户真划才渐隐（边距 padding 10/fade 36）；手势仲裁优先级入仲裁器（sheet>轮播>频道>下拉>竖刷）；资讯清洗裸 URL/Points/Comments 原始文本（服务端+客户端双门）；深浅侧轨同体系无圈底、阴影同步；竖刷性能滚动期关重绘（大阴影/backdrop/will-change）。
+- 圆角阶梯现行 10/14/18/24/28/32/pill；图标 Octicons 16；液态玻璃禁引入。

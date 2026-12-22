@@ -362,7 +362,7 @@ check("v55 ptr retracts and cancels", app.includes("touchcancel") && app.include
   && !css.includes(".ptr-indicator.refreshing .spinner { animation: spin"));
 
 check("v55 channel horizontal swipe", app.includes("wireChannelSwipe")
-  && app.includes("Math.abs(dx) > Math.abs(dy) * 1.4"));
+  && app.includes("Math.abs(dx) > Math.abs(dy) * 1.2"));
 
 check("v111 image size by aspect", app.includes("stageAspect") && css.includes("aspect-ratio: var(--stage-ar, 1.6)") && css.includes("max-height: 46svh"));
 check("v111 ambient hue-separated palette", app.includes(">= 30") && app.includes("chromaW / totalW < 0.16") && app.includes("ambLerpApply"));
@@ -400,4 +400,9 @@ check("v119 gesture zones no ancestor veto", css.includes("#feed { touch-action:
 check("v119 uniform ambient halo", css.includes("0 0 72px color-mix(in srgb, var(--amb-a) 30%") && css.includes("radial-gradient(120% 120% at 50% 50%"));
 check("v120 topbar pair optical diameter", css.includes("v120 topbar pair optical diameter") && css.includes(".topbar-shell #authBtn { font-size: 11.5px; font-weight: 600") && css.includes(".topbar-shell #infoBtn .ic { width: 23px; height: 23px")); 
 check("v121 typo-cover stage scoped shrink", css.includes(".card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 38svh; }") && app.includes('" cover-typo"') && app.includes("!mediaListOf(it).length") && !/\.card \.media \{ flex: none; aspect-ratio: 1\.6/.test(css));
+check("v122 topbar fade initial complete", app.includes('nav.dataset.userScrolled') && app.includes('userScrolled && max > 4') && css.includes(".channels-fade { width: 36px; }"));
+check("v122 gesture priority enforced", app.includes("rank: { sheet: 5, carousel: 4, channel: 3, ptr: 2, feed: 1 }"));
+check("v122 news cleaning", app.includes("function cleanNewsSummary") && app.includes("Article URL:"));
+check("v122 light rail no disc", css.includes('html[data-theme="light"] .rail-btn .ic') && css.includes(".rail-btn .circle, .rail-btn.starred .circle"));
+check("v122 swipe perf paint gate", app.includes("feed-scrolling") && css.includes("body.feed-scrolling .card .media"));
 process.exit(fails ? 1 : 0);

@@ -5143,3 +5143,30 @@ html[data-theme="light"] .card .media, html[data-theme="light"] .news-media {
 .cover-typo .info-hook p { font-size: 21px; }
 @media (min-width: 700px) { .card.cover-typo .media { max-height: 40svh; } }
 @media (max-height: 700px) { .card.cover-typo .media { max-height: 32svh; } }
+
+/* v122 review batch (松松反回顾+追加):
+   1) topbar fade semantics: initial complete, fade only after user
+      scrolls content under edge (JS gate); strip margins controlled
+      (padding-inline 10px, fade 36px not 52, never over 热门 at rest).
+   2) light/dark rail ONE system: no disc bg/shadow in either theme;
+      icon shadow theme-synced (dark soft dark, light whisper).
+   3) swipe perf: while feed scrolling, kill expensive paint
+      (big ambient shadows, backdrop blur, will-change on all cards);
+      transform/opacity only. Snap stays, paint gets cheap. */
+@media (max-width: 1023px) {
+  #channels { padding-inline: var(--sp-10); scroll-padding-inline: var(--sp-10); }
+  .channels-fade { width: 36px; }
+}
+.rail-btn .circle, .rail-btn.starred .circle {
+  background: none !important; border: none !important; box-shadow: none !important;
+}
+html[data-theme="light"] .rail-btn .ic { filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--text) 18%, transparent)); }
+html[data-theme="light"] .rail-btn .label { text-shadow: none; }
+.rail-avatar-btn { box-shadow: none !important; }
+body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: var(--edge-hl); }
+body.feed-scrolling .channels-fade, body.feed-scrolling .topbar-shell {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+.card-inner { will-change: auto; }
+.card.settled .card-inner { will-change: transform; }
+body.feed-scrolling .card { content-visibility: visible; }
