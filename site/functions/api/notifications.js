@@ -36,6 +36,14 @@ async function listNotifications(sess, all) {
     repo: n.repository?.full_name || "",
     avatar: n.repository?.owner?.avatar_url || "",
     url: n.subject?.url || "",
+    /* v198 subject-first click target (issue/PR/discussion page) */
+    html_url: (() => {
+      const m = String(n.subject?.url || "").match(
+        /^https:\/\/api\.github\.com\/repos\/([\w.-]+\/[\w.-]+)\/(issues|pulls|discussions|commits)\/([\w.-]+)$/);
+      if (!m) return "";
+      const seg = m[2] === "pulls" ? "pull" : m[2] === "commits" ? "commit" : m[2];
+      return `https://github.com/${m[1]}/${seg}/${m[3]}`;
+    })(),
   }));
   const unread = items.filter((i) => i.unread).length;
   /* v183: unread counts only this 50-item page; when GitHub says

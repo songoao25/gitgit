@@ -2,7 +2,10 @@
    command, summary; repo scoring; channel tagging. Used by the gitgit-feed
    Worker (snapshot builder) and copied to Pages Functions for /api/repo. */
 
-const BAD_MEDIA = /(shields\.io|badge|codecov|travis|circleci|appveyor|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg(\?|$)|actions\/workflows|wakatime|hits\.|visitor|profile-counter|readme-typing|skillicons|devicon|deploy-on|open-btn|open-in|button)/i;
+/* v198: \.svg must match before #fragment too (#gh-light-mode-only
+   bypassed it, deep+light logo pair entered the carousel);
+   tracking pixels / donation buttons are not project media. */
+const BAD_MEDIA = /(shields\.io|badge|codecov|travis|circleci|appveyor|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg([?#]|$)|actions\/workflows|wakatime|hits\.|visitor|profile-counter|readme-typing|skillicons|devicon|deploy-on|open-btn|open-in|button|scarf\.sh|buymeacoffee|ko-fi|patreon|discord\.com\/api\/guilds|pixel|tracking|analytics)/i;
 
 /* v183: encode each path segment separately — a branch like
    "feature/x" or "fix #1" must stay one logical ref in the raw URL
@@ -131,7 +134,7 @@ export function extractMediaList(md, fullName, branch) {
     const hint = `${c.alt} ${u}`.toLowerCase();
     const kind = mediaKind(hint);
     const isDemo = kind === "demo", isShot = kind === "shot", isArch = kind === "arch";
-    if (!isVideo && LOGO_MEDIA.test(u) && !isShot && !isDemo) continue; /* v183 gif logos too */
+    if (!isVideo && LOGO_MEDIA.test(u)) continue; /* v198 logo is logo even when alt says screenshot */
     if (c.w && c.h && (c.w / c.h > 4 || c.w / c.h < 0.25)) continue; // banner strip
     /* v183 gif gate: a small/unknown gif (spinner, reaction, badge
        animation) must not outrank a real screenshot. Explicit demo/

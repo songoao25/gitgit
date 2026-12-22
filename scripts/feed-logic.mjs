@@ -123,6 +123,18 @@ export function trimToBudget(feed, softBytes) {
       delete it.deploy;
     } },
     () => { for (const it of feed.items) if (it.media_list?.length > 2) it.media_list = it.media_list.slice(0, 2); },
+    /* v198 trim ladder must actually reach the hard line: topics_all
+       alone was ~10% and never shed; then description/homepage,
+       media->1, summary->120, finally fewer items (count follows). */
+    () => { for (const it of feed.items) delete it.topics_all; },
+    () => { for (const it of feed.items) { delete it.description; delete it.homepage; } },
+    () => { for (const it of feed.items) if (it.media_list?.length > 1) it.media_list = it.media_list.slice(0, 1); },
+    () => { for (const it of feed.items) {
+      if (it.summary?.length > 120) it.summary = it.summary.slice(0, 120);
+      if (it.summary_zh?.length > 120) it.summary_zh = it.summary_zh.slice(0, 120);
+    } },
+    () => { feed.items = feed.items.slice(0, 360); feed.count = feed.items.length; },
+    () => { feed.items = feed.items.slice(0, 300); feed.count = feed.items.length; },
   ];
   for (const step of steps) {
     if (bytes <= softBytes) break;
@@ -202,14 +214,144 @@ export const probeStopStatus = (status) => status === 403 || status === 429;
    v192 zh stampede guard: legacy items lacking zh_checked_at
    flooded the cap and starved stale enrich. */
 export function enrichCandidates(items, now, cap, skipZh = false) {
-  const stale = (it) => !it.enriched_at || now - Date.parse(it.enriched_at) > 7 * DAY;
+  /* v198 unparseable stamps fail OPEN (refresh), never NaN-skip:
+     enriched_at="garbage" used to make an item never stale again. */
+  const stampAge = (v) => { const t = Date.parse(v || ""); return Number.isFinite(t) ? now - t : Infinity; };
+  const stale = (it) => stampAge(it.enriched_at) > 7 * DAY;
   const zhDueItem = (it) => {
     if (skipZh) return false;
-    const age = it.zh_checked_at ? now - Date.parse(it.zh_checked_at) : Infinity;
+    const age = stampAge(it.zh_checked_at);
     return !it.summary_zh ? age > 30 * DAY : age > 7 * DAY;
   };
   const staleItems = items.filter(stale);
   const zhOnlyItems = items.filter((it) => !stale(it) && zhDueItem(it)).slice(0, 60);
   const candidates = [...staleItems, ...zhOnlyItems].slice(0, cap);
   return { candidates, zhOnlySet: new Set(zhOnlyItems), staleItems, zhOnlyItems };
+}
+
+/* v198 pool schema + publish decision: ONE source for build,
+   checker and (field set) the app. Before this, checker absolute
+   gates (300..420, channel floors, ratios) silently repealed
+   build's stale-escape/best-effort anti-freeze design — a rotted
+   small channel froze the pool hourly — while checker never
+   validated the item schema the app rejects the WHOLE pool for
+   (owner/name mismatch, stars="many", channels="ai" string,
+   media_list with javascript: URLs all passed checker green).
+   validatePool = hard invariants (always block). publishDecision
+   = quality gates relative to prev (block only when materially
+   worse and not in stale-escape). */
+export const POOL_SCHEMA_VERSION = 1;
+const FULL_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;
+export function poolStats(items) {
+  const chan = new Map(); let enriched = 0, media = 0, demo = 0, noId = 0;
+  for (const it of items || []) {
+    if (!it || typeof it !== "object") continue;
+    if (it.summary || (Array.isArray(it.media_list) && it.media_list.length)) enriched++;
+    if (Array.isArray(it.media_list) && it.media_list.length) media++;
+    if (Array.isArray(it.media_list) && it.media_list.some((m) => m && m.t !== "img")) demo++;
+    if (it.id == null) noId++;
+    for (const c of Array.isArray(it.channels) ? it.channels : [])
+      chan.set(c, (chan.get(c) || 0) + 1);
+  }
+  return { chan, enriched, media, demo, noId };
+}
+export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
+  const fail = [], warn = [];
+  if (!feed || typeof feed !== "object" || Array.isArray(feed))
+    return { fail: ["feed is not an object"], warn, stats: poolStats([]) };
+  const items = Array.isArray(feed.items) ? feed.items : null;
+  if (!items) fail.push("items missing/not array");
+  const list = items || [];
+  if (feed.count !== list.length) fail.push(`count ${feed.count} != items ${list.length}`);
+  if (list.length < 50 || list.length > 420) fail.push(`pool size ${list.length} outside 50..420`);
+  else if (list.length < 300) warn.push(`pool size ${list.length} below 300 (best-effort)`);
+  const gen = Date.parse(feed.generated_at || "");
+  if (!Number.isFinite(gen)) fail.push("generated_at unparseable");
+  else if (gen - now > 5 * 60000) fail.push("generated_at in the future");
+  if (!Array.isArray(feed.errors) || feed.errors.some((e) => typeof e !== "string"))
+    fail.push("errors not string array");
+  if (feed.warnings != null && (!Array.isArray(feed.warnings) ||
+      feed.warnings.some((e) => typeof e !== "string"))) fail.push("warnings not string array");
+  if (bytes != null && bytes > 900000) fail.push(`pool ${bytes}B over hard budget 900000B`);
+  const names = new Set(), ids = new Set();
+  const strFields = ["owner", "name", "description", "hook", "summary", "summary_zh",
+    "language", "license", "homepage", "avatar", "default_branch", "install", "media"];
+  for (const it of list) {
+    if (!it || typeof it !== "object" || Array.isArray(it)) { fail.push("non-object item"); continue; }
+    const fn = it.full_name;
+    if (typeof fn !== "string" || !FULL_NAME.test(fn) || fn.includes("..") ||
+        fn.split("/")[1] === "." ) { fail.push(`bad full_name ${fn}`); continue; }
+    const [owner, name] = fn.split("/");
+    if (it.owner !== owner || it.name !== name) fail.push(`owner/name mismatch ${fn}`);
+    const key = fn.toLowerCase();
+    if (names.has(key)) fail.push(`duplicate full_name ${fn}`); names.add(key);
+    if (it.id != null) {
+      if (!Number.isInteger(it.id) || it.id <= 0) fail.push(`bad id ${fn}:${it.id}`);
+      else if (ids.has(it.id)) fail.push(`duplicate id ${it.id} (${fn})`); else ids.add(it.id);
+    }
+    for (const f of ["stars", "forks"])
+      if (!Number.isFinite(it[f]) || it[f] < 0) fail.push(`bad ${f} ${fn}:${it[f]}`);
+    if (it.score != null && !Number.isFinite(it.score)) fail.push(`bad score ${fn}`);
+    for (const f of strFields)
+      if (it[f] != null && typeof it[f] !== "string") fail.push(`bad ${f} type ${fn}`);
+    for (const f of ["topics", "topics_all", "channels"])
+      if (it[f] != null && (!Array.isArray(it[f]) ||
+          it[f].some((x) => typeof x !== "string" || !x || x.length > 80)))
+        fail.push(`bad ${f} ${fn}`);
+    if (it.media_list != null) {
+      if (!Array.isArray(it.media_list)) fail.push(`bad media_list ${fn}`);
+      else for (const m of it.media_list) {
+        if (!m || typeof m !== "object" || !["img", "gif", "video"].includes(m.t) ||
+            typeof m.u !== "string" || !(/^(https:\/\/|@)/.test(m.u)) ||
+            (m.k != null && !["demo", "shot", "arch", "image", "og", "info"].includes(m.k)) ||
+            (m.w != null && !(Number.isFinite(m.w) && m.w > 0)) ||
+            (m.h != null && !(Number.isFinite(m.h) && m.h > 0)))
+          fail.push(`bad media entry ${fn}`);
+      }
+    }
+    if (!Number.isFinite(it.last_seen) || it.last_seen <= 0 || it.last_seen > now + 5 * 60000)
+      fail.push(`bad last_seen ${fn}:${it.last_seen}`);
+    for (const f of ["enriched_at", "verified_at", "zh_checked_at", "created_at", "pushed_at"])
+      if (it[f] != null) { const t = Date.parse(it[f]);
+        if (!Number.isFinite(t) || t > now + 5 * 60000) fail.push(`bad ${f} ${fn}`); }
+    if (it.archived || it.disabled || it.private || it.fork)
+      fail.push(`dead-state item in pool ${fn}`);
+  }
+  const stats = poolStats(list);
+  for (const [field, actual] of [["enriched_count", stats.enriched],
+      ["with_media", stats.media], ["with_demo", stats.demo]])
+    if (feed[field] != null && feed[field] !== actual)
+      fail.push(`${field} ${feed[field]} != actual ${actual}`);
+  if (stats.noId > 40) warn.push(`no-id items ${stats.noId} > 40 (identity blind spot)`);
+  return { fail, warn, stats };
+}
+export function publishDecision(candidate, prev, prevAgeMs) {
+  const items = candidate?.items || [], prevItems = prev?.items || [];
+  const stats = poolStats(items), prevStats = poolStats(prevItems);
+  const staleEscape = prevAgeMs > 6 * 3600000 || !prevItems.length;
+  const minViable = prevAgeMs > 24 * 3600000 ? 50 : 100;
+  const warn = [], block = [];
+  const ratio = (n, d) => (d ? n / d : 0);
+  const chanN = (s, c) => s.chan.get(c) || 0;
+  for (const [chan, quota] of Object.entries(QUOTA)) {
+    const n = chanN(stats, chan);
+    if (n < Math.ceil(quota / 2)) warn.push(`channel ${chan} ${n}/${quota} quota`);
+  }
+  const absoluteBad = ratio(stats.enriched, items.length) < 0.7 ||
+    ratio(stats.media, items.length) < 0.35 ||
+    ["today", "new", "ai", "fun"].some((c) => chanN(stats, c) < 5);
+  const worse = prevItems.length >= 200 && (
+    ratio(stats.enriched, items.length) < ratio(prevStats.enriched, prevItems.length) - 0.15 ||
+    ratio(stats.media, items.length) < ratio(prevStats.media, prevItems.length) - 0.15 ||
+    ["today", "new", "ai", "fun"].some((c) =>
+      chanN(stats, c) < 5 && chanN(prevStats, c) >= 10));
+  if (items.length < minViable && prevItems.length >= 200 && !staleEscape)
+    block.push(`pool collapsed to ${items.length}`);
+  if (items.length < minViable && staleEscape && prevItems.length)
+    warn.push(`pool shrank to ${items.length}, publishing best-effort (stale prev)`);
+  if (absoluteBad && worse && !staleEscape)
+    block.push(`quality materially worse than prev (enriched=${stats.enriched}/${items.length} media=${stats.media})`);
+  else if (absoluteBad)
+    warn.push(`quality below absolute bar (enriched=${stats.enriched}/${items.length} media=${stats.media}); publishing: ${staleEscape ? "stale prev" : "not worse than prev"}`);
+  return { block, warn, staleEscape, minViable, stats };
 }

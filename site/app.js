@@ -11,7 +11,7 @@ const LANG = LANG_PREF==="zh"||LANG_PREF==="en" ? LANG_PREF : ((navigator.langua
 document.documentElement.lang = LANG==="zh" ? "zh-CN" : "en";
 const STR = {
   zh: {
-    channels: { following: "关注", recommend: "热门", news: "资讯", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "关注", recommend: "热门", news: "资讯", today: "近期热门", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "正在为你挑仓库…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
@@ -38,19 +38,19 @@ const STR = {
     disclaimer: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     disclaimerEn: "gitgit is a small independent tool, not affiliated with GitHub.",
     close: "关闭", back: "返回", menu: "菜单", channelsLabel: "频道", detailLabel: "详情", desktopNav: "桌面导航", skipToFeed: "跳到信息流", footnote: (n) => `脚注 ${n}`, taskDone: "已完成", taskTodo: "待办",
-    navHome: "首页", navDiscover: "发现", navMe: "个人主页", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知，刷到好项目星标一下", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
+    navHome: "首页", navDiscover: "发现", navMe: "个人主页", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知", notifEmptyUnread: "没有未读通知", notifEmptyMention: "没有提及你的通知", notifEmptyParticipating: "没有你参与的通知", notifMore: "只显示最近一批", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
     works: "作品", liked: "星标", forksTab: "复刻", followers: "粉丝", followingCount: "关注", likesCount: "获星", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
-    profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
-    emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库", profileSectionFail: "这一栏没刷出来，先看其他的", profileTruncated: (n,total)=> total?`只显示最近 ${n} 个（共 ${total} 个）`:`只显示最近 ${n} 个`,
+    profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "GitHub 限流了，过一会儿再试",
+    emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库", profileSectionFail: "这一栏没刷出来，先看其他的", profileTruncated: ()=>"还有更多，去 GitHub 看全部",
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注", feedEmpty: "这里刷完了，刷新看看新的",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注", feedEmpty: "这里刷完了，刷新看看新的",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `星标 ${s}`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，只有你能看到", newsNoArticle: "全文没抓到，先看摘要或阅读原文", commentsTruncated: (n, total) => `评论太多，只显示最近 ${n} 条（共 ${total} 条）`, notifCapped: "未读太多，只显示最近一批，全部标为已读可清掉", followingTruncated: "关注的人太多，只按最近 30 位作者刷", followingPartial: "部分关注作者没刷出来，先看这些", starredTruncated: "星标超过 1000，星标状态只回显最近 1000 个", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，只有你能看到", newsNoArticle: "全文没抓到，先看摘要或阅读原文", commentsTruncated: () => "更早的评论还没显示", followingPartial: "部分关注作者没刷出来，先看这些", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -74,7 +74,7 @@ const STR = {
     srcMentioned: "与你相关", srcFollowing: "关注的人更新", srcRelated: "星标相关", srcLiveNew: "实时新项目",
   },
   en: {
-    channels: { following: "Following", recommend: "Hot", news: "News", today: "Today", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "Following", recommend: "Hot", news: "News", today: "Recent hits", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "Picking repos for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
@@ -101,19 +101,19 @@ const STR = {
     disclaimer: "gitgit is a small independent tool, not affiliated with GitHub.",
     disclaimerEn: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     close: "Close", back: "Back", menu: "Menu", channelsLabel: "Channels", detailLabel: "Detail", desktopNav: "Desktop navigation", skipToFeed: "Skip to feed", footnote: (n) => `Footnote ${n}`, taskDone: "Done", taskTodo: "To do",
-    navHome: "Home", navDiscover: "Discover", navMe: "Profile", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications yet", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
+    navHome: "Home", navDiscover: "Discover", navMe: "Profile", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications", notifEmptyUnread: "No unread notifications", notifEmptyMention: "No mentions", notifEmptyParticipating: "Nothing you're participating in", notifMore: "Showing the latest batch", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
     works: "Works", liked: "Starred", forksTab: "Forks", followers: "Followers", followingCount: "Following", likesCount: "Stars", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
     pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
-    profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
-    emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet", profileSectionFail: "This tab did not load — showing what we have", profileTruncated: (n,total)=> total?`Showing the latest ${n} of ${total}`:`Showing the latest ${n}`,
+    profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — try again in a bit",
+    emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet", profileSectionFail: "This tab did not load — showing what we have", profileTruncated: ()=>"More on GitHub",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author", feedEmpty: "Nothing left here — refresh for more",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author", feedEmpty: "Nothing left here — refresh for more",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — only you can see this", newsNoArticle: "Full text unavailable — read the summary or the original", commentsTruncated: (n, total) => `Too many comments — showing the latest ${n} of ${total}`, notifCapped: "Too many unread — showing the latest batch; mark all read to clear", followingTruncated: "You follow many authors — swiping the latest 30", followingPartial: "Some followed authors failed to load", starredTruncated: "Over 1000 stars — star state shows the latest 1000", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — only you can see this", newsNoArticle: "Full text unavailable — read the summary or the original", commentsTruncated: () => "Earlier comments aren't shown yet", followingPartial: "Some followed authors failed to load", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -203,7 +203,14 @@ const mediaLoaded = (e) => {
     return;
   }
   if (!k) return;
+  /* v198 intrinsic size gate for every surface: stored w/h exists
+     on 2% of pool media, so badges/tracking pixels (1x1, 88x31)
+     loaded as covers. Reject tiny/strip images, keep fallback. */
+  const iw = t.naturalWidth || t.videoWidth || 0, ih = t.naturalHeight || t.videoHeight || 0;
+  const tiny = iw > 0 && (iw < 240 || ih < 120 || iw / Math.max(1, ih) > 4 || iw / Math.max(1, ih) < 0.25);
   if (k === "news") { if (t.naturalWidth >= 600 && t.naturalHeight >= 300) t.classList.add("loaded"); else t.remove(); }
+  else if (tiny && k === "slide") t.closest(".slide")?.classList.add("slide-broken");
+  else if (tiny && k === "gallery") t.closest(".gallery-item")?.remove();
   else if (k === "slide") { t.classList.add("loaded"); t.closest(".slide")?.classList.add("slide-loaded"); }
   else if (k === "gallery") { t.classList.add("loaded"); t.closest(".gallery-item")?.classList.add("loaded"); }
 };
@@ -239,9 +246,22 @@ const MEDIA_FALLBACK = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
 function safeMedia(u) {
   if (!u) return "";
   u = String(u).replace(/[\u0000-\u0020\u007f]/g, "");
-  if (/^https?:\/\//i.test(u)) return u;
-  if (/^\/\//.test(u)) return "https:" + u;
-  return "";
+  if (/^\/\//.test(u)) u = "https:" + u;
+  /* v198 host gate aligned with enrich: https only, no credentials,
+     odd ports, IP literals, localhost/private suffixes — pool media
+     is handed to every visitor's browser. */
+  try {
+    const url = new URL(u);
+    const host = url.hostname.toLowerCase().replace(/\.$/, "");
+    if (url.protocol !== "https:" || url.username || url.password ||
+        (url.port && url.port !== "443") || !host.includes(".") ||
+        host === "localhost" || host.endsWith(".localhost") ||
+        host.endsWith(".local") || host.endsWith(".internal") ||
+        host === "metadata.google.internal" || host.endsWith(".songsong.win") ||
+        /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":"))
+      return "";
+    return url.href;
+  } catch { return ""; }
 }
 const mediaSrc = (u) => safeMedia(u) || MEDIA_FALLBACK;
 const cssMediaUrl = (u) => { const v = safeMedia(u); return v ? `url(${JSON.stringify(v)})` : "none"; };
@@ -1162,16 +1182,14 @@ function whoFor(it) {
     if (has("cli", "terminal", "command-line")) tags.push("命令行爱好者");
     if (has("game", "games", "emulator")) tags.push("游戏开发");
     if (has("developer-tools", "devtools", "productivity")) tags.push("想提效的开发者");
-    if (it.language) tags.push(`${it.language} 开发者`);
-    if (!tags.length) tags.push("开源爱好者");
+    /* v198 evidence only: no fabricated audience, no language dup */
   } else {
     if (has("llm", "ai-agent", "ai-agents", "machine-learning", "ai", "mcp")) tags.push("AI builders");
     if (has("self-hosted", "homelab", "docker")) tags.push("Self-hosters");
     if (has("cli", "terminal", "command-line")) tags.push("CLI lovers");
     if (has("game", "games", "emulator")) tags.push("Game devs");
     if (has("developer-tools", "devtools", "productivity")) tags.push("Developers who like leverage");
-    if (it.language) tags.push(`${it.language} developers`);
-    if (!tags.length) tags.push("Open-source fans");
+    /* v198 evidence only */
   }
   return tags.slice(0, 3);
 }
@@ -1430,8 +1448,14 @@ async function translateText(text, opts = {}) {
   const hit = trCacheGet(key);
   if (hit) return hit;
   const prio = opts.prio ?? 3;
-  if (trInflight.has(key)) { trPromote(key, prio); return trInflight.get(key); }
   const epoch = trEpoch;
+  const inflightKey = `${epoch}:${key}`; /* v198 joiner not poisoned by old epoch/alive */
+  if (trInflight.has(inflightKey)) {
+    const rec = trInflight.get(inflightKey);
+    rec.waiters.push(opts.alive); trPromote(key, prio); return rec.job;
+  }
+  const waiters = [opts.alive];
+  const anyAlive = () => waiters.some((f) => !f || f());
   const job = (async () => {
     const chunks = [];
     let rest = String(text).trim();
@@ -1448,7 +1472,7 @@ async function translateText(text, opts = {}) {
     for (const c of chunks) {
       /* chunk-level slot: a 58-chunk README block no longer owns
          a slot end-to-end; P0 work interleaves between chunks */
-      const release = await trSlot(prio, opts.alive, key);
+      const release = await trSlot(prio, anyAlive, key);
       if (!release) throw new Error("tr dropped"); /* dead/epoch/shed */
       try { parts.push(await translateChunk(c, src, target)); }
       finally { release(); }
@@ -1458,8 +1482,8 @@ async function translateText(text, opts = {}) {
     if (epoch === trEpoch) trCacheSet(key, out);
     return out;
   })();
-  trInflight.set(key, job);
-  try { return await job; } finally { trInflight.delete(key); }
+  trInflight.set(inflightKey, { job, waiters });
+  try { return await job; } finally { trInflight.delete(inflightKey); }
 }
 const readmeTrState = new WeakMap(); /* v155 full README original/translated HTML */
 /* Auto-translate by default, zero trace on the card (松松定版: no */
@@ -1671,7 +1695,7 @@ function coverSources(it) {
 }
 /* Smart media: README demo video/GIF/screenshots mined at pool build, */
 /* Media quality gate (v33): banners/buttons/badges/low-info images */
-const LOW_MEDIA = /(deploy-on|open-btn|open-in|button|badge|shields\.io|banner|header[-_]?image|sponsor|star-history|skillicons)/i;
+const LOW_MEDIA = /(deploy-on|open-btn|open-in|button|badge|shields\.io|banner|header[-_]?image|sponsor|star-history|skillicons|\.svg([?#]|$)|scarf\.sh|buymeacoffee|ko-fi|patreon|discord\.com\/api\/guilds|pixel|tracking|analytics|(^|[\/_-])(logo|icon|favicon)([\/_.-]|$))/i;
 /* Honest kind: demo/shot/arch only on explicit evidence in the URL */
 function mediaKindOf(x) {
   const h = String(x?.u || "").toLowerCase();
@@ -1724,10 +1748,11 @@ function carouselSlides(it) {
   return [og, ...info];
 }
 function mediaKindLabel(x) {
-  return x.t === "info" ? T.mediaInfo : x.k === "og" ? T.mediaOg : x.k === "news" ? T.newsImage
-    : x.t === "video" ? T.mediaVideo : x.t === "gif" ? T.mediaGif
+  /* v198 only informative kinds labelled; 配图/项目卡片/介绍 are
+     internal taxonomy filler. Badge renderers hide empty label. */
+  return x.t === "video" ? T.mediaVideo : x.t === "gif" ? T.mediaGif
     : x.k === "arch" ? T.mediaArch : x.k === "demo" ? T.mediaDemo
-    : x.k === "shot" ? T.mediaShot : T.mediaImage;
+    : x.k === "shot" ? T.mediaShot : "";
 }
 /* v193 tag system: GitHub topics are author-written and include
    milestone junk ("100", "1000", "100-stars") that reads as nonsense
@@ -1741,10 +1766,14 @@ function meaningfulTopic(t) {
   if (/^\d+$/.test(s)) return false;
   if (!/[a-z]/.test(s)) return false;
   const seg = s.split("-");
-  if (seg.some((x) => /^\d+(k|m)?$/.test(x)) &&
-      seg.some((x) => ["star", "stars", "stargazer", "stargazers", "fork", "forks", "follower", "followers"].includes(x)))
+  const stems = ["star", "stars", "starred", "stargazer", "stargazers", "fork", "forks", "follower", "followers", "download", "downloads", "commit", "commits"];
+  if (seg.some((x) => /^\d+(k|m)?$/.test(x)) && seg.some((x) => stems.includes(x)))
     return false;
-  if (["stars", "stargazers", "1000stars", "new-star", "star-milestone"].includes(s)) return false;
+  /* v198 fused variants: 100starred, 1000star, 10k, hacktoberfest-2025 */
+  if (/^\d+(k|m)?(stars?|starred|forks?|followers?|downloads?|commits?)$/.test(s)) return false;
+  if (/^\d+(k|m)$/.test(s)) return false;
+  if (/^hacktoberfest-?\d*$/.test(s)) return false;
+  if (["stars", "stargazers", "new-star", "star-milestone"].includes(s)) return false;
   return true;
 }
 const SMART_TOPIC_DUP = {
@@ -1760,7 +1789,10 @@ const SMART_TOPIC_DUP = {
 const TOPIC_GROUPS = [
   ["ai", "ai-agent", "ai-agents", "agent", "agents", "agentic-ai", "llm-agent", "llm-agents"],
   ["awesome", "awesome-list", "awesome-lists"],
-  ["hacktoberfest", "hacktoberfest2024", "hacktoberfest2025", "hacktoberfest2026"],
+  ["hacktoberfest"],
+  ["algorithm", "algorithms", "algo"], ["data-structure", "data-structures"],
+  ["machine-learning", "ml"], ["deep-learning", "dl"],
+  ["open-source", "opensource"], ["self-hosted", "selfhosted"],
 ];
 const LANG_TOPIC = { go: ["go", "golang"], python: ["python"], javascript: ["javascript", "js"],
   typescript: ["typescript", "ts"], rust: ["rust"], java: ["java"], "c++": ["cpp", "cplusplus"],
@@ -1773,7 +1805,7 @@ function displayTopics(it, smartKeys = []) {
     const s = String(t).toLowerCase();
     if (!meaningfulTopic(s) || dup.has(s) || seen.has(s) || langDup.has(s)) return false;
     const g = TOPIC_GROUPS.findIndex((grp) => grp.includes(s));
-    if (g === 2) return false; /* event junk, same system as milestone filter */
+    if (g === 2) return false; /* event junk */
     if (g >= 0 && seenGroup.has(g)) return false;
     if (g >= 0) seenGroup.add(g);
     seen.add(s); return true;
@@ -2070,8 +2102,8 @@ function wireCarousel(card, it) {
     if (!badge) return;
     badge.textContent = mediaKindLabel(slides[idx]);
     const el = track.children[idx];
-    badge.classList.toggle("show",
-      slides[idx].t === "info" || el?.classList.contains("slide-loaded"));
+    badge.classList.toggle("show", !!badge.textContent &&
+      el?.classList.contains("slide-loaded"));
   };
   syncBadge(0);
   track.addEventListener("load", () => {
@@ -2362,26 +2394,32 @@ function ambSlideUrl(slide) {
   const vid = slide?.querySelector("video"), img = slide?.querySelector("img");
   return vid?.currentSrc || vid?.src || img?.currentSrc || img?.src || "";
 }
+const ambNegAt = new Map(); /* v198 short negative cache */
 function ambEnsure(url, vid, done) {
   url = safeMedia(url);
   if (!url) return;
   if (ambCache.has(url)) { const c = ambCache.get(url); if (c) done(c); return; }
-  /* v190: slow image + carousel scroll rAF used to spawn a probe
-     Image per frame for the same URL. One probe, many waiters. */
-  if (ambInflight.has(url)) { ambInflight.get(url).push(done); return; }
-  ambInflight.set(url, [done]);
+  if (Date.now() - (ambNegAt.get(url) || 0) < 60000) return;
+  /* v198 keep only latest waiter: carousel rAF pushed noop waiters
+     unbounded on a hung probe; probe has a timeout now. */
+  if (ambInflight.has(url)) { ambInflight.set(url, done); return; }
+  ambInflight.set(url, done);
+  let settled = false;
   const finish = (colors) => {
-    ambCache.set(url, colors); ambTrim(ambCache, 240);
-    const waiters = ambInflight.get(url) || []; ambInflight.delete(url);
-    if (colors) waiters.forEach((d) => { try { d(colors); } catch {} });
+    if (settled) return; settled = true;
+    const waiter = ambInflight.get(url); ambInflight.delete(url);
+    if (colors) { ambCache.set(url, colors); ambTrim(ambCache, 240); ambNegAt.delete(url); }
+    else { ambNegAt.set(url, Date.now()); ambTrim(ambNegAt, 240); }
+    if (colors && waiter) { try { waiter(colors); } catch {} }
   };
   if (vid && vid.readyState >= 2) {
     try { finish(ambSample(vid)); return; } catch { /* tainted */ }
   }
   const probe = new Image();
   probe.crossOrigin = "anonymous";
-  probe.onload = () => { try { finish(ambSample(probe)); } catch { finish(null); } };
-  probe.onerror = () => finish(null);
+  const timer = setTimeout(() => { probe.src = ""; finish(null); }, 4000);
+  probe.onload = () => { clearTimeout(timer); try { finish(ambSample(probe)); } catch { finish(null); } };
+  probe.onerror = () => { clearTimeout(timer); finish(null); };
   probe.src = url;
 }
 function ambFromCard(card, prefetchOnly) {
@@ -2667,13 +2705,14 @@ const observer = new IntersectionObserver((entries) => {
       if (near) ambFromCard(near, true);
     refreshCommentCounts();
     renderDetailRail(itemByFull.get(full));
-    // preload next covers (OG + demo) so swiping never lands on blank
-    for (const next of cards.slice(idx + 1, idx + 4)) {
-      next.querySelectorAll(".media img").forEach((img) => { if (img.loading === "lazy") img.loading = "eager"; });
-      const item = itemByFull.get(next.dataset.full);
-      if (item) for (const x of carouselSlides(item).slice(0, 2))
-        if (x.t !== "video" && safeMedia(x.u)) { const pre = new Image(); pre.src = safeMedia(x.u); }
-    }
+    /* v198 preload only next card's first image; settled first
+       image is the LCP candidate, rest stay lazy (was: next 3
+       cards x all slides eager + duplicate Image() preloads). */
+    const firstImg = card.querySelector(".media img");
+    if (firstImg) { firstImg.loading = "eager"; firstImg.fetchPriority = "high"; }
+    const nextCard = cards[idx + 1];
+    const nextImg = nextCard?.querySelector(".media img");
+    if (nextImg && nextImg.loading === "lazy") nextImg.loading = "eager";
     for (const near of [cards[idx + 1], cards[idx - 1]]) {
       const nFull = near?.dataset.full;
       if (nFull && near && itemByFull.get(nFull)?.kind !== "news" && !detailCacheGet(nFull) && feedPool?.byName.has(nFull))
@@ -2957,15 +2996,15 @@ async function applyReadmeLanguage(item, full) {
 }
 /* Browser twin of enrich.js extractMediaList (detail direct chain). */
 function extractMediaClient(md, full, branch) {
-  const BAD = /(shields\.io|badge|codecov|travis|circleci|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg(\?|$)|actions\/workflows|skillicons|devicon|deploy-on|open-btn|open-in|button)/i;
+  const BAD = /(shields\.io|badge|codecov|travis|circleci|appveyor|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg([?#]|$)|actions\/workflows|wakatime|hits\.|visitor|profile-counter|readme-typing|skillicons|devicon|deploy-on|open-btn|open-in|button|scarf\.sh|buymeacoffee|ko-fi|patreon|discord\.com\/api\/guilds|pixel|tracking|analytics)/i;
   const LOGO = /(^|[\/_-])(logo|icon|favicon|avatar|banner|header|cover|og[-_]?image)([\/_.-]|$)/i;
   const found = []; let m, pos = 0;
   const mdImg = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
   while ((m = mdImg.exec(md)) && found.length < 40) found.push({ url: m[2], alt: m[1] || "", pos: pos++ });
   const htmlImg = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
   while ((m = htmlImg.exec(md)) && found.length < 56) {
-    const w = m[0].match(/width=["']?(\d+)/i);
-    const h = m[0].match(/height=["']?(\d+)/i);
+    const w = m[0].match(/width=["']?(\d+)(?!%)/i);
+    const h = m[0].match(/height=["']?(\d+)(?!%)/i);
     if (w && parseInt(w[1], 10) < 240) continue;
     if (h && parseInt(h[1], 10) <= 80) continue;
     found.push({ url: m[1], alt: "", w: w ? +w[1] : null, h: h ? +h[1] : null, pos: pos++ });
@@ -2988,9 +3027,10 @@ function extractMediaClient(md, full, branch) {
     const hint = `${c.alt} ${u}`.toLowerCase();
     const kind = mediaKindOf({ u: hint });
     const isDemo = kind === "demo", isShot = kind === "shot", isArch = kind === "arch";
-    if (!isVideo && !isGif && LOGO.test(u) && !isShot && !isDemo) continue;
+    if (!isVideo && LOGO.test(u)) continue; /* v198 logo incl gif */
+    if (!safeMedia(u)) continue;
     seen.add(u);
-    let score = isVideo ? 100 : isGif ? 90 : 50;
+    let score = isVideo ? 100 : isGif ? 58 : 50; /* v198 align server */
     if (isDemo) score += 30; if (isShot) score += 22; if (isArch) score += 8;
     if (c.w >= 800) score += 10;
     score += Math.max(0, 12 - c.pos);
@@ -3095,10 +3135,21 @@ const FEED_URLS = [
   "/feed.json",
 ];
 let feedPool = null;       // {generated_at, items, byName}
-let feedPoolPromise = null;
+let feedPoolPromise = null, feedPoolForceQueued = false;
 async function loadFeedPool(force = false) {
   if (feedPool && !force) return feedPool;
-  if (feedPoolPromise) return feedPoolPromise;
+  /* v198 force during a plain load queues a real refresh after it
+     instead of silently returning the in-flight promise. */
+  if (feedPoolPromise) {
+    if (!force) return feedPoolPromise;
+    if (!feedPoolForceQueued) {
+      feedPoolForceQueued = true;
+      feedPoolPromise.catch(() => {}).then(() => {
+        feedPoolForceQueued = false; loadFeedPool(true).catch(() => {});
+      });
+    }
+    return feedPoolPromise;
+  }
   feedPoolPromise = (async () => {
     /* v183 sequential sources: raw first (hourly pool, usually
        freshest); the ~600KB site copy is downloaded ONLY when raw
@@ -3116,18 +3167,25 @@ async function loadFeedPool(force = false) {
           data.items.length > 5000)
         throw new Error("feed invalid items");
       const seenNames = new Set();
+      const strArr = (v) => v == null ||
+        (Array.isArray(v) && v.every((x) => typeof x === "string"));
       for (const i of data.items) {
+        /* v198 aligned with pool validatePool: lowercase dup,
+           string-array topics/channels, media entry shape/host */
         if (!i || typeof i !== "object" || !validFullName(i.full_name) ||
             i.owner !== i.full_name.split("/")[0] ||
             i.name !== i.full_name.split("/")[1] ||
-            seenNames.has(i.full_name) ||
+            seenNames.has(i.full_name.toLowerCase()) ||
             !Number.isFinite(i.stars) || i.stars < 0 ||
             !Number.isFinite(i.forks) || i.forks < 0 ||
-            (i.topics != null && !Array.isArray(i.topics)) ||
-            (i.channels != null && !Array.isArray(i.channels)) ||
-            (i.media_list != null && !Array.isArray(i.media_list)))
+            !strArr(i.topics) || !strArr(i.channels) ||
+            (i.media_list != null && (!Array.isArray(i.media_list) ||
+              i.media_list.some((m) => !m || typeof m !== "object" ||
+                !["img", "gif", "video"].includes(m.t) ||
+                typeof m.u !== "string" ||
+                !(m.u.startsWith("@") || safeMedia(m.u))))))
           throw new Error("feed invalid item");
-        seenNames.add(i.full_name);
+        seenNames.add(i.full_name.toLowerCase());
       }
       return data;
     };
@@ -3352,9 +3410,8 @@ async function loadFeed(reset, opts = {}) {
       const data = await res.json();
       if (bailIfStale()) return;
       if (!res.ok) throw new Error(data.error || "following failed");
-      /* v184 consume truncated/partial instead of silent caps */
-      if (data.truncated) toast(T.followingTruncated);
-      else if (data.partial) toast(T.followingPartial);
+      /* v198 truncated is internal cap state, never toasted */
+      if (data.partial) toast(T.followingPartial);
       page = 1;
       hasMore = false;
       items = (data.items || []).map(borrowFromPool).filter((it) =>
@@ -3675,7 +3732,7 @@ function renderDetailRail(it) {
       <div class="detail-rail-sec gallery-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
         <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
           ${x.t === "video" ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
-            : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery">`}
+            : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
       <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
@@ -4982,8 +5039,17 @@ function poolProfile(login) {
     is_following: followingSet.has(login.toLowerCase()), partial: true, /* v180 no fake unfollowed */
   };
 }
+const profileInflight = new Map(); /* v198 single-flight per login */
 async function openProfile(login, push = true, tab = "works") {
   if (!validLogin(login)) return;
+  const key = login.toLowerCase();
+  if (profileInflight.has(key)) return profileInflight.get(key);
+  const job = openProfileOnce(login, push, tab)
+    .finally(() => profileInflight.delete(key));
+  profileInflight.set(key, job);
+  return job;
+}
+async function openProfileOnce(login, push = true, tab = "works") {
   if (profileCtx && profileCtx.login.toLowerCase() === login.toLowerCase() &&
       profileCtx.data && !profileCtx.data.partial &&
       profileCtx.authEpoch === authEpoch &&
@@ -5197,7 +5263,9 @@ function renderProfile() {
   /* rate-limit: silent degrade, never a toast (松松定版) */
   const u = data.user;
   const items = tab === "works" ? data.works : tab === "forks" ? (data.forks || []) : data.liked;
-  const totalStars = data.works.reduce((sum, it) => sum + (it.stars || 0), 0);
+  const worksPartial = !!(data.sections?.repos?.truncated || data.cacheTruncated);
+  const totalStars = worksPartial ? null
+    : data.works.reduce((sum, it) => sum + (it.stars || 0), 0); /* v198 no partial sum as total */
   const sec = data.sections || {};
   const tabSec = tab === "liked" ? sec.starred : sec.repos;
   const sectionNote = tabSec && !tabSec.ok
@@ -5215,7 +5283,7 @@ function renderProfile() {
     <div class="profile-row">
       <span class="avatar-wrap profile-avatar-wrap"><span class="avatar-fallback">${esc((u.login||"?")[0].toUpperCase())}</span><img class="profile-avatar" src="${esc(mediaSrc(u.avatar))}" alt="" data-err="remove"></span>
       <div class="profile-counts">
-        <span><b>${fmt(totalStars)}</b><small>${T.likesCount}</small></span>
+        <span><b>${totalStars == null ? "—" : fmt(totalStars)}</b><small>${T.likesCount}</small></span>
         <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.following)}</b><small>${T.followingCount}</small></span>
         <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.followers)}</b><small>${T.followers}</small></span>
         <span><b>${fmt(u.public_repos ?? data.works.length)}</b><small>${T.works}</small></span>
@@ -5330,7 +5398,15 @@ function openAuthorFeed(login, items, startFull, tab, push = true) {
 
 let discoverLoaded = false, discoverAt = 0, discoverGen = 0; /* v180 */
 async function renderDiscover(force = false) {
-  if (discoverLoaded && !force && Date.now() - discoverAt < 10*60*1000) return;
+  if (discoverLoaded && !force && Date.now() - discoverAt < 10*60*1000) {
+    /* v198 cached data, but chip active state always syncs */
+    discoverEl.querySelectorAll("[data-channel]").forEach((chip) => {
+      const on = chip.dataset.channel === channel;
+      chip.classList.toggle("active", on);
+      chip.setAttribute("aria-pressed", String(on));
+    });
+    return;
+  }
   discoverLoaded = true; discoverAt = Date.now();
   const dgen = ++discoverGen;
   discoverEl.innerHTML = pageShell({ title: T.navDiscover, backId: "discoverBack", actions: `<button class="btn ghost" id="discoverRefresh">${T.refresh}</button>`, body: `
@@ -5376,12 +5452,12 @@ async function renderDiscover(force = false) {
     }
     const topTopics = [...topicCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14);
     const topLangs = [...langCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
-    /* v193 counts carry their unit — a bare "ai · 227" reads as a
-       mystery number; it is pool repos carrying that topic/language */
-    $("#topicRank").innerHTML = topTopics.map(([t, n]) =>
-      `<button class="chip discover-chip" data-topic="${esc(t)}">${esc(t)} · ${LANG === "zh" ? `${n} 个项目` : `${n} repos`}</button>`).join("");
-    $("#langRank").innerHTML = topLangs.map(([l, n]) =>
-      `<button class="chip discover-chip" data-lang="${esc(l)}">${esc(l)} · ${LANG === "zh" ? `${n} 个项目` : `${n} repos`}</button>`).join("");
+    /* v198 no pool counts: sample frequency read as GitHub totals
+       and disagreed with click results. Ranked chips only. */
+    $("#topicRank").innerHTML = topTopics.map(([t]) =>
+      `<button class="chip discover-chip" data-topic="${esc(t)}">${esc(t)}</button>`).join("");
+    $("#langRank").innerHTML = topLangs.map(([l]) =>
+      `<button class="chip discover-chip" data-lang="${esc(l)}">${esc(l)}</button>`).join("");
     discoverEl.querySelectorAll("[data-topic]").forEach((b) =>
       b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     discoverEl.querySelectorAll("[data-lang]").forEach((b) =>
@@ -5389,9 +5465,9 @@ async function renderDiscover(force = false) {
     $("#hotAuthors").innerHTML = authors.map((it) => `
       <button class="author-row" data-login="${esc(it.owner)}">
         <img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="hide">
-        <span class="author-main"><b>${esc(it.owner)}</b><small>${esc(shortHook(it))}</small></span>
+        <span class="author-main"><b>${esc(it.owner)}</b><small>${esc(it.name)}</small></span>
         <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
-      </button>`).join("");
+      </button>`).join(""); /* v198 stars belong to the named repo */
     discoverEl.querySelectorAll(".author-row").forEach((row) => {
       row.addEventListener("click", () => openProfile(row.dataset.login));
     });
@@ -5530,7 +5606,7 @@ function renderSettings() {
         `<div class="settings-row"><span>@${esc(login)}</span>
          <button class="copy-btn" data-unblock="${esc(login)}">${T.restore}</button></div>`).join("")
         || emptyState(ICONS.person, T.blockedEmpty)}
-      ${notInterested.size ? `<button class="settings-row-btn" id="settingsClearNI">${T.notInterested} · ${notInterested.size} · ${T.clearAll}</button>` : ""}
+      ${notInterested.size ? `<button class="settings-row-btn" id="settingsClearNI">${T.notInterested} · ${T.clearAll}</button>` : ""}
     </div>
     <h3 class="settings-title">${T.addHome} / ${T.guide}</h3>
     <div class="settings-card">
@@ -5594,7 +5670,7 @@ function renderSettings() {
       const res = await fetchTimeout("/api/comments?held=1", {}, 9000);
       const data = await res.json();
       card.innerHTML = (data.held_total > (data.held?.length || 0)
-        ? `<div class="settings-row"><span>${data.held.length} / ${data.held_total}</span></div>` : "") +
+        ? `<div class="settings-row"><span>${LANG === "zh" ? `待审核 ${data.held_total} 条` : `${data.held_total} awaiting review`}</span></div>` : "") +
         (data.held?.length ? data.held.map((c) => `
         <div class="settings-row"><span>@${esc(c.login)} · ${esc(c.repo)}<br>${esc(c.body)}</span></div>
         <div class="segmented">
@@ -5878,10 +5954,10 @@ function paintCommentCounts() {
     el.textContent = c && c.n > 0 ? fmt(c.n) : T.comments;
   });
 }
-let commentCountsBusy = false;
+let commentCountsBusy = false, commentCountsDirty = false;
 async function refreshCommentCounts() {
   paintCommentCounts();
-  if (commentCountsBusy) return;
+  if (commentCountsBusy) { commentCountsDirty = true; return; } /* v198 rerun after */
   const now = Date.now();
   const want = [...new Set([...document.querySelectorAll("[data-comment-count]")]
     .map((el) => el.dataset.commentCount))]
@@ -5900,6 +5976,7 @@ async function refreshCommentCounts() {
     }
   } catch { /* counts are decoration; stay silent */ }
   commentCountsBusy = false;
+  if (commentCountsDirty) { commentCountsDirty = false; refreshCommentCounts(); }
 }
 function relTime(ts) {
   const t = typeof ts === "number" ? ts : Date.parse(ts);
@@ -6112,7 +6189,6 @@ function openListFeed(items, startFull, backLabel, backFn) {
 async function openTopicFeed(topic) { /* v179 topicGen token, declared with sheet state */
   const gen = ++topicGen;
   sheetStack.length = 0; closeSheet(); /* close ALL layers, not one */
-  toast(`#${topic.replace(/^lang:/, "")}`);
   try {
     await loadFeedPool().catch(() => null);
     if (gen !== topicGen) return;
@@ -6289,7 +6365,7 @@ async function renderLibrary(tab, backFn, shown = 30) {
   if (token !== libraryRenderToken) return;
   const items = resolved.filter(Boolean);
   box.innerHTML = items.length
-    ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>${list.length > shown ? `<button class="btn ghost library-more" id="libraryMore">${T.loadMore} · ${shown}/${list.length}</button>` : ""}`
+    ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>${list.length > shown ? `<button class="btn ghost library-more" id="libraryMore">${T.loadMore}</button>` : ""}`
     : errorState(T.loadFail, "libraryRetry");
   $("#libraryMore")?.addEventListener("click", () => renderLibrary(tab, undefined, shown + 30));
   $("#libraryRetry")?.addEventListener("click", () => renderLibrary(tab));
@@ -6350,7 +6426,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=197") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=198") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -6607,7 +6683,7 @@ if ("serviceWorker" in navigator) {
 }
 
 /* notifications center (GitHub notifications scope) ---------- */
-let notifFilter = "all", notifItems = [], notifGen = 0, notifMarkedAll = false, notifCapped = false; /* v184 unread_capped */
+let notifFilter = "all", notifItems = [], notifGen = 0, notifMarkedAll = false, notifHasMore = false, notifInflight = null;
 function reasonLabel(r) {
   return { mention: T.reasonMention, team_mention: T.reasonMention,
     participating: T.reasonParticipating, subscribed: T.reasonSubscribed,
@@ -6616,6 +6692,11 @@ function reasonLabel(r) {
     assign: T.reasonAssign, security_alert: LANG === "zh" ? "安全提醒" : "Security alert", state_change: LANG === "zh" ? "状态变更" : "State change" }[r] || (LANG === "zh" ? "通知" : "Notification");
 }
 async function openNotifications(push = true) {
+  if (notifInflight) return notifInflight; /* v198 single-flight */
+  notifInflight = openNotificationsOnce(push).finally(() => { notifInflight = null; });
+  return notifInflight;
+}
+async function openNotificationsOnce(push = true) {
   const gen = ++notifGen; notifMarkedAll = false; /* v179 generation token */
   const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
@@ -6652,7 +6733,7 @@ async function openNotifications(push = true) {
     if (gen !== notifGen) return;
     const nd = await res.json();
     notifItems = nd.items || [];
-    notifCapped = !!(nd.unread_capped || nd.has_more); /* v184 */
+    notifHasMore = !!nd.has_more; /* v198 has_more != unread overflow */
     if (notifMarkedAll) notifItems.forEach((i) => { i.unread = false; });
   } catch {
     if (gen !== notifGen) return;
@@ -6671,17 +6752,21 @@ function renderNotifList() {
     notifFilter === "all" ? true
     : notifFilter === "unread" ? i.unread
     : notifFilter === "mention" ? /mention/.test(i.reason)
-    : ["participating", "comment", "author", "review_requested"].includes(i.reason));
-  list.innerHTML = (notifCapped && !notifMarkedAll
-      ? `<p class="list-note">${esc(T.notifCapped)}</p>` : "") +
+    : ["participating", "comment", "author", "review_requested",
+       "assign", "mention", "team_mention"].includes(i.reason)); /* v198 GitHub participating */
+  const emptyCopy = { all: T.notifEmpty, unread: T.notifEmptyUnread,
+    mention: T.notifEmptyMention, participating: T.notifEmptyParticipating }[notifFilter];
+  list.innerHTML = (notifHasMore && items.length &&
+      (notifFilter === "all" || notifFilter === "unread")
+      ? `<p class="list-note">${esc(T.notifMore)}</p>` : "") +
     (items.length ? items.map((i) => `
     <button class="notif-row${i.unread ? " unread" : ""}" data-id="${esc(i.id)}" data-repo="${esc(i.repo)}">
       <span class="avatar-wrap"><span class="avatar-fallback">${esc((i.repo || "?")[0].toUpperCase())}</span>${i.avatar ? `<img src="${esc(mediaSrc(i.avatar))}" alt="" loading="lazy" data-err="remove">` : ""}</span>
       <span class="notif-main"><b>${esc(i.title)}</b>
-      <small>${esc(i.repo)} · ${esc(reasonLabel(i.reason))} · ${esc(freshness({ pushed_at: i.updated_at }))}</small></span>
+      <small>${esc(i.repo)} · ${esc(reasonLabel(i.reason))}${relTime(i.updated_at) ? " · " + esc(relTime(i.updated_at)) : ""}</small></span>
       ${i.unread ? `<span class="notif-dot" aria-label="${T.notifUnread}"></span>` : ""}
     </button>`).join("")
-    : emptyState(ICONS.bell, T.notifEmpty));
+    : emptyState(ICONS.bell, emptyCopy));
   list.querySelectorAll(".notif-row").forEach((row) =>
     row.addEventListener("click", async () => {
       const tok = (renderNotifList._t = (renderNotifList._t || 0) + 1); /* v185 */
@@ -6689,9 +6774,16 @@ function renderNotifList() {
       if (item?.unread) {
         item.unread = false; row.classList.remove("unread");
         row.querySelector(".notif-dot")?.remove();
+        /* v198 mark-read failure rolls back instead of resurrecting */
         fetchTimeout("/api/notifications", { method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: item.id }) }, 9000).catch(() => {});
+          body: JSON.stringify({ id: item.id }) }, 9000)
+          .then((r) => { if (!r.ok) throw new Error("mark"); })
+          .catch(() => { item.unread = true; renderNotifList(); toast(T.loadFail); });
+      }
+      if (item?.html_url && safeHref(item.html_url)) {
+        window.open(safeHref(item.html_url), "_blank", "noopener");
+        return; /* v198 subject first, repo detail is secondary */
       }
       if (row.dataset.repo && validFullName(row.dataset.repo)) {
         try {

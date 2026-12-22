@@ -33,6 +33,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      - name: Snapshot previous pool
+        run: cp site/feed.json /tmp/prev-feed.json || true
       - name: Build feed.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -48,7 +50,7 @@ jobs:
       # v193 pool CI quality gate on the CANDIDATE pool: a degraded
       # build must fail here, not commit and let guards go red after.
       - name: Validate pool quality
-        run: node scripts/check-feed-pool.mjs
+        run: node scripts/check-feed-pool.mjs site/feed.json /tmp/prev-feed.json
       - name: Commit if changed
         run: |
           if git diff --quiet -- site/feed.json; then

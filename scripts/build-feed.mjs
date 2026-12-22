@@ -13,7 +13,8 @@ import { parseReadme, cleanDescription, scoreRepo, channelTags, normalizeRepo, r
    keeps network + publish side effects only. */
 import { DAY, nameKey, dedupeByName, applyChannels, mergeFresh, slimPool,
   trimToBudget, QUOTA, selectPool, probeCandidates, probeStopStatus,
-  enrichCandidates } from "./feed-logic.mjs";
+  enrichCandidates, validatePool, publishDecision, POOL_SCHEMA_VERSION }
+  from "./feed-logic.mjs";
 
 const OUT = new URL("../site/feed.json", import.meta.url);
 const TOKEN = process.env.GITHUB_TOKEN || "";
@@ -134,7 +135,12 @@ async function readCapped(res, cap = 300000) { /* v181 bounded download */
   try { await reader.cancel(); } catch {}
   return out.slice(0, cap);
 }
+/* v198 enrich rate-limit stop: probe/search stopped on 403/429,
+   enrich kept hammering raw (8 workers x up to 11 names, ~3960
+   doomed requests/build). One shared stop flag for main+zh. */
+let enrichStopped = 0;
 async function enrichOne(item, zhOnly = false) {
+  if (enrichStopped) return;
   /* v179: stamp only on a definitive answer. A transient failure
      (network/timeout/5xx) used to stamp enriched_at anyway, locking
      stale/no media in for 7 days; now it back-dates the stamp so
@@ -148,10 +154,11 @@ async function enrichOne(item, zhOnly = false) {
   const readmeNames = ["README.md", "README.markdown", "README.rst", "README", "readme.md"];
   let sawTransient = false, found = false;
   for (const name of zhOnly ? [] : readmeNames) { /* v192 zh-only: no main README refetch */
-    if (found) break;
+    if (found || enrichStopped) break;
     try {
       const res = await fetch(rawRepoUrl(item.full_name, item.default_branch, name),
         { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(10000) });
+      if (probeStopStatus(res.status)) { enrichStopped = res.status; sawTransient = true; break; }
       if (res.status === 404) continue;
       if (!res.ok) { sawTransient = true; continue; }
       const md = await readCapped(res);
@@ -173,7 +180,7 @@ async function enrichOne(item, zhOnly = false) {
       definitive = true; /* only after read+parse succeeded */
     } catch { sawTransient = true; /* try next candidate / retry cycle */ }
   }
-  if (!zhOnly && !found && !sawTransient) { /* every candidate 404: README gone */
+  if (!zhOnly && !found && !sawTransient && !enrichStopped) { /* every candidate 404: README gone */
     definitive = true;
     item.summary = null; item.media = null; item.media_list = [];
     item.install = null; item.deploy = []; item.hook = cleanDescription(item.description);
@@ -183,9 +190,10 @@ async function enrichOne(item, zhOnly = false) {
      6 doomed 404s every refresh cycle (~2124 requests/cycle); probe
      at most monthly when absent, weekly refresh when present (the
      old code froze summary_zh forever once found). */
-  const zhAge = Date.now() - Date.parse(item.zh_checked_at || 0);
+  const zhStamp = Date.parse(item.zh_checked_at || "");
+  const zhAge = Number.isFinite(zhStamp) ? Date.now() - zhStamp : Infinity;
   const zhDue = !item.summary_zh ? zhAge > 30 * DAY : zhAge > 7 * DAY;
-  if (zhDue && !process.env.SKIP_ZH) {
+  if (zhDue && !process.env.SKIP_ZH && !enrichStopped) {
     const names = ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
                    "README.zh.md", "README_zh-CN.md", "README-zh.md"];
     let zhDefinitive = true, zhFound = false;
@@ -193,10 +201,11 @@ async function enrichOne(item, zhOnly = false) {
        first usable zh README instead of firing all 6 requests for
        every repo that has README.zh-CN.md (the common case). */
     for (const name of names) {
-      if (zhFound) break;
+      if (zhFound || enrichStopped) break;
       try {
         const r = await fetch(rawRepoUrl(item.full_name, item.default_branch, name),
           { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(8000) });
+        if (probeStopStatus(r.status)) { enrichStopped = r.status; zhDefinitive = false; break; }
         if (r.ok) {
           const text = await readCapped(r);
           const parsed = parseReadme(text, item.full_name, item.default_branch, item.description);
@@ -206,9 +215,13 @@ async function enrichOne(item, zhOnly = false) {
         if (r.status !== 404) zhDefinitive = false; /* v181 transient != absent */
       } catch { zhDefinitive = false; }
     }
-    if (zhDefinitive && !zhFound) item.summary_zh = null; /* zh README deleted */
-    item.zh_checked_at = new Date(zhDefinitive || zhFound ? Date.now()
-      : Date.now() - 29 * DAY).toISOString(); /* transient: retry in ~1d, not 30 */
+    if (zhDefinitive && !zhFound && !enrichStopped) item.summary_zh = null; /* zh README deleted */
+    /* v198 backdate by threshold tier: with summary_zh the due bar
+       is 7d, so -29d was instantly due again (hourly 6-probe loop).
+       Transient retries in ~1d in both tiers; rate-stop leaves the
+       stamp untouched so the next build retries the queue. */
+    if (!enrichStopped) item.zh_checked_at = new Date(zhDefinitive || zhFound ? Date.now()
+      : Date.now() - (item.summary_zh ? 6 : 29) * DAY).toISOString();
   }
   if (!item.hook) item.hook = cleanDescription(item.description);
   /* v192: zh-only probe must not restamp enriched_at (393 missing
@@ -407,17 +420,8 @@ async function main() {
   if (probe.length) console.log(`stock verify: probed ${probeAttempted}/${probe.length}, evicted ${verifiedRemoved}`);
 
   let items = pickPool(); /* v189 re-select backfills probe evictions */
-  /* v183 small-channel quota warning: quota seats are a floor the
-     pool is supposed to meet; when a channel cannot fill even half
-     its quota (query rot, topic drift), say so loudly in log+feed
-     instead of silently shipping a starved channel. */
-  for (const [chan, quota] of Object.entries(QUOTA)) {
-    const n = items.filter((i) => (i.channels || []).includes(chan)).length;
-    if (n < Math.ceil(quota / 2)) {
-      warnings.push(`channel ${chan} ${n}/${quota} quota`);
-      console.log(`WARNING channel ${chan} only ${n}/${quota} quota seats filled`);
-    }
-  }
+  /* v198 channel warnings come from publishDecision (one source
+     with checker) at publish time below. */
 
   /* v176 gates before enrich: a doomed build must not burn up to 360
      README fetches before discovering it will keep the previous feed.
@@ -449,13 +453,17 @@ async function main() {
   let done = 0;
   const queue = [...candidates];
   await Promise.all(Array.from({ length: 8 }, async () => {
-    while (queue.length) {
+    while (queue.length && !enrichStopped) {
       if (remainingMs() < 45000) break; /* publish what we have */
       const it = queue.shift();
       await enrichOne(it, zhOnlySet.has(it));
       if (++done % 60 === 0) console.log("enriched", done, "/", candidates.length);
     }
   }));
+  if (enrichStopped) {
+    warnings.push(`enrich stopped: GitHub ${enrichStopped} after ${done} candidates`);
+    console.log("WARNING " + warnings[warnings.length - 1]);
+  }
 
   for (const it of items) {
     it.score = scoreRepo(it, now);
@@ -465,6 +473,8 @@ async function main() {
 
   slimPool(items);
   const feed = {
+    schema_version: POOL_SCHEMA_VERSION, /* v198 */
+    build_kind: "full",
     generated_at: new Date().toISOString(), /* v181 completion, not start */
     source: "github-actions",
     count: items.length,
@@ -479,41 +489,22 @@ async function main() {
     verified_retained: items.filter((i) =>
       now - (Date.parse(i.verified_at || "") || 0) <= 3 * DAY).length, /* v189 retained coverage */
     verified_removed: verifiedRemoved,
+    enrich_stopped: enrichStopped, /* v198 0 = ran out */
     errors,
     warnings,
     items,
   };
-  /* v179 publish quality gate: a fresh-but-degraded pool (enrich
-     outage, whole channels missing) used to overwrite a good pool
-     and serve silently for an hour — patrol only checks age and
-     guards never read feed.json. Keep the previous pool instead.
-     v183 compare against prev: reject only when materially WORSE
-     than what is already serving (absolute thresholds alone froze
-     the pool when prev itself was degraded — every fresh build
-     failed the same absolute bar), and never in stale-escape mode
-     above the viable floor. */
-  const chanCount = (c, list = items) => list.filter((i) => (i.channels || []).includes(c)).length;
+  /* v198 publish decision single source (feed-logic): build and
+     checker now reach the same verdict; hard schema invariants
+     validatePool always block. */
   const prevItems = prev.items || [];
-  const ratio = (n, d) => (d ? n / d : 0);
-  const prevEnriched = prevItems.filter((i) => i.summary || (i.media_list || []).length).length;
-  const prevMedia = prevItems.filter((i) => (i.media_list || []).length).length;
-  const absoluteBad =
-    feed.enriched_count < items.length * 0.7 ||
-    feed.with_media < items.length * 0.35 ||
-    ["today", "new", "ai", "fun"].some((c) => chanCount(c) < 5);
-  const worseThanPrev = prevItems.length >= 200 && (
-    ratio(feed.enriched_count, items.length) < ratio(prevEnriched, prevItems.length) - 0.15 ||
-    ratio(feed.with_media, items.length) < ratio(prevMedia, prevItems.length) - 0.15 ||
-    ["today", "new", "ai", "fun"].some((c) => chanCount(c) < 5 && chanCount(c, prevItems) >= 10));
-  if (absoluteBad && worseThanPrev && !staleEscape) {
-    console.error(`quality gate: enriched=${feed.enriched_count} media=${feed.with_media} ` +
-      `today=${chanCount("today")} new=${chanCount("new")} fun=${chanCount("fun")}; keeping previous feed.json`);
+  const decision = publishDecision(feed, prev, prevAge);
+  for (const w of decision.warn) { warnings.push(w); console.log("WARNING " + w); }
+  const schema = validatePool(feed, { now });
+  if (decision.block.length || schema.fail.length) {
+    console.error("publish gate: " + [...decision.block, ...schema.fail].join("; ") +
+      "; keeping previous feed.json");
     process.exit(1);
-  }
-  if (absoluteBad) {
-    warnings.push(`quality below absolute bar (enriched=${feed.enriched_count}/${items.length} ` +
-      `media=${feed.with_media}); publishing: ${staleEscape ? "stale prev" : "not worse than prev"}`);
-    console.log("WARNING " + warnings[warnings.length - 1]);
   }
   /* v183 byte budget gate */
   const { text: finalText, bytes } = trimToBudget(feed, POOL_SOFT_BYTES);
@@ -538,8 +529,8 @@ async function enrichOnly() {
      through one chain so 24 workers cannot rename over each other
      out of order. */
   let checkpoint = Promise.resolve();
-  await Promise.all(Array.from({ length: 24 }, async () => {
-    while (queue.length) {
+  await Promise.all(Array.from({ length: 8 }, async () => { /* v198 same queue discipline */
+    while (queue.length && !enrichStopped && remainingMs() > 45000) {
       const it = queue.shift();
       await enrichOne(it);
       if (++done % 60 === 0) {
@@ -566,6 +557,13 @@ async function enrichOnly() {
      re-search the pool, so the pool's age (patrol, fresh-skip,
      stale-escape) must keep reflecting the last real build. */
   const feed = { ...prev,
+    schema_version: POOL_SCHEMA_VERSION, build_kind: "enrich-only",
+    /* v198 stale observations from the last full build must not
+       pose as current: enrich-only did not search or probe. */
+    search_ok: null, search_incomplete: null, search_evicted: null,
+    verified_probed: null, verified_probe_stopped: null,
+    verified_retained: null, verified_removed: null,
+    enrich_stopped: enrichStopped,
     enriched_only_at: new Date(now).toISOString(),
     count: items.length,
     enriched_count: items.filter((i) => i.summary || (i.media_list || []).length).length,

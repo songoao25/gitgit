@@ -592,8 +592,16 @@ export async function coalescePrivate(key, ttlMs, producer, charge = null) {
   for (;;) {
   const now = Date.now();
   let entry = privateSlots.get(key);
-  if (entry && entry.exp <= now) { privateSlots.delete(key); entry = null; }
-  if (entry?.dead) { await entry.promise.catch(() => {}); continue; }
+  /* v198 entry state machine: inflight (exp=Infinity, never
+     expires mid-flight — ttl runs from COMPLETION) -> cached
+     (exp=done+ttl) -> dead. Dead+settled must be deleted by the
+     waiter or ttl>0+invalidate microtask-loops forever. */
+  if (entry && entry.done && entry.exp <= now) { privateSlots.delete(key); entry = null; }
+  if (entry?.dead) {
+    await entry.promise.catch(() => {});
+    if (privateSlots.get(key) === entry) privateSlots.delete(key);
+    continue;
+  }
   if (!entry) {
     /* v191 charge only the caller that actually runs the producer;
        joiners ride free. Rejected = unified 429, no entry, no
@@ -613,19 +621,23 @@ export async function coalescePrivate(key, ttlMs, producer, charge = null) {
       for (const c of cookies) headers.push(["set-cookie", c]);
       return { status: res.status, text: await res.text(), headers };
     })();
-    entry = { exp: ttlMs > 0 ? now + ttlMs : Infinity, promise };
+    entry = { exp: Infinity, done: false, promise };
     privateSlots.set(key, entry);
     const drop = () => {
       if (privateSlots.get(key) === entry) privateSlots.delete(key);
     };
-    promise.then((r) => { if (ttlMs <= 0 || r.status >= 400) drop(); }, drop);
+    promise.then((r) => {
+      entry.done = true;
+      entry.exp = Date.now() + Math.max(0, ttlMs);
+      if (ttlMs <= 0 || r.status >= 400 || entry.dead) drop();
+    }, () => { entry.done = true; drop(); });
     if (privateSlots.size > 512) {
       /* v192 evict only completed+expired entries: deleting an
          in-flight/dead entry breaks single-flight + wait-out
          (joiner reruns producer, old result can land late).
          Over-limit flights stay; map shrinks as they settle. */
       for (const [k, v] of privateSlots)
-        if (k !== key && !v.dead && v.exp <= now) privateSlots.delete(k);
+        if (k !== key && !v.dead && v.done && v.exp <= now) privateSlots.delete(k);
     }
   }
   const r = await entry.promise;

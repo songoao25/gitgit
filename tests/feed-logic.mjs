@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { DAY, nameKey, dedupeByName, applyChannels, mergeFresh,
   slimPool, trimToBudget, selectPool, probeCandidates,
-  probeStopStatus, enrichCandidates } from "../scripts/feed-logic.mjs";
+  probeStopStatus, enrichCandidates, validatePool, publishDecision }
+  from "../scripts/feed-logic.mjs";
 
 const now = Date.parse("2026-12-23T00:00:00Z");
 let n = 0;
@@ -104,6 +105,44 @@ ok("trimToBudget sheds summary, never state fields", () => {
   const { bytes } = trimToBudget(feed, 300);
   assert.ok(bytes <= 300 || feed.items[0].summary.length <= 180);
   assert.ok(feed.items[0].enriched_at && feed.items[0].last_seen);
+});
+
+ok("v198 validatePool rejects app-poison schema", () => {
+  const base = { generated_at: new Date(now).toISOString(), errors: [],
+    count: 60, items: Array.from({ length: 60 }, (_, i) => ({
+      full_name: `o/r${i}`, owner: "o", name: `r${i}`, id: i + 1,
+      stars: 1, forks: 0, topics: [], channels: ["ai"],
+      media_list: [], last_seen: now })) };
+  assert.equal(validatePool(base, { now }).fail.length, 0);
+  const poison = structuredClone(base);
+  poison.items[0].owner = "evil"; poison.items[1].stars = "many";
+  poison.items[2].channels = "ai";
+  poison.items[3].media_list = [{ t: "evil", u: "javascript:x" }];
+  poison.items[4].topics = "ai"; poison.enriched_count = 999;
+  poison.items[5].enriched_at = "garbage"; poison.items[6].last_seen = "yes";
+  assert.ok(validatePool(poison, { now }).fail.length >= 7);
+  assert.ok(validatePool(base, { now, bytes: 1000000 }).fail.length >= 1);
+});
+
+ok("v198 publishDecision stale-escape warns, fresh worse blocks", () => {
+  const mk = (n, enriched) => ({ items: Array.from({ length: n }, (_, i) => ({
+    full_name: `o/r${i}`, channels: ["ai"],
+    summary: i < enriched ? "s" : null, media_list: [] })) });
+  const prev = mk(420, 400);
+  const degraded = mk(150, 90); /* enriched .6, rust=0 */
+  const stale = publishDecision(degraded, prev, 7 * 3600000);
+  assert.equal(stale.block.length, 0); assert.ok(stale.warn.length);
+  const fresh = publishDecision(degraded, prev, 3600000);
+  assert.ok(fresh.block.length >= 1);
+  const notWorse = publishDecision(mk(420, 250), mk(420, 240), 3600000);
+  assert.equal(notWorse.block.length, 0);
+});
+
+ok("v198 invalid stamps fail open in enrichCandidates", () => {
+  const it = { full_name: "a/b", enriched_at: "garbage",
+    zh_checked_at: "garbage", summary_zh: "x" };
+  const { candidates } = enrichCandidates([it], now, 10);
+  assert.equal(candidates.length, 1);
 });
 
 console.log(`feed-logic: ${n} PASS`);

@@ -3,7 +3,7 @@
    behind green guards). These import the real handlers with a
    stubbed global fetch + stub D1. Local only — never production. */
 import { makeDeadline, ghFetch, chargeUid, coalescePrivate, json,
-  makeSessionCookie } from "../site/functions/_lib/session.js";
+  invalidatePrivate, makeSessionCookie } from "../site/functions/_lib/session.js";
 import { onRequestGet as commentsGet, onRequestPost as commentsPost }
   from "../site/functions/api/comments.js";
 import { onRequestGet as newsGet } from "../site/functions/api/news.js";
@@ -135,6 +135,34 @@ const media = extractMediaList(
   "![ok](https://cdn.example.com/big-screenshot.png)", "a/b", "main");
 check("v192 enrich private media dropped",
   media.length === 1 && media[0].u.includes("cdn.example.com"));
+
+/* v198 coalesce ttl>0 + invalidate must not microtask-loop;
+   producer slower than ttl must not duplicate */
+{
+  let produced = 0;
+  const prod = async () => { produced++; return json({ n: produced }); };
+  await coalescePrivate("v198:ttl", 60000, prod);
+  invalidatePrivate("v198:ttl");
+  const again = await Promise.race([
+    coalescePrivate("v198:ttl", 60000, prod),
+    new Promise((r) => setTimeout(() => r(null), 2000))]);
+  check("v198 coalesce ttl invalidate reruns, no hang",
+    !!again && produced === 2);
+  let slowN = 0;
+  const slowProd = async () => { slowN++;
+    await new Promise((r) => setTimeout(r, 120)); return json({ ok: 1 }); };
+  const p1 = coalescePrivate("v198:slow", 50, slowProd);
+  await new Promise((r) => setTimeout(r, 70));
+  const p2 = coalescePrivate("v198:slow", 50, slowProd);
+  await Promise.all([p1, p2]);
+  check("v198 coalesce slow producer single-flight", slowN === 1);
+  const svgMedia = extractMediaList(
+    "![logo](https://example.com/logo.svg#gh-light-mode-only) " +
+    "![shot](https://example.com/big-screenshot.png) " +
+    "![x](https://static.scarf.sh/a.png?x-pxid=1)", "a/b", "main");
+  check("v198 svg-fragment/tracking media dropped",
+    svgMedia.length === 1 && svgMedia[0].u.includes("screenshot"));
+}
 
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
 process.exit(fails ? 1 : 0);
