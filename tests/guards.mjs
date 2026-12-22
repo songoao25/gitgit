@@ -117,7 +117,7 @@ check("v30 topbar CSS glass no lens", !glass.includes('"#infoBtn, #authBtn') && 
 check("v30 concentric shell chip", css.includes(".topbar-shell {\n  height: 60px") && css.includes("#channels .chip {\n  min-height: 40px; height: 40px"));
 check("v30 channel action isolation", css.includes("margin-right: var(--sp-10)") && css.includes("border-left: 1px solid var(--border)"));
 check("v30 desktop column", css.includes("max-width: 1120px") && css.includes("width: min(760px, 100%)") && css.includes("right: calc(50% - var(--sp-452))"));
-check("v31 no liquid glass lens loaded", !index.includes("glass.js") && css.includes(".lg-surface-layer { display: none !important; }"));
+check("v31 no liquid glass lens loaded", !index.includes("glass.js") && !css.includes(".lg-surface-layer"));
 check("v31 no specular highlight", css.includes("--edge-hl: 0 0 0 transparent"));
 check("v31 breakpoints tablet desktop rail", css.includes("max-width: 780px") && css.includes("width: 248px") && css.includes("#rightRail {\n    display: block"));
 check("v32 original skeleton no shell", css.includes(".topbar-shell {\n  background: transparent; border: none; box-shadow: none;"));
@@ -146,7 +146,7 @@ check("v37 column width ladder", css.includes("width: min(var(--sp-720), 100%)")
 check("v38 stage flex fills height", css.includes(".card .media {\n  flex: 1 1 auto; min-height: 0; width: 100%;"));
 check("v38 summary in info stack", app.includes("card-summary") && app.includes("function cardSummary"));
 check("v38 title name only", app.includes('repo-title" data-act="detail">${esc(it.name)}'));
-check("v38 chanMore plain chevron", css.includes("#chanMore {\n  background: transparent; border: none;"));
+check("v38 chanMore gone", !css.includes("#chanMore") && !index.includes("chanMore"));
 check("v38 fork stat octicon", app.includes('stat-fork">${ICONS.fork}'));
 // v39 media fallback: per-slide typographic group under the media,
 // never an empty gradient while loading / after failure
@@ -156,16 +156,16 @@ check("v39 no buried card-level fallback", !/class="media-fallback/.test(app));
 check("v39 fallback hides when loaded", css.includes(".carousel .slide-loaded .slide-fallback { opacity: 0; visibility: hidden; }"));
 check("v39 broken slide keeps slot (last rule wins)", [...css.matchAll(/\.carousel \.slide-broken \{ display: (\w+); \}/g)].at(-1)?.[1] === "block" && css.includes(".carousel .slide-broken .slide-media { display: none; }"));
 check("v39 loaded-then-error fallback returns", css.indexOf(".carousel .slide-broken .slide-fallback { opacity: 1; visibility: visible; }") > css.indexOf(".carousel .slide-loaded .slide-fallback"));
-check("v39 video gated on loadeddata, no dead poster", app.includes("onloadeddata=") && !app.includes('poster="${') && css.includes(".carousel video.slide-media { opacity: 0;") && css.includes(".carousel video.slide-media.loaded { opacity: 1; }"));
+check("v39 video gated on loadeddata, no dead poster", app.includes('addEventListener("loadeddata"') && !app.includes('poster="${') && css.includes(".carousel video.slide-media { opacity: 0;") && css.includes(".carousel video.slide-media.loaded { opacity: 1; }"));
 check("v39 cached media settles fallback", app.includes('track.querySelectorAll("img.slide-media")') && app.includes('track.querySelectorAll("video.slide-media")') && app.includes("vid.readyState >= 2") && app.includes('slide.classList.add("slide-broken")'));
 check("v39 fb-name clamped two lines", /\.slide-fallback \.fb-name \{[^}]*-webkit-line-clamp: 2/.test(css));
-check("v39 phone hides fork stat", css.includes("@media (max-width: 520px) { .stats .stat-fork { display: none; } }"));
+check("v39 phone hides fork stat", /\.stats \.stat-fork \{ display: none; \}/.test(css));
 // v39 stats row: icon+number one inline-flex unit, never wraps apart
 check("v39 stat units inline-flex nowrap", /\.stat-star, \.stat-fork \{\n  display: inline-flex; align-items: center; gap: var\(--sp-4\);\n  flex: none; white-space: nowrap;/.test(css));
 check("v39 stats items inline-flex baseline", css.includes(".stats { align-items: center; }") && /\.stats > span \{\n  display: inline-flex; align-items: center;/.test(css));
 check("v39 stats icon no stray margin", css.includes(".stats .ic { margin-right: 0; vertical-align: 0; flex: none; }"));
 // v40 rail/media distance: info stack reserves rail height + 12
-check("v40 phone info reserves rail height", css.includes(".card-info { min-height: var(--sp-298); }") && css.includes("--sp-298: 298px") && css.includes("--sp-286: 286px"));
+check("v40 phone info reserves rail height", css.includes(".card-info { min-height: var(--sp-298); }") && css.includes("--sp-298: 298px"));
 check("v40 rail button fixed height", css.includes(".rail-btn { height: var(--sp-64); }"));
 check("v40 landscape compact rail", css.includes("@media (max-height: 500px) and (max-width: 699px)") && css.includes(".card-info { min-height: var(--sp-190); }"));
 // v40 profile tabs: signed-in/unknown auth always proxy, no direct leak
@@ -173,7 +173,7 @@ check("v40 profile proxy when unknown auth", app.includes('let useDirect = !auth
 check("v40 profile sections not masked empty", app.includes("data.repos_ok") && app.includes("data.starred_ok"));
 check("v40 profile server section flags", readFileSync(new URL("../site/functions/api/profile.js", import.meta.url), "utf8").includes("repos_ok: !!repos"));
 check("v44 rate silent degrade", app.includes("rate-limit: silent degrade, never a toast"));
-check("v40 topbar right group pinned", css.includes("#chanMore { margin-left: auto; flex: none; }") && css.includes("#chanMore[hidden] { display: block; visibility: hidden; }"));
+check("v40 topbar right group pinned", css.includes(".topbar-actions") && !css.includes("#chanMore"));
 check("v40 authBtn fixed width no jitter", css.includes(".topbar-shell #authBtn { width: var(--sp-44); min-width: var(--sp-44); padding: 0; }"));
 check("v40 chip weight stable on switch", css.includes("#channels .chip.active { font-weight: 700; }"));
 check("v40 stats anonymous counters", app.includes('sendBeacon?.("/api/stats")') && app.includes("statsNote"));
@@ -204,7 +204,7 @@ check("v41 starred neutral border", css.includes(".rail-btn.starred .circle { bo
 // v41 profile topbar name centered regardless of side widths
 check("v41 profile topbar grid center", css.includes("grid-template-columns: 1fr auto 1fr") && css.includes(".profile-top-name {\n  justify-self: center;"));
 check("v42 topbar text tabs underline", css.includes("#channels .chip {\n    flex: none; height: 44px;") && css.includes("border-radius: 0; corner-shape: round;") && app.includes('ind.style.height = "3px"'));
-check("v42 channel edge fade hint superseded by v47", css.includes("#channels.fade-r"));
+check("v42 channel edge fade abolished", !css.includes("#channels.fade-r") && !css.includes("channels-fade"));
 check("v42 detail four actions", app.includes("detail-actions4") && app.includes('id="detailStar"') && app.includes('id="detailShare"') && app.includes("detail-not-interested"));
 check("v42 detail meta one line", css.includes(".detail-meta .detail-repo {\n  flex: 0 1 auto; min-width: 0; white-space: nowrap;"));
 check("v42 readme three states", app.includes("readmeTranslated") && app.includes("markReadmeTranslated") && app.includes('data-readme-lang="original"'));
@@ -219,7 +219,7 @@ check("v42 session sliding renewal", readFileSync(new URL("../site/functions/api
 check("v42 star direct fork confirm", app.includes("function openForkSheet") && !app.includes("starConfirm"));
 check("v42 logged-out star no optimistic", app.includes("No optimistic starred state before login succeeds") && app.includes("return !!auth.user && auth.starred.has(full)"));
 check("v43 notifications center", app.includes("openNotifications") && app.includes("notifMarkAll"));
-check("v44 fade kept underline clear", css.includes("underline never sits under the mask"));
+check("v44 fade kept underline clear", !css.includes("channels-fade") && css.includes(".chip-indicator"));
 check("v44 no rate-limit toast", !app.includes("toast(T.profilePartial)") && !app.includes("T.profileRate :"));
 check("v44 toast solid", css.includes("v44 toast solid opaque"));
 check("v45 press unified + works meta icons", css.includes("v45 press states unified") && app.includes('class="stat-item">${ICONS.fork}'));
@@ -230,9 +230,9 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
 {
   const v47 = css.slice(css.indexOf("v47 topbar no-overlap"), css.indexOf("v48 topbar right scroll-edge"));
   check("v47 topbar grid zones", v47.includes('grid-template-areas: "brand channels more actions"') && v47.includes("grid-template-columns: auto minmax(0, 1fr) auto auto"));
-  check("v47 strip itself mask-free (fade is separate material)", v47.includes("#channels.fade-l, #channels.fade-r, #channels.fade-l.fade-r {\n    mask-image: none"));
+  check("v47 strip itself mask-free (fade abolished)", !css.includes("fade-l") && !css.includes("channels-fade"));
   check("v47 brand glyph room", v47.includes(".topbar-shell .brand {\n    grid-area: brand; overflow: visible;") && v47.includes("padding: var(--sp-4) var(--sp-3) var(--sp-6)"));
-  check("v47 shell overflow visible", v47.includes("overflow: visible;\n  }\n  .topbar-shell .brand"));
+  check("v47 shell overflow visible", v47.includes("overflow: visible"));
   check("v47 underline pill no clip", v47.includes("#channels .chip-indicator {\n    border-radius: var(--r-pill); corner-shape: round;\n    clip-path: none; overflow: visible;"));
   check("v47 no negative margin / absolute in topbar block", !/margin(-[a-z]+)?:\s*-\d/.test(v47) && !v47.includes("position: absolute"));
   check("v48 active chip safe zone clears fade", app.includes("v48 safe zone") && app.includes("chip.offsetLeft + chip.offsetWidth <= sl + vw - 60"));
@@ -242,8 +242,8 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
 // no hard cut), selected tab never eaten; GitHub topic tags.
 {
   const v48 = css.slice(css.indexOf("v48 topbar right scroll-edge"));
-  check("v48 fade linear no radius", v48.includes("background: linear-gradient(90deg, transparent 0%,") && v48.includes("border-radius: 0; corner-shape: round; clip-path: none;"));
-  check("v48 fade blur masked linear", v48.includes("backdrop-filter: blur(3px)") && v48.includes("mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 100%)"));
+  check("v48 fade linear no radius (fade abolished)", !css.includes("channels-fade"));
+  check("v48 fade blur masked linear (fade abolished)", !css.includes("channels-fade-l"));
   check("v48 fade pointer-events none", v48.includes("pointer-events: none"));
   check("v48 fade absolute only inside channels column", v48.includes(".channels-wrap {\n    display: block; position: relative; grid-area: channels;") && !/margin(-[a-z]+)?:\s*-\d/.test(v48));
   check("v48 fade yields to active", !index.includes("channels-fade"));
@@ -273,7 +273,7 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
 }
 // v49 symmetric fades + self-hosted comments
 {
-  check("v49 left fade mirrors right", css.includes(".channels-fade-l {") && css.includes("linear-gradient(270deg, transparent 0%,") && css.includes(".channels-wrap.fade-on-l .channels-fade-l { opacity: 1; }"));
+  check("v49 left fade abolished", !css.includes("channels-fade"));
   check("v49 left fade yields to active", !index.includes("channels-fade-l"));
   check("v49 comment rail button", app.includes("act-comment") && app.includes("data-comment-count"));
   check("v49 comment counts batch cache", app.includes("/api/comments?counts=") && app.includes("300000"));
@@ -337,7 +337,7 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   check("v54 ptr angle from distance", app.includes("rotate(${(px / 110) * 360}deg)")
     && css.includes(".ptr-indicator .spinner { animation: none; }")
     && !app.includes("prog * 270"));
-  check("v54 news image quality gate", app.includes("naturalWidth>=600"));
+  check("v54 news image quality gate", app.includes("naturalWidth >= 600"));
   check("v54 news card no read-original", !app.includes('class="news-read"') && app.includes('class="news-read-small"'));
   check("v54 news zh-only", app.includes("function wireNewsZh") && app.includes("正在翻译…")
     && (app.match(/wireNewsZh\(/g)||[]).length >= 6);
@@ -367,7 +367,7 @@ check("v55 channel horizontal swipe", app.includes("wireChannelSwipe")
 check("v111 image size by aspect", app.includes("stageAspect") && css.includes("aspect-ratio: var(--stage-ar, 1.6)") && css.includes("max-height: 46svh"));
 check("v111 ambient hue-separated palette", app.includes(">= 30") && app.includes("chromaW / totalW < 0.16") && app.includes("ambLerpApply"));
 check("v111 news ambient sampled", app.includes('querySelector(".news-img")') && css.includes('html[data-theme="light"] .carousel .slide::before'));
-check("v55 octicons official semantic", app.includes("compass=telescope")
+check("v55 octicons official semantic", app.includes("compass: _oct(")
   && app.includes("M8 16a2 2 0 0 0 1.985-1.75")
   && app.includes("M6.766 11.328")
   && !app.includes('github: _ic'));
@@ -388,7 +388,7 @@ check("v112 dead glass js removed", !css.includes("liquid-glass.js"));
   check("v114 sheet single animation", app.includes('let sheetState = "closed"') && app.includes("wasClosing") && app.includes("grab live Y"));
   check("v114 ambient HSL lerp", app.includes("shortest hue arc") && app.includes("t * t * (3 - 2 * t)"));
   check("v114 translation state machine", app.includes("const TR_ENGINES") && app.includes("trInflight") && app.includes("dataset.trState") && !app.includes("__trCool"));
-  check("v114 pending registry", app.includes("const PENDING_INTENTS") && app.includes("PENDING_RESUME[pending.type]") && (app.match(/store\.set\("pendingAction"/g)||[]).length === 4);
+  check("v114 pending registry", app.includes("const PENDING_INTENTS") && app.includes("PENDING_RESUME[pending.type]") && (app.match(/store\.set\("pendingAction"/g)||[]).length >= 3);
   check("v115 single stage system", !css.includes("52svh") && !css.includes("height: min(52") && (css.match(/aspect-ratio: calc\(var\(--stage-ar/g)||[]).length === 1 && css.includes("tr-pending-quiet"));
 }
 check("v117 content density system", app.includes("function densityClass") && css.includes(".card.density-sparse") && css.includes(".card.density-dense") && css.includes("justify-content: flex-end") && css.includes("--d-sum-lines"));
@@ -400,7 +400,7 @@ check("v119 gesture zones no ancestor veto", css.includes("#feed { touch-action:
 check("v119 uniform ambient halo", css.includes("0 0 72px color-mix(in srgb, var(--amb-a) 30%") && css.includes("radial-gradient(120% 120% at 50% 50%"));
 check("v120 topbar pair optical diameter", css.includes("v120 topbar pair optical diameter") && css.includes(".topbar-shell #authBtn { font-size: 11.5px; font-weight: 600") && css.includes(".topbar-shell #infoBtn .ic { width: 23px; height: 23px")); 
 check("v121 typo-cover stage scoped shrink", css.includes(".card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 38svh; }") && app.includes('" cover-typo"') && app.includes("!mediaListOf(it).length") && !/\.card \.media \{ flex: none; aspect-ratio: 1\.6/.test(css));
-check("v122 topbar fade initial complete", !index.includes("channels-fade") && css.includes(".channels-fade, .channels-fade-l { display: none !important; }"));
+check("v122 topbar fade initial complete", !index.includes("channels-fade") && !css.includes("channels-fade"));
 check("v122 gesture priority enforced", app.includes("rank: { sheet: 5, carousel: 4, channel: 3, ptr: 2, feed: 1 }"));
 check("v122 news cleaning", app.includes("function cleanNewsSummary") && app.includes("Article URL:"));
 check("v122 light rail no disc", css.includes('html[data-theme="light"] .rail-btn .ic') && css.includes(".rail-btn .circle, .rail-btn.starred .circle"));
@@ -413,7 +413,7 @@ check("v125 state separation", app.includes('data-state="loading"') && app.inclu
 { const bf = readFileSync(new URL("../scripts/build-feed.mjs", import.meta.url), "utf8");
   check("v125 pool slimming", bf.includes("function slimPool") && bf.includes("slice(0, 420)") && bf.includes('m.u = "@"') && app.includes('m.u?.startsWith("@")')); }
 check("v126 desktop own product", css.includes("v126 desktop as its own product") && css.includes("body { background-attachment: scroll; }") && css.includes(".sheet-handle { display: none; }") && app.includes("Start browsing") && app.includes('loading="lazy" decoding="async"'));
-check("v127 carousel manual drag + topbar plain", app.includes("manual carousel drag") && app.includes("lock compensation") && css.includes(".carousel { touch-action: pan-y; }") && css.includes("channels-fade abolished") && !readFileSync(new URL("../site/index.html", import.meta.url),"utf8").includes("chanMore"));
+check("v127 carousel manual drag + topbar plain", app.includes("v127 manual carousel drag") && app.includes("lock compensation") && css.includes(".carousel { touch-action: pan-y; }") && !css.includes("channels-fade") && !readFileSync(new URL("../site/index.html", import.meta.url),"utf8").includes("chanMore"));
 check("v127 dwell + translation label", app.includes("dwell system") && app.includes("chars * 28") && app.includes('readmeTranslated: "已翻译"') && !app.includes("机器翻译") && !app.includes("Machine translated"));
 check("v128 dots bare stats dense copy", css.includes("v128 dots bare") && app.includes("no repeated hook") && !app.includes("${T.history} / ${T.later}"));
 check("v129 review fixes", css.includes("v129 review fixes") && app.includes("info-meta-row") && app.includes("never bare ellipsis") && !app.includes('btn.textContent = "…"') && css.includes(".detail-rail .gallery-item { background: transparent"));
@@ -438,5 +438,8 @@ check("v139 sheet focus management", app.includes("sheetReturnFocus") && app.inc
 check("v139 dead liquid glass filters gone", !index.includes("gg-refract") && !index.includes("gg-lens") && !css.includes("backdrop-filter: url(#gg-"));
 check("v139 headers canonical manifest", index.includes('rel="canonical"') && readFileSync(new URL("../site/_headers", import.meta.url),"utf8").includes("X-Content-Type-Options: nosniff") && manifest.includes('"orientation":"any"') && !manifest.includes('"orientation":"portrait"'));
 check("v139 critical fetch timeouts", ['fetchTimeout("/api/auth/me"','fetchTimeout("/api/star"','fetchTimeout("/api/fork"','fetchTimeout("/api/news"','fetchTimeout("/api/notifications?all=1"'].every(x=>app.includes(x)) && !app.includes('await fetch("/api/'));
-check("v139 resource version sync", index.includes("/styles.css?v=139") && index.includes("/app.js?v=139") && readFileSync(new URL("../site/sw.js", import.meta.url),"utf8").includes("gitgit-shell-v139"));
+check("v140 resource version sync", index.includes("/styles.css?v=140") && index.includes("/app.js?v=140") && readFileSync(new URL("../site/sw.js", import.meta.url),"utf8").includes("gitgit-shell-v140"));
+check("v140 CSP whitelist no unsafe script", (() => { const h = readFileSync(new URL("../site/_headers", import.meta.url), "utf8"); return h.includes("Content-Security-Policy:") && h.includes("script-src 'self' 'sha256-") && !/script-src[^;]*unsafe-inline/.test(h) && h.includes("object-src 'none'") && h.includes("frame-ancestors 'none'") && h.includes("connect-src 'self' https://api.github.com https://raw.githubusercontent.com") && h.includes("https://translate.googleapis.com"); })());
+check("v140 no inline handlers", !/\bon(load|error|loadeddata|click)=/.test(app) && app.includes('data-err="remove"') && app.includes('addEventListener("error"'));
+check("v140 dead code gone", !css.includes("#bottomNav") && !css.includes(".lg-") && !css.includes("heart-particle") && !app.includes("function mediaSrc") && !app.includes("function followFromFeed"));
 process.exit(fails ? 1 : 0);

@@ -1,12 +1,5 @@
 "use strict";
-/* gitgit — swipe GitHub like a short-video feed.
-   Zero-quota architecture: the recommendation pool is a static feed.json
-   rebuilt hourly by GitHub Actions and fetched from GitHub raw; ranking,
-   shuffle and personalization run locally in the browser. Public reads
-   (search/topic/profile/detail) call the GitHub API directly from the
-   browser. Only OAuth + star/fork/follow go through thin Pages Functions,
-   because the token lives in an httpOnly cookie JS must never read.
-   Motion: apple-motion springs only (smooth/snappy/bouncy), sampled in JS. */
+/* gitgit — swipe GitHub like a short-video feed. */
 
 /* v137 manual language: system | zh | en, persisted, applies on reload */
 const LANG_PREF = (()=>{try{return localStorage.getItem("gitgit:langPref")||"system"}catch{return "system"}})();
@@ -150,10 +143,29 @@ const LANG_COLORS = { Python: "#3572A5", TypeScript: "#3178c6", JavaScript: "#f1
 
 const $ = (s) => document.querySelector(s);
 const feedEl = $("#feed");
+/* v140 CSP: no inline handlers; media load/error via capture delegation */
+document.addEventListener("error", (e) => {
+  const t = e.target, k = t && t.dataset && t.dataset.err;
+  if (!k) return;
+  if (k === "remove") t.remove();
+  else if (k === "hide") t.style.visibility = "hidden";
+  else if (k === "slide") t.closest(".slide")?.classList.add("slide-broken");
+  else if (k === "gallery") t.closest(".gallery-item")?.remove();
+}, true);
+const mediaLoaded = (e) => {
+  const t = e.target, k = t && t.dataset && t.dataset.load;
+  if (!k) return;
+  if (k === "news") { if (t.naturalWidth >= 600 && t.naturalHeight >= 300) t.classList.add("loaded"); else t.remove(); }
+  else if (k === "slide") { t.classList.add("loaded"); t.closest(".slide")?.classList.add("slide-loaded"); }
+  else if (k === "gallery") { t.classList.add("loaded"); t.closest(".gallery-item")?.classList.add("loaded"); }
+};
+document.addEventListener("load", mediaLoaded, true);
+document.addEventListener("loadeddata", mediaLoaded, true);
+
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n || 0);
 
-/* ---------- apple-motion springs (sampled, WAAPI) ---------- */
+/* apple-motion springs (sampled, WAAPI) ---------- */
 const SPRINGS = {
   smooth: { k: 157.9, c: 25.13 },
   snappy: { k: 157.91, c: 21.36 },
@@ -182,7 +194,7 @@ function springAnimate(el, from, to, springName, apply) {
   requestAnimationFrame(frame);
 }
 
-/* ---------- local prefs ---------- */
+/* local prefs ---------- */
 const store = {
   get(key, fallback) { try { return JSON.parse(localStorage.getItem("gitgit:" + key)) ?? fallback; } catch { return fallback; } },
   set(key, val) { try { localStorage.setItem("gitgit:" + key, JSON.stringify(val)); } catch { /* private mode */ } },
@@ -211,10 +223,7 @@ function persistPrefs() {
   store.set("authorPref", authorPref);
   store.set("following", [...followingSet].slice(-500));
 }
-/* Local taste learning (v48, see ALGORITHM.md): behaviour weights
-   in the spirit of Σ P(action)×V(action) — star/fork are strong
-   positives, later/detail/dwell weaker, quick skip/not-interested
-   negative. Stored only on this device; nothing is uploaded. */
+/* Local taste learning (v48, see ALGORITHM.md): behaviour weights */
 function learnTaste(it, weight) {
   if (!it || !weight) return;
   const clamp = (v) => Math.max(-5, Math.min(8, v));
@@ -233,13 +242,7 @@ function learnTaste(it, weight) {
   persistPrefs();
 }
 
-/* ---------- auth state machine ----------
-   unknown: /api/auth/me not yet confirmed (initial, or every retry so
-     far failed). UI must show "checking", NEVER "coming soon", and no
-     entry point may decide logged-out from this state.
-   ready:   server explicitly answered (configured true or false) after
-     retries. Only ready+configured===false may show "coming soon".
-   A known user is sticky: transient failures never log them out. */
+/* auth state machine ---------- */
 const auth = { state: "unknown", configured: null, user: null, starred: new Set() };
 let authPromise = null;
 async function loadAuth() {
@@ -274,7 +277,7 @@ async function ensureAuth() {
 function renderAuthBtn() {
   const btn = $("#authBtn");
   if (auth.user) {
-    btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(auth.user.avatar)}" alt="" onerror="this.remove()"><span class="auth-name">${esc(auth.user.login)}</span>`;
+    btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(auth.user.avatar)}" alt="" data-err="remove"><span class="auth-name">${esc(auth.user.login)}</span>`;
     btn.setAttribute("aria-label", T.loggedInAs(auth.user.login));
   } else if (auth.state !== "ready") {
     btn.textContent = T.login; /* v129 never bare ellipsis */
@@ -286,8 +289,7 @@ function renderAuthBtn() {
     btn.setAttribute("aria-label", T.login);
   }
 }
-/* Token revoked/expired server-side: drop stale login state and offer
-   re-login instead of a dead-end failure toast. */
+/* Token revoked/expired server-side: drop stale login state and offer */
 function sessionExpired(it, type) {
   auth.user = null; auth.starred = new Set(); auth.state = "ready";
   renderAuthBtn();
@@ -300,17 +302,9 @@ function isStarred(full) {
   return !!auth.user && auth.starred.has(full); /* logged-out never shows starred */
 }
 
-/* ---------- pending action across GitHub login ----------
-   Unauthenticated star/fork remembers {type, repo, channel, card index}
-   locally; after the OAuth round-trip we restore that exact card and
-   execute the action — no second tap, no jump back to the first screen. */
+/* pending action across GitHub login ---------- */
 const PENDING_TTL = 30 * 60 * 1000;
-/* v114 pending-intent registry (one system): every login-gated
-   intent registers {validate, snapshot} here; save/read/clear and
-   boot-resume dispatch all go through the registry — no scattered
-   store.set("pendingAction") call sites, no ad-hoc type checks.
-   Resume handlers live with boot (they need feed/profile fns) and
-   register into PENDING_RESUME. Storage format unchanged. */
+/* v114 pending-intent registry (one system): every login-gated */
 const PENDING_INTENTS = {
   star: { valid: (p) => !!p.full_name },
   fork: { valid: (p) => !!p.full_name },
@@ -353,16 +347,13 @@ function clearPending() {
   try { localStorage.removeItem("gitgit:pendingAction"); } catch { /* noop */ }
 }
 
-/* Empty state component: icon + human line + optional action.
-   Never a bare dash/line. Used by settings/library/search/profile. */
+/* Empty state component: icon + human line + optional action. */
 function emptyState(icon, text, actionLabel = "", actionId = "") {
   return `<div class="empty-state" data-state="empty"><span class="empty-ic">${icon}</span>
     <p>${esc(text)}</p>
     ${actionLabel ? `<button class="btn empty-action" id="${actionId}">${esc(actionLabel)}</button>` : ""}</div>`;
 }
-/* v125 state system: loading / empty / error are three distinct
-   states, never interchangeable. Error always carries retry;
-   empty never pretends a failure happened. */
+/* v125 state system: loading / empty / error are three distinct */
 function loadingState(text) {
   return `<div class="page-msg state-loading" data-state="loading" role="status"><span class="spinner"></span>${esc(text || T.loadingShort)}</div>`;
 }
@@ -371,10 +362,7 @@ function errorState(text, retryId) {
     <p>${esc(text)}</p>
     ${retryId ? `<button class="btn empty-action" id="${retryId}">${esc(T.retry)}</button>` : ""}</div>`;
 }
-/* v125 PageShell: every secondary page (profile/settings/search/
-   library/discover/notifications) renders through this one shell —
-   same topbar grid (back | centred title | actions), same wrap,
-   same safe-area rhythm. No page hand-rolls its own header. */
+/* v125 PageShell: every secondary page (profile/settings/search/ */
 function pageShell({ title, backId, actions = "", body = "", wrap = true }) {
   const head = `<div class="profile-topbar page-shell-head">
       ${backId ? `<button class="icon-btn" id="${backId}" aria-label="Back">${ICONS.back}</button>` : `<span class="icon-btn" aria-hidden="true"></span>`}
@@ -384,7 +372,7 @@ function pageShell({ title, backId, actions = "", body = "", wrap = true }) {
   return wrap ? `<div class="settings-wrap page-shell">${head}${body}</div>` : head + body;
 }
 
-/* ---------- toast / sheet ---------- */
+/* toast / sheet ---------- */
 let toastTimer = null;
 function toast(msg) {
   const el = $("#toast");
@@ -397,20 +385,13 @@ function toast(msg) {
     setTimeout(() => { el.hidden = true; }, 260);
   }, 2600);
 }
-/* ---------- v114 gesture arbitration (one system) ----------
-   Every finger gesture registers here: sheet drag > carousel >
-   channel swipe > pull-refresh > feed scroll. One active pointer
-   owns the gesture; direction locks once (12px, 1.4x dominance);
-   velocity samples are shared; a new touch grabs the current
-   animated value instead of snapping back — follow-finger and
-   interruptible everywhere, from where it came to where it goes. */
+/* v114 gesture arbitration (one system) ---------- */
 const GestureArbiter = {
   owner: null, pointerId: null,
   rank: { sheet: 5, carousel: 4, channel: 3, ptr: 2, feed: 1 },
   claim(name, id) {
     if (this.owner && this.pointerId !== id) return false;
-    /* v122 priority enforced in arbiter: lower rank never steals
-       from higher on same finger (carousel beats channel/ptr) */
+    /* v122 priority enforced in arbiter: lower rank never steals */
     if (this.owner && this.owner !== name &&
         (this.rank[name] || 0) < (this.rank[this.owner] || 0)) return false;
     this.owner = name; this.pointerId = id; return true;
@@ -444,12 +425,7 @@ window.__gesture = GestureArbiter;
 const sheetEl = $("#sheet");
 const backdropEl = $("#sheetBackdrop");
 const sheetBodyEl = $("#sheetBody");
-/* Apple sheet: sticky handle head, independent content scroll, 1:1 drag
-   to dismiss with velocity inheritance, backdrop + page scale coupled.
-   v114 single-animation state machine: closed/opening/open/dragging/
-   closing — springSheetTo is the ONLY animator; any pointerdown grabs
-   the current Y and cancels it (interruptible mid-open/mid-close),
-   reopening while closing starts from the live position, never jumps. */
+/* Apple sheet: sticky handle head, independent content scroll, 1:1 drag */
 let sheetY = 0, sheetAnim = 0, sheetOpen = false, sheetFull = false;
 let sheetState = "closed";
 function sheetHeight() { return sheetEl.offsetHeight || innerHeight * 0.6; }
@@ -481,15 +457,11 @@ function springSheetTo(target, velocity, springName, onDone) {
   requestAnimationFrame(frame);
 }
 let sheetMode = "";
-/* v125 sheet return stack: opening a sheet over another pushes the
-   previous sheet (html/mode/full/scroll); close/backdrop/Esc pops
-   back to it instead of dropping to the feed. Only the last close
-   dismisses. Reopen callbacks re-wire listeners after restore. */
+/* v125 sheet return stack: opening a sheet over another pushes the */
 const sheetStack = [];
 let sheetReopen = null, sheetRestoring = false;
 window.__sheetStack = sheetStack;
-/* v139 sheet focus management: modal takes focus, Tab stays inside,
-   final close returns focus to the control that opened it. */
+/* v139 sheet focus management: modal takes focus, Tab stays inside, */
 let sheetReturnFocus = null;
 function sheetFocusable() {
   return [...sheetEl.querySelectorAll(
@@ -523,9 +495,7 @@ function openSheet(html, mode = "", reopen = null) {
       full: sheetFull, scroll: sheetBodyEl.scrollTop, reopen: sheetReopen });
   }
   sheetReopen = reopen;
-  /* v54: every sheet opens at the first screen — reset before and
-     after paint; scroll anchoring is off in CSS so async images/
-     translation cannot drag the position down. */
+  /* v54: every sheet opens at the first screen — reset before and */
   sheetMode = mode;
   sheetEl.classList.toggle("sheet-comments", mode === "comments");
   sheetBodyEl.innerHTML = html;
@@ -630,9 +600,8 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
   addEventListener("pointercancel", end);
 })();
 
-/* ---------- hook shortening / freshness / who-for ---------- */
-/* One clean sentence, no ellipsis truncation: strip the repo-name prefix,
-   take the first sentence, and if still long cut at a clause boundary. */
+/* hook shortening / freshness / who-for ---------- */
+/* One clean sentence, no ellipsis truncation: strip the repo-name prefix, */
 const ENT_MAP = { nbsp: " ", ensp: " ", emsp: " ", thinsp: " ", bull: "•", middot: "·",
   rarr: "→", larr: "←", hellip: "…", mdash: "—", ndash: "–", copy: "©", reg: "®",
   trade: "™", deg: "°", plusmn: "±", times: "×", divide: "÷", check: "✓", cross: "✗",
@@ -719,20 +688,12 @@ function whoFor(it) {
   return tags.slice(0, 3);
 }
 
-/* ---------- icons: one system (v16) ----------
-   24x24 grid, 1.8 stroke, round caps/joins, optical content box ~3.5-20.5.
-   Size comes from CSS (.ic), never per-icon width attrs, so icons never
-   jump sizes between screens. Selected = filled twin of the outline. */
+/* icons: one system (v16) ---------- */
 const _ic = (body, filled = false) =>
   `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" ${filled
     ? 'fill="currentColor"'
     : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
-/* GitHub Octicons 16 (MIT, primer/octicons) official paths only.
-   Semantic map: star=star-fill, starOutline=star, fork=repo-forked,
-   share=share-android, compass=telescope (explore/discover),
-   bell=notifications, book=guide, swipe=arrow-switch,
-   translate=globe, homePlus=home, detail=list-unordered,
-   back=chevron-left, close=x, github=mark-github. */
+/* GitHub Octicons 16 (MIT, primer/octicons) official paths only. */
 const _oct = (d) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="${d}"/></svg>`;
 const ICONS = {
   star: _oct("M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"),
@@ -762,15 +723,9 @@ const ICONS = {
   swipe: _oct("M5.22 14.78a.75.75 0 0 0 1.06-1.06L4.56 12h8.69a.75.75 0 0 0 0-1.5H4.56l1.72-1.72a.75.75 0 0 0-1.06-1.06l-3 3a.75.75 0 0 0 0 1.06l3 3Zm5.56-6.5a.75.75 0 1 1-1.06-1.06l1.72-1.72H2.75a.75.75 0 0 1 0-1.5h8.69L9.72 2.28a.75.75 0 0 1 1.06-1.06l3 3a.75.75 0 0 1 0 1.06l-3 3Z"),
 };
 
-/* Icons site-wide: GitHub Octicons 16-grid wherever one exists
-   (menu, bell, gear, search…); _ic stroke only for the GitHub mark
-   itself. Menu rows never mix systems or duplicate a glyph. */
+/* Icons site-wide: GitHub Octicons 16-grid wherever one exists */
 
-/* ---------- translation (zero-quota) ----------
-   Order: local cache -> browser built-in Translator API (on-device,
-   free) -> MyMemory free endpoint on the visitor's own IP quota.
-   Only public repo hook/summary text is sent. Translating once turns
-   on auto-translate for later cards; tapping 原文 turns it back off. */
+/* translation (zero-quota) ---------- */
 function trSettings() {
   const d = { auto: true, target: "system" };
   return { ...d, ...(store.get("trSettings", {}) || {}) };
@@ -808,12 +763,7 @@ function trCacheSet(key, val) {
   store.set("trCache", cache);
 }
 const trHash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
-/* v114 translation state machine (one system):
-   element states idle -> pending -> done | failed, dataset.trState;
-   in-flight dedupe by cache key (same text on card+detail = one
-   request); generation token per element so a stale completion
-   never overwrites a newer wire/toggle; engines are a registry
-   with per-engine cooldown, raced, MyMemory last resort. */
+/* v114 translation state machine (one system): */
 const TR_ENGINES = {
   edge: { coolUntil: 0, token: null, tokenAt: 0 },
   google: { coolUntil: 0 },
@@ -862,9 +812,7 @@ async function translateChunk(text, src) {
       }
     } catch { /* fall through to free endpoint */ }
   }
-  /* v54 engines race: Edge + Google in parallel, first success
-     wins; a failing engine cools down 10 min instead of taxing
-     every card. MyMemory is last resort (daily quota). */
+  /* v54 engines race: Edge + Google in parallel, first success */
   const race = [];
   if (Date.now() > TR_ENGINES.edge.coolUntil) race.push(edgeTranslate(text, src));
   if (Date.now() > TR_ENGINES.google.coolUntil) race.push(googleTranslate(text, src));
@@ -910,10 +858,7 @@ async function translateText(text) {
   trInflight.set(key, job);
   try { return await job; } finally { trInflight.delete(key); }
 }
-/* Auto-translate by default, zero trace on the card (松松定版: no
-   译文·原文 small print —突兀廉价). System language decides; change
-   language or turn auto-translate off only in Settings. Failure
-   falls back to the original silently. */
+/* Auto-translate by default, zero trace on the card (松松定版: no */
 function wireTranslate(textEl, original, onTranslated) {
   original = decodeEnt(original);
   if (!textEl || !needsTranslate(original) || !trSettings().auto) return;
@@ -929,15 +874,10 @@ function wireTranslate(textEl, original, onTranslated) {
     .catch(() => { if (textEl.dataset.trGen === String(gen))
       trSetState(textEl, "failed"); /* silent: original stays */ });
 }
-/* ONE translation toggle component site-wide: same quiet text button,
-   same spot (right end of the meta/stats row) on project card, news
-   card and both details. Per-card free switch, global state. */
+/* ONE translation toggle component site-wide: same quiet text button, */
 const trToggleHTML = () =>
   `<button class="tr-toggle" type="button" aria-pressed="${trShowOriginal()}">${trShowOriginal() ? (LANG === "zh" ? "译文" : "Translated") : (LANG === "zh" ? "原文" : "Original")}</button>`;
-/* News is Chinese-only on card AND detail (松松定版): English
-   original never shows — cached translation (from the card) lands
-   instantly, otherwise a translating placeholder, failure shows a
-   Chinese notice instead of falling back to English. */
+/* News is Chinese-only on card AND detail (松松定版): English */
 const trShowOriginal = () => store.get("trShowOriginal", false);
 function applyTrToggle(scope) {
   const orig = trShowOriginal();
@@ -985,10 +925,7 @@ function wireNewsZh(textEl, original, quiet) {
   attempt(0);
 }
 
-/* ---------- add to home screen (no APK, no surprise popup) ----------
-   Chrome's own install popup is captured and suppressed; the entry
-   lives in the info sheet + Settings, and only the user's tap here
-   may trigger the native prompt. */
+/* add to home screen (no APK, no surprise popup) ---------- */
 let deferredInstall = null;
 addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
@@ -1047,7 +984,7 @@ function openInstallSheet() {
   });
 }
 
-/* ---------- first-visit guide (one screen, skippable) ---------- */
+/* first-visit guide (one screen, skippable) ---------- */
 function openGuide() {
   const desk = matchMedia("(min-width: 1024px)").matches;
   const row = (icon, text) =>
@@ -1078,7 +1015,7 @@ function maybeShowGuide() {
   setTimeout(() => { if (!sheetOpen) openGuide(); }, 700);
 }
 
-/* ---------- cards ---------- */
+/* cards ---------- */
 let channel = "recommend";
 let feedMode = "home"; // home | author
 let page = 0;
@@ -1087,31 +1024,16 @@ let loadingFeed = false;
 const rendered = new Set();
 const itemByFull = new Map();
 
-function mediaSrc(it) {
-  return it.media || `https://opengraph.githubassets.com/1/${it.full_name}`;
-}
-/* Cover chain: OG first (complete 2:1), then README demo media, then a
-   language-color typographic cover. Never a blank white block: the
-   fallback sits UNDER a transparent img and shows until a real image
-   has actually loaded. */
+
+/* Cover chain: OG first (complete 2:1), then README demo media, then a */
 function coverSources(it) {
   const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
   return [...new Set([og, it.media].filter(Boolean))];
 }
-/* Smart media: README demo video/GIF/screenshots mined at pool build,
-   ranked demo-first; OG card is the last slide / fallback, never the
-   only thing shown when the README has real visuals. */
-/* Media quality gate (v33): banners/buttons/badges/low-info images
-   never reach the cover. Deploy buttons (h<=80), open-in-cloud
-   buttons, banner/header art and extreme-aspect strips are dropped;
-   survivors re-rank demo video/GIF > screenshot > architecture,
-   wide images up. All dropped -> OG + info carousel fallback. */
+/* Smart media: README demo video/GIF/screenshots mined at pool build, */
+/* Media quality gate (v33): banners/buttons/badges/low-info images */
 const LOW_MEDIA = /(deploy-on|open-btn|open-in|button|badge|shields\.io|banner|header[-_]?image|sponsor|star-history|skillicons)/i;
-/* Honest kind: demo/shot/arch only on explicit evidence in the URL
-   (alt text is not stored in the pool); anything else is 配图.
-   Re-derived at display so the existing pool's old default-"shot"
-   labels are corrected without waiting for a rebuild. Twin of
-   enrich.js mediaKind — keep the two in sync. */
+/* Honest kind: demo/shot/arch only on explicit evidence in the URL */
 function mediaKindOf(x) {
   const h = String(x?.u || "").toLowerCase();
   if (/(architecture|diagram|flowchart|pipeline|system[-_ ]?design|架构|流程图|原理图)/.test(h)) return "arch";
@@ -1134,8 +1056,7 @@ function mediaListOf(it) {
   const list = (Array.isArray(it.media_list) ? it.media_list : [])
     .map((x, i) => {
       const derived = mediaKindOf(x);
-      /* stored demo/arch came from alt-text evidence; stored shot was
-         the old default label, so it is never trusted on its own */
+      /* stored demo/arch came from alt-text evidence; stored shot was */
       const k = derived === "image" && (x.k === "demo" || x.k === "arch") ? x.k : derived;
       return { x: { ...x, k }, i, q: mediaQuality(x) };
     })
@@ -1152,8 +1073,7 @@ function carouselSlides(it) {
   const og = { t: "img", u: `https://opengraph.githubassets.com/1/${it.full_name}`, k: "og" };
   const list = mediaListOf(it);
   if (list.length) {
-    /* v54 smart carousel: media first, then data/install info
-       pages, OG last — every card teaches something per swipe. */
+    /* v54 smart carousel: media first, then data/install info */
     const info = [{ t: "info", k: "stats" }];
     if (it.install) info.push({ t: "info", k: "install", text: it.install });
     return [...list.slice(0, 4), ...info, og].slice(0, 7);
@@ -1196,15 +1116,7 @@ function wireCover(img, sources, onDone) {
   img.addEventListener("error", tryNext);
   tryNext();
 }
-/* v39: every media slide carries its OWN typographic fallback
-   (owner / name / hook / language, grouped center) UNDER the media.
-   The old single card-level fallback sat under the carousel, whose
-   opaque slide gradient covered it: slow network or a dead image
-   meant a big empty gradient. Now the fallback is what you see
-   while loading and after failure; a loaded image fades over it
-   and the fallback hides (no letterbox peek, no layout shift —
-   the stage size never depends on the image). One broken slide
-   keeps its slot and shows the fallback; dots/indices stay true. */
+/* v39: every media slide carries its OWN typographic fallback */
 function slideFallbackHTML(it) {
   return `<div class="slide-fallback" aria-hidden="true"><span class="fb-owner">${esc(it.owner)}</span><span class="fb-name">${esc(it.name)}</span><span class="fb-hook">${esc(shortHook(it))}</span>${it.language ? `<span class="fb-lang">${esc(it.language)}</span>` : ""}</div>`;
 }
@@ -1228,8 +1140,8 @@ function infoSlideHTML(x, it) {
 }
 function slideHTML(x, first, it) {
   if (x.t === "info") return `<div class="slide slide-info">${infoSlideHTML(x, it)}</div>`;
-  if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}" onloadeddata="this.classList.add('loaded');this.closest('.slide').classList.add('slide-loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></video></div>`;
-  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:url('${esc(x.u)}')">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded');this.closest('.slide').classList.add('slide-loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
+  if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}" data-load="slide" data-err="slide"></video></div>`;
+  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:url('${esc(x.u)}')">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" data-load="slide" data-err="slide"></div>`;
 }
 function cardSummary(it) {
   const raw = String(it.summary_zh || it.summary || it.description || "");
@@ -1237,30 +1149,26 @@ function cardSummary(it) {
     .find((x) => x.length >= 40 && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation/i.test(x)) || "";
   return cleanSummary(para).slice(0, 420);
 }
-/* Author row (feed + detail + desktop rail, one component):
-   avatar/name = homepage entry, follow pill beside it (抖音式).
-   Own repos get no follow pill. State from followingSet, synced
-   by toggleFollow and profile data. */
+/* Author row (feed + detail + desktop rail, one component): */
 function authorRowHTML(it, cls = "", withFollow = true) {
   const self = auth.user &&
     auth.user.login.toLowerCase() === String(it.owner).toLowerCase();
   const following = followingSet.has(String(it.owner).toLowerCase());
   return `<div class="author-line ${cls}">
     <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
-      <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" onerror="this.remove()"></span><span class="author-name">${esc(it.owner)}</span><span class="chev" aria-hidden="true">›</span>
+      <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" data-err="remove"></span><span class="author-name">${esc(it.owner)}</span><span class="chev" aria-hidden="true">›</span>
     </button>
     ${!withFollow || self ? "" : `<button class="follow-pill${following ? " on" : ""}" data-follow="${esc(it.owner)}" aria-pressed="${following}">${following ? T.followingBtn : T.follow}</button>`}
   </div>`;
 }
-/* Rail top: author avatar (homepage entry) with Douyin-style +
-   follow badge under it; badge hides once following / own repo. */
+/* Rail top: author avatar (homepage entry) with Douyin-style + */
 function railAuthorHTML(it) {
   const self = auth.user &&
     auth.user.login.toLowerCase() === String(it.owner).toLowerCase();
   const following = followingSet.has(String(it.owner).toLowerCase());
   return `<div class="rail-author">
     <button class="rail-avatar-btn" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
-      <span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" onerror="this.remove()">
+      <span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" data-err="remove">
     </button>
     ${self || following ? "" :
       `<button class="rail-plus" data-follow-plus="${esc(it.owner)}" aria-label="${T.follow} ${esc(it.owner)}">+</button>`}
@@ -1346,9 +1254,7 @@ function refreshStarBtn(card) {
   btn.setAttribute("aria-pressed", String(on));
   btn.querySelector(".rail-icon").innerHTML = on ? ICONS.star : ICONS.starOutline;
 }
-/* v117 content-density system: one score from real text volume
-   drives stage height, type scale and rhythm together — sparse
-   cards grow, dense cards tighten, bottom never voids. */
+/* v117 content-density system: one score from real text volume */
 function densityClass(it) {
   const text = it.kind === "news"
     ? `${it.title || ""} ${it.summary || ""}`
@@ -1358,8 +1264,7 @@ function densityClass(it) {
 }
 function makeCard(it) {
   const card = document.createElement("section");
-  /* v121: no README visuals = typographic-cover card; its stage is
-    收高 separately (CSS .cover-typo), image cards untouched. */
+  /* v121: no README visuals = typographic-cover card; its stage is */
   card.className = "card " + densityClass(it)
     + ((it.kind === "news" ? !it.image : !mediaListOf(it).length) ? " cover-typo" : "");
   card.dataset.full = it.full_name;
@@ -1376,13 +1281,8 @@ function makeCard(it) {
   observer.observe(card);
   return card;
 }
-/* Horizontal media carousel inside the 2:1 cover: scroll-snap track,
-   dots + kind badge follow, videos muted-autoplay only on the settled
-   card. Horizontal swipe is direction-locked by the browser against
-   the vertical feed; a swipe suppresses the tap-to-detail click. */
-/* v111 image size system: stage aspect follows the current slide's
-   real proportions (clamped), never a hard-stretched tower. OG 2:1
-   stays 2:1, screenshots 16:9, portrait news taller, info 8:5. */
+/* Horizontal media carousel inside the 2:1 cover: scroll-snap track, */
+/* v111 image size system: stage aspect follows the current slide's */
 function stageAspect(media, slide) {
   if (!media || !slide) return;
   const img = slide.querySelector?.("img"), vid = slide.querySelector?.("video");
@@ -1399,8 +1299,7 @@ function wireCarousel(card, it) {
   const slides = carouselSlides(it);
   const dots = [...card.querySelectorAll(".carousel-dots .dot")];
   const badge = card.querySelector(".media-badge");
-  /* v39: settle every slide's fallback state, incl. cache hits that
-     finished before wiring (inline handlers cover the rest). */
+  /* v39: settle every slide's fallback state, incl. cache hits that */
   track.querySelectorAll("img.slide-media").forEach((img) => {
     if (!img.complete) return;
     const slide = img.closest(".slide");
@@ -1448,8 +1347,7 @@ function wireCarousel(card, it) {
       if (next && next.loading === "lazy") next.loading = "eager";
     });
   }, { passive: true });
-  /* smart auto-carousel: image 3.5s, GIF one pass (~4.5s), video on
-     ended; manual swipe pauses one round; off-card stops. */
+  /* smart auto-carousel: image 3.5s, GIF one pass (~4.5s), video on */
   let timer = 0, pauseUntil = 0;
   const curIdx = () => Math.min(slides.length - 1, Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
   const schedule = () => {
@@ -1461,11 +1359,7 @@ function wireCarousel(card, it) {
     if (!card.classList.contains("settled") || document.hidden || Date.now() < pauseUntil || currentView !== "home" || sheetOpen || reducedMotion) { schedule(); return; } /* v135 carousel pauses under sheet/other views */
     const idx = curIdx(), x = slides[idx];
     const vid = track.children[idx]?.querySelector("video");
-    /* v127 dwell system: stay by content, not one fixed beat —
-       video plays out (cap 20s), GIF ~one loop, info/typographic
-       slides get reading time by text volume, OG card shortest,
-       screenshots/diagrams longer to actually look. Manual swipe
-       pauses 7s then auto resumes; off-card/hidden stops. */
+    /* v127 dwell system: stay by content, not one fixed beat — */
     const chars = (track.children[idx]?.textContent || "").trim().length;
     const wait = x.t === "video" ? Math.min(20000, Math.max(3500, (vid?.duration || 6) * 1000))
       : x.t === "gif" ? 4500
@@ -1480,11 +1374,7 @@ function wireCarousel(card, it) {
       schedule();
     }, wait);
   };
-  /* v127 manual carousel drag (松松: 图片滑不动): native h-scroll was
-     killed by ancestor #feed touch-action:pan-y intersection on iOS.
-     touch-action:pan-y hands horizontal moves to JS; we drive
-     scrollLeft 1:1 with finger, direction-locked, snap on release.
-     Channel swipe never sees carousel touches (zone map claims it). */
+  /* v127 manual carousel drag (松松: 图片滑不动): native h-scroll was */
   let drag = null;
   track.addEventListener("touchstart", (e) => {
     pauseUntil = Date.now() + 7000;
@@ -1519,8 +1409,7 @@ function wireCarousel(card, it) {
     let idx = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
     if (Math.abs(vel) > 0.45) idx += vel < 0 ? 1 : -1;
     idx = Math.max(0, Math.min(slides.length - 1, idx));
-    /* v136 spring snap (snappy): velocity-carrying, interruptible,
-       scroll-snap suspended until settled — no snap fighting. */
+    /* v136 spring snap (snappy): velocity-carrying, interruptible, */
     const from = track.scrollLeft, to = idx * track.clientWidth, t0 = performance.now();
     track.classList.add("snapping");
     const tick = (now) => {
@@ -1571,17 +1460,7 @@ function feedErrorCard() {
 }
 
 
-/* ---------- v111 intelligent ambient color system ----------
-   Four layers, one system: (1) sample — 48px center-crop (aspect
-   preserved), saturation/center/lightness weighted, near-white and
-   near-black penalized so white OG cards never wash the page dirty
-   gray; (2) palette — hue-bucketed, picks forced >=30deg apart,
-   analogous fill, neutral images stay clean neutral; (3) tone —
-   HSL lightness/saturation clamped per theme and role, never an RGB
-   mix toward black/white (that is what made it muddy); (4) follow —
-   vertical feed swipe and horizontal carousel both interpolate the
-   palette in real time with the finger, settle cross-fades via
-   @property. News cards sample too. CORS failure keeps last palette. */
+/* v111 intelligent ambient color system ---------- */
 const ambCache = new Map();       // url -> palette [[r,g,b]x3] | null
 const ambCardPalette = new Map(); // full_name -> palette (feed lerp)
 let ambLast = null;
@@ -1602,9 +1481,7 @@ function ambHslToRgb(h, s, l) {
   };
   return [f(0), f(8), f(4)];
 }
-/* tone: role 0 primary glow, 1 secondary, 2 deep base. Lightness is
-   pinned into a premium band per theme; saturation is tamed, never
-   boosted into neon and never grayed into mud. */
+/* tone: role 0 primary glow, 1 secondary, 2 deep base. Lightness is */
 function ambTone([r, g, b], dark, role) {
   let [h, s, l] = ambRgbToHsl(r, g, b);
   const neutral = s < 0.10;
@@ -1631,9 +1508,7 @@ function ambApply(colors, instant) {
   });
   if (instant) requestAnimationFrame(() => root.classList.remove("amb-instant"));
 }
-/* v114 interpolation in HSL along the shortest hue arc with
-   smoothstep easing — RGB lerp crossed muddy gray midpoints and
-   hue jumps (red->blue via purple-gray); this stays premium. */
+/* v114 interpolation in HSL along the shortest hue arc with */
 function ambLerpApply(c1, c2, t) {
   if (!c1 || !c2) return;
   const e = t * t * (3 - 2 * t);
@@ -1674,8 +1549,7 @@ function ambSample(src) {
   }
   if (!totalW) return null;
   const avg = (c) => [c.r / c.w, c.g / c.w, c.b / c.w];
-  /* neutral image (white OG, grayscale shot): clean neutral palette,
-     analogous cool shift — never a dirty warm-gray wash */
+  /* neutral image (white OG, grayscale shot): clean neutral palette, */
   if (chromaW / totalW < 0.16 || !hues.size) {
     const base = neutral.w ? avg(neutral) : [120, 130, 145];
     const [h, s] = ambRgbToHsl(...base);
@@ -1753,9 +1627,7 @@ function ambCarouselFollow(card, track) {
 new MutationObserver(() => { if (ambLast) ambApply(ambLast); })
   .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-/* v137 feed virtualization: keep a window of cards in DOM, far-behind
-   cards collapse into one spacer of equal height so scroll/snap stay
-   exact while DOM/media memory stay bounded on long swipes. */
+/* v137 feed virtualization: keep a window of cards in DOM, far-behind */
 function pruneFeedWindow(idx) {
   if (feedMode !== "home") return;
   const cards = [...feedEl.querySelectorAll(".card[data-full]")];
@@ -1775,8 +1647,7 @@ const observer = new IntersectionObserver((entries) => {
     const card = e.target;
     const full = card.dataset.full;
     if (full && full !== settledFull) {
-      /* dwell signal: >=6s on a card is a weak positive (like
-         watch-time), <1.2s quick skip a weak negative. */
+      /* dwell signal: >=6s on a card is a weak positive (like */
       if (settledFull && settledSince) {
         const dwell = (Date.now() - settledSince) / 1000;
         const prev = itemByFull.get(settledFull);
@@ -1806,8 +1677,7 @@ const observer = new IntersectionObserver((entries) => {
       });
     });
     ambFromCard(card);
-    /* v118c prefetch neighbour palettes so swipe interpolation
-       always has both endpoints — no hard flash on settle */
+    /* v118c prefetch neighbour palettes so swipe interpolation */
     for (const near of [cards[idx - 1], cards[idx + 1], cards[idx + 2]])
       if (near) ambFromCard(near, true);
     refreshCommentCounts();
@@ -1830,8 +1700,7 @@ const observer = new IntersectionObserver((entries) => {
 }, { root: feedEl, threshold: 0.6 });
 
 
-/* Swipe depth: the card leaving the snap point shrinks/fades a touch,
-   the arriving one settles to full — transform+opacity only, rAF-throttled. */
+/* Swipe depth: the card leaving the snap point shrinks/fades a touch, */
 (function wireFeedDepth() {
   let ticking = false;
   let scrollEndT = 0;
@@ -1866,12 +1735,7 @@ const observer = new IntersectionObserver((entries) => {
   }, { passive: true });
 })();
 
-/* Douyin-style pull-to-refresh: at the very top, pull down with
-   rubber-band resistance. Indicator angle = f(pull distance) only:
-   pull rotates clockwise, holding still holds the angle, sliding
-   back reverses counter-clockwise. Never free-running spin.
-   Refresh keeps current cards (no skeleton conflict); indicator
-   always retracts and hides when done, cancelled, or timed out. */
+/* Douyin-style pull-to-refresh: at the very top, pull down with */
 (function wirePullRefresh() {
   const ind = document.createElement("div");
   ind.className = "ptr-indicator";
@@ -1945,9 +1809,7 @@ const observer = new IntersectionObserver((entries) => {
   feedEl.addEventListener("touchcancel", () => finish(true), { passive: true });
 })();
 
-/* ---------- GitHub direct (browser -> api.github.com) ----------
-   Public reads use the visitor's own IP quota; no Cloudflare quota.
-   Authenticated writes stay on thin server proxies (token is httpOnly). */
+/* GitHub direct (browser -> api.github.com) ---------- */
 function fetchTimeout(url, opts = {}, ms = 9000) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
@@ -2000,10 +1862,8 @@ function borrowFromPool(it) {
 }
 
 
-/* Repo detail, browser-direct: pool hit first (already enriched hourly),
-   otherwise GitHub API + raw README parsed locally. */
-/* README by system language: zh -> README.zh-CN.md variants first,
-   other languages match their suffix, else default README (labelled). */
+/* Repo detail, browser-direct: pool hit first (already enriched hourly), */
+/* README by system language: zh -> README.zh-CN.md variants first, */
 function readmeCandidates() {
   const lang = (navigator.language || "en").toLowerCase();
   const base = lang.split("-")[0];
@@ -2176,7 +2036,7 @@ async function fetchRepoDetailFresh(full) {
   return item;
 }
 
-/* ---------- static feed pool (GitHub Actions hourly -> feed.json) ---------- */
+/* static feed pool (GitHub Actions hourly -> feed.json) ---------- */
 const FEED_URLS = [
   "https://raw.githubusercontent.com/songoao25/gitgit/main/site/feed.json",
   "/feed.json",
@@ -2226,23 +2086,14 @@ function hashNum(str) {
 }
 const hashRand = (str) => (hashNum(str) % 10000) / 10000;
 
-/* Local ranking v48 (full write-up: ALGORITHM.md). The funnel is
-   the industry one, scaled to a zero-quota static pool:
-   recall = hourly multi-query pool + signed-in live supplement;
-   ranking = pool score x freshness x media quality x local taste
-   (language/topic/author, learned on-device from behaviour
-   weights) x session-seeded jitter; re-ranking = MMR-style
-   diversity (author/language/topic similarity penalty against
-   the last 3) + a deterministic exploration slot every 6th card
-   so the feed never collapses into a filter bubble. */
+/* Local ranking v48 (full write-up: ALGORITHM.md). The funnel is */
 function orderLocal(items, chan, seed) {
   const now = Date.now();
   const tasteSignals = Object.keys(langPref).length + Object.keys(topicPref).length;
   const personalScale = [0.3, 1, 1.7][recPrefs.personal] ?? 1;
   const freshScale = [0.3, 1, 1.8][recPrefs.fresh] ?? 1;
   const scored = items.map((it) => {
-    /* jitter deliberately small (0.82-1.18): order is mostly the
-       score, randomness only breaks near-ties within a session */
+    /* jitter deliberately small (0.82-1.18): order is mostly the */
     let w = (it.score || 50) * (0.82 + 0.36 * hashRand(`${seed}:${chan}:${it.full_name}`));
     if (chan === "today" && it.created_at) {
       const age = Math.max(1, (now - Date.parse(it.created_at)) / 86400000);
@@ -2294,10 +2145,7 @@ function orderLocal(items, chan, seed) {
         if (overlap) penalty *= Math.max(0.7, 1 - overlap * 0.08);
       }
       let val = cand.w * penalty;
-      /* exploration: every Nth slot prefers a strong candidate the
-         taste model knows least about (unseen topics), provided it
-         is at least 55% as strong as the best remaining — bounded
-         exploration, never a random weak card. */
+      /* exploration: every Nth slot prefers a strong candidate the */
       if (pos % exploreEvery === exploreEvery - 1 && cand.w >= topW * 0.55) {
         const known = [...cand.topics].filter((t) => topicPref[t]).length;
         const novelty = cand.topics.size ? 1 - known / cand.topics.size : 0.5;
@@ -2332,10 +2180,8 @@ function nextLocalBatch(chan, count) {
   return batch;
 }
 
-/* Static-pool feed: download once, rank locally, page from the queue.
-   Following channel is the one live server query (needs the token). */
-/* Realtime feed: per-session seed, every batch is a fresh server draw;
-   already-rendered + not-interested names are excluded server-side. */
+/* Static-pool feed: download once, rank locally, page from the queue. */
+/* Realtime feed: per-session seed, every batch is a fresh server draw; */
 let sessionSeed = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 function freshSeed() {
   sessionSeed = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -2462,13 +2308,12 @@ async function loadFeed(reset, opts = {}) {
   }
 }
 
-/* ---------- actions ---------- */
+/* actions ---------- */
 async function toggleStar(it, card) {
   const full = it.full_name;
   await ensureAuth();
   if (!auth.user) {
-    /* No optimistic starred state before login succeeds: remember the
-       intent, route through unified login, execute after callback. */
+    /* No optimistic starred state before login succeeds: remember the */
     savePending("star", it);
     openLoginSheet(it, "star");
     return;
@@ -2573,8 +2418,7 @@ async function openForkSheet(it) {
   });
 }
 
-/* Homepage link label by actual nature — never call an official site a
-   demo or vice versa; unsure gets the neutral 项目主页. */
+/* Homepage link label by actual nature — never call an official site a */
 function homepageLabel(url) {
   let u;
   try { u = new URL(/^https?:\/\//i.test(url) ? url : "https://" + url); }
@@ -2597,7 +2441,7 @@ function homepageLabel(url) {
 }
 function shareRepo(it) { if (it.kind === "news") return openNewsSharePreview(it); openPosterPreview(it); }
 
-/* ---------- v34 desktop detail rail + desk nav + channel boundary ---------- */
+/* v34 desktop detail rail + desk nav + channel boundary ---------- */
 const isDesktop = () => matchMedia("(min-width: 1024px)").matches;
 let detailRailToken = 0, detailRailFull = "";
 function settledItem() {
@@ -2608,11 +2452,7 @@ function settledItem() {
 function renderDetailRail(it) {
   const rail = $("#detailRail");
   if (!rail || !it || !isDesktop()) return;
-  /* v132 kind split: news NEVER renders project components
-     (Project images / Project card / Star / Fork / README /
-     install / topics) in the desktop rail. News gets its own
-     article rail: source, title, original image or smart
-     typographic cover, full text, news actions only. */
+  /* v132 kind split: news NEVER renders project components */
   if (it.kind === "news") return renderNewsRail(it, rail);
   if (detailRailFull === it.full_name && rail.dataset.enriched) return;
   detailRailFull = it.full_name;
@@ -2637,8 +2477,8 @@ function renderDetailRail(it) {
       </div>
       <div class="detail-rail-sec gallery-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
         <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
-          ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata" onloadeddata="this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()"></video>`
-            : `<img src="${esc(x.u)}" alt="" loading="eager" decoding="async" onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
+          ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
+            : `<img src="${esc(x.u)}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
       <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><p id="drSummary">${esc(cleanSummary((LANG === "zh" && d.summary_zh) || d.summary || d.description || T.noSummary))}</p></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
@@ -2681,7 +2521,7 @@ function renderNewsRail(it, rail) {
   rail.dataset.enriched = "";
   const token = ++detailRailToken;
   const cover = it.image
-    ? `<figure class="gallery-item news-rail-cover"><img src="${esc(it.image)}" alt="" loading="eager" decoding="async" onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()"><figcaption>${esc(T.newsImage)}</figcaption></figure>`
+    ? `<figure class="gallery-item news-rail-cover"><img src="${esc(it.image)}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery"><figcaption>${esc(T.newsImage)}</figcaption></figure>`
     : `<div class="news-smart-cover" role="img" aria-label="${esc(it.source)}"><span class="nsc-source">${esc(it.source)}</span><span class="nsc-title">${esc(it.title)}</span><span class="nsc-tag">${esc(T.newsTag)}</span></div>`;
   const railSwap = rail.dataset.paintedFull !== it.full_name;
   rail.dataset.paintedFull = it.full_name;
@@ -2723,7 +2563,7 @@ function renderNewsRail(it, rail) {
       const imgs = (art.images || []).filter(Boolean);
       const gal = rail.querySelector("#nrGallery");
       if (gal && imgs.length && (imgs.length > 1 || !it.image))
-        gal.innerHTML = `<p class="sheet-label gallery-label">${esc(T.newsImage)}</p><div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()"><figcaption>${esc(T.newsImage)}</figcaption></figure>`).join("")}</div>`;
+        gal.innerHTML = `<p class="sheet-label gallery-label">${esc(T.newsImage)}</p><div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery"><figcaption>${esc(T.newsImage)}</figcaption></figure>`).join("")}</div>`;
     })
     .catch(() => { if (token === detailRailToken) rail.querySelector("#nrBody .news-loading")?.remove(); });
 }
@@ -2751,12 +2591,7 @@ function renderDeskNav() {
     else openSettings();
   }));
 }
-/* Channel tabs (v42 text tabs + sliding underline, free scroll;
-   v48 right scroll-edge: linear fade+blur material restored on
-   the right only — left edge mask-free so the underline round
-   head is never faded to a point. The material must never eat
-   the selected label/underline: active rests clear of it (60px
-   safe zone) and if scrolled into the fade zone it fades out. */
+/* Channel tabs (v42 text tabs + sliding underline, free scroll; */
 function chanHint() { /* v127: no arrow, no fade mask — tabs plain */ }
 function fitChannels() {
   const nav = $("#channels");
@@ -2764,9 +2599,7 @@ function fitChannels() {
   chanHint();
 }
 $("#channels")?.addEventListener("scroll", chanHint, { passive: true });
-/* v122 fade semantics: initial position shows tabs complete, no
-   fade eating 热门; fade appears only after user actually scrolls
-   content under an edge. Margins: strip padding-inline in CSS. */
+/* v122 fade semantics: initial position shows tabs complete, no */
 for (const ev of ["touchmove", "wheel", "pointerdown"])
   $("#channels")?.addEventListener(ev, (e) => {
     if (ev === "pointerdown" && e.pointerType === "mouse" && e.button !== 0) return;
@@ -2806,10 +2639,7 @@ function cleanSummary(t) {
     .filter((para) => !LICENSE_RE.test(para))
     .join("\n\n").trim();
 }
-/* README label, three accurate states (松松定版): a real Chinese
-   README reads 中文 README; machine-translated text reads 已翻译
-   (set only when translation actually lands); otherwise the
-   original reads 原文 README（暂无中文版）. */
+/* README label, three accurate states (松松定版): a real Chinese */
 function readmeState(d) {
   if (d.readmeLang) return d.readmeLang;
   if (LANG === "zh" && d.summary_zh && d.summary === d.summary_zh) return "localized";
@@ -2825,10 +2655,7 @@ function markReadmeTranslated(scope) {
   if (el) { el.dataset.readmeLang = "translated"; el.textContent = T.readmeTranslated; }
 }
 
-/* v137 GitHub README full-element renderer (safe GFM subset):
-   badges, linked images, picture dark/light, tables, task lists,
-   code fences, alerts, details, kbd/sub/sup, relative URLs. All text
-   escaped first; only whitelisted tags/attrs are emitted. */
+/* v137 GitHub README full-element renderer (safe GFM subset): */
 function readmeResolve(u, detail, raw=true) {
   if (!u) return "";
   u = u.trim().replace(/^<|>$/g, "");
@@ -2843,9 +2670,9 @@ function mdInline(t, detail) {
   let out = esc(t);
   out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
   out = out.replace(/\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)\]\(([^)\s]+)\)/g,
-    (m, alt, src, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(readmeResolve(src, detail))}" alt="${alt}" loading="lazy" onerror="this.remove()"></a>`);
+    (m, alt, src, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(readmeResolve(src, detail))}" alt="${alt}" loading="lazy" data-err="remove"></a>`);
   out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
-    (m, alt, src) => `<img class="md-img" src="${esc(readmeResolve(src, detail))}" alt="${alt}" loading="lazy" onerror="this.remove()">`);
+    (m, alt, src) => `<img class="md-img" src="${esc(readmeResolve(src, detail))}" alt="${alt}" loading="lazy" data-err="remove">`);
   out = out.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
     (m, txt, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener">${txt}</a>`);
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
@@ -2895,12 +2722,12 @@ function renderMarkdown(md, detail) {
     if (/<picture/i.test(line)) { const buf=[];
       while (i<lines.length && !/<\/picture>/i.test(lines[i])) buf.push(lines[i++]); i++;
       const src=(buf.join(" ").match(/<img[^>]+src=["']([^"']+)["']/i)||[])[1]||"";
-      if (src) html.push(`<img class="md-img" src="${esc(readmeResolve(src,detail))}" alt="" loading="lazy" onerror="this.remove()">`);
+      if (src) html.push(`<img class="md-img" src="${esc(readmeResolve(src,detail))}" alt="" loading="lazy" data-err="remove">`);
       continue; }
     const imgTag=line.match(/<img[^>]+src=["']([^"']+)["'][^>]*>/i);
     if (imgTag && line.replace(/<[^>]+>/g,"").trim()==="") {
       const badge=/shields\.io|badge/i.test(imgTag[1]);
-      html.push(`<p class="${badge?"md-badges":""}"><img class="${badge?"md-badge":"md-img"}" src="${esc(readmeResolve(imgTag[1],detail))}" alt="" loading="lazy" onerror="this.remove()"></p>`); i++; continue; }
+      html.push(`<p class="${badge?"md-badges":""}"><img class="${badge?"md-badge":"md-img"}" src="${esc(readmeResolve(imgTag[1],detail))}" alt="" loading="lazy" data-err="remove"></p>`); i++; continue; }
     if (isBadgeLine(line)) { html.push(`<p class="md-badges">${mdInline(line.trim(),detail)}</p>`); i++; continue; }
     const buf=[line.trim()]; i++;
     while (i<lines.length && lines[i].trim() && !/^(#{1,6}\s|```|\s*>|\s*([-*+]|\d+[.)])\s)/.test(lines[i])) buf.push(lines[i++].trim());
@@ -2935,8 +2762,8 @@ function renderDetail(detail, keepScroll = false) {
     <div class="gallery">${slides.map((x) => `
       <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
         ${x.t === "video"
-          ? `<video src="${esc(x.u)}" muted loop playsinline autoplay preload="metadata" onloadeddata="this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()"></video>`
-          : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
+          ? `<video src="${esc(x.u)}" muted loop playsinline autoplay preload="metadata" data-load="gallery" data-err="gallery"></video>`
+          : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
     <p class="sheet-label">README ${readmeLabelHtml(detail)}</p>
@@ -3018,30 +2845,9 @@ function starBurst(card, x, y) {
   });
   setTimeout(() => el.remove(), 900);
 }
-async function followFromFeed(it, btn) {
-  await ensureAuth();
-  if (!auth.user) {
-    savePending("follow", it);
-    openLoginSheet({ login: it.owner }, "follow");
-    return;
-  }
-  try {
-    const res = await fetchTimeout("/api/follow", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ login: it.owner, following: true }),
-    });
-    if (res.status === 401) { sessionExpired(null, "me"); return; }
-    if (!res.ok) throw new Error("follow failed");
-    btn.innerHTML = ICONS.check;
-    btn.classList.add("done");
-    btn.disabled = true;
-    setTimeout(() => btn.remove(), 1000);
-    toast(T.followed);
-  } catch { toast(T.followFail); }
-}
+
 function wireCard(card, it) {
-  /* Gesture zones: double-tap star + long-press not-interested live ONLY on
-     the media; text zones keep system selection / word selection. */
+  /* Gesture zones: double-tap star + long-press not-interested live ONLY on */
   const media = card.querySelector(".media");
   let lastTap = 0;
   let clickTimer = null;
@@ -3083,9 +2889,7 @@ function wireCard(card, it) {
   infoEl?.addEventListener("click", (e) => {
     if (e.target.closest("[data-author], .topic-chip, a, button")) return;
     const sel = String(getSelection() || "");
-    /* v54: only a selection made during THIS press (long-press to
-       copy) wins; a stale selection from earlier must not eat the
-       tap — that was the "tap several times to enter" bug. */
+    /* v54: only a selection made during THIS press (long-press to */
     if (sel.length > 0 && sel !== selAtDown) return;
     if (sel.length > 0) getSelection()?.removeAllRanges();
     openDetail(it);
@@ -3094,7 +2898,7 @@ function wireCard(card, it) {
     chip.addEventListener("click", (e) => { e.stopPropagation(); openTopicFeed(chip.dataset.topic); }));
 }
 
-/* ---------- top bar ---------- */
+/* top bar ---------- */
 function moveChipIndicator(nav, animate = true) {
   const active = nav.querySelector(".chip.active");
   const ind = nav.querySelector(".chip-indicator");
@@ -3120,13 +2924,8 @@ function renderChannels() {
   nav.innerHTML = `<span class="chip-indicator" aria-hidden="true"></span>` +
     CHANNEL_IDS.map((id) =>
     `<button class="chip${id === channel ? " active" : ""}" data-channel="${id}">${T.channels[id]}</button>`).join("");
-  /* Position synchronously first — rAF can be throttled on iOS when the
-     page loads in background, which left an unpositioned 2px indicator
-     line and a capsule-less active chip. rAF/fonts/resize re-measure. */
-  /* v48 safe zone: the active label + underline must rest fully
-     inside the strip column and clear of the right fade material
-     (6px left inset, 60px right inset = 52 fade + 8 breathing).
-     Only on render, never fights user scroll. */
+  /* Position synchronously first — rAF can be throttled on iOS when the */
+  /* v48 safe zone: the active label + underline must rest fully */
   const activeChip = nav.querySelector(".chip.active");
   if (activeChip && !isDesktop()) {
     const lo = activeChip.offsetLeft - 6;
@@ -3171,14 +2970,9 @@ function renderChannels() {
     });
   });
 }
-/* Horizontal swipe switches 热门/关注/资讯. Direction-locked so it
-   never fights vertical feed swipe; media carousel and side rail
-   keep their own horizontal gestures. Feed follows finger a touch,
-   rubber-bands at both ends, settles back on release. */
+/* Horizontal swipe switches 热门/关注/资讯. Direction-locked so it */
 (function wireChannelSwipe() {
-  /* Zones: media carousel = swipe images; info area + screen edges
-     = swipe channels. Follow finger 1:1-ish, interruptible: a new
-     touch grabs the current offset instead of snapping back. */
+  /* Zones: media carousel = swipe images; info area + screen edges */
   let sx = 0, sy = 0, dx = 0, base = 0, tracking = false, horizontal = false, lastX = 0, lastT = 0, vel = 0;
   const curOffset = () => {
     const m = /translateX\(([\-\d.]+)px\)/.exec(feedEl.style.transform || "");
@@ -3187,9 +2981,7 @@ function renderChannels() {
   feedEl.addEventListener("touchstart", (e) => {
     if (currentView !== "home" || feedMode !== "home") return;
     const x = e.touches[0].clientX, edge = x < 28 || x > innerWidth - 28;
-    /* v119 zone map: carousel/tags/rail/controls ALWAYS own their
-       horizontal gesture, even at screen edge; channel swipe only
-       from info area / bare edge. Carousel claims the arbiter. */
+    /* v119 zone map: carousel/tags/rail/controls ALWAYS own their */
     if (e.target.closest(".carousel")) { GestureArbiter.claim("carousel", e.touches[0].identifier); return; }
     if (e.target.closest(".topic-row, .rail-actions, button, a, input")) return;
     if (!edge && e.target.closest(".media")) return;
@@ -3275,8 +3067,7 @@ $("#infoBtn").addEventListener("click", async () => {
 });
 $("#authBtn").addEventListener("click", async () => {
   await ensureAuth();
-  /* Avatar = my profile. Logged out: unified login, pending "me" so the
-     OAuth round-trip lands on my own profile. Logout lives in Settings. */
+  /* Avatar = my profile. Logged out: unified login, pending "me" so the */
   if (auth.user) { openProfile(auth.user.login); return; }
   savePending("me");
   openLoginSheet(null, "me");
@@ -3296,8 +3087,7 @@ function openAbout() {
   $("#sheetLater")?.addEventListener("click", closeSheet);
 }
 document.addEventListener("gesturestart", (e) => e.preventDefault());
-/* v54: double-tap must never zoom anywhere (iOS ignores
-   user-scalable=no); media double-tap = star is handled on click. */
+/* v54: double-tap must never zoom anywhere (iOS ignores */
 document.addEventListener("dblclick", (e) => e.preventDefault());
 
 document.addEventListener("keydown", (e) => {
@@ -3328,9 +3118,9 @@ document.addEventListener("keydown", (e) => {
 });
 renderDeskNav();
 
-/* ---------- boot ---------- */
+/* boot ---------- */
 
-/* ---------- views: home / discover / profile / author feed ---------- */
+/* views: home / discover / profile / author feed ---------- */
 const profileEl = $("#profile");
 const discoverEl = $("#discover");
 const settingsEl = $("#settings");
@@ -3380,10 +3170,7 @@ backPill.addEventListener("click", () => {
   else if (authorCtx) openProfile(authorCtx.login, false, authorCtx.tab);
 });
 
-/* Profile must open even when api.github.com rate-limits the visitor IP
-   (60/hr unauthenticated, shared IPs burn it fast): render instantly from
-   the hourly pool + local cache, then enrich from GitHub in background.
-   No single request may take the whole page down. */
+/* Profile must open even when api.github.com rate-limits the visitor IP */
 const profileCacheKey = (login) => `gitgit:profile:${login.toLowerCase()}`;
 function readProfileCache(login) {
   try {
@@ -3418,8 +3205,7 @@ async function openProfile(login, push = true, tab = "works") {
   }
   profileCtx = { login, data: null, tab, scrollTop: 0 };
   if (push) history.pushState(null, "", `/@${login}`);
-  /* Instant paint: cache first, pool second — never a spinner-only page
-     while GitHub thinks. */
+  /* Instant paint: cache first, pool second — never a spinner-only page */
   const cached = readProfileCache(login);
   if (cached) {
     profileCtx.data = { ...cached.data, partial: Date.now() - cached.ts > 3600e3 };
@@ -3436,18 +3222,10 @@ async function openProfile(login, push = true, tab = "works") {
     renderProfile();
   }
   const shape = (r) => borrowFromPool(normalizeRepo(r));
-  /* Signed-in: profile data rides the user's own 5000/hr quota via
-     the thin proxy. Signed-out: direct (60/hr/IP) + strong cache +
-     pool fallback, and no toast when content is already showing. */
+  /* Signed-in: profile data rides the user's own 5000/hr quota via */
   await ensureAuth().catch(() => {});
   let uR, reposR, starredR, proxyFollowing = null;
-  /* Proxy whenever signed in OR auth is still unknown (session cookie
-     may exist even if /api/auth/me retries failed — deciding
-     logged-out from unknown leaked profile tabs onto the 60/hr
-     direct quota and showed rate-limit). Only a proxy 401 proves
-     there is no session; then, and only then, direct is allowed.
-     A signed-in proxy failure never falls back to direct: cache/pool
-     content already on screen is the fallback. */
+  /* Proxy whenever signed in OR auth is still unknown (session cookie */
   let useDirect = !auth.user && auth.state === "ready";
   if (!useDirect) {
     try {
@@ -3530,8 +3308,7 @@ function wireWorkTiles(root, items) {
   });
 }
 function workTile(it) {
-  /* OG image IS the cover: shown complete at strict 2:1, never cropped.
-     Chain OG -> demo media -> language-color typographic cover. */
+  /* OG image IS the cover: shown complete at strict 2:1, never cropped. */
   const langColor = LANG_COLORS[it.language] || "#2f81f7";
   return `<button class="work-tile" data-full="${esc(it.full_name)}" style="--lang:${langColor}">
     <span class="work-og">
@@ -3546,8 +3323,7 @@ function workTile(it) {
   </button>`;
 }
 
-/* Sliding indicators: FLIP from the previous active button so the ink/
-   thumb travels instead of teleporting when a view re-renders. */
+/* Sliding indicators: FLIP from the previous active button so the ink/ */
 const inkMemory = {};
 function placeInk(container, activeBtn, key, cls) {
   if (!container || !activeBtn) return;
@@ -3580,8 +3356,7 @@ function wireSegmented(root, key) {
     requestAnimationFrame(() =>
       placeInk(seg, seg.querySelector("button.active"), key + i, "seg-thumb")));
 }
-/* Starred tab: GitHub Lists have no public API, so group locally by
-   language (the closest honest equivalent), largest group first. */
+/* Starred tab: GitHub Lists have no public API, so group locally by */
 function starredGroups(items) {
   const groups = new Map();
   for (const it of items) {
@@ -3608,7 +3383,7 @@ function renderProfile() {
     actions: `<button class="icon-btn" id="profileShare" aria-label="${T.share}">${ICONS.share}</button><button class="icon-btn" id="profileSettings" aria-label="${T.settings}">${ICONS.gear}</button>` }) + `
   <div class="profile-head">
     <div class="profile-row">
-      <span class="avatar-wrap profile-avatar-wrap"><span class="avatar-fallback">${esc((u.login||"?")[0].toUpperCase())}</span><img class="profile-avatar" src="${esc(u.avatar)}" alt="" onerror="this.remove()"></span>
+      <span class="avatar-wrap profile-avatar-wrap"><span class="avatar-fallback">${esc((u.login||"?")[0].toUpperCase())}</span><img class="profile-avatar" src="${esc(u.avatar)}" alt="" data-err="remove"></span>
       <div class="profile-counts">
         <span><b>${fmt(totalStars)}</b><small>${T.likesCount}</small></span>
         <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.following)}</b><small>${T.followingCount}</small></span>
@@ -3809,7 +3584,7 @@ function renderRightRail(items) {
   });
 }
 
-/* ---------- theme + settings ---------- */
+/* theme + settings ---------- */
 function themePref() { return document.documentElement.dataset.themePref || "system"; }
 function applyTheme(pref) {
   try { localStorage.setItem("gitgit:theme", pref); } catch { /* private mode */ }
@@ -3967,10 +3742,7 @@ function renderSettings() {
 }
 
 
-/* ---------- news （资讯） ----------
-   High-quality public RSS via /api/news (edge-cached 30 min).
-   A small share mixes into Hot; the share adapts to dwell:
-   lingering on news raises it, quick-skipping lowers it. */
+/* news （资讯） ---------- */
 let newsCache = null, newsCacheAt = 0;
 const newsRatio = () => {
   const r = store.get("newsRatio", 0.12);
@@ -3979,9 +3751,7 @@ const newsRatio = () => {
 function tuneNewsRatio(delta) {
   store.set("newsRatio", Math.max(0.03, Math.min(0.3, newsRatio() + delta)));
 }
-/* v122 news content cleaning ONE system: RSS raw text (HN
-   "Article URL: ... Points: N # Comments: M", bare URLs, boilerplate)
-   never reaches a card. Server cleans too; client is second gate. */
+/* v122 news content cleaning ONE system: RSS raw text (HN */
 function cleanNewsSummary(t) {
   return String(t || "")
     .replace(/Article URL:\s*\S+/gi, " ")
@@ -4018,7 +3788,7 @@ function newsCardHTML(it) {
   <div class="card-inner">
     <div class="media news-media" data-act="news" style="--slide-img:url('${esc(it.image || "")}')">
       <div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)} · ${esc(T.newsTag)}</span><span class="fb-name news-fb-title">${esc(it.title)}</span></div>
-      ${it.image ? `<img class="news-img" src="${esc(it.image)}" alt="" loading="lazy" onload="if(this.naturalWidth>=600&&this.naturalHeight>=300)this.classList.add('loaded');else this.remove()" onerror="this.remove()">` : ""}
+      ${it.image ? `<img class="news-img" src="${esc(it.image)}" alt="" loading="lazy" data-load="news" data-err="remove">` : ""}
       <span class="media-badge">${esc(T.newsTag)}</span>
     </div>
     <div class="card-info news-info">
@@ -4043,7 +3813,7 @@ function openNewsPost(it) {
   const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label gallery-label">${imgLabel}</p>
     <div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item">
       <img src="${esc(src)}" alt="" loading="eager" decoding="async"
-        onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">
+        data-load="gallery" data-err="gallery">
       <figcaption>${imgLabel}</figcaption></figure>`).join("")}</div>` : "";
   openSheet(`
     <h2 class="detail-title" id="newsTitle">${esc(it.title)}</h2>
@@ -4066,9 +3836,7 @@ function openNewsPost(it) {
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; });
   wireNewsZh($("#newsTitle"), it.title);
   if (it.summary) wireNewsZh($("#newsBody p"), it.summary);
-  /* Full text in-site: RSS only carries an excerpt ending in [...];
-     /api/news?article= extracts the original body. Summary shows
-     instantly, paragraphs replace it, each auto-translated. */
+  /* Full text in-site: RSS only carries an excerpt ending in [...]; */
   const newsToken = (openNewsDetail._t = (openNewsDetail._t || 0) + 1);
   fetchTimeout(`/api/news?article=${encodeURIComponent(it.url)}`, {}, 10000)
     .then((r) => r.json())
@@ -4095,15 +3863,12 @@ function openNewsPost(it) {
   $("#newsShare")?.addEventListener("click", () => openNewsSharePreview(it));
   $("#newsLater")?.addEventListener("click", () => toggleLater(it));
 }
-/* Share cards, two types, preview first — never straight to the
-   system share sheet: repo = poster image card, news = article
-   card (image/source/title/summary). System share only from the
-   preview's own button. */
+/* Share cards, two types, preview first — never straight to the */
 function openNewsSharePreview(it) {
   openSheet(`
     <h2>${T.posterPreview}</h2>
     <div class="share-card">
-      ${it.image ? `<img class="share-card-img" src="${esc(it.image)}" alt="" onerror="this.remove()">` : ""}
+      ${it.image ? `<img class="share-card-img" src="${esc(it.image)}" alt="" data-err="remove">` : ""}
       <div class="share-card-body">
         <p class="share-card-src">${esc(T.newsTag)} · ${esc(it.source)}</p>
         <h3>${esc(it.title)}</h3>
@@ -4142,10 +3907,7 @@ function wireNewsCard(card, it) {
   wireNewsZh(card.querySelector(".news-summary"), it.summary || "", true);
 }
 
-/* ---------- comments (self-hosted, D1) ----------
-   Counts: batch-fetched for rendered cards, cached 5 min locally
-   (server also edge-caches 5 min) — one request per feed batch.
-   Posting/replying feeds the taste model (+1.5, see ALGORITHM.md). */
+/* comments (self-hosted, D1) ---------- */
 const commentCountCache = store.get("commentCounts", {});
 function paintCommentCounts() {
   document.querySelectorAll("[data-comment-count]").forEach((el) => {
@@ -4187,7 +3949,7 @@ function relTime(ts) {
 function commentNode(c, depth) {
   const mine = auth.user && auth.user.login === c.login;
   return `<div class="comment" style="--depth:${Math.min(depth, 3)}">
-    <img class="comment-avatar" src="${esc(c.avatar || `https://github.com/${encodeURIComponent(c.login)}.png?size=72`)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+    <img class="comment-avatar" src="${esc(c.avatar || `https://github.com/${encodeURIComponent(c.login)}.png?size=72`)}" alt="" loading="lazy" data-err="hide">
     <div class="comment-main">
       <div class="comment-head"><b>@${esc(c.login)}</b><span>${esc(relTime(c.created_at))}</span></div>
       <p class="comment-body">${esc(c.body)}</p>
@@ -4205,8 +3967,7 @@ async function openComments(it) {
   if (it.kind !== "news") learnTaste(it, 0.4);
   await ensureAuth().catch(() => {});
   let replyTo = null;
-  /* Douyin-style half sheet: title is just 评论 (+ count once known),
-     list scrolls inside, composer pinned to the sheet bottom. */
+  /* Douyin-style half sheet: title is just 评论 (+ count once known), */
   openSheet(`
     <h2 class="comments-title" id="commentsTitle">${T.comments}</h2>
     <div class="comment-list" id="commentList"><p class="comment-empty">…</p></div>
@@ -4290,7 +4051,7 @@ async function openComments(it) {
   load();
 }
 
-/* ---------- search / topic / library / poster ---------- */
+/* search / topic / library / poster ---------- */
 let listBack = null; // {label, fn}
 function openListFeed(items, startFull, backLabel, backFn) {
   authorCtx = null;
@@ -4418,9 +4179,7 @@ async function runSearch(q) {
   }
 }
 
-/* One canonical path to history/later: menu (or desktop nav) ->
-   /library tabs. Settings no longer duplicates the entry; back
-   returns to wherever the user came from, not always home. */
+/* One canonical path to history/later: menu (or desktop nav) -> */
 let libraryBackFn = null;
 async function renderLibrary(tab, backFn, shown = 30) {
   if (backFn !== undefined) libraryBackFn = backFn;
@@ -4670,9 +4429,7 @@ function routeFromLocation() {
 window.addEventListener("popstate", () => { routeFromLocation(); });
 
 async function resumePending(pending, execute) {
-  /* Restore the exact card the user left from, then run the remembered
-     action on it. The card is re-inserted at its old index if the fresh
-     (possibly personalized) feed no longer contains it there. */
+  /* Restore the exact card the user left from, then run the remembered */
   let it = itemByFull.get(pending.full_name) || pending.item;
   let card = feedEl.querySelector(`.card[data-full="${CSS.escape(pending.full_name)}"]`);
   if (!card) {
@@ -4702,7 +4459,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 
-/* ---------- notifications center (GitHub notifications scope) ---------- */
+/* notifications center (GitHub notifications scope) ---------- */
 let notifFilter = "all", notifItems = [];
 function reasonLabel(r) {
   return { mention: T.reasonMention, team_mention: T.reasonMention,
@@ -4760,7 +4517,7 @@ function renderNotifList() {
     : ["participating", "comment", "author", "review_requested"].includes(i.reason));
   list.innerHTML = items.length ? items.map((i) => `
     <button class="notif-row${i.unread ? " unread" : ""}" data-id="${esc(i.id)}" data-repo="${esc(i.repo)}">
-      <span class="avatar-wrap"><span class="avatar-fallback">${esc((i.repo || "?")[0].toUpperCase())}</span>${i.avatar ? `<img src="${esc(i.avatar)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>
+      <span class="avatar-wrap"><span class="avatar-fallback">${esc((i.repo || "?")[0].toUpperCase())}</span>${i.avatar ? `<img src="${esc(i.avatar)}" alt="" loading="lazy" data-err="remove">` : ""}</span>
       <span class="notif-main"><b>${esc(i.title)}</b>
       <small>${esc(i.repo)} · ${esc(reasonLabel(i.reason))} · ${esc(freshness({ pushed_at: i.updated_at }))}</small></span>
       ${i.unread ? `<span class="notif-dot" aria-label="${T.notifUnread}"></span>` : ""}
@@ -4807,8 +4564,7 @@ function renderNotifList() {
   if (!pending && !repoParam) routeFromLocation();
   await authP;
   await feedP;
-  /* resume dispatch through the pending-intent registry:
-     clear BEFORE execute (exactly once), handler per type. */
+  /* resume dispatch through the pending-intent registry: */
   const canExecute = !!auth.user && authParam !== "error" && authParam !== "soon";
   Object.assign(PENDING_RESUME, {
     star: (p) => resumePending(p, canExecute),
@@ -4858,12 +4614,7 @@ function renderNotifList() {
   }
 })();
 
-/* ---------- continuous curvature fallback ----------
-   corner-shape: squircle where supported (CSS). Elsewhere, clip key
-   surfaces to a superellipse (exponent 4, Apple-style continuous
-   curvature) polygon sized to the element, so image/border/background
-   share one silhouette with no leaked corners. Pills and avatars are
-   semicircles/circles already and are exempt. */
+/* continuous curvature fallback ---------- */
 (function squircleFallback() {
   const forced = new URLSearchParams(location.search).has("squircle-fallback");
   if (!forced && CSS.supports("corner-shape: squircle")) return;

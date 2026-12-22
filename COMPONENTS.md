@@ -242,3 +242,5 @@
 - 死代码：液态玻璃 SVG refract/lens 滤镜与 backdrop url() 全删，禁回潮。
 - 安全/缓存：site/_headers（nosniff/referrer/permissions/frame/COOP），版本化 app/css immutable，sw no-cache；canonical 补齐；manifest orientation any（手机/平板/桌面同装）。
 - 网络：auth/star/fork/follow/comments/news/notifications/README 关键请求统一 fetchTimeout，弱网不无限挂起。
+
+- v140 死代码/CSP：删 157 条死 CSS 规则（#bottomNav/液态玻璃 lg-*/channels-fade/heart 等）+41 死变量+死 keyframes+2 死 JS 函数，注释只留首行标记；styles.css 272→216KB、app.js 274→257KB。CSP 白名单入 _headers：script-src 'self'+主题内联脚本 sha256（无 unsafe-inline，内联 onerror/onload 全改 data-err/data-load 捕获委托），connect-src 只放 GitHub API/raw+三翻译引擎，img/media https:（README 配图任意源），object/frame none。
