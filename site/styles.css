@@ -4797,3 +4797,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v181 audit batch: server partial honesty, reports index/purge,
    pool zh/readme/topics/rename/fresh-skip, patrol in-flight,
    quota monitor fail-closed (logic only) */
+
+/* v182 residual batch: pool stock verification (deleted/archived/
+   private eviction), stats anti-brush daily dedupe, comment
+   takedown cache tightening (logic only, no visual change) */

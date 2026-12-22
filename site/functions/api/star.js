@@ -1,7 +1,7 @@
 /* POST /api/star {full_name, starred} — real GitHub star/unstar with the
    user's own token (server-side session). */
 import { json, getSession, ghFetch, validFullName, boolField, readJsonBody, sameOrigin } from "../_lib/session.js";
-import { countEvent } from "../_lib/stats.js";
+import { countEventOnce } from "../_lib/stats.js";
 
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: "cross-origin" }, 403);
@@ -18,6 +18,6 @@ export async function onRequestPost({ request, env }) {
   });
   if (res.status === 401) return json({ error: "unauthorized" }, 401);
   if (res.status !== 204) return json({ error: `github ${res.status}` }, 502);
-  if (want) countEvent(env, "star");
+  if (want) await countEventOnce(env, "star", `${sess.uid}:${body.full_name.toLowerCase()}`); /* v182 star/unstar loop counts once/day */
   return json({ ok: true, full_name: body.full_name, starred: want });
 }

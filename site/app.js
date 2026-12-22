@@ -34,7 +34,7 @@ const STR = {
     logout: "退出登录", myStars: "我的 GitHub 星标", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和项目图片告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
     aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同项目图片和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
-    statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数，不存个人信息、账号、仓库或 IP。",
+    statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数（同日去重防刷）；去重只存一天内过期的不可逆哈希，不存个人信息、账号、仓库或 IP。",
     disclaimer: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     disclaimerEn: "gitgit is a small independent tool, not affiliated with GitHub.",
     close: "关闭", back: "返回", menu: "菜单", channelsLabel: "频道", detailLabel: "详情", desktopNav: "桌面导航", skipToFeed: "跳到信息流", footnote: (n) => `脚注 ${n}`, taskDone: "已完成", taskTodo: "待办",
@@ -97,7 +97,7 @@ const STR = {
     logout: "Sign out", myStars: "My GitHub stars", loggedInAs: (u) => `Signed in as @${u}`,
     aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and project images first, detail/star/fork when it grabs you.",
     aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with project images and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
-    statsNote: "Anonymous stats: only total counts of visits, sign-ins, stars and forks. No personal data, accounts, repos or IPs are stored.",
+    statsNote: "Anonymous stats: only total counts of visits, sign-ins, stars and forks (deduped per day against inflation). Dedupe keeps only an irreversible hash that expires within a day; no personal data, accounts, repos or IPs are stored.",
     disclaimer: "gitgit is a small independent tool, not affiliated with GitHub.",
     disclaimerEn: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     close: "Close", back: "Back", menu: "Menu", channelsLabel: "Channels", detailLabel: "Detail", desktopNav: "Desktop navigation", skipToFeed: "Skip to feed", footnote: (n) => `Footnote ${n}`, taskDone: "Done", taskTodo: "To do",
@@ -4563,13 +4563,16 @@ function renderSettings() {
       card.innerHTML = data.held?.length ? data.held.map((c) => `
         <div class="settings-row"><span>@${esc(c.login)} · ${esc(c.repo)}<br>${esc(c.body)}</span></div>
         <div class="segmented">
-          <button data-review="${c.id}:1">${T.reviewApprove}</button>
-          <button data-review="${c.id}:0">${T.reviewReject}</button>
+          <button data-review="${c.id}:1" data-review-repo="${esc(c.repo)}">${T.reviewApprove}</button>
+          <button data-review="${c.id}:0" data-review-repo="${esc(c.repo)}">${T.reviewReject}</button>
         </div>`).join("") : `<div class="settings-row"><span>✓</span></div>`;
       card.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", async () => {
         const [id, approve] = b.dataset.review.split(":");
         await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "review", id: Number(id), approve: approve === "1" }) }, 9000);
+        /* v182: approved/rejected comment changes counts now */
+        delete commentCountCache[b.dataset.reviewRepo || ""];
+        persistCommentCounts(); paintCommentCounts();
         renderSettings();
       }));
     } catch { /* owner only; silent */ }
@@ -4796,7 +4799,7 @@ async function refreshCommentCounts() {
   const now = Date.now();
   const want = [...new Set([...document.querySelectorAll("[data-comment-count]")]
     .map((el) => el.dataset.commentCount))]
-    .filter((r) => !commentCountCache[r] || now - commentCountCache[r].ts > 300000)
+    .filter((r) => !commentCountCache[r] || now - commentCountCache[r].ts > 60000) /* v182 takedown lag */
     .slice(0, 30);
   if (!want.length) return;
   commentCountsBusy = true;
@@ -4900,6 +4903,7 @@ async function openComments(it) {
           if (r && r.status === 401) { sessionExpired(it, "comment"); return; }
           const rd = r ? await r.json().catch(() => null) : null;
           toast(r && r.ok && rd?.counted ? T.commentReported : T.commentFail); /* v181 honest receipt */
+          if (r && r.ok && rd?.counted) load(); /* v182: 3rd report holds it — thread/count refresh now, not after cache expiry */
         } finally { endMutation(key); b.disabled = false; }
       }));
     listEl.querySelectorAll("[data-del-comment]").forEach((b) =>
@@ -5200,7 +5204,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=181") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=182") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

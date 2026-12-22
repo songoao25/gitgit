@@ -7,7 +7,7 @@ import {
   ghFetch, readOauthCookie, unsealJSON, makeSessionCookie,
   oauthCookie, legacyOauthCookieClear, legacySessionCookieClear, REDIRECT_URI,
 } from "../../_lib/session.js";
-import { countEvent } from "../../_lib/stats.js";
+import { countEventOnce } from "../../_lib/stats.js";
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
@@ -82,7 +82,7 @@ export async function onRequestGet({ request, env }) {
       !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(me.login) ||
       !Number.isSafeInteger(me.id) || me.id <= 0) return fail("user");
 
-  countEvent(env, "login");
+  await countEventOnce(env, "login", String(me.id)); /* v182 relogin loop counts once/day */
   const headers = new Headers({
     Location: "https://gitgit.songsong.win/?auth=ok",
     "Cache-Control": "no-store",

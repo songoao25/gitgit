@@ -250,6 +250,59 @@ async function main() {
     throw new Error("all searches failed and no previous feed to keep");
   }
 
+  /* v182 stock verification: search only proves repos it returns.
+     A repo deleted / archived / made private / turned fork after
+     entering the pool simply stops appearing in search and used to
+     ride the pool for the full 14-day eviction window, serving
+     dead cards (README 404 enrich cleared media but kept the item).
+     Probe the oldest unseen stock directly (bounded 80/build,
+     weekly per item via verified_at state): 404/410 or
+     archived/disabled/private/fork = evict now; renamed = rekey
+     with enrich preserved; alive = stamp verified_at WITHOUT
+     touching last_seen (14-day unseen eviction still applies);
+     transient failure retries in ~1 day, never evicts. */
+  let verifiedRemoved = 0;
+  const probe = [...byName.values()]
+    .filter((it) => now - (it.last_seen || now) > 2 * DAY &&
+      now - (Date.parse(it.verified_at || "") || 0) > 7 * DAY)
+    .sort((a, b) => (a.last_seen || 0) - (b.last_seen || 0))
+    .slice(0, 80);
+  const probeQueue = [...probe];
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (probeQueue.length) {
+      const it = probeQueue.shift();
+      try {
+        const res = await fetch(`https://api.github.com/repos/${it.full_name}`,
+          { headers: HEADERS, signal: AbortSignal.timeout(10000) });
+        if (res.status === 404 || res.status === 410) {
+          byName.delete(it.full_name); verifiedRemoved++; continue;
+        }
+        if (!res.ok) throw new Error(`verify ${res.status}`);
+        const r = await res.json();
+        if (r.archived || r.disabled || r.private || r.fork) {
+          byName.delete(it.full_name); verifiedRemoved++; continue;
+        }
+        it.verified_at = new Date(now).toISOString();
+        if (r.full_name && r.full_name !== it.full_name) {
+          const fresh = normalizeRepo(r, (it.channels || [])[0] || "recommend");
+          const keep = {
+            hook: it.hook, media: it.media, media_list: it.media_list, install: it.install,
+            summary: it.summary, summary_zh: it.summary_zh, deploy: it.deploy,
+            enriched_at: it.enriched_at, zh_checked_at: it.zh_checked_at,
+            topics_all: it.topics_all, channels: it.channels, last_seen: it.last_seen,
+            verified_at: it.verified_at,
+          };
+          byName.delete(it.full_name);
+          for (const [k, v] of byName) if (v.id && v.id === fresh.id) byName.delete(k);
+          byName.set(fresh.full_name, Object.assign(fresh, keep));
+        }
+      } catch {
+        it.verified_at = new Date(now - 6 * DAY).toISOString(); /* retry ~1d */
+      }
+    }
+  }));
+  if (probe.length) console.log(`stock verify: probed ${probe.length}, evicted ${verifiedRemoved}`);
+
   let items = [...byName.values()].filter((it) => now - (it.last_seen || now) < 14 * DAY);
   for (const it of items) { it.score = scoreRepo(it, now); it.channels = channelTags(it); }
   items.sort((a, b) => b.score - a.score);
@@ -310,6 +363,7 @@ async function main() {
     with_media: items.filter((i) => (i.media_list || []).length).length,
     with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
     search_ok: searchOk,
+    verified_removed: verifiedRemoved,
     errors,
     items,
   };
