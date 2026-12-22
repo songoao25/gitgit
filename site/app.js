@@ -273,7 +273,7 @@ function renderAuthBtn() {
     btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(auth.user.avatar)}" alt="" onerror="this.remove()"><span class="auth-name">${esc(auth.user.login)}</span>`;
     btn.setAttribute("aria-label", T.loggedInAs(auth.user.login));
   } else if (auth.state !== "ready") {
-    btn.textContent = "…";
+    btn.textContent = T.login; /* v129 never bare ellipsis */
     btn.setAttribute("aria-label", T.loginLoading);
     btn.setAttribute("aria-busy", "true");
   } else {
@@ -1177,11 +1177,10 @@ function infoSlideHTML(x, it) {
     <div class="info-stat-grid">
       <span><b>${fmt(it.stars)}</b><small>${T.save}</small></span>
       <span><b>${fmt(it.forks)}</b><small>${T.fork}</small></span>
-      ${it.language ? `<span><b>${esc(it.language)}</b><small>${T.langRank}</small></span>` : ""}
-      ${it.license ? `<span><b>${esc(it.license)}</b><small>License</small></span>` : ""}
-      ${freshness(it) ? `<span><b>${esc(freshness(it))}</b><small>${T.updated || ""}</small></span>` : ""}
+      ${it.language ? `<span class="info-stat-text"><b>${esc(it.language)}</b><small>${LANG === "zh" ? "语言" : "Language"}</small></span>` : ""}
     </div>
-    ${(it.topics||[]).length ? `<div class="info-topics">${it.topics.slice(0,4).map(t=>`<span class="topic-chip">${esc(t)}</span>`).join("")}</div>` : ""}
+    ${(it.license || freshness(it)) ? `<div class="info-meta-row">${it.license ? `<span>${esc(it.license)} License</span>` : ""}${freshness(it) ? `<span>${esc(freshness(it))}</span>` : ""}</div>` : ""}
+    ${(it.topics||[]).length ? `<div class="info-topics">${it.topics.slice(0,6).map(t=>`<span class="topic-chip">${esc(t)}</span>`).join("")}</div>` : ""}
     </div>`;
   if (x.k === "install") return `<div class="info-slide info-install">
     <span class="info-label">${ICONS.code}${T.install}</span>

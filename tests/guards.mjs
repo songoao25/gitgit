@@ -416,4 +416,5 @@ check("v126 desktop own product", css.includes("v126 desktop as its own product"
 check("v127 carousel manual drag + topbar plain", app.includes("manual carousel drag") && app.includes("track.scrollLeft = drag.sl - dx") && css.includes(".carousel { touch-action: pan-y; }") && css.includes(".channels-fade, .channels-fade-l { display: none !important; }") && !readFileSync(new URL("../site/index.html", import.meta.url),"utf8").includes("chanMore"));
 check("v127 dwell + translation label", app.includes("dwell system") && app.includes("chars * 28") && app.includes('readmeTranslated: "已翻译"') && !app.includes("机器翻译") && !app.includes("Machine translated"));
 check("v128 dots bare stats dense copy", css.includes("v128 dots bare") && app.includes("info-hookline") && !app.includes("${T.history} / ${T.later}"));
+check("v129 review fixes", css.includes("v129 review fixes") && app.includes("info-meta-row") && app.includes("never bare ellipsis") && !app.includes('btn.textContent = "…"') && css.includes(".detail-rail .gallery-item { background: transparent"));
 process.exit(fails ? 1 : 0);

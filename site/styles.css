@@ -5368,3 +5368,56 @@ body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: 
 
 .info-stat-grid { grid-template-columns: repeat(3, minmax(0,1fr)); row-gap: var(--sp-14); }
 .info-stat-grid b { font-size: clamp(17px, 5.6cqw, 26px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* v129 review fixes ONE system across 390/820/1440:
+   stats text never truncates (license/freshness full meta row,
+   Language singular), stage capped+centred >=700 (no tower blank),
+   right-rail gallery no grey placeholder box, auth never ellipsis. */
+.info-stats { justify-content: center; gap: var(--sp-18); }
+.info-hookline { -webkit-line-clamp: 3; }
+.info-stat-grid b { text-overflow: clip; }
+.info-stat-text b { white-space: normal; overflow: visible; overflow-wrap: anywhere;
+  font-size: clamp(16px, 5cqw, 24px); line-height: 1.15; }
+.info-meta-row { display: flex; flex-wrap: wrap; gap: var(--sp-8) var(--sp-18);
+  font-size: 14px; font-weight: 650; color: var(--muted); }
+@media (min-width: 700px) {
+  .card .media, .news-media { flex: none; max-height: 48svh; }
+  .card-inner { justify-content: center; }
+  .card-inner::before { flex: 0 0 var(--sp-12); max-height: var(--sp-12); }
+  .slide-fallback .fb-name { font-size: clamp(34px, 4.5vw, 52px); }
+  .slide-fallback .fb-hook { font-size: 17px; max-width: 34em; }
+  .info-slide { padding: var(--sp-32) var(--sp-36); }
+}
+.detail-rail .gallery-item { background: transparent; border: none; box-shadow: none; }
+.detail-rail .gallery-item figcaption { opacity: 0; }
+.detail-rail .gallery-item img.loaded + figcaption,
+.detail-rail .gallery-item video + figcaption { opacity: 1; }
+/* v129 round2: EN Sign in never clipped in zh-sized circle */
+@media (max-width: 1023px) {
+  html[lang="en"] .topbar-shell #authBtn:not(:has(img)) {
+    width: auto; max-width: none; aspect-ratio: auto;
+    padding-inline: var(--sp-14); border-radius: var(--r-pill); corner-shape: round;
+    font-size: 13px;
+  }
+}
+@media (min-width: 700px) and (max-width: 1023px) {
+  .card-inner { width: min(600px, 100%); }
+  .card .media, .news-media { max-height: 42svh; }
+}
+.info-stats { justify-content: space-evenly; }
+@media (max-width: 1023px) {
+  html[lang="en"] .topbar-shell .brand { font-size: 20px; }
+  html[lang="en"] #channels .chip { font-size: 14px; padding-inline: var(--sp-8); }
+  html[lang="en"] .topbar-shell { gap: var(--sp-6); }
+}
+@media (max-width: 1023px) {
+  html[lang="en"] .topbar-shell .brand { font-size: 19px; }
+  html[lang="en"] #channels .chip { font-size: 13.5px; padding-inline: var(--sp-6); }
+  html[lang="en"] .topbar-shell #authBtn:not(:has(img)) { padding-inline: var(--sp-10); font-size: 12.5px; }
+  html[lang="en"] .topbar-shell { padding-inline: var(--sp-10); gap: var(--sp-4); }
+}
+@media (max-width: 1023px) {
+  html[lang="en"] #channels { gap: 0; padding-inline: 0; }
+  html[lang="en"] #channels .chip { min-width: 0; }
+  html[lang="en"] .topbar-actions { gap: var(--sp-6); }
+}
