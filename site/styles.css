@@ -4763,3 +4763,5 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 
 /* v173 audit batch: content-language system — summary/README
    selection follows translation target vs UI language (logic only) */
+
+/* v174 audit batch: entity-decoding system (app/enrich/news one map) */

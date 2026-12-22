@@ -16,12 +16,44 @@ const TECH_RE = /\b(ai|llm|gpt|claude|gemini|model|agent|openai|anthropic|google
 
 const codePoint = (n) =>
   Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "";
+/* v174 entity system: ONE map, identical in app.js / enrich.js /
+   news.js — typographic quotes/dashes, currency, symbols, Greek.
+   Missing rsquo/ldquo etc. leaked raw "&rsquo;" into hooks/news. */
+const ENT_MAP = { nbsp: " ", ensp: " ", emsp: " ", thinsp: " ", bull: "•", middot: "·",
+  rarr: "→", larr: "←", hellip: "…", mdash: "—", ndash: "–", copy: "©", reg: "®",
+  trade: "™", deg: "°", plusmn: "±", times: "×", divide: "÷", check: "✓", cross: "✗",
+  star: "★", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", laquo: "«", raquo: "»",
+  rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", sbquo: "‚", bdquo: "„",
+  prime: "′", dagger: "†", permil: "‰", lsaquo: "‹", rsaquo: "›", euro: "€",
+  pound: "£", yen: "¥", cent: "¢", curren: "¤", sect: "§", para: "¶", micro: "µ",
+  sup1: "¹", sup2: "²", sup3: "³", frac12: "½", frac14: "¼", frac34: "¾",
+  iexcl: "¡", iquest: "¿", szlig: "ß", agrave: "à", aacute: "á", acirc: "â",
+  atilde: "ã", auml: "ä", aring: "å", aelig: "æ", ccedil: "ç", egrave: "è",
+  eacute: "é", ecirc: "ê", euml: "ë", igrave: "ì", iacute: "í", icirc: "î",
+  iuml: "ï", ntilde: "ñ", ograve: "ò", oacute: "ó", ocirc: "ô", otilde: "õ",
+  ouml: "ö", oslash: "ø", ugrave: "ù", uacute: "ú", ucirc: "û", uuml: "ü",
+  yacute: "ý", yuml: "ÿ", alpha: "α", beta: "β", gamma: "γ", delta: "δ",
+  epsilon: "ε", zeta: "ζ", eta: "η", theta: "θ", iota: "ι", kappa: "κ",
+  lambda: "λ", mu: "μ", nu: "ν", xi: "ξ", pi: "π", rho: "ρ", sigma: "σ",
+  tau: "τ", upsilon: "υ", phi: "φ", chi: "χ", psi: "ψ", omega: "ω",
+  infin: "∞", ne: "≠", le: "≤", ge: "≥", approx: "≈", equiv: "≡", minus: "−",
+  lowast: "∗", radic: "√", prop: "∝", part: "∂", int: "∫", sum: "∑", prod: "∏",
+  tab: "\t", newline: "\n" };
 function decode(s) {
-  return String(s || "")
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&")
-    .replace(/&#(\d+);/g, (_, n) => codePoint(+n));
+  /* v174: same entity system as app.js/enrich.js — hex + full named
+     map + double-encoded loop. Old news-only decoder had no hex and
+     almost no named entities, so RSS titles/summaries could leak
+     raw "&#x2019;" / "&rsquo;", and decode order double-decoded
+     "&amp;#39;" while leaving "&amp;lt;" half-decoded. */
+  let t = String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  for (let i = 0; i < 3; i++) {
+    const next = t.replace(/&#x([0-9a-f]+);/gi, (_, h) => codePoint(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (_, d) => codePoint(+d))
+      .replace(/&([a-z]+);/gi, (m, n) => ENT_MAP[n.toLowerCase()] ?? m);
+    if (next === t) break;
+    t = next;
+  }
+  return t;
 }
 function tag(block, name) {
   const m = block.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, "i"));
@@ -190,13 +222,7 @@ function parseFeed(xml, source, filter) {
    JSON-LD articleBody first, else <article>/<main> paragraphs with
    boilerplate filtered. Edge-cached 6h; SSRF-guarded (https only,
    no IP literals / localhost / credentials / odd ports). */
-function decodeAll(s) {
-  return decode(String(s || ""))
-    .replace(/&nbsp;/gi, " ").replace(/&rsquo;|&lsquo;/gi, "'")
-    .replace(/&rdquo;|&ldquo;/gi, '"').replace(/&mdash;/gi, "—")
-    .replace(/&ndash;/gi, "–").replace(/&hellip;/gi, "…")
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => codePoint(parseInt(n, 16)));
-}
+function decodeAll(s) { return decode(s); } /* v174: one decoder */
 const BOILER = /(subscribe|sign up|sign in|cookie|advertisement|read more|related (stories|articles)|all rights reserved|follow us|share this|newsletter|terms of (use|service)|privacy policy|skip to (content|main)|enable javascript|your browser)/i;
 function parasFromHtml(html) {
   let scope = html;
