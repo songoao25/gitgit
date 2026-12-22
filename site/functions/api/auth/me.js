@@ -1,6 +1,6 @@
 /* GET /api/auth/me — login state + starred names for star-state echo.
    Never errors for anonymous visitors. */
-import { json, getSession, getStarred, makeSessionCookie, sessionCookie, legacySessionCookieClear, SESSION_MAX_AGE } from "../../_lib/session.js";
+import { json, getSession, getStarred, ghFetch, makeSessionCookie, sessionCookie, legacySessionCookieClear, SESSION_MAX_AGE } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
   const configured = !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
@@ -26,6 +26,13 @@ export async function onRequestGet({ request, env }) {
   const headers = [];
   const now = Math.floor(Date.now() / 1000);
   if (sess.exp - now < SESSION_MAX_AGE / 2) {
+    /* v181 renewal refreshes login/avatar (rename-safe); uid is key */
+    try {
+      const r = await ghFetch(sess.token, "/user", { timeoutMs: 4000 });
+      if (r.ok) { const me = await r.json().catch(() => null);
+        if (me?.id === sess.uid && typeof me.login === "string") {
+          sess.login = me.login; sess.avatar = me.avatar_url || sess.avatar; } }
+    } catch { /* keep old identity */ }
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
     headers.push(["Set-Cookie", legacySessionCookieClear()]); /* v162 migration */
   }

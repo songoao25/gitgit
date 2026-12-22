@@ -17,6 +17,10 @@ permissions:
   contents: read
   actions: write
 
+concurrency:
+  group: feed-patrol
+  cancel-in-progress: false
+
 jobs:
   patrol:
     runs-on: ubuntu-latest
@@ -30,13 +34,30 @@ jobs:
           python3 - <<'PY'
           import json, os, urllib.request
           from datetime import datetime, timezone
-          d = json.load(open("site/feed.json"))
-          gen = datetime.fromisoformat(d["generated_at"].replace("Z", "+00:00"))
-          age_min = (datetime.now(timezone.utc) - gen).total_seconds() / 60
+          try:
+              d = json.load(open("site/feed.json"))
+              gen = datetime.fromisoformat(d["generated_at"].replace("Z", "+00:00"))
+              age_min = (datetime.now(timezone.utc) - gen).total_seconds() / 60
+              if age_min < -5: age_min = 999  # v181 future stamp must not suppress patrol
+          except Exception as e:
+              print("pool unreadable, dispatching:", e); age_min = 999
           print(f"pool generated_at={d['generated_at']} age={age_min:.0f}min items={len(d.get('items', []))}")
           if age_min <= 55:
               print("fresh enough, no action")
               raise SystemExit(0)
+          # v181 do not queue a second full build behind a running one
+          runs = urllib.request.Request(
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/feed.yml/runs?per_page=5",
+              headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                       "Accept": "application/vnd.github+json"})
+          try:
+              with urllib.request.urlopen(runs) as r:
+                  active = [x for x in json.load(r).get("workflow_runs", [])
+                            if x.get("status") in ("queued", "in_progress")]
+              if active:
+                  print("feed build already active, no dispatch"); raise SystemExit(0)
+          except SystemExit: raise
+          except Exception as e: print("runs check failed, dispatching anyway:", e)
           req = urllib.request.Request(
               "https://api.github.com/repos/${{ github.repository }}/actions/workflows/feed.yml/dispatches",
               data=json.dumps({"ref": "main"}).encode(), method="POST",

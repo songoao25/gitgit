@@ -230,9 +230,11 @@ def main():
             print("结论: 快速消耗或 >=90%，已写制止标记，停高写入并报告松松审核。")
         elif worst == 2:
             print("结论: 已达 10%+ 分级，报告松松知悉。")
+        elif unknown:
+            print("结论: 监控查询失败，额度未知（不当正常）。")
         else:
             print("结论: 全部 <10%，正常。")
-    return worst
+    return max(worst, 2) if unknown else worst  # v181 blind monitor != normal
 
 
 if __name__ == "__main__":

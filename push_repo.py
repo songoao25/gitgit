@@ -62,8 +62,10 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs",
+    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs",
 ]
+# v181 tombstones: paths deleted locally must leave the repo too
+DELETED = []
 
 
 def call(method, path, body=None):
@@ -141,6 +143,7 @@ for rel in dict.fromkeys(FILES):
         blob_sha = blob["sha"]
         print("blob", rel, "ok")
     tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": blob_sha})
+for rel in DELETED: tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": None})
 print(f"blobs: {len(tree) - skipped} uploaded, {skipped} unchanged skipped")
 
 # base_tree = parent's tree, so files not in FILES (above all the

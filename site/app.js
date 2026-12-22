@@ -4828,7 +4828,7 @@ function commentNode(c, depth, rootId) { /* v163 replies attach to root thread *
       <div class="comment-head"><b>@${esc(c.login)}</b><span>${esc(relTime(c.created_at))}</span></div>
       <p class="comment-body">${esc(c.body)}</p>
       <div class="comment-actions">
-        <button data-reply="${rootId || c.id}" data-reply-login="${esc(c.login)}">${T.commentReply}</button>
+        ${c.orphan ? "" : `<button data-reply="${rootId || c.id}" data-reply-login="${esc(c.login)}">${T.commentReply}</button>`}
         ${mine
           ? `<button data-del-comment="${c.id}">${T.commentDelete}</button>`
           : `<button data-report-comment="${c.id}">${T.commentReport}</button>`}
@@ -4898,7 +4898,8 @@ async function openComments(it) {
           const r = await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }, 9000).catch(() => null);
           if (r && r.status === 401) { sessionExpired(it, "comment"); return; }
-          toast(r && r.ok ? T.commentReported : T.commentFail);
+          const rd = r ? await r.json().catch(() => null) : null;
+          toast(r && r.ok && rd?.counted ? T.commentReported : T.commentFail); /* v181 honest receipt */
         } finally { endMutation(key); b.disabled = false; }
       }));
     listEl.querySelectorAll("[data-del-comment]").forEach((b) =>
@@ -5199,7 +5200,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=180") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=181") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

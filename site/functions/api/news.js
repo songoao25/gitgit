@@ -508,9 +508,11 @@ export async function onRequestGet({ request, env }) {
   /* v177: all-sources-failed empty list gets the short negative
      cache like the article endpoint — the old code pinned an empty
      news list at the edge for 30 minutes on a transient outage. */
+  const sourcesOk = settled.filter((r) => r.status === "fulfilled").length;
   return json({ items: capped, sources: FEEDS.map((f) => f.source) }, 200, {
-    "Cache-Control": capped.length
-      ? "public, max-age=900, s-maxage=1800, stale-while-revalidate=3600" /* v166 */
+    /* v181 partial-source list must not pin at edge like a full one */
+    "Cache-Control": capped.length && sourcesOk >= FEEDS.length - 1
+      ? "public, max-age=900, s-maxage=1800, stale-while-revalidate=3600"
       : "public, max-age=60, s-maxage=300, stale-while-revalidate=300",
   });
 }

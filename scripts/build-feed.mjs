@@ -53,10 +53,16 @@ async function searchRepos(q, sort) {
        15-min workflow timeout and block the concurrency queue */
     const res = await fetch(`https://api.github.com/search/repositories?${params}`,
       { headers: HEADERS, signal: AbortSignal.timeout(20000) });
-    if (res.ok) return (await res.json()).items || [];
-    if ((res.status === 403 || res.status === 429) && attempt < 2) {
+    if (res.ok) {
+      const data = await res.json();
+      if (data.incomplete_results && attempt < 2) { await sleep(3000); continue; } /* v181 */
+      return data.items || [];
+    }
+    if ((res.status === 403 || res.status === 429 || res.status >= 500) && attempt < 2) {
+      const retryAfter = Number(res.headers.get("retry-after") || 0) * 1000;
       const reset = Number(res.headers.get("x-ratelimit-reset") || 0) * 1000;
-      const wait = Math.min(70000, Math.max(5000, reset - Date.now() + 1000));
+      const wait = Math.min(20000, Math.max(3000, retryAfter || reset - Date.now() + 1000));
+      if (reset - Date.now() > 120000 && !retryAfter) throw new Error(`search ${res.status} reset far`);
       console.log(`search rate-limited, waiting ${Math.round(wait / 1000)}s`);
       await sleep(wait);
       continue;
@@ -66,6 +72,18 @@ async function searchRepos(q, sort) {
   return [];
 }
 
+async function readCapped(res, cap = 300000) { /* v181 bounded download */
+  const reader = res.body?.getReader();
+  if (!reader) return (await res.text()).slice(0, cap);
+  const dec = new TextDecoder(); let out = "";
+  while (out.length < cap) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    out += dec.decode(value, { stream: true });
+  }
+  try { await reader.cancel(); } catch {}
+  return out.slice(0, cap);
+}
 async function enrichOne(item) {
   const url = `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/README.md`;
   /* v179: stamp only on a definitive answer. A transient failure
@@ -77,8 +95,12 @@ async function enrichOne(item) {
   try {
     const res = await fetch(url, { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(10000) });
     if (res.ok || res.status === 404) definitive = true;
+    if (res.status === 404) { /* v181 README gone: old enrich must not renew forever */
+      item.summary = null; item.media = null; item.media_list = [];
+      item.install = null; item.deploy = []; item.hook = cleanDescription(item.description);
+    }
     if (res.ok) {
-      const md = (await res.text()).slice(0, 300000);
+      const md = await readCapped(res);
       const parsed = parseReadme(md, item.full_name, item.default_branch, item.description);
       item.hook = parsed.hook || cleanDescription(item.description);
       item.summary = parsed.summary;
@@ -105,20 +127,25 @@ async function enrichOne(item) {
   if (zhDue && !process.env.SKIP_ZH) {
     const names = ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
                    "README.zh.md", "README_zh-CN.md", "README-zh.md"];
+    let zhDefinitive = true, zhFound = false;
     const texts = await Promise.all(names.map(async (name) => {
       try {
         const r = await fetch(
           `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/${name}`,
           { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(8000) });
-        return r.ok ? (await r.text()).slice(0, 300000) : null;
-      } catch { return null; }
+        if (r.ok) return await readCapped(r);
+        if (r.status !== 404) zhDefinitive = false; /* v181 transient != absent */
+        return null;
+      } catch { zhDefinitive = false; return null; }
     }));
     for (const text of texts) {
       if (!text) continue;
       const parsed = parseReadme(text, item.full_name, item.default_branch, item.description);
-      if (parsed.summary) { item.summary_zh = parsed.summary; break; }
+      if (parsed.summary) { item.summary_zh = parsed.summary; zhFound = true; break; }
     }
-    item.zh_checked_at = new Date().toISOString();
+    if (zhDefinitive && !zhFound) item.summary_zh = null; /* zh README deleted */
+    item.zh_checked_at = new Date(zhDefinitive || zhFound ? Date.now()
+      : Date.now() - 29 * DAY).toISOString(); /* transient: retry in ~1d, not 30 */
   }
   if (!item.hook) item.hook = cleanDescription(item.description);
   item.enriched_at = new Date(definitive ? Date.now()
@@ -138,6 +165,7 @@ function slimPool(items) {
   for (const it of items) {
     if (it.summary && it.summary.length > 420) it.summary = it.summary.slice(0, 420);
     if (it.summary_zh && it.summary_zh.length > 420) it.summary_zh = it.summary_zh.slice(0, 420);
+    if (it.topics?.length > 6 && !it.topics_all) it.topics_all = it.topics; /* v181 state */
     if (it.topics) it.topics = it.topics.slice(0, 6);
     if (it.media_list) it.media_list = it.media_list.slice(0, 5);
     if (it.media && (it.media_list || []).some((m) => m.u === it.media)) delete it.media;
@@ -156,6 +184,14 @@ async function main() {
   const now = Date.now();
   let prev = { items: [] };
   try { prev = JSON.parse(await readFile(OUT, "utf8")); } catch { /* first build */ }
+  /* v181 fresh pool: duplicate dispatch/schedule must not re-run the
+     full search+enrich burn; --force overrides for manual rebuilds */
+  const prevAge = now - (Date.parse(prev.generated_at || "") || 0);
+  if (!process.argv.includes("--force") && (prev.items || []).length >= 200 &&
+      prevAge > 0 && prevAge < 50 * 60000) {
+    console.log(`pool fresh (${Math.round(prevAge / 60000)}min); skipping rebuild`);
+    return;
+  }
   const byName = new Map();
   /* v176 migration: pools slimmed by v125 lost enriched_at/last_seen.
      Seed last_seen from the pool's own generated_at (eviction resumes
@@ -181,12 +217,14 @@ async function main() {
       for (const r of repos) {
         if (r.fork || r.archived) continue;
         const fresh = normalizeRepo(r, channel);
+        if (fresh.id) for (const [k, v] of byName) /* v181 renamed repo: drop old name */
+          if (v.id === fresh.id && k !== fresh.full_name) byName.delete(k);
         const old = byName.get(fresh.full_name);
         if (old) {
           const keep = {
             hook: old.hook, media: old.media, media_list: old.media_list, install: old.install,
             summary: old.summary, summary_zh: old.summary_zh, deploy: old.deploy, enriched_at: old.enriched_at,
-            zh_checked_at: old.zh_checked_at, /* v179 zh negative cache survives rebuilds */
+            zh_checked_at: old.zh_checked_at, topics_all: old.topics_all, id: old.id,
           };
           /* v178: fresh.channels=[channel] would overwrite old.channels
              in the assign, making the union below dead code — the
@@ -265,10 +303,10 @@ async function main() {
 
   slimPool(items);
   const feed = {
-    generated_at: new Date(now).toISOString(),
+    generated_at: new Date().toISOString(), /* v181 completion, not start */
     source: "github-actions",
     count: items.length,
-    enriched_count: items.filter((i) => i.summary || i.media).length,
+    enriched_count: items.filter((i) => i.summary || (i.media_list || []).length).length,
     with_media: items.filter((i) => (i.media_list || []).length).length,
     with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
     search_ok: searchOk,

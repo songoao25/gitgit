@@ -23,7 +23,7 @@ export async function onRequestGet({ request, env }) {
   if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return fail("soon");
 
   if (url.searchParams.get("error")) {
-    console.log("oauth authorize error:", url.searchParams.get("error"));
+    console.log("oauth authorize error:", String(url.searchParams.get("error")).slice(0, 64).replace(/[^\w.-]/g, "")); /* v181 log injection */
     return fail("denied");
   }
   const code = url.searchParams.get("code");
@@ -62,7 +62,7 @@ export async function onRequestGet({ request, env }) {
     tokenData = await tokenRes.json().catch(() => ({}));
     if (!tokenData || typeof tokenData !== "object") tokenData = {};
     if (!tokenRes.ok || typeof tokenData.access_token !== "string" || !tokenData.access_token) {
-      console.log("oauth token exchange failed:", tokenData.error || tokenRes.status);
+      console.log("oauth token exchange failed:", String(tokenData.error || tokenRes.status).slice(0, 64).replace(/[^\w.-]/g, ""));
       return fail(tokenData.error === "incorrect_client_credentials" ? "secret" : "token");
     }
   } catch (e) {

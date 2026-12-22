@@ -4793,3 +4793,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    follow/logout state, block removes all, carousel inner pause,
    settings deferred reset, poster CJK wrap, cache-bust params,
    push fail-closed (logic only, no visual change) */
+
+/* v181 audit batch: server partial honesty, reports index/purge,
+   pool zh/readme/topics/rename/fresh-skip, patrol in-flight,
+   quota monitor fail-closed (logic only) */

@@ -68,6 +68,12 @@ def main():
     print(f"deploying v{ver}", flush=True)
 
     run(["node", "tests/guards.mjs"])
+    # v181 fallback feed.json must not freeze at an old local copy:
+    # refresh it from the Actions-owned remote pool before deploying
+    subprocess.run(["curl", "-sf", "-m", "30", "-o",
+                    os.path.join(ROOT, "site/feed.json"),
+                    "https://raw.githubusercontent.com/songoao25/gitgit/main/site/feed.json"],
+                   check=False)
     # deploy from inside the assembled dir, explicit branch (functions/!)
     run([sys.executable, os.path.join(ROOT, "wrangler_run.py"),
          "pages", "deploy", ".", "--project-name", "gitgit", "--branch", "main"],

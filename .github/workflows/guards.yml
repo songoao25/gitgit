@@ -3,6 +3,8 @@ on: [push, pull_request]
 jobs:
   guards:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - run: node --check scripts/build-feed.mjs && node --check site/app.js
       - run: node tests/guards.mjs

@@ -43,7 +43,7 @@ jobs:
           # main moves often (deploy pushes); rebase+retry instead of
           # failing the refresh on a non-fast-forward push.
           for i in 1 2 3; do
-            git pull --rebase origin main && git push && exit 0
+            (git pull --rebase origin main && git push && exit 0) || git rebase --abort 2>/dev/null || true
             sleep 10
           done
           exit 1

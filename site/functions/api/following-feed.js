@@ -11,7 +11,8 @@ export async function onRequestGet({ request, env }) {
   if (followingRes.status === 401) return json({ error: "unauthorized" }, 401);
   if (!followingRes.ok) return json({ error: `github ${followingRes.status}` }, 502);
   const rawFollowing = await followingRes.json().catch(() => null); /* v159 shape guard */
-  const following = (Array.isArray(rawFollowing) ? rawFollowing : [])
+  if (!Array.isArray(rawFollowing)) return json({ error: "github shape" }, 502); /* v181 */
+  const following = rawFollowing
     .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
   if (!following.length) {
     return json({ source: "live", generated_at: new Date().toISOString(), following: 0, items: [] });
@@ -25,6 +26,7 @@ export async function onRequestGet({ request, env }) {
   /* v179: chunks in parallel — serial 1+3 upstream calls could take
      ~32s worst case, past the client's 9s timeout, burning search
      quota on results nobody receives. */
+  let chunksOk = 0;
   await Promise.all(chunks.map(async (chunk) => {
     const q = chunk.map((login) => `user:${login}`).join(" OR ");
     const params = new URLSearchParams({ q, sort: "updated", order: "desc", per_page: "30" });
@@ -33,6 +35,7 @@ export async function onRequestGet({ request, env }) {
     const res = await ghFetch(sess.token, `/search/repositories?${params}`);
     if (!res.ok) return;
     const data = await res.json().catch(() => null); /* v159 shape guard */
+    if (Array.isArray(data?.items)) chunksOk++;
     for (const r of Array.isArray(data?.items) ? data.items : []) {
       if (r?.full_name && !byName.has(r.full_name)) byName.set(r.full_name, r);
     }
@@ -49,8 +52,10 @@ export async function onRequestGet({ request, env }) {
       it.channels = channelTags(it);
       return it;
     });
+  if (!chunksOk) return json({ error: "github search failed" }, 502); /* v181 not "follows nobody" */
   return json({
     source: "live", generated_at: new Date().toISOString(),
     following: following.length, items,
+    partial: chunksOk < chunks.length, truncated: following.length > 30,
   });
 }

@@ -38,19 +38,28 @@ const LOGO_MEDIA = /(^|[\/_-])(logo|icon|favicon|avatar|banner|header|cover|og[-
 export function extractMediaList(md, fullName, branch) {
   const found = []; // {url, alt, w, h, pos}
   let m, pos = 0;
-  const mdImg = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  const mdImg = /!\[([^\]]*)\]\(([^)\s]+(?:\([^)]*\))?[^)\s]*)(?:\s+"[^"]*")?\)/g; /* v181 paren URLs */
   while ((m = mdImg.exec(md)) && found.length < 40)
     found.push({ url: m[2], alt: m[1] || "", pos: pos++ });
+  /* v181 reference-style images ![alt][ref] + [ref]: url */
+  const refs = {};
+  for (const rm of md.matchAll(/^\s*\[([^\]]+)\]:\s*(\S+)/gm)) refs[rm[1].toLowerCase()] = rm[2];
+  const refImg = /!\[([^\]]*)\]\[([^\]]+)\]/g;
+  while ((m = refImg.exec(md)) && found.length < 48) {
+    const u = refs[m[2].toLowerCase()];
+    if (u) found.push({ url: u, alt: m[1] || "", pos: pos++ });
+  }
   const htmlImg = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
   while ((m = htmlImg.exec(md)) && found.length < 56) {
     const tag = m[0];
-    const w = tag.match(/width=["']?(\d+)/i);
-    const h = tag.match(/height=["']?(\d+)/i);
+    const w = tag.match(/width=["']?(\d+)(%?)/i);
+    const h = tag.match(/height=["']?(\d+)(%?)/i);
+    const wPct = w && w[2] === "%", hPct = h && h[2] === "%"; /* v181 width=100% is not 100px */
     const alt = tag.match(/alt=["']([^"']*)["']/i);
-    if (w && parseInt(w[1], 10) < 240) continue; // logo / avatar sized
-    if (h && parseInt(h[1], 10) <= 80) continue; // deploy/badge button strip
-    found.push({ url: m[1], alt: alt?.[1] || "", w: w ? +w[1] : null,
-      h: h ? +h[1] : null, pos: pos++ });
+    if (w && !wPct && parseInt(w[1], 10) < 240) continue;
+    if (h && !hPct && parseInt(h[1], 10) <= 80) continue;
+    found.push({ url: m[1], alt: alt?.[1] || "", w: w && !wPct ? +w[1] : null,
+      h: h && !hPct ? +h[1] : null, pos: pos++ });
   }
   const htmlVideo = /<(?:video|source)[^>]+src=["']([^"']+)["'][^>]*>/gi;
   while ((m = htmlVideo.exec(md)) && found.length < 64)
@@ -144,7 +153,8 @@ function cleanInline(s) {
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]+>/g, "")
-    .replace(/[*_`~>#]/g, "")
+    .replace(/[*`~>#]/g, "")
+    .replace(/(^|\s)_+([^_]+)_+(?=\s|$)/g, "$1$2") /* v181 keep snake_case */
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -271,7 +281,7 @@ const TOOL_TOPICS = new Set(["developer-tools", "devtools", "cli", "command-line
 const FUN_TOPICS = new Set(["game", "games", "gaming", "fun", "creative-coding", "generative-art", "music", "retro", "emulator", "minecraft", "animation", "visualization"]);
 
 export function channelTags(item) {
-  const topics = new Set((item.topics || []).map((t) => t.toLowerCase()));
+  const topics = new Set((item.topics_all || item.topics || []).map((t) => t.toLowerCase())); /* v181 slim topics are display, not state */
   /* v179: tags are RECOMPUTED, not accumulated. Seeding from the old
      channel list made today/new/language/topic tags sticky forever —
      a repo tagged today stayed "today" for its whole pool life.
@@ -296,6 +306,7 @@ export function channelTags(item) {
 
 export function normalizeRepo(r, sourceChannel) {
   return {
+    id: r.id || null, /* v181 rename dedupe key */
     full_name: r.full_name,
     name: r.name,
     owner: r.owner?.login || r.full_name.split("/")[0],

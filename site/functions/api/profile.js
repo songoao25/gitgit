@@ -20,21 +20,23 @@ export async function onRequestGet({ request, env }) {
     if (!first.ok) throw Object.assign(new Error(`github ${first.status}`), { status: first.status });
     const batch1 = await first.json().catch(() => null);
     if (!Array.isArray(batch1)) throw Object.assign(new Error("github shape"), { status: 502 });
-    if (batch1.length < 100) return batch1;
+    if (batch1.length < 100) return { items: batch1, partial: false };
     /* v179: page count from the Link header (getStarred v177 system),
        remaining pages in parallel — serial 3-page chains could run
        ~24s past the client timeout and burn quota on dead results.
        A failed later page keeps earlier pages (partial), never []. */
     const last = Number(/<[^>]*[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(
       first.headers.get("link") || "")?.[1] || 1);
+    let partial = last > 3;
     const rest = await Promise.all(
       Array.from({ length: Math.min(last, 3) - 1 }, (_, i) => i + 2).map(async (n) => {
         const r = await ghFetch(sess.token, url(n));
-        if (!r.ok) return [];
+        if (!r.ok) { partial = true; return []; } /* v181 later-page failure is partial, not complete */
         const b = await r.json().catch(() => null);
-        return Array.isArray(b) ? b : [];
+        if (!Array.isArray(b)) { partial = true; return []; }
+        return b;
       }));
-    return batch1.concat(...rest);
+    return { items: batch1.concat(...rest), partial };
   };
   const [uR, reposR, starredR, followR] = await Promise.allSettled([
     ghFetch(sess.token, `/users/${login}`),
@@ -44,11 +46,13 @@ export async function onRequestGet({ request, env }) {
   ]);
   const body = async (r) => {
     if (r.status !== "fulfilled") return null;
-    if (Array.isArray(r.value)) return r.value;
+    if (r.value && Array.isArray(r.value.items)) return r.value;
     if (!r.value.ok) return null;
     return r.value.json().catch(() => null); /* v158: bad JSON = partial, not 500 */
   };
-  const [user, repos, starred] = await Promise.all([body(uR), body(reposR), body(starredR)]);
+  const [user, reposP, starredP] = await Promise.all([body(uR), body(reposR), body(starredR)]);
+  const repos = reposP?.items || null, starred = starredP?.items || null;
+  const pagesPartial = !!(reposP?.partial || starredP?.partial);
   const statusOf = (r) => (r.status === "fulfilled" ? (r.value.status || 200) : (r.reason?.status || 0));
   const rateLimited = [uR, reposR, starredR].some((r) => [403, 429].includes(statusOf(r)));
   if (!user && !repos && !starred) {
@@ -64,6 +68,7 @@ export async function onRequestGet({ request, env }) {
     user_ok: !!user, repos_ok: !!repos, starred_ok: !!starred,
     rate_limited: rateLimited,
     is_following: followR.status === "fulfilled" && followR.value.status === 204,
-    partial: !user || !repos || !starred,
+    follow_unknown: !(followR.status === "fulfilled" && [204, 404].includes(followR.value.status)),
+    partial: !user || !repos || !starred || pagesPartial,
   });
 }
