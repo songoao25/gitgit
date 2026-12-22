@@ -364,7 +364,7 @@ check("v55 ptr retracts and cancels", app.includes("touchcancel") && app.include
 check("v55 channel horizontal swipe", app.includes("wireChannelSwipe")
   && app.includes("Math.abs(dx) > Math.abs(dy) * 1.4"));
 
-check("v111 image size by aspect", app.includes("stageAspect") && css.includes("aspect-ratio: var(--stage-ar, 1.6)") && css.includes("max-height: 54svh"));
+check("v111 image size by aspect", app.includes("stageAspect") && css.includes("aspect-ratio: var(--stage-ar, 1.6)") && css.includes("max-height: 46svh"));
 check("v111 ambient hue-separated palette", app.includes(">= 30") && app.includes("chromaW / totalW < 0.16") && app.includes("ambLerpApply"));
 check("v111 news ambient sampled", app.includes('querySelector(".news-img")') && css.includes('html[data-theme="light"] .carousel .slide::before'));
 check("v55 octicons official semantic", app.includes("compass=telescope")
@@ -389,5 +389,6 @@ check("v112 dead glass js removed", !css.includes("liquid-glass.js"));
   check("v114 ambient HSL lerp", app.includes("shortest hue arc") && app.includes("t * t * (3 - 2 * t)"));
   check("v114 translation state machine", app.includes("const TR_ENGINES") && app.includes("trInflight") && app.includes("dataset.trState") && !app.includes("__trCool"));
   check("v114 pending registry", app.includes("const PENDING_INTENTS") && app.includes("PENDING_RESUME[pending.type]") && (app.match(/store\.set\("pendingAction"/g)||[]).length === 4);
+  check("v115 single stage system", !css.includes("52svh") && !css.includes("height: min(52") && (css.match(/aspect-ratio: var\(--stage-ar/g)||[]).length === 1 && css.includes("tr-pending-quiet"));
 }
 process.exit(fails ? 1 : 0);

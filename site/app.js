@@ -868,7 +868,7 @@ document.addEventListener("click", (e) => {
   store.set("trShowOriginal", !trShowOriginal());
   applyTrToggle(document);
 });
-function wireNewsZh(textEl, original) {
+function wireNewsZh(textEl, original, quiet) {
   original = decodeEnt(original || "");
   if (!textEl || !original) return;
   textEl.dataset.trOriginal = original;
@@ -881,16 +881,16 @@ function wireNewsZh(textEl, original) {
   const gen = ++trGen; textEl.dataset.trGen = String(gen);
   trSetState(textEl, "pending");
   textEl.textContent = LANG === "zh" ? "正在翻译…" : "Translating…";
-  textEl.classList.add("tr-pending");
+  textEl.classList.add(quiet ? "tr-pending-quiet" : "tr-pending");
   const attempt = (n) => translateText(original)
     .then((out) => { if (textEl.dataset.trGen !== String(gen)) return;
-      textEl.classList.remove("tr-pending");
+      textEl.classList.remove("tr-pending", "tr-pending-quiet");
       trSetState(textEl, "done");
       textEl.dataset.trTranslated = decodeEnt(out);
       textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; })
     .catch(() => { if (textEl.dataset.trGen !== String(gen)) return;
       if (n < 1) attempt(n + 1);
-      else { textEl.classList.remove("tr-pending");
+      else { textEl.classList.remove("tr-pending", "tr-pending-quiet");
         trSetState(textEl, "failed");
         textEl.textContent = LANG === "zh" ? "翻译暂时没出来，稍后再试。" : "Translation unavailable."; } });
   attempt(0);
@@ -3753,7 +3753,7 @@ function wireNewsCard(card, it) {
   card.querySelector(".act-comment")?.addEventListener("click", () =>
     openComments(it));
   wireNewsZh(card.querySelector(".news-title"), it.title);
-  wireNewsZh(card.querySelector(".news-summary"), it.summary || "");
+  wireNewsZh(card.querySelector(".news-summary"), it.summary || "", true);
 }
 
 /* ---------- comments (self-hosted, D1) ----------
