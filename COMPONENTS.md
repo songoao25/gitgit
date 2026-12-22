@@ -309,3 +309,5 @@
 - v169 返回胶囊进导航栏体系：作者流/列表流的返回（主页/搜索/历史/话题）是导航 chrome，不是浮层——DOM 在 topbar-shell 内，手机/平板占频道 grid 位（作者流频道本就隐藏，零布局跳动）、桌面是左导航品牌下的整行 nav 项；禁 position:fixed 浮压媒体卡边角（旧形态截图实证压卡）。深浅同 token（card-2 底+border，真圆 pill/桌面 squircle 行），入场 snappy 淡入滑入、减弱动效降级，长标签省略号截断不挤顶栏动作钮。
 
 - v170 本地化无障碍 chrome 体系：index.html 静态 aria-label 只是 JS 前兜底，界面语言确定后 `applyChromeLabels()` 单源接管 skip link、频道、菜单、详情栏、桌面导航、sheet 关闭及全部二级页 landmark，中英界面不得串台播报；PageShell 返回、README 脚注/任务状态同样走 STR。模态 sheet 的 accessible name 跟随当前可见 h2/h3 标题，sheet 返回栈保存并恢复上一层名称，重渲染后再次同步，禁无名 dialog、禁返回后仍播报已关闭的 sheet。
+
+- v171 手动偏好与输入体系：手动主题/界面语言必须压过系统——theme-color 两枚 media meta 由 `syncThemeColor()` 同步到生效主题（手动浅色+系统深色时浏览器顶栏禁仍是深色），启动与每次 applyTheme 同步；资讯日期跟界面语言 locale（zh-CN/en-US）禁裸 toLocaleDateString() 跟系统。键盘快捷键禁劫持浏览器/系统组合键（meta/ctrl/alt 一律放行，Cmd/Ctrl+S 保存、Cmd/Ctrl+F 查找不得触发星标/复刻）、禁 IME 组合中触发、禁 contentEditable 内触发。

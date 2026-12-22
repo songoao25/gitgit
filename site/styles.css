@@ -4752,3 +4752,8 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    landmark/control names follow the chosen interface language and
    the modal sheet is named by its visible heading (logic; no
    visual delta) */
+
+/* v171 audit batch: manual-preference + input system — theme-color
+   chrome follows the chosen theme (not the OS), news dates follow
+   the interface locale, keyboard shortcuts never hijack Cmd/Ctrl
+   combos or IME composition (logic; no visual delta) */

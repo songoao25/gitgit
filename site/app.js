@@ -162,6 +162,17 @@ function applyChromeLabels() {
   setLabel("#notifications", T.notifications);
 }
 applyChromeLabels();
+/* v171 manual-preference system: browser chrome follows the chosen
+   theme, not the OS. The two theme-color metas are media-scoped to
+   the system scheme, so a manual light theme on a dark OS (or vice
+   versa) left the browser top bar the opposite colour. Sync both
+   metas to the effective theme at boot and on every applyTheme. */
+function syncThemeColor() {
+  const dark = document.documentElement.dataset.theme !== "light";
+  document.querySelectorAll('meta[name="theme-color"]')
+    .forEach((m) => { m.content = dark ? "#010409" : "#ffffff"; });
+}
+syncThemeColor();
 
 const CHANNEL_IDS = ["recommend", "following", "news"];
 const DISCOVER_CHANNEL_IDS = ["today", "new", "ai", "selfhosted", "tools", "fun", "python", "typescript", "rust", "go"];
@@ -3702,7 +3713,12 @@ document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("dblclick", (e) => e.preventDefault());
 
 document.addEventListener("keydown", (e) => {
-  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+  /* v171 shortcut guard: never hijack browser/OS combos (Cmd/Ctrl+S
+     save, Cmd/Ctrl+F find, Ctrl+L…) or IME composition, and never
+     fire while typing in any editable surface. */
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  const ae = document.activeElement;
+  if (ae?.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(ae?.tagName || "")) return;
   if (!sheetEl.hidden && e.key === "Escape") { closeSheet(); return; }
   if (currentView !== "home" || !sheetEl.hidden) return;
   const it = settledItem();
@@ -4234,6 +4250,7 @@ function applyTheme(pref) {
   e.dataset.themePref = pref;
   e.style.backgroundColor = dark ? "#010409" : "#ffffff";
   e.style.colorScheme = dark ? "dark" : "light";
+  syncThemeColor(); /* v171 chrome follows manual theme */
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
   if (themePref() === "system") applyTheme("system");
@@ -4433,7 +4450,7 @@ function newsCardHTML(it) {
   const when = ageH === null ? "" : ageH < 1
     ? (LANG === "zh" ? "刚刚" : "just now")
     : ageH < 24 ? (LANG === "zh" ? `${Math.floor(ageH)} 小时前` : `${Math.floor(ageH)}h ago`)
-    : new Date(it.published).toLocaleDateString();
+    : new Date(it.published).toLocaleDateString(LANG === "zh" ? "zh-CN" : "en-US"); /* v171 UI locale, not OS */
   return `
   <div class="card-inner">
     <div class="media news-media" data-act="news" style="--slide-img:${esc(cssMediaUrl(it.image))}">
@@ -4973,7 +4990,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=170") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=171") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
