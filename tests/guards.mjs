@@ -338,5 +338,28 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
     && css.includes(".ptr-indicator .spinner { animation: none; }")
     && !app.includes("prog * 270"));
   check("v54 news image quality gate", app.includes("naturalWidth>=600"));
+  check("v54 news card no read-original", !app.includes('class="news-read"') && app.includes('class="news-read-small"'));
+  check("v54 news zh-only", app.includes("function wireNewsZh") && app.includes("正在翻译…")
+    && (app.match(/wireNewsZh\(/g)||[]).length >= 6);
+  check("v54 translate toggle original", app.includes("trShowOriginal") && app.includes('class="tr-toggle"')
+    && css.includes(".tr-toggle {"));
+  check("v54 translate engines race", app.includes("Promise.any(race)") && app.includes("__trCoolEdge")
+    && app.includes("TR_CODES"));
+  check("v54 tags one system", css.includes(".topic-chip, .smart-chip {\n  height: 28px;"));
+  check("v54 smart carousel info joins media", app.includes("smart carousel: media first"));
+  check("v54 sheet opens at top", css.includes("#sheetBody { overflow-anchor: none; }")
+    && app.includes("every sheet opens at the first screen"));
+
+check("v55 ptr retracts and cancels", app.includes("touchcancel") && app.includes("loadFeed(true, { keep: true })")
+  && css.includes(".ptr-indicator.visible { visibility: visible; }")
+  && !css.includes(".ptr-indicator.refreshing .spinner { animation: spin"));
+
+check("v55 channel horizontal swipe", app.includes("wireChannelSwipe")
+  && app.includes("Math.abs(mx) > Math.abs(my) * 1.6"));
+
+check("v55 octicons official semantic", app.includes("compass=telescope")
+  && app.includes("M8 16a2 2 0 0 0 1.985-1.75")
+  && app.includes("M6.766 11.328")
+  && !app.includes('github: _ic'));
 }
 process.exit(fails ? 1 : 0);

@@ -38,7 +38,7 @@ const STR = {
     disclaimer: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     disclaimerEn: "gitgit is a small independent tool, not affiliated with GitHub.",
     close: "关闭",
-    navHome: "首页", navDiscover: "发现", navMe: "我", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知，刷到好项目星标一下", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
+    navHome: "首页", navDiscover: "发现", navMe: "个人主页", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知，刷到好项目星标一下", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
     works: "作品", liked: "星标", forksTab: "复刻", followers: "粉丝", followingCount: "关注", likesCount: "获星", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
@@ -66,7 +66,7 @@ const STR = {
     ghAppWarn: "镜像站是第三方网站，不是 GitHub 官方托管；XAPK 格式需要安装器才能装。下载后请核对包名 com.github.android，签名与来源风险自担。",
     guide: "新手引导", guideTitle: "30 秒看懂 gitgit",
     guideWhat: "这里刷的是 GitHub 上的开源项目：一屏一个，图和一句话先告诉你它能干啥。",
-    guideSwipe: "上下滑换仓库，左右滑看项目图片；点图或标题看详情。",
+    guideSwipe: "上下滑换仓库，左右滑切热门/关注/资讯，图上左右滑看项目图片；点图或标题看详情。",
     guideStar: "点星星「星标」就是给它 Star；双击图也可以。详情里「复刻」是把仓库复制到自己账号。",
     guideAuthor: "点头像看作者主页和 TA 的全部作品；英文简介会自动译成中文。",
     guideTerms: "仓库＝一个开源项目 · 星标 Star＝存进星标列表 · 复刻 Fork＝复制一份到自己账号",
@@ -101,7 +101,7 @@ const STR = {
     disclaimer: "gitgit is a small independent tool, not affiliated with GitHub.",
     disclaimerEn: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     close: "Close",
-    navHome: "Home", navDiscover: "Discover", navMe: "Me", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications yet", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
+    navHome: "Home", navDiscover: "Discover", navMe: "Profile", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications yet", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
     works: "Works", liked: "Starred", forksTab: "Forks", followers: "Followers", followingCount: "Following", likesCount: "Stars", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
     pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
@@ -129,7 +129,7 @@ const STR = {
     ghAppWarn: "Mirrors are third-party sites, not official GitHub hosting; XAPK files need an installer. Verify the package name com.github.android after downloading; signature and source are at your own risk.",
     guide: "Getting started", guideTitle: "gitgit in 30 seconds",
     guideWhat: "You are swiping open-source projects from GitHub: one per screen, picture and one line first.",
-    guideSwipe: "Swipe up/down for the next project, left/right for demo shots; tap the picture or title for detail.",
+    guideSwipe: "Swipe up/down for projects, left/right to switch Hot/Following/News, swipe on the picture for demo shots; tap picture or title for detail.",
     guideStar: "Tap the star to Star it (save it); double-tap the picture works too. Fork in detail copies it to your account.",
     guideAuthor: "Tap an avatar for the author's page and all their works; tap Translate on hooks you can't read.",
     guideTerms: "Glossary: repo = one open-source project · Star = save it · Fork = copy it to your account",
@@ -383,11 +383,15 @@ function setSheetFull(full) {
   sheetEl.classList.toggle("full", full);
 }
 function openSheet(html, mode = "") {
-  const _sb=document.querySelector("#sheetBody"); if(_sb) _sb.scrollTop=0;
+  /* v54: every sheet opens at the first screen — reset before and
+     after paint; scroll anchoring is off in CSS so async images/
+     translation cannot drag the position down. */
   sheetMode = mode;
   sheetEl.classList.toggle("sheet-comments", mode === "comments");
   sheetBodyEl.innerHTML = html;
   sheetBodyEl.scrollTop = 0;
+  requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0;
+    requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; }); });
   if (sheetOpen) { setSheetFull(false); return; }
   sheetOpen = true;
   setSheetFull(false);
@@ -559,8 +563,12 @@ const _ic = (body, filled = false) =>
   `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" ${filled
     ? 'fill="currentColor"'
     : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
-/* GitHub Octicons (MIT, primer/octicons) — star/fork/share/github keep
-   GitHub's own shapes so GitHub users read them with zero learning. */
+/* GitHub Octicons 16 (MIT, primer/octicons) official paths only.
+   Semantic map: star=star-fill, starOutline=star, fork=repo-forked,
+   share=share-android, compass=telescope (explore/discover),
+   bell=notifications, book=guide, swipe=arrow-switch,
+   translate=globe, homePlus=home, detail=list-unordered,
+   back=chevron-left, close=x, github=mark-github. */
 const _oct = (d) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="${d}"/></svg>`;
 const ICONS = {
   star: _oct("M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"),
@@ -568,9 +576,9 @@ const ICONS = {
   fork: _oct("M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z"),
   share: _oct("M15 3a3 3 0 0 1-5.175 2.066l-3.92 2.179a2.994 2.994 0 0 1 0 1.51l3.92 2.179a3 3 0 1 1-.73 1.31l-3.92-2.178a3 3 0 1 1 0-4.133l3.92-2.178A3 3 0 1 1 15 3Zm-1.5 10a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 13.5 13Zm-9-5a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 4.5 8Zm9-5a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 13.5 3Z"),
   code: _oct("m11.28 3.22 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L13.94 8l-3.72-3.72a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm-6.56 0a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L2.06 8l3.72 3.72a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L.47 8.53a.75.75 0 0 1 0-1.06Z"),
-  github: _ic('<path d="M12 3.25a8.75 8.75 0 0 0-2.77 17.05c.44.08.6-.19.6-.42v-1.46c-2.44.53-2.95-1.18-2.95-1.18a2.33 2.33 0 0 0-.98-1.29c-.8-.55.06-.54.06-.54a1.85 1.85 0 0 1 1.35.91 1.88 1.88 0 0 0 2.56.73 1.89 1.89 0 0 1 .56-1.17c-1.95-.22-4-.98-4-4.34a3.38 3.38 0 0 1 .9-2.35 3.14 3.14 0 0 1 .08-2.31s.73-.23 2.4.9a8.34 8.34 0 0 1 4.37 0c1.67-1.13 2.4-.9 2.4-.9a3.14 3.14 0 0 1 .08 2.31 3.37 3.37 0 0 1 .9 2.35c0 3.37-2.06 4.12-4.02 4.33a2.1 2.1 0 0 1 .6 1.64v2.43c0 .24.16.51.6.42A8.75 8.75 0 0 0 12 3.25Z"/>', true),
+  github: _oct("M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"),
   search: _oct("M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"),
-  bell: _oct("M8 16a2 2 0 1 1-3.464-1h6.928A2 2 0 0 1 8 16ZM3 5a5 5 0 0 1 10 0v2.947c0 .05.015.098.042.14l1.687 2.528A.75.75 0 0 1 14.25 12h-1.5v-.75a.75.75 0 0 0-1.5 0V12h-6.5v-.75a.75.75 0 0 0-1.5 0V12h-1.5a.75.75 0 0 1-.624-1.165l1.687-2.528a.255.255 0 0 0 .042-.14Z"),
+  bell: _oct("M8 16a2 2 0 0 0 1.985-1.75c.017-.137-.097-.25-.235-.25h-3.5c-.138 0-.252.113-.235.25A2 2 0 0 0 8 16ZM3 5a5 5 0 0 1 10 0v2.947c0 .05.015.098.042.139l1.703 2.555A1.519 1.519 0 0 1 13.482 13H2.518a1.516 1.516 0 0 1-1.263-2.36l1.703-2.554A.255.255 0 0 0 3 7.947Zm5-3.5A3.5 3.5 0 0 0 4.5 5v2.947c0 .346-.102.683-.294.97l-1.703 2.556a.017.017 0 0 0-.003.01l.001.006c0 .002.002.004.004.006l.006.004.007.001h10.964l.007-.001.006-.004.004-.006.001-.007a.017.017 0 0 0-.003-.01l-1.703-2.554a1.745 1.745 0 0 1-.294-.97V5A3.5 3.5 0 0 0 8 1.5Z"),
   compass: _oct("M14.184 1.143v-.001l1.422 2.464a1.75 1.75 0 0 1-.757 2.451L3.104 11.713a1.75 1.75 0 0 1-2.275-.702l-.447-.775a1.75 1.75 0 0 1 .53-2.32L11.682.573a1.748 1.748 0 0 1 2.502.57Zm-4.709 9.32h-.001l2.644 3.863a.75.75 0 1 1-1.238.848l-1.881-2.75v2.826a.75.75 0 0 1-1.5 0v-2.826l-1.881 2.75a.75.75 0 1 1-1.238-.848l2.049-2.992a.746.746 0 0 1 .293-.253l1.809-.87a.749.749 0 0 1 .944.252ZM9.436 3.92h-.001l-4.97 3.39.942 1.63 5.42-2.61Zm3.091-2.108h.001l-1.85 1.26 1.505 2.605 2.016-.97a.247.247 0 0 0 .13-.151.247.247 0 0 0-.022-.199l-1.422-2.464a.253.253 0 0 0-.161-.119.254.254 0 0 0-.197.038ZM1.756 9.157a.25.25 0 0 0-.075.33l.447.775a.25.25 0 0 0 .325.1l1.598-.769-.83-1.436-1.465 1Z"),
   clock: _oct("M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7-3.25v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5a.75.75 0 0 1 1.5 0Z"),
   bookmark: _oct("M3 2.75C3 1.784 3.784 1 4.75 1h6.5c.966 0 1.75.784 1.75 1.75v11.5a.75.75 0 0 1-1.227.579L8 11.722l-3.773 3.107A.751.751 0 0 1 3 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.91l3.023-2.489a.75.75 0 0 1 .954 0l3.023 2.49V2.75a.25.25 0 0 0-.25-.25Z"),
@@ -585,8 +593,8 @@ const ICONS = {
   image: _oct("M16 13.25A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25V2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75ZM1.75 2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h.94l.03-.03 6.077-6.078a1.75 1.75 0 0 1 2.412-.06L14.5 10.31V2.75a.25.25 0 0 0-.25-.25Zm12.5 11a.25.25 0 0 0 .25-.25v-.917l-4.298-3.889a.25.25 0 0 0-.344.009L4.81 13.5ZM7 6a2 2 0 1 1-3.999.001A2 2 0 0 1 7 6ZM5.5 6a.5.5 0 1 0-1 0 .5.5 0 0 0 1 0Z"),
   translate: _oct("M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.78 8.75a9.64 9.64 0 0 0 1.363 4.177c.255.426.542.832.857 1.215.245-.296.551-.705.857-1.215A9.64 9.64 0 0 0 10.22 8.75Zm4.44-1.5a9.64 9.64 0 0 0-1.363-4.177c-.307-.51-.612-.919-.857-1.215a9.927 9.927 0 0 0-.857 1.215A9.64 9.64 0 0 0 5.78 7.25Zm-5.944 1.5H1.543a6.507 6.507 0 0 0 4.666 5.5c-.123-.181-.24-.365-.352-.552-.715-1.192-1.437-2.874-1.581-4.948Zm-2.733-1.5h2.733c.144-2.074.866-3.756 1.58-4.948.12-.197.237-.381.353-.552a6.507 6.507 0 0 0-4.666 5.5Zm10.181 1.5c-.144 2.074-.866 3.756-1.58 4.948-.12.197-.237.381-.353.552a6.507 6.507 0 0 0 4.666-5.5Zm2.733-1.5a6.507 6.507 0 0 0-4.666-5.5c.123.181.24.365.353.552.714 1.192 1.436 2.874 1.58 4.948Z"),
   homePlus: _oct("M6.906.664a1.749 1.749 0 0 1 2.187 0l5.25 4.2c.415.332.657.835.657 1.367v7.019A1.75 1.75 0 0 1 13.25 15h-3.5a.75.75 0 0 1-.75-.75V9H7v5.25a.75.75 0 0 1-.75.75h-3.5A1.75 1.75 0 0 1 1 13.25V6.23c0-.531.242-1.034.657-1.366l5.25-4.2Zm1.25 1.171a.25.25 0 0 0-.312 0l-5.25 4.2a.25.25 0 0 0-.094.196v7.019c0 .138.112.25.25.25H5.5V8.25a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 .75.75v5.25h2.75a.25.25 0 0 0 .25-.25V6.23a.25.25 0 0 0-.094-.195Z"),
-  comment: _oct("M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h1.5a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"),
-  book: _oct("M.5 2.75c0-.966.784-1.75 1.75-1.75h12.5a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-12.5A1.75 1.75 0 0 1 .5 13.25Zm1.5 0v10.5c0 .138.112.25.25.25h12.25v-12H2.25a.25.25 0 0 0-.25.25Zm1.75-.25a.75.75 0 0 1 .75-.75h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1-.75-.75Z"),
+  comment: _oct("M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"),
+  book: _oct("M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z"),
   swipe: _oct("M5.22 14.78a.75.75 0 0 0 1.06-1.06L4.56 12h8.69a.75.75 0 0 0 0-1.5H4.56l1.72-1.72a.75.75 0 0 0-1.06-1.06l-3 3a.75.75 0 0 0 0 1.06l3 3Zm5.56-6.5a.75.75 0 1 1-1.06-1.06l1.72-1.72H2.75a.75.75 0 0 1 0-1.5h8.69L9.72 2.28a.75.75 0 0 1 1.06-1.06l3 3a.75.75 0 0 1 0 1.06l-3 3Z"),
 };
 
@@ -607,11 +615,15 @@ function trTargetBase() {
   const t = trSettings().target;
   return t === "system" ? LANG : t;
 }
-function trTargetCode() { return trTargetBase() === "zh" ? "zh-CN" : "en"; }
+const TR_CODES = { zh:"zh-CN", en:"en", ja:"ja", ko:"ko", es:"es", fr:"fr", de:"de", ru:"ru" };
+function trTargetCode() { return TR_CODES[trTargetBase()] || "en"; }
 function textLang(text) {
   const s = String(text || "");
   const cjk = (s.match(/[\u4e00-\u9fff]/g) || []).length;
   const latin = (s.match(/[a-zA-Z]/g) || []).length;
+  if (/[\u3040-\u30ff]/.test(s)) return "ja";
+  if (/[\uac00-\ud7af]/.test(s)) return "ko";
+  if (/[\u0400-\u04ff]/.test(s)) return "ru";
   if (cjk >= 4 && cjk * 2 >= latin) return "zh";
   if (latin >= 8) return "en";
   return null;
@@ -632,6 +644,35 @@ function trCacheSet(key, val) {
   store.set("trCache", cache);
 }
 const trHash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+async function edgeTranslate(text, src) {
+  try {
+    if (!window.__edgeTrTok || Date.now() - window.__edgeTrAt > 480000) {
+      const a = await fetchTimeout("https://edge.microsoft.com/translate/auth", {}, 8000);
+      if (a.ok) { window.__edgeTrTok = (await a.text()).trim(); window.__edgeTrAt = Date.now(); }
+    }
+    if (!window.__edgeTrTok) throw new Error("edge auth");
+    const to = trTargetBase() === "zh" ? "zh-Hans" : trTargetCode();
+    const r = await fetchTimeout(
+      `https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${src}&to=${to}`,
+      { method: "POST", headers: { Authorization: "Bearer " + window.__edgeTrTok,
+        "Content-Type": "application/json" }, body: JSON.stringify([{ Text: text }]) }, 9000);
+    if (!r.ok) { window.__edgeTrTok = null; throw new Error("edge http"); }
+    const out = (await r.json())?.[0]?.translations?.[0]?.text;
+    if (!out) throw new Error("edge empty");
+    return out;
+  } catch (e) { window.__trCoolEdge = Date.now() + 600000; throw e; }
+}
+async function googleTranslate(text, src) {
+  try {
+    const g = await fetchTimeout(
+      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${trTargetCode()}&dt=t&q=${encodeURIComponent(text)}`,
+      {}, 8000);
+    if (!g.ok) throw new Error("google http");
+    const out = ((await g.json())?.[0] || []).map((seg) => seg?.[0] || "").join("");
+    if (!out) throw new Error("google empty");
+    return out;
+  } catch (e) { window.__trCoolGoogle = Date.now() + 600000; throw e; }
+}
 async function translateChunk(text, src) {
   if ("Translator" in window) {
     try {
@@ -643,6 +684,15 @@ async function translateChunk(text, src) {
         if (out) return out;
       }
     } catch { /* fall through to free endpoint */ }
+  }
+  /* v54 engines race: Edge + Google in parallel, first success
+     wins; a failing engine cools down 10 min instead of taxing
+     every card. MyMemory is last resort (daily quota). */
+  const race = [];
+  if (!window.__trCoolEdge || Date.now() > window.__trCoolEdge) race.push(edgeTranslate(text, src));
+  if (!window.__trCoolGoogle || Date.now() > window.__trCoolGoogle) race.push(googleTranslate(text, src));
+  if (race.length) {
+    try { return await Promise.any(race); } catch { /* both down */ }
   }
   // Microsoft Edge free translator (visitor IP, CORS-open, reachable
   // where Google is not); auth token cached ~8 min in memory only.
@@ -719,6 +769,48 @@ function wireTranslate(textEl, original, onTranslated) {
   translateText(original)
     .then((out) => { if (out) { textEl.textContent = decodeEnt(out); onTranslated?.(); } })
     .catch(() => { /* silent: original stays */ });
+}
+/* News is Chinese-only on card AND detail (松松定版): English
+   original never shows — cached translation (from the card) lands
+   instantly, otherwise a translating placeholder, failure shows a
+   Chinese notice instead of falling back to English. */
+const trShowOriginal = () => store.get("trShowOriginal", false);
+function applyTrToggle(scope) {
+  const orig = trShowOriginal();
+  (scope || document).querySelectorAll("[data-tr-original]").forEach((el) => {
+    el.textContent = orig ? el.dataset.trOriginal
+      : (el.dataset.trTranslated || el.textContent);
+  });
+  document.querySelectorAll(".tr-toggle").forEach((b) => {
+    b.textContent = orig ? (LANG === "zh" ? "译文" : "Translated")
+      : (LANG === "zh" ? "原文" : "Original");
+    b.setAttribute("aria-pressed", String(orig));
+  });
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".tr-toggle")) return;
+  e.stopPropagation();
+  store.set("trShowOriginal", !trShowOriginal());
+  applyTrToggle(document);
+});
+function wireNewsZh(textEl, original) {
+  original = decodeEnt(original || "");
+  if (!textEl || !original) return;
+  textEl.dataset.trOriginal = original;
+  if (!needsTranslate(original)) { textEl.textContent = original; return; }
+  const hit = trCacheGet(trTargetCode() + ":" + trHash(original));
+  if (hit) { textEl.dataset.trTranslated = decodeEnt(hit);
+    textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; return; }
+  textEl.textContent = LANG === "zh" ? "正在翻译…" : "Translating…";
+  textEl.classList.add("tr-pending");
+  const attempt = (n) => translateText(original)
+    .then((out) => { textEl.classList.remove("tr-pending");
+      textEl.dataset.trTranslated = decodeEnt(out);
+      textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; })
+    .catch(() => { if (n < 1) attempt(n + 1);
+      else { textEl.classList.remove("tr-pending");
+        textEl.textContent = LANG === "zh" ? "翻译暂时没出来，稍后再试。" : "Translation unavailable."; } });
+  attempt(0);
 }
 
 /* ---------- add to home screen (no APK, no surprise popup) ----------
@@ -887,7 +979,13 @@ function mediaListOf(it) {
 function carouselSlides(it) {
   const og = { t: "img", u: `https://opengraph.githubassets.com/1/${it.full_name}`, k: "og" };
   const list = mediaListOf(it);
-  if (list.length) return [...list.slice(0, 5), og]; /* v39: no video poster, typographic fallback covers loading */
+  if (list.length) {
+    /* v54 smart carousel: media first, then data/install info
+       pages, OG last — every card teaches something per swipe. */
+    const info = [{ t: "info", k: "stats" }];
+    if (it.install) info.push({ t: "info", k: "install", text: it.install });
+    return [...list.slice(0, 4), ...info, og].slice(0, 7);
+  }
   /* no README visuals: smart info carousel, never an empty cover */
   const info = [{ t: "info", k: "hook", text: shortHook(it) }];
   if (it.install) info.push({ t: "info", k: "install", text: it.install });
@@ -1350,37 +1448,45 @@ const observer = new IntersectionObserver((entries) => {
 })();
 
 /* Douyin-style pull-to-refresh: at the very top, pull down with
-   rubber-band resistance, spinner indicator follows, release past
-   threshold refreshes the feed. Transform-only, rAF-throttled. */
+   rubber-band resistance. Indicator angle = f(pull distance) only:
+   pull rotates clockwise, holding still holds the angle, sliding
+   back reverses counter-clockwise. Never free-running spin.
+   Refresh keeps current cards (no skeleton conflict); indicator
+   always retracts and hides when done, cancelled, or timed out. */
 (function wirePullRefresh() {
   const ind = document.createElement("div");
   ind.className = "ptr-indicator";
   ind.innerHTML = `<span class="spinner"></span>`;
   document.body.appendChild(ind);
-  let startY = 0, pull = 0, active = false, refreshing = false;
-  let armed = false;
+  const spin = ind.querySelector(".spinner");
+  let startY = 0, pull = 0, active = false, refreshing = false, armed = false;
   const setPull = (px) => {
-    /* Industry PTR: indicator tracks pull length in real time,
-       rotation + scale proportional to progress, arms at threshold
-       with a haptic tick, spinner spins freely while refreshing. */
     const prog = Math.min(1, px / 64);
+    ind.classList.toggle("visible", px > 0);
     ind.style.transform =
       `translate(-50%, ${px - 56}px) scale(${0.7 + prog * 0.3})`;
     ind.style.opacity = String(Math.min(1, px / 40));
     ind.classList.toggle("armed", prog >= 1);
     if (prog >= 1 && !armed) { armed = true; navigator.vibrate?.(10); }
     if (prog < 1) armed = false;
-    /* v54: angle = f(pull distance) only — pull 1..10 rotates a
-       segment clockwise, holding still holds the angle, pulling
-       further continues, sliding back reverses counter-clockwise.
-       Full travel (110px) = one full turn. No free-running spin. */
     if (!refreshing)
-      ind.querySelector(".spinner").style.transform =
-        `rotate(${(px / 110) * 360}deg)`;
+      spin.style.transform = `rotate(${(px / 110) * 360}deg)`;
+  };
+  const hide = () => {
+    ind.classList.add("settling");
+    ind.style.transform = "translate(-50%, -56px) scale(0.7)";
+    ind.style.opacity = "0";
+    setTimeout(() => {
+      ind.classList.remove("visible", "settling", "armed", "refreshing");
+      spin.style.transition = "";
+      spin.style.transform = "rotate(0deg)";
+      armed = false;
+    }, 320);
   };
   feedEl.addEventListener("touchstart", (e) => {
     if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home") {
       startY = e.touches[0].clientY; pull = 0; active = true;
+      ind.classList.remove("settling");
     }
   }, { passive: true });
   feedEl.addEventListener("touchmove", (e) => {
@@ -1390,24 +1496,30 @@ const observer = new IntersectionObserver((entries) => {
     pull = Math.min(110, dy * 0.45); /* rubber band */
     setPull(pull);
   }, { passive: true });
-  feedEl.addEventListener("touchend", async () => {
+  const finish = async (cancelled) => {
     if (!active) return;
     active = false;
-    if (pull >= 64 && !refreshing) {
+    if (!cancelled && pull >= 64 && !refreshing) {
       refreshing = true;
-      ind.classList.add("refreshing");
+      ind.classList.add("refreshing", "visible");
       setPull(76);
       /* settle to one full turn and hold — never infinite spin */
-      ind.querySelector(".spinner").style.transition = "transform 600ms var(--ease-smooth)";
-      ind.querySelector(".spinner").style.transform = "rotate(360deg)";
+      spin.style.transition = "transform 600ms var(--ease-smooth)";
+      spin.style.transform = "rotate(360deg)";
       freshSeed();
-      try { await loadFeed(true); } catch { /* keep current */ }
+      try {
+        await Promise.race([
+          loadFeed(true, { keep: true }),
+          new Promise((r) => setTimeout(r, 10000)),
+        ]);
+      } catch { /* keep current cards */ }
       refreshing = false;
-      ind.classList.remove("refreshing");
-      ind.querySelector(".spinner").style.transition = "";
     }
-    pull = 0; setPull(0);
-  }, { passive: true });
+    pull = 0;
+    hide();
+  };
+  feedEl.addEventListener("touchend", () => finish(false), { passive: true });
+  feedEl.addEventListener("touchcancel", () => finish(true), { passive: true });
 })();
 
 /* ---------- GitHub direct (browser -> api.github.com) ----------
@@ -1794,7 +1906,8 @@ function freshSeed() {
   sessionSeed = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 let feedReloadQueued = false;
-async function loadFeed(reset) {
+async function loadFeed(reset, opts = {}) {
+  const keepCards = !!(opts.keep && feedEl.querySelector(".card[data-full]"));
   if (loadingFeed) { if (reset) feedReloadQueued = true; return; }
   loadingFeed = true;
   const loadingTimer = setTimeout(() => { if (loadingFeed && !reset) $("#loading").hidden = false; }, 700);
@@ -1802,8 +1915,10 @@ async function loadFeed(reset) {
   if (reset) {
     page = 0; hasMore = true; rendered.clear();
     localQueue = []; localQueueKey = "";
-    feedEl.innerHTML = "";
-    feedEl.appendChild(skeletonCard());
+    if (!keepCards) {
+      feedEl.innerHTML = "";
+      feedEl.appendChild(skeletonCard());
+    }
     feedEl.scrollTop = 0;
     feedEl.classList.remove("feed-enter"); void feedEl.offsetWidth;
     feedEl.classList.add("feed-enter");
@@ -1893,6 +2008,7 @@ async function loadFeed(reset) {
       if (!items.length && reset) throw new Error("pool exhausted");
     }
     feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
+    if (keepCards) feedEl.innerHTML = "";
     for (const it of items) {
       rendered.add(it.full_name);
       itemByFull.set(it.full_name, it);
@@ -2467,6 +2583,46 @@ function renderChannels() {
     });
   });
 }
+/* Horizontal swipe switches 热门/关注/资讯. Direction-locked so it
+   never fights vertical feed swipe; media carousel and side rail
+   keep their own horizontal gestures. Feed follows finger a touch,
+   rubber-bands at both ends, settles back on release. */
+(function wireChannelSwipe() {
+  let sx = 0, sy = 0, dx = 0, tracking = false, horizontal = false;
+  feedEl.addEventListener("touchstart", (e) => {
+    if (currentView !== "home" || feedMode !== "home") return;
+    if (e.target.closest(".carousel, .rail, button, a, input")) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    dx = 0; tracking = true; horizontal = false;
+    feedEl.style.transition = "";
+  }, { passive: true });
+  feedEl.addEventListener("touchmove", (e) => {
+    if (!tracking) return;
+    const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+    if (!horizontal) {
+      if (Math.abs(my) > 24 && Math.abs(my) >= Math.abs(mx)) { tracking = false; return; }
+      if (Math.abs(mx) > 24 && Math.abs(mx) > Math.abs(my) * 1.6) horizontal = true;
+      else return;
+    }
+    dx = mx;
+    const idx = CHANNEL_IDS.indexOf(channel);
+    const atEdge = (dx > 0 && idx <= 0) || (dx < 0 && idx >= CHANNEL_IDS.length - 1);
+    feedEl.style.transform = `translateX(${dx * (atEdge ? 0.12 : 0.3)}px)`;
+  }, { passive: true });
+  const end = (cancelled) => {
+    if (!tracking) return;
+    tracking = false;
+    feedEl.style.transition = "transform 300ms var(--ease-smooth)";
+    feedEl.style.transform = "";
+    setTimeout(() => { feedEl.style.transition = ""; }, 320);
+    if (cancelled || !horizontal || Math.abs(dx) < 64) return;
+    const idx = CHANNEL_IDS.indexOf(channel);
+    const next = CHANNEL_IDS[idx + (dx < 0 ? 1 : -1)];
+    if (next) document.querySelector(`#channels .chip[data-channel="${next}"]`)?.click();
+  };
+  feedEl.addEventListener("touchend", () => end(false), { passive: true });
+  feedEl.addEventListener("touchcancel", () => end(true), { passive: true });
+})();
 $("#searchBtn")?.addEventListener("click", () => openSearch());
 $("#infoBtn").addEventListener("click", async () => {
   await ensureAuth();
@@ -3074,7 +3230,7 @@ function renderSettings() {
       <div class="settings-row settings-switch-row"><span>${T.trSettings}</span>
         <button class="switch${trSettings().auto ? " on" : ""}" id="trAutoSwitch" role="switch" aria-checked="${trSettings().auto}" aria-label="${T.trSettings}"><span class="switch-knob"></span></button></div>
       <div class="segmented" role="group" aria-label="${T.trTarget}">
-        ${[["system", T.trSystem], ["zh", T.trZh], ["en", T.trEn]].map(([id, label]) =>
+        ${[["system", T.trSystem], ["zh", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"]].map(([id, label]) =>
           `<button data-trtarget="${id}" class="${trSettings().target === id ? "active" : ""}" aria-pressed="${trSettings().target === id}">${label}</button>`).join("")}
       </div>
     </div>
@@ -3243,10 +3399,10 @@ function newsCardHTML(it) {
       <div class="meta-author news-source">
         <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.source || "?")[0].toUpperCase())}</span></span>
         <span>${esc(it.source)}</span><span class="news-when">${esc(when)}</span>
+        <button class="tr-toggle" type="button" aria-pressed="false">${LANG === "zh" ? "原文" : "Original"}</button>
       </div>
       <h2 class="repo-title news-title" data-act="news">${esc(it.title)}</h2>
       <p class="card-summary news-summary">${esc(it.summary || "")}</p>
-      <button class="news-read" data-act="news">${esc(T.readOriginal)}<span aria-hidden="true">›</span></button>
     </div>
   </div>
   <div class="rail-actions">
@@ -3264,7 +3420,7 @@ function openNewsPost(it) {
       <figcaption>${imgLabel}</figcaption></figure>`).join("")}</div>` : "";
   openSheet(`
     <h2 class="detail-title" id="newsTitle">${esc(it.title)}</h2>
-    <p class="detail-meta"><span class="detail-repo">${esc(it.source)}</span><span>${esc(T.newsTag)}</span>${it.published ? `<span>${esc(relTime(it.published))}</span>` : ""}</p>
+    <p class="detail-meta"><span class="detail-repo">${esc(it.source)}</span><span>${esc(T.newsTag)}</span>${it.published ? `<span>${esc(relTime(it.published))}</span>` : ""}<button class="tr-toggle" type="button" aria-pressed="false">${LANG === "zh" ? "原文" : "Original"}</button></p>
     <div id="newsGallery">${galleryHTML(it.image ? [it.image] : [])}</div>
     <p class="sheet-label">${esc(T.newsBody)}</p>
     <div class="news-body" id="newsBody">
@@ -3281,7 +3437,8 @@ function openNewsPost(it) {
     </div>`);
   setSheetFull(true);
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; });
-  wireTranslate($("#newsTitle"), it.title);
+  wireNewsZh($("#newsTitle"), it.title);
+  if (it.summary) wireNewsZh($("#newsBody p"), it.summary);
   /* Full text in-site: RSS only carries an excerpt ending in [...];
      /api/news?article= extracts the original body. Summary shows
      instantly, paragraphs replace it, each auto-translated. */
@@ -3293,11 +3450,11 @@ function openNewsPost(it) {
       const paras = art.paragraphs || [];
       if (paras.length) {
         bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
-        bodyEl.querySelectorAll("p").forEach((el, i) => wireTranslate(el, paras[i]));
+        bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i]));
       } else {
         bodyEl.querySelector(".news-loading")?.remove();
-        if (!it.summary) bodyEl.innerHTML = `<p>${esc(it.title)}</p>`;
-        else bodyEl.querySelectorAll("p").forEach((el) => wireTranslate(el, it.summary));
+        if (!it.summary) { bodyEl.innerHTML = `<p></p>`; wireNewsZh(bodyEl.querySelector("p"), it.title); }
+        else bodyEl.querySelectorAll("p").forEach((el) => wireNewsZh(el, it.summary));
       }
       const imgs = (art.images || []).filter(Boolean);
       const gal = $("#newsGallery");
@@ -3352,8 +3509,8 @@ function wireNewsCard(card, it) {
     openNewsSharePreview(it));
   card.querySelector(".act-comment")?.addEventListener("click", () =>
     openComments(it));
-  wireTranslate(card.querySelector(".news-title"), it.title);
-  wireTranslate(card.querySelector(".news-summary"), it.summary || "");
+  wireNewsZh(card.querySelector(".news-title"), it.title);
+  wireNewsZh(card.querySelector(".news-summary"), it.summary || "");
 }
 
 /* ---------- comments (self-hosted, D1) ----------
