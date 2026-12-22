@@ -220,3 +220,5 @@
 - sheet 返回栈：sheetStack 压栈（html/mode/full/scroll/reopen），close/backdrop/Esc 先弹回上一 sheet（恢复重接线 sheetRestoring 防重复压栈），最后一关才落回 feed；详情/评论 reopen 重渲染。
 - 状态三分离：loadingState/emptyState/errorState（data-state 标记），错误必带重试、空态不冒充失败；搜索/发现/通知/评论/主页/历史失败全走 errorState。
 - 池瘦身 slimPool：summary 420、topics 6、media 5、删可派生 url/enriched_at/last_seen/空字段、media raw 前缀压 "@path" 前端展开；模拟 762KB→586KB raw、232KB→196KB gz。池仍归 Actions，本地不推 feed.json。
+
+- v130 桌面断点体系：画廊只为已加载媒体占位（未加载/失败不留空白，标题随之隐藏，全端同一规则）；右侧详情栏 ≥1024 常驻，宽度阶梯 316/360/400/440，左导航 220→252；桌面舞台弹性填高、信息锚底；平板舞台封顶 58svh。

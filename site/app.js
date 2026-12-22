@@ -2547,10 +2547,10 @@ function renderDetailRail(it) {
         <button class="btn" id="drShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="drLater">${ICONS.bookmark}${T.later}</button>
       </div>
-      <div class="detail-rail-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
+      <div class="detail-rail-sec gallery-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
         <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
-          ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="none"></video>`
-            : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.gallery-item').remove()">`}
+          ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata" onloadeddata="this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()"></video>`
+            : `<img src="${esc(x.u)}" alt="" loading="eager" decoding="async" onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
       <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><p id="drSummary">${esc(cleanSummary((LANG === "zh" && d.summary_zh) || d.summary || d.description || T.noSummary))}</p></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
@@ -2594,7 +2594,8 @@ function renderDeskNav() {
   document.querySelector(".topbar-shell .topbar-actions")?.before(nav);
   const rows = [
     ["search", ICONS.search, T.search], ["discover", ICONS.compass, T.navDiscover],
-    ["library", ICONS.clock, `${T.history}`], ["guide", ICONS.book, T.guide],
+    ["library", ICONS.clock, `${T.history}`], ["later", ICONS.bookmark, T.later],
+    ["notifications", ICONS.bell, T.notifications], ["guide", ICONS.book, T.guide],
     ["settings", ICONS.gear, T.settings],
   ];
   nav.innerHTML = rows.map(([id, ic, label]) =>
@@ -2604,6 +2605,8 @@ function renderDeskNav() {
     if (id === "search") openSearch();
     else if (id === "discover") { showView("discover"); history.pushState(null, "", "/discover"); renderDiscover(); }
     else if (id === "library") renderLibrary("history", null);
+    else if (id === "later") renderLibrary("later", null);
+    else if (id === "notifications") openNotifications();
     else if (id === "guide") openGuide();
     else openSettings();
   }));
@@ -2687,12 +2690,12 @@ function renderDetail(detail, keepScroll = false) {
     <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
     ${authorRowHTML(detail, "author-card")}
     ${(() => { const slides = carouselSlides(detail).filter((x) => x.u); return `
-    <p class="sheet-label">${T.gallery}</p>
+    <p class="sheet-label gallery-label">${T.gallery}</p>
     <div class="gallery">${slides.map((x) => `
       <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
         ${x.t === "video"
-          ? `<video src="${esc(x.u)}" muted loop playsinline autoplay preload="none"></video>`
-          : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
+          ? `<video src="${esc(x.u)}" muted loop playsinline autoplay preload="metadata" onloadeddata="this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()"></video>`
+          : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
     <p class="sheet-label">README ${readmeLabelHtml(detail)}</p>
@@ -3790,10 +3793,10 @@ function newsCardHTML(it) {
 function openNewsPost(it) {
   tuneNewsRatio(0.01);
   const imgLabel = LANG === "zh" ? "资讯配图" : "News image";
-  const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label">${imgLabel}</p>
+  const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label gallery-label">${imgLabel}</p>
     <div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item">
       <img src="${esc(src)}" alt="" loading="eager" decoding="async"
-        onload="this.classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">
+        onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">
       <figcaption>${imgLabel}</figcaption></figure>`).join("")}</div>` : "";
   openSheet(`
     <h2 class="detail-title" id="newsTitle">${esc(it.title)}</h2>

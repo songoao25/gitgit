@@ -150,7 +150,7 @@
   --sp-20: 20px;
   --sp-22: 22px;
   --sp-24: 24px;
-  --sp-252: 252px; --sp-264: 264px; --sp-348: 348px; --sp-244: 244px; --sp-32: 32px; --sp-320: 320px; --sp-400: 400px; --sp-440: 440px; --sp-584: 584px; --sp-664: 664px; --sp-704: 704px; --sp-720: 720px; --sp-840: 840px; --sp-880: 880px;
+  --sp-252: 252px; --sp-220: 220px; --sp-316: 316px; --sp-360: 360px; --sp-300: 300px; --sp-264: 264px; --sp-348: 348px; --sp-244: 244px; --sp-32: 32px; --sp-320: 320px; --sp-400: 400px; --sp-440: 440px; --sp-584: 584px; --sp-664: 664px; --sp-704: 704px; --sp-720: 720px; --sp-840: 840px; --sp-880: 880px;
   --sp-26: 26px;
   --sp-268: 268px;
   --sp-28: 28px;
@@ -5420,4 +5420,77 @@ body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: 
   html[lang="en"] #channels { gap: 0; padding-inline: 0; }
   html[lang="en"] #channels .chip { min-width: 0; }
   html[lang="en"] .topbar-actions { gap: var(--sp-6); }
+}
+
+/* v130 desktop re-optimization ONE breakpoint system (松松: 右侧
+   莫名空白/桌面丑). Audit root causes, measured 1024/1280/1440/
+   1920/820/390: (1) right-rail gallery reserved 118-255px of
+   invisible space — items transparent until loaded, lazy imgs in
+   a fixed rail, figcaption hidden, heading shown over nothing;
+   (2) 1024-1279 detail rail dropped AND rail-actions hidden, so
+   no star/fork surface and a dead right column; (3) tablet 820
+   top/bottom voids ~300px each (stage capped, group centered);
+   (4) 1920 voids ~200px. ONE system, all sizes together:
+   gallery occupies space only for loaded media (every surface:
+   rail/detail/news, phone too); detail rail present at every
+   desktop width on one ladder 316/360/400/440 with left nav
+   220->252; stage flex-fills desktop height, info anchored;
+   tablet stage flex-fills to 58svh with denser summary. */
+.gallery-item:not(.loaded) { display: none; }
+.gallery-sec:not(:has(.gallery-item.loaded)),
+.gallery-label:not(:has(+ .gallery .gallery-item.loaded)) { display: none; }
+.gallery-item.loaded figcaption { opacity: 1; }
+@media (min-width: 700px) and (max-width: 1023px) {
+  .card { padding-top: calc(var(--sp-84) + var(--safe-top)); }
+  .card-inner {
+    width: min(var(--sp-720), 100%); height: 100%;
+    display: flex; flex-direction: column; gap: var(--sp-20);
+    justify-content: center;
+  }
+  .card-inner::before, .card-inner::after { display: none; }
+  .card .media, .news-media {
+    flex: 1 1 auto; min-height: 0; height: auto;
+    aspect-ratio: auto; max-height: 58svh; width: 100%;
+  }
+  .card-info { flex: none; justify-content: flex-start; padding-right: 0; }
+  .card-summary { -webkit-line-clamp: 6; }
+  .rail-actions {
+    position: static; flex-direction: row; flex: none;
+    width: min(var(--sp-840), 100%); margin: var(--sp-16) auto 0;
+    justify-content: center; gap: var(--sp-28);
+  }
+}
+@media (min-width: 1024px) {
+  #topbar { width: var(--sp-220); }
+  #feed { padding-left: var(--sp-220); padding-right: var(--sp-316); }
+  #profile, #discover, #settings, #search, #library, #notifications { padding-left: var(--sp-220); }
+  #detailRail { display: block; width: var(--sp-316); }
+  .card { padding: var(--sp-24); justify-content: stretch; }
+  .card-inner {
+    width: min(var(--sp-664), 100%); height: 100%;
+    justify-content: flex-start; gap: var(--sp-18);
+  }
+  .card-inner::before, .card-inner::after { display: none; }
+  .card .media, .news-media {
+    flex: 1 1 auto; min-height: 0; height: auto;
+    aspect-ratio: auto; max-height: none;
+  }
+  .card.cover-typo .media { flex: 1 1 auto; max-height: none; }
+  .card-info { flex: none; }
+}
+@media (min-width: 1280px) {
+  #topbar { width: var(--sp-252); }
+  #feed { padding-left: var(--sp-252); padding-right: var(--sp-360); }
+  #profile, #discover, #settings, #search, #library, #notifications { padding-left: var(--sp-252); }
+  #detailRail { width: var(--sp-360); }
+  .card-inner { width: min(var(--sp-720), 100%); }
+}
+@media (min-width: 1440px) {
+  #feed { padding-right: var(--sp-400); }
+  #detailRail { width: var(--sp-400); }
+}
+@media (min-width: 1600px) {
+  #feed { padding-right: var(--sp-440); }
+  #detailRail { width: var(--sp-440); }
+  .card-inner { width: min(var(--sp-840), 100%); }
 }
