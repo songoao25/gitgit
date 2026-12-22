@@ -30,6 +30,13 @@ if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1":
 
 # CF 额度制止标记（scripts/cf-quota-monitor.py 快速消耗/>=90% 时写入）：
 # 见标记拒绝推送类高写入，等松松审核后 --clear-stop 才继续。
+# v186 direct push must run guards too (deploy-serial already did;
+# direct pushes landed while guards CI was red four times).
+if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1":
+    import subprocess
+    print("running guards before direct push...")
+    if subprocess.run(["node", "tests/guards.mjs"], cwd=ROOT).returncode:
+        sys.exit("GUARDS FAILED: direct push refused")
 _stop = os.path.join(ROOT, "scripts", ".quota-stop")
 if os.path.exists(_stop) and "--force-after-quota-review" not in sys.argv:
     print("QUOTA STOP: scripts/.quota-stop 存在，停高写入，报告松松审核。")
@@ -67,7 +74,7 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs",
+    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs", "shot-v130.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)

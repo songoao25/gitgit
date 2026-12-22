@@ -59,8 +59,21 @@ async function meResponse(env, sess, configured) {
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
     headers.push(["Set-Cookie", legacySessionCookieClear()]); /* v162 migration */
   }
+  /* v186 following echo (cap 500) so follow state survives devices */
+  let following = [], followingOk = true, followingTruncated = false;
+  try {
+    for (let n = 1; n <= 5; n++) {
+      const r = await ghFetch(sess.token, `/user/following?per_page=100&page=${n}`, { timeoutMs: 4000 });
+      if (!r.ok) { followingOk = false; break; }
+      const batch = await r.json().catch(() => null);
+      if (!Array.isArray(batch)) { followingOk = false; break; }
+      for (const u of batch) if (u?.login) following.push(u.login);
+      if (batch.length < 100) break;
+      if (n === 5) followingTruncated = true;
+    }
+  } catch { followingOk = false; }
   return json({
-    configured,
+    configured, following, following_ok: followingOk, following_truncated: followingTruncated,
     user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
     starred, starred_ok: starredOk, starred_partial: starredPartial,
     starred_truncated: starredTruncated, truncated: starredTruncated,

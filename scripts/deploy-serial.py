@@ -135,6 +135,16 @@ def site_snapshot():
                 continue
             with open(full, "rb") as f:
                 snap[rel] = sha256_bytes(f.read())
+    # v186 snapshot covers push payload too, not only site/
+    for extra in ("scripts", "tests", ".github/workflows"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, extra)):
+            dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+            for name in filenames:
+                full = os.path.join(dirpath, name)
+                with open(full, "rb") as f:
+                    snap[os.path.relpath(full, ROOT)] = sha256_bytes(f.read())
+    with open(os.path.join(ROOT, "push_repo.py"), "rb") as f:
+        snap["push_repo.py"] = sha256_bytes(f.read())
     return snap
 
 
@@ -155,7 +165,7 @@ def check_snapshot(before, stage):
 # secret-shaped or junk-shaped inside site/ would be published by
 # `pages deploy .` — fail closed and let a human remove it.
 SECRET_NAME = re.compile(
-    r"(^\.env($|\.)|\.pem$|\.key$|\.p12$|\.keystore$|id_rsa|id_ed25519|"
+    r"(^\.env($|\.)|^\.dev\.vars($|\.)|^\.git$|\.p8$|^\.npmrc$|\.pem$|\.key$|\.p12$|\.keystore$|id_rsa|id_ed25519|"
     r"secret|credential|\.pass$|refresh-token|access-token|api[-_]?key)", re.I)
 JUNK_NAME = re.compile(
     r"(^\.DS_Store$|~$|\.swp$|\.swo$|\.tmp($|-)|feed\.json\.tmp-|\.bak$|\.orig$|^__pycache__$|"

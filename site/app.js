@@ -458,9 +458,13 @@ function learnTaste(it, weight) {
 
 /* auth state machine ---------- */
 const auth = { state: "unknown", configured: null, user: null, starred: new Set() };
-let authPromise = null;
-async function loadAuth() {
+let authPromise = null; let authFailAt = 0; /* v186 degraded negative cache */
+async function loadAuth(force = false) {
   if (authPromise) return authPromise;
+  /* v186: total auth failure used to leave state unknown, so every
+     personal action re-ran ~37s of retries. Degraded for 60s:
+     actions take the logged-out pending path, retry in background. */
+  if (!force && auth.state !== "ready" && Date.now() - authFailAt < 60000) return auth;
   authPromise = (async () => {
     const delays = [0, 400, 1200, 3000];
     for (const delay of delays) {
@@ -480,15 +484,23 @@ async function loadAuth() {
         /* v184 consume truncated: >1000 stars echo is capped, say so
            once per session instead of silently showing unstarred. */
         auth.starredTruncated = !!(data.starred_truncated || data.truncated);
+        /* v186 following echo: local set alone went stale across
+           devices/cache clears — server list overwrites when ok. */
+        if (data.user && data.following_ok !== false && Array.isArray(data.following)) {
+          followingSet.clear();
+          for (const l of data.following) followingSet.add(String(l).toLowerCase());
+          persistPrefs();
+        }
         if (auth.starredTruncated && auth.user &&
             !sessionStorage.getItem("gitgit:starTruncTold")) {
           sessionStorage.setItem("gitgit:starTruncTold", "1");
           setTimeout(() => toast(T.starredTruncated), 600);
         }
-        auth.state = "ready";
+        auth.state = "ready"; authFailAt = 0;
         break;
       } catch { /* retry with backoff */ }
     }
+    if (auth.state !== "ready") authFailAt = Date.now(); /* v186 */
     renderAuthBtn();
     document.querySelectorAll(".card[data-full]").forEach((card) => refreshStarBtn(card));
     return auth;
@@ -2465,10 +2477,21 @@ const observer = new IntersectionObserver((entries) => {
 })();
 
 /* GitHub direct (browser -> api.github.com) ---------- */
-function fetchTimeout(url, opts = {}, ms = 9000) {
+/* v186 body-aware timeout: fetch resolves at headers, so clearing
+   the timer there left res.json()/text() unguarded — a slow-drip
+   body hung loadFeed/auth/comment counts forever. Timer now lives
+   until the body is consumed (or the deadline aborts it). */
+async function fetchTimeout(url, opts = {}, ms = 9000) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
-  return fetch(url, { ...opts, signal: ctl.signal }).finally(() => clearTimeout(timer));
+  try {
+    const res = await fetch(url, { ...opts, signal: ctl.signal });
+    for (const m of ["json", "text", "arrayBuffer", "blob"]) {
+      const orig = res[m].bind(res);
+      res[m] = async () => { try { return await orig(); } finally { clearTimeout(timer); } };
+    }
+    return res;
+  } catch (e) { clearTimeout(timer); throw e; }
 }
 async function ghDirect(path) {
   const res = await fetchTimeout(`https://api.github.com${path}`, {
@@ -2921,7 +2944,11 @@ function nextLocalBatch(chan, count) {
   const batch = [];
   while (localQueue.length && batch.length < count) {
     const it = localQueue.shift();
-    if (!rendered.has(it.full_name)) batch.push(it);
+    /* v186 recheck exclusions at dequeue: block/not-interested after
+       queue build must not resurrect queued works. */
+    if (!rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
+        !blockedAuthors.has(it.owner.toLowerCase()) &&
+        !(auth.user && auth.starred.has(it.full_name))) batch.push(it);
   }
   return batch;
 }
@@ -3661,7 +3688,8 @@ function mdInline(t, detail) {
   const linkHtml = (txt, href) => {
     const raw = String(href || "").trim().replace(/^<|>$/g, "");
     if (raw.startsWith("#")) {
-      const slug = mdSlug(decodeURIComponent(raw.slice(1)).replace(/-/g, " "));
+      let frag = raw.slice(1); try { frag = decodeURIComponent(frag); } catch { /* v186 malformed % anchor must not kill README */ }
+      const slug = mdSlug(frag.replace(/-/g, " "));
       return seal(`<a href="#md-h-${esc(slug)}">${txt}</a>`);
     }
     const u = readmeResolve(raw, detail, false);
@@ -5775,7 +5803,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=185") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=186") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -6125,7 +6153,7 @@ function renderNotifList() {
           openDetail(borrowFromPool(repo));
         } catch {
           if (tok !== renderNotifList._t) return;
-          toast(T.loadFailed || "GitHub"); /* v185 popup-blocked window.open after await = silent */
+          toast(T.loadFail); /* v186 key exists */ /* v185 popup-blocked window.open after await = silent */
         }
       }
     }));

@@ -61,7 +61,7 @@ async function liveFeed(sess) {
     // following authors' recent updates (first 20 follows, 2 chunks)
     (async () => {
       const res = await ghFetch(sess.token, "/user/following?per_page=20");
-      if (!res.ok) { note(res); return; }
+      if (!res.ok) { note(res); return; } sourcesOk++; /* v186 direct source counts */
       const rawFollowing = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawFollowing)) { failures.push(new Response(null,{status:502})); return; } const logins = rawFollowing
         .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
@@ -74,7 +74,7 @@ async function liveFeed(sess) {
     // starred-related: top language/topic from recent stars
     (async () => {
       const res = await ghFetch(sess.token, "/user/starred?per_page=30");
-      if (!res.ok) { note(res); return; }
+      if (!res.ok) { note(res); return; } sourcesOk++; /* v186 */
       const rawStarred = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawStarred)) { failures.push(new Response(null,{status:502})); return; } const starred = rawStarred;
       const langs = {}, topics = {};
@@ -92,7 +92,8 @@ async function liveFeed(sess) {
     // notifications inbox repositories (scope-gated, silent skip)
     (async () => {
       const res = await ghFetch(sess.token, "/notifications?per_page=30");
-      if (!res.ok) { note(res); return; }
+      /* v186 scope missing = silent skip, not permanent partial */
+      if (!res.ok) { if (res.status !== 403 && res.status !== 404) note(res); return; } sourcesOk++;
       const rawNotes = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawNotes)) { failures.push(new Response(null,{status:502})); return; } const notes = rawNotes;
       const names = [...new Set(notes.map((n) => n.repository?.full_name).filter(Boolean))].slice(0, 8);

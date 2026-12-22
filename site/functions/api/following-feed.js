@@ -36,7 +36,7 @@ async function followingFeed(sess) {
   /* v179: chunks in parallel — serial 1+3 upstream calls could take
      ~32s worst case, past the client's 9s timeout, burning search
      quota on results nobody receives. */
-  let chunksOk = 0;
+  let chunksOk = 0; let incomplete = false; /* v186 */
   const failures = [];
   await Promise.all(chunks.map(async (chunk) => {
     const q = chunk.map((login) => `user:${login}`).join(" OR ");
@@ -47,7 +47,7 @@ async function followingFeed(sess) {
     if (!res.ok) { failures.push(res); return; }
     const data = await res.json().catch(() => null); /* v159 shape guard */
     if (Array.isArray(data?.items) && !data.incomplete_results) chunksOk++; /* v185 */
-    else if (Array.isArray(data?.items)) { /* incomplete: partial, keep items */ }
+    else if (Array.isArray(data?.items)) { incomplete = true; chunksOk++; /* v186 keep items, partial — was discarded as 502 */ }
     else failures.push(new Response(null,{status:502}));
     for (const r of Array.isArray(data?.items) ? data.items : []) {
       if (r?.full_name && !byName.has(r.full_name)) byName.set(r.full_name, r);
@@ -77,7 +77,7 @@ async function followingFeed(sess) {
   return json({
     source: "live", generated_at: new Date().toISOString(),
     following: following.length, items,
-    partial: chunksOk < chunks.length, truncated: following.length > 30,
+    partial: incomplete || chunksOk < chunks.length, truncated: following.length > 30,
     rate_limited: !!rate,
     retry_after: rate ? retryAfterSeconds(rate.headers) : null,
   });

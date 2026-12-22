@@ -4851,3 +4851,12 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 #sheet { bottom: var(--kb); max-height: calc(88dvh - var(--kb)); }
 .media[role="button"]:focus-visible, .repo-title[role="button"]:focus-visible,
 .gallery-item img:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* v186 audit batch: keyboard sheet specificity (v185 rule lost to
+   .sheet-comments/.full (1,1,0) and pushed title off-screen) */
+#sheet.sheet-comments, #sheet.sheet-comments.full {
+  height: min(64dvh, 620px, calc(100dvh - var(--kb) - var(--safe-top, 0px)));
+  max-height: min(64dvh, 620px, calc(100dvh - var(--kb) - var(--safe-top, 0px)));
+}
+#sheet.full { height: calc(100dvh - var(--kb)); max-height: calc(100dvh - var(--kb)); }
+@media (min-width: 1024px) { #sheet { bottom: 0; } }
