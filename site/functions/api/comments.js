@@ -8,10 +8,17 @@
    POST /api/comments {action:"delete", id}  own comment only
    POST /api/comments {action:"review", id, approve}  owner only
    GET  /api/comments?held=1                 owner review queue */
-import { json, getSession, validFullName } from "../_lib/session.js";
+import { json, getSession, validFullName, readJsonBody } from "../_lib/session.js";
 import { moderationVerdict } from "../_lib/moderation.js";
 
 const OWNER_LOGIN = "songoao25";
+
+/* v157: comment ids are positive integers; anything else is a clean
+   400, never a NaN bind or an orphan report row. */
+function commentId(v) {
+  const id = Number(v);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
 
 function rowOut(r) {
   return {
@@ -63,7 +70,11 @@ export async function onRequestGet({ request, env }) {
     else roots.push(node);
   }
   roots.reverse(); /* newest threads first, replies chronological */
-  return json({ repo, count: results.length, comments: roots }, 200, {
+  /* v157: count is the real visible total, not the 300-row page size */
+  const total = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM comments WHERE repo=? AND status='visible'")
+    .bind(repo).first();
+  return json({ repo, count: total?.n ?? results.length, comments: roots }, 200, {
     "Cache-Control": "public, max-age=15, s-maxage=60",
   });
 }
@@ -72,13 +83,19 @@ export async function onRequestPost({ request, env }) {
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
-  let body;
-  try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const body = await readJsonBody(request, 16384);
+  if (!body) return json({ error: "bad json" }, 400);
   const now = Date.now();
 
   if (body.action === "report") {
-    const id = Number(body.id);
+    const id = commentId(body.id);
     if (!id) return json({ error: "bad id" }, 400);
+    /* v157: only visible comments by someone else can be reported —
+       no orphan report rows for nonexistent/deleted/own comments */
+    const target = await env.DB.prepare(
+      "SELECT uid FROM comments WHERE id=? AND status='visible'").bind(id).first();
+    if (!target) return json({ error: "not found" }, 404);
+    if (target.uid === sess.uid) return json({ error: "own comment" }, 400);
     const ins = await env.DB.prepare(
       "INSERT OR IGNORE INTO comment_reports (comment_id, uid, created_at) VALUES (?,?,?)")
       .bind(id, sess.uid, now).run();
@@ -92,7 +109,8 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (body.action === "delete") {
-    const id = Number(body.id);
+    const id = commentId(body.id);
+    if (!id) return json({ error: "bad id" }, 400);
     const res = await env.DB.prepare(
       "UPDATE comments SET status='deleted' WHERE id=? AND uid=?")
       .bind(id, sess.uid).run();
@@ -101,22 +119,25 @@ export async function onRequestPost({ request, env }) {
 
   if (body.action === "review") {
     if (sess.login !== OWNER_LOGIN) return json({ error: "forbidden" }, 403);
+    const id = commentId(body.id);
+    if (!id) return json({ error: "bad id" }, 400);
     const res = await env.DB.prepare(
       "UPDATE comments SET status=?, reports=0 WHERE id=? AND status='held'")
-      .bind(body.approve ? "visible" : "deleted", Number(body.id)).run();
+      .bind(body.approve ? "visible" : "deleted", id).run();
     if (body.approve) {
       await env.DB.prepare("DELETE FROM comment_reports WHERE comment_id=?")
-        .bind(Number(body.id)).run();
+        .bind(id).run();
     }
     return json({ ok: !!res.meta.changes });
   }
 
   /* create */
   const repo = body.repo || "";
-  const text = String(body.body || "").trim();
+  const text = typeof body.body === "string" ? body.body.trim() : "";
   if (!validFullName(repo)) return json({ error: "bad repo" }, 400);
   if (!text || text.length > 500) return json({ error: "bad body" }, 400);
-  const parentId = body.parent_id ? Number(body.parent_id) : null;
+  const parentId = body.parent_id ? commentId(body.parent_id) : null;
+  if (body.parent_id && !parentId) return json({ error: "bad parent" }, 400);
   if (parentId) {
     const parent = await env.DB.prepare(
       "SELECT id FROM comments WHERE id=? AND repo=? AND status='visible'")

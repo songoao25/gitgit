@@ -1,13 +1,13 @@
 /* POST /api/star {full_name, starred} — real GitHub star/unstar with the
    user's own token (server-side session). */
-import { json, getSession, ghFetch, validFullName } from "../_lib/session.js";
+import { json, getSession, ghFetch, validFullName, readJsonBody } from "../_lib/session.js";
 import { countEvent } from "../_lib/stats.js";
 
 export async function onRequestPost({ request, env }) {
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
-  let body;
-  try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const body = await readJsonBody(request);
+  if (!body) return json({ error: "bad json" }, 400);
   if (!validFullName(body.full_name)) return json({ error: "bad full_name" }, 400);
   const want = body.starred !== false;
   const res = await ghFetch(sess.token, `/user/starred/${body.full_name}`, {

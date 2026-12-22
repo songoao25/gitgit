@@ -4129,6 +4129,16 @@ function applyTheme(pref) {
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
   if (themePref() === "system") applyTheme("system");
 });
+/* v157 cross-tab sync: theme/language changed in another tab applies
+   here too — theme instantly, language via reload (LANG is boot-time). */
+addEventListener("storage", (e) => {
+  if (e.key === "gitgit:theme" && ["system", "light", "dark"].includes(e.newValue)) {
+    applyTheme(e.newValue);
+    if (document.body.dataset.view === "settings") renderSettings();
+  } else if (e.key === "gitgit:langPref" && e.newValue !== LANG_PREF) {
+    location.reload();
+  }
+});
 function openSettings() {
   renderSettings();
   showView("settings");

@@ -1,15 +1,15 @@
 /* /api/follow — GET ?login= follow state; POST {login, following}
    real GitHub follow/unfollow with the user's own token. Thin proxy:
    the token lives in an httpOnly cookie JS must never read. */
-import { json, getSession, ghFetch } from "../_lib/session.js";
+import { json, getSession, ghFetch, readJsonBody } from "../_lib/session.js";
 
 const LOGIN_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/;
 
 export async function onRequestPost({ request, env }) {
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
-  let body;
-  try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const body = await readJsonBody(request);
+  if (!body) return json({ error: "bad json" }, 400);
   if (!LOGIN_RE.test(body.login || "")) return json({ error: "bad login" }, 400);
   if (body.login.toLowerCase() === sess.login.toLowerCase()) return json({ error: "self" }, 400);
   const want = body.following !== false;

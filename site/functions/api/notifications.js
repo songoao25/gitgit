@@ -1,6 +1,6 @@
 /* Notifications center proxy: user's own GitHub quota + notifications
    scope. GET list (all=1 includes read), PATCH mark thread/all read. */
-import { json, getSession, ghFetch } from "../_lib/session.js";
+import { json, getSession, ghFetch, readJsonBody } from "../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
   const sess = await getSession(env, request);
@@ -26,10 +26,11 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPatch({ request, env }) {
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
-  let body = {};
-  try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
-  const path = body.id
-    ? `/notifications/threads/${encodeURIComponent(body.id)}`
+  const body = await readJsonBody(request);
+  if (!body) return json({ error: "bad json" }, 400);
+  const threadId = typeof body.id === "string" || typeof body.id === "number" ? String(body.id) : "";
+  const path = /^\d+$/.test(threadId)
+    ? `/notifications/threads/${threadId}`
     : "/notifications";
   const res = await ghFetch(sess.token, path, { method: "PATCH" });
   if (res.status === 401) return json({ error: "unauthorized" }, 401);

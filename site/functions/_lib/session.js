@@ -147,5 +147,38 @@ export async function getStarred(env, sess) {
 }
 
 export function validFullName(s) {
-  return typeof s === "string" && /^[\w.-]+\/[\w.-]+$/.test(s) && !s.includes("..");
+  /* v157: dot segments rejected outright — "."/".." segments would be
+     normalized away by URL parsing and could retarget the GitHub path. */
+  if (typeof s !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(s)) return false;
+  return s.split("/").every((seg) => seg !== "." && seg !== ".."); /* ".github" stays valid */
+}
+
+/* v157 request-body system: every POST/PATCH handler reads its JSON
+   through here. Bounded bytes (no multi-MB parse), result must be a
+   plain object — JSON `null`/array/string used to crash handlers that
+   dereferenced body.xxx with a 500 instead of a clean 400. */
+export async function readJsonBody(request, maxBytes = 8192) {
+  const len = Number(request.headers.get("content-length") || 0);
+  if (len > maxBytes) return null;
+  let text;
+  try {
+    if (!request.body) return null;
+    const reader = request.body.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { try { await reader.cancel(); } catch { /* noop */ } return null; }
+      chunks.push(value);
+    }
+    const buf = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+    text = new TextDecoder().decode(buf);
+  } catch { return null; }
+  let body;
+  try { body = JSON.parse(text); } catch { return null; }
+  return body && typeof body === "object" && !Array.isArray(body) ? body : null;
 }

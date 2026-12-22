@@ -4652,3 +4652,6 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 .page-shell-head .profile-top-name { min-width: 0; }
 .page-shell-head .profile-top-actions { flex: none; }
 .page-shell-head .profile-top-actions .btn { white-space: nowrap; flex: none; }
+
+/* v157 audit batch: request-body hardening + comments integrity +
+   cross-tab theme/language sync (server/client logic; no visual delta) */
