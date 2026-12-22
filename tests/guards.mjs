@@ -396,4 +396,6 @@ check("v118 circle system 44 true circle", css.includes("v118 circle system") &&
 check("v118 no squircle on circles", !/\.sheet-close \{[^}]*corner-shape: squircle/.test(css) && !/r-circle\); corner-shape: squircle/.test(css));
 check("v118b ambient restraint + stat fit", css.includes("v118b ambient restraint") && app.includes("s * 0.60") && css.includes("6.4cqw") && css.includes("grid-template-columns: auto auto minmax(0, 1fr)"));
 check("v118c ambient prefetch no flash", app.includes("prefetch neighbour palettes") && app.includes("ambFromCard(near, true)") && app.includes("ambLerpApply(p1, p2, frac)"));
+check("v119 gesture zones no ancestor veto", css.includes("#feed { touch-action: pan-x pan-y; }") && css.includes(".card .media, .carousel, .carousel .slide { touch-action: pan-x pan-y; }") && app.includes('GestureArbiter.claim("carousel"') && app.includes('GestureArbiter.release("carousel")'));
+check("v119 uniform ambient halo", css.includes("0 0 72px color-mix(in srgb, var(--amb-a) 30%") && css.includes("radial-gradient(120% 120% at 50% 50%"));
 process.exit(fails ? 1 : 0);

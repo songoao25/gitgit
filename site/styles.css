@@ -5073,3 +5073,33 @@ body {
   font-size: clamp(17px, 6.4cqw, 32px); letter-spacing: -0.03em;
   white-space: nowrap; overflow: visible;
 }
+
+/* v119 gesture zones + uniform ambient halo (松松三点):
+   1) #feed pan-y intersected with carousel touch-action and the
+      browser killed horizontal carousel pans before JS saw them.
+      One zone map: carousel = pan-x pan-y (native follow-finger,
+      interruptible), feed = pan-x pan-y so no ancestor vetoes it,
+      vertical feed scroll stays native, channel swipe is JS on
+      info/edge zones only (app.js arbiter).
+   2) Ambient shadow was offset-only (0 18px/0 8px): glow below,
+      hard cut on sides/top. Halo is now concentric — zero offset,
+      large soft blur on ALL four sides, Apple Music low-key. */
+#feed { touch-action: pan-x pan-y; }
+.card .media, .carousel, .carousel .slide { touch-action: pan-x pan-y; }
+.topic-row { touch-action: pan-x pan-y; }
+.card .media, .news-media {
+  box-shadow: var(--edge-hl),
+    0 0 72px color-mix(in srgb, var(--amb-a) 30%, transparent),
+    0 0 28px color-mix(in srgb, var(--amb-b) 22%, transparent),
+    0 0 10px color-mix(in srgb, var(--amb-c) 16%, transparent);
+}
+.carousel .slide::after, .news-media::after {
+  background: radial-gradient(120% 120% at 50% 50%,
+    transparent 58%, color-mix(in srgb, var(--amb-c) 18%, transparent) 100%);
+}
+html[data-theme="light"] .card .media, html[data-theme="light"] .news-media {
+  box-shadow: var(--edge-hl),
+    0 0 72px color-mix(in srgb, var(--amb-a) 30%, transparent),
+    0 0 28px color-mix(in srgb, var(--amb-b) 22%, transparent),
+    0 0 10px color-mix(in srgb, var(--amb-c) 16%, transparent);
+}

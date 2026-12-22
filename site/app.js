@@ -2834,7 +2834,12 @@ function renderChannels() {
   feedEl.addEventListener("touchstart", (e) => {
     if (currentView !== "home" || feedMode !== "home") return;
     const x = e.touches[0].clientX, edge = x < 28 || x > innerWidth - 28;
-    if (!edge && e.target.closest(".carousel, .rail-actions, button, a, input")) return;
+    /* v119 zone map: carousel/tags/rail/controls ALWAYS own their
+       horizontal gesture, even at screen edge; channel swipe only
+       from info area / bare edge. Carousel claims the arbiter. */
+    if (e.target.closest(".carousel")) { GestureArbiter.claim("carousel", e.touches[0].identifier); return; }
+    if (e.target.closest(".topic-row, .rail-actions, button, a, input")) return;
+    if (!edge && e.target.closest(".media")) return;
     if (GestureArbiter.owner && GestureArbiter.owner !== "ptr") return;
     sx = x; sy = e.touches[0].clientY; lastX = x; lastT = performance.now(); vel = 0;
     dx = 0; base = curOffset(); tracking = true; horizontal = false;
@@ -2875,8 +2880,8 @@ function renderChannels() {
     const next = CHANNEL_IDS[idx + dir];
     if (next) document.querySelector(`#channels .chip[data-channel="${next}"]`)?.click();
   };
-  feedEl.addEventListener("touchend", () => end(false), { passive: true });
-  feedEl.addEventListener("touchcancel", () => end(true), { passive: true });
+  feedEl.addEventListener("touchend", () => { GestureArbiter.release("carousel"); end(false); }, { passive: true });
+  feedEl.addEventListener("touchcancel", () => { GestureArbiter.release("carousel"); end(true); }, { passive: true });
 })();
 $("#searchBtn")?.addEventListener("click", () => openSearch());
 $("#infoBtn").addEventListener("click", async () => {
