@@ -102,6 +102,10 @@ async function profile(sess, login) {
       if (items.length >= 300) break;
     }
     if (all.length > 300) truncated = true;
+    /* v190 no-Link probe path preset truncated=true; a short total
+       (<300, not partial) proves not truncated — 150 repos reported
+       shown=total yet truncated. */
+    if (!partial && all.length < 300) truncated = false;
     if (truncated && last === 4 && all.length === 300) {
       /* exactly-300 vs >300 with no Link: one 1-item probe decides,
          never misreport truncation (same class as exactly-500). */

@@ -28,13 +28,16 @@ THRESHOLDS = [10, 20, 30, 50, 70, 90]
 LIMITS = {
     "kv_read": 100_000, "kv_write": 1_000, "kv_delete": 1_000, "kv_list": 1_000,
     "d1_rows_read": 5_000_000, "d1_rows_written": 100_000,
-    "workers_requests": 100_000, "pages_functions_requests": 100_000,
+    # v190 Pages Functions count against the SAME Workers Free
+    # 100k/day pool; separate limits understated usage (13.9+10.3
+    # reported, 24.2 actual). One merged key; sources keep split.
+    "workers_requests": 100_000,
     "analytics_engine_writes": 100_000,
 }
 LABELS = {
     "kv_read": "KV 读", "kv_write": "KV 写", "kv_delete": "KV 删", "kv_list": "KV 列",
     "d1_rows_read": "D1 读行", "d1_rows_written": "D1 写行",
-    "workers_requests": "Workers 请求", "pages_functions_requests": "Pages Functions 请求",
+    "workers_requests": "Workers+Pages Functions 请求",
     "analytics_engine_writes": "Analytics Engine 写",
 }
 
@@ -103,6 +106,14 @@ def collect():
         if data.get("errors"):
             unknown.append(f"{name}: {data['errors'][0].get('message', 'error')[:120]}")
             continue
+        # v190 limit:1000 silent truncation understates quota:
+        # exactly-1000 rows = possibly truncated -> unknown, never normal.
+        for _ds in ("kvOperationsAdaptiveGroups", "d1AnalyticsAdaptiveGroups",
+                    "workersInvocationsAdaptive",
+                    "pagesFunctionsInvocationsAdaptiveGroups"):
+            _rows = rows_of(data, _ds)
+            if _rows is not None and len(_rows) >= 1000:
+                unknown.append(f"{name}: truncated at limit 1000")
         if name == "kv":
             rows = rows_of(data, "kvOperationsAdaptiveGroups")
             if rows is None:
@@ -138,8 +149,8 @@ def collect():
                 unknown.append("pages: no data"); continue
             for r in rows:
                 d = r.get("dimensions") or {}
-                add("pages_functions_requests", (r.get("sum") or {}).get("requests", 0),
-                    d.get("datetimeHour"), d.get("scriptName"))
+                add("workers_requests", (r.get("sum") or {}).get("requests", 0),
+                    d.get("datetimeHour"), "pages:" + str(d.get("scriptName")))  # v190 merged pool
     # Analytics Engine 无 GraphQL 数据集：走 SQL API 数近 24h 数据点
     # （gitgit_events 唯一数据集；近 24h 是日限额的保守上界）
     try:

@@ -79,6 +79,21 @@ async function commentsGet({ request, env }) {
   const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode" });
   if (!q || q.size !== 1) return json({ error: "bad param" }, 400);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
+  /* v190 cheap field validation BEFORE verifyGitHubToken: invalid
+     requests used to burn a GitHub /user call each. */
+  if (action !== "create" && !commentId(body.id))
+    return json({ error: "bad id" }, 400);
+  if (action === "review" && boolField(body, "approve") === null)
+    return json({ error: "bad approve" }, 400);
+  if (action === "create") {
+    const r0 = typeof body.repo === "string" ? body.repo.toLowerCase() : body.repo;
+    const t0 = typeof body.body === "string" ? body.body.trim() : "";
+    if (!validCommentKey(LEGACY_NEWS_RE.test(r0 || "") ? "news:" + r0.slice(5) : r0))
+      return json({ error: "bad repo" }, 400);
+    if (!t0 || t0.length > 500) return json({ error: "bad body" }, 400);
+    if (body.parent_id != null && !commentId(body.parent_id))
+      return json({ error: "bad parent" }, 400);
+  }
 
   if (q.has("held")) {
     if (q.get("held") !== "1") return json({ error: "bad param" }, 400);
@@ -225,8 +240,8 @@ async function commentsPost({ request, env }) {
       env.DB.prepare(
         `UPDATE comments SET reports = ${countReports},
            status = CASE WHEN ${countReports} >= 3 THEN 'held' ELSE status END
-         WHERE id = ? AND status='visible'
-           AND (reports <> ${countReports} OR ${countReports} >= 3)`)
+         WHERE id = ? AND status='visible' AND reports>=0
+           AND (reports <> ${countReports} OR ${countReports} >= 3)`) /* v190 sentinel: recount must not flip approved back to held */
         .bind(id, id, id, id, id),
     ]);
     if (ins.meta.changes) return json({ ok: true, counted: true });

@@ -473,12 +473,25 @@ function learnTaste(it, weight) {
 const auth = { state: "unknown", configured: null, user: null, starred: new Set() };
 let authEpoch = 0, mutationEpoch = 0; /* v187 profile/auth race guard */
 let authPromise = null; let authFailAt = 0; /* v186 degraded negative cache */
+let authPromiseEpoch = -1; /* v190 in-flight loadAuth identity */
+/* v190 single auth repaint landing: every auth mutation (echo /
+   logout / expired) repaints authBtn + stars + follow pills + rail +
+   or the controls disagree with followingSet and a visible + unfollows. */
+function repaintAuthControls() {
+  renderAuthBtn();
+  document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
+  const logins = new Set();
+  document.querySelectorAll("[data-follow]").forEach((b) => logins.add(b.dataset.follow));
+  document.querySelectorAll("[data-follow-plus]").forEach((b) => logins.add(b.dataset.followPlus));
+  logins.forEach((l) => refreshFollowBtns(l));
+}
 async function loadAuth(force = false) {
-  if (authPromise) return authPromise;
+  if (authPromise && authPromiseEpoch === authEpoch) return authPromise; /* v190 stale-epoch flight never reused */
   /* v186: total auth failure used to leave state unknown, so every
      personal action re-ran ~37s of retries. Degraded for 60s:
      actions take the logged-out pending path, retry in background. */
   if (!force && auth.state !== "ready" && Date.now() - authFailAt < 60000) return auth;
+  const epoch = authEpoch; authPromiseEpoch = epoch; /* v190 */
   authPromise = (async () => {
     const delays = [0, 400, 1200, 3000];
     for (const delay of delays) {
@@ -487,6 +500,7 @@ async function loadAuth(force = false) {
         const res = await fetchTimeout("/api/auth/me", { cache: "no-store" }, 8000);
         if (!res.ok) continue;
         const data = await res.json();
+        if (epoch !== authEpoch) return auth; /* v190 logout/expired mid-flight: late me must not resurrect */
         if (typeof data.configured !== "boolean") continue;
         auth.configured = data.configured;
         auth.user = data.user || null;
@@ -517,12 +531,13 @@ async function loadAuth(force = false) {
         break;
       } catch { /* retry with backoff */ }
     }
+    if (epoch !== authEpoch) return auth; /* v190 */
     if (auth.state !== "ready") authFailAt = Date.now(); /* v186 */
-    renderAuthBtn();
-    document.querySelectorAll(".card[data-full]").forEach((card) => refreshStarBtn(card));
+    repaintAuthControls(); /* v190 echo repaints follow too */
     return auth;
   })();
-  try { return await authPromise; } finally { authPromise = null; }
+  const p = authPromise;
+  try { return await p; } finally { if (authPromise === p) authPromise = null; }
 }
 /* Gate for every personal action: resolve unknown first, then decide. */
 async function ensureAuth() {
@@ -551,8 +566,7 @@ function sessionExpired(it, type) {
   authEpoch++; followingSet.clear(); persistPrefs(); /* v187 no cross-account residue */
   if (profileCtx?.data) { profileCtx.data.is_following = false;
     profileCtx.data.is_self = false; profileCtx.fetchedAt = 0; }
-  renderAuthBtn();
-  document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
+  repaintAuthControls(); /* v190 */
   toast(T.authReason.state);
   if (it) { savePending(type || "star", it); openLoginSheet(it, type || "star"); }
   else { savePending(type || "home"); openLoginSheet(null, type || "home"); }
@@ -2057,7 +2071,7 @@ function wireCarousel(card, it) {
     if (!drag.horiz) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
       if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
-      drag.horiz = true; drag.x = t.clientX; drag.sl = track.scrollLeft; /* v136 lock compensation: no jump */
+      drag.horiz = true; GestureArbiter.steal("carousel", drag.id); /* v190 claim only on horizontal lock */ drag.x = t.clientX; drag.sl = track.scrollLeft; /* v136 lock compensation: no jump */
       dx = 0; /* v179: dx was pre-reset — lock frame jumped a full dx then back */
       track.classList.add("dragging");
     }
@@ -2075,7 +2089,7 @@ function wireCarousel(card, it) {
     if (!drag) return;
     if (e && ![...e.changedTouches].some((x) => x.identifier === drag.id)) return; /* v189 */
     /* v179: held still then released must not fling on stale velocity */
-    const was = drag.horiz, vel = performance.now() - drag.t0 > 80 ? 0 : drag.vel; drag = null;
+    GestureArbiter.release("carousel", drag.id); const was = drag.horiz, vel = performance.now() - drag.t0 > 80 ? 0 : drag.vel; drag = null;
     track.classList.remove("dragging");
     if (!was) return;
     media.dataset.swipedAt = String(Date.now());
@@ -2135,6 +2149,10 @@ function feedErrorCard() {
 /* v111 intelligent ambient color system ---------- */
 const ambCache = new Map();       // url -> palette [[r,g,b]x3] | null
 const ambCardPalette = new Map(); // full_name -> palette (feed lerp)
+const ambInflight = new Map();    /* v190 url -> [done...] probe dedup */
+function ambTrim(map, cap) { /* v190 LRU-ish cap, oldest evicted */
+  while (map.size > cap) map.delete(map.keys().next().value);
+}
 let ambLast = null;
 const ambClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 function ambRgbToHsl(r, g, b) {
@@ -2254,14 +2272,22 @@ function ambEnsure(url, vid, done) {
   url = safeMedia(url);
   if (!url) return;
   if (ambCache.has(url)) { const c = ambCache.get(url); if (c) done(c); return; }
-  const finish = (colors) => { ambCache.set(url, colors); if (colors) done(colors); };
+  /* v190: slow image + carousel scroll rAF used to spawn a probe
+     Image per frame for the same URL. One probe, many waiters. */
+  if (ambInflight.has(url)) { ambInflight.get(url).push(done); return; }
+  ambInflight.set(url, [done]);
+  const finish = (colors) => {
+    ambCache.set(url, colors); ambTrim(ambCache, 240);
+    const waiters = ambInflight.get(url) || []; ambInflight.delete(url);
+    if (colors) waiters.forEach((d) => { try { d(colors); } catch {} });
+  };
   if (vid && vid.readyState >= 2) {
     try { finish(ambSample(vid)); return; } catch { /* tainted */ }
   }
   const probe = new Image();
   probe.crossOrigin = "anonymous";
-  probe.onload = () => { try { finish(ambSample(probe)); } catch { ambCache.set(url, null); } };
-  probe.onerror = () => ambCache.set(url, null);
+  probe.onload = () => { try { finish(ambSample(probe)); } catch { finish(null); } };
+  probe.onerror = () => finish(null);
   probe.src = url;
 }
 function ambFromCard(card, prefetchOnly) {
@@ -2279,7 +2305,7 @@ function ambFromCard(card, prefetchOnly) {
   }
   if (!url) return;
   ambEnsure(url, vid, (colors) => {
-    if (card.dataset.full) ambCardPalette.set(card.dataset.full, colors);
+    if (card.dataset.full) { ambCardPalette.set(card.dataset.full, colors); ambTrim(ambCardPalette, 160); } /* v190 */
     if (!prefetchOnly && card.classList.contains("settled")) ambApply(colors);
   });
 }
@@ -2352,6 +2378,7 @@ function openWindowedFeed(items, startFull) {
   const list = items.filter((it) => it?.full_name &&
     !seenNames.has(it.full_name) && seenNames.add(it.full_name));
   for (const it of list) { rendered.add(it.full_name); itemByFull.set(it.full_name, it); }
+  while (itemByFull.size > 600) itemByFull.delete(itemByFull.keys().next().value); /* v190 cap */
   const startIdx = Math.max(0, list.findIndex((it) => it.full_name === startFull));
   const from = Math.max(0, startIdx - 8);
   const to = Math.min(list.length, startIdx + 21);
@@ -3382,6 +3409,7 @@ async function openForkSheet(it, opts = {}) {
       <button class="btn danger-ghost" id="sheetLater">${T.cancel}</button>
     </div>`);
   $("#sheetLater")?.addEventListener("click", closeSheet);
+  const forkSheetGen = sheetGen; /* v190 late fork must not close a newer sheet */
   $("#forkConfirm").addEventListener("click", async (e) => {
     const key = `fork:${it.full_name}`;
     if (!beginMutation(key)) return;
@@ -3396,12 +3424,12 @@ async function openForkSheet(it, opts = {}) {
       if (res.status === 401) { sessionExpired(it, "fork"); return; }
       if (!res.ok) throw new Error(data.error || "fork failed");
       learnTaste(it, 2.5);
-      closeSheet();
+      if (sheetGen === forkSheetGen) closeSheet(); /* v190 */
       toast(T.forked);
-      if (safeHref(data.fork_url)) window.open(safeHref(data.fork_url), "_blank", "noopener");
+      if (sheetGen === forkSheetGen && safeHref(data.fork_url)) window.open(safeHref(data.fork_url), "_blank", "noopener");
     } catch (err) {
       toast(err.message === "own_repo" ? T.ownRepo : T.forkFail);
-      closeSheet();
+      if (sheetGen === forkSheetGen) closeSheet(); /* v190 */
     } finally { endMutation(key); }
   });
 }
@@ -4392,6 +4420,7 @@ function renderChannels() {
       if (chip.dataset.channel === channel && feedMode === "home" && currentView === "home") return;
       channel = chip.dataset.channel;
       feedMode = "home";
+      topicGen++; /* v190 channel switch is navigation: late topic must not hijack */
       bumpAuthIntent(); /* v183 */
       freshSeed();
       showView("home");
@@ -4424,7 +4453,11 @@ function renderChannels() {
     if (currentView !== "home" || feedMode !== "home") return;
     const x = e.touches[0].clientX, edge = x < 28 || x > innerWidth - 28;
     /* v119 zone map: carousel/tags/rail/controls ALWAYS own their */
-    if (e.target.closest(".carousel")) { GestureArbiter.claim("carousel", e.touches[0].identifier); return; }
+    /* v190: carousel must not claim at touchstart — it stole ptr
+       (rank 4>2) and killed pull-refresh over the cover, the largest
+       card area. Carousel drag claims on horizontal direction lock
+       in its own handler; vertical pull stays ptr/feed. */
+    if (e.target.closest(".carousel")) return;
     if (e.target.closest(".topic-row, .rail-actions, button, a, input")) return;
     if (!edge && e.target.closest(".media")) return;
     if (tracking) return; /* v189 second finger */
@@ -5362,7 +5395,7 @@ function renderSettings() {
     auth.starred = new Set();
     followingSet.clear(); persistPrefs(); /* v180 logout clears follow state */
     if (profileCtx?.data) { profileCtx.data.is_following = false; profileCtx.data.is_self = false; profileCtx.fetchedAt = 0; }
-    document.querySelectorAll("[data-follow]").forEach((b) => refreshFollowBtns(b.dataset.follow));
+    repaintAuthControls(); /* v190 logout repaints + too */
     renderAuthBtn();
     document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
     renderSettings();
@@ -6064,7 +6097,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=189") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=190") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

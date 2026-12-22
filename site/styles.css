@@ -4478,7 +4478,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: flex-start !import
 .news-smart-cover { border-radius: var(--r-xl); }
 /* v136 swipe smoothness + smart card + rail no mask. */
 .carousel.dragging, .carousel.snapping { scroll-snap-type: none !important; }
-.carousel { will-change: scroll-position; }
+.card.settled .carousel { will-change: scroll-position; } /* v190 settled only, not 28 layers */
 .topic-row { flex-wrap: nowrap; overflow: hidden; }
 .topic-row .topic-chip, .topic-row .smart-chip { flex: none; white-space: nowrap; }
 /* side rail: NO disc, NO mask, NO backing — icon+label only */
@@ -4864,3 +4864,5 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v187 audit batch: profile section note reuses .list-note; no new visual surface. */
 /* v188 audit batch: pool stock-verify gate fix; no new visual surface. */
 /* v189 audit batch: multi-touch/queue/persist/observer + session cap/review sentinel/me budget + snapshot/preflight/probe-retained/push reconcile; no new visual surface. */
+
+/* v190 audit batch: auth epoch/ptr/topic-fork/amb dedup + sentinel/live/profile/comments-validation + quota merge/deploy equal-version/zhDue; no new visual surface. */

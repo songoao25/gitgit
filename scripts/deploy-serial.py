@@ -342,6 +342,16 @@ def main():
                      "sync local baseline first (or --allow-downgrade)")
         if lm:
             print(f"live baseline v{lm.group(1)} -> deploying v{ver}")
+            # v190 equal-version immutable guard: same ?v= with changed
+            # app/css/qr would fork old (immutable-cached) vs new users
+            # for a year; readback no-cache cannot see it. Refuse.
+            if int(lm.group(1)) == int(ver) and "--allow-downgrade" not in args:
+                for rel in ("styles.css", "app.js", "qr.js"):
+                    st, _h, body = fetch_full(f"{SITE}/{rel}?v={ver}")
+                    local = open(os.path.join(ROOT, "site", rel), "rb").read()
+                    if st == 200 and sha256_bytes(body) != sha256_bytes(local):
+                        sys.exit(f"EQUAL-VERSION ASSET DRIFT: live {rel}?v={ver} "
+                                 "differs from local; bump version first")
         elif "--allow-downgrade" not in args:
             sys.exit("LIVE BASELINE UNVERIFIED (no version in live HTML); "
                      "refusing deploy (--allow-downgrade to override)")

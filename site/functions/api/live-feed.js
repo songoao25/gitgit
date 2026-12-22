@@ -61,7 +61,7 @@ async function liveFeed(sess) {
     // following authors' recent updates (first 20 follows, 2 chunks)
     (async () => {
       const res = await ghFetch(sess.token, "/user/following?per_page=20");
-      if (!res.ok) { note(res); return; } sourcesOk++; /* v186 direct source counts */
+      if (!res.ok) { note(res); return; } /* v186 direct source counts -> v190 aux list is not content */
       const rawFollowing = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawFollowing)) { failures.push(new Response(null,{status:502})); return; } const logins = rawFollowing
         .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
@@ -74,7 +74,7 @@ async function liveFeed(sess) {
     // starred-related: top language/topic from recent stars
     (async () => {
       const res = await ghFetch(sess.token, "/user/starred?per_page=30");
-      if (!res.ok) { note(res); return; } sourcesOk++; /* v186 */
+      if (!res.ok) { note(res); return; } /* v190 aux */
       const rawStarred = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawStarred)) { failures.push(new Response(null,{status:502})); return; } const starred = rawStarred;
       const langs = {}, topics = {};
@@ -93,7 +93,8 @@ async function liveFeed(sess) {
     (async () => {
       const res = await ghFetch(sess.token, "/notifications?per_page=30");
       /* v186 scope missing = silent skip, not permanent partial */
-      if (!res.ok) { if (res.status !== 403 && res.status !== 404) note(res); return; } sourcesOk++;
+      /* v190 403 rate-limit is not scope-missing: note it; only non-rate 403/404 scope missing = silent skip. Aux success no count. */
+      if (!res.ok) { if (isRateLimited(res) || (res.status !== 403 && res.status !== 404)) note(res); return; }
       const rawNotes = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawNotes)) { failures.push(new Response(null,{status:502})); return; } const notes = rawNotes;
       const names = [...new Set(notes.map((n) => n.repository?.full_name).filter(Boolean))].slice(0, 8);
@@ -102,6 +103,7 @@ async function liveFeed(sess) {
         if (!r.ok && r.status !== 404) note(r); /* deleted repo: skip */
         return r.ok ? r.json().catch(() => null) : null; /* v159 */
       }));
+      if (names.length) sourcesOk++; /* v190 content fetch ran */
       add(repos.filter(Boolean), "mentioned");
     })().catch(() => {}),
   ];

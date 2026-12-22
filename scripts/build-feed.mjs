@@ -525,7 +525,17 @@ async function main() {
      (~2.5s/item at concurrency 8, keep 60s to publish) */
   const enrichCap = Math.max(0, Math.min(360,
     Math.floor(Math.max(0, remainingMs() - 60000) / 2500) * 8));
-  const candidates = items.filter(stale).slice(0, enrichCap);
+  /* v190 zhDue candidate: zh probe transient-failure back-dates
+     zh_checked_at for ~1d retry, but stale() only looks at
+     enriched_at (7d) so the retry never ran. zh-due items enter
+     candidates too (enrichOne skips main README when fresh? it
+     re-runs; bounded by enrichCap, correctness over one fetch). */
+  const zhDueItem = (it) => {
+    if (process.env.SKIP_ZH) return false;
+    const age = it.zh_checked_at ? now - Date.parse(it.zh_checked_at) : Infinity;
+    return !it.summary_zh ? age > 30 * DAY : age > 7 * DAY;
+  };
+  const candidates = items.filter((it) => stale(it) || zhDueItem(it)).slice(0, enrichCap);
   if (enrichCap < 360) console.log(`enrich budget shrunk to ${enrichCap} candidates (deadline)`);
   let done = 0;
   const queue = [...candidates];
