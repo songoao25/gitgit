@@ -875,8 +875,10 @@ function wireTranslate(textEl, original, onTranslated) {
       trSetState(textEl, "failed"); /* silent: original stays */ });
 }
 /* ONE translation toggle component site-wide: same quiet text button, */
+/* v141 label = current state （松松定版）: showing translation reads
+   已翻译， tap restores 原文； showing original reads 原文， tap back. */
 const trToggleHTML = () =>
-  `<button class="tr-toggle" type="button" aria-pressed="${trShowOriginal()}">${trShowOriginal() ? (LANG === "zh" ? "译文" : "Translated") : (LANG === "zh" ? "原文" : "Original")}</button>`;
+  `<button class="tr-toggle" type="button" aria-pressed="${trShowOriginal()}">${trShowOriginal() ? (LANG === "zh" ? "原文" : "Original") : (LANG === "zh" ? "已翻译" : "Translated")}</button>`;
 /* News is Chinese-only on card AND detail (松松定版): English */
 const trShowOriginal = () => store.get("trShowOriginal", false);
 function applyTrToggle(scope) {
@@ -886,8 +888,8 @@ function applyTrToggle(scope) {
       : (el.dataset.trTranslated || el.textContent);
   });
   document.querySelectorAll(".tr-toggle").forEach((b) => {
-    b.textContent = orig ? (LANG === "zh" ? "译文" : "Translated")
-      : (LANG === "zh" ? "原文" : "Original");
+    b.textContent = orig ? (LANG === "zh" ? "原文" : "Original")
+      : (LANG === "zh" ? "已翻译" : "Translated");
     b.setAttribute("aria-pressed", String(orig));
   });
 }

@@ -4515,3 +4515,24 @@ body:not([data-view="home"]) .topbar-shell { justify-content: flex-start !import
 .skip-link {position:fixed;left:calc(var(--sp-16) + var(--safe-left));top:calc(var(--sp-10) + var(--safe-top));z-index:200;transform:translateY(-200%);background:var(--text);color:var(--bg);padding:var(--sp-10) var(--sp-16);border-radius:var(--r-md);font-weight:650;text-decoration:none;transition:transform 180ms var(--ease-snappy)}
 .skip-link:focus-visible {transform:none;outline:2px solid var(--accent);outline-offset:2px}
 #feed:focus {outline:none}
+/* v141 audit batch: typo stage density all sizes + PageShell action
+   pill + segmented selected contrast (松松: 多端一起改/密度低) */
+@media (min-width: 700px) {
+  .card.cover-typo .card-inner { justify-content: center; }
+  .card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 46svh; }
+  .cover-typo .slide-fallback .fb-name { font-size: clamp(38px, 4.6vw, 56px); }
+  .cover-typo .slide-fallback .fb-hook { font-size: 18px; max-width: 34em; }
+}
+.page-shell-head .profile-top-actions .btn {
+  min-height: 36px; height: 36px; padding: 0 var(--sp-14);
+  border-radius: var(--r-pill); font-size: 13.5px; font-weight: 650;
+  background: var(--card-2); border: 1px solid var(--border); color: var(--text);
+}
+.segmented button.active {
+  background: var(--text); color: var(--bg);
+  box-shadow: var(--edge-hl), var(--drop);
+}
+.discover-channels .chip { border-radius: var(--r-pill); }
+body[data-view="discover"] .discover-chip[data-topic] {
+  color: var(--topic-fg); background: var(--topic-bg);
+}

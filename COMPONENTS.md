@@ -244,3 +244,11 @@
 - 网络：auth/star/fork/follow/comments/news/notifications/README 关键请求统一 fetchTimeout，弱网不无限挂起。
 
 - v140 死代码/CSP：删 157 条死 CSS 规则（#bottomNav/液态玻璃 lg-*/channels-fade/heart 等）+41 死变量+死 keyframes+2 死 JS 函数，注释只留首行标记；styles.css 272→216KB、app.js 274→257KB。CSP 白名单入 _headers：script-src 'self'+主题内联脚本 sha256（无 unsafe-inline，内联 onerror/onload 全改 data-err/data-load 捕获委托），connect-src 只放 GitHub API/raw+三翻译引擎，img/media https:（README 配图任意源），object/frame none。
+
+## v141 审计批（2026-12-22）
+- 字标封面舞台多端同体系：≥700 不再 flex 拉满，aspect 1.6、封顶 46svh、整组居中、字标放大（clamp 38–56）；手机 38svh 不变。禁桌面单独拉塔。
+- PageShell 动作按钮统一胶囊：高 36、pill、13.5px（刷新/清除历史等），与返回钮同行同高体系，禁大矩形 ghost。
+- 分段控件选中态：text 实底 + bg 字（深浅自动翻转），禁深色下黑底黑边。
+- 翻译切换标签=当前状态：显示译文时写「已翻译/Translated」，点还原原文后写「原文/Original」，再点切回。禁写动作词「译文」。
+- 发现页频道/话题/语言芯片统一 pill 圆角。
+- v142 缓存解毒：并行部署竞态下 CDN 把旧 styles 以 immutable 缓存到 ?v=141 URL，升资源版本换 URL；发版回读必须验 styles 内容含新标记，不只验 index 版本号。
