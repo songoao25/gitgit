@@ -67,7 +67,7 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs",
+    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)
@@ -200,7 +200,11 @@ for rel in FILES:
         print("blob", rel, "ok")
     tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": blob_sha})
 deleted_present = [rel for rel in DELETED if rel in remote_sha]
-for rel in DELETED: tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": None})
+# v184: only tombstone paths that still exist remotely — sending
+# sha:None for an already-deleted path makes tree creation fail
+# 422 BadObjectState on every later push (v183 tombstones landed,
+# then v184 push could never create a tree again).
+for rel in deleted_present: tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": None})
 changed_files = len(FILES) - skipped
 print(f"blobs: {changed_files} uploaded, {skipped} unchanged skipped, "
       f"{len(deleted_present)} tombstone(s) to apply")

@@ -50,7 +50,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，只有你能看到", newsNoArticle: "全文没抓到，先看摘要或阅读原文", commentsTruncated: (n, total) => `评论太多，只显示最近 ${n} 条（共 ${total} 条）`, notifCapped: "未读太多，只显示最近一批，全部标为已读可清掉", followingTruncated: "关注的人太多，只按最近 30 位作者刷", followingPartial: "部分关注作者没刷出来，先看这些", starredTruncated: "星标超过 1000，星标状态只回显最近 1000 个", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -113,7 +113,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — only you can see this", newsNoArticle: "Full text unavailable — read the summary or the original", commentsTruncated: (n, total) => `Too many comments — showing the latest ${n} of ${total}`, notifCapped: "Too many unread — showing the latest batch; mark all read to clear", followingTruncated: "You follow many authors — swiping the latest 30", followingPartial: "Some followed authors failed to load", starredTruncated: "Over 1000 stars — star state shows the latest 1000", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -477,6 +477,14 @@ async function loadAuth() {
            of wiping every star button to unstarred. */
         if (data.starred_ok !== false || !auth.starred.size)
           auth.starred = new Set(data.starred || []);
+        /* v184 consume truncated: >1000 stars echo is capped, say so
+           once per session instead of silently showing unstarred. */
+        auth.starredTruncated = !!(data.starred_truncated || data.truncated);
+        if (auth.starredTruncated && auth.user &&
+            !sessionStorage.getItem("gitgit:starTruncTold")) {
+          sessionStorage.setItem("gitgit:starTruncTold", "1");
+          setTimeout(() => toast(T.starredTruncated), 600);
+        }
         auth.state = "ready";
         break;
       } catch { /* retry with backoff */ }
@@ -1786,6 +1794,25 @@ function stageAspect(media, slide) {
   if (slide.querySelector?.(".info-slide")) ar = 1.6;
   media.style.setProperty("--stage-ar", String(Math.min(2.05, Math.max(1.0, ar))));
 }
+/* v184 carousel single scheduler: ONE timer for the whole feed.
+   It polls at 600ms only while the settled card cannot run
+   (sheet/hidden/held/manual-pause), otherwise sleeps the exact
+   dwell, rechecks (v180+v183 inner dwell rechecks), advances. */
+let carouselTimer = 0;
+function kickCarousel(delay = 600) {
+  clearTimeout(carouselTimer);
+  carouselTimer = setTimeout(carouselTick, delay);
+}
+function carouselTick() {
+  const card = feedEl.querySelector(".card.settled");
+  const st = card?._car;
+  if (!st || !st.canRun()) { kickCarousel(600); return; }
+  carouselTimer = setTimeout(() => {
+    if (st.canRun() && feedEl.querySelector(".card.settled") === card)
+      st.advance();
+    kickCarousel(600);
+  }, st.dwell());
+}
 function wireCarousel(card, it) {
   const media = card.querySelector(".media");
   const track = card.querySelector(".carousel");
@@ -1846,8 +1873,12 @@ function wireCarousel(card, it) {
       if (next && next.loading === "lazy") next.loading = "eager";
     });
   }, { passive: true });
-  /* smart auto-carousel: image 3.5s, GIF one pass (~4.5s), video on */
-  let timer = 0, pauseUntil = 0, held = false; /* v183 focus/hover hold */
+  /* smart auto-carousel: image 3.5s, GIF one pass (~4.5s), video on.
+     v184 single scheduler: every card used to own a 600ms polling
+     timer chain (28+ timers waking forever, pruned cards included
+     until disconnect). Cards now only register state; ONE global
+     timer drives the settled card. */
+  let pauseUntil = 0, held = false; /* v183 focus/hover hold */
   card.addEventListener("focusin", () => { held = true; });
   card.addEventListener("focusout", (e) => {
     if (!card.contains(e.relatedTarget)) { held = false; pauseUntil = Date.now() + 1500; }
@@ -1859,30 +1890,29 @@ function wireCarousel(card, it) {
     if (e.pointerType === "mouse") { held = false; pauseUntil = Date.now() + 1500; }
   });
   const curIdx = () => Math.min(slides.length - 1, Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
-  const schedule = () => {
-    clearTimeout(timer);
-    timer = setTimeout(step, 600);
-  };
-  const step = () => {
-    if (!card.isConnected) return;
-    if (!card.classList.contains("settled") || document.hidden || held || Date.now() < pauseUntil || currentView !== "home" || sheetOpen || reducedMotion) { schedule(); return; } /* v135+v183 carousel pauses under sheet/other views/focus/hover */
-    const idx = curIdx(), x = slides[idx];
-    const vid = track.children[idx]?.querySelector("video");
-    /* v127 dwell system: stay by content, not one fixed beat — */
-    const chars = (track.children[idx]?.textContent || "").trim().length;
-    const wait = x.t === "video" ? Math.min(20000, Math.max(3500, (vid?.duration || 6) * 1000))
-      : x.t === "gif" ? 4500
-      : x.t === "info" ? Math.min(9000, 3000 + chars * 28)
-      : x.k === "og" ? 2800
-      : x.k === "arch" ? 5200 : 3800; /* v135 dwell reads k, not t */
-    timer = setTimeout(() => {
-      if (!card.classList.contains("settled") || held || Date.now() < pauseUntil || document.hidden || currentView !== "home" || sheetOpen || reducedMotion) { schedule(); return; } /* v180+v183 inner dwell rechecks */
+  /* v184 registered state for the single carousel scheduler */
+  card._car = {
+    canRun: () => card.isConnected && card.classList.contains("settled") &&
+      !document.hidden && !held && Date.now() >= pauseUntil &&
+      currentView === "home" && !sheetOpen && !reducedMotion, /* v135+v183 carousel pauses under sheet/other views/focus/hover */
+    dwell: () => {
+      const idx = curIdx(), x = slides[idx];
+      const vid = track.children[idx]?.querySelector("video");
+      /* v127 dwell system: stay by content, not one fixed beat — */
+      const chars = (track.children[idx]?.textContent || "").trim().length;
+      return x.t === "video" ? Math.min(20000, Math.max(3500, (vid?.duration || 6) * 1000))
+        : x.t === "gif" ? 4500
+        : x.t === "info" ? Math.min(9000, 3000 + chars * 28)
+        : x.k === "og" ? 2800
+        : x.k === "arch" ? 5200 : 3800; /* v135 dwell reads k, not t */
+    },
+    advance: () => {
       const cur = curIdx();
       if (cur >= slides.length - 1) { track.scrollTo({ left: 0, behavior: "auto" }); } /* v135 no rewind replay */
       else track.scrollTo({ left: (cur + 1) * track.clientWidth, behavior: "smooth" });
-      schedule();
-    }, wait);
+    },
   };
+  kickCarousel();
   /* v127 manual carousel drag (松松: 图片滑不动): native h-scroll was */
   let drag = null;
   track.addEventListener("touchstart", (e) => {
@@ -1936,7 +1966,6 @@ function wireCarousel(card, it) {
   track.addEventListener("touchend", endDrag, { passive: true });
   track.addEventListener("touchcancel", endDrag, { passive: true });
   track.addEventListener("wheel", () => { pauseUntil = Date.now() + 7000; }, { passive: true });
-  schedule();
 }
 function skeletonCard() {
   const card = document.createElement("section");
@@ -2147,6 +2176,13 @@ new MutationObserver(() => { if (ambLast) ambApply(ambLast); })
    spacer edge restores them in batches, shrinking the spacer by
    exactly the restored count so scrollTop never moves. */
 let prunedFeedItems = [];
+/* v184 author/list virtualization: author and list feeds used to
+   build EVERY card up front (a 300-work profile = 300 cards, each
+   with carousel timers/media). Now they open on a window around
+   the tapped work: earlier items live in the pruned spacer, later
+   items in feedTailItems and append in batches near the end.
+   Prune/restore therefore run in every feed mode, not just home. */
+let feedTailItems = [];
 function feedSpacer() {
   let spacer = feedEl.querySelector(".feed-spacer");
   if (!spacer) {
@@ -2167,10 +2203,38 @@ function syncFeedSpacer() {
 }
 function resetFeedWindow() {
   prunedFeedItems = [];
+  feedTailItems = []; /* v184 tail belongs to the old author/list feed */
   feedEl.querySelector(".feed-spacer")?.remove();
 }
+/* v184 windowed open for author/list feeds: render start-8..start+20,
+   spacer the head, queue the tail. Returns the start card. */
+function openWindowedFeed(items, startFull) {
+  const seenNames = new Set();
+  const list = items.filter((it) => it?.full_name &&
+    !seenNames.has(it.full_name) && seenNames.add(it.full_name));
+  for (const it of list) { rendered.add(it.full_name); itemByFull.set(it.full_name, it); }
+  const startIdx = Math.max(0, list.findIndex((it) => it.full_name === startFull));
+  const from = Math.max(0, startIdx - 8);
+  const to = Math.min(list.length, startIdx + 21);
+  prunedFeedItems = list.slice(0, from);
+  feedTailItems = list.slice(to);
+  feedEl.innerHTML = "";
+  if (prunedFeedItems.length) { feedSpacer(); syncFeedSpacer(); }
+  for (const it of list.slice(from, to)) feedEl.appendChild(makeCard(it));
+  return feedEl.querySelector(`.card[data-full="${CSS.escape(list[startIdx]?.full_name || "")}"]`);
+}
+function appendFeedTail() {
+  if (!feedTailItems.length) return;
+  for (const it of feedTailItems.splice(0, 12)) {
+    if (notInterested.has(it.full_name) ||
+        blockedAuthors.has(String(it.owner || "").toLowerCase())) {
+      rendered.delete(it.full_name); continue;
+    }
+    feedEl.appendChild(makeCard(it));
+  }
+  syncCardInert();
+}
 function pruneFeedWindow(idx) {
-  if (feedMode !== "home") return;
   const cards = [...feedEl.querySelectorAll(".card[data-full]")];
   if (cards.length <= 28 || idx <= 16) return;
   const remove = cards.slice(0, idx - 8);
@@ -2185,7 +2249,7 @@ function pruneFeedWindow(idx) {
 }
 let restoringFeed = false;
 function maybeRestorePruned() {
-  if (restoringFeed || feedMode !== "home" || !prunedFeedItems.length) return;
+  if (restoringFeed || !prunedFeedItems.length) return; /* v184 all modes */
   const h = feedEl.clientHeight || 1;
   const spacerH = prunedFeedItems.length * h;
   /* restore while still ~1.5 screens from the edge, so the user
@@ -2255,6 +2319,7 @@ const observer = new IntersectionObserver((entries) => {
       });
     });
     syncCardInert(); /* v183 only settled card interactive */
+    kickCarousel(60); /* v184 new settled card: dwell starts now */
     ambFromCard(card);
     /* v118c prefetch neighbour palettes so swipe interpolation */
     for (const near of [cards[idx - 1], cards[idx + 1], cards[idx + 2]])
@@ -2274,6 +2339,7 @@ const observer = new IntersectionObserver((entries) => {
         fetchRepoDetail(nFull).catch(() => {});
     }
     if (feedMode === "home" && idx >= cards.length - 4 && hasMore && !loadingFeed) loadFeed(false);
+    if (idx >= cards.length - 6) appendFeedTail(); /* v184 author/list tail */
     pruneFeedWindow(idx);
   }
 }, { root: feedEl, threshold: 0.6 });
@@ -2604,13 +2670,26 @@ function detailCacheSet(full, item) {
   stored[key] = rec;
   store.set("detailCache", stored);
 }
+/* v184 README/detail in-flight dedup: neighbour prefetch, rail,
+   sheet and deep-link all call fetchRepoDetail for the same repo
+   within the same second — without this each one re-downloaded
+   the repo + README candidates in parallel. One promise per
+   cache key; failures evict so a retry can actually retry. */
+const detailInflight = new Map();
 async function fetchRepoDetail(full) {
   if (!validFullName(full)) throw new Error("invalid repo name");
   const cached = detailCacheGet(full);
   if (cached) return cached;
-  const item = await fetchRepoDetailFresh(full);
-  if (item) detailCacheSet(full, item);
-  return item;
+  const key = detailCacheKey(full);
+  if (detailInflight.has(key)) return detailInflight.get(key);
+  const p = (async () => {
+    const item = await fetchRepoDetailFresh(full);
+    if (item) detailCacheSet(full, item);
+    return item;
+  })();
+  detailInflight.set(key, p);
+  try { return await p; }
+  finally { if (detailInflight.get(key) === p) detailInflight.delete(key); }
 }
 async function fetchRepoDetailFresh(full) {
   await loadFeedPool().catch(() => null);
@@ -2903,6 +2982,9 @@ async function loadFeed(reset, opts = {}) {
       const data = await res.json();
       if (bailIfStale()) return;
       if (!res.ok) throw new Error(data.error || "following failed");
+      /* v184 consume truncated/partial instead of silent caps */
+      if (data.truncated) toast(T.followingTruncated);
+      else if (data.partial) toast(T.followingPartial);
       page = 1;
       hasMore = false;
       items = (data.items || []).map(borrowFromPool).filter((it) =>
@@ -3183,7 +3265,11 @@ function renderDetailRail(it) {
   if (!rail || !it || !isDesktop()) return;
   /* v132 kind split: news NEVER renders project components */
   if (it.kind === "news") return renderNewsRail(it, rail);
-  if (detailRailFull === it.full_name && rail.dataset.enriched) return;
+  /* v184 rail redraw discipline: same repo already painted (resize
+     crossing the breakpoint, observer re-settle) must not rebuild
+     the rail and re-fetch README; enriched repaint below preserves
+     the loaded README node + focus instead of innerHTML-wiping. */
+  if (detailRailFull === it.full_name && rail.dataset.paintedFull === it.full_name) return;
   detailRailFull = it.full_name;
   rail.dataset.enriched = ""; /* v180 new repo must not inherit enriched */
   const token = ++detailRailToken;
@@ -3191,6 +3277,13 @@ function renderDetailRail(it) {
     if (token !== detailRailToken) return;
     const railSwap = rail.dataset.paintedFull !== d.full_name; /* v133 no hard cut */
     const prevScroll = keepScroll && !railSwap ? rail.scrollTop : 0;
+    /* v184 same-repo repaint keeps the loaded README node (and the
+       focused control) — innerHTML used to wipe both, flashing the
+       summary and dropping keyboard focus mid-read. */
+    const prevReadme = !railSwap ? rail.querySelector("#drSummary") : null;
+    const keepReadme = prevReadme?.dataset.readmeLoaded === d.full_name ? prevReadme : null;
+    const prevFocusId = !railSwap && rail.contains(document.activeElement)
+      ? document.activeElement.id : "";
     rail.dataset.paintedFull = d.full_name;
     const slides = carouselSlides(d).filter((x) => x.u);
     rail.innerHTML = `<div class="detail-rail${railSwap ? " rail-enter" : ""}">
@@ -3235,8 +3328,12 @@ function renderDetailRail(it) {
     rail.querySelector("#drLater").addEventListener("click", () => toggleLater(d));
     rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
-    wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), () => markReadmeTranslated(rail));
-    loadReadmeInto(rail.querySelector("#drSummary"), d); /* v145 desktop rail README full text, same as sheet */
+    if (keepReadme) rail.querySelector("#drSummary").replaceWith(keepReadme);
+    else {
+      wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), () => markReadmeTranslated(rail));
+      loadReadmeInto(rail.querySelector("#drSummary"), d); /* v145 desktop rail README full text, same as sheet */
+    }
+    if (prevFocusId) rail.querySelector(`#${CSS.escape(prevFocusId)}`)?.focus({ preventScroll: true });
     const cp = rail.querySelector("#drCopy");
     if (cp) cp.addEventListener("click", () => copyText(d.install));
   };
@@ -3254,7 +3351,7 @@ function renderDetailRail(it) {
   }).catch(() => { if (token === detailRailToken) rail.dataset.enriched = "1"; });
 }
 function renderNewsRail(it, rail) {
-  if (detailRailFull === it.full_name && rail.dataset.enriched) return;
+  if (detailRailFull === it.full_name && rail.dataset.paintedFull === it.full_name) return; /* v184 no redraw */
   detailRailFull = it.full_name;
   rail.dataset.enriched = "";
   const token = ++detailRailToken;
@@ -3287,6 +3384,15 @@ function renderNewsRail(it, rail) {
   rail.querySelector("#nrComment").addEventListener("click", () => openComments(it));
   rail.querySelector("#nrShare").addEventListener("click", () => openNewsSharePreview(it));
   rail.querySelector("#nrLater").addEventListener("click", () => toggleLater(it));
+  /* v184 article_ok=false: no signed fetch exists — don't fire a
+     doomed request and spin; say so under the summary. */
+  if (it.article_ok === false) {
+    rail.dataset.enriched = "1";
+    const b = rail.querySelector("#nrBody");
+    b?.querySelector(".news-loading")?.remove();
+    if (b) b.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
+    return;
+  }
   fetch(newsArticleUrl(it), { signal: AbortSignal.timeout(8000) })
     .then((r) => r.json())
     .then((art) => {
@@ -3297,7 +3403,11 @@ function renderNewsRail(it, rail) {
       if (bodyEl && paras.length) {
         bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
         bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i]));
-      } else bodyEl?.querySelector(".news-loading")?.remove();
+      } else {
+        bodyEl?.querySelector(".news-loading")?.remove();
+        if (art.article_ok === false && bodyEl) /* v184 */
+          bodyEl.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
+      }
       const imgs = (art.images || []).filter(Boolean);
       const gal = rail.querySelector("#nrGallery");
       if (gal && imgs.length && (imgs.length > 1 || !it.image))
@@ -3777,6 +3887,37 @@ async function translateMarkdown(md) {
   }
   return out.join("\n\n");
 }
+/* v184 in-flight README dedup: rail paint + sheet open + enriched
+   repaint for the same repo shared nothing — each walked the
+   candidate list downloading the same README again. One promise
+   per repo|branch|pref; evicted on settle (no stale result cache). */
+const readmeInflight = new Map();
+function fetchReadmeMd(detail) {
+  const pref = readmePreferredLang();
+  const key = `${detail.full_name}|${detail.default_branch || "main"}|${pref}`;
+  if (readmeInflight.has(key)) return readmeInflight.get(key);
+  const localized = new Set(readmeLocalizedCandidates(pref));
+  const p = (async () => {
+    for (const name of readmeCandidates()) {
+      try {
+        const res = await fetchTimeout(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, {}, 8000);
+        if (!res.ok) continue;
+        const md = (await res.text()).slice(0, 300000);
+        if (!readmeMeaningful(md)) continue;
+        const fileLang = readmeContentLang(md);
+        /* v179: contentLang is a FUNCTION — comparing it to pref was
+           always true, so localized READMEs were always skipped and
+           every README was misjudged as a language mismatch. */
+        if (localized.has(name) && fileLang && fileLang !== pref) continue;
+        return { name, md, fileLang, localized: localized.has(name), pref };
+      } catch { /* try next */ }
+    }
+    return null;
+  })();
+  readmeInflight.set(key, p);
+  p.finally(() => { if (readmeInflight.get(key) === p) readmeInflight.delete(key); });
+  return p;
+}
 async function loadReadmeInto(el, detail) {
   if (!el) return;
   const gen = String((Number(el.dataset.readmeGen) || 0) + 1);
@@ -3785,20 +3926,12 @@ async function loadReadmeInto(el, detail) {
   const sheetId = sheetBodyEl.contains(el) ? sheetGen : null;
   const stale = () => el.dataset.readmeGen !== gen || !el.isConnected ||
     (sheetId !== null && sheetId !== sheetGen);
-  const pref = readmePreferredLang();
-  const localized = new Set(readmeLocalizedCandidates(pref));
-  for (const name of readmeCandidates()) {
+  {
+    const got = await fetchReadmeMd(detail).catch(() => null);
+    if (!got || stale()) return; /* v180+v183 detached/sheet-gone write */
+    const { name, md, fileLang, pref } = got;
+    const localized = new Set(got.localized ? [name] : []);
     try {
-      const res = await fetchTimeout(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, {}, 8000);
-      if (!res.ok) continue;
-      const md = (await res.text()).slice(0, 300000);
-      if (!readmeMeaningful(md)) continue;
-      const fileLang = readmeContentLang(md);
-      /* v179: contentLang is a FUNCTION — comparing it to pref was
-         always true, so localized READMEs were always skipped and
-         every README was misjudged as a language mismatch. */
-      if (localized.has(name) && fileLang && fileLang !== pref) continue;
-      if (stale()) return; /* v180+v183 detached/sheet-gone write */
       detail.readmeFile = name;
       detail.readmeContentLang = fileLang;
       const originalHtml = renderMarkdown(md, detail);
@@ -4606,21 +4739,15 @@ async function toggleFollowOnce(login) {
 function openAuthorFeed(login, items, startFull, tab, push = true) {
   invalidateFeedLoad(); /* v177 in-flight home load must not land here */
   listBack = null;
-  profileCtx.scrollTop = profileEl.scrollTop;
+  if (profileCtx) profileCtx.scrollTop = profileEl.scrollTop; /* v184 */
   authorCtx = { login, tab };
   feedMode = "author";
   hasMore = false;
   rendered.clear();
   resetFeedWindow(); bumpAuthIntent(); /* v183 */
-  feedEl.innerHTML = "";
-  for (const it of items) {
-    rendered.add(it.full_name);
-    itemByFull.set(it.full_name, it);
-    feedEl.appendChild(makeCard(it));
-  }
+  const start = openWindowedFeed(items, startFull); /* v184 */
   showView("home");
   backPill.hidden = false;
-  const start = feedEl.querySelector(`.card[data-full="${CSS.escape(startFull)}"]`);
   feedEl.scrollTop = start ? start.offsetTop : 0;
   if (push) history.pushState(null, "", `/@${login}?work=${encodeURIComponent(startFull.split("/")[1] || "")}`);
 }
@@ -4865,7 +4992,7 @@ function renderSettings() {
         <div class="settings-row"><span>@${esc(c.login)} · ${esc(c.repo)}<br>${esc(c.body)}</span></div>
         <div class="segmented">
           <button data-review="${c.id}:1" data-review-repo="${esc(c.repo)}">${T.reviewApprove}</button>
-          <button data-review="${c.id}:0" data-review-repo="${esc(c.repo)}">${T.reviewReject}</button>
+          <button data-review="${c.id}:0" data-review-repo="${esc(c.repo)}">${T.commentDelete}</button>
         </div>`).join("") : `<div class="settings-row"><span>✓</span></div>`;
       card.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", async () => {
         const [id, approve] = b.dataset.review.split(":");
@@ -4890,7 +5017,11 @@ function renderSettings() {
     markFeedDirty(); /* v183 */
   });
   $("#settingsLogout")?.addEventListener("click", async () => {
-    await fetchTimeout("/api/auth/logout", { method: "POST" }, 8000).catch(() => {});
+    /* v184 consume revoke_failed: local sign-out always happens,
+       but a failed GitHub revocation must be said out loud. */
+    const lr = await fetchTimeout("/api/auth/logout", { method: "POST" }, 8000).catch(() => null);
+    const ld = lr ? await lr.json().catch(() => null) : null;
+    if (ld?.revoke_failed) setTimeout(() => toast(T.revokeFailed), 300);
     clearPending();
     auth.user = null;
     auth.starred = new Set();
@@ -4950,6 +5081,7 @@ async function loadNews() {
           kind: "news", full_name: "news/" + hashNum(n.url).toString(36), /* comment key is news:<hash>, see commentKey */
           owner: n.source, name: cleanNewsSummary(n.title), title: cleanNewsSummary(n.title), source: n.source,
           url: n.url, sig: n.sig || "", exp: n.exp || 0, /* v178 signed article fetch */
+          article_ok: n.article_ok !== false, /* v184 consume article_ok */
           summary: cleanNewsSummary(n.summary), image: n.image, published: n.published,
           stars: 0, forks: 0, topics: [], channels: ["news"],
         }));
@@ -5028,7 +5160,10 @@ function openNewsPost(it) {
   const newsToken = (openNewsPost._t = (openNewsPost._t || 0) + 1);
   const sheetId = sheetGen; /* v183 sheet identity */
   const bodyEl0 = $("#newsBody"), galEl0 = $("#newsGallery");
-  fetchTimeout(newsArticleUrl(it), {}, 10000)
+  if (it.article_ok === false) { /* v184 no doomed signed fetch */
+    bodyEl0?.querySelector(".news-loading")?.remove();
+    bodyEl0?.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
+  } else fetchTimeout(newsArticleUrl(it), {}, 10000)
     .then((r) => r.json())
     .then((art) => {
       if (newsToken !== openNewsPost._t || sheetId !== sheetGen) return;
@@ -5042,6 +5177,8 @@ function openNewsPost(it) {
         bodyEl.querySelector(".news-loading")?.remove();
         if (!it.summary) { bodyEl.innerHTML = `<p></p>`; wireNewsZh(bodyEl.querySelector("p"), it.title); }
         else bodyEl.querySelectorAll("p").forEach((el) => wireNewsZh(el, it.summary));
+        if (art.article_ok === false) /* v184 */
+          bodyEl.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
       }
       const imgs = (art.images || []).filter(Boolean);
       const gal = galEl0?.isConnected ? galEl0 : null;
@@ -5150,6 +5287,28 @@ function relTime(ts) {
   if (ageH < 24) return LANG === "zh" ? `${Math.floor(ageH)} 小时前` : `${Math.floor(ageH)}h ago`;
   return new Date(t).toLocaleDateString(LANG === "zh" ? "zh-CN" : "en-US");
 }
+/* v184 held-comment delete entry for the AUTHOR: create returns the
+   held id, but the client used to drop it after a toast — the author
+   had no way to withdraw their own held comment. Remember held ids
+   locally (capped, 30d) and render them atop the thread with delete. */
+function heldMineList() {
+  const raw = store.getArray("heldMine");
+  return raw.filter((h) => h && Number.isSafeInteger(h.id) && h.id > 0 &&
+    typeof h.repo === "string" && typeof h.body === "string" &&
+    Date.now() - (h.ts || 0) < 30 * 86400000).slice(0, 20);
+}
+function heldMineSave(list) { store.set("heldMine", list.slice(0, 20)); }
+function heldMineNode(h) {
+  return `<div class="comment comment-held-mine">
+    <div class="comment-main">
+      <div class="comment-head"><b>${esc(T.heldMine)}</b><span>${esc(relTime(h.ts))}</span></div>
+      <p class="comment-body">${esc(h.body)}</p>
+      <div class="comment-actions">
+        <button data-del-held="${h.id}">${T.commentDelete}</button>
+      </div>
+    </div>
+  </div>`;
+}
 function commentNode(c, depth, rootId) { /* v163 replies attach to root thread */
   const mine = !!(auth.user && Number.isSafeInteger(c.uid) && auth.user.id === c.uid); /* v163 uid */
   return `<div class="comment" style="--depth:${Math.min(depth, 3)}">
@@ -5205,9 +5364,15 @@ async function openComments(it, opts = {}) {
       if (gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
       if (titleEl) titleEl.textContent = data.count
         ? `${T.comments} · ${fmt(data.count)}` : T.comments;
-      listEl.innerHTML = data.comments?.length
-        ? data.comments.map((c) => commentNode(c, 0)).join("")
-        : `<p class="comment-empty">${esc(T.commentEmpty)}</p>`;
+      const mineHeld = heldMineList().filter((h) => h.repo === commentKey(it));
+      listEl.innerHTML =
+        mineHeld.map(heldMineNode).join("") +
+        (data.comments?.length
+          ? data.comments.map((c) => commentNode(c, 0)).join("")
+          : mineHeld.length ? "" : `<p class="comment-empty">${esc(T.commentEmpty)}</p>`) +
+        /* v184 consume truncated: thread cap must be visible */
+        (data.truncated
+          ? `<p class="list-note">${esc(T.commentsTruncated((data.comments || []).length, data.count || 0))}</p>` : "");
       wireCommentActions();
     } catch {
       if (gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
@@ -5215,6 +5380,21 @@ async function openComments(it, opts = {}) {
       listEl.querySelector("#commentRetry")?.addEventListener("click", load); }
   };
   const wireCommentActions = () => {
+    listEl.querySelectorAll("[data-del-held]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const id = Number(b.dataset.delHeld);
+        const key = `delete:${id}`;
+        if (!beginMutation(key)) return;
+        b.disabled = true;
+        try {
+          const r = await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "delete", id }) }, 9000).catch(() => null);
+          if (r && r.ok) {
+            heldMineSave(heldMineList().filter((h) => h.id !== id));
+            load();
+          } else toast(T.commentFail);
+        } finally { endMutation(key); b.disabled = false; }
+      }));
     listEl.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
       replyTo = Number(b.dataset.reply);
       const tag = $("#commentReplyTag");
@@ -5272,8 +5452,14 @@ async function openComments(it, opts = {}) {
       input.value = ""; replyTo = null;
       $("#commentReplyTag").hidden = true;
       if (it.kind !== "news") learnTaste(it, 1.5);
-      if (data.held) toast(T.commentHeld);
-      else load();
+      if (data.held) {
+        /* v184 keep the held id so the author can withdraw it */
+        if (Number.isSafeInteger(data.id))
+          heldMineSave([{ id: data.id, repo: commentKey(it), body: text, ts: Date.now() },
+            ...heldMineList().filter((h) => h.id !== data.id)]);
+        toast(T.commentHeld);
+        load();
+      } else load();
     } catch { toast(T.commentFail); }
     finally { btn.disabled = false; endMutation(key); }
   };
@@ -5292,16 +5478,10 @@ function openListFeed(items, startFull, backLabel, backFn) {
   hasMore = false;
   rendered.clear();
   resetFeedWindow(); bumpAuthIntent(); /* v183 */
-  feedEl.innerHTML = "";
-  for (const it of items) {
-    rendered.add(it.full_name);
-    itemByFull.set(it.full_name, it);
-    feedEl.appendChild(makeCard(it));
-  }
+  const start = openWindowedFeed(items, startFull); /* v184 */
   showView("home");
   backPill.innerHTML = ICONS.back + `<span>${esc(backLabel.replace(/^←\s*/, ""))}</span>`;
   backPill.hidden = false;
-  const start = feedEl.querySelector(`.card[data-full="${CSS.escape(startFull)}"]`);
   feedEl.scrollTop = start ? start.offsetTop : 0;
 }
 async function openTopicFeed(topic) { /* v179 topicGen token, declared with sheet state */
@@ -5538,7 +5718,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=183") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=184") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -5795,7 +5975,7 @@ if ("serviceWorker" in navigator) {
 }
 
 /* notifications center (GitHub notifications scope) ---------- */
-let notifFilter = "all", notifItems = [], notifGen = 0, notifMarkedAll = false;
+let notifFilter = "all", notifItems = [], notifGen = 0, notifMarkedAll = false, notifCapped = false; /* v184 unread_capped */
 function reasonLabel(r) {
   return { mention: T.reasonMention, team_mention: T.reasonMention,
     participating: T.reasonParticipating, subscribed: T.reasonSubscribed,
@@ -5838,7 +6018,9 @@ async function openNotifications(push = true) {
     if (res.status === 401) { sessionExpired(null, "me"); return; }
     if (!res.ok) throw new Error("notifications " + res.status);
     if (gen !== notifGen) return;
-    notifItems = (await res.json()).items || [];
+    const nd = await res.json();
+    notifItems = nd.items || [];
+    notifCapped = !!(nd.unread_capped || nd.has_more); /* v184 */
     if (notifMarkedAll) notifItems.forEach((i) => { i.unread = false; });
   } catch {
     if (gen !== notifGen) return;
@@ -5858,14 +6040,16 @@ function renderNotifList() {
     : notifFilter === "unread" ? i.unread
     : notifFilter === "mention" ? /mention/.test(i.reason)
     : ["participating", "comment", "author", "review_requested"].includes(i.reason));
-  list.innerHTML = items.length ? items.map((i) => `
+  list.innerHTML = (notifCapped && !notifMarkedAll
+      ? `<p class="list-note">${esc(T.notifCapped)}</p>` : "") +
+    (items.length ? items.map((i) => `
     <button class="notif-row${i.unread ? " unread" : ""}" data-id="${esc(i.id)}" data-repo="${esc(i.repo)}">
       <span class="avatar-wrap"><span class="avatar-fallback">${esc((i.repo || "?")[0].toUpperCase())}</span>${i.avatar ? `<img src="${esc(mediaSrc(i.avatar))}" alt="" loading="lazy" data-err="remove">` : ""}</span>
       <span class="notif-main"><b>${esc(i.title)}</b>
       <small>${esc(i.repo)} · ${esc(reasonLabel(i.reason))} · ${esc(freshness({ pushed_at: i.updated_at }))}</small></span>
       ${i.unread ? `<span class="notif-dot" aria-label="${T.notifUnread}"></span>` : ""}
     </button>`).join("")
-    : emptyState(ICONS.bell, T.notifEmpty);
+    : emptyState(ICONS.bell, T.notifEmpty));
   list.querySelectorAll(".notif-row").forEach((row) =>
     row.addEventListener("click", async () => {
       const item = notifItems.find((x) => String(x.id) === row.dataset.id);

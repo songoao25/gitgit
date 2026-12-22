@@ -4816,3 +4816,31 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 }
 .noscript-msg h1 { font-family: Georgia, serif; margin: 0; }
 .noscript-msg p { margin: 0; color: var(--muted); max-width: 34em; }
+
+/* v184 audit batch: author/list virtualization, carousel single
+   scheduler, rail redraw discipline, README in-flight dedup,
+   client consumption of article_ok/truncated/unread_capped/
+   revoke_failed, held-comment author delete entry, touch targets.
+   Touch: small visual controls (topic chips 34-36px, copy, comment
+   actions, translate toggle) keep their GitHub-native look but get
+   a >=44px hit area via an invisible ::after — visual size is a
+   design choice, tap size is not. */
+.topic, .topic-link, .chip, .copy-btn, .tr-toggle,
+.comment-actions button, .comment-reply-tag {
+  position: relative;
+}
+.topic::after, .topic-link::after, .chip::after, .copy-btn::after,
+.tr-toggle::after, .comment-actions button::after {
+  content: ""; position: absolute;
+  inset: calc(var(--sp-6) * -1) calc(var(--sp-4) * -1);
+}
+.comment-actions button { min-height: calc(var(--sp-8) * 4); padding: var(--sp-6) var(--sp-8); }
+.tr-toggle { min-height: calc(var(--sp-8) * 4); padding: var(--sp-6) var(--sp-8); }
+.segmented button { min-height: calc(var(--sp-10) * 4); }
+.list-note {
+  margin: var(--sp-10) 0; padding: var(--sp-10) var(--sp-14);
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  color: var(--muted); font-size: 13.5px; line-height: 1.5;
+}
+.comment-held-mine { opacity: 0.85; }
+.comment-held-mine .comment-head b { color: var(--muted); }

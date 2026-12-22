@@ -1,0 +1,214 @@
+import { createRequire } from "node:module";
+import http from "node:http"; import fs from "node:fs"; import path from "node:path";
+const fail = (l, c) => { console.log(l, c ? "OK" : "FAIL"); if (!c) process.exitCode = 1; };
+/* v184: author/list virtualization, carousel single scheduler,
+   rail redraw, README in-flight dedup, touch targets, client field
+   consumption (article_ok/truncated), held author delete entry. */
+const require = createRequire("/home/hatch/workspace/brickindex-mirror/src/package.json");
+const { chromium } = require("playwright-core");
+const exe = process.env.HOME + "/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell";
+const root = path.join(process.cwd(), "site");
+const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
+const srv = http.createServer((req2, res2) => {
+  const p = decodeURIComponent(new URL(req2.url, "http://x").pathname);
+  let f = path.join(root, p);
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, "index.html");
+  const hdrs = { "Content-Type": mime[path.extname(f)] || "application/octet-stream" };
+  if (p === "/" || p.endsWith(".html")) {
+    const h = fs.readFileSync(path.join(root, "_headers"), "utf8");
+    const m = h.match(/Content-Security-Policy: (.+)/);
+    if (m) hdrs["Content-Security-Policy"] = m[1];
+  }
+  res2.writeHead(200, hdrs); fs.createReadStream(f).pipe(res2);
+});
+await new Promise((r) => srv.listen(8881, r));
+const feedReal = fs.existsSync("/tmp/pool2.json")
+  ? fs.readFileSync("/tmp/pool2.json", "utf8") : fs.readFileSync("site/feed.json", "utf8");
+const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
+let readmeReqs = 0, articleReqs = 0;
+
+async function shot(name, viewport, theme, lang, deep = false) {
+  const ctx = await browser.newContext({ viewport, colorScheme: theme });
+  const pg = await ctx.newPage();
+  const errors = [];
+  pg.on("pageerror", (e) => errors.push(String(e)));
+  pg.on("console", (m) => { if (/Content Security Policy|Refused to execute/i.test(m.text())) errors.push(m.text()); });
+  await pg.route(/avatars\.githubusercontent\.com/, (r) => r.fulfill({
+    contentType: "image/png",
+    body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==", "base64") }));
+  await pg.route(/raw\.githubusercontent\.com/, (r) => {
+    const u = r.request().url();
+    if (u.includes("feed.json")) return r.fulfill({ contentType: "application/json", body: feedReal });
+    if (/README/.test(u)) {
+      readmeReqs++;
+      return r.fulfill({ contentType: "text/plain",
+        body: "# Project\n\nThis readme describes the project in enough detail to pass the meaningful check and render as full text in the rail and sheet.\n" });
+    }
+    return r.fulfill({ status: 404, contentType: "text/plain", body: "404" });
+  });
+  await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType: "application/json", body: feedReal }));
+  await pg.route(/\/api\/auth\/me/, (r) => r.fulfill({ contentType: "application/json",
+    body: JSON.stringify({ configured: true, user: { login: "tester", id: 42, avatar: "" },
+      starred: [], starred_ok: true, starred_truncated: true }) }));
+  await pg.route(/\/api\/news/, (r) => {
+    if (r.request().url().includes("article=")) articleReqs++;
+    return r.fulfill({ contentType: "application/json",
+      body: JSON.stringify({ items: [], paragraphs: [], image: "", images: [], article_ok: false }) });
+  });
+  await pg.route(/\/api\/comments/, (r) => {
+    if (r.request().method() === "POST")
+      return r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true }) });
+    return r.fulfill({ contentType: "application/json",
+      body: JSON.stringify({ count: 999, truncated: true, comments: [] }) });
+  });
+  await pg.route(/\/api\/(following-feed|live-feed)/, (r) => r.fulfill({
+    contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+  await pg.addInitScript(({ theme, lang }) => {
+    localStorage.setItem("gitgit:theme", theme);
+    localStorage.setItem("gitgit:guideSeen", "true");
+    localStorage.setItem("gitgit:langPref", lang.startsWith("zh") ? "zh" : "en");
+    Object.defineProperty(navigator, "language", { get: () => lang });
+  }, { theme, lang });
+  await pg.goto("http://127.0.0.1:8881/", { waitUntil: "domcontentloaded" });
+  await pg.waitForSelector(".card[data-full]", { timeout: 20000 });
+  await pg.waitForTimeout(1400);
+  const audit = await pg.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    cards: document.querySelectorAll(".card[data-full]").length,
+    dupFallbacks: [...document.querySelectorAll(".avatar-fallback")]
+      .filter((f) => f.parentElement.querySelector("img") &&
+        getComputedStyle(f).display !== "none" && f.getBoundingClientRect().width > 0).length,
+    theme: document.documentElement.dataset.theme,
+    interactiveCards: [...document.querySelectorAll(".card[data-full]")].filter((c) => !c.inert).length,
+  }));
+  console.log(name, JSON.stringify(audit), "errors", errors.slice(0, 3));
+  fail(name + " audit", audit.overflow === 0 && audit.dupFallbacks === 0 && audit.interactiveCards === 1);
+  await pg.screenshot({ path: `screenshots/${name}.png` });
+
+  if (deep) {
+    /* author virtualization: 120 works open at #60 -> window only */
+    const virt = await pg.evaluate(async () => {
+      const base = [...itemByFull.values()].find((i) => i.kind !== "news");
+      const items = Array.from({ length: 120 }, (_, i) => ({
+        ...base, name: "repo" + i, full_name: base.owner + "/repo" + i }));
+      openAuthorFeed(base.owner, items, items[60].full_name, "works", false);
+      await new Promise((r) => setTimeout(r, 300));
+      const domCards = document.querySelectorAll(".card[data-full]").length;
+      const spacer = Number(document.querySelector(".feed-spacer")?.dataset.count || 0);
+      const settled = document.querySelector(".card.settled")?.dataset.full;
+      /* scroll to end: tail appends in batches */
+      const feed = document.querySelector("#feed");
+      for (let i = 0; i < 6; i++) {
+        feed.scrollTop = feed.scrollHeight;
+        await new Promise((r) => setTimeout(r, 450));
+      }
+      const afterTail = document.querySelectorAll(".card[data-full]").length;
+      const lastVisible = [...document.querySelectorAll(".card[data-full]")].at(-1)?.dataset.full;
+      return { domCards, spacer, settled, want: items[60].full_name, afterTail, lastVisible,
+        lastWant: items[119].full_name };
+    });
+    console.log(name, "authorVirt", JSON.stringify(virt));
+    fail("authorVirt window", virt.domCards <= 29 && virt.spacer === 52);
+    fail("authorVirt settled", virt.settled === virt.want);
+    fail("authorVirt tail", virt.lastVisible === virt.lastWant && virt.afterTail <= 45);
+
+    /* carousel single scheduler + touch hit area */
+    const car = await pg.evaluate(() => {
+      const settled = document.querySelector(".card.settled");
+      const topic = document.querySelector(".topic, .chip");
+      const after = topic ? getComputedStyle(topic, "::after") : null;
+      return { kick: typeof kickCarousel, hasState: !!settled?._car,
+        afterInset: after ? after.top : null };
+    });
+    console.log(name, "carousel", JSON.stringify(car));
+    fail("carousel single scheduler", car.kick === "function" && car.hasState);
+    fail("touch hit area", car.afterInset === "-6px");
+
+    /* README in-flight dedup: two concurrent loads, one download */
+    readmeReqs = 0;
+    const dedup = await pg.evaluate(async () => {
+      const base = [...itemByFull.values()].find((i) => i.kind !== "news");
+      const d = { ...base, full_name: "dedup-test/repo", owner: "dedup-test", name: "repo",
+        default_branch: "main" };
+      const a = document.createElement("div"), b = document.createElement("div");
+      document.body.append(a, b);
+      await Promise.all([loadReadmeInto(a, { ...d }), loadReadmeInto(b, { ...d })]);
+      const ok = a.dataset.readmeLoaded === d.full_name && b.dataset.readmeLoaded === d.full_name;
+      a.remove(); b.remove();
+      return ok;
+    });
+    const concurrentReqs = readmeReqs;
+    readmeReqs = 0;
+    await pg.evaluate(async () => {
+      const base = [...itemByFull.values()].find((i) => i.kind !== "news");
+      const d = { ...base, full_name: "dedup-test/repo", owner: "dedup-test", name: "repo",
+        default_branch: "main" };
+      const a = document.createElement("div");
+      document.body.append(a);
+      await loadReadmeInto(a, { ...d });
+      a.remove();
+    });
+    console.log(name, "readmeDedup concurrent", concurrentReqs, "single", readmeReqs, dedup);
+    fail("readme dedup", dedup && concurrentReqs === readmeReqs && concurrentReqs > 0);
+
+    /* held author delete + comments truncated note */
+    const held = await pg.evaluate(async () => {
+      const base = [...itemByFull.values()].find((i) => i.kind !== "news");
+      localStorage.setItem("gitgit:heldMine", JSON.stringify([
+        { id: 777, repo: base.full_name, body: "held body text", ts: Date.now() }]));
+      await openComments(base, { skipCardCheck: true });
+      await new Promise((r) => setTimeout(r, 600));
+      const row = document.querySelector(".comment-held-mine");
+      const note = document.querySelector("#commentList .list-note")?.textContent || "";
+      const hasDelete = !!document.querySelector("[data-del-held='777']");
+      document.querySelector("[data-del-held='777']")?.click();
+      await new Promise((r) => setTimeout(r, 600));
+      const gone = !document.querySelector(".comment-held-mine");
+      return { row: !!row, hasDelete, note, gone };
+    });
+    console.log(name, "held", JSON.stringify(held));
+    fail("held delete entry", held.row && held.hasDelete && held.gone);
+    fail("comments truncated note", held.note.length > 0);
+    await pg.evaluate(() => { while (sheetOpen) closeSheet(); });
+    await pg.waitForTimeout(500);
+
+    /* article_ok=false: no doomed fetch, honest note */
+    articleReqs = 0;
+    const news = await pg.evaluate(async () => {
+      openNewsPost({ kind: "news", full_name: "news/test1", owner: "Src", name: "T",
+        title: "Test title", source: "Src", url: "https://example.com/a",
+        summary: "Summary text.", image: "", published: Date.now(), article_ok: false,
+        sig: "", exp: 0, stars: 0, forks: 0, topics: [] });
+      await new Promise((r) => setTimeout(r, 500));
+      return { note: document.querySelector("#newsBody .list-note")?.textContent || "",
+        loading: !!document.querySelector("#newsBody .news-loading") };
+    });
+    console.log(name, "newsArticleOk", JSON.stringify(news), "reqs", articleReqs);
+    fail("article_ok consumed", news.note.length > 0 && !news.loading && articleReqs === 0);
+    await pg.evaluate(() => { while (sheetOpen) closeSheet(); });
+    await pg.waitForTimeout(500);
+    await pg.screenshot({ path: `screenshots/${name}-deep.png` });
+  }
+  if (viewport.width >= 1024) {
+    /* rail redraw: same repo second render must not rebuild */
+    const rail = await pg.evaluate(async () => {
+      const it = settledItem();
+      renderDetailRail(it);
+      await new Promise((r) => setTimeout(r, 800));
+      const first = document.querySelector("#detailRail .detail-rail");
+      if (first) first.dataset.mark = "keep";
+      renderDetailRail(it);
+      await new Promise((r) => setTimeout(r, 300));
+      return { kept: document.querySelector("#detailRail .detail-rail")?.dataset.mark === "keep",
+        painted: document.querySelector("#detailRail")?.dataset.paintedFull };
+    });
+    console.log(name, "rail", JSON.stringify(rail));
+    fail("rail no redraw", rail.kept);
+  }
+  if (errors.length) { console.log(name, "PAGEERRORS", errors); process.exitCode = 1; }
+  await ctx.close();
+}
+await shot("v128-phone-zh-dark", { width: 390, height: 844 }, "dark", "zh-CN", true);
+await shot("v128-phone-zh-light", { width: 390, height: 844 }, "light", "zh-CN");
+await shot("v128-desk-en-light", { width: 1440, height: 900 }, "light", "en-US");
+await browser.close(); srv.close(); console.log("done");
