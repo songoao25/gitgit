@@ -433,4 +433,10 @@ check("v137 manual language", app.includes("gitgit:langPref") && app.includes("d
 check("v137 discover refresh", app.includes("renderDiscover(force") && app.includes("discoverRefresh") && app.includes("loadFeedPool(force)"));
 check("v137 feed virtualization", app.includes("function pruneFeedWindow") && app.includes("feed-spacer") && css.includes(".feed-spacer"));
 check("v137 README elements", app.includes("function renderMarkdown") && app.includes("md-badge") && app.includes("md-alert") && app.includes("md-task") && app.includes("loadReadmeInto") && css.includes(".md-body"));
+check("v139 accessibility shell", !index.includes("user-scalable=no") && !index.includes("maximum-scale") && (index.match(/<main\b/g)||[]).length===1 && index.includes('class="skip-link"') && !index.includes('id="feed" aria-live') && css.includes(".skip-link:focus-visible"));
+check("v139 sheet focus management", app.includes("sheetReturnFocus") && app.includes("function sheetFocusable") && app.includes('e.key !== "Tab" || !sheetOpen') && app.includes("focusSheet();"));
+check("v139 dead liquid glass filters gone", !index.includes("gg-refract") && !index.includes("gg-lens") && !css.includes("backdrop-filter: url(#gg-"));
+check("v139 headers canonical manifest", index.includes('rel="canonical"') && readFileSync(new URL("../site/_headers", import.meta.url),"utf8").includes("X-Content-Type-Options: nosniff") && manifest.includes('"orientation":"any"') && !manifest.includes('"orientation":"portrait"'));
+check("v139 critical fetch timeouts", ['fetchTimeout("/api/auth/me"','fetchTimeout("/api/star"','fetchTimeout("/api/fork"','fetchTimeout("/api/news"','fetchTimeout("/api/notifications?all=1"'].every(x=>app.includes(x)) && !app.includes('await fetch("/api/'));
+check("v139 resource version sync", index.includes("/styles.css?v=139") && index.includes("/app.js?v=139") && readFileSync(new URL("../site/sw.js", import.meta.url),"utf8").includes("gitgit-shell-v139"));
 process.exit(fails ? 1 : 0);

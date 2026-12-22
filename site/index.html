@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="canonical" href="https://gitgit.songsong.win/">
 <title>gitgit — 像刷抖音一样刷 GitHub</title>
 <meta name="description" content="gitgit: swipe through GitHub like a short-video feed. 像刷抖音一样刷 GitHub，一屏一个仓库，刷到就知道它在干啥。">
 <meta name="theme-color" content="#010409" media="(prefers-color-scheme: dark)">
@@ -30,19 +31,10 @@
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="preconnect" href="https://opengraph.githubassets.com" crossorigin>
 <link rel="preconnect" href="https://avatars.githubusercontent.com" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=138">
+<link rel="stylesheet" href="/styles.css?v=139">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<filter id="gg-refract" x="-20%" y="-20%" width="140%" height="140%">
-<feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="7" result="n"/>
-<feDisplacementMap in="SourceGraphic" in2="n" scale="14" xChannelSelector="R" yChannelSelector="G"/>
-</filter>
-<filter id="gg-lens" x="-20%" y="-20%" width="140%" height="140%">
-<feTurbulence type="fractalNoise" baseFrequency="0.02 0.03" numOctaves="2" seed="11" result="n"/>
-<feDisplacementMap in="SourceGraphic" in2="n" scale="20" xChannelSelector="R" yChannelSelector="G"/>
-</filter>
-</defs></svg>
+<a class="skip-link" href="#feed">Skip to feed / 跳到信息流</a>
 <header id="topbar">
   <div class="topbar-shell">
     <div class="brand" aria-label="gitgit">gitgit</div>
@@ -57,13 +49,13 @@
 <aside id="detailRail" aria-label="Detail"></aside>
 <nav id="deskNav" aria-label="Desktop"></nav>
 
-<main id="feed" aria-live="polite"></main>
-<main id="profile" hidden></main>
-<main id="discover" hidden></main>
-<main id="settings" hidden></main>
-<main id="search" hidden></main>
-<main id="library" hidden></main>
-<main id="notifications" hidden></main>
+<main id="feed" tabindex="-1"></main>
+<section id="profile" hidden aria-label="Profile"></section>
+<section id="discover" hidden aria-label="Discover"></section>
+<section id="settings" hidden aria-label="Settings"></section>
+<section id="search" hidden aria-label="Search"></section>
+<section id="library" hidden aria-label="History"></section>
+<section id="notifications" hidden aria-label="Notifications"></section>
 <button id="backPill" class="glass-btn" hidden></button>
 
 
@@ -79,6 +71,6 @@
   <div id="sheetBody"></div>
 </section>
 
-<script src="/app.js?v=138" defer></script>
+<script src="/app.js?v=139" defer></script>
 </body>
 </html>

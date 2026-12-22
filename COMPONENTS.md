@@ -235,3 +235,10 @@
 - 历史/稍后看分页 30/页 + 清除；界面语言 system/中文/English 手动切换持久化。
 - 发现页刷新按钮+10 分钟 TTL+强制刷池；feed 虚拟化窗口 28 卡、远卡折叠 spacer 保滚动。
 - README 全元素：安全 GFM 渲染（徽章/链接图/picture/表格/任务列表/alerts/details/kbd/相对链接），详情异步加载原文，摘要兜底。
+
+## v139 无障碍/安全/超时审计批（2026-12-22）
+- 语义：全站一个 main 地标，二级视图 section+aria-label；feed 不再 aria-live 播报整卡；viewport 允许缩放（双击防缩放靠 touch-action）；skip-link 键盘聚焦才出现。
+- sheet 焦点：打开移焦、Tab 陷阱、返回栈弹回重聚焦、最终关闭还原打开控件焦点。
+- 死代码：液态玻璃 SVG refract/lens 滤镜与 backdrop url() 全删，禁回潮。
+- 安全/缓存：site/_headers（nosniff/referrer/permissions/frame/COOP），版本化 app/css immutable，sw no-cache；canonical 补齐；manifest orientation any（手机/平板/桌面同装）。
+- 网络：auth/star/fork/follow/comments/news/notifications/README 关键请求统一 fetchTimeout，弱网不无限挂起。

@@ -1315,7 +1315,6 @@ body.chrome-hidden #topbar {
   border: 1px solid transparent;
   backdrop-filter: blur(14px) saturate(1.9) brightness(1.06);
   -webkit-backdrop-filter: blur(14px) saturate(1.9) brightness(1.06);
-  backdrop-filter: url(#gg-refract) blur(10px) saturate(1.9) brightness(1.06);
   box-shadow:
     0 12px 36px var(--c-4c427579),
     inset 0 1px 0 var(--c-98d20b0f),
@@ -1329,7 +1328,6 @@ body.chrome-hidden #topbar {
   border: 1px solid transparent;
   backdrop-filter: blur(4px) saturate(2.1) brightness(1.18);
   -webkit-backdrop-filter: blur(4px) saturate(2.1) brightness(1.18);
-  backdrop-filter: url(#gg-lens) blur(2px) saturate(2.1) brightness(1.18);
   box-shadow:
     inset 0 1px 0 var(--c-3d5e1fb3),
     inset 0 -1px 0 var(--c-f9c4db36),
@@ -1346,7 +1344,6 @@ body.chrome-hidden #topbar {
   border: 1px solid transparent;
   backdrop-filter: blur(12px) saturate(1.9) brightness(1.06);
   -webkit-backdrop-filter: blur(12px) saturate(1.9) brightness(1.06);
-  backdrop-filter: url(#gg-refract) blur(8px) saturate(1.9) brightness(1.06);
   box-shadow:
     0 6px 20px var(--c-23bf1ace),
     inset 0 1px 0 var(--c-98d20b0f),
@@ -5689,3 +5686,9 @@ body:not([data-view="home"]) .settings-wrap {
 .md-body kbd{border:1px solid var(--border);border-bottom-width:var(--sp-2);border-radius:var(--r-sm);padding:0 var(--sp-4)}
 .readme-summary{line-height:1.65}
 .md-alert-note,.md-alert-tip,.md-alert-important,.md-alert-warning,.md-alert-caution{margin:var(--sp-10) 0}
+
+/* v139 accessibility shell: skip link only appears on keyboard focus;
+   one main landmark, zoom allowed, sheet focus managed in app.js. */
+.skip-link{position:fixed;left:calc(var(--sp-16) + var(--safe-left));top:calc(var(--sp-10) + var(--safe-top));z-index:200;transform:translateY(-200%);background:var(--text);color:var(--bg);padding:var(--sp-10) var(--sp-16);border-radius:var(--r-md);font-weight:650;text-decoration:none;transition:transform 180ms var(--ease-snappy)}
+.skip-link:focus-visible{transform:none;outline:2px solid var(--accent);outline-offset:2px}
+#feed:focus{outline:none}

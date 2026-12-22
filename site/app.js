@@ -249,7 +249,7 @@ async function loadAuth() {
     for (const delay of delays) {
       if (delay) await new Promise((r) => setTimeout(r, delay));
       try {
-        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        const res = await fetchTimeout("/api/auth/me", { cache: "no-store" }, 8000);
         if (!res.ok) continue;
         const data = await res.json();
         if (typeof data.configured !== "boolean") continue;
@@ -488,6 +488,30 @@ let sheetMode = "";
 const sheetStack = [];
 let sheetReopen = null, sheetRestoring = false;
 window.__sheetStack = sheetStack;
+/* v139 sheet focus management: modal takes focus, Tab stays inside,
+   final close returns focus to the control that opened it. */
+let sheetReturnFocus = null;
+function sheetFocusable() {
+  return [...sheetEl.querySelectorAll(
+    'button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
+  )].filter((el) => !el.hidden && el.getClientRects().length);
+}
+function focusSheet() {
+  requestAnimationFrame(() => {
+    if (!sheetOpen) return;
+    const active = document.activeElement;
+    if (active && sheetEl.contains(active) && active !== document.body) return;
+    (sheetFocusable()[0] || $("#sheetClose"))?.focus({ preventScroll: true });
+  });
+}
+addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || !sheetOpen) return;
+  const items = sheetFocusable();
+  if (!items.length) { e.preventDefault(); return; }
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 function setSheetFull(full) {
   if (sheetMode === "comments") full = false; /* comments: half sheet, never full */
   sheetFull = full;
@@ -508,7 +532,8 @@ function openSheet(html, mode = "", reopen = null) {
   sheetBodyEl.scrollTop = 0;
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0;
     requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; }); });
-  if (sheetOpen) { setSheetFull(false); return; }
+  if (sheetOpen) { setSheetFull(false); focusSheet(); return; }
+  if (!sheetEl.contains(document.activeElement)) sheetReturnFocus = document.activeElement;
   const wasClosing = sheetState === "closing";
   sheetOpen = true;
   setSheetFull(false);
@@ -517,6 +542,7 @@ function openSheet(html, mode = "", reopen = null) {
   document.body.classList.add("sheet-open");
   if (!wasClosing) applySheetY(sheetHeight()); /* closing: grab live Y */
   springSheetTo(0, 0, "smooth");
+  focusSheet();
 }
 function closeSheet(velocity = 0) {
   if (!sheetOpen) return;
@@ -529,6 +555,7 @@ function closeSheet(velocity = 0) {
     sheetBodyEl.scrollTop = prev.scroll || 0;
     if (prev.reopen) { sheetRestoring = true; try { prev.reopen(); } finally { sheetRestoring = false; } }
     springSheetTo(0, 0, "smooth");
+    focusSheet();
     return;
   }
   sheetOpen = false;
@@ -538,6 +565,8 @@ function closeSheet(velocity = 0) {
     backdropEl.hidden = true;
     document.body.classList.remove("sheet-open");
     document.body.style.setProperty("--sheet-p", "0");
+    if (sheetReturnFocus?.isConnected) sheetReturnFocus.focus({ preventScroll: true });
+    sheetReturnFocus = null;
   });
 }
 backdropEl.addEventListener("click", () => closeSheet());
@@ -2103,7 +2132,7 @@ async function fetchRepoDetailFresh(full) {
   }
   const item = borrowFromPool(normalizeRepo(await ghDirect(`/repos/${full}`)));
   try {
-    const res = await fetch(`https://raw.githubusercontent.com/${full}/${item.default_branch}/README.md`);
+    const res = await fetchTimeout(`https://raw.githubusercontent.com/${full}/${item.default_branch}/README.md`, {}, 8000);
     if (res.ok) {
       const md = (await res.text()).slice(0, 300000);
       const noCode = md.replace(/```[\s\S]*?```/g, "\n\n");
@@ -2349,7 +2378,7 @@ async function loadFeed(reset, opts = {}) {
         return;
       }
     } else if (channel === "following") {
-      const res = await fetch("/api/following-feed");
+      const res = await fetchTimeout("/api/following-feed", {}, 9000);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "following failed");
       page = 1;
@@ -2371,7 +2400,7 @@ async function loadFeed(reset, opts = {}) {
       // Any failure/rate-limit silently keeps the pure pool batch.
       if (reset && auth.user && ["recommend", "today", "new"].includes(channel)) {
         try {
-          const res = await fetch("/api/live-feed", { signal: AbortSignal.timeout(6000) });
+          const res = await fetchTimeout("/api/live-feed", {}, 6000);
           if (res.ok) {
             const data = await res.json();
             const live = (data.items || []).map(borrowFromPool).filter((it) =>
@@ -2458,7 +2487,7 @@ async function setStar(it, card, want) {
     }
   }
   try {
-    const res = await fetch("/api/star", {
+    const res = await fetchTimeout("/api/star", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ full_name: full, starred: want }),
@@ -2525,7 +2554,7 @@ async function openForkSheet(it) {
   $("#forkConfirm").addEventListener("click", async (e) => {
     e.currentTarget.disabled = true;
     try {
-      const res = await fetch("/api/fork", {
+      const res = await fetchTimeout("/api/fork", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ full_name: it.full_name }),
@@ -2884,7 +2913,7 @@ async function loadReadmeInto(el, detail) {
   if (!el) return;
   for (const name of readmeCandidates()) {
     try {
-      const res = await fetch(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`);
+      const res = await fetchTimeout(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, {}, 8000);
       if (!res.ok) continue;
       const md = await res.text();
       if (md.trim().length < 20) continue;
@@ -2997,7 +3026,7 @@ async function followFromFeed(it, btn) {
     return;
   }
   try {
-    const res = await fetch("/api/follow", {
+    const res = await fetchTimeout("/api/follow", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ login: it.owner, following: true }),
     });
@@ -3644,7 +3673,7 @@ async function toggleFollow(login) {
     : followingSet.has(String(login).toLowerCase());
   const want = !known;
   try {
-    const res = await fetch("/api/follow", {
+    const res = await fetchTimeout("/api/follow", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ login, following: want }),
@@ -3901,7 +3930,7 @@ function renderSettings() {
   $("#settingsReview")?.addEventListener("click", async () => {
     const card = $("#reviewCard");
     try {
-      const res = await fetch("/api/comments?held=1");
+      const res = await fetchTimeout("/api/comments?held=1", {}, 9000);
       const data = await res.json();
       card.innerHTML = data.held?.length ? data.held.map((c) => `
         <div class="settings-row"><span>@${esc(c.login)} · ${esc(c.repo)}<br>${esc(c.body)}</span></div>
@@ -3911,8 +3940,8 @@ function renderSettings() {
         </div>`).join("") : `<div class="settings-row"><span>✓</span></div>`;
       card.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", async () => {
         const [id, approve] = b.dataset.review.split(":");
-        await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "review", id: Number(id), approve: approve === "1" }) });
+        await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "review", id: Number(id), approve: approve === "1" }) }, 9000);
         renderSettings();
       }));
     } catch { /* owner only; silent */ }
@@ -3927,7 +3956,7 @@ function renderSettings() {
     notInterested.clear(); persistPrefs(); renderSettings();
   });
   $("#settingsLogout")?.addEventListener("click", async () => {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    await fetchTimeout("/api/auth/logout", { method: "POST" }, 8000).catch(() => {});
     clearPending();
     auth.user = null;
     auth.starred = new Set();
@@ -3966,7 +3995,7 @@ function cleanNewsSummary(t) {
 async function loadNews() {
   if (newsCache && Date.now() - newsCacheAt < 900000) return newsCache;
   try {
-    const res = await fetch("/api/news");
+    const res = await fetchTimeout("/api/news", {}, 10000);
     if (!res.ok) throw new Error("news failed");
     const data = await res.json();
     newsCache = (data.items || []).map((n, i) => ({
@@ -4041,7 +4070,7 @@ function openNewsPost(it) {
      /api/news?article= extracts the original body. Summary shows
      instantly, paragraphs replace it, each auto-translated. */
   const newsToken = (openNewsDetail._t = (openNewsDetail._t || 0) + 1);
-  fetch(`/api/news?article=${encodeURIComponent(it.url)}`)
+  fetchTimeout(`/api/news?article=${encodeURIComponent(it.url)}`, {}, 10000)
     .then((r) => r.json())
     .then((art) => {
       if (newsToken !== openNewsDetail._t) return;
@@ -4136,7 +4165,7 @@ async function refreshCommentCounts() {
   if (!want.length) return;
   commentCountsBusy = true;
   try {
-    const res = await fetch(`/api/comments?counts=${want.map(encodeURIComponent).join(",")}`);
+    const res = await fetchTimeout(`/api/comments?counts=${want.map(encodeURIComponent).join(",")}`, {}, 8000);
     if (res.ok) {
       const { counts } = await res.json();
       for (const [repo, n] of Object.entries(counts || {}))
@@ -4192,7 +4221,7 @@ async function openComments(it) {
   const listEl = $("#commentList");
   const load = async () => {
     try {
-      const res = await fetch(`/api/comments?repo=${encodeURIComponent(it.full_name)}`, { cache: "no-store" });
+      const res = await fetchTimeout(`/api/comments?repo=${encodeURIComponent(it.full_name)}`, { cache: "no-store" }, 9000);
       if (!res.ok) throw new Error("comments " + res.status);
       const data = await res.json();
       commentCountCache[it.full_name] = { n: data.count || 0, ts: Date.now() };
@@ -4219,15 +4248,15 @@ async function openComments(it) {
     listEl.querySelectorAll("[data-report-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
         if (!auth.user) { savePending("comment", it); openLoginSheet(it, "comment"); return; }
-        const r = await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }).catch(() => null);
+        const r = await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }, 9000).catch(() => null);
         if (r && r.status === 401) { sessionExpired(it, "comment"); return; }
         toast(r && r.ok ? T.commentReported : T.commentFail);
       }));
     listEl.querySelectorAll("[data-del-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
-        const r = await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "delete", id: Number(b.dataset.delComment) }) }).catch(() => null);
+        const r = await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete", id: Number(b.dataset.delComment) }) }, 9000).catch(() => null);
         if (r && r.ok) load(); else toast(T.commentFail);
       }));
   };
@@ -4241,9 +4270,9 @@ async function openComments(it) {
     const btn = $("#commentSend");
     btn.disabled = true;
     try {
-      const res = await fetch("/api/comments", { method: "POST",
+      const res = await fetchTimeout("/api/comments", { method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repo: it.full_name, body: text, parent_id: replyTo }) });
+        body: JSON.stringify({ repo: it.full_name, body: text, parent_id: replyTo }) }, 10000);
       const data = await res.json();
       if (res.status === 429) { toast(T.commentRate); return; }
       if (res.status === 401) { sessionExpired(it, null); return; }
@@ -4702,14 +4731,14 @@ async function openNotifications(push = true) {
       renderNotifList();
     }));
   $("#notifMarkAll").addEventListener("click", async () => {
-    const r = await fetch("/api/notifications", { method: "PATCH",
-      headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+    const r = await fetchTimeout("/api/notifications", { method: "PATCH",
+      headers: { "Content-Type": "application/json" }, body: "{}" }, 9000).catch(() => null);
     if (!r || !r.ok) { toast(T.loadFail); return; }
     notifItems.forEach((i) => { i.unread = false; });
     renderNotifList();
   });
   try {
-    const res = await fetch("/api/notifications?all=1", { cache: "no-store" });
+    const res = await fetchTimeout("/api/notifications?all=1", { cache: "no-store" }, 9000);
     if (res.status === 401) { sessionExpired(null, "me"); return; }
     if (!res.ok) throw new Error("notifications " + res.status);
     notifItems = (await res.json()).items || [];
@@ -4743,9 +4772,9 @@ function renderNotifList() {
       if (item?.unread) {
         item.unread = false; row.classList.remove("unread");
         row.querySelector(".notif-dot")?.remove();
-        fetch("/api/notifications", { method: "PATCH",
+        fetchTimeout("/api/notifications", { method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: item.id }) }).catch(() => {});
+          body: JSON.stringify({ id: item.id }) }, 9000).catch(() => {});
       }
       if (row.dataset.repo) {
         try { openDetail(borrowFromPool(normalizeRepo(await ghDirect(`/repos/${row.dataset.repo}`)))); }
