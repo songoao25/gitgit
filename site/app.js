@@ -66,7 +66,7 @@ const STR = {
     ghAppWarn: "镜像站是第三方网站，不是 GitHub 官方托管；XAPK 格式需要安装器才能装。下载后请核对包名 com.github.android，签名与来源风险自担。",
     guide: "新手引导", guideTitle: "30 秒看懂 gitgit",
     guideWhat: "这里刷的是 GitHub 上的开源项目：一屏一个，图和一句话先告诉你它能干啥。",
-    guideSwipe: "上下滑换仓库，左右滑切热门/关注/资讯，图上左右滑看项目图片；点图或标题看详情。",
+    guideSwipe: "上下滑换仓库；标题简介区左右滑切热门/关注/资讯，图上左右滑看项目图片；点图或标题看详情，长按封面出菜单。",
     guideStar: "点星星「星标」就是给它 Star；双击图也可以。详情里「复刻」是把仓库复制到自己账号。",
     guideAuthor: "点头像看作者主页和 TA 的全部作品；英文简介会自动译成中文。",
     guideTerms: "仓库＝一个开源项目 · 星标 Star＝存进星标列表 · 复刻 Fork＝复制一份到自己账号",
@@ -129,7 +129,7 @@ const STR = {
     ghAppWarn: "Mirrors are third-party sites, not official GitHub hosting; XAPK files need an installer. Verify the package name com.github.android after downloading; signature and source are at your own risk.",
     guide: "Getting started", guideTitle: "gitgit in 30 seconds",
     guideWhat: "You are swiping open-source projects from GitHub: one per screen, picture and one line first.",
-    guideSwipe: "Swipe up/down for projects, left/right to switch Hot/Following/News, swipe on the picture for demo shots; tap picture or title for detail.",
+    guideSwipe: "Swipe up/down for projects; swipe left/right on the title area to switch Hot/Following/News, on the picture for demo shots; tap picture or title for detail, long-press the cover for the menu.",
     guideStar: "Tap the star to Star it (save it); double-tap the picture works too. Fork in detail copies it to your account.",
     guideAuthor: "Tap an avatar for the author's page and all their works; tap Translate on hooks you can't read.",
     guideTerms: "Glossary: repo = one open-source project · Star = save it · Fork = copy it to your account",
@@ -1474,7 +1474,7 @@ function wireTranslate(textEl, original, onTranslated, prio = 3) {
     alive: () => textEl.isConnected && textEl.dataset.trGen === String(gen) })
     .then((out) => { if (textEl.dataset.trGen !== String(gen) || textEl.dataset.readmeLoaded) return;
       if (out) { textEl.dataset.trTranslated = decodeEnt(out);
-        trSetState(textEl, "done");
+        trSetState(textEl, "done"); revealTrToggle(textEl); /* v197 */
         textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated;
         onTranslated?.(); } })
     .catch(() => { if (textEl.dataset.trGen === String(gen))
@@ -1483,8 +1483,15 @@ function wireTranslate(textEl, original, onTranslated, prio = 3) {
 /* ONE translation toggle component site-wide: same quiet text button, */
 /* v141 label = current state （松松定版）: showing translation reads
    已翻译， tap restores 原文； showing original reads 原文， tap back. */
-const trToggleHTML = () => !trSettings().auto ? "" : /* v192 auto off: no lying toggle */
-  `<button class="tr-toggle" type="button" aria-pressed="${trShowOriginal()}">${trShowOriginal() ? (LANG === "zh" ? "原文" : "Original") : (LANG === "zh" ? "已翻译" : "Translated")}</button>`;
+/* v197 toggle must not claim 已翻译 before any translation exists:
+   render hidden, wireTranslate reveals it only on done. News/detail
+   surfaces that never translate keep it hidden forever. */
+const trToggleHTML = () => !trSettings().auto ? "" :
+  `<button class="tr-toggle" type="button" hidden aria-pressed="${trShowOriginal()}">${trShowOriginal() ? (LANG === "zh" ? "原文" : "Original") : (LANG === "zh" ? "已翻译" : "Translated")}</button>`;
+function revealTrToggle(el) {
+  const scope = el.closest(".card, .sheet, .detail-rail, .news-card") || document;
+  scope.querySelectorAll(".tr-toggle[hidden]").forEach((b) => { b.hidden = false; });
+}
 /* News is Chinese-only on card AND detail (松松定版): English */
 const trShowOriginal = () => store.get("trShowOriginal", false) === true;
 function applyTrToggle(scope) {
@@ -1747,12 +1754,28 @@ const SMART_TOPIC_DUP = {
   demo: ["demo", "live-demo", "playground"],
   deploy: ["one-click-deploy", "deploy"],
 };
+/* v197 near-duplicate topic groups: ai+ai-agents, awesome+awesome-list
+   side by side read as filler. One per group; language topics that
+   repeat the stats-row language drop too; event topics are junk. */
+const TOPIC_GROUPS = [
+  ["ai", "ai-agent", "ai-agents", "agent", "agents", "agentic-ai", "llm-agent", "llm-agents"],
+  ["awesome", "awesome-list", "awesome-lists"],
+  ["hacktoberfest", "hacktoberfest2024", "hacktoberfest2025", "hacktoberfest2026"],
+];
+const LANG_TOPIC = { go: ["go", "golang"], python: ["python"], javascript: ["javascript", "js"],
+  typescript: ["typescript", "ts"], rust: ["rust"], java: ["java"], "c++": ["cpp", "cplusplus"],
+  "c#": ["csharp"], ruby: ["ruby"], php: ["php"], swift: ["swift"], kotlin: ["kotlin"] };
 function displayTopics(it, smartKeys = []) {
   const dup = new Set(smartKeys.flatMap((k) => SMART_TOPIC_DUP[k] || []));
-  const seen = new Set();
+  const langDup = new Set(LANG_TOPIC[String(it.language || "").toLowerCase()] || []);
+  const seen = new Set(), seenGroup = new Set();
   return (it.topics || []).filter((t) => {
     const s = String(t).toLowerCase();
-    if (!meaningfulTopic(s) || dup.has(s) || seen.has(s)) return false;
+    if (!meaningfulTopic(s) || dup.has(s) || seen.has(s) || langDup.has(s)) return false;
+    const g = TOPIC_GROUPS.findIndex((grp) => grp.includes(s));
+    if (g === 2) return false; /* event junk, same system as milestone filter */
+    if (g >= 0 && seenGroup.has(g)) return false;
+    if (g >= 0) seenGroup.add(g);
     seen.add(s); return true;
   });
 }
@@ -1766,8 +1789,10 @@ function smartTagEntries(it) {
   if ((it.deploy || []).length) tags.push({ label: T.tagDeploy, key: "deploy" });
   else if (it.homepage && homepageLabel(it.homepage) === T.linkDemo) tags.push({ label: T.tagDemo, key: "demo" });
   if (has("beginner-friendly", "beginners", "tutorial", "learning", "education")) tags.push({ label: T.tagBeginner, key: "beginner" });
-  /* active status already in freshness meta — no duplicate label */
-  if (it.license && /^(MIT|Apache-2.0|GPL|BSD|MPL)/.test(it.license)) tags.push({ label: T.tagOpenSource, key: "opensource" });
+  /* v197 no 开源免费 smart tag: it occupied the first chip on 72%
+     of cards (302/420 pool replay) saying nothing in a GitHub feed,
+     license already shows in detail meta, and AGPL/LGPL/CC0 repos
+     inconsistently lacked it. Active status likewise in freshness. */
   const seen = new Set();
   return tags.filter((x) => !seen.has(x.label) && seen.add(x.label)).slice(0, 3);
 }
@@ -3645,7 +3670,7 @@ function renderDetailRail(it) {
         <button class="btn primary" id="drStar" data-full="${esc(d.full_name)}" aria-pressed="${isStarred(d.full_name)}">${isStarred(d.full_name) ? ICONS.star : ICONS.starOutline}${T.save}</button>
         <button class="btn" id="drFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="drShare">${ICONS.share}${T.share}</button>
-        <button class="btn" id="drLater">${ICONS.bookmark}${T.later}</button>
+        <button class="btn" id="drLater">${ICONS.bookmark}${laterLabel(d)}</button>
       </div>
       <div class="detail-rail-sec gallery-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
         <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
@@ -3714,7 +3739,7 @@ function renderNewsRail(it, rail) {
     <div class="detail-rail-actions news-rail-actions">
       <button class="btn primary" id="nrComment">${ICONS.comment}${T.comments}</button>
       <button class="btn" id="nrShare">${ICONS.share}${T.share}</button>
-      <button class="btn" id="nrLater">${ICONS.bookmark}${T.later}</button>
+      <button class="btn" id="nrLater">${ICONS.bookmark}${laterLabel(it)}</button>
       <a class="btn" id="nrOriginal" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">${T.readOriginal}</a>
     </div>
     <div id="nrGallery">${cover}</div>
@@ -4365,7 +4390,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
         <button class="btn primary" id="detailStar" data-full="${esc(detail.full_name)}" aria-pressed="${isStarred(detail.full_name)}">${isStarred(detail.full_name) ? ICONS.star : ICONS.starOutline}${T.save}</button>
         <button class="btn" id="detailFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="detailShare">${ICONS.share}${T.share}</button>
-        <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
+        <button class="btn" id="detailLater">${ICONS.bookmark}${laterLabel(detail)}</button>
       </div>
       <button class="btn danger-ghost detail-not-interested" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
     </div>`, "", () => renderDetail(detail, true, true), { replace, keepFull: replace }); /* v183/v185 */
@@ -4437,24 +4462,31 @@ function wireCard(card, it) {
   const media = card.querySelector(".media");
   let lastTap = 0;
   let clickTimer = null;
-  let pressTimer = null, pressId = null; /* v189 single-pointer long press */
+  let pressTimer = null, pressId = null, pressX = 0, pressY = 0; /* v189 single-pointer */
   media.addEventListener("pointerdown", (e) => {
     if (pressId !== null) return;
-    pressId = e.pointerId;
-    pressTimer = setTimeout(() => { pressId = null; openCardMenu(it, card); }, 650);
+    pressId = e.pointerId; pressX = e.clientX; pressY = e.clientY;
+    pressTimer = setTimeout(() => { pressId = null;
+      media.dataset.longPressedAt = String(Date.now()); /* v197 swallow release click */
+      openCardMenu(it, card); }, 650);
   });
   const cancelPress = (e) => {
     if (e && pressId !== null && e.pointerId !== pressId) return;
     clearTimeout(pressTimer); pressId = null;
   };
   media.addEventListener("pointerup", cancelPress);
-  media.addEventListener("pointermove", cancelPress);
+  /* v197 1px jitter must not cancel: only real movement (>10px) does */
+  media.addEventListener("pointermove", (e) => {
+    if (pressId === null || e.pointerId !== pressId) return;
+    if (Math.hypot(e.clientX - pressX, e.clientY - pressY) > 10) cancelPress(e);
+  });
   media.addEventListener("pointercancel", cancelPress);
   media.addEventListener("contextmenu", (e) => e.preventDefault());
   media.addEventListener("dblclick", (e) => e.preventDefault());
   media.addEventListener("click", (e) => {
     e.preventDefault();
     if (Date.now() - Number(media.dataset.swipedAt || 0) < 260) return; // was a carousel swipe
+    if (Date.now() - Number(media.dataset.longPressedAt || 0) < 500) return; /* v197 long-press release */
     const now = Date.now();
     if (now - lastTap < 320) {
       clearTimeout(clickTimer);
@@ -4519,9 +4551,12 @@ function moveChipIndicator(nav, animate = true) {
 }
 function renderChannels() {
   const nav = $("#channels");
+  /* v197 discover channels get a temp active chip so the topbar always
+     says where you are (was: no active chip, no indicator, no label) */
+  const ids = CHANNEL_IDS.includes(channel) ? CHANNEL_IDS : [...CHANNEL_IDS, channel];
   nav.innerHTML = `<span class="chip-indicator" aria-hidden="true"></span>` +
-    CHANNEL_IDS.map((id) =>
-    `<button class="chip${id === channel ? " active" : ""}" data-channel="${id}" aria-pressed="${id === channel}">${T.channels[id]}</button>`).join("");
+    ids.map((id) =>
+    `<button class="chip${id === channel ? " active" : ""}" data-channel="${id}" aria-pressed="${id === channel}">${esc(T.channels[id] || id)}</button>`).join("");
   /* Position synchronously first — rAF can be throttled on iOS when the */
   /* v48 safe zone: the active label + underline must rest fully */
   const activeChip = nav.querySelector(".chip.active");
@@ -4618,7 +4653,10 @@ function renderChannels() {
     }
     dx = mx;
     const idx = CHANNEL_IDS.indexOf(channel);
-    const atEdge = (dx > 0 && idx <= 0) || (dx < 0 && idx >= CHANNEL_IDS.length - 1);
+    /* v197 discover channels (ai/new/python...) are not in CHANNEL_IDS:
+       idx=-1 made left-swipe jump to 热门 and right-swipe dead. Treat
+       as edge both ways (rubber band, no jump); chip tap exits. */
+    const atEdge = idx < 0 || (dx > 0 && idx <= 0) || (dx < 0 && idx >= CHANNEL_IDS.length - 1);
     feedEl.style.transform = `translateX(${base + dx * (atEdge ? 0.25 : 0.92)}px)`;
   }, { passive: true });
   const end = (cancelled, e) => {
@@ -4634,6 +4672,7 @@ function renderChannels() {
     if (Math.abs(dx) < 72 && Math.abs(vel) < 0.45) return; /* from where it came, back it goes */
     const dir = Math.abs(dx) >= 72 ? (dx < 0 ? 1 : -1) : (vel < 0 ? 1 : -1);
     const idx = CHANNEL_IDS.indexOf(channel);
+    if (idx < 0) return; /* v197 discover channel: swipe does not jump */
     const next = CHANNEL_IDS[idx + dir];
     if (next) document.querySelector(`#channels .chip[data-channel="${next}"]`)?.click();
   };
@@ -5718,7 +5757,7 @@ function openNewsPost(it) {
       <div class="detail-actions4 news-actions">
         <button class="btn primary" id="newsComment">${ICONS.comment}${T.comments}</button>
         <button class="btn" id="newsShare">${ICONS.share}${T.share}</button>
-        <button class="btn" id="newsLater">${ICONS.bookmark}${T.later}</button>
+        <button class="btn" id="newsLater">${ICONS.bookmark}${laterLabel(it)}</button>
       </div>
       <a class="news-read-small" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">${T.readOriginal}<span aria-hidden="true">›</span></a>
     </div>`);
@@ -6261,6 +6300,15 @@ async function renderLibrary(tab, backFn, shown = 30) {
         () => renderLibrary(tab))));
 }
 
+/* v197 later buttons show saved state instead of always 稍后看 */
+const laterLabel = (it) => laterList.some((x) => x.full_name === it.full_name)
+  ? (LANG === "zh" ? "已在稍后看" : "Saved") : T.later;
+function repaintLater(it) {
+  document.querySelectorAll("#detailLater,#drLater,#nrLater,#newsLater,#menuLater").forEach((b) => {
+    b.innerHTML = `${ICONS.bookmark}${laterLabel(it)}`;
+    b.setAttribute("aria-pressed", String(laterList.some((x) => x.full_name === it.full_name)));
+  });
+}
 function toggleLater(it) {
   const i = laterList.findIndex((x) => x.full_name === it.full_name);
   if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
@@ -6271,6 +6319,7 @@ function toggleLater(it) {
     if (it.kind === "news") tuneNewsRatio(0.02); else learnTaste(it, 1.2); toast(T.laterDone); }
   if (laterList.length > 500) laterList.length = 500;
   persistPrefs();
+  repaintLater(it); /* v197 */
 }
 function blockAuthor(it, card) {
   blockedAuthors.add(it.owner.toLowerCase());
@@ -6301,7 +6350,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=196") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=197") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

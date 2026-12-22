@@ -442,6 +442,7 @@ async function main() {
      v176: staleness is enriched_at only — slimPool deletes empty
      media_list, so "!Array.isArray(media_list)" re-enriched every
      no-media item every hour. enrichOne always stamps enriched_at. */
+  const enrichCap = remainingMs() < 180000 ? 60 : remainingMs() < 360000 ? 180 : 360; /* v197 was undefined (v196 extraction dropped it): every non-fresh build crashed here, pool froze */
   const { candidates, zhOnlySet } = enrichCandidates(items, now, enrichCap,
     !!process.env.SKIP_ZH);
   if (enrichCap < 360) console.log(`enrich budget shrunk to ${enrichCap} candidates (deadline)`);

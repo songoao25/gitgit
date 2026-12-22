@@ -4930,4 +4930,16 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
   .card-summary { -webkit-line-clamp: 2; }
 }
 
-/* v196 audit batch: pool logic module/probe-stop/lower-dedupe; no new visual surface. */
+/* v197 audit batch: touch targets for topic-chip/rail-plus/follow-pill
+   (v184 expansion list missed them: 34px chip, 20px plus, 32px pill).
+   Visual size unchanged, hit area >=44px via ::after. */
+.topic-chip, .follow-pill { position: relative; }
+.topic-chip::after, .follow-pill::after {
+  content: ""; position: absolute;
+  inset: calc(var(--sp-6) * -1) calc(var(--sp-4) * -1);
+}
+.rail-plus::after {
+  content: ""; position: absolute; inset: calc(var(--sp-12) * -1);
+}
+
+/* v196 audit batch: pool logic module/probe-stop/lower-dedupe (superseded marker kept for guard). */

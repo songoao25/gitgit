@@ -60,7 +60,9 @@ if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1":
 if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1":
     import subprocess
     print("running guards before direct push...")
-    if subprocess.run(["node", "tests/guards.mjs"], cwd=ROOT).returncode:
+    if any(subprocess.run(["node", t], cwd=ROOT).returncode
+           for t in ("tests/guards.mjs", "tests/feed-logic.mjs",
+                     "tests/server-behavior.mjs")):  # v197 shared gate
         sys.exit("GUARDS FAILED: direct push refused")
 # v191 staged push: ROOT is the sealed staging dir; the quota-stop
 # marker lives in the real repo (GITGIT_REPO_ROOT, set by deploy-serial
@@ -109,7 +111,7 @@ FILES = [
     # guards CI crashed ENOENT on every push while local runs passed.
     "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs", "shot-v130.mjs", "shot-v131.mjs", "shot-v132.mjs", "shot-v133.mjs", "shot-v134.mjs", "shot-v135.mjs",
     "tests/server-behavior.mjs", "scripts/feed-logic.mjs",
-    "tests/feed-logic.mjs", "shot-rotate-v196.mjs",
+    "tests/feed-logic.mjs", "shot-rotate-v196.mjs", "shot-rotate-v197.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)

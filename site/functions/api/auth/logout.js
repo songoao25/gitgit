@@ -20,8 +20,11 @@ export async function onRequestPost({ request, env }) {
     if (!secretConfig(env).oauthConfigured) {
       revokeFailed = true; /* cannot authenticate the revoke call */
     } else if (chargeUid(sess.uid, [["mutation", 1]]) !== null) {
-      revokeFailed = true; /* v192 replayed cookie must not loop
-         basic-auth grant deletes; local cookie still cleared */
+      revokeFailed = true; /* v197 rate-limited: do NOT revoke, report
+         honestly. chargeUid returns null=allowed, number=limited;
+         the old branch was inverted (normal logout never revoked,
+         replayed cookie past the bucket revoked every time). */
+    } else {
       try {
         const basic = btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`);
         const res = await fetch(`https://api.github.com/applications/${env.GITHUB_CLIENT_ID}/grant`, {

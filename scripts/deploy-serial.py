@@ -487,6 +487,10 @@ def main():
     scan_site()
     snapshot = site_snapshot()
     run(["node", "tests/guards.mjs"], timeout=600, label="guards")
+    # v197 shared gate: behavior tests must not only run in CI after
+    # publish (enrichCap ReferenceError escaped exactly this way)
+    run(["node", "tests/feed-logic.mjs"], timeout=120, label="feed-logic tests")
+    run(["node", "tests/server-behavior.mjs"], timeout=120, label="server behavior tests")
     check_snapshot(snapshot, "guards")
     refresh_feed()
     scan_site()
