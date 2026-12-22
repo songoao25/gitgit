@@ -4637,3 +4637,6 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 .md-body .md-code[data-lang]::before { content: attr(data-lang); position: absolute;
   top: var(--sp-6); right: var(--sp-10); font-size: 11px; color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* v155 audit batch: README language follows UI, not OS language */
+.readme-lang[hidden] { display: none; }

@@ -281,3 +281,5 @@
 - v153 README GFM 完整性：脚注 `[^id]` 按首次使用编号、定义文末成节；Setext 标题（`===`/`---`）与 ATX 同体系，标题生成 GitHub 式 slug id，`#anchor` 链接站内跳转不新开页；安全内联 HTML（`<a href><img></a>`/`<img>`/strong/em/br 等白名单，href/src 仍走 readmeResolve/safeMedia）；www/邮箱/尖括号自动链接；下划线强调不误伤 snake_case；表格 `\|` 与代码段内竖线不拆格、分隔行对齐生效、短行补齐；波浪线围栏与变长围栏；引用/脚注集合每份 README 重置，禁跨仓库串定义。纯文本摘要同步剥脚注/引用定义/Setext 下划线。
 
 - v154 README GitHub 余项：@提及/@组织团队、#issue 与 owner/repo#issue、40 位 commit SHA、emoji 短码、行内/块级数学公式、转义标点、HTML img width/height/align、picture 深浅色 source 按主题切换、HTML/裸链视频、alert 同行文字、有序列表 start、缩进代码块、硬换行、代码围栏语言标；纯文本摘要同步剥公式/转义且不误伤 snake_case。
+
+- v155 README 语言体系：选版跟手动界面语言/翻译目标，不跟系统语言（系统中文+英文界面禁选 README.zh-CN.md）；本地化变体（en/zh/ja 等）优先、默认 README 兜底、内容语言实测不符则整篇 README 翻译（代码/链接/表格结构封口保护），标签 localized/translated/original 三态准确，原文/译文切换整篇生效；详情缓存按语言隔离，docs/ 下本地化 README 相对链接按其目录解析。

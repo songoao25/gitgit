@@ -104,7 +104,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -848,10 +848,16 @@ async function googleTranslate(text, src) {
 async function translateChunk(text, src) {
   if ("Translator" in window) {
     try {
-      const avail = await Translator.availability({ sourceLanguage: src, targetLanguage: trTargetCode() });
-      if (avail !== "unavailable") {
-        const tr = await Translator.create({ sourceLanguage: src, targetLanguage: trTargetCode() });
-        const out = await tr.translate(text);
+      /* v155 browser Translator can hang on model download: hard
+         timeout, then fall through to the free engines. */
+      const withTimeout = (p, ms) => Promise.race([p,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("translator timeout")), ms))]);
+      const avail = await withTimeout(
+        Translator.availability({ sourceLanguage: src, targetLanguage: trTargetCode() }), 4000);
+      if (avail === "available") {
+        const tr = await withTimeout(
+          Translator.create({ sourceLanguage: src, targetLanguage: trTargetCode() }), 6000);
+        const out = await withTimeout(tr.translate(text), 8000);
         tr.destroy?.();
         if (out) return out;
       }
@@ -903,15 +909,16 @@ async function translateText(text) {
   trInflight.set(key, job);
   try { return await job; } finally { trInflight.delete(key); }
 }
+const readmeTrState = new WeakMap(); /* v155 full README original/translated HTML */
 /* Auto-translate by default, zero trace on the card (松松定版: no */
 function wireTranslate(textEl, original, onTranslated) {
   original = decodeEnt(original);
-  if (!textEl || !needsTranslate(original) || !trSettings().auto) return;
+  if (!textEl || textEl.dataset.readmeLoaded || !needsTranslate(original) || !trSettings().auto) return;
   textEl.dataset.trOriginal = original;
   const gen = ++trGen; textEl.dataset.trGen = String(gen);
   trSetState(textEl, "pending");
   translateText(original)
-    .then((out) => { if (textEl.dataset.trGen !== String(gen)) return;
+    .then((out) => { if (textEl.dataset.trGen !== String(gen) || textEl.dataset.readmeLoaded) return;
       if (out) { textEl.dataset.trTranslated = decodeEnt(out);
         trSetState(textEl, "done");
         textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated;
@@ -929,8 +936,20 @@ const trShowOriginal = () => store.get("trShowOriginal", false);
 function applyTrToggle(scope) {
   const orig = trShowOriginal();
   (scope || document).querySelectorAll("[data-tr-original]").forEach((el) => {
+    if (el.dataset.readmeLoaded) return; /* full README swaps HTML below */
     el.textContent = orig ? el.dataset.trOriginal
       : (el.dataset.trTranslated || el.textContent);
+  });
+  (scope || document).querySelectorAll("[data-readme-tr]").forEach((el) => {
+    const st = readmeTrState.get(el);
+    if (!st?.translatedHtml) return;
+    el.innerHTML = orig ? st.originalHtml : st.translatedHtml;
+    const full = el.dataset.readmeLoaded;
+    document.querySelectorAll(`[data-readme-for="${CSS.escape(full)}"]`).forEach((label) => {
+      label.hidden = false;
+      label.dataset.readmeLang = orig ? "original" : "translated";
+      label.textContent = orig ? T.readmeOrig : T.readmeTranslated;
+    });
   });
   document.querySelectorAll(".tr-toggle").forEach((b) => {
     b.textContent = orig ? (LANG === "zh" ? "原文" : "Original")
@@ -1913,27 +1932,59 @@ function borrowFromPool(it) {
 
 
 /* Repo detail, browser-direct: pool hit first (already enriched hourly), */
-/* README by system language: zh -> README.zh-CN.md variants first, */
-function readmeCandidates() {
-  const lang = (navigator.language || "en").toLowerCase();
-  const base = lang.split("-")[0];
+/* v155 README language system: manual UI language wins over the OS
+   language (system zh + UI English must not pick README.zh-CN.md).
+   Content preference = translation target when auto-translate is on,
+   otherwise the UI language; localized variants first, then the
+   repo default README, then whole-README translation if its actual
+   content language still differs. */
+function readmePreferredLang() {
+  return trSettings().auto ? trTargetBase() : LANG;
+}
+function readmeLocalizedCandidates(base = readmePreferredLang()) {
   if (base === "zh") return ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
-    "README.zh.md", "README_zh-CN.md", "README-zh.md", "docs/README.zh-CN.md"];
-  if (base === "en") return ["README.en.md", "README_EN.md"];
+    "README.zh.md", "README_zh-CN.md", "README-zh.md", "README.zh-Hans.md",
+    "docs/README.zh-CN.md", "docs/README.zh.md"];
+  if (base === "en") return ["README.en.md", "README_EN.md", "README-en.md",
+    "README.en-US.md", "README_en-US.md", "docs/README.en.md"];
   return [`README.${base}.md`, `README_${base.toUpperCase()}.md`, `README-${base}.md`,
-    `README.${lang}.md`];
+    `docs/README.${base}.md`];
+}
+function readmeCandidates() {
+  return [...readmeLocalizedCandidates(),
+    "README.md", "README.markdown", "README.txt", "README.rst", "README",
+    "docs/README.md"];
+}
+function readmeContentLang(md) {
+  const plain = plainMdText(String(md || "").slice(0, 12000)
+    .replace(/```[\s\S]*?```/g, " ").replace(/~~~[\s\S]*?~~~/g, " "));
+  return textLang(plain.slice(0, 4000));
+}
+function readmeMeaningful(md) {
+  const plain = plainMdText(md).replace(/\s+/g, " ").trim();
+  return plain.length >= 60 || /!\[[^\]]*\]\(|<img\b|\|.*\|/i.test(md);
+}
+function readmeSummaryText(d) {
+  const pref = readmePreferredLang();
+  const raw = pref === "zh" ? (d.summary_zh || d.summary)
+    : (d.summary || d.summary_zh);
+  return cleanSummary(raw || d.description || T.noSummary);
 }
 const readmeLangCache = new Map();
 async function fetchLocalizedSummary(full, branch) {
-  const key = full + "|" + (navigator.language || "");
+  const pref = readmePreferredLang();
+  const key = full + "|" + pref;
   if (readmeLangCache.has(key)) return readmeLangCache.get(key);
   let out = null;
-  for (const name of readmeCandidates()) {
+  for (const name of readmeLocalizedCandidates(pref)) {
     try {
       const res = await fetchTimeout(
         `https://raw.githubusercontent.com/${full}/${branch}/${name}`, {}, 6000);
       if (!res.ok) continue;
       const md = (await res.text()).slice(0, 300000);
+      if (!readmeMeaningful(md)) continue;
+      const contentLang = readmeContentLang(md);
+      if (contentLang && contentLang !== pref) continue; /* misnamed file */
       const paras = [];
       for (const raw of md.replace(/```[\s\S]*?```/g, "\n\n").split(/\n\s*\n/)) {
         const text = plainMdText(raw).replace(/\s+/g, " ").trim();
@@ -1942,13 +1993,30 @@ async function fetchLocalizedSummary(full, branch) {
       }
       if (paras.length) {
         out = { summary: paras.map((t) => t.slice(0, 420)).join("\n\n"),
-          readmeLang: "localized", readmeFile: name };
+          readmeLang: "localized", readmeFile: name, readmeContentLang: contentLang || pref };
         break;
       }
     } catch { /* try next candidate */ }
   }
   readmeLangCache.set(key, out);
   return out;
+}
+async function applyReadmeLanguage(item, full) {
+  const pref = readmePreferredLang();
+  if (pref === "zh" && item.summary_zh) {
+    item.summary = item.summary_zh;
+    item.readmeLang = "localized"; item.readmeContentLang = "zh";
+    return item;
+  }
+  const summaryLang = textLang(item.summary || "");
+  if (!item.summary || (summaryLang && summaryLang !== pref)) {
+    const loc = await fetchLocalizedSummary(full, item.default_branch || "main");
+    if (loc) return Object.assign(item, loc);
+  }
+  item.readmeContentLang = summaryLang;
+  item.readmeLang = summaryLang && summaryLang !== pref ? "original"
+    : (pref === "zh" ? "original" : null);
+  return item;
 }
 /* Browser twin of enrich.js extractMediaList (detail direct chain). */
 function extractMediaClient(md, full, branch) {
@@ -1996,22 +2064,25 @@ function extractMediaClient(md, full, branch) {
     .map(({ _s, _p, ...r }) => r);
 }
 const detailCache = new Map();
+const detailCacheKey = (full) => `${full}|${LANG}|${readmePreferredLang()}`; /* v155 no cross-language cache */
 function detailCacheGet(full) {
-  const hit = detailCache.get(full);
+  const key = detailCacheKey(full);
+  const hit = detailCache.get(key);
   if (hit && Date.now() - hit.ts < 3600000) return hit.item;
   const stored = store.get("detailCache", {});
-  const rec = stored[full];
+  const rec = stored[key];
   if (rec && Date.now() - rec.ts < 3600000) {
-    detailCache.set(full, rec);
+    detailCache.set(key, rec);
     return rec.item;
   }
   return null;
 }
 function detailCacheSet(full, item) {
+  const key = detailCacheKey(full);
   const rec = { ts: Date.now(), item };
-  detailCache.set(full, rec);
+  detailCache.set(key, rec);
   const stored = store.get("detailCache", {});
-  stored[full] = rec;
+  stored[key] = rec;
   const keys = Object.keys(stored);
   if (keys.length > 40) for (const k of keys.slice(0, keys.length - 40)) delete stored[k];
   store.set("detailCache", stored);
@@ -2028,14 +2099,7 @@ async function fetchRepoDetailFresh(full) {
   const hit = feedPool?.byName.get(full);
   if (hit && (hit.summary || (hit.media_list || []).length)) { /* v125 slim pool: no enriched_at */
     const item = { ...hit };
-    if (LANG === "zh" && item.summary_zh) {
-      item.summary = item.summary_zh; item.readmeLang = "localized";
-    } else if (LANG === "zh") {
-      const loc = await fetchLocalizedSummary(full, item.default_branch || "main");
-      if (loc) Object.assign(item, loc);
-      else item.readmeLang = "original";
-    }
-    return item;
+    return applyReadmeLanguage(item, full);
   }
   const item = borrowFromPool(normalizeRepo(await ghDirect(`/repos/${full}`)));
   try {
@@ -2070,14 +2134,7 @@ async function fetchRepoDetailFresh(full) {
       if (deploy.length) item.deploy = deploy;
     }
   } catch { /* card data still renders */ }
-  if (LANG === "zh") {
-    if (item.summary_zh) { item.summary = item.summary_zh; item.readmeLang = "localized"; }
-    else {
-      const loc = await fetchLocalizedSummary(full, item.default_branch || "main");
-      if (loc) Object.assign(item, loc); else item.readmeLang = "original";
-    }
-  }
-  return item;
+  return applyReadmeLanguage(item, full);
 }
 
 /* static feed pool (GitHub Actions hourly -> feed.json) ---------- */
@@ -2524,7 +2581,7 @@ function renderDetailRail(it) {
           ${x.t === "video" ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
             : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
-      <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><div id="drSummary" class="readme-summary">${esc(cleanSummary((LANG === "zh" && d.summary_zh) || d.summary || d.description || T.noSummary))}</div></div>
+      <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
         ${(d.topics || []).length ? `<div class="who-tags">${d.topics.slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>
       ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
@@ -2548,7 +2605,7 @@ function renderDetailRail(it) {
     rail.querySelector("#drLater").addEventListener("click", () => toggleLater(d));
     rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
-    wireTranslate(rail.querySelector("#drSummary"), cleanSummary(d.summary || d.description || ""), () => markReadmeTranslated(rail));
+    wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), () => markReadmeTranslated(rail));
     loadReadmeInto(rail.querySelector("#drSummary"), d); /* v145 desktop rail README full text, same as sheet */
     const cp = rail.querySelector("#drCopy");
     if (cp) cp.addEventListener("click", async () => { try { await navigator.clipboard.writeText(d.install); toast(T.copied); } catch {} });
@@ -2711,17 +2768,31 @@ function cleanSummary(t) {
 /* README label, three accurate states (松松定版): a real Chinese */
 function readmeState(d) {
   if (d.readmeLang) return d.readmeLang;
-  if (LANG === "zh" && d.summary_zh && d.summary === d.summary_zh) return "localized";
+  const pref = readmePreferredLang();
+  if (pref === "zh" && d.summary_zh && d.summary === d.summary_zh) return "localized";
+  const summaryLang = textLang(d.summary || "");
+  if (summaryLang && summaryLang !== pref) return "original";
   return null;
+}
+function readmeLabelText(st) {
+  return st === "localized" ? T.readmeZh
+    : st === "translated" ? T.readmeTranslated : T.readmeOrig;
 }
 function readmeLabelHtml(d) {
   const st = readmeState(d);
-  if (!st) return "";
-  return `<span class="readme-lang" data-readme-lang="${st}">${st === "localized" ? T.readmeZh : T.readmeOrig}</span>`;
+  return `<span class="readme-lang" data-readme-for="${esc(d.full_name)}" data-readme-lang="${st || ""}"${st ? "" : " hidden"}>${st ? readmeLabelText(st) : ""}</span>`;
+}
+function updateReadmeLabels(detail, st) {
+  detail.readmeLang = st;
+  document.querySelectorAll(`[data-readme-for="${CSS.escape(detail.full_name)}"]`).forEach((el) => {
+    el.hidden = !st;
+    el.dataset.readmeLang = st || "";
+    el.textContent = st ? readmeLabelText(st) : "";
+  });
 }
 function markReadmeTranslated(scope) {
   const el = scope?.querySelector('[data-readme-lang="original"]');
-  if (el) { el.dataset.readmeLang = "translated"; el.textContent = T.readmeTranslated; }
+  if (el) { el.hidden = false; el.dataset.readmeLang = "translated"; el.textContent = T.readmeTranslated; }
 }
 
 /* v137 GitHub README full-element renderer (safe GFM subset): */
@@ -2732,7 +2803,18 @@ function readmeResolve(u, detail, raw=true) {
   if (/^\/\//.test(u)) return "https:" + u;
   if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return "";
   const branch = detail.default_branch || "main";
-  const clean = u.replace(/^\.\//, "").replace(/^\//, "");
+  let clean = u.replace(/^\.\//, "");
+  if (!clean.startsWith("/")) {
+    /* v155 localized README may live in docs/: relative links resolve
+       from that file's directory, not the repo root. */
+    const dir = String(detail.readmeFile || "").split("/").slice(0, -1);
+    const parts = [...dir];
+    for (const seg of clean.split("/")) {
+      if (!seg || seg === ".") continue;
+      if (seg === "..") parts.pop(); else parts.push(seg);
+    }
+    clean = parts.join("/");
+  } else clean = clean.replace(/^\//, "");
   return raw ? `https://raw.githubusercontent.com/${detail.full_name}/${branch}/${clean}`
              : `https://github.com/${detail.full_name}/blob/${branch}/${clean}`;
 }
@@ -3023,16 +3105,69 @@ function renderMarkdown(md, detail, nested = false) {
   }
   return html.join("");
 }
+/* v155 whole-README translation: prose blocks only; code fences,
+   inline code, URLs, link destinations, HTML tags and table pipes
+   are placeholder-sealed so structure survives the engine. */
+async function translateMarkdown(md) {
+  const blocks = String(md).split(/\n{2,}/);
+  let budget = 24000;
+  const out = [];
+  for (const block of blocks) {
+    const plain = plainMdText(block);
+    if (budget <= 0 || /^\s*(```|~~~)/.test(block) || !needsTranslate(plain)) {
+      out.push(block); continue;
+    }
+    budget -= block.length;
+    const sealed = [];
+    const seal = (s) => { sealed.push(s); return `[[GG${sealed.length - 1}]]`; };
+    const protectedBlock = block
+      .replace(/`[^`\n]+`/g, seal)
+      .replace(/\]\([^)]*\)/g, seal)
+      .replace(/https?:\/\/[^\s)<>"']+/g, seal)
+      .replace(/<[^>]+>/g, seal)
+      .replace(/\|/g, seal);
+    let translated = await translateText(protectedBlock);
+    translated = translated.replace(/\[\[GG(\d+)\]\]/g,
+      (_, i) => sealed[Number(i)] ?? _);
+    out.push(translated);
+  }
+  return out.join("\n\n");
+}
 async function loadReadmeInto(el, detail) {
   if (!el) return;
+  const gen = String((Number(el.dataset.readmeGen) || 0) + 1);
+  el.dataset.readmeGen = gen;
+  const pref = readmePreferredLang();
+  const localized = new Set(readmeLocalizedCandidates(pref));
   for (const name of readmeCandidates()) {
     try {
       const res = await fetchTimeout(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, {}, 8000);
       if (!res.ok) continue;
-      const md = await res.text();
-      if (md.trim().length < 20) continue;
-      el.innerHTML = renderMarkdown(md, detail);
+      const md = (await res.text()).slice(0, 300000);
+      if (!readmeMeaningful(md)) continue;
+      const contentLang = readmeContentLang(md);
+      if (localized.has(name) && contentLang && contentLang !== pref) continue;
+      if (el.dataset.readmeGen !== gen) return;
+      detail.readmeFile = name;
+      detail.readmeContentLang = contentLang;
+      const originalHtml = renderMarkdown(md, detail);
+      el.innerHTML = originalHtml;
       el.classList.add("md-body");
+      el.dataset.readmeLoaded = detail.full_name;
+      const mismatch = !!contentLang && contentLang !== pref;
+      updateReadmeLabels(detail, localized.has(name) ? "localized"
+        : mismatch ? "original" : (pref === "zh" ? "original" : null));
+      if (mismatch && trSettings().auto) {
+        try {
+          const translatedMd = await translateMarkdown(md);
+          if (el.dataset.readmeGen !== gen || !el.isConnected) return;
+          const translatedHtml = renderMarkdown(translatedMd, detail);
+          readmeTrState.set(el, { originalHtml, translatedHtml });
+          el.dataset.readmeTr = "1";
+          el.innerHTML = trShowOriginal() ? originalHtml : translatedHtml;
+          updateReadmeLabels(detail, trShowOriginal() ? "original" : "translated");
+        } catch { /* original stays, label already honest */ }
+      }
       return;
     } catch { /* try next */ }
   }
@@ -3054,7 +3189,7 @@ function renderDetail(detail, keepScroll = false) {
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
     <p class="sheet-label">README ${readmeLabelHtml(detail)}</p>
-    <div id="detailSummary" class="readme-summary">${esc(cleanSummary((LANG === "zh" && detail.summary_zh) || detail.summary || detail.description || T.noSummary))}</div>
+    <div id="detailSummary" class="readme-summary">${esc(readmeSummaryText(detail))}</div>
     <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${(detail.topics || []).length ? `<div class="who-tags">${detail.topics.slice(0, 8).map((t) =>
@@ -3080,8 +3215,7 @@ function renderDetail(detail, keepScroll = false) {
     img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
   loadReadmeInto($("#detailSummary"), detail);
-  wireTranslate($("#detailSummary"),
-    cleanSummary(detail.summary || detail.description || ""),
+  wireTranslate($("#detailSummary"), readmeSummaryText(detail),
     () => markReadmeTranslated(sheetBodyEl));
   wireAuthorRow(sheetBodyEl);
   $("#detailStar").addEventListener("click", () => toggleStar(detail, card));
