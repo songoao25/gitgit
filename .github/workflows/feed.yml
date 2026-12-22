@@ -27,8 +27,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # v193 actions pinned to full commit SHAs (tags are mutable;
+      # this job holds contents:write). Dependabot keeps pins fresh.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Build feed.json
@@ -43,6 +45,10 @@ jobs:
           else
             node scripts/build-feed.mjs
           fi
+      # v193 pool CI quality gate on the CANDIDATE pool: a degraded
+      # build must fail here, not commit and let guards go red after.
+      - name: Validate pool quality
+        run: node scripts/check-feed-pool.mjs
       - name: Commit if changed
         run: |
           if git diff --quiet -- site/feed.json; then
@@ -65,3 +71,18 @@ jobs:
             sleep 10
           done
           [ "$ok" = 1 ] || exit 1
+      # v193 dead-man heartbeat: ping an external monitor (secret
+      # FEED_HEARTBEAT_URL, e.g. healthchecks.io period 1h+grace 1h)
+      # so a total GitHub-schedule death still alerts — no in-repo
+      # workflow can cover its own scheduler dying. Unset = skip;
+      # ping failure warns, never fails a good build.
+      - name: Heartbeat ping
+        env:
+          FEED_HEARTBEAT_URL: ${{ secrets.FEED_HEARTBEAT_URL }}
+        run: |
+          if [ -n "$FEED_HEARTBEAT_URL" ]; then
+            curl -fsS -m 10 --retry 2 "$FEED_HEARTBEAT_URL" \
+              || echo "WARNING heartbeat ping failed"
+          else
+            echo "FEED_HEARTBEAT_URL unset; dead-man heartbeat not configured"
+          fi

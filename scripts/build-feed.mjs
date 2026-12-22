@@ -277,13 +277,31 @@ function trimToBudget(feed) {
    copied undefined over fresh values. */
 function mergeFresh(old, fresh, channel) {
   const prevChannels = old.channels || [];
+  /* v193 no-id identity guard: legacy stock without id (16/420)
+     merges by NAME only — if the name was deleted and re-registered
+     by a different repo, old enrich (media/summary/install) would
+     transfer to a stranger. created_at is the identity witness:
+     same name + different created_at = different repo, strip all
+     enrich state and let it re-enrich as fresh. Missing created_at
+     on either side cannot witness identity either: strip too.
+     With matching created_at the fresh id is adopted and the blind
+     spot heals itself. */
+  const identityOk = old.id && fresh.id ? old.id === fresh.id
+    : !!(old.created_at && fresh.created_at && old.created_at === fresh.created_at);
   const keep = {};
-  for (const k of ["hook", "media", "media_list", "install", "summary",
-                   "summary_zh", "deploy", "enriched_at", "zh_checked_at",
-                   "verified_at"])
-    if (old[k] !== undefined) keep[k] = old[k];
+  if (identityOk) {
+    for (const k of ["hook", "media", "media_list", "install", "summary",
+                     "summary_zh", "deploy", "enriched_at", "zh_checked_at",
+                     "verified_at"])
+      if (old[k] !== undefined) keep[k] = old[k];
+  } else {
+    for (const k of ["hook", "media", "media_list", "install", "summary",
+                     "summary_zh", "deploy", "enriched_at", "zh_checked_at",
+                     "verified_at", "topics_all"])
+      delete old[k];
+  }
   Object.assign(old, fresh, keep);
-  old.id = fresh.id || old.id || null;
+  old.id = identityOk ? (fresh.id || old.id || null) : (fresh.id || null);
   if (fresh.topics?.length > 6) old.topics_all = fresh.topics;
   else if (fresh.topics) delete old.topics_all; /* fresh topics are the truth now */
   else if (old.topics_all) old.topics_all = old.topics_all;
@@ -430,6 +448,27 @@ async function main() {
         if ((it.channels || []).includes(chan)) { picked.add(it); n++; }
       }
     }
+    /* v193 quota was a ceiling in practice: new/fun landed EXACTLY
+       on quota (30/20) every pool because the remaining seats filled
+       by global score, where small-channel items never win. Quota is
+       a floor; reserve the last 60 seats for channel round-robin
+       diversity (best remaining per channel, rotating) so small
+       channels can exceed quota on merit within their lane. */
+    for (const it of all) {
+      if (picked.size >= 360) break;
+      picked.add(it);
+    }
+    const lanes = Object.keys(QUOTA);
+    let progressed = true;
+    while (picked.size < 420 && progressed) {
+      progressed = false;
+      for (const chan of lanes) {
+        if (picked.size >= 420) break;
+        const next = all.find((it) => !picked.has(it) &&
+          (it.channels || []).includes(chan));
+        if (next) { picked.add(next); progressed = true; }
+      }
+    }
     for (const it of all) {
       if (picked.size >= 420) break;
       picked.add(it);
@@ -440,8 +479,11 @@ async function main() {
   const probeBudget = remainingMs() < 180000 ? 0 : remainingMs() < 360000 ? 30 : 80;
   const probe = [...provisional]
     .filter((it) => (it.last_seen || now) < now &&
-      now - (Date.parse(it.verified_at || "") || 0) > 3 * DAY)
+      /* v193 no-id stock probes first regardless of verified_at:
+         identity is unwitnessed until a probe adopts the id */
+      (!it.id || now - (Date.parse(it.verified_at || "") || 0) > 3 * DAY))
     .sort((a, b) =>
+      (a.id ? 1 : 0) - (b.id ? 1 : 0) ||
       (Date.parse(a.verified_at || "") || 0) - (Date.parse(b.verified_at || "") || 0) ||
       (a.last_seen || 0) - (b.last_seen || 0))
     .slice(0, probeBudget);
@@ -473,6 +515,7 @@ async function main() {
           const channels = it.channels, lastSeen = it.last_seen;
           mergeFresh(it, fresh, null); /* v183 fresh id/topics win */
           it.channels = channels; it.last_seen = lastSeen;
+          it.verified_at = new Date(now).toISOString(); /* v193 after identity strip */
           if (fresh.full_name !== oldName) {
             byName.delete(oldName);
             for (const [k, v] of byName) if (v !== it && v.id && v.id === fresh.id) byName.delete(k);

@@ -1724,19 +1724,56 @@ function mediaKindLabel(x) {
     : x.k === "arch" ? T.mediaArch : x.k === "demo" ? T.mediaDemo
     : x.k === "shot" ? T.mediaShot : T.mediaImage;
 }
-/* Smart tags with real evidence only — no invented claims. */
-function smartTags(it) {
+/* v193 tag system: GitHub topics are author-written and include
+   milestone junk ("100", "1000", "100-stars") that reads as nonsense
+   chips. One filter for every surface (card/detail/discover):
+   meaningful topic = slug with a letter, no bare numbers, no
+   star/fork milestone segments. Smart tags dedupe against topics
+   semantically (可自托管 chip + self-hosted topic = same claim). */
+function meaningfulTopic(t) {
+  const s = String(t || "").toLowerCase().trim();
+  if (!/^[a-z0-9][a-z0-9-]{0,49}$/.test(s)) return false;
+  if (/^\d+$/.test(s)) return false;
+  if (!/[a-z]/.test(s)) return false;
+  const seg = s.split("-");
+  if (seg.some((x) => /^\d+(k|m)?$/.test(x)) &&
+      seg.some((x) => ["star", "stars", "stargazer", "stargazers", "fork", "forks", "follower", "followers"].includes(x)))
+    return false;
+  if (["stars", "stargazers", "1000stars", "new-star", "star-milestone"].includes(s)) return false;
+  return true;
+}
+const SMART_TOPIC_DUP = {
+  selfhost: ["self-hosted", "selfhosted", "homelab", "docker", "home-server"],
+  beginner: ["beginner-friendly", "beginners", "tutorial", "learning", "education"],
+  opensource: ["mit", "apache-2.0", "gpl", "bsd", "mpl", "open-source", "opensource"],
+  demo: ["demo", "live-demo", "playground"],
+  deploy: ["one-click-deploy", "deploy"],
+};
+function displayTopics(it, smartKeys = []) {
+  const dup = new Set(smartKeys.flatMap((k) => SMART_TOPIC_DUP[k] || []));
+  const seen = new Set();
+  return (it.topics || []).filter((t) => {
+    const s = String(t).toLowerCase();
+    if (!meaningfulTopic(s) || dup.has(s) || seen.has(s)) return false;
+    seen.add(s); return true;
+  });
+}
+/* Smart tags with real evidence only — no invented claims.
+   Returns {label, key} so topic dedupe knows which claim was made. */
+function smartTagEntries(it) {
   const tags = [];
   const topics = new Set((it.topics || []).map((t) => t.toLowerCase()));
   const has = (...xs) => xs.some((x) => topics.has(x));
-  if (has("self-hosted", "selfhosted", "homelab", "docker", "home-server")) tags.push(T.tagSelfHost);
-  if ((it.deploy || []).length) tags.push(T.tagDeploy);
-  else if (it.homepage && homepageLabel(it.homepage) === T.linkDemo) tags.push(T.tagDemo);
-  if (has("beginner-friendly", "beginners", "tutorial", "learning", "education")) tags.push(T.tagBeginner);
+  if (has("self-hosted", "selfhosted", "homelab", "docker", "home-server")) tags.push({ label: T.tagSelfHost, key: "selfhost" });
+  if ((it.deploy || []).length) tags.push({ label: T.tagDeploy, key: "deploy" });
+  else if (it.homepage && homepageLabel(it.homepage) === T.linkDemo) tags.push({ label: T.tagDemo, key: "demo" });
+  if (has("beginner-friendly", "beginners", "tutorial", "learning", "education")) tags.push({ label: T.tagBeginner, key: "beginner" });
   /* active status already in freshness meta — no duplicate label */
-  if (it.license && /^(MIT|Apache-2.0|GPL|BSD|MPL)/.test(it.license)) tags.push(T.tagOpenSource);
-  return tags.slice(0, 3);
+  if (it.license && /^(MIT|Apache-2.0|GPL|BSD|MPL)/.test(it.license)) tags.push({ label: T.tagOpenSource, key: "opensource" });
+  const seen = new Set();
+  return tags.filter((x) => !seen.has(x.label) && seen.add(x.label)).slice(0, 3);
 }
+function smartTags(it) { return smartTagEntries(it).map((x) => x.label); }
 function wireCover(img, sources, onDone) {
   let i = 0;
   const tryNext = () => {
@@ -1859,9 +1896,10 @@ function wireAuthorRow(scope) {
 }
 function cardHTML(it) {
   const fresh = freshness(it);
-  const topics = (it.topics || []).slice(0, 3);
+  const smartEntries = smartTagEntries(it);
+  const topics = displayTopics(it, smartEntries.map((x) => x.key)).slice(0, 3);
   const slides = carouselSlides(it);
-  const smart = smartTags(it);
+  const smart = smartEntries.map((x) => x.label);
   return `
   <div class="card-inner">
     <div class="media" data-act="detail" role="button" tabindex="0" aria-label="${esc(T.detailLabel)} ${esc(it.full_name)}">
@@ -3618,7 +3656,7 @@ function renderDetailRail(it) {
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
       <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
-        ${(d.topics || []).length ? `<div class="who-tags">${d.topics.slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>
+        ${displayTopics(d, smartTagEntries(d).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(d, smartTagEntries(d).map((x) => x.key)).slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>
       ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
         <div class="install-row"><code>${esc(d.install)}</code><button class="copy-btn" id="drCopy">${T.copy}</button></div></div>` : ""}
       <div class="detail-links">
@@ -4314,7 +4352,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
     <div id="detailSummary" class="readme-summary">${esc(readmeSummaryText(detail))}</div>
     <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
-    ${(detail.topics || []).length ? `<div class="who-tags">${detail.topics.slice(0, 8).map((t) =>
+    ${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).slice(0, 8).map((t) =>
       `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
     ${detail.install ? `
       <p class="sheet-label">${T.install}</p>
@@ -5296,15 +5334,17 @@ async function renderDiscover(force = false) {
     const authors = [...byOwner.values()].sort((a, b) => b.stars - a.stars).slice(0, 12);
     const topicCount = new Map(); const langCount = new Map();
     for (const it of data.items || []) {
-      for (const t of it.topics || []) topicCount.set(t, (topicCount.get(t) || 0) + 1);
+      for (const t of displayTopics(it)) topicCount.set(t, (topicCount.get(t) || 0) + 1);
       if (it.language) langCount.set(it.language, (langCount.get(it.language) || 0) + 1);
     }
     const topTopics = [...topicCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14);
     const topLangs = [...langCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    /* v193 counts carry their unit — a bare "ai · 227" reads as a
+       mystery number; it is pool repos carrying that topic/language */
     $("#topicRank").innerHTML = topTopics.map(([t, n]) =>
-      `<button class="chip discover-chip" data-topic="${esc(t)}">${esc(t)} · ${n}</button>`).join("");
+      `<button class="chip discover-chip" data-topic="${esc(t)}">${esc(t)} · ${LANG === "zh" ? `${n} 个项目` : `${n} repos`}</button>`).join("");
     $("#langRank").innerHTML = topLangs.map(([l, n]) =>
-      `<button class="chip discover-chip" data-lang="${esc(l)}">${esc(l)} · ${n}</button>`).join("");
+      `<button class="chip discover-chip" data-lang="${esc(l)}">${esc(l)} · ${LANG === "zh" ? `${n} 个项目` : `${n} repos`}</button>`).join("");
     discoverEl.querySelectorAll("[data-topic]").forEach((b) =>
       b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     discoverEl.querySelectorAll("[data-lang]").forEach((b) =>
@@ -6263,7 +6303,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=192") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=193") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

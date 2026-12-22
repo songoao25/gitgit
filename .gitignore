@@ -9,3 +9,5 @@ scripts/.quota-stop
 scripts/.cf-quota-state.json
 .deploy-staging-*/
 .deploy.lock
+.deploy-state.json
+.deploy-state.json.tmp

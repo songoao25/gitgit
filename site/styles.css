@@ -4879,3 +4879,38 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 #profile, #discover, #settings, #search, #library, #notifications {
   height: 100svh; overflow-y: auto; scrollbar-width: none; touch-action: pan-y;
 }
+
+/* v193 landscape safe-area system: --safe-left/right existed but
+   only fed the topbar; notch/home-indicator side insets hit the
+   card, rail, sheet, secondary pages and toast. One rule: every
+   fixed/edge surface adds the side inset on its own side.
+   Landscape phones (844x390) also fell into the >=700 tablet
+   rules with a portrait height budget — compact landscape layer
+   wins by source order + height condition. */
+.card { padding-left: calc(var(--sp-16) + var(--safe-left)); padding-right: calc(var(--sp-16) + var(--safe-right)); }
+.rail-actions { right: calc(var(--sp-10) + var(--safe-right)); }
+#profile, #discover, #settings, #search, #library, #notifications {
+  padding-left: calc(var(--sp-16) + var(--safe-left));
+  padding-right: calc(var(--sp-16) + var(--safe-right));
+}
+#toast { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - var(--sp-32)); }
+@media (max-width: 1023px) {
+  #sheet { margin-left: var(--safe-left); margin-right: var(--safe-right); }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  /* landscape phone is its own layout: media left, info right,
+     rail vertical at the safe right edge — never portrait stacked
+     into 390px of height (media cropped, info clipped). */
+  .card { flex-direction: row; align-items: stretch; padding-top: calc(var(--sp-58) + var(--safe-top)); padding-bottom: calc(var(--sp-12) + var(--safe-bottom)); }
+  .card-inner { flex: 1 1 auto; flex-direction: row; align-items: stretch; gap: var(--sp-20); width: 100%; height: calc(100svh * 0.82); max-height: calc(100svh * 0.82); min-height: 0; padding-right: 0; }
+  .card-inner::before, .card-inner::after { content: none; }
+  .card .media { flex: 1.15 1 0; width: auto; min-width: 0; height: auto; max-height: none; aspect-ratio: auto; align-self: stretch; }
+  .card-info { flex: 1 1 0; width: auto; min-width: 0; margin-top: 0; gap: var(--sp-6); min-height: 0; justify-content: center; padding-right: calc(var(--sp-64) + var(--safe-right)); }
+  .repo-title { font-size: 24px; }
+  .hook { font-size: 15px; max-width: 100%; }
+  .card-summary { -webkit-line-clamp: 3; }
+  .rail-actions { position: absolute; flex-direction: column; width: auto; margin: 0; right: calc(var(--sp-10) + var(--safe-right)); bottom: calc(var(--sp-12) + var(--safe-bottom)); gap: var(--sp-2); }
+  .rail-btn { height: auto; min-height: 0; }
+  .rail-btn .label { display: block; font-size: 11px; }
+  #sheet.sheet-comments, #sheet.sheet-comments.full { height: min(86dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); max-height: min(86dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); }
+}

@@ -31,6 +31,36 @@ from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCK = os.path.join(ROOT, ".deploy.lock")
+STATE = os.path.join(ROOT, ".deploy-state.json")
+
+
+def write_state(phase, ver=None):
+    """v193 deploy heartbeat on disk: stdout heartbeats die with
+    the process. Each phase atomically records where the deploy
+    got to; a leftover phase>=deployed means the last run may have
+    published without pushing — the next run must reconcile, not
+    silently clean the scene."""
+    tmp = STATE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"phase": phase, "ver": ver, "pid": os.getpid(),
+                   "at": datetime.now(timezone.utc).isoformat()}, f)
+    os.replace(tmp, STATE)
+
+
+def check_leftover_state():
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            st = json.load(f)
+    except FileNotFoundError:
+        return
+    except Exception:
+        return
+    if st.get("phase") in ("publishing", "deployed", "readback", "pushing"):
+        sys.exit(f"LEFTOVER DEPLOY STATE {st}: previous deploy may have "
+                 "published without pushing. Reconcile live version vs "
+                 "repo head, then delete .deploy-state.json to proceed.")
+    print(f"clearing leftover pre-publish deploy state {st.get('phase')}")
+    os.unlink(STATE)
 SITE = "https://gitgit.songsong.win"
 KNOWN_ARGS = {"--no-push", "--force-after-quota-review", "--allow-downgrade"}
 LOCK_TIMEOUT_S = 30 * 60
@@ -385,6 +415,7 @@ def acquire_lock():
 def main():
     args = parse_args(sys.argv[1:])
     _lock_f = acquire_lock()  # held until process exit
+    check_leftover_state()  # v193 deployed-not-pushed must surface
     clean_stale_staging()  # v191 crashed-deploy leftovers, lock holder only
 
     # v179: quota-stop must gate the DEPLOY, not just the push after
@@ -418,6 +449,7 @@ def main():
     css = open(os.path.join(ROOT, "site/styles.css"), encoding="utf-8").read()
     assert f"v{ver}" in css, f"styles.css lacks v{ver} marker; bump version+marker together"
     print(f"deploying v{ver}", flush=True)
+    write_state("guards", ver)
 
     # v183 anti-downgrade: a stale local checkout must not roll the
     # live site back. Live version > local = sync first.
@@ -485,9 +517,11 @@ def _deploy_staged(args, ver, staging, manifest):
         sys.exit("QUOTA STOP raised during guards; deploy refused pre-publish")
     scan_site(os.path.join(staging, "site"))
     # deploy from inside the sealed assembled dir, explicit branch
+    write_state("publishing", ver)
     run([sys.executable, os.path.join(staging, "wrangler_run.py"),
          "pages", "deploy", ".", "--project-name", "gitgit", "--branch", "main"],
         cwd=os.path.join(staging, "site"), timeout=900, label="wrangler")
+    write_state("deployed", ver)
 
     # readback vs SEALED bytes: index version AND content markers
     def local_sha(rel):
@@ -621,7 +655,12 @@ def _deploy_staged(args, ver, staging, manifest):
         push_cmd = [sys.executable, os.path.join(staging, "push_repo.py")]
         if "--force-after-quota-review" in args:
             push_cmd.append("--force-after-quota-review")
+        write_state("pushing", ver)
         run(push_cmd, cwd=staging, env=env, timeout=1200, label="push")
+    try:
+        os.unlink(STATE)
+    except FileNotFoundError:
+        pass
     print(f"v{ver} deployed serially, lock released on exit")
 
 
