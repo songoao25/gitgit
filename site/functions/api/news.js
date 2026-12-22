@@ -288,8 +288,8 @@ export async function onRequestGet({ request }) {
     const art = await fetchArticle(articleUrl);
     if (!art || !art.paragraphs.length)
       return json({ paragraphs: [], image: "", images: [] }, 200,
-        { "Cache-Control": "public, max-age=300, s-maxage=900" });
-    return json(art, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600" });
+        { "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=300" }); /* v166: negative cache short, transient upstream failure must not pin empty article 15min at edge */
+    return json(art, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400" }); /* v166 */
   }
   const settled = await Promise.allSettled(FEEDS.map(async (f) => {
     const got = await fetchPublicHttps(f.url, {
@@ -317,6 +317,6 @@ export async function onRequestGet({ request }) {
   }).slice(0, 48);
   await fillArticleImages(capped);
   return json({ items: capped, sources: FEEDS.map((f) => f.source) }, 200, {
-    "Cache-Control": "public, max-age=900, s-maxage=1800",
+    "Cache-Control": "public, max-age=900, s-maxage=1800, stale-while-revalidate=3600", /* v166 */
   });
 }

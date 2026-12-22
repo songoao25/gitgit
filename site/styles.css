@@ -4687,3 +4687,4 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v165 audit batch: pinyin/homophone comment moderation system
    (phonetic stream, mixed-script and homophone evasions held for
    review, legitimate look-alikes excluded; server logic) */
+/* v166 audit batch: cache-header system (json() replaces, only Set-Cookie appends; public news/comments caching actually effective, private stays no-store) */

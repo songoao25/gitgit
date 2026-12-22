@@ -30,12 +30,21 @@ export function isOwner(sess) { return !!sess && sess.uid === OWNER_UID; }
 
 export function json(data, status = 200, extraHeaders = {}) {
   /* v162: extraHeaders may be [name, value] pairs so a response can
-     carry several Set-Cookie headers (new __Host- name + legacy clear) */
+     carry several Set-Cookie headers (new __Host- name + legacy clear).
+     v166 cache-header system: only Set-Cookie appends; every other
+     header REPLACES. Appending Cache-Control produced the contradictory
+     "no-store, public, max-age=60, s-maxage=300" live (no-store wins),
+     so the intended public caching of news/comments never happened and
+     every request hit RSS/D1. Private endpoints keep the no-store
+     default; public ones pass one explicit Cache-Control that wins. */
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
   });
   const pairs = Array.isArray(extraHeaders) ? extraHeaders : Object.entries(extraHeaders);
-  for (const [k, v] of pairs) headers.append(k, v);
+  for (const [k, v] of pairs) {
+    if (k.toLowerCase() === "set-cookie") headers.append(k, v);
+    else headers.set(k, v);
+  }
   return new Response(JSON.stringify(data), { status, headers });
 }
 

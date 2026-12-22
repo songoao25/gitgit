@@ -63,7 +63,7 @@ async function commentsGet({ request, env }) {
     }
     for (const r of repos) counts[r] = counts[r] || 0;
     return json({ counts }, 200, {
-      "Cache-Control": "public, max-age=60, s-maxage=300",
+      "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600", /* v166 */
     });
   }
 
@@ -85,7 +85,7 @@ async function commentsGet({ request, env }) {
     "SELECT COUNT(*) AS n FROM comments WHERE repo=? AND status='visible'")
     .bind(repo).first();
   return json({ repo, count: total?.n ?? results.length, comments: roots }, 200, {
-    "Cache-Control": "public, max-age=15, s-maxage=60",
+    "Cache-Control": "public, max-age=15, s-maxage=60, stale-while-revalidate=120", /* v166 */
   });
 }
 
