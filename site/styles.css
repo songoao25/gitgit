@@ -2388,7 +2388,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 @media (max-height: 500px) {
 .topbar-shell { height: 52px; }
 #channels { height: 40px; }
-#channels .chip, .chip-indicator { height: 36px; min-height: 36px; }
+#channels .chip { height: 36px; min-height: 36px; } /* v201 indicator retired from pill-era rule */
 .topbar-shell .glass-btn, .topbar-shell #authBtn { height: 40px; min-width: 40px; }
 .topbar-shell .glass-btn.icon-only, .topbar-shell #authBtn:has(img) { width: 40px; }
 }
@@ -4949,3 +4949,42 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 /* v199 audit batch: honest counts */
 
 /* v200 audit batch: P1 server/pool/ops/frontend */
+
+/* v201 landscape topbar underline: legacy pill-era
+   @media(max-height:500px) set .chip-indicator min-height:36px,
+   which beat the JS-set 3px underline height — a 36px white pill
+   clipped by #channels overflow:hidden showed as a half arc under
+   the active tab (844x390 measured ind h=36, nav h=54). The
+   indicator is a 3px underline below desktop; no min-height may
+   resurrect the pill. */
+@media (max-width: 1023px) {
+  #channels .chip-indicator { min-height: 0; }
+}
+
+/* v201 desktop nav label never wraps (EN "Getting started" folded
+   to two lines in the 252px rail, breaking row rhythm). */
+@media (min-width: 1024px) {
+  .desk-nav-btn { white-space: nowrap; }
+}
+
+/* v201 audit batch (independent read-only audit):
+   - landscape card top was under the 76px solid topbar (58px pad)
+   - segmented had two indicators (sliding thumb + solid active)
+   - landscape rail compression was dead under !important
+   - stats row could half-clip the translate toggle
+   - topbar return to home was a display hard cut */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  .card { padding-top: calc(var(--sp-76) + var(--safe-top)); }
+  .card-inner { height: calc(100svh - var(--sp-88) - var(--safe-top)); max-height: calc(100svh - var(--sp-88) - var(--safe-top)); }
+  .rail-actions { gap: var(--sp-2) !important; }
+  .rail-btn { height: auto !important; min-height: 0; }
+}
+.segmented .seg-thumb { display: none; }
+.stats > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.stats .tr-toggle { flex: none; }
+@media (max-width: 1023px) {
+  body[data-view="home"] #topbar { animation: view-enter 340ms var(--ease-smooth) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-view="home"] #topbar { animation: none; }
+}

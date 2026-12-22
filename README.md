@@ -41,8 +41,8 @@ README, so you get it at a glance before deciding to star, fork, or move on.
   the browser. Double-tap to star
 - **Detail sheet** — README summary, install command with one-tap copy,
   who it's for, star/fork/open-on-GitHub
-- **GitHub palette + Apple design language** — liquid-glass floating
-  controls, large radii, system type, light/dark follows the system,
+- **GitHub palette + Apple design language** — clean pure-CSS surfaces,
+  floating controls, large radii, system type, light/dark follows the system,
   safe-area aware
 - **Bilingual** — Chinese / English by browser language
 
