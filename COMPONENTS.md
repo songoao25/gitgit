@@ -228,3 +228,9 @@
 - v132：资讯走独立 renderNewsRail，项目组件零乱入；自有标签与 GitHub topics 同一套 Primer topic 风格。
 - v133：通知路由 /notifications 直达不 404；桌面二级页右栏隐藏不遮挡；资讯稍后看统一 toggleLater+旧嵌套兼容；评论/通知/搜索查 res.ok、401 走 sessionExpired、搜索 token 防竞态、IME 回车不误发；设置多选项 segmented 换行不裁切。
 - 动效：禁硬切，右栏换条目 rail-in 淡入上移、同条目重绘不重播，二级页 view-in；完整提示词见 MOTION.md。
+
+## v137 未完批收口
+- pending 全入口：star/fork/follow/following/me/comment/notifications/settings/home 统一注册表，登录回来恢复原意图。
+- 星标回显分页至 1000（>300 不丢）；主页 repos/starred 分页至 300，作品数用 public_repos 口径。
+- 历史/稍后看分页 30/页 + 清除；界面语言 system/中文/English 手动切换持久化。
+- 发现页刷新按钮+10 分钟 TTL+强制刷池；feed 虚拟化窗口 28 卡、远卡折叠 spacer 保滚动。

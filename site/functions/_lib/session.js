@@ -124,20 +124,26 @@ export async function ghFetch(token, path, init = {}) {
 /* User's starred repo names + language/topic weights. Once per page
    load from /api/auth/me; no KV, no server cache. */
 export async function getStarred(env, sess) {
+  /* v137 starred beyond 300: page 1 first (most users stop there),
+     then parallel pages up to 1000 names for star-state echo. */
   const names = [], langs = {}, topics = {};
-  for (let page = 1; page <= 3; page++) {
+  const eat = (batch) => { for (const r of batch) {
+    names.push(r.full_name);
+    if (r.language) langs[r.language.toLowerCase()] = (langs[r.language.toLowerCase()] || 0) + 1;
+    for (const t of r.topics || []) topics[t] = (topics[t] || 0) + 1;
+  } };
+  const page = async (n) => {
     const res = await ghFetch(sess.token,
-      `/user/starred?per_page=100&page=${page}&sort=created&direction=desc`);
+      `/user/starred?per_page=100&page=${n}&sort=created&direction=desc`);
     if (!res.ok) { const e = new Error(`github ${res.status}`); e.status = res.status; throw e; }
-    const batch = await res.json();
-    for (const r of batch) {
-      names.push(r.full_name);
-      if (r.language) langs[r.language.toLowerCase()] = (langs[r.language.toLowerCase()] || 0) + 1;
-      for (const t of r.topics || []) topics[t] = (topics[t] || 0) + 1;
-    }
-    if (batch.length < 100) break;
+    return res.json();
+  };
+  const first = await page(1); eat(first);
+  if (first.length === 100) {
+    const rest = await Promise.all([2,3,4,5,6,7,8,9,10].map(page));
+    for (const batch of rest) { eat(batch); if (batch.length < 100) break; }
   }
-  return { names, langs, topics };
+  return { names, langs, topics, truncated: names.length >= 1000 };
 }
 
 export function validFullName(s) {

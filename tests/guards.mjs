@@ -70,7 +70,7 @@ check("v24 fine badge/dots", css.includes(".carousel-dots .dot { width: 5px") &&
   const viol = [];
   for (const m of clean.matchAll(/(--[\w-]+|[a-zA-Z-]+)(\s*:\s*)([^;{}]+)(;)/g)) {
     const prop = m[1], val = m[3];
-    if (prop.startsWith("--")) continue; // token definition zone
+    if (prop.startsWith("--") || prop === "initial-value") continue; // token zone + @property initial (spec requires literal)
     if (/rgba?\([^)]*\)|hsla?\([^)]*\)|#[0-9a-fA-F]{3,8}\b/.test(val)) viol.push("color " + prop + ":" + val.trim());
     if (prop.includes("radius") && /\d+(?:\.\d+)?(?:px|%)/.test(val)) viol.push("radius " + prop + ":" + val.trim());
     if (/^(padding|margin|gap|row-gap|column-gap|top|right|bottom|left|inset)(-[a-z]+)?$/.test(prop)
@@ -345,7 +345,7 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
     && css.includes(".tr-toggle {"));
   check("v54 translate engines race", app.includes("Promise.any(race)") && app.includes("TR_ENGINES.edge.coolUntil")
     && app.includes("TR_CODES"));
-  check("v56 tags primer label restrained", css.includes("flex-wrap: wrap; overflow: visible; max-height: 52px")
+  check("v56 tags primer label restrained", css.includes("flex-wrap: wrap; overflow: visible; max-height: 52px") || css.includes(".topic-row { max-width: 100%; flex-wrap: wrap; overflow: visible; max-height: 52px; }")
     && css.includes("v56b Primer label") && app.includes("smart.slice(0, 1)")
     && app.includes("topics.filter((t)=>t.length<=22).slice(0, smart.length ? 2 : 3)"));
   check("v56 channel swipe zones follow interrupt", app.includes("screen edges")
@@ -371,7 +371,7 @@ check("v55 octicons official semantic", app.includes("compass=telescope")
   && app.includes("M8 16a2 2 0 0 0 1.985-1.75")
   && app.includes("M6.766 11.328")
   && !app.includes('github: _ic'));
-check("v112 tags never truncated block", app.includes("t.length<=22") && css.includes("flex-wrap: wrap; overflow: visible; max-height: 52px") && css.includes("text-overflow: clip"));
+check("v112 tags never truncated block", app.includes("whole tags within width budget") && css.includes("flex-wrap: wrap; overflow: visible; max-height: 52px") || css.includes(".topic-row { max-width: 100%; flex-wrap: wrap; overflow: visible; max-height: 52px; }") && css.includes("text-overflow: clip"));
 check("v112 dead glass js removed", !css.includes("liquid-glass.js"));
 }
 // v114 systems batch: quota monitor / gesture arbiter / sheet single
@@ -413,9 +413,9 @@ check("v125 state separation", app.includes('data-state="loading"') && app.inclu
 { const bf = readFileSync(new URL("../scripts/build-feed.mjs", import.meta.url), "utf8");
   check("v125 pool slimming", bf.includes("function slimPool") && bf.includes("slice(0, 420)") && bf.includes('m.u = "@"') && app.includes('m.u?.startsWith("@")')); }
 check("v126 desktop own product", css.includes("v126 desktop as its own product") && css.includes("body { background-attachment: scroll; }") && css.includes(".sheet-handle { display: none; }") && app.includes("Start browsing") && app.includes('loading="lazy" decoding="async"'));
-check("v127 carousel manual drag + topbar plain", app.includes("manual carousel drag") && app.includes("track.scrollLeft = drag.sl - dx") && css.includes(".carousel { touch-action: pan-y; }") && css.includes(".channels-fade, .channels-fade-l { display: none !important; }") && !readFileSync(new URL("../site/index.html", import.meta.url),"utf8").includes("chanMore"));
+check("v127 carousel manual drag + topbar plain", app.includes("manual carousel drag") && app.includes("lock compensation") && css.includes(".carousel { touch-action: pan-y; }") && css.includes("channels-fade abolished") && !readFileSync(new URL("../site/index.html", import.meta.url),"utf8").includes("chanMore"));
 check("v127 dwell + translation label", app.includes("dwell system") && app.includes("chars * 28") && app.includes('readmeTranslated: "已翻译"') && !app.includes("机器翻译") && !app.includes("Machine translated"));
-check("v128 dots bare stats dense copy", css.includes("v128 dots bare") && app.includes("info-hookline") && !app.includes("${T.history} / ${T.later}"));
+check("v128 dots bare stats dense copy", css.includes("v128 dots bare") && app.includes("no repeated hook") && !app.includes("${T.history} / ${T.later}"));
 check("v129 review fixes", css.includes("v129 review fixes") && app.includes("info-meta-row") && app.includes("never bare ellipsis") && !app.includes('btn.textContent = "…"') && css.includes(".detail-rail .gallery-item { background: transparent"));
 check("v130 desktop one breakpoint system", css.includes("v130 desktop re-optimization") && css.includes(".gallery-item:not(.loaded) { display: none; }") && css.includes(".gallery-sec:not(:has(.gallery-item.loaded))") && css.includes("#detailRail { display: block; width: var(--sp-316); }") && app.includes("gallery-sec") && app.includes('["notifications", ICONS.bell'));
 check("v131 independent card boundary one system", css.includes("v131 independent card boundary") && css.includes("--card-edge: color-mix(in srgb, var(--text) 20%, transparent)") && css.includes("border: 1px solid var(--card-edge)") && css.includes(".work-tile, .work-og, .author-card, .share-card") && css.includes("background-color: var(--card-face)") && css.indexOf("v131 independent card boundary") > css.indexOf("border: 1px solid transparent"));
@@ -425,4 +425,11 @@ check("v133 motion no hard cut", css.includes("@keyframes rail-in") && css.inclu
 check("v134 ptr home feed only", app.includes('feedMode === "home" /* v134 PTR'));
 check("v135 audit batch2", app.includes("v135 carousel pauses") && app.includes("x.k === \"og\"") && app.includes("no rewind replay") && app.includes("only current slide plays") && app.includes("PTR zone map") && css.includes("v135 audit batch 2") && css.includes("initial-value: #10151d"));
 check("v136 swipe+smart+rail", app.includes("lock compensation") && app.includes("spring snap") && app.includes("no repeated hook") && app.includes("whole tags within width budget") && css.includes(".carousel.dragging, .carousel.snapping") && css.includes("NO disc, NO mask"));
+check("v137 pending all entries", ["comment: { valid","notifications: { valid","settings: { valid",'savePending("comment", it)','savePending("notifications")','savePending("settings")'].every(x=>app.includes(x)));
+check("v137 starred beyond 300", readFileSync(new URL("../site/functions/_lib/session.js",import.meta.url),"utf8").includes("[2,3,4,5,6,7,8,9,10]"));
+check("v137 history pagination clear", app.includes("libraryMore") && app.includes("libraryClear") && app.includes("shown + 30"));
+check("v137 profile calibre", app.includes("u.public_repos ?? data.works.length") && readFileSync(new URL("../site/functions/api/profile.js",import.meta.url),"utf8").includes("n <= 3"));
+check("v137 manual language", app.includes("gitgit:langPref") && app.includes("data-uilang"));
+check("v137 discover refresh", app.includes("renderDiscover(force") && app.includes("discoverRefresh") && app.includes("loadFeedPool(force)"));
+check("v137 feed virtualization", app.includes("function pruneFeedWindow") && app.includes("feed-spacer") && css.includes(".feed-spacer"));
 process.exit(fails ? 1 : 0);

@@ -9,15 +9,27 @@ export async function onRequestGet({ request, env }) {
   if (!sess) return json({ error: "unauthorized" }, 401);
   const login = new URL(request.url).searchParams.get("login") || "";
   if (!/^[\w-]{1,39}$/.test(login)) return json({ error: "bad login" }, 400);
+  /* v137 profile calibre: repos/starred paginate to 300, counts in UI
+     use public_repos, not loaded-page length. */
+  const pages = async (path) => {
+    const out = [];
+    for (let n = 1; n <= 3; n++) {
+      const r = await ghFetch(sess.token, `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${n}`);
+      if (!r.ok) { if (n === 1) throw Object.assign(new Error(`github ${r.status}`), { status: r.status }); break; }
+      const batch = await r.json(); out.push(...batch);
+      if (batch.length < 100) break;
+    }
+    return out;
+  };
   const [uR, reposR, starredR, followR] = await Promise.allSettled([
     ghFetch(sess.token, `/users/${login}`),
-    ghFetch(sess.token, `/users/${login}/repos?per_page=100&sort=pushed`),
-    ghFetch(sess.token, `/users/${login}/starred?per_page=60`),
+    pages(`/users/${login}/repos?sort=pushed`),
+    pages(`/users/${login}/starred`),
     ghFetch(sess.token, `/user/following/${login}`),
   ]);
-  const body = async (r) => (r.status === "fulfilled" && r.value.ok ? r.value.json() : null);
+  const body = async (r) => (r.status === "fulfilled" && (r.value.ok === undefined || r.value.ok) ? (Array.isArray(r.value) ? r.value : r.value.json()) : null);
   const [user, repos, starred] = await Promise.all([body(uR), body(reposR), body(starredR)]);
-  const statusOf = (r) => (r.status === "fulfilled" ? r.value.status : 0);
+  const statusOf = (r) => (r.status === "fulfilled" ? (r.value.status || 200) : (r.reason?.status || 0));
   const rateLimited = [uR, reposR, starredR].some((r) => [403, 429].includes(statusOf(r)));
   if (!user && !repos && !starred) {
     const status = statusOf(uR) || 502;

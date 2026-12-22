@@ -8,7 +8,10 @@
    because the token lives in an httpOnly cookie JS must never read.
    Motion: apple-motion springs only (smooth/snappy/bouncy), sampled in JS. */
 
-const LANG = (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en";
+/* v137 manual language: system | zh | en, persisted, applies on reload */
+const LANG_PREF = (()=>{try{return localStorage.getItem("gitgit:langPref")||"system"}catch{return "system"}})();
+const LANG = LANG_PREF==="zh"||LANG_PREF==="en" ? LANG_PREF : ((navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en");
+document.documentElement.lang = LANG==="zh" ? "zh-CN" : "en";
 const STR = {
   zh: {
     channels: { following: "关注", recommend: "热门", news: "资讯", today: "今日精选", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
@@ -45,7 +48,7 @@ const STR = {
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库",
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `星标 ${s}`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
@@ -108,7 +111,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -291,7 +294,7 @@ function sessionExpired(it, type) {
   document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
   toast(T.authReason.state);
   if (it) { savePending(type || "star", it); openLoginSheet(it, type || "star"); }
-  else openLoginSheet(null, "me");
+  else { savePending(type || "home"); openLoginSheet(null, type || "home"); }
 }
 function isStarred(full) {
   return !!auth.user && auth.starred.has(full); /* logged-out never shows starred */
@@ -314,11 +317,15 @@ const PENDING_INTENTS = {
   follow: { valid: (p) => !!p.login },
   following: { valid: () => true },
   me: { valid: () => true },
+  comment: { valid: (p) => !!p.full_name },
+  notifications: { valid: () => true },
+  settings: { valid: () => true },
+  home: { valid: () => true },
 };
 const PENDING_RESUME = {}; // type -> async (pending, ctx) => void
 function savePending(type, it) {
   if (!PENDING_INTENTS[type]) return;
-  if (type === "star" || type === "fork") {
+  if (type === "star" || type === "fork" || type === "comment") {
     const cards = [...feedEl.querySelectorAll(".card[data-full]")];
     const index = Math.max(0, cards.findIndex((c) => c.dataset.full === it.full_name));
     store.set("pendingAction", {
@@ -1717,6 +1724,21 @@ function ambCarouselFollow(card, track) {
 new MutationObserver(() => { if (ambLast) ambApply(ambLast); })
   .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
+/* v137 feed virtualization: keep a window of cards in DOM, far-behind
+   cards collapse into one spacer of equal height so scroll/snap stay
+   exact while DOM/media memory stay bounded on long swipes. */
+function pruneFeedWindow(idx) {
+  if (feedMode !== "home") return;
+  const cards = [...feedEl.querySelectorAll(".card[data-full]")];
+  if (cards.length <= 28 || idx <= 16) return;
+  const remove = cards.slice(0, idx - 8);
+  const h = feedEl.clientHeight || 1;
+  let spacer = feedEl.querySelector(".feed-spacer");
+  if (!spacer) { spacer = document.createElement("div"); spacer.className = "feed-spacer"; spacer.setAttribute("aria-hidden","true"); feedEl.prepend(spacer); }
+  spacer.style.height = ((parseFloat(spacer.style.height) || 0) + remove.length * h) + "px";
+  for (const c of remove) { observer.unobserve(c); c.remove(); }
+  feedEl.scrollTop = Math.max(0, feedEl.scrollTop - remove.length * h);
+}
 let settledFull = null, settledSince = 0;
 const observer = new IntersectionObserver((entries) => {
   for (const e of entries) {
@@ -1774,6 +1796,7 @@ const observer = new IntersectionObserver((entries) => {
         fetchRepoDetail(nFull).catch(() => {});
     }
     if (feedMode === "home" && idx >= cards.length - 4 && hasMore && !loadingFeed) loadFeed(false);
+    pruneFeedWindow(idx);
   }
 }, { root: feedEl, threshold: 0.6 });
 
@@ -1792,8 +1815,9 @@ const observer = new IntersectionObserver((entries) => {
     requestAnimationFrame(() => {
       ticking = false;
       const h = feedEl.clientHeight || 1;
-      const pos = feedEl.scrollTop / h;
-      const cards = feedEl.children;
+      const spacerH = feedEl.querySelector(".feed-spacer")?.offsetHeight || 0;
+      const pos = (feedEl.scrollTop - spacerH) / h;
+      const cards = [...feedEl.querySelectorAll(".card[data-full]")];
       for (let i = Math.max(0, Math.floor(pos) - 1);
            i <= Math.min(cards.length - 1, Math.ceil(pos) + 1); i++) {
         const inner = cards[i].querySelector(".card-inner");
@@ -1803,7 +1827,7 @@ const observer = new IntersectionObserver((entries) => {
       }
       if (reducedMotion) return;
       const i0 = Math.floor(pos), frac = pos - i0;
-      const p1 = ambCardPalette.get(cards[i0]?.dataset?.full);
+      const p1 = ambCardPalette.get(cards[Math.max(0,i0)]?.dataset?.full);
       const p2 = ambCardPalette.get(cards[i0 + 1]?.dataset?.full);
       if (p1 && p2 && frac > 0.01 && frac < 0.99 &&
           Math.abs(frac - (wireFeedDepth._lf ?? -1)) > 0.03) {
@@ -2130,8 +2154,8 @@ const FEED_URLS = [
 ];
 let feedPool = null;       // {generated_at, items, byName}
 let feedPoolPromise = null;
-async function loadFeedPool() {
-  if (feedPool) return feedPool;
+async function loadFeedPool(force = false) {
+  if (feedPool && !force) return feedPool;
   if (feedPoolPromise) return feedPoolPromise;
   feedPoolPromise = (async () => {
     /* both sources, pick fresher generated_at (never stale-first) */
@@ -2309,7 +2333,7 @@ async function loadFeed(reset, opts = {}) {
     if (channel === "following") await ensureAuth();
     if (channel === "following" && !auth.user) {
       savePending("following");
-      openLoginSheet(null, "me");
+      openLoginSheet(null, "following");
       feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
       return;
     }
@@ -3321,7 +3345,7 @@ async function openProfile(login, push = true, tab = "works") {
     [uR, reposR, starredR] = await Promise.allSettled([
       ghDirect(`/users/${login}`),
       ghDirect(`/users/${login}/repos?per_page=100&sort=pushed`),
-      ghDirect(`/users/${login}/starred?per_page=60`),
+      ghDirect(`/users/${login}/starred?per_page=100`),
     ]);
   }
   if (!profileCtx || profileCtx.login !== login) return;
@@ -3459,7 +3483,7 @@ function renderProfile() {
         <span><b>${fmt(totalStars)}</b><small>${T.likesCount}</small></span>
         <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.following)}</b><small>${T.followingCount}</small></span>
         <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.followers)}</b><small>${T.followers}</small></span>
-        <span><b>${fmt(data.works.length)}</b><small>${T.works}</small></span>
+        <span><b>${fmt(u.public_repos ?? data.works.length)}</b><small>${T.works}</small></span>
       </div>
     </div>
     <div class="profile-name">${esc(u.name)}</div>
@@ -3562,11 +3586,11 @@ function openAuthorFeed(login, items, startFull, tab) {
   history.pushState(null, "", `/@${login}?work=${encodeURIComponent(startFull.split("/")[1] || "")}`);
 }
 
-let discoverLoaded = false;
-async function renderDiscover() {
-  if (discoverLoaded) return;
-  discoverLoaded = true;
-  discoverEl.innerHTML = pageShell({ title: T.navDiscover, backId: "discoverBack", body: `
+let discoverLoaded = false, discoverAt = 0;
+async function renderDiscover(force = false) {
+  if (discoverLoaded && !force && Date.now() - discoverAt < 10*60*1000) return;
+  discoverLoaded = true; discoverAt = Date.now();
+  discoverEl.innerHTML = pageShell({ title: T.navDiscover, backId: "discoverBack", actions: `<button class="btn ghost" id="discoverRefresh">${T.refresh}</button>`, body: `
     <h2 class="discover-title">${T.browseChannels}</h2>
     <div class="discover-channels">${DISCOVER_CHANNEL_IDS.map((id) =>
       `<button class="chip discover-chip" data-channel="${id}">${T.channels[id]}</button>`).join("")}</div>
@@ -3578,6 +3602,7 @@ async function renderDiscover() {
     <div id="hotAuthors">${loadingState()}</div>
     <button class="about-link" id="aboutLink">gitgit · ${T.settings}</button>` });
   $("#discoverBack")?.addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
+  $("#discoverRefresh")?.addEventListener("click", () => renderDiscover(true));
   $("#aboutLink")?.addEventListener("click", () => openSettings());
   discoverEl.querySelectorAll(".discover-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -3592,7 +3617,7 @@ async function renderDiscover() {
     });
   });
   try {
-    await loadFeedPool();
+    await loadFeedPool(force);
     const data = { items: feedPool.items };
     const byOwner = new Map();
     for (const it of data.items || []) {
@@ -3680,6 +3705,8 @@ function renderSettings() {
     ${pageShell({ title: T.settings, backId: "settingsBack", wrap: false })}
     <h3 class="settings-title">${T.appearance}</h3>
     <div class="settings-card"><div class="segmented" role="group" aria-label="${T.appearance}">${[["system",T.themeSystem],["light",T.themeLight],["dark",T.themeDark]].map(([id,label])=>`<button data-theme="${id}" class="${themePref()===id?"active":""}" aria-pressed="${themePref()===id}">${label}</button>`).join("")}</div></div>
+    <h3 class="settings-title">${T.uiLanguage}</h3>
+    <div class="settings-card"><div class="segmented" role="group" aria-label="${T.uiLanguage}">${[["system",T.trSystem],["zh","中文"],["en","English"]].map(([id,label])=>`<button data-uilang="${id}" class="${LANG_PREF===id?"active":""}" aria-pressed="${LANG_PREF===id}">${label}</button>`).join("")}</div></div>
     <h3 class="settings-title">${T.trSettings}</h3>
     <div class="settings-card">
       <div class="settings-row settings-switch-row"><span>${T.trSettings}</span>
@@ -3738,11 +3765,12 @@ function renderSettings() {
     </div>
   </div>`;
   wireSegmented(settingsEl, "settings");
+  settingsEl.querySelectorAll("[data-uilang]").forEach((b)=>b.addEventListener("click",()=>{try{localStorage.setItem("gitgit:langPref",b.dataset.uilang)}catch{} location.reload();}));
   settingsEl.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => { applyTheme(b.dataset.theme); renderSettings(); }));
   $("#settingsBack")?.addEventListener("click", () => {
     showView("home"); history.pushState(null, "", "/");
   });
-  $("#settingsLogin")?.addEventListener("click", () => openLoginSheet());
+  $("#settingsLogin")?.addEventListener("click", () => { savePending("settings"); openLoginSheet(null, "settings"); });
   $("#trAutoSwitch")?.addEventListener("click", () => {
     const cur = trSettings();
     store.set("trSettings", { ...cur, auto: !cur.auto });
@@ -4059,7 +4087,7 @@ async function openComments(it) {
     </div>
     ${auth.user ? "" : `<div class="sheet-actions comment-login"><button class="btn github" id="commentLoginBtn">${T.loginBtn}</button></div>`}`,
     "comments", () => openComments(it));
-  $("#commentLoginBtn")?.addEventListener("click", () => openLoginSheet(it, null));
+  $("#commentLoginBtn")?.addEventListener("click", () => { savePending("comment", it); openLoginSheet(it, "comment"); });
   const listEl = $("#commentList");
   const load = async () => {
     try {
@@ -4089,10 +4117,10 @@ async function openComments(it) {
     }));
     listEl.querySelectorAll("[data-report-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
-        if (!auth.user) { openLoginSheet(it, null); return; }
+        if (!auth.user) { savePending("comment", it); openLoginSheet(it, "comment"); return; }
         const r = await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }).catch(() => null);
-        if (r && r.status === 401) { sessionExpired(it, null); return; }
+        if (r && r.status === 401) { sessionExpired(it, "comment"); return; }
         toast(r && r.ok ? T.commentReported : T.commentFail);
       }));
     listEl.querySelectorAll("[data-del-comment]").forEach((b) =>
@@ -4264,7 +4292,7 @@ async function runSearch(q) {
    /library tabs. Settings no longer duplicates the entry; back
    returns to wherever the user came from, not always home. */
 let libraryBackFn = null;
-async function renderLibrary(tab, backFn) {
+async function renderLibrary(tab, backFn, shown = 30) {
   if (backFn !== undefined) libraryBackFn = backFn;
   showView("library");
   if (location.pathname !== "/library") history.pushState(null, "", "/library");
@@ -4272,7 +4300,7 @@ async function renderLibrary(tab, backFn) {
     .filter((h) => tab === "later" || !String(h.full_name || "").startsWith("news/"));
   libraryEl.innerHTML = `
   <div class="settings-wrap page-shell">
-    ${pageShell({ title: tab === "later" ? T.later : T.history, backId: "libraryBack", wrap: false })}
+    ${pageShell({ title: tab === "later" ? T.later : T.history, backId: "libraryBack", wrap: false, actions: list.length ? `<button class="btn ghost" id="libraryClear">${tab === "later" ? T.clearLater : T.clearHistory}</button>` : "" })}
     <div class="segmented search-tabs" role="group">
       <button data-ltab="history" class="${tab === "history" ? "active" : ""}">${T.history}</button>
       <button data-ltab="later" class="${tab === "later" ? "active" : ""}">${T.later}</button>
@@ -4292,8 +4320,9 @@ async function renderLibrary(tab, backFn) {
       tab === "later" ? T.emptyLater : T.emptyHistory);
     return;
   }
+  await loadFeedPool().catch(() => null);
   const items = [];
-  for (const entry of list.slice(0, 30)) {
+  for (const entry of list.slice(0, shown)) {
     if (String(entry.full_name).startsWith("news/")) {
       const ne = entry.title ? entry : (entry.news || {});
       if (ne.title) items.push({ kind: "news", full_name: entry.full_name,
@@ -4302,15 +4331,20 @@ async function renderLibrary(tab, backFn) {
         image: ne.image || "", published: ne.published || 0, stars: 0, forks: 0, topics: [] });
       continue;
     }
-    let it = itemByFull.get(entry.full_name);
+    let it = itemByFull.get(entry.full_name) || feedPool?.byName.get(entry.full_name);
     if (!it) {
       try { it = await fetchRepoDetail(entry.full_name); } catch { it = null; }
     }
     if (it) { items.push(it); itemByFull.set(it.full_name, it); }
   }
   box.innerHTML = items.length
-    ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
+    ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>${list.length > shown ? `<button class="btn ghost library-more" id="libraryMore">${T.loadMore} · ${shown}/${list.length}</button>` : ""}`
     : errorState(T.loadFail, "libraryRetry");
+  $("#libraryMore")?.addEventListener("click", () => renderLibrary(tab, undefined, shown + 30));
+  $("#libraryClear")?.addEventListener("click", () => {
+    if (tab === "later") laterList = []; else historyList = [];
+    persistPrefs(); toast(T.cleared); renderLibrary(tab);
+  });
   $("#libraryRetry")?.addEventListener("click", () => renderLibrary(tab));
   wireWorkTiles(box, items);
   box.querySelectorAll(".work-tile").forEach((tile) =>
@@ -4549,7 +4583,7 @@ function reasonLabel(r) {
 }
 async function openNotifications(push = true) {
   await ensureAuth();
-  if (!auth.user) { openLoginSheet(null, "me"); return; }
+  if (!auth.user) { savePending("notifications"); openLoginSheet(null, "notifications"); return; }
   showView("notifications");
   if (push) history.pushState(null, "", "/notifications");
   notifEl.innerHTML = pageShell({ title: T.notifications, backId: "notifBack",
@@ -4658,6 +4692,10 @@ function renderNotifList() {
       if (auth.user) { channel = "following"; renderChannels(); await loadFeed(true); }
       else routeFromLocation();
     },
+    comment: async (p) => { const it = itemByFull.get(p.full_name) || p.item; if (it) openComments(it); },
+    notifications: async () => { if (auth.user) openNotifications(false); else routeFromLocation(); },
+    settings: async () => { openSettings(); },
+    home: async () => { showView("home"); },
     me: async () => {
       if (auth.user) await openProfile(auth.user.login, false);
       else routeFromLocation();
@@ -4686,7 +4724,7 @@ function renderNotifList() {
   else if (authParam === "error") {
     toast(T.authReason[authReason] || T.authErr);
     if (!auth.user && authReason !== "denied" && authReason !== "secret")
-      setTimeout(() => openLoginSheet(null, "me"), 650);
+      setTimeout(() => { savePending("home"); openLoginSheet(null, "home"); }, 650);
   }
 })();
 
