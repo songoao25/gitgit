@@ -303,3 +303,5 @@
 - v166 缓存头体系：session.js `json()` 只有 Set-Cookie 用 append，其余头一律 set 替换——旧 append 把默认 no-store 与 public 叠成 `no-store, public, max-age=60, s-maxage=300`（线上实测），no-store 压过 public，资讯/评论的公开缓存从未生效、每次请求打 RSS/D1。私有接口保持默认 no-store；公开接口（资讯列表/全文、评论线程/计数）传单个明确 Cache-Control 并带 stale-while-revalidate；资讯空结果负缓存缩短（60/300），禁上游瞬时失败把空文章钉在边缘 15 分钟。
 
 - v167 严格标识/类型体系：session.js 单源 validLogin（≤39、无下划线、无边缘连字符）/validFullName（owner 真 login、repo 1–100、总长封顶）/validCommentKey（仓库或 news:<base36>；旧 news/<hash> 与真实用户 news 的仓库撞名，服务端读别名兼容旧评论、新写冒号键）/boolField（变更布尔严格 boolean，字符串 "false"/缺字段一律 400，禁真值判断把拒绝变批准）。follow/profile 共用 validLogin 禁各写正则。无版本图标 URL 禁 immutable（图标未定版，同 URL 换图会被钉一年），qr.js 动态导入带 ?v= 与 app/css 同版。
+
+- v168 深链/历史体系：客户端 validLogin/validFullName 与服务端同口径单源，全部深链/路由/仓库抓取先校验再拼 URL（旧 `?repo=` 正则放行点段，`?repo=../user` 可把 `/repos/../user` 归一化改道到别的 GitHub API 路径；主页路由放行下划线/边缘连字符 login）。`?work=` 深链必须消费（刷新/分享落作品流而非主页，Back 回主页、Forward 再进作品流，不额外 push）。sheet 历史：首次打开推同 URL 标记条目，浏览器返回键逐级关 sheet 栈、不路由 sheet 底下的视图、不离开站点；程序关闭只在当前条目是标记时 history.back() 同步，禁把已导航的视图带偏。未知路径走品牌 404.html（中英+回首页+MITNC/TDM 三件套），禁 Cloudflare 默认 404。

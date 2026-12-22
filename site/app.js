@@ -212,6 +212,25 @@ function safeMedia(u) {
 }
 const mediaSrc = (u) => safeMedia(u) || MEDIA_FALLBACK;
 const cssMediaUrl = (u) => { const v = safeMedia(u); return v ? `url(${JSON.stringify(v)})` : "none"; };
+/* v168 deep-link/history system: client mirrors of the server v167
+   validLogin/validFullName — one calibre both sides. The old
+   ?repo= regex /^[\w.-]+\/[\w.-]+$/ accepted dot segments, so
+   ?repo=../user normalized /repos/../user into a different GitHub
+   API path; the profile route accepted underscore/edge-hyphen
+   logins GitHub can never have. Every deep link, route and repo
+   fetch validates through these before any URL is built. */
+function validLogin(s) {
+  return typeof s === "string" &&
+    /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s);
+}
+function validFullName(s) {
+  if (typeof s !== "string" || s.length > 140) return false;
+  const slash = s.indexOf("/");
+  if (slash < 0 || slash !== s.lastIndexOf("/")) return false;
+  const repo = s.slice(slash + 1);
+  return validLogin(s.slice(0, slash)) &&
+    /^[A-Za-z0-9._-]{1,100}$/.test(repo) && repo !== "." && repo !== "..";
+}
 const fmt = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n || 0);
 
 /* apple-motion springs (sampled, WAAPI) ---------- */
@@ -579,6 +598,14 @@ function springSheetTo(target, velocity, springName, onDone) {
   requestAnimationFrame(frame);
 }
 let sheetMode = "";
+/* v168 sheet history: opening the first sheet pushes a same-URL
+   marker entry so the browser Back button closes the sheet (one
+   stack level per press) instead of navigating the view underneath
+   it or leaving the site. Programmatic close only history.back()s
+   when the current entry IS the marker — if the user navigated
+   views while the sheet was open, backing up would land on the
+   pre-sheet URL under the new view. */
+let sheetHist = false, sheetHistSuppress = false, sheetHistUrl = "";
 /* v125 sheet return stack: opening a sheet over another pushes the */
 const sheetStack = [];
 let sheetReopen = null, sheetRestoring = false;
@@ -625,6 +652,14 @@ function openSheet(html, mode = "", reopen = null) {
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0;
     requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; }); });
   if (sheetOpen) { setSheetFull(false); focusSheet(); return; }
+  if (!sheetHist) {
+    /* adopt a still-current marker (reopen during closing spring,
+       before the sync history.back() lands) instead of stacking one */
+    if (!history.state?.ggSheet)
+      history.pushState({ ggSheet: 1 }, "", location.href);
+    sheetHist = true;
+    sheetHistUrl = location.href;
+  }
   if (!sheetEl.contains(document.activeElement)) sheetReturnFocus = document.activeElement;
   const wasClosing = sheetState === "closing";
   sheetOpen = true;
@@ -651,6 +686,10 @@ function closeSheet(velocity = 0) {
     return;
   }
   sheetOpen = false;
+  if (sheetHist) {
+    sheetHist = false;
+    if (history.state?.ggSheet) { sheetHistSuppress = true; history.back(); }
+  }
   springSheetTo(sheetHeight() + 24, Math.max(velocity, 0), "snappy", () => {
     sheetMode = ""; sheetEl.classList.remove("sheet-comments", "full"); sheetFull = false;
     sheetEl.hidden = true;
@@ -1987,6 +2026,10 @@ async function ghDirect(path) {
   return res.json();
 }
 function normalizeRepo(r, sourceChannel) {
+  /* v168: upstream shape guard — a non-repo JSON body (error page,
+     retargeted path) has no full_name and used to crash on
+     r.full_name.split inside the object literal. */
+  if (!r || !validFullName(r.full_name)) throw new Error("bad repo shape");
   return {
     full_name: r.full_name,
     name: r.name,
@@ -2178,6 +2221,7 @@ function detailCacheSet(full, item) {
   store.set("detailCache", stored);
 }
 async function fetchRepoDetail(full) {
+  if (!validFullName(full)) throw new Error("invalid repo name");
   const cached = detailCacheGet(full);
   if (cached) return cached;
   const item = await fetchRepoDetailFresh(full);
@@ -3755,7 +3799,7 @@ function poolProfile(login) {
   };
 }
 async function openProfile(login, push = true, tab = "works") {
-  if (!/^[\w-]+$/.test(login)) return;
+  if (!validLogin(login)) return;
   if (profileCtx && profileCtx.login === login && profileCtx.data && !profileCtx.data.partial) {
     profileCtx.tab = tab;
     renderProfile();
@@ -4034,7 +4078,7 @@ async function toggleFollowOnce(login) {
   }
 }
 
-function openAuthorFeed(login, items, startFull, tab) {
+function openAuthorFeed(login, items, startFull, tab, push = true) {
   listBack = null;
   profileCtx.scrollTop = profileEl.scrollTop;
   authorCtx = { login, tab };
@@ -4051,7 +4095,7 @@ function openAuthorFeed(login, items, startFull, tab) {
   backPill.hidden = false;
   const start = feedEl.querySelector(`.card[data-full="${CSS.escape(startFull)}"]`);
   feedEl.scrollTop = start ? start.offsetTop : 0;
-  history.pushState(null, "", `/@${login}?work=${encodeURIComponent(startFull.split("/")[1] || "")}`);
+  if (push) history.pushState(null, "", `/@${login}?work=${encodeURIComponent(startFull.split("/")[1] || "")}`);
 }
 
 let discoverLoaded = false, discoverAt = 0;
@@ -4896,7 +4940,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=167") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=168") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -5030,8 +5074,36 @@ async function openPosterPreview(it) {
 function makePoster(it) { openPosterPreview(it); }
 
 function routeFromLocation() {
-  const m = location.pathname.match(/^\/@([\w-]+)\/?$/);
-  if (m) { openProfile(m[1], false); return true; }
+  const m = location.pathname.match(/^\/@([^/]+)\/?$/);
+  if (m) {
+    let login = m[1];
+    try { login = decodeURIComponent(login); } catch { /* keep raw */ }
+    if (!validLogin(login)) {
+      history.replaceState(null, "", "/");
+      showView("home");
+      return false;
+    }
+    /* v168: ?work= deep links were pushed by openAuthorFeed but
+       never consumed — refresh/share landed on the profile instead
+       of the work feed the URL names. Consume it: profile loads,
+       then the author feed opens at that work (no extra push, so
+       Back returns to the profile and Forward re-enters the feed). */
+    const work = new URLSearchParams(location.search).get("work");
+    if (work && validFullName(`${login}/${work}`)) {
+      (async () => {
+        await openProfile(login, false);
+        if (location.pathname !== `/@${login}`) return;
+        const d = profileCtx?.login === login ? profileCtx.data : null;
+        for (const tab of ["works", "forks", "liked"]) {
+          const items = Array.isArray(d?.[tab]) ? d[tab] : [];
+          const hit = items.find((it) =>
+            it.full_name?.toLowerCase() === `${login}/${work}`.toLowerCase());
+          if (hit) { openAuthorFeed(login, items, hit.full_name, tab, false); return; }
+        }
+      })();
+    } else openProfile(login, false);
+    return true;
+  }
   if (location.pathname === "/discover") { showView("discover"); renderDiscover(); return true; }
   if (location.pathname === "/settings") { renderSettings(); showView("settings"); return true; }
   if (location.pathname === "/search") { renderSearch(); showView("search"); return true; }
@@ -5040,7 +5112,30 @@ function routeFromLocation() {
   showView("home");
   return false;
 }
-window.addEventListener("popstate", () => { routeFromLocation(); });
+window.addEventListener("popstate", () => {
+  /* v168: a programmatic sheet close syncing its marker entry is
+     not a navigation. A user Back while a sheet is open closes one
+     sheet level (re-arming the marker if levels remain) instead of
+     routing the view underneath the sheet. */
+  if (sheetHistSuppress) { sheetHistSuppress = false; return; }
+  if (sheetOpen) {
+    sheetHist = false;
+    const levelsRemain = sheetStack.length > 0;
+    const landedElsewhere = location.href !== sheetHistUrl;
+    closeSheet();
+    if (levelsRemain && sheetOpen) {
+      history.pushState({ ggSheet: 1 }, "", location.href);
+      sheetHist = true;
+      sheetHistUrl = location.href;
+    }
+    /* marker consumed at the same URL: view already correct.
+       Landed on a different URL (navigated under the sheet):
+       route to it now that the sheet is closed. */
+    if (landedElsewhere && !sheetOpen) routeFromLocation();
+    return;
+  }
+  routeFromLocation();
+});
 
 async function resumePending(pending, execute) {
   /* Restore the exact card the user left from, then run the remembered */
@@ -5147,7 +5242,7 @@ function renderNotifList() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id: item.id }) }, 9000).catch(() => {});
       }
-      if (row.dataset.repo) {
+      if (row.dataset.repo && validFullName(row.dataset.repo)) {
         try { openDetail(borrowFromPool(normalizeRepo(await ghDirect(`/repos/${row.dataset.repo}`)))); }
         catch { window.open(`https://github.com/${row.dataset.repo}`, "_blank", "noopener"); }
       }
@@ -5207,7 +5302,7 @@ function renderNotifList() {
   } else if (pending || repoParam) {
     routeFromLocation();
   }
-  if (repoParam && /^[\w.-]+\/[\w.-]+$/.test(repoParam)) {
+  if (repoParam && validFullName(repoParam)) {
     try {
       const item = await fetchRepoDetail(repoParam);
       if (item && !rendered.has(item.full_name)) {

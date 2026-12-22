@@ -4694,3 +4694,9 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    keys never reach star/fork, string "false" never approves/stars/
    follows, unversioned icons no longer immutable, qr.js versioned
    (logic; no visual delta) */
+
+/* v168 audit batch: deep-link/history system — client validLogin/
+   validFullName mirror the server calibre (?repo= dot segments can
+   no longer retarget GitHub paths), ?work= deep links consumed,
+   browser Back closes sheet levels before routing, branded 404
+   (logic; no visual delta) */
