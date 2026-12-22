@@ -451,4 +451,6 @@ check("v143 components superseded marked", (() => { const c = readFileSync(new U
 check("v143 version marker sync", css.includes("v143 docs superseded"));
 check("v144 auth avatar no duplicate initial", css.includes("#authBtn:has(img) .avatar-fallback { display: none; }"));
 check("v145 readme task list no raw text", app.includes("function plainMdText") && app.includes("md-task") && app.includes('data-depth="${it.depth}"') && app.includes("renderMarkdown(buf.join") && css.includes(".md-body .md-task input") && readFileSync(new URL("../site/functions/_lib/enrich.js", import.meta.url),"utf8").includes("\\[[ xX]\\]"));
+check("v146 typo stage ratio + discover pill", css.includes("calc(38svh * 1.6)") && css.includes("calc(42svh * 1.6)") && css.includes(".discover-channels .chip {") && css.includes("corner-shape: round"));
 process.exit(fails ? 1 : 0);
+

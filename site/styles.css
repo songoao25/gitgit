@@ -4554,3 +4554,31 @@ body[data-view="discover"] .discover-chip[data-topic] {
 .md-body .md-task[data-depth="3"], .md-body .md-li[data-depth="3"] {margin-left:var(--sp-48)}
 .md-body .md-task[data-depth="3"] {margin-left:calc(var(--sp-48) - var(--sp-20))}
 .md-body blockquote .md-list {margin:var(--sp-4) 0}
+
+/* v146 audit batch: typo stage true 1.6 ratio all sizes (width
+   derived from height cap, never stretched) + discover chips pill */
+.card.cover-typo .media {
+  flex: none; aspect-ratio: 1.6; height: auto;
+  width: min(100%, calc(38svh * 1.6)); max-height: 38svh;
+  margin-inline: auto;
+}
+@media (min-width: 700px) {
+  .card.cover-typo .media {
+    width: min(100%, calc(42svh * 1.6)); max-height: 42svh;
+  }
+}
+.discover-channels .chip {
+  border-radius: var(--r-pill); corner-shape: round;
+  min-height: 38px; padding: 0 var(--sp-16);
+}
+.discover-channels .chip[data-topic] {
+  min-height: 24px; padding: 0 var(--sp-10);
+}
+@media (min-width: 700px) {
+  .card .card-inner { justify-content: center; }
+  .card .media {
+    flex: none; aspect-ratio: 1.6; height: auto;
+    width: min(100%, calc(48svh * 1.6)); max-height: 48svh;
+    margin-inline: auto;
+  }
+}
