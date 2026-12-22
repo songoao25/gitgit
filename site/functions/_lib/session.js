@@ -232,11 +232,43 @@ export function sameOrigin(request) {
   catch { return false; }
 }
 
+/* v167 strict identity/type system: one login rule, one repo rule,
+   one comment-key rule, one boolean rule — shared by every handler.
+   The old validFullName accepted underscore/edge-hyphen owners and
+   unbounded segment lengths. */
+export function validLogin(s) {
+  return typeof s === "string" &&
+    /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s);
+}
+
 export function validFullName(s) {
-  /* v157: dot segments rejected outright — "."/".." segments would be
-     normalized away by URL parsing and could retarget the GitHub path. */
-  if (typeof s !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(s)) return false;
-  return s.split("/").every((seg) => seg !== "." && seg !== ".."); /* ".github" stays valid */
+  /* GitHub calibre: owner is a real login (<=39, no underscore, no
+     edge hyphen); repo is 1-100 of [A-Za-z0-9._-] (".github" valid).
+     v157 dot segments stay rejected — "."/".." would be normalized
+     away by URL parsing and could retarget the GitHub path. */
+  if (typeof s !== "string" || s.length > 140) return false;
+  const slash = s.indexOf("/");
+  if (slash < 0 || slash !== s.lastIndexOf("/")) return false;
+  const owner = s.slice(0, slash), repo = s.slice(slash + 1);
+  return validLogin(owner) &&
+    /^[A-Za-z0-9._-]{1,100}$/.test(repo) && repo !== "." && repo !== "..";
+}
+
+export function validCommentKey(s) {
+  /* v167: news articles key comments as news:<base36 hash> — colon
+     form, because the old news/<hash> is indistinguishable from a
+     real GitHub repo owned by user "news" (their comments collided).
+     Legacy news/<hash> rows are read-aliased in comments.js. */
+  return validFullName(s) ||
+    (typeof s === "string" && /^news:[a-z0-9]{1,16}$/.test(s));
+}
+
+export function boolField(body, key) {
+  /* v167: mutation booleans are strict. Truthiness turned the string
+     "false" into approve/star/follow, and a missing field silently
+     defaulted to the destructive direction. Non-boolean = null,
+     and every caller answers a clean 400. */
+  return body && typeof body[key] === "boolean" ? body[key] : null;
 }
 
 /* v157 request-body system: every POST/PATCH handler reads its JSON

@@ -1398,7 +1398,7 @@ function cardHTML(it) {
     ${railAuthorHTML(it)}
     <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label rail-count">${fmt(it.stars)}</span></button>
     <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle"><span class="rail-icon">${ICONS.fork}</span></span><span class="label rail-count">${fmt(it.forks)}</span></button>
-    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(it.full_name)}">${T.comments}</span></button>
+    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(commentKey(it))}">${T.comments}</span></button>
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
   </div>`;
 }
@@ -4342,7 +4342,7 @@ async function loadNews() {
     if (!res.ok) throw new Error("news failed");
     const data = await res.json();
     newsCache = (data.items || []).map((n, i) => ({
-      kind: "news", full_name: "news/" + hashNum(n.url).toString(36), /* slash form: valid comment key */
+      kind: "news", full_name: "news/" + hashNum(n.url).toString(36), /* comment key is news:<hash>, see commentKey */
       owner: n.source, name: cleanNewsSummary(n.title), title: cleanNewsSummary(n.title), source: n.source,
       url: n.url, summary: cleanNewsSummary(n.summary), image: n.image, published: n.published,
       stars: 0, forks: 0, topics: [], channels: ["news"],
@@ -4375,7 +4375,7 @@ function newsCardHTML(it) {
     </div>
   </div>
   <div class="rail-actions">
-    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(it.full_name)}">${T.comments}</span></button>
+    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(commentKey(it))}">${T.comments}</span></button>
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
   </div>`;
 }
@@ -4491,6 +4491,13 @@ function persistCommentCounts() {
   Object.assign(commentCountCache, pruned);
   store.set("commentCounts", commentCountCache);
 }
+/* v167: news comment key uses colon form (news:<hash>) — the old
+   news/<hash> collided with a real repo owned by user "news".
+   Server read-aliases legacy rows; new writes use the colon key. */
+function commentKey(it) {
+  return it.kind === "news" || String(it.full_name).startsWith("news/")
+    ? "news:" + String(it.full_name).slice(5) : it.full_name;
+}
 function paintCommentCounts() {
   document.querySelectorAll("[data-comment-count]").forEach((el) => {
     const c = commentCountCache[el.dataset.commentCount];
@@ -4564,10 +4571,10 @@ async function openComments(it) {
   const listEl = $("#commentList");
   const load = async () => {
     try {
-      const res = await fetchTimeout(`/api/comments?repo=${encodeURIComponent(it.full_name)}`, { cache: "no-store" }, 9000);
+      const res = await fetchTimeout(`/api/comments?repo=${encodeURIComponent(commentKey(it))}`, { cache: "no-store" }, 9000);
       if (!res.ok) throw new Error("comments " + res.status);
       const data = await res.json();
-      commentCountCache[it.full_name] = { n: data.count || 0, ts: Date.now() };
+      commentCountCache[commentKey(it)] = { n: data.count || 0, ts: Date.now() };
       persistCommentCounts();
       paintCommentCounts();
       const titleEl = $("#commentsTitle");
@@ -4628,7 +4635,7 @@ async function openComments(it) {
     try {
       const res = await fetchTimeout("/api/comments", { method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repo: it.full_name, body: text, parent_id: replyTo }) }, 10000);
+        body: JSON.stringify({ repo: commentKey(it), body: text, parent_id: replyTo }) }, 10000);
       const data = await res.json();
       if (res.status === 429) { toast(T.commentRate); return; }
       if (res.status === 401) { sessionExpired(it, null); return; }
@@ -4889,7 +4896,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js");
+    const { qrMatrix } = await import("/qr.js?v=167") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

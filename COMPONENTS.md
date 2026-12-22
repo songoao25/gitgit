@@ -301,3 +301,5 @@
 - v165 拼音谐音审核体系：评论审核加拼音流匹配——汉字转无声调拼音、拉丁字母保留、声调数字/标点/emoji 丢弃、未映射汉字作分隔符断序列，词表同流折叠，dubo/du博/赌bo/dǔbó/du1bo2/堵博/加威心赚钱/加vx日赚等混排谐音全进待审核；联系方式（微信/vx/wx/v/q）与赚钱语境同现才命中，加微信交流不误伤。故意不映射独/读/度（独播）、转（转钱）、好（卖好）、马（接马）、线（套线）、站（刷站）；短词 dubo/liusi 在更长纯拉丁词内（Dubois）不命中。命中仍只待审核不自动判罚。
 
 - v166 缓存头体系：session.js `json()` 只有 Set-Cookie 用 append，其余头一律 set 替换——旧 append 把默认 no-store 与 public 叠成 `no-store, public, max-age=60, s-maxage=300`（线上实测），no-store 压过 public，资讯/评论的公开缓存从未生效、每次请求打 RSS/D1。私有接口保持默认 no-store；公开接口（资讯列表/全文、评论线程/计数）传单个明确 Cache-Control 并带 stale-while-revalidate；资讯空结果负缓存缩短（60/300），禁上游瞬时失败把空文章钉在边缘 15 分钟。
+
+- v167 严格标识/类型体系：session.js 单源 validLogin（≤39、无下划线、无边缘连字符）/validFullName（owner 真 login、repo 1–100、总长封顶）/validCommentKey（仓库或 news:<base36>；旧 news/<hash> 与真实用户 news 的仓库撞名，服务端读别名兼容旧评论、新写冒号键）/boolField（变更布尔严格 boolean，字符串 "false"/缺字段一律 400，禁真值判断把拒绝变批准）。follow/profile 共用 validLogin 禁各写正则。无版本图标 URL 禁 immutable（图标未定版，同 URL 换图会被钉一年），qr.js 动态导入带 ?v= 与 app/css 同版。

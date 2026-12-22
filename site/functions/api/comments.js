@@ -8,7 +8,7 @@
    POST /api/comments {action:"delete", id}  own comment only
    POST /api/comments {action:"review", id, approve}  owner only
    GET  /api/comments?held=1                 owner review queue */
-import { json, getSession, validFullName, readJsonBody, sameOrigin, isOwner } from "../_lib/session.js";
+import { json, getSession, validCommentKey, boolField, readJsonBody, sameOrigin, isOwner } from "../_lib/session.js";
 import { moderationVerdict } from "../_lib/moderation.js";
 
 /* v157: comment ids are positive integers; anything else is a clean
@@ -16,6 +16,13 @@ import { moderationVerdict } from "../_lib/moderation.js";
 function commentId(v) {
   const id = Number(v);
   return Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+
+/* v167: pre-v167 news comments live under news/<hash>, which collides
+   with a real repo owned by user "news". New writes use news:<hash>;
+   reads alias the legacy key in so old threads stay visible. */
+function legacyNewsKey(key) {
+  return key.startsWith("news:") ? "news/" + key.slice(5) : null;
 }
 
 function rowOut(r) {
@@ -51,15 +58,18 @@ async function commentsGet({ request, env }) {
 
   const countsParam = url.searchParams.get("counts");
   if (countsParam) {
-    const repos = countsParam.split(",").filter(validFullName).slice(0, 30);
+    const repos = [...new Set(countsParam.split(","))].filter(validCommentKey).slice(0, 30); /* v167 dedupe + comment keys */
     const counts = {};
     if (repos.length) {
-      const marks = repos.map(() => "?").join(",");
+      const expanded = repos.flatMap((r) => [r, legacyNewsKey(r)].filter(Boolean));
+      const marks = expanded.map(() => "?").join(",");
       const { results } = await env.DB.prepare(
         `SELECT repo, COUNT(*) AS n FROM comments
          WHERE status='visible' AND repo IN (${marks}) GROUP BY repo`)
-        .bind(...repos).all();
-      for (const r of results) counts[r.repo] = r.n;
+        .bind(...expanded).all();
+      const byKey = {};
+      for (const r of results) byKey[r.repo] = r.n;
+      for (const r of repos) counts[r] = (byKey[r] || 0) + (byKey[legacyNewsKey(r)] || 0);
     }
     for (const r of repos) counts[r] = counts[r] || 0;
     return json({ counts }, 200, {
@@ -68,9 +78,11 @@ async function commentsGet({ request, env }) {
   }
 
   const repo = url.searchParams.get("repo") || "";
-  if (!validFullName(repo)) return json({ error: "bad repo" }, 400);
+  if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
+  const keys = [repo, legacyNewsKey(repo)].filter(Boolean); /* v167 alias */
+  const keyMarks = keys.map(() => "?").join(",");
   const { results } = await env.DB.prepare(
-    `SELECT * FROM (SELECT * FROM comments WHERE repo=? AND status='visible' ORDER BY created_at DESC LIMIT 300) ORDER BY created_at ASC`).bind(repo).all();
+    `SELECT * FROM (SELECT * FROM comments WHERE repo IN (${keyMarks}) AND status='visible' ORDER BY created_at DESC LIMIT 300) ORDER BY created_at ASC`).bind(...keys).all();
   const byId = new Map(results.map((r) => [r.id, rowOut(r)]));
   const roots = [];
   for (const r of results) {
@@ -82,8 +94,8 @@ async function commentsGet({ request, env }) {
   roots.reverse(); /* newest threads first, replies chronological */
   /* v157: count is the real visible total, not the 300-row page size */
   const total = await env.DB.prepare(
-    "SELECT COUNT(*) AS n FROM comments WHERE repo=? AND status='visible'")
-    .bind(repo).first();
+    `SELECT COUNT(*) AS n FROM comments WHERE repo IN (${keyMarks}) AND status='visible'`)
+    .bind(...keys).first();
   return json({ repo, count: total?.n ?? results.length, comments: roots }, 200, {
     "Cache-Control": "public, max-age=15, s-maxage=60, stale-while-revalidate=120", /* v166 */
   });
@@ -132,10 +144,12 @@ async function commentsPost({ request, env }) {
     if (!isOwner(sess)) return json({ error: "forbidden" }, 403); /* v163 uid, not login */
     const id = commentId(body.id);
     if (!id) return json({ error: "bad id" }, 400);
+    const approve = boolField(body, "approve"); /* v167: "false" string must never approve */
+    if (approve === null) return json({ error: "bad approve" }, 400);
     const res = await env.DB.prepare(
       "UPDATE comments SET status=?, reports=0 WHERE id=? AND status='held'")
-      .bind(body.approve ? "visible" : "deleted", id).run();
-    if (body.approve) {
+      .bind(approve ? "visible" : "deleted", id).run();
+    if (approve) {
       await env.DB.prepare("DELETE FROM comment_reports WHERE comment_id=?")
         .bind(id).run();
     }
@@ -145,16 +159,17 @@ async function commentsPost({ request, env }) {
   /* create */
   const repo = body.repo || "";
   const text = typeof body.body === "string" ? body.body.trim() : "";
-  if (!validFullName(repo)) return json({ error: "bad repo" }, 400);
+  if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
   if (!text || text.length > 500) return json({ error: "bad body" }, 400);
   const parentId = body.parent_id ? commentId(body.parent_id) : null;
   if (body.parent_id && !parentId) return json({ error: "bad parent" }, 400);
   if (parentId) {
     /* v163 two-level tree: replies attach to root threads only, so the
        tree can never grow unbounded nesting depth via the API */
+    const parentKeys = [repo, legacyNewsKey(repo)].filter(Boolean);
     const parent = await env.DB.prepare(
-      "SELECT id FROM comments WHERE id=? AND repo=? AND status='visible' AND parent_id IS NULL")
-      .bind(parentId, repo).first();
+      `SELECT id FROM comments WHERE id=? AND repo IN (${parentKeys.map(() => "?").join(",")}) AND status='visible' AND parent_id IS NULL`)
+      .bind(parentId, ...parentKeys).first();
     if (!parent) return json({ error: "bad parent" }, 400);
   }
   const verdict = moderationVerdict(text);

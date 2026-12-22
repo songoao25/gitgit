@@ -2,15 +2,14 @@
    GitHub quota (5000/hr) via the thin session proxy, instead of the
    visitor-IP unauthenticated 60/hr that rate-limits profile pages.
    Returns raw GitHub shapes; client shaping stays single-source. */
-import { json, getSession, ghFetch } from "../_lib/session.js";
+import { json, getSession, ghFetch, validLogin } from "../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
   const login = new URL(request.url).searchParams.get("login") || "";
-  /* v160: real GitHub login charset (no underscore, no edge hyphen),
-     same rule as /api/follow — one login system site-wide */
-  if (!/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(login)) {
+  /* v167: one login system site-wide (session.js validLogin) */
+  if (!validLogin(login)) {
     return json({ error: "bad login" }, 400);
   }
   /* v137 profile calibre: repos/starred paginate to 300, counts in UI

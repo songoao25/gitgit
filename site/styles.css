@@ -4688,3 +4688,9 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    (phonetic stream, mixed-script and homophone evasions held for
    review, legitimate look-alikes excluded; server logic) */
 /* v166 audit batch: cache-header system (json() replaces, only Set-Cookie appends; public news/comments caching actually effective, private stays no-store) */
+
+/* v167 audit batch: strict identity/type system — one validLogin/
+   validFullName/validCommentKey/boolField in session.js; news comment
+   keys never reach star/fork, string "false" never approves/stars/
+   follows, unversioned icons no longer immutable, qr.js versioned
+   (logic; no visual delta) */

@@ -1,9 +1,7 @@
 /* /api/follow — GET ?login= follow state; POST {login, following}
    real GitHub follow/unfollow with the user's own token. Thin proxy:
    the token lives in an httpOnly cookie JS must never read. */
-import { json, getSession, ghFetch, readJsonBody, sameOrigin } from "../_lib/session.js";
-
-const LOGIN_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/;
+import { json, getSession, ghFetch, validLogin, boolField, readJsonBody, sameOrigin } from "../_lib/session.js";
 
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: "cross-origin" }, 403);
@@ -11,9 +9,10 @@ export async function onRequestPost({ request, env }) {
   if (!sess) return json({ error: "unauthorized" }, 401);
   const body = await readJsonBody(request);
   if (!body) return json({ error: "bad json" }, 400);
-  if (!LOGIN_RE.test(body.login || "")) return json({ error: "bad login" }, 400);
+  if (!validLogin(body.login)) return json({ error: "bad login" }, 400);
   if (body.login.toLowerCase() === sess.login.toLowerCase()) return json({ error: "self" }, 400);
-  const want = body.following !== false;
+  const want = boolField(body, "following"); /* v167 strict boolean */
+  if (want === null) return json({ error: "bad following" }, 400);
   const res = await ghFetch(sess.token, `/user/following/${body.login}`, {
     method: want ? "PUT" : "DELETE",
     headers: { "Content-Length": "0" },
@@ -27,7 +26,7 @@ export async function onRequestGet({ request, env }) {
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
   const login = new URL(request.url).searchParams.get("login") || "";
-  if (!LOGIN_RE.test(login)) return json({ error: "bad login" }, 400);
+  if (!validLogin(login)) return json({ error: "bad login" }, 400);
   if (login.toLowerCase() === sess.login.toLowerCase()) return json({ following: false, is_self: true });
   const res = await ghFetch(sess.token, `/user/following/${login}`);
   /* v160: 204 = following, 404 = not following; anything else

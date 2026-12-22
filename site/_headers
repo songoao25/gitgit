@@ -12,10 +12,15 @@
 /app.js
   Cache-Control: public, max-age=31536000, immutable
 
+# v167: icons are unversioned URLs and the icon is not finalised —
+# immutable would pin a replaced icon for a year on returning devices.
 /icon-192.png
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400
 
 /icon-512.png
+  Cache-Control: public, max-age=86400
+
+/qr.js
   Cache-Control: public, max-age=31536000, immutable
 
 /favicon.svg
