@@ -18,7 +18,7 @@ const STR = {
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请四项最小权限：公开仓库的星标/复刻、读取你的公开资料、关注作者、读取通知把与你相关的项目补进信息流；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
     pendingStar: (n) => `登录回来会自动帮你星标 ${n}，不用再点一次。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
-    loginBtn: "用 GitHub 登录", later: "以后再说",
+    loginBtn: "用 GitHub 登录", loginLater: "以后再说",
     savedLocal: "已星标到本地，登录后同步到 GitHub",
     starred: "已星标到你的 GitHub", unstarred: "已取消星标", starFail: "星标没成功，稍后再试",
     forkTitle: (n) => `复刻 ${n}？`,
@@ -81,7 +81,7 @@ const STR = {
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Only four minimal scopes: star/fork public repos, read your public profile, follow authors, read notifications to blend repos related to you into your feed. No private repos. Your token is stored encrypted server-side; revoke anytime in GitHub settings.",
     pendingStar: (n) => `When you come back, we'll star ${n} for you automatically — no second tap.`,
     pendingFork: (n) => `When you come back, you'll land on this card to confirm forking ${n}.`,
-    loginBtn: "Sign in with GitHub", later: "Later",
+    loginBtn: "Sign in with GitHub", loginLater: "Later",
     savedLocal: "Saved locally — sign in to sync as a GitHub star",
     starred: "Starred on your GitHub", unstarred: "Star removed", starFail: "Star failed, try again",
     forkTitle: (n) => `Fork ${n}?`,
@@ -2185,8 +2185,9 @@ async function setStar(it, card, want) {
     });
     if (res.status === 401) {
       if (want) { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
+      else { auth.starred.add(full); it.stars += 1; }
       if (card) refreshStarBtn(card);
-      sessionExpired(it, "star");
+      sessionExpired(want ? it : null, want ? "star" : "me");
       return;
     }
     if (!res.ok) throw new Error("star failed");
@@ -2217,14 +2218,16 @@ function openLoginSheet(it, type) {
         : auth.configured
           ? `<a class="btn github" href="/api/auth/login">${T.loginBtn}</a>`
           : `<button class="btn github" disabled>${T.loginSoon}</button>`}
-      <button class="btn danger-ghost" id="sheetLater">${T.later}</button>
+      <button class="btn danger-ghost" id="sheetLater">${T.loginLater}</button>
     </div>`);
   $("#sheetLater")?.addEventListener("click", () => { clearPending(); closeSheet(); });
-  if (auth.state !== "ready") {
+  if (auth.state !== "ready" && !openLoginSheet._retried) {
+    openLoginSheet._retried = true;
     loadAuth().then(() => {
-      if (sheetEl.hidden) return;
+      openLoginSheet._retried = false;
+      if (sheetEl.hidden || auth.state !== "ready") return;
       if (auth.user) { closeSheet(); return; }
-      openLoginSheet(it, type); // re-render with the confirmed state
+      openLoginSheet(it, type);
     });
   }
 }
@@ -3581,9 +3584,11 @@ function openNewsPost(it) {
   /* Full text in-site: RSS only carries an excerpt ending in [...];
      /api/news?article= extracts the original body. Summary shows
      instantly, paragraphs replace it, each auto-translated. */
+  const newsToken = (openNewsDetail._t = (openNewsDetail._t || 0) + 1);
   fetch(`/api/news?article=${encodeURIComponent(it.url)}`)
     .then((r) => r.json())
     .then((art) => {
+      if (newsToken !== openNewsDetail._t) return;
       const bodyEl = $("#newsBody");
       if (!bodyEl) return;
       const paras = art.paragraphs || [];
@@ -3936,7 +3941,7 @@ async function renderLibrary(tab, backFn) {
   showView("library");
   if (location.pathname !== "/library") history.pushState(null, "", "/library");
   const list = (tab === "later" ? laterList : historyList)
-    .filter((h) => !String(h.full_name || "").startsWith("News:"));
+    .filter((h) => !String(h.full_name || "").startsWith("news/"));
   libraryEl.innerHTML = `
   <div class="settings-wrap">
     <div class="profile-topbar">

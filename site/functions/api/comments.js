@@ -53,8 +53,7 @@ export async function onRequestGet({ request, env }) {
   const repo = url.searchParams.get("repo") || "";
   if (!validFullName(repo)) return json({ error: "bad repo" }, 400);
   const { results } = await env.DB.prepare(
-    `SELECT * FROM comments WHERE repo=? AND status='visible'
-     ORDER BY created_at ASC LIMIT 300`).bind(repo).all();
+    `SELECT * FROM (SELECT * FROM comments WHERE repo=? AND status='visible' ORDER BY created_at DESC LIMIT 300) ORDER BY created_at ASC`).bind(repo).all();
   const byId = new Map(results.map((r) => [r.id, rowOut(r)]));
   const roots = [];
   for (const r of results) {

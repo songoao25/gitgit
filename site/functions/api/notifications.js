@@ -27,7 +27,7 @@ export async function onRequestPatch({ request, env }) {
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
   let body = {};
-  try { body = await request.json(); } catch { /* empty */ }
+  try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
   const path = body.id
     ? `/notifications/threads/${encodeURIComponent(body.id)}`
     : "/notifications";

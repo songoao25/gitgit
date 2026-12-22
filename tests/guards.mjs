@@ -322,7 +322,7 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   check("v52 loading labeled primer spinner", app.includes("sk-loading") && app.includes("loadingShort") && css.includes("animation: spin 1s linear infinite"));
   check("v52 page system no top blank", css.includes('#discover, #settings, #search, #library {\n  padding-top: calc(var(--safe-top) + var(--sp-6))')
     && css.includes('body[data-view="notifications"] #topbar { display: none; }'));
-  check("v52 history excludes news", app.includes('kind !== "news"') && app.includes('startsWith("News:")'));
+  check("v52 history excludes news", app.includes('kind !== "news"') && app.includes('startsWith("news/")'));
   check("v52 badge only when loaded", app.includes("syncBadge") && css.includes(".media-badge.show"));
   check("v52 rail no circle disc", css.includes("rail Douyin-style") && css.includes(".rail-btn .ic {\n  width: 28px"));
   check("v52 author row follow everywhere", app.includes("authorRowHTML") && app.includes("data-follow") && css.includes(".follow-pill"));
