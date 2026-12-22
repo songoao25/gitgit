@@ -4765,3 +4765,6 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    selection follows translation target vs UI language (logic only) */
 
 /* v174 audit batch: entity-decoding system (app/enrich/news one map) */
+
+/* v175 audit batch: pool-fallback phase-lock (55min threshold) +
+   guards CI ships push_repo.py (ops only, no visual change) */

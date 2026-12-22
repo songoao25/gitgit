@@ -150,7 +150,7 @@
 - v29 topbar (superseded，液态玻璃已抛弃、顶栏现行文字标签无遮罩): one floating liquid-glass shell (56px pill, squircle) = brand + scrolling channels (both-edge fade, no track/groove) + avatar/info; selected chip = single clipped pill indicator, no crescent. Directions weighed: Douyin text tabs / iOS27 integrated glass bar (chosen) / Primer header+segmented.
 - v29 glass highlight: ONE top rim only (--edge-hl single inset, specular 0.16/1px); surface inherits host radius+corner-shape+clip.
 - v29 icons: all GitHub Octicons 16 grid (github mark excepted), ladder 15/18/20/22, grid optical centering, currentColor dark/light.
-- Feed patrol: .github/workflows/feed-patrol.yml every 30min, pool >70min stale re-triggers feed build.
+- Feed patrol: .github/workflows/feed-patrol.yml every 30min, pool >55min stale re-triggers feed build (v175 phase-lock, see below).
 
 ## v39 媒体兜底 + 数据行（2026-12-21）— 部分 superseded（手机隐藏复刻数已废，侧轨现行见 v136）
 - 媒体兜底 `.slide-fallback`（`.fb-owner/.fb-name/.fb-hook/.fb-lang`）：每张轮播 slide 自带排版兜底组（作者/项目名/钩子/语言居中成组），位于媒体之下。加载中与失败态显示兜底，绝不空渐变；媒体加载成功淡入覆盖且兜底隐藏（contain 留边不露字）；单张失败保留槽位显示兜底，圆点/索引不变。视频以 loadeddata 为加载门。旧卡级 `.media-fallback` 已移除（曾被轮播不透明渐变盖住）；作品卡 `.work-fallback` 不变。
@@ -315,3 +315,4 @@
 - v172 复制/分享体系：全部复制按钮走单源 `copyText`（Clipboard API 仅安全上下文，失败降级临时 textarea+execCommand，成功/失败都如实 toast，禁 catch 吞错点复制毫无反应）；分享走 `shareOrCopy`，只有 AbortError 算用户取消，其余分享失败降级复制链接；海报保存报「图片已保存」禁误报已复制。
 - v173 内容语言体系：`contentLang()` 单源决定仓库内容选版语言——自动翻译开时跟翻译目标、关时跟界面语言；卡片摘要/详情摘要/README 选版全走它，禁按界面语言选版又按目标语言翻译（英文界面漏中文摘要、中文界面+英文目标白译中文摘要）。摘要按段落语言挑（summary 字段本身可为中文，19/420 池实测），summary_zh 只作中文内容候选。翻译目标「跟随系统」实际跟界面语言，改名「跟随界面/Match UI」禁误导；跨标签改翻译设置同步重载。
 - v174 实体解码体系：app.js/enrich.js/news.js 三处共用同一 ENT_MAP（排版引号/破折号、货币、符号、希腊字母、常见重音字母）+ 十六进制/十进制/命名实体 + 双重编码循环，守卫断言三份 map 逐字一致。旧资讯解码器无十六进制、命名实体几乎全缺，RSS 标题/摘要可漏 raw `&#x2019;`/`&rsquo;`，且解码顺序双重解码不一致；客户端/enrich map 缺 rsquo/ldquo 等，钩子/摘要同样漏 raw 实体。禁各写一份实体表。
+- v175 池兜底相位锁定 + guards CI 体系：Muse 小时检查在北京 :20、dispatch 的池约 :22 生成，下一次检查池龄恒约 58 分钟；70 分钟阈值必跳过、118 分钟才触发，GitHub schedule 掉线（feed UTC :23 与 patrol :17/:47 整轮缺席是常态）时池退化为 2 小时一刷（2026-12-23 01:22→03:20 实证，1h46 未刷即此因，非兜底没跑：02:20 检查按旧阈值正确跳过）。Muse 定时与 feed-patrol 双阈值同改 55 分钟，禁单改一处、禁回 70。guards CI 此前每次 push 全红：守卫读 push_repo.py（串行锁/池排除断言）但它不在 push FILES 清单、从没进仓，CI ENOENT 崩、本地有文件全绿；push_repo.py 与当轮 shot 脚本必须登记 FILES，守卫断言锁死。

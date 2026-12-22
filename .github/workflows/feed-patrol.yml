@@ -1,7 +1,12 @@
 name: Feed pool patrol
 
-# Fallback: if the hourly pool is >70 minutes stale (missed/failed
+# Fallback: if the hourly pool is >55 minutes stale (missed/failed
 # schedule), re-trigger the build. Cheap: one checkout + one API call.
+# 55, not 70 (v175 phase-lock): the Muse hourly check runs at :20
+# Beijing and the pool it dispatched lands ~:22, so the next check
+# always sees age ~58min. A 70min threshold skipped that check and
+# only fired at ~118min — with GitHub schedule dropped, the pool
+# silently degraded to a 2-hour cadence (2026-12-23 01:22->03:20).
 on:
   schedule:
     # Avoid :00/:30 (schedule congestion); patrol had zero runs on */30.
@@ -29,7 +34,7 @@ jobs:
           gen = datetime.fromisoformat(d["generated_at"].replace("Z", "+00:00"))
           age_min = (datetime.now(timezone.utc) - gen).total_seconds() / 60
           print(f"pool generated_at={d['generated_at']} age={age_min:.0f}min items={len(d.get('items', []))}")
-          if age_min <= 70:
+          if age_min <= 55:
               print("fresh enough, no action")
               raise SystemExit(0)
           req = urllib.request.Request(
