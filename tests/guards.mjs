@@ -345,7 +345,11 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
     && css.includes(".tr-toggle {"));
   check("v54 translate engines race", app.includes("Promise.any(race)") && app.includes("__trCoolEdge")
     && app.includes("TR_CODES"));
-  check("v54 tags one system", css.includes(".topic-chip, .smart-chip {\n  height: 28px;"));
+  check("v56 tags no capsule stack", css.includes(".topic-row {\n  flex-wrap: nowrap; overflow: hidden; max-height: 24px;")
+    && app.includes('class="meta-text"') && !app.includes('class="smart-chip"'));
+  check("v56 titles unified", app.includes('history: "历史"') && !app.includes("观看历史")
+    && app.includes('navMe: "个人主页"'));
+  check("v56 tr pending small", css.includes(".tr-pending {\n  color: var(--muted); font-size: 14px !important;"));
   check("v54 smart carousel info joins media", app.includes("smart carousel: media first"));
   check("v54 sheet opens at top", css.includes("#sheetBody { overflow-anchor: none; }")
     && app.includes("every sheet opens at the first screen"));
