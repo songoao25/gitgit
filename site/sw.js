@@ -1,7 +1,7 @@
 /* gitgit service worker: app-shell cache + offline fallback.
    API requests always go to network; feed.json is network-first below. */
-const CACHE = "gitgit-shell-v157";
-const SHELL = ["/", "/styles.css?v=157", "/app.js?v=157", "/manifest.webmanifest", "/favicon.svg"];
+const CACHE = "gitgit-shell-v158";
+const SHELL = ["/", "/styles.css?v=158", "/app.js?v=158", "/manifest.webmanifest", "/favicon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -23,21 +23,29 @@ self.addEventListener("fetch", (e) => {
         caches.match("/").then((hit) => hit || new Response(
           "<!doctype html><meta charset=utf-8><title>gitgit</title>" +
           "<body style='background:#000;color:#fff;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0'>" +
-          "<div style='text-align:center'><h1 style='font-family:Georgia'>gitgit</h1><p>离线了，连上网再刷。</p></div>",
+          `<div style='text-align:center'><h1 style='font-family:Georgia'>gitgit</h1><p>${(navigator.language || "").toLowerCase().startsWith("zh") ? "离线了，连上网再刷。" : "You are offline. Reconnect to keep swiping."}</p></div>`,
           { headers: { "Content-Type": "text/html; charset=utf-8" } }
         ))
       )
     );
     return;
   }
-  // JS/CSS: network-first so deploys take effect immediately; cache = offline fallback.
+  /* v158 cache discipline: only small static shell assets are cached.
+     Downloads (APK), range requests and partial/opaque responses must
+     never enter the cache — a 206 put() throws and a cached APK bloats
+     storage until the shell itself gets evicted. */
+  const cacheable = /\.(?:js|css|webmanifest|svg|png|json)$/.test(url.pathname)
+    && !url.pathname.startsWith("/download/")
+    && !e.request.headers.has("range");
   e.respondWith(
     fetch(e.request).then((res) => {
-      if (res.ok) {
+      if (cacheable && res.status === 200 && res.type === "basic") {
         const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       }
       return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
+    }).catch(() => cacheable
+      ? caches.match(e.request, { ignoreSearch: true })
+      : Response.error())
   );
 });

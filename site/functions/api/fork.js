@@ -1,9 +1,10 @@
 /* POST /api/fork {full_name} — real GitHub fork with the user's token.
    UI asks for confirmation first; this endpoint just executes. */
-import { json, getSession, ghFetch, validFullName, readJsonBody } from "../_lib/session.js";
+import { json, getSession, ghFetch, validFullName, readJsonBody, sameOrigin } from "../_lib/session.js";
 import { countEvent } from "../_lib/stats.js";
 
 export async function onRequestPost({ request, env }) {
+  if (!sameOrigin(request)) return json({ error: "cross-origin" }, 403);
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
   const body = await readJsonBody(request);

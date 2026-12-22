@@ -136,7 +136,8 @@ export async function getStarred(env, sess) {
     const res = await ghFetch(sess.token,
       `/user/starred?per_page=100&page=${n}&sort=created&direction=desc`);
     if (!res.ok) { const e = new Error(`github ${res.status}`); e.status = res.status; throw e; }
-    return res.json();
+    const batch = await res.json();
+    return Array.isArray(batch) ? batch : []; /* v158 shape guard */
   };
   const first = await page(1); eat(first);
   if (first.length === 100) {
@@ -144,6 +145,21 @@ export async function getStarred(env, sess) {
     for (const batch of rest) { eat(batch); if (batch.length < 100) break; }
   }
   return { names, langs, topics, truncated: names.length >= 1000 };
+}
+
+/* v158 mutation origin system: cookie-authenticated POST/PATCH must be
+   same-origin. SameSite=Lax already withholds the cookie cross-site,
+   but same-site subdomains and older browsers are not covered; an
+   explicit Origin / Sec-Fetch-Site check closes both. Requests with
+   neither header (non-browser clients) pass — they carry no ambient
+   cookie authority to abuse. */
+export function sameOrigin(request) {
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return false;
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try { return new URL(origin).origin === new URL(request.url).origin; }
+  catch { return false; }
 }
 
 export function validFullName(s) {

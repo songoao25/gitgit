@@ -8,7 +8,7 @@
    POST /api/comments {action:"delete", id}  own comment only
    POST /api/comments {action:"review", id, approve}  owner only
    GET  /api/comments?held=1                 owner review queue */
-import { json, getSession, validFullName, readJsonBody } from "../_lib/session.js";
+import { json, getSession, validFullName, readJsonBody, sameOrigin } from "../_lib/session.js";
 import { moderationVerdict } from "../_lib/moderation.js";
 
 const OWNER_LOGIN = "songoao25";
@@ -80,6 +80,7 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (!sameOrigin(request)) return json({ error: "cross-origin" }, 403);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);

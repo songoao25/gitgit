@@ -16,7 +16,9 @@ export async function onRequestGet({ request, env }) {
     for (let n = 1; n <= 3; n++) {
       const r = await ghFetch(sess.token, `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${n}`);
       if (!r.ok) { if (n === 1) throw Object.assign(new Error(`github ${r.status}`), { status: r.status }); break; }
-      const batch = await r.json(); out.push(...batch);
+      const batch = await r.json().catch(() => null);
+      if (!Array.isArray(batch)) { if (n === 1) throw Object.assign(new Error("github shape"), { status: 502 }); break; }
+      out.push(...batch);
       if (batch.length < 100) break;
     }
     return out;
@@ -27,7 +29,12 @@ export async function onRequestGet({ request, env }) {
     pages(`/users/${login}/starred`),
     ghFetch(sess.token, `/user/following/${login}`),
   ]);
-  const body = async (r) => (r.status === "fulfilled" && (r.value.ok === undefined || r.value.ok) ? (Array.isArray(r.value) ? r.value : r.value.json()) : null);
+  const body = async (r) => {
+    if (r.status !== "fulfilled") return null;
+    if (Array.isArray(r.value)) return r.value;
+    if (!r.value.ok) return null;
+    return r.value.json().catch(() => null); /* v158: bad JSON = partial, not 500 */
+  };
   const [user, repos, starred] = await Promise.all([body(uR), body(reposR), body(starredR)]);
   const statusOf = (r) => (r.status === "fulfilled" ? (r.value.status || 200) : (r.reason?.status || 0));
   const rateLimited = [uR, reposR, starredR].some((r) => [403, 429].includes(statusOf(r)));

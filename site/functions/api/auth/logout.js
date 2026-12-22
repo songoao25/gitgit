@@ -1,8 +1,9 @@
 /* POST /api/auth/logout — clear the session cookie and best-effort revoke
    the GitHub grant so the token stops working everywhere. */
-import { getSession, sessionCookie, oauthCookie } from "../../_lib/session.js";
+import { getSession, sessionCookie, oauthCookie, sameOrigin } from "../../_lib/session.js";
 
 export async function onRequestPost({ request, env }) {
+  if (!sameOrigin(request)) return new Response(JSON.stringify({ error: "cross-origin" }), { status: 403, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   const sess = await getSession(env, request);
   if (sess?.token && env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
     try {
