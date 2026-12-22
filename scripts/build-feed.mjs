@@ -507,7 +507,7 @@ async function main() {
   const prevItems = prev.items || [];
   const decision = publishDecision(feed, prev, prevAge);
   for (const w of decision.warn) { warnings.push(w); console.log("WARNING " + w); }
-  const schema = validatePool(feed, { now });
+  const schema = validatePool(feed, { now: Date.now() }); /* v202 build-start now rejected >5min builds */
   if (decision.block.length || schema.fail.length) {
     console.error("publish gate: " + [...decision.block, ...schema.fail].join("; ") +
       "; keeping previous feed.json");
@@ -517,7 +517,7 @@ async function main() {
      the 900k hard line is unconditional (same semantics as
      checker — stale-escape writing over it froze the commit) */
   const { text: finalText, bytes } = trimToBudget(feed, POOL_SOFT_BYTES);
-  const postSchema = validatePool(feed, { now, bytes });
+  const postSchema = validatePool(feed, { now: Date.now(), bytes });
   const postDecision = publishDecision(feed, prev, prevAge);
   if (postSchema.fail.length || postDecision.block.length) {
     console.error("post-trim gate: " +

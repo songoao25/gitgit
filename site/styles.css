@@ -4988,3 +4988,25 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 @media (prefers-reduced-motion: reduce) {
   body[data-view="home"] #topbar { animation: none; }
 }
+
+/* v202 audit batch: v193 safe-area layer source-order regression.
+   Tablet sheet (760-1023) is centred by a negative margin; the
+   safe-area margin override pushed it half off-screen (close
+   button unreachable). Desktop secondary pages clear the fixed
+   left rail via padding-left 220/252px; the safe-area padding
+   override erased that clearance. Safe insets ADD to layout
+   offsets, never replace them. */
+@media (min-width: 760px) and (max-width: 1023px) {
+  #sheet { margin-left: calc(var(--sp-280) * -1 + var(--safe-left)); margin-right: 0; }
+}
+@media (min-width: 1024px) {
+  #profile, #discover, #settings, #search, #library, #notifications {
+    padding-left: calc(var(--sp-220) + var(--safe-left));
+    padding-right: calc(var(--sp-16) + var(--safe-right));
+  }
+}
+@media (min-width: 1280px) {
+  #profile, #discover, #settings, #search, #library, #notifications {
+    padding-left: calc(var(--sp-252) + var(--safe-left));
+  }
+}

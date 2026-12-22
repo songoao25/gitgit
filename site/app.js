@@ -1555,7 +1555,7 @@ function revealTrToggle(el) {
      toggle on the page (pending/failed/offscreen included), and
      a card toggle covering hook+summary lights only when BOTH
      are done. No scope = no reveal (document fallback deleted). */
-  const scope = el.closest(".card, .sheet, .detail-rail, .news-card");
+  const scope = el.closest(".card, #sheet, .detail-rail, .news-card") /* v202 #sheet has no .sheet class */;
   if (!scope) return;
   const segs = scope.querySelectorAll("[data-tr-original]");
   const allDone = [...segs].every((s) =>
@@ -1625,7 +1625,9 @@ function wireNewsZh(textEl, original, quiet, prio = 3) {
       if (n < 1 && prio <= 1) attempt(n + 1); /* v187 no retry storm */
       else { textEl.classList.remove("tr-pending", "tr-pending-quiet");
         trSetState(textEl, "failed");
-        textEl.textContent = LANG === "zh" ? "翻译暂时没出来，稍后再试。" : "Translation unavailable."; } });
+        /* v202 failure restores the original, never replaces it
+           with an error sentence the user cannot undo */
+        textEl.textContent = original; } });
   attempt(0);
 }
 
@@ -6578,7 +6580,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=201") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=202") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

@@ -6,7 +6,7 @@
    sendBeacon/fetch always carries at least one of those headers.
    v183: counting runs in waitUntil with a timeout and fails
    closed; the beacon response never waits on it. */
-import { json, sameOrigin } from "../_lib/session.js";
+import { json, sameOrigin, chargeIp, rateLimitedResponse } from "../_lib/session.js";
 import { countEventOnce } from "../_lib/stats.js";
 
 export async function onRequestPost(ctx) {
@@ -22,6 +22,8 @@ export async function onRequestPost(ctx) {
      rotating it bypassed the per-IP dedupe; absent header fails
      closed downstream (no key, no count) */
   const ip = request.headers.get("cf-connecting-ip") || "";
+  const retry = chargeIp(request, 1); /* v202 only unbraked write path */
+  if (retry !== null) return rateLimitedResponse(retry);
   countEventOnce(env, "visit", ip, ctx);
   return json({ ok: true });
 }

@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }) {
   if (body.login.toLowerCase() === sess.login.toLowerCase()) return json({ error: "self" }, 400);
   const want = boolField(body, "following"); /* v167 strict boolean */
   if (want === null) return json({ error: "bad following" }, 400);
-  const retry = chargeUid(sess.uid, [["mutation", 1]]); /* v191 */
+  const retry = chargeUid(sess.uid, [["mutation", 1], ["social", 1]]) /* v202 */; /* v191 */
   if (retry !== null) return rateLimitedResponse(retry);
   const res = await ghFetch(sess.token, `/user/following/${body.login}`, {
     method: want ? "PUT" : "DELETE",

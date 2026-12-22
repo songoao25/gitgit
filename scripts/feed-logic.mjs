@@ -466,6 +466,23 @@ export function sanitizePrevItems(items, now = Date.now()) {
     if (it.media != null && !poolMediaUrlOk(it.media)) delete it.media;
     if (it.url != null && it.url !== `https://github.com/${it.full_name}`) delete it.url;
     if (it.deploy != null && !Array.isArray(it.deploy)) delete it.deploy;
+    /* v202 sanitize remainder: string/deploy-entry/media kwh poison
+       survived quarantine and froze the pool hourly */
+    for (const f of ["description", "hook", "summary", "summary_zh",
+        "language", "license", "default_branch", "install"])
+      if (it[f] != null && typeof it[f] !== "string") delete it[f];
+    if (Array.isArray(it.deploy))
+      it.deploy = it.deploy.filter((d) => { if (!d || typeof d !== "object" ||
+          typeof d.label !== "string" || typeof d.url !== "string") return false;
+        try { const du = new URL(d.url);
+          return du.protocol === "https:" && DEPLOY_HOSTS.has(du.hostname.toLowerCase());
+        } catch { return false; } });
+    if (Array.isArray(it.media_list))
+      for (const m of it.media_list) {
+        if (m.k != null && !["demo", "shot", "arch", "image", "og", "info"].includes(m.k)) delete m.k;
+        if (m.w != null && !(Number.isFinite(m.w) && m.w > 0)) delete m.w;
+        if (m.h != null && !(Number.isFinite(m.h) && m.h > 0)) delete m.h;
+      }
     if (it.archived || it.disabled || it.private || it.fork) { drop("dead state"); continue; }
     out.push(it);
   }
@@ -495,6 +512,13 @@ export function publishDecision(candidate, prev, prevAgeMs) {
     block.push(`pool collapsed to ${items.length}`);
   if (items.length < minViable && staleEscape && prevItems.length)
     warn.push(`pool shrank to ${items.length}, publishing best-effort (stale prev)`);
+  /* v202 absolute hard floor: relative gate alone let quality
+     ratchet down 14%/hour to near zero without ever blocking */
+  const hardFloor = items.length >= 100 && !staleEscape && (
+    ratio(stats.enriched, items.length) < 0.3 ||
+    ratio(stats.media, items.length) < 0.15);
+  if (hardFloor)
+    block.push(`quality below hard floor (enriched=${stats.enriched}/${items.length} media=${stats.media})`);
   if (absoluteBad && worse && !staleEscape)
     block.push(`quality materially worse than prev (enriched=${stats.enriched}/${items.length} media=${stats.media})`);
   else if (absoluteBad)

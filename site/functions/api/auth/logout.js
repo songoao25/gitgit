@@ -8,7 +8,7 @@
 import {
   getSession, readSessionCookie, sessionCookie, oauthCookie,
   legacySessionCookieClear, legacyOauthCookieClear, sameOrigin,
-  secretConfig, invalidatePrivate,
+  secretConfig, invalidatePrivate, tokenSlot,
 } from "../../_lib/session.js";
 
 /* v200 revocation is exempt from the mutation bucket: a security
@@ -17,7 +17,8 @@ import {
    both terminal); abuse is braked only AFTER a success — replaying
    the same uid within 60s reports the terminal state without
    another upstream DELETE. First revocation is never blocked. */
-const revokedAt = new Map(); /* uid -> ts of successful revoke */
+const revokedAt = new Map(); /* v202 token fingerprint -> ts (uid key lied after re-login minted a new token) */
+const revokeFailAt = new Map(); /* v202 failure brake: no hammering GitHub with Basic creds */
 
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return new Response(JSON.stringify({ error: "cross-origin" }), { status: 403, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -27,8 +28,10 @@ export async function onRequestPost({ request, env }) {
   if (sess?.token) {
     if (!secretConfig(env).oauthConfigured) {
       revokeFailed = true; /* cannot authenticate the revoke call */
-    } else if (Date.now() - (revokedAt.get(sess.uid) || 0) < 60000) {
-      revoked = true; /* v200 terminal state already reached */
+    } else if (Date.now() - (revokedAt.get(await tokenSlot(sess)) || 0) < 60000) {
+      revoked = true; /* v202 same token already terminal */
+    } else if (Date.now() - (revokeFailAt.get(await tokenSlot(sess)) || 0) < 10000) {
+      revokeFailed = true; /* v202 recent failure: report, do not hammer */
     } else {
       try {
         const basic = btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`);
@@ -47,11 +50,12 @@ export async function onRequestPost({ request, env }) {
            which is the same end state */
         revoked = res.status === 204 || res.status === 404;
         revokeFailed = !revoked;
+        if (revokeFailed) revokeFailAt.set(await tokenSlot(sess), Date.now());
         if (revoked) {
           if (revokedAt.size >= 2048) revokedAt.delete(revokedAt.keys().next().value);
-          revokedAt.set(sess.uid, Date.now());
+          revokedAt.set(await tokenSlot(sess), Date.now());
         }
-      } catch { revokeFailed = true; }
+      } catch { revokeFailed = true; revokeFailAt.set(await tokenSlot(sess), Date.now()); }
     }
     invalidatePrivate(`live:${sess.uid}:`);
     invalidatePrivate(`following:${sess.uid}:`);
@@ -59,6 +63,7 @@ export async function onRequestPost({ request, env }) {
     invalidatePrivate(`notifications:${sess.uid}:`);
     invalidatePrivate(`me:${sess.uid}:`);
     invalidatePrivate(`follow:${sess.uid}:`); /* v189 */
+    invalidatePrivate(`star:`); /* v202 */
   } else if (readSessionCookie(request)) {
     /* A session cookie existed but could not be read (half-broken
        secret / corruption): its token was never revoked. */

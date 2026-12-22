@@ -299,12 +299,18 @@ export async function getStarred(env, sess, deadline = null) {
    neither header (non-browser clients) pass — they carry no ambient
    cookie authority to abuse. */
 export function sameOrigin(request) {
-  const site = request.headers.get("sec-fetch-site");
+  /* v202 positive proof, same as privateGetAllowed: neither
+     Origin nor Sec-Fetch-Site = no proof = refuse. The site's own
+     fetch always carries at least one; header-stripping same-site
+     attackers no longer pass by absence. */
+  const site = (request.headers.get("sec-fetch-site") || "").toLowerCase();
   if (site && site !== "same-origin" && site !== "none") return false;
   const origin = request.headers.get("origin");
-  if (!origin) return true;
-  try { return new URL(origin).origin === new URL(request.url).origin; }
-  catch { return false; }
+  if (origin) {
+    try { return new URL(origin).origin === new URL(request.url).origin; }
+    catch { return false; }
+  }
+  return site === "same-origin";
 }
 
 /* v167 strict identity/type system: one login rule, one repo rule,
@@ -547,6 +553,7 @@ const BUCKETS = {
   core: { capacity: 240, refillPerSec: 1.1 },
   search: { capacity: 20, refillPerSec: 0.33 },
   fork: { capacity: 3, refillPerSec: 1 / 600 },
+  social: { capacity: 30, refillPerSec: 1 / 6 }, /* v202 star/follow farm brake */
 };
 const BUCKET_ALIAS = { read: "core", mutation: "core" };
 const uidBuckets = new Map(); /* `${bucket}:${uid}` -> {tokens, at} */
@@ -557,7 +564,14 @@ export function chargeUid(uid, charges) {
      retry_after seconds. */
   const now = Date.now();
   const plan = [];
+  /* v202 aggregate same-bucket charges first: read+mutation both
+     alias core and each checked the undeducted balance (overspend) */
+  const merged = new Map();
   for (const [rawName, cost] of charges || []) {
+    const alias = BUCKET_ALIAS[rawName] || rawName;
+    merged.set(alias, (merged.get(alias) || 0) + cost);
+  }
+  for (const [rawName, cost] of merged) {
     const name = BUCKET_ALIAS[rawName] || rawName;
     const spec = BUCKETS[name];
     if (!spec || !cost) continue;

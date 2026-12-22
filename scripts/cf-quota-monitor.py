@@ -193,7 +193,7 @@ def assess(totals, hourly, sources, now, prev_state=None):
         frac_prev = (60 - now.minute) / 60
         last = parsed.get(cur_hour, 0) + \
             parsed.get(cur_hour - timedelta(hours=1), 0) * frac_prev
-        if not parsed and prev_state:
+        if not parsed and prev_state and not prev_state.get("unknown"):  # v202 unknown partial zeros must not poison AE diff
             # AE has no hourly buckets: diff consecutive state totals
             try:
                 prev_at = datetime.strptime(

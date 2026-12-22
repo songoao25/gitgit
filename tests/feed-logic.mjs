@@ -128,7 +128,7 @@ ok("v198 validatePool rejects app-poison schema", () => {
 ok("v198 publishDecision stale-escape warns, fresh worse blocks", () => {
   const mk = (n, enriched) => ({ items: Array.from({ length: n }, (_, i) => ({
     full_name: `o/r${i}`, channels: ["ai"],
-    summary: i < enriched ? "s" : null, media_list: [] })) });
+    summary: i < enriched ? "s" : null, media_list: i < enriched ? [{ t: "img", u: "https://x/y.png" }] : [] })) });
   const prev = mk(420, 400);
   const degraded = mk(150, 90); /* enriched .6, rust=0 */
   const stale = publishDecision(degraded, prev, 7 * 3600000);
@@ -137,6 +137,10 @@ ok("v198 publishDecision stale-escape warns, fresh worse blocks", () => {
   assert.ok(fresh.block.length >= 1);
   const notWorse = publishDecision(mk(420, 250), mk(420, 240), 3600000);
   assert.equal(notWorse.block.length, 0);
+  /* v202 hard floor: ratcheted-to-death pool blocks even when
+     prev was equally bad (relative gate alone never fired) */
+  const dead = publishDecision(mk(420, 60), mk(420, 70), 3600000);
+  assert.ok(dead.block.some((b) => b.includes("hard floor")));
 });
 
 ok("v198 invalid stamps fail open in enrichCandidates", () => {
