@@ -4658,3 +4658,6 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 
 /* v158 audit batch: mutation origin guard + notifications bad-id 400 +
    SW cache discipline + profile shape guards (logic; no visual delta) */
+
+/* v159 audit batch: upstream JSON shape guards (live/following/callback/
+   starred) + quoted language search qualifier (logic; no visual delta) */

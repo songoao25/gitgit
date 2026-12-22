@@ -22,7 +22,8 @@ export async function onRequestGet({ request, env }) {
     const res = await fetch(`https://api.github.com/search/repositories?${params}`,
       { headers, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return [];
-    return (await res.json()).items || [];
+    const data = await res.json().catch(() => null); /* v159 shape guard */
+    return Array.isArray(data?.items) ? data.items : [];
   };
   const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
   const byName = new Map();
@@ -44,7 +45,9 @@ export async function onRequestGet({ request, env }) {
     (async () => {
       const res = await ghFetch(sess.token, "/user/following?per_page=20");
       if (!res.ok) return;
-      const logins = (await res.json()).map((u) => u.login);
+      const rawFollowing = await res.json().catch(() => null); /* v159 shape guard */
+      const logins = (Array.isArray(rawFollowing) ? rawFollowing : [])
+        .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
       for (let i = 0; i < logins.length; i += 10) {
         const q = logins.slice(i, i + 10).map((l) => `user:${l}`).join(" OR ");
         add(await search(q, "updated", 20), "following");
@@ -54,15 +57,17 @@ export async function onRequestGet({ request, env }) {
     (async () => {
       const res = await ghFetch(sess.token, "/user/starred?per_page=30");
       if (!res.ok) return;
-      const starred = await res.json();
+      const rawStarred = await res.json().catch(() => null); /* v159 shape guard */
+      const starred = Array.isArray(rawStarred) ? rawStarred : [];
       const langs = {}, topics = {};
       for (const r of starred) {
         if (r.language) langs[r.language] = (langs[r.language] || 0) + 1;
-        for (const t of r.topics || []) topics[t] = (topics[t] || 0) + 1;
+        for (const t of Array.isArray(r.topics) ? r.topics : []) topics[t] = (topics[t] || 0) + 1;
       }
       const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0];
       const lang = top(langs), topic = top(topics);
-      const q = [topic && `topic:${topic}`, lang && `language:${lang}`,
+      const q = [topic && /^[\w-]+$/.test(topic) && `topic:${topic}`,
+        lang && `language:"${String(lang).replace(/"/g, "")}"`, /* v159 quote C++/C# */
         `pushed:>${since}`, "stars:>50"].filter(Boolean).join(" ");
       if (q) add(await search(q, "updated", 20), "related");
     })().catch(() => {}),
@@ -70,11 +75,12 @@ export async function onRequestGet({ request, env }) {
     (async () => {
       const res = await ghFetch(sess.token, "/notifications?per_page=30");
       if (!res.ok) return;
-      const notes = await res.json();
+      const rawNotes = await res.json().catch(() => null); /* v159 shape guard */
+      const notes = Array.isArray(rawNotes) ? rawNotes : [];
       const names = [...new Set(notes.map((n) => n.repository?.full_name).filter(Boolean))].slice(0, 8);
       const repos = await Promise.all(names.map(async (full) => {
         const r = await ghFetch(sess.token, `/repos/${full}`);
-        return r.ok ? r.json() : null;
+        return r.ok ? r.json().catch(() => null) : null; /* v159 */
       }));
       add(repos.filter(Boolean), "mentioned");
     })().catch(() => {}),

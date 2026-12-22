@@ -128,15 +128,16 @@ export async function getStarred(env, sess) {
      then parallel pages up to 1000 names for star-state echo. */
   const names = [], langs = {}, topics = {};
   const eat = (batch) => { for (const r of batch) {
+    if (!r?.full_name) continue; /* v159 shape guard */
     names.push(r.full_name);
     if (r.language) langs[r.language.toLowerCase()] = (langs[r.language.toLowerCase()] || 0) + 1;
-    for (const t of r.topics || []) topics[t] = (topics[t] || 0) + 1;
+    for (const t of Array.isArray(r.topics) ? r.topics : []) topics[t] = (topics[t] || 0) + 1;
   } };
   const page = async (n) => {
     const res = await ghFetch(sess.token,
       `/user/starred?per_page=100&page=${n}&sort=created&direction=desc`);
     if (!res.ok) { const e = new Error(`github ${res.status}`); e.status = res.status; throw e; }
-    const batch = await res.json();
+    const batch = await res.json().catch(() => null); /* v159 shape guard */
     return Array.isArray(batch) ? batch : []; /* v158 shape guard */
   };
   const first = await page(1); eat(first);

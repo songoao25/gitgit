@@ -74,7 +74,8 @@ export async function onRequestGet({ request, env }) {
     console.log("oauth user fetch failed:", meRes.status);
     return fail("user");
   }
-  const me = await meRes.json();
+  const me = await meRes.json().catch(() => null); /* v159 shape guard */
+  if (!me?.login || !me?.id) return fail("user");
 
   countEvent(env, "login");
   const headers = new Headers({

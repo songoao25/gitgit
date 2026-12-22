@@ -288,3 +288,4 @@
 
 - v157 请求体硬化 + 评论完整性 + 跨标签同步：全部 POST/PATCH handler 的 JSON 只走 session.js `readJsonBody`（有界字节、结果必须是 plain object；JSON null/数组/字符串/超大 body 一律 400，禁 500、禁无界解析）；validFullName 拒 `.`/`..` 段（URL 归一化可改道 GitHub 路径，`.github` 仓名仍合法）；通知 thread id 只放纯数字。评论 id 正整数校验（delete/review/report/parent 同门，禁 NaN bind），举报只许可见且非本人评论（禁孤儿举报行），评论总数走真实 COUNT 不用 300 页大小冒充，评论正文必须是字符串。跨标签页：主题在另一标签改动即时跟随（设置页同步重渲染），界面语言变更自动重载（LANG 是启动时常量）。
 - v158 变更同源守卫 + 通知坏 id + SW 缓存纪律：cookie 鉴权 POST/PATCH（star/fork/follow/comments/notifications/logout）统一 session.js `sameOrigin`（Sec-Fetch-Site 非 same-origin/none 拒、Origin 必须同源，403）；通知 PATCH `{}` 才全部已读，带坏 id 一律 400 禁升级全部已读，GET 形状守卫；SW 只缓存小静态资源，/download/、range、非 200/basic 永不入缓存，离线页中英双语；profile/getStarred 坏 JSON/非数组降级 partial 不 500。
+- v159 上游形状守卫：live-feed/following-feed/auth callback/getStarred 全部 GitHub JSON 先验形状（非数组/坏 JSON 降级空，不 500）；following login 过滤合法字符集才拼搜索查询；related 语言限定词加引号（`language:"C++"`，裸 `language:C++`/`C#` 查询失效），topic 限合法字符集。
