@@ -8,10 +8,8 @@
    POST /api/comments {action:"delete", id}  own comment only
    POST /api/comments {action:"review", id, approve}  owner only
    GET  /api/comments?held=1                 owner review queue */
-import { json, getSession, validFullName, readJsonBody, sameOrigin } from "../_lib/session.js";
+import { json, getSession, validFullName, readJsonBody, sameOrigin, isOwner } from "../_lib/session.js";
 import { moderationVerdict } from "../_lib/moderation.js";
-
-const OWNER_LOGIN = "songoao25";
 
 /* v157: comment ids are positive integers; anything else is a clean
    400, never a NaN bind or an orphan report row. */
@@ -22,7 +20,7 @@ function commentId(v) {
 
 function rowOut(r) {
   return {
-    id: r.id, parent_id: r.parent_id, login: r.login, avatar: r.avatar,
+    id: r.id, parent_id: r.parent_id, uid: r.uid, login: r.login, avatar: r.avatar,
     body: r.body, created_at: r.created_at, replies: [],
   };
 }
@@ -45,7 +43,7 @@ async function commentsGet({ request, env }) {
 
   if (url.searchParams.get("held")) {
     const sess = await getSession(env, request);
-    if (!sess || sess.login !== OWNER_LOGIN) return json({ error: "forbidden" }, 403);
+    if (!isOwner(sess)) return json({ error: "forbidden" }, 403); /* v163 uid, not login */
     const { results } = await env.DB.prepare(
       "SELECT * FROM comments WHERE status='held' ORDER BY created_at DESC LIMIT 100").all();
     return json({ held: results.map((r) => ({ ...rowOut(r), repo: r.repo, reports: r.reports })) });
@@ -131,7 +129,7 @@ async function commentsPost({ request, env }) {
   }
 
   if (body.action === "review") {
-    if (sess.login !== OWNER_LOGIN) return json({ error: "forbidden" }, 403);
+    if (!isOwner(sess)) return json({ error: "forbidden" }, 403); /* v163 uid, not login */
     const id = commentId(body.id);
     if (!id) return json({ error: "bad id" }, 400);
     const res = await env.DB.prepare(
@@ -152,8 +150,10 @@ async function commentsPost({ request, env }) {
   const parentId = body.parent_id ? commentId(body.parent_id) : null;
   if (body.parent_id && !parentId) return json({ error: "bad parent" }, 400);
   if (parentId) {
+    /* v163 two-level tree: replies attach to root threads only, so the
+       tree can never grow unbounded nesting depth via the API */
     const parent = await env.DB.prepare(
-      "SELECT id FROM comments WHERE id=? AND repo=? AND status='visible'")
+      "SELECT id FROM comments WHERE id=? AND repo=? AND status='visible' AND parent_id IS NULL")
       .bind(parentId, repo).first();
     if (!parent) return json({ error: "bad parent" }, 400);
   }
@@ -173,7 +173,7 @@ async function commentsPost({ request, env }) {
   return json({
     ok: true, held: verdict.held,
     comment: verdict.held ? null : {
-      id: ins.meta.last_row_id, parent_id: parentId, login: sess.login,
+      id: ins.meta.last_row_id, parent_id: parentId, uid: sess.uid, login: sess.login,
       avatar: sess.avatar || "", body: text, created_at: now, replies: [],
     },
   });

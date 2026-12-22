@@ -1,6 +1,10 @@
 "use strict";
 /* gitgit — swipe GitHub like a short-video feed. */
 
+/* v163 identity-by-uid: logins are renameable/re-registerable, so owner
+   and "my comment" checks compare the immutable numeric GitHub id. */
+const OWNER_UID = 269614376; /* songoao25 */
+
 /* v137 manual language: system | zh | en, persisted, applies on reload */
 const LANG_PREF = (()=>{try{return localStorage.getItem("gitgit:langPref")||"system"}catch{return "system"}})();
 const LANG = LANG_PREF==="zh"||LANG_PREF==="en" ? LANG_PREF : ((navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en");
@@ -4222,7 +4226,7 @@ function renderSettings() {
       <button class="settings-row-btn" id="settingsInstall">${ICONS.homePlus}${T.addHome}</button>
       <button class="settings-row-btn" id="settingsGuide">${ICONS.book}${T.guide}</button>
     </div>
-    ${auth.user?.login === "songoao25" ? `
+    ${auth.user?.id === OWNER_UID ? `
     <h3 class="settings-title">${T.reviewTitle}</h3>
     <div class="settings-card" id="reviewCard">
       <button class="settings-row-btn" id="settingsReview">${T.reviewTitle}</button>
@@ -4524,20 +4528,20 @@ function relTime(ts) {
   if (ageH < 24) return LANG === "zh" ? `${Math.floor(ageH)} 小时前` : `${Math.floor(ageH)}h ago`;
   return new Date(t).toLocaleDateString(LANG === "zh" ? "zh-CN" : "en-US");
 }
-function commentNode(c, depth) {
-  const mine = auth.user && auth.user.login === c.login;
+function commentNode(c, depth, rootId) { /* v163 replies attach to root thread */
+  const mine = !!(auth.user && Number.isSafeInteger(c.uid) && auth.user.id === c.uid); /* v163 uid */
   return `<div class="comment" style="--depth:${Math.min(depth, 3)}">
     <img class="comment-avatar" src="${esc(mediaSrc(c.avatar || `https://github.com/${encodeURIComponent(c.login)}.png?size=72`))}" alt="" loading="lazy" data-err="hide">
     <div class="comment-main">
       <div class="comment-head"><b>@${esc(c.login)}</b><span>${esc(relTime(c.created_at))}</span></div>
       <p class="comment-body">${esc(c.body)}</p>
       <div class="comment-actions">
-        <button data-reply="${c.id}" data-reply-login="${esc(c.login)}">${T.commentReply}</button>
+        <button data-reply="${rootId || c.id}" data-reply-login="${esc(c.login)}">${T.commentReply}</button>
         ${mine
           ? `<button data-del-comment="${c.id}">${T.commentDelete}</button>`
           : `<button data-report-comment="${c.id}">${T.commentReport}</button>`}
       </div>
-      ${(c.replies || []).map((r) => commentNode(r, depth + 1)).join("")}
+      ${(c.replies || []).map((r) => commentNode(r, depth + 1, rootId || c.id)).join("")}
     </div>
   </div>`;
 }

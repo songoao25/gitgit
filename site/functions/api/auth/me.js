@@ -26,5 +26,5 @@ export async function onRequestGet({ request, env }) {
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
     headers.push(["Set-Cookie", legacySessionCookieClear()]); /* v162 migration */
   }
-  return json({ configured, user: { login: sess.login, avatar: sess.avatar }, starred }, 200, headers);
+  return json({ configured, user: { id: sess.uid, login: sess.login, avatar: sess.avatar } /* v163 uid for identity checks */, starred }, 200, headers);
 }

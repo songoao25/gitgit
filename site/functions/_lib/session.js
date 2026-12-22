@@ -21,6 +21,13 @@ export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
 export const OAUTH_SCOPE = "public_repo read:user user:follow notifications";
 export const SESSION_MAX_AGE = 90 * 86400; /* sliding: renewed on use, see auth/me */
 
+/* v163 identity-by-uid system: GitHub logins are renameable and a freed
+   login can be re-registered by someone else, so authority (owner review
+   queue) is keyed to the immutable numeric account id, never the login
+   string. Login remains display/routing only. */
+export const OWNER_UID = 269614376; /* songoao25 */
+export function isOwner(sess) { return !!sess && sess.uid === OWNER_UID; }
+
 export function json(data, status = 200, extraHeaders = {}) {
   /* v162: extraHeaders may be [name, value] pairs so a response can
      carry several Set-Cookie headers (new __Host- name + legacy clear) */

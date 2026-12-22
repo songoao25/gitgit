@@ -4675,3 +4675,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    session), __Host- cookie system vs subdomain tossing, session shape
    validation, SW shell version sync, atomic comment rate limit
    (logic; no visual delta) */
+
+/* v163 audit batch: identity-by-uid (owner review + my-comment keyed to
+   immutable numeric GitHub id, never renameable login), two-level
+   comment tree enforced server-side (logic; no visual delta) */
