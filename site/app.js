@@ -2727,27 +2727,52 @@ function readmeResolve(u, detail, raw=true) {
   return raw ? `https://raw.githubusercontent.com/${detail.full_name}/${branch}/${clean}`
              : `https://github.com/${detail.full_name}/blob/${branch}/${clean}`;
 }
+/* v152 reference links/images + autolink never nests into code/links:
+   generated HTML and code spans are placeholder-sealed before emphasis
+   and bare-URL autolinking run. */
 function mdInline(t, detail) {
+  const refs = detail._mdRefs || {};
+  const sealed = [];
+  const seal = (html) => `\u0001${sealed.push(html) - 1}\u0002`;
+  const refUrl = (id) => refs[String(id).trim().toLowerCase().replace(/\s+/g, " ")] || "";
+  const imgHtml = (alt, src, badge) => seal(`<img class="${badge ? "md-badge" : "md-img"}" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove">`);
+  const linkHtml = (txt, href) => { const u = readmeResolve(href, detail, false);
+    return u ? seal(`<a href="${esc(u)}" target="_blank" rel="noopener">${txt}</a>`) : txt; };
   let out = esc(t);
-  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+  out = out.replace(/`([^`]+)`/g, (m, c) => seal(`<code>${c}</code>`));
   out = out.replace(/\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)\]\(([^)\s]+)\)/g,
-    (m, alt, src, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`);
+    (m, alt, src, href) => { const u = readmeResolve(href, detail, false);
+      return u ? seal(`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`) : imgHtml(alt, src, true); });
+  out = out.replace(/\[!\[([^\]]*)\]\[([^\]]*)\]\]\[([^\]]+)\]/g,
+    (m, alt, sid, hid) => { const s = refUrl(sid || alt), h = refUrl(hid);
+      return s && h ? seal(`<a href="${esc(readmeResolve(h, detail, false))}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(s, detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`) : m; });
   out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
-    (m, alt, src) => `<img class="md-img" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove">`);
+    (m, alt, src) => imgHtml(alt, src, false));
+  out = out.replace(/!\[([^\]]*)\]\[([^\]]*)\]/g,
+    (m, alt, id) => { const s = refUrl(id || alt); return s ? imgHtml(alt, s, false) : m; });
   out = out.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
-    (m, txt, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener">${txt}</a>`);
+    (m, txt, href) => linkHtml(txt, href));
+  out = out.replace(/\[([^\]]+)\]\[([^\]]*)\]/g,
+    (m, txt, id) => { const h = refUrl(id || txt); return h ? linkHtml(txt, h) : m; });
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
            .replace(/__([^_]+)__/g, "<strong>$1</strong>")
            .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
            .replace(/~~([^~]+)~~/g, "<del>$1</del>");
   out = out.replace(/&lt;(kbd|sub|sup)&gt;([\s\S]*?)&lt;\/\1&gt;/g, "<$1>$2</$1>");
-  out = out.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
-  return out;
+  out = out.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (m, pre, url) => {
+    const trail = url.match(/[.,;:!?]+$/)?.[0] || "";
+    const clean = trail ? url.slice(0, -trail.length) : url;
+    return `${pre}<a href="${clean}" target="_blank" rel="noopener">${clean}</a>${trail}`; });
+  return out.replace(/\u0001(\d+)\u0002/g, (m, n) => sealed[+n] || "");
 }
 function renderMarkdown(md, detail) {
   md = md.replace(/<!--[\s\S]*?-->/g, "").slice(0, 120000);
+  /* v152 link reference definitions: collected, never rendered as text */
+  detail._mdRefs = detail._mdRefs || {};
+  md = md.replace(/^[ \t]{0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$/gm,
+    (m, id, url) => { detail._mdRefs[id.trim().toLowerCase().replace(/\s+/g, " ")] = url; return ""; });
   const lines = md.split(/\r?\n/); const html = []; let i = 0;
-  const isBadgeLine = (l) => /^\s*(\[!\[[^\]]*\]\([^)]+\)\]\([^)]+\)|!\[[^\]]*\]\([^)]+\)|\s)+$/.test(l);
+  const isBadgeLine = (l) => /^\s*(\[!\[[^\]]*\](?:\([^)]+\)|\[[^\]]*\])\](?:\([^)]+\)|\[[^\]]+\])|!\[[^\]]*\](?:\([^)]+\)|\[[^\]]*\])|\s)+$/.test(l);
   while (i < lines.length) {
     const line = lines[i];
     if (/^```/.test(line)) { const buf=[]; i++;

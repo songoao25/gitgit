@@ -275,3 +275,5 @@
 
 - v150 安全外链体系：用户/上游可控 href 全走 safeHref（只放 http/https，裸域名补 https://，协议相对补 https:，javascript:/data:/vbscript:/控制字符走私拒绝）；homepage/deploy/资讯原文/键盘 O/fork 跳转同体系，README readmeResolve 同步硬化。
 - v151 安全媒体体系：上游可控 img/video/CSS url 全走 safeMedia/mediaSrc/cssMediaUrl（只放 http/https，协议相对补 https:，其余 scheme/控制字符拒绝）；CSS 背景禁 `url('${esc(u)}')` 拼串（HTML 实体解码后单引号可逃逸注入声明），必须 JSON 编码封口；无效媒体透明占位经 data-err 移除，头像首字母/字标兜底恢复；封面链/混色探针/预加载同门。
+
+- v152 README 引用体系：引用式链接/图片/徽章 `[txt][id]`、`![alt][id]`、`[![alt][s]][h]` 全支持，定义行收集不渲染；代码段与已生成链接/图片占位封口后才跑强调与裸 URL 自动链接，禁嵌套 a、禁代码内链接化；裸 URL 尾随标点不入 href。
