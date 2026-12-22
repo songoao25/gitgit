@@ -766,10 +766,18 @@ async function translateText(text) {
 function wireTranslate(textEl, original, onTranslated) {
   original = decodeEnt(original);
   if (!textEl || !needsTranslate(original) || !trSettings().auto) return;
+  textEl.dataset.trOriginal = original;
   translateText(original)
-    .then((out) => { if (out) { textEl.textContent = decodeEnt(out); onTranslated?.(); } })
+    .then((out) => { if (out) { textEl.dataset.trTranslated = decodeEnt(out);
+      textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated;
+      onTranslated?.(); } })
     .catch(() => { /* silent: original stays */ });
 }
+/* ONE translation toggle component site-wide: same quiet text button,
+   same spot (right end of the meta/stats row) on project card, news
+   card and both details. Per-card free switch, global state. */
+const trToggleHTML = () =>
+  `<button class="tr-toggle" type="button" aria-pressed="${trShowOriginal()}">${trShowOriginal() ? (LANG === "zh" ? "译文" : "Translated") : (LANG === "zh" ? "原文" : "Original")}</button>`;
 /* News is Chinese-only on card AND detail (松松定版): English
    original never shows — cached translation (from the card) lands
    instantly, otherwise a translating placeholder, failure shows a
@@ -1142,9 +1150,10 @@ function cardHTML(it) {
         <span class="stat-fork">${ICONS.fork}${fmt(it.forks)}</span>
         ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
         ${fresh ? `<span>${esc(fresh)}</span>` : ""}
-        ${smart.slice(0, 2).map((t) => `<span class="meta-text">${esc(t)}</span>`).join("")}
+        ${needsTranslate(shortHook(it) + " " + cardSummary(it)) ? trToggleHTML() : ""}
       </div>
-      ${topics.length ? `<div class="topic-row">${topics.map((t) =>
+      ${(smart.length || topics.length) ? `<div class="topic-row">${smart.slice(0, 1).map((t) =>
+        `<span class="smart-chip">${esc(t)}</span>`).join("")}${topics.slice(0, smart.length ? 2 : 3).map((t) =>
         `<button class="topic-chip" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
     </div>
   </div>
@@ -2341,7 +2350,7 @@ function renderDetail(detail, keepScroll = false) {
   const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
   openSheet(`
     <h2 class="detail-title">${esc(shortHook(detail))}</h2>
-    <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}</p>
+    <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
     ${authorRowHTML(detail, "author-card")}
     ${(() => { const slides = carouselSlides(detail); return `
     <p class="sheet-label">${T.gallery}</p>
@@ -2588,36 +2597,49 @@ function renderChannels() {
    keep their own horizontal gestures. Feed follows finger a touch,
    rubber-bands at both ends, settles back on release. */
 (function wireChannelSwipe() {
-  let sx = 0, sy = 0, dx = 0, tracking = false, horizontal = false;
+  /* Zones: media carousel = swipe images; info area + screen edges
+     = swipe channels. Follow finger 1:1-ish, interruptible: a new
+     touch grabs the current offset instead of snapping back. */
+  let sx = 0, sy = 0, dx = 0, base = 0, tracking = false, horizontal = false, lastX = 0, lastT = 0, vel = 0;
+  const curOffset = () => {
+    const m = /translateX\(([\-\d.]+)px\)/.exec(feedEl.style.transform || "");
+    return m ? parseFloat(m[1]) : 0;
+  };
   feedEl.addEventListener("touchstart", (e) => {
     if (currentView !== "home" || feedMode !== "home") return;
-    if (e.target.closest(".carousel, .rail, button, a, input")) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-    dx = 0; tracking = true; horizontal = false;
-    feedEl.style.transition = "";
+    const x = e.touches[0].clientX, edge = x < 28 || x > innerWidth - 28;
+    if (!edge && e.target.closest(".carousel, .rail-actions, button, a, input")) return;
+    sx = x; sy = e.touches[0].clientY; lastX = x; lastT = performance.now(); vel = 0;
+    dx = 0; base = curOffset(); tracking = true; horizontal = false;
+    feedEl.style.transition = "none"; /* grab mid-animation: interruptible */
   }, { passive: true });
   feedEl.addEventListener("touchmove", (e) => {
     if (!tracking) return;
-    const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+    const x = e.touches[0].clientX, mx = x - sx, my = e.touches[0].clientY - sy;
+    const now = performance.now();
+    if (now > lastT) vel = (x - lastX) / (now - lastT);
+    lastX = x; lastT = now;
     if (!horizontal) {
-      if (Math.abs(my) > 24 && Math.abs(my) >= Math.abs(mx)) { tracking = false; return; }
-      if (Math.abs(mx) > 24 && Math.abs(mx) > Math.abs(my) * 1.6) horizontal = true;
+      if (Math.abs(my) > 24 && Math.abs(my) >= Math.abs(mx)) { tracking = false; feedEl.style.transform = ""; return; }
+      if (Math.abs(mx) > 16 && Math.abs(mx) > Math.abs(my) * 1.4) horizontal = true;
       else return;
     }
     dx = mx;
     const idx = CHANNEL_IDS.indexOf(channel);
     const atEdge = (dx > 0 && idx <= 0) || (dx < 0 && idx >= CHANNEL_IDS.length - 1);
-    feedEl.style.transform = `translateX(${dx * (atEdge ? 0.12 : 0.3)}px)`;
+    feedEl.style.transform = `translateX(${base + dx * (atEdge ? 0.25 : 0.92)}px)`;
   }, { passive: true });
   const end = (cancelled) => {
     if (!tracking) return;
     tracking = false;
     feedEl.style.transition = "transform 300ms var(--ease-smooth)";
     feedEl.style.transform = "";
-    setTimeout(() => { feedEl.style.transition = ""; }, 320);
-    if (cancelled || !horizontal || Math.abs(dx) < 64) return;
+    setTimeout(() => { if (!tracking) feedEl.style.transition = ""; }, 320);
+    if (cancelled || !horizontal) return;
+    if (Math.abs(dx) < 72 && Math.abs(vel) < 0.45) return; /* from where it came, back it goes */
+    const dir = Math.abs(dx) >= 72 ? (dx < 0 ? 1 : -1) : (vel < 0 ? 1 : -1);
     const idx = CHANNEL_IDS.indexOf(channel);
-    const next = CHANNEL_IDS[idx + (dx < 0 ? 1 : -1)];
+    const next = CHANNEL_IDS[idx + dir];
     if (next) document.querySelector(`#channels .chip[data-channel="${next}"]`)?.click();
   };
   feedEl.addEventListener("touchend", () => end(false), { passive: true });
@@ -3399,7 +3421,7 @@ function newsCardHTML(it) {
       <div class="meta-author news-source">
         <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.source || "?")[0].toUpperCase())}</span></span>
         <span>${esc(it.source)}</span><span class="news-when">${esc(when)}</span>
-        <button class="tr-toggle" type="button" aria-pressed="false">${LANG === "zh" ? "原文" : "Original"}</button>
+        ${trToggleHTML()}
       </div>
       <h2 class="repo-title news-title" data-act="news">${esc(it.title)}</h2>
       <p class="card-summary news-summary">${esc(it.summary || "")}</p>
@@ -3420,7 +3442,7 @@ function openNewsPost(it) {
       <figcaption>${imgLabel}</figcaption></figure>`).join("")}</div>` : "";
   openSheet(`
     <h2 class="detail-title" id="newsTitle">${esc(it.title)}</h2>
-    <p class="detail-meta"><span class="detail-repo">${esc(it.source)}</span><span>${esc(T.newsTag)}</span>${it.published ? `<span>${esc(relTime(it.published))}</span>` : ""}<button class="tr-toggle" type="button" aria-pressed="false">${LANG === "zh" ? "原文" : "Original"}</button></p>
+    <p class="detail-meta"><span class="detail-repo">${esc(it.source)}</span><span>${esc(T.newsTag)}</span>${it.published ? `<span>${esc(relTime(it.published))}</span>` : ""}${trToggleHTML()}</p>
     <div id="newsGallery">${galleryHTML(it.image ? [it.image] : [])}</div>
     <p class="sheet-label">${esc(T.newsBody)}</p>
     <div class="news-body" id="newsBody">

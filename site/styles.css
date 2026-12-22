@@ -4864,3 +4864,23 @@ input, textarea { font-size: 16px; }
   border-radius: var(--r-pill); corner-shape: round; flex: none;
 }
 .stats .meta-text { color: var(--muted); }
+
+/* v56b Primer label: status = neutral outline label, topic = accent
+   muted; same 24px/12px/500, total <=3, one row, no stacking. */
+.smart-chip {
+  height: 24px; min-height: 24px; padding: 0 var(--sp-10);
+  font-size: 12px; font-weight: 500; line-height: 22px;
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--border); border-radius: var(--r-pill);
+  corner-shape: round; display: inline-flex; align-items: center; flex: none;
+}
+.smart-chip::before { content: none; }
+
+/* v57 unified tr-toggle: quiet text, meta-row right end everywhere */
+.tr-toggle {
+  margin-left: auto; height: auto; padding: var(--sp-2) var(--sp-6);
+  background: transparent; border: none; border-radius: var(--r-sm);
+  color: var(--muted); font-size: 12px; font-weight: 500;
+}
+.tr-toggle:hover, .tr-toggle[aria-pressed="true"] { color: var(--accent); }
+.stats .tr-toggle, .detail-meta .tr-toggle, .news-source .tr-toggle { margin-left: auto; }

@@ -138,7 +138,7 @@ check("v34 channel whole capsule", index.includes('id="chanMore"') && app.includ
 check("v34 true circle avatars", css.includes(".avatar-wrap, .avatar-wrap img") && css.includes("corner-shape: round; clip-path: none;"));
 check("v34 no undefined sp tokens", [...css.matchAll(/var\(--(sp-[0-9]+)\)/g)].every(m => css.includes("--" + m[1] + ":")));
 check("v35 entity decode full map", app.includes("ENT_MAP") && app.includes("bull:") && app.includes("emsp:") && app.includes("fromCodePoint"));
-check("v35 translate path decodes", app.includes("original = decodeEnt(original)") && app.includes("textEl.textContent = decodeEnt(out)"));
+check("v35 translate path decodes", app.includes("original = decodeEnt(original)") && app.includes("textEl.dataset.trTranslated = decodeEnt(out)"));
 check("v35 enrich decodes entities", readFileSync(new URL("../site/functions/_lib/enrich.js", import.meta.url), "utf8").includes("decodeEnt(s)"));
 check("v37 desk nav no kbd hints", !app.includes('["search", ICONS.search, T.search, "/"]') && app.includes("S 星标、F 复刻"));
 check("v37 layout rhythm centered", css.includes(".card { justify-content: center; padding-top: var(--sp-24);") && css.includes(".card .media { aspect-ratio: 16 / 10; }"));
@@ -341,12 +341,15 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   check("v54 news card no read-original", !app.includes('class="news-read"') && app.includes('class="news-read-small"'));
   check("v54 news zh-only", app.includes("function wireNewsZh") && app.includes("正在翻译…")
     && (app.match(/wireNewsZh\(/g)||[]).length >= 6);
-  check("v54 translate toggle original", app.includes("trShowOriginal") && app.includes('class="tr-toggle"')
+  check("v54 translate toggle original", app.includes("trShowOriginal") && app.includes("trToggleHTML") && (app.match(/trToggleHTML\(\)/g)||[]).length >= 4
     && css.includes(".tr-toggle {"));
   check("v54 translate engines race", app.includes("Promise.any(race)") && app.includes("__trCoolEdge")
     && app.includes("TR_CODES"));
-  check("v56 tags no capsule stack", css.includes(".topic-row {\n  flex-wrap: nowrap; overflow: hidden; max-height: 24px;")
-    && app.includes('class="meta-text"') && !app.includes('class="smart-chip"'));
+  check("v56 tags primer label restrained", css.includes(".topic-row {\n  flex-wrap: nowrap; overflow: hidden; max-height: 24px;")
+    && css.includes("v56b Primer label") && app.includes("smart.slice(0, 1)")
+    && app.includes("topics.slice(0, smart.length ? 2 : 3)"));
+  check("v56 channel swipe zones follow interrupt", app.includes("screen edges")
+    && app.includes("grab mid-animation: interruptible") && app.includes("dx * (atEdge ? 0.25 : 0.92)"));
   check("v56 titles unified", app.includes('history: "历史"') && !app.includes("观看历史")
     && app.includes('navMe: "个人主页"'));
   check("v56 tr pending small", css.includes(".tr-pending {\n  color: var(--muted); font-size: 14px !important;"));
@@ -359,7 +362,7 @@ check("v55 ptr retracts and cancels", app.includes("touchcancel") && app.include
   && !css.includes(".ptr-indicator.refreshing .spinner { animation: spin"));
 
 check("v55 channel horizontal swipe", app.includes("wireChannelSwipe")
-  && app.includes("Math.abs(mx) > Math.abs(my) * 1.6"));
+  && app.includes("Math.abs(mx) > Math.abs(my) * 1.4"));
 
 check("v55 octicons official semantic", app.includes("compass=telescope")
   && app.includes("M8 16a2 2 0 0 0 1.985-1.75")
