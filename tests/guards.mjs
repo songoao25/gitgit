@@ -399,4 +399,5 @@ check("v118c ambient prefetch no flash", app.includes("prefetch neighbour palett
 check("v119 gesture zones no ancestor veto", css.includes("#feed { touch-action: pan-x pan-y; }") && css.includes(".card .media, .carousel, .carousel .slide { touch-action: pan-x pan-y; }") && app.includes('GestureArbiter.claim("carousel"') && app.includes('GestureArbiter.release("carousel")'));
 check("v119 uniform ambient halo", css.includes("0 0 72px color-mix(in srgb, var(--amb-a) 30%") && css.includes("radial-gradient(120% 120% at 50% 50%"));
 check("v120 topbar pair optical diameter", css.includes("v120 topbar pair optical diameter") && css.includes(".topbar-shell #authBtn { font-size: 11.5px; font-weight: 600") && css.includes(".topbar-shell #infoBtn .ic { width: 23px; height: 23px")); 
+check("v121 typo-cover stage scoped shrink", css.includes(".card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 38svh; }") && app.includes('" cover-typo"') && app.includes("!mediaListOf(it).length") && !/\.card \.media \{ flex: none; aspect-ratio: 1\.6/.test(css));
 process.exit(fails ? 1 : 0);

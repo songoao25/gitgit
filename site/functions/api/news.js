@@ -112,7 +112,10 @@ function parseFeed(xml, source, filter) {
     }
     if (!title || title.length < 12 || !/^https?:/.test(link)) continue;
     const summary = stripHtml(tag(b, "description") || tag(b, "summary") || tag(b, "content"))
-      .replace(/\s*\[(?:\.\.\.|…)\]\s*$/, "").slice(0, 420);
+      .replace(/Article URL:\s*\S+/gi, " ").replace(/Comments URL:\s*\S+/gi, " ")
+      .replace(/#?\s*Comments:\s*\d+/gi, " ").replace(/Points:\s*\d+/gi, " ")
+      .replace(/https?:\/\/\S+/g, " ")
+      .replace(/\s*\[(?:\.\.\.|…)\]\s*$/, "").replace(/\s+/g, " ").trim().slice(0, 420);
     if (filter && !TECH_RE.test(title + " " + summary)) continue;
     /* RSS-carried image first (media/enclosure/content img, largest
        srcset candidate); article og:image fills the rest later. */

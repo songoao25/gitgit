@@ -5117,3 +5117,29 @@ html[data-theme="light"] .card .media, html[data-theme="light"] .news-media {
 }
 .topbar-shell #authBtn { font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; }
 .topbar-shell #infoBtn .ic { width: 23px; height: 23px; display: block; }
+
+/* v121 typographic-cover stage 收高 (松松拍板: 字标封面单独收,
+   不动有图卡): root cause — v117 density fill flex-stretches EVERY
+   stage to absorb leftover height; on image cards that reads as
+   ambient letterbox, on no-visual cards the typographic fallback
+   (owner/name/hook/lang, ~150px of content) sat in a ~470px tower,
+   middle empty. Fix scoped to .cover-typo only (JS: mediaListOf
+   empty): stage back to a cover proportion (1.6, cap 38svh, never
+   flex-grown), freed height returns to content density — summary
+   shows more lines, rhythm gaps widen, fallback type scales up to
+   fill its smaller stage; leftover splits 2:1 breathing above/below (capped)
+   the group (v116 rhythm), never a bottom void. Image cards keep
+   v117 exactly. Guard: tests/guards.mjs v121 + shot-v66 measures
+   typo stage vs image stage. */
+.card.cover-typo { --d-gap: var(--sp-16); --d-info-top: var(--sp-24); --d-sum-lines: 5; --d-title: 36px; --d-hook: 18px; --d-sum: 16px; }
+.card.cover-typo.density-dense { --d-gap: var(--sp-14); --d-sum-lines: 4; --d-title: 32px; --d-hook: 17px; }
+.card.cover-typo .card-inner::before { flex: 2 1 0; max-height: var(--sp-132); }
+.card.cover-typo .card-inner::after { flex: 1 1 0; min-height: 0; max-height: var(--sp-64); }
+.card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 38svh; }
+.cover-typo .slide-fallback { gap: var(--sp-12); padding: var(--sp-20) var(--sp-28); }
+.cover-typo .slide-fallback .fb-name { font-size: clamp(30px, 7.5vw, 42px); }
+.cover-typo .slide-fallback .fb-hook { font-size: 16px; }
+.cover-typo .info-slide { padding: var(--sp-24) var(--sp-28); gap: var(--sp-14); }
+.cover-typo .info-hook p { font-size: 21px; }
+@media (min-width: 700px) { .card.cover-typo .media { max-height: 40svh; } }
+@media (max-height: 700px) { .card.cover-typo .media { max-height: 32svh; } }

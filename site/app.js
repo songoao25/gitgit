@@ -1261,7 +1261,10 @@ function densityClass(it) {
 }
 function makeCard(it) {
   const card = document.createElement("section");
-  card.className = "card " + densityClass(it);
+  /* v121: no README visuals = typographic-cover card; its stage is
+    收高 separately (CSS .cover-typo), image cards untouched. */
+  card.className = "card " + densityClass(it)
+    + (it.kind !== "news" && !mediaListOf(it).length ? " cover-typo" : "");
   card.dataset.full = it.full_name;
   card.style.setProperty("--lang", LANG_COLORS[it.language] || "#2f81f7");
   if (it.kind === "news") {
