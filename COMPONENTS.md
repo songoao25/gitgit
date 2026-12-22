@@ -295,3 +295,5 @@
 - v162 会话/Cookie/SW/限流体系：密钥缺失 fail-closed（禁空字符串派生可公开计算的封印密钥伪造会话）；会话形状全验（token/login/uid/iat/exp，exp 必填且时长不超 90 天）；cookie 改 __Host- 前缀（浏览器强制 Secure+Path=/+无 Domain，子域不能投毒 gg_session/gg_oauth），旧名只读迁移、每次写入清旧名，json() 支持多 Set-Cookie；SW SHELL 资源版本必须与 index ?v= 同步（守卫锁死，禁离线旧壳配新页面）；评论限流 3/min+20/h 改单语句条件 INSERT 原子执行，禁 count-then-insert 并行绕过。
 
 - v163 身份按 uid 体系：GitHub login 可改名、释放后可被他人注册，权限判断禁按 login——店主审核（held 队列/review）走 session.js `isOwner(sess)` 比对不可变数字 uid（OWNER_UID），客户端设置审核入口与评论「我的」同样比对 auth/me 返回的 user.id 与评论 uid；login 只作展示/路由。评论树两级封顶：服务端 parent 必须为根评论（parent_id IS NULL），客户端回复回复时挂到根线程，禁 API 造无限嵌套。
+
+- v164 评论审核归一化体系：命中只进待审核不自动判罚，归一化必须先剥不可见/格式字符（零宽、软连字符、变体选择符、标签字符）与组合记号，再折西里尔/希腊同形字与繁体字（賭博/賺錢类）到简体、leet 符号（@/ $/!）到字母，才做词表匹配；禁只靠 NFKC+去标点（零宽插字可整词绕过）。链接计数同走去混淆文本（scheme 内零宽、hxxp、[.]、中文句号点）。

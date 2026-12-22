@@ -26,12 +26,40 @@ const BLOCKED = [
   "viagra", "porn", "xxx video",
 ];
 
+/* v164 moderation normalisation system: invisible/format characters
+   (zero-width, soft hyphen, variation selectors, tag chars), combining
+   marks, Cyrillic/Greek homoglyphs and traditional-Chinese forms of the
+   blocked vocabulary must not split a blocked word past the matcher.
+   Held-for-review only, so folding is safe to be aggressive. */
+const FOLD = {
+  /* traditional -> simplified (blocked-vocabulary characters) */
+  "賭": "赌", "預": "预", "測": "测", "單": "单", "職": "职", "發": "发",
+  "辦": "办", "證": "证", "贊": "赞", "買": "买", "賣": "卖", "號": "号",
+  "碼": "码", "錢": "钱", "現": "现", "貸": "贷", "網": "网", "還": "还",
+  "刪": "删", "償": "偿", "搖": "摇", "頭": "头", "槍": "枪", "藥": "药",
+  "約": "约", "頻": "频", "門": "门", "務": "务", "殺": "杀", "開": "开",
+  "輪": "轮", "臺": "台", "獨": "独", "顛": "颠", "國": "国", "動": "动",
+  "遊": "游", "組": "组", "織": "织", "賺": "赚", "過": "过", "萬": "万",
+  "費": "费", "領": "领", "點": "点", "擊": "击", "連": "连", "結": "结",
+  "獎": "奖", "帶": "带", "這": "这", "個": "个", "們": "们", "來": "来",
+  "時": "时", "會": "会", "說": "说", "對": "对", "為": "为", "與": "与",
+  /* Cyrillic / Greek homoglyphs -> Latin */
+  "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y",
+  "і": "i", "ј": "j", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b",
+  "ѕ": "s", "ԁ": "d", "ɡ": "g", "ο": "o", "α": "a", "ε": "e", "ι": "i",
+  "κ": "k", "ν": "v", "ρ": "p", "τ": "t", "υ": "u", "χ": "x", "ω": "w",
+};
+const FOLD_RE = new RegExp(`[${Object.keys(FOLD).join("")}]`, "g");
+
 export function normalizeText(s) {
   return String(s || "")
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[0]/g, "o").replace(/[1]/g, "i").replace(/[3]/g, "e")
-    .replace(/[4]/g, "a").replace(/[5]/g, "s").replace(/[7]/g, "t")
+    .replace(/[\p{Cf}\p{Mn}\p{Me}\u034f\ufe00-\ufe0f\udb40-\udb4f]/gu, "")
+    .replace(FOLD_RE, (ch) => FOLD[ch])
+    .replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e")
+    .replace(/[4@]/g, "a").replace(/[5$]/g, "s").replace(/7/g, "t")
+    .replace(/!/g, "i").replace(/€/g, "e")
     .replace(/[\s\p{P}\p{S}_]+/gu, "")
     .replace(/(.)\1{2,}/g, "$1$1");
 }
@@ -42,7 +70,14 @@ export function moderationVerdict(body) {
   for (const word of BLOCKED) {
     if (norm.includes(normalizeText(word))) return { held: true, reason: "blocked-word" };
   }
-  const links = (text.match(/https?:\/\/|www\./gi) || []).length;
+  /* v164: link counting on de-obfuscated text (zero-width inside the
+     scheme, hxxp, [.] / 。 dot evasions) */
+  const deob = text.normalize("NFKC")
+    .replace(/[\p{Cf}\p{Mn}\p{Me}]/gu, "")
+    .replace(/hxxps?/gi, "http")
+    .replace(/\[\.\]|\(\.\)/g, ".")
+    .replace(/(\w)。(\w)/g, "$1.$2");
+  const links = (deob.match(/https?:\/\/|www\./gi) || []).length;
   if (links > 2) return { held: true, reason: "too-many-links" };
   if (/(.)\1{9,}/.test(text)) return { held: true, reason: "spam-repeat" };
   if (/(\b\w+\b)(\s+\1){4,}/i.test(text)) return { held: true, reason: "spam-repeat" };
