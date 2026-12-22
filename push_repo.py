@@ -62,7 +62,7 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs",
+    "push_repo.py", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs",
 ]
 
 
@@ -161,7 +161,9 @@ for attempt in range(5):
     # silently roll that commit back. Only feed-bot moves auto-retry.
     if parent_sha != initial_parent:
         s, cmp_ = call("GET", f"/repos/songoao25/gitgit/compare/{initial_parent}...{parent_sha}")
-        changed = {f["filename"] for f in cmp_.get("files", [])} if s == 200 else {"?"}
+        if s != 200 or len(cmp_.get("files", [])) >= 300:
+            sys.exit(f"PUSH ABORTED: cannot verify concurrent changes (compare {s}); fail closed")  # v180
+        changed = {f["filename"] for f in cmp_.get("files", [])}
         clash = changed & set(FILES)
         if clash:
             sys.exit(f"PUSH ABORTED: concurrent source commit touched {sorted(clash)}; "

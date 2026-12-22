@@ -4786,3 +4786,10 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v179 audit batch: news detail crash, README language, squircle RO,
    topic/notifications generation, rail repaint, gesture velocity decay,
    comments quota, legacy cookie, pool tags/quota/quality (logic only) */
+
+/* v180 audit batch: sheet stack live nodes, single Escape, news
+   hasMore, refresh rendered restore, star state/count, rail enriched,
+   login hijack, popstate feedMode, discover/profile generations,
+   follow/logout state, block removes all, carousel inner pause,
+   settings deferred reset, poster CJK wrap, cache-bust params,
+   push fail-closed (logic only, no visual change) */

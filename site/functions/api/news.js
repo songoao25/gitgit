@@ -466,6 +466,9 @@ async function verifyArticleSig(env, url, expRaw, sig) {
 
 export async function onRequestGet({ request, env }) {
   const params = new URL(request.url).searchParams;
+  for (const k of params.keys()) /* v180 cache-bust burn guard */
+    if (!["article", "exp", "sig"].includes(k))
+      return json({ error: "bad param" }, 400);
   const articleUrl = params.get("article");
   if (articleUrl) {
     if (!(await verifyArticleSig(env, articleUrl, params.get("exp"), params.get("sig"))))

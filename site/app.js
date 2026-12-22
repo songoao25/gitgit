@@ -489,6 +489,7 @@ async function ensureAuth() {
 function renderAuthBtn() {
   const btn = $("#authBtn");
   if (auth.user) {
+    btn.removeAttribute("aria-busy"); /* v180 */
     btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(mediaSrc(auth.user.avatar))}" alt="" data-err="remove"><span class="auth-name">${esc(auth.user.login)}</span>`;
     btn.setAttribute("aria-label", T.loggedInAs(auth.user.login));
   } else if (auth.state !== "ready") {
@@ -585,16 +586,16 @@ function pageShell({ title, backId, actions = "", body = "", wrap = true }) {
 }
 
 /* toast / sheet ---------- */
-let toastTimer = null;
+let toastTimer = null, toastHideTimer = null; /* v180 inner hide must not kill next toast */
 function toast(msg) {
   const el = $("#toast");
   el.textContent = msg;
   el.hidden = false;
   requestAnimationFrame(() => el.classList.add("show"));
-  clearTimeout(toastTimer);
+  clearTimeout(toastTimer); clearTimeout(toastHideTimer);
   toastTimer = setTimeout(() => {
     el.classList.remove("show");
-    setTimeout(() => { el.hidden = true; }, 260);
+    toastHideTimer = setTimeout(() => { el.hidden = true; }, 260);
   }, 2600);
 }
 /* v114 gesture arbitration (one system) ---------- */
@@ -672,6 +673,7 @@ function springSheetTo(target, velocity, springName, onDone) {
   requestAnimationFrame(frame);
 }
 let sheetMode = "";
+let sheetScrollGen = 0; /* v180 keepScroll restore invalidates queued reset */
 /* v168 sheet history: opening the first sheet pushes a same-URL
    marker entry so the browser Back button closes the sheet (one
    stack level per press) instead of navigating the view underneath
@@ -709,7 +711,8 @@ addEventListener("keydown", (e) => {
   const items = sheetFocusable();
   if (!items.length) { e.preventDefault(); return; }
   const first = items[0], last = items[items.length - 1];
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  if (!sheetEl.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 /* v170 dialog name follows the visible sheet heading; the return
@@ -726,7 +729,7 @@ function setSheetFull(full) {
 }
 function openSheet(html, mode = "", reopen = null) {
   if (sheetOpen && sheetState !== "closing" && !sheetRestoring) {
-    sheetStack.push({ html: sheetBodyEl.innerHTML, mode: sheetMode,
+    sheetStack.push({ nodes: [...sheetBodyEl.childNodes], mode: sheetMode,
       full: sheetFull, scroll: sheetBodyEl.scrollTop, reopen: sheetReopen,
       label: sheetEl.getAttribute("aria-label") || "" });
   }
@@ -737,8 +740,8 @@ function openSheet(html, mode = "", reopen = null) {
   sheetBodyEl.innerHTML = html;
   syncSheetLabel();
   sheetBodyEl.scrollTop = 0;
-  requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0;
-    requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; }); });
+  const scrollGen = ++sheetScrollGen;
+  requestAnimationFrame(() => { if (scrollGen === sheetScrollGen && sheetBodyEl.scrollTop < 2) sheetBodyEl.scrollTop = 0; });
   if (sheetOpen) { setSheetFull(false); focusSheet(); return; }
   if (!sheetHist) {
     /* adopt a still-current marker (reopen during closing spring,
@@ -765,10 +768,10 @@ function closeSheet(velocity = 0) {
   if (prev) { /* pop back to previous sheet, stay open */
     sheetMode = prev.mode; sheetReopen = prev.reopen;
     sheetEl.classList.toggle("sheet-comments", prev.mode === "comments");
-    sheetBodyEl.innerHTML = prev.html;
+    sheetBodyEl.replaceChildren(...(prev.nodes || [])); /* v180 live nodes: listeners/drafts survive */
     syncSheetLabel(prev.label);
     setSheetFull(prev.full);
-    sheetBodyEl.scrollTop = prev.scroll || 0;
+    sheetScrollGen++; sheetBodyEl.scrollTop = prev.scroll || 0;
     if (prev.reopen) { sheetRestoring = true; try { prev.reopen(); } finally { sheetRestoring = false; } }
     syncSheetLabel(prev.label);
     springSheetTo(0, 0, "smooth");
@@ -793,7 +796,7 @@ function closeSheet(velocity = 0) {
   });
 }
 backdropEl.addEventListener("click", () => closeSheet());
-addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) closeSheet(); });
+/* v180 single Escape handler below (two handlers closed two stack levels) */
 $("#sheetClose").addEventListener("click", () => closeSheet());
 /* Drag: head always; body only when scrolled to top and pulling down. */
 (function wireSheetDrag() {
@@ -803,8 +806,7 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
     if (!GestureArbiter.claim("sheet", e.pointerId)) return;
     drag = { id: e.pointerId, fromHead, startY: e.clientY, startClientY: e.clientY, baseY: sheetY,
       active: fromHead, samples: [{ y: e.clientY, t: performance.now() }] };
-    sheetAnim++; /* grab live Y: cancel opening/closing spring */
-    if (fromHead) sheetState = "dragging";
+    if (fromHead) { sheetAnim++; sheetState = "dragging"; } /* v180 body touch must not strand opening spring */
   };
   const move = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -812,7 +814,7 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
     if (!drag.active) {
       if (sheetBodyEl.scrollTop <= 0 && dy > 6) {
         drag.active = true; drag.startY = e.clientY; drag.baseY = sheetY;
-        sheetState = "dragging";
+        sheetAnim++; sheetState = "dragging";
       } else if (dy < -6) {
         GestureArbiter.release("sheet", drag.id); drag = null; return;
       }
@@ -833,7 +835,7 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
     const dy = s[s.length - 1].y - drag.startClientY;
     GestureArbiter.release("sheet", drag.id);
     drag = null;
-    if (!wasActive) return;
+    if (!wasActive) { if (sheetState === "opening") springSheetTo(0, 0, "smooth"); return; }
     if (!sheetFull && (dy < -60 || velocity < -550)) {
       setSheetFull(true); springSheetTo(0, velocity, "smooth"); return;
     }
@@ -1514,8 +1516,8 @@ function railAuthorHTML(it) {
     <button class="rail-avatar-btn" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
       <span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="remove">
     </button>
-    ${self || following ? "" :
-      `<button class="rail-plus" data-follow-plus="${esc(it.owner)}" aria-label="${T.follow} ${esc(it.owner)}">+</button>`}
+    ${self ? "" :
+      `<button class="rail-plus" data-follow-plus="${esc(it.owner)}" aria-label="${T.follow} ${esc(it.owner)}"${following ? " hidden" : ""}>+</button>`}
   </div>`;
 }
 function refreshFollowBtns(login) {
@@ -1526,7 +1528,7 @@ function refreshFollowBtns(login) {
     b.textContent = following ? T.followingBtn : T.follow;
   });
   document.querySelectorAll(`[data-follow-plus="${CSS.escape(login)}"]`)
-    .forEach((b) => { if (following) b.remove(); });
+    .forEach((b) => { b.hidden = following; }); /* v180 unfollow restores + */
 }
 function wireAuthorRow(scope) {
   scope.querySelectorAll("[data-author]").forEach((el) =>
@@ -1597,6 +1599,14 @@ function refreshStarBtn(card) {
   btn.classList.toggle("starred", on);
   btn.setAttribute("aria-pressed", String(on));
   btn.querySelector(".rail-icon").innerHTML = on ? ICONS.star : ICONS.starOutline;
+  const it = itemByFull.get(full);
+  const cnt = btn.querySelector(".rail-count");
+  if (cnt && it) cnt.textContent = fmt(it.stars); /* v180 optimistic count visible */
+  document.querySelectorAll("#drStar, #detailStar").forEach((b) => {
+    if (b.dataset.full && b.dataset.full !== full) return;
+    b.innerHTML = `${on ? ICONS.star : ICONS.starOutline}${T.save}`;
+    b.setAttribute("aria-pressed", String(on));
+  });
 }
 /* v117 content-density system: one score from real text volume */
 function densityClass(it) {
@@ -1711,7 +1721,7 @@ function wireCarousel(card, it) {
       : x.k === "og" ? 2800
       : x.k === "arch" ? 5200 : 3800; /* v135 dwell reads k, not t */
     timer = setTimeout(() => {
-      if (!card.classList.contains("settled") || Date.now() < pauseUntil) { schedule(); return; }
+      if (!card.classList.contains("settled") || Date.now() < pauseUntil || document.hidden || currentView !== "home" || sheetOpen || reducedMotion) { schedule(); return; } /* v180 inner dwell rechecks */
       const cur = curIdx();
       if (cur >= slides.length - 1) { track.scrollTo({ left: 0, behavior: "auto" }); } /* v135 no rewind replay */
       else track.scrollTo({ left: (cur + 1) * track.clientWidth, behavior: "smooth" });
@@ -2070,7 +2080,7 @@ const observer = new IntersectionObserver((entries) => {
         const inner = cards[i].querySelector(".card-inner");
         if (!inner) continue;
         const d = Math.min(1, Math.abs(pos - i));
-        inner.style.transform = `scale(${1 - d * 0.02})`;
+        inner.style.transform = reducedMotion ? "" : `scale(${1 - d * 0.02})`; /* v180 */
       }
       if (reducedMotion) return;
       const i0 = Math.floor(pos), frac = pos - i0;
@@ -2618,9 +2628,10 @@ async function loadFeed(reset, opts = {}) {
     if (chan === "news") {
       const all = await loadNews();
       if (bailIfStale()) return;
-      items = all.filter((it) => !rendered.has(it.full_name)).slice(0, 16);
+      const remaining = all.filter((it) => !rendered.has(it.full_name));
+      items = remaining.slice(0, 16);
       page = 1;
-      hasMore = all.length > items.length;
+      hasMore = remaining.length > items.length; /* v180 was all>page: never false */
       if (!items.length && reset) {
         feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
         feedEl.innerHTML = emptyState(ICONS.compass, T.newsEmpty);
@@ -2709,6 +2720,10 @@ async function loadFeed(reset, opts = {}) {
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard());
   } catch {
     if (!stale()) {
+      /* v180 keep-cards refresh failed: rendered was cleared but old
+         DOM stayed — rebuild rendered from DOM or next page dupes */
+      if (keepCards) feedEl.querySelectorAll(".card[data-full]")
+        .forEach((c) => rendered.add(c.dataset.full));
       feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
       if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(feedErrorCard());
     }
@@ -2790,6 +2805,7 @@ async function setStarOnce(it, card, want) {
     toast(T.starFail);
   }
 }
+openLoginSheet._gen = 0;
 function openLoginSheet(it, type) {
   if (auth.user) { closeSheet(); return; } // logged-in: never a login sheet
   const pendingText = !type ? ""
@@ -2798,8 +2814,9 @@ function openLoginSheet(it, type) {
     : type === "star" ? T.pendingStar(it.full_name) : "";
   const pendingLine = pendingText
     ? `<p class="sheet-strong">${esc(pendingText)}</p>` : "";
+  const loginGen = ++openLoginSheet._gen;
   openSheet(`
-    <h2>${T.loginTitle}</h2>
+    <h2 data-login-sheet="${loginGen}">${T.loginTitle}</h2>
     ${pendingLine}
     <p>${T.loginBody}</p>
     <div class="sheet-actions">
@@ -2816,6 +2833,7 @@ function openLoginSheet(it, type) {
     loadAuth().then(() => {
       openLoginSheet._retried = false;
       if (sheetEl.hidden || auth.state !== "ready") return;
+      if (!sheetBodyEl.querySelector(`[data-login-sheet="${loginGen}"]`)) return; /* v180 user moved on */
       if (auth.user) { closeSheet(); return; }
       openLoginSheet(it, type);
     });
@@ -2901,6 +2919,7 @@ function renderDetailRail(it) {
   if (it.kind === "news") return renderNewsRail(it, rail);
   if (detailRailFull === it.full_name && rail.dataset.enriched) return;
   detailRailFull = it.full_name;
+  rail.dataset.enriched = ""; /* v180 new repo must not inherit enriched */
   const token = ++detailRailToken;
   const paint = (d, keepScroll = false) => {
     if (token !== detailRailToken) return;
@@ -2916,7 +2935,7 @@ function renderDetailRail(it) {
         <span>${T.fork} ${fmt(d.forks)}</span>${d.language ? `<span><span class="lang-dot"></span>${esc(d.language)}</span>` : ""}
         ${d.license ? `<span>${esc(d.license)}</span>` : ""}${freshness(d) ? `<span>${esc(freshness(d))}</span>` : ""}</div>
       <div class="detail-rail-actions">
-        <button class="btn primary" id="drStar">${ICONS.starOutline}${T.save}</button>
+        <button class="btn primary" id="drStar" data-full="${esc(d.full_name)}" aria-pressed="${isStarred(d.full_name)}">${isStarred(d.full_name) ? ICONS.star : ICONS.starOutline}${T.save}</button>
         <button class="btn" id="drFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="drShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="drLater">${ICONS.bookmark}${T.later}</button>
@@ -3018,7 +3037,7 @@ function renderNewsRail(it, rail) {
       if (gal && imgs.length && (imgs.length > 1 || !it.image))
         gal.innerHTML = `<p class="sheet-label gallery-label">${esc(T.newsImage)}</p><div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item"><img src="${esc(mediaSrc(src))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery"><figcaption>${esc(T.newsImage)}</figcaption></figure>`).join("")}</div>`;
     })
-    .catch(() => { if (token === detailRailToken) rail.querySelector("#nrBody .news-loading")?.remove(); });
+    .catch(() => { if (token === detailRailToken) { rail.dataset.enriched = "1"; /* v180 no refetch loop */ rail.querySelector("#nrBody .news-loading")?.remove(); } });
 }
 function renderDeskNav() {
   const nav = $("#deskNav");
@@ -3063,7 +3082,7 @@ let railResizeT = 0; addEventListener("resize", () => { fitChannels(); clearTime
 let detailToken = 0;
 async function openDetail(it) {
   if (it.kind === "news") return openNewsPost(it);
-  if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; }
   learnTaste(it, 0.6);
   const token = ++detailToken;
   const t0 = performance.now();
@@ -3502,7 +3521,7 @@ async function loadReadmeInto(el, detail) {
          always true, so localized READMEs were always skipped and
          every README was misjudged as a language mismatch. */
       if (localized.has(name) && fileLang && fileLang !== pref) continue;
-      if (el.dataset.readmeGen !== gen) return;
+      if (el.dataset.readmeGen !== gen || !el.isConnected) return; /* v180 detached write */
       detail.readmeFile = name;
       detail.readmeContentLang = fileLang;
       const originalHtml = renderMarkdown(md, detail);
@@ -3559,7 +3578,7 @@ function renderDetail(detail, keepScroll = false) {
     </div>` : ""}
     <div class="sheet-actions">
       <div class="detail-actions4">
-        <button class="btn primary" id="detailStar">${ICONS.starOutline}${T.save}</button>
+        <button class="btn primary" id="detailStar" data-full="${esc(detail.full_name)}" aria-pressed="${isStarred(detail.full_name)}">${isStarred(detail.full_name) ? ICONS.star : ICONS.starOutline}${T.save}</button>
         <button class="btn" id="detailFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="detailShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
@@ -3588,17 +3607,17 @@ function renderDetail(detail, keepScroll = false) {
   if (copyBtn) copyBtn.addEventListener("click", async () => {
     copyText(detail.install);
   });
-  if (keepScroll) sheetBodyEl.scrollTop = scroll;
+  if (keepScroll) { sheetScrollGen++; sheetBodyEl.scrollTop = scroll; } /* v180 */
 }
 function markNotInterested(it, card) {
   notInterested.add(it.full_name);
   learnTaste(it, -1.5);
   closeSheet();
   toast(T.notInterestedDone);
+  rendered.delete(it.full_name); /* v180 all copies leave, rail clears */
+  feedEl.querySelectorAll(`.card[data-full="${CSS.escape(it.full_name)}"]`).forEach((c) => c.remove());
+  if (detailRailFull === it.full_name) { detailRailFull = ""; const r = $("#detailRail"); if (r) { r.innerHTML = ""; r.dataset.enriched = ""; } }
   if (card) {
-    const next = card.nextElementSibling;
-    card.remove();
-    if (next) next.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
     if (hasMore && !loadingFeed) loadFeed(false);
   }
 }
@@ -3703,7 +3722,7 @@ function renderChannels() {
   const nav = $("#channels");
   nav.innerHTML = `<span class="chip-indicator" aria-hidden="true"></span>` +
     CHANNEL_IDS.map((id) =>
-    `<button class="chip${id === channel ? " active" : ""}" data-channel="${id}">${T.channels[id]}</button>`).join("");
+    `<button class="chip${id === channel ? " active" : ""}" data-channel="${id}" aria-pressed="${id === channel}">${T.channels[id]}</button>`).join("");
   /* Position synchronously first — rAF can be throttled on iOS when the */
   /* v48 safe zone: the active label + underline must rest fully */
   const activeChip = nav.querySelector(".chip.active");
@@ -3878,6 +3897,7 @@ document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
   const ae = document.activeElement;
   if (ae?.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(ae?.tagName || "")) return;
+  if (e.key === " " && ae && /BUTTON|A/.test(ae.tagName || "")) return; /* v180 space activates focused control */
   if (!sheetEl.hidden && e.key === "Escape") { closeSheet(); return; }
   if (currentView !== "home" || !sheetEl.hidden) return;
   const it = settledItem();
@@ -3915,7 +3935,7 @@ const libraryEl = $("#library");
 const notifEl = $("#notifications");
 const backPill = $("#backPill");
 let currentView = "home";
-let profileCtx = null; // {login, data, tab, scrollTop}
+let profileCtx = null, profileGen = 0; /* v180 A-B-A race token */ // {login, data, tab, scrollTop}
 let authorCtx = null;  // {login, tab}
 
 function showView(name) {
@@ -3924,6 +3944,8 @@ function showView(name) {
     profileCtx.scrollTop = profileEl.scrollTop;
   const changed = name !== currentView;
   currentView = name;
+  if (name === "home" && changed && feedDirty && feedMode === "home") {
+    feedDirty = false; queueMicrotask(() => loadFeed(true)); }
   document.body.dataset.view = name;
   document.body.dataset.feedMode = feedMode;
   feedEl.hidden = name !== "home";
@@ -4004,7 +4026,7 @@ function poolProfile(login) {
       html_url: `https://github.com/${login}` },
     works, liked: [], forks: [],
     is_self: !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase(),
-    is_following: false, partial: true,
+    is_following: followingSet.has(login.toLowerCase()), partial: true, /* v180 no fake unfollowed */
   };
 }
 async function openProfile(login, push = true, tab = "works") {
@@ -4017,6 +4039,7 @@ async function openProfile(login, push = true, tab = "works") {
     if (push) history.pushState(null, "", `/@${login}`);
     return;
   }
+  const pgen = ++profileGen;
   profileCtx = { login, data: null, tab, scrollTop: 0 };
   if (push) history.pushState(null, "", `/@${login}`);
   /* Instant paint: cache first, pool second — never a spinner-only page */
@@ -4030,7 +4053,7 @@ async function openProfile(login, push = true, tab = "works") {
   showView("profile");
   profileEl.scrollTop = 0;
   await loadFeedPool().catch(() => null);
-  if (!profileCtx || profileCtx.login !== login) return;
+  if (!profileCtx || profileCtx.login !== login || pgen !== profileGen) return;
   if (!profileCtx.data) {
     profileCtx.data = poolProfile(login);
     renderProfile();
@@ -4070,7 +4093,7 @@ async function openProfile(login, push = true, tab = "works") {
       ghDirect(`/users/${login}/starred?per_page=100`),
     ]);
   }
-  if (!profileCtx || profileCtx.login !== login) return;
+  if (!profileCtx || profileCtx.login !== login || pgen !== profileGen) return;
   const prev = profileCtx.data;
   const rateLimited = [uR, reposR, starredR].some(
     (r) => r.status === "rejected" && r.reason?.rateLimited);
@@ -4099,7 +4122,7 @@ async function openProfile(login, push = true, tab = "works") {
   if (starredR.status === "fulfilled") data.liked = starredR.value.map(shape);
   data.is_self = !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase();
   if (proxyFollowing !== null) data.is_following = proxyFollowing;
-  if (!profileCtx || profileCtx.login !== login) return;
+  if (!profileCtx || profileCtx.login !== login || pgen !== profileGen) return;
   const keepScroll = profileEl.scrollTop;
   profileCtx.data = data;
   renderProfile();
@@ -4211,9 +4234,9 @@ function renderProfile() {
     </div>` : ""}
   </div>
   <div class="profile-tabs">
-    <button data-tab="works" class="${tab === "works" ? "active" : ""}">${T.works}</button>
-    <button data-tab="liked" class="${tab === "liked" ? "active" : ""}">${T.liked}</button>
-    <button data-tab="forks" class="${tab === "forks" ? "active" : ""}">${T.forksTab}</button>
+    <button data-tab="works" class="${tab === "works" ? "active" : ""}" aria-pressed="${tab === "works"}">${T.works}</button>
+    <button data-tab="liked" class="${tab === "liked" ? "active" : ""}" aria-pressed="${tab === "liked"}">${T.liked}</button>
+    <button data-tab="forks" class="${tab === "forks" ? "active" : ""}" aria-pressed="${tab === "forks"}">${T.forksTab}</button>
   </div>
   ${items.length
     ? (tab === "liked" ? starredGroups(items) : `<div class="work-grid">${items.map(workTile).join("")}</div>`)
@@ -4305,10 +4328,11 @@ function openAuthorFeed(login, items, startFull, tab, push = true) {
   if (push) history.pushState(null, "", `/@${login}?work=${encodeURIComponent(startFull.split("/")[1] || "")}`);
 }
 
-let discoverLoaded = false, discoverAt = 0;
+let discoverLoaded = false, discoverAt = 0, discoverGen = 0; /* v180 */
 async function renderDiscover(force = false) {
   if (discoverLoaded && !force && Date.now() - discoverAt < 10*60*1000) return;
   discoverLoaded = true; discoverAt = Date.now();
+  const dgen = ++discoverGen;
   discoverEl.innerHTML = pageShell({ title: T.navDiscover, backId: "discoverBack", actions: `<button class="btn ghost" id="discoverRefresh">${T.refresh}</button>`, body: `
     <h2 class="discover-title">${T.browseChannels}</h2>
     <div class="discover-channels">${DISCOVER_CHANNEL_IDS.map((id) =>
@@ -4337,6 +4361,7 @@ async function renderDiscover(force = false) {
   });
   try {
     await loadFeedPool(force);
+    if (dgen !== discoverGen) return; /* v180 stale render must not rebind */
     const data = { items: feedPool.items };
     const byOwner = new Map();
     for (const it of data.items || []) {
@@ -4425,6 +4450,7 @@ addEventListener("storage", (e) => {
     location.reload(); /* v173 content language changed in another tab */
   }
 });
+let feedDirty = false; /* v180 settings prefs apply on return home, not under settings */
 function openSettings() {
   renderSettings();
   showView("settings");
@@ -4444,7 +4470,7 @@ function renderSettings() {
       <div class="settings-row settings-switch-row"><span>${T.trSettings}</span>
         <button class="switch${trSettings().auto ? " on" : ""}" id="trAutoSwitch" role="switch" aria-checked="${trSettings().auto}" aria-label="${T.trSettings}"><span class="switch-knob"></span></button></div>
       <div class="segmented" role="group" aria-label="${T.trTarget}">
-        ${[["system", T.trFollowUi], ["zh", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"]].map(([id, label]) =>
+        ${[["system", T.trFollowUi], ["zh", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"], ["ru", "Русский"]].map(([id, label]) =>
           `<button data-trtarget="${id}" class="${trSettings().target === id ? "active" : ""}" aria-pressed="${trSettings().target === id}">${label}</button>`).join("")}
       </div>
     </div>
@@ -4507,7 +4533,7 @@ function renderSettings() {
     const cur = trSettings();
     store.set("trSettings", { ...cur, auto: !cur.auto });
     renderSettings();
-    if (feedMode === "home") loadFeed(true);
+    if (feedMode === "home") feedDirty = true;
   });
   settingsEl.querySelectorAll("[data-trtarget]").forEach((b) =>
     b.addEventListener("click", () => {
@@ -4527,7 +4553,7 @@ function renderSettings() {
     for (const o of [langPref, topicPref, authorPref])
       for (const k of Object.keys(o)) delete o[k];
     persistPrefs(); renderSettings();
-    if (feedMode === "home") loadFeed(true);
+    if (feedMode === "home") feedDirty = true;
   });
   $("#settingsReview")?.addEventListener("click", async () => {
     const card = $("#reviewCard");
@@ -4562,6 +4588,9 @@ function renderSettings() {
     clearPending();
     auth.user = null;
     auth.starred = new Set();
+    followingSet.clear(); persistPrefs(); /* v180 logout clears follow state */
+    if (profileCtx?.data) { profileCtx.data.is_following = false; profileCtx.data.is_self = false; }
+    document.querySelectorAll("[data-follow]").forEach((b) => refreshFollowBtns(b.dataset.follow));
     renderAuthBtn();
     document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
     renderSettings();
@@ -4639,7 +4668,7 @@ function newsCardHTML(it) {
 }
 function openNewsPost(it) {
   tuneNewsRatio(0.01);
-  if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; }
   const imgLabel = T.newsImage;
   const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label gallery-label">${imgLabel}</p>
     <div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item">
@@ -5142,11 +5171,13 @@ function blockAuthor(it, card) {
   persistPrefs();
   closeSheet();
   toast(T.blockedDone);
-  if (card) {
-    const next = card.nextElementSibling;
-    card.remove();
-    if (next) next.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
-  }
+  /* v180 every card by this author leaves now, not next queue */
+  feedEl.querySelectorAll(".card[data-full]").forEach((c) => {
+    const ci = itemByFull.get(c.dataset.full);
+    if (ci && ci.owner.toLowerCase() === it.owner.toLowerCase()) { rendered.delete(ci.full_name); c.remove(); }
+  });
+  if (detailRailFull && itemByFull.get(detailRailFull)?.owner.toLowerCase() === it.owner.toLowerCase()) {
+    detailRailFull = ""; const r = $("#detailRail"); if (r) { r.innerHTML = ""; r.dataset.enriched = ""; } }
 }
 function openCardMenu(it, card) {
   if (it.kind === "news") return;
@@ -5168,7 +5199,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=179") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=180") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -5205,18 +5236,25 @@ async function buildPosterBlob(it) {
     ctx.fillStyle = "rgba(255,255,255,0.6)";
     ctx.font = "600 34px -apple-system, 'PingFang SC', sans-serif";
     ctx.fillText(`@${it.owner}`, 72, 748);
-    ctx.fillStyle = "#fff"; ctx.font = "800 64px -apple-system, 'PingFang SC', sans-serif";
-    ctx.fillText(it.name, 72, 824);
+    ctx.fillStyle = "#fff";
+    let nameSize = 64;
+    ctx.font = `800 ${nameSize}px -apple-system, 'PingFang SC', sans-serif`;
+    while (ctx.measureText(it.name).width > 936 && nameSize > 30) {
+      nameSize -= 4; ctx.font = `800 ${nameSize}px -apple-system, 'PingFang SC', sans-serif`; }
+    ctx.fillText(it.name, 72, 824); /* v180 long names shrink, never overflow */
     const hook = shortHook(it);
     ctx.font = "500 40px -apple-system, 'PingFang SC', sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.82)";
     let line = "", y = 896;
-    for (const w of hook.split(/\s+/)) {
-      if (ctx.measureText(line + " " + w).width > 936 && line) {
-        ctx.fillText(line, 72, y); y += 58; line = w;
+    /* v180 CJK has no spaces: wrap by measured width per token/char */
+    const tokens = hook.match(/[\u2e80-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]|[^\s\u2e80-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]+|\s+/g) || [];
+    for (const w of tokens) {
+      if (ctx.measureText(line + w).width > 936 && line.trim()) {
+        ctx.fillText(line.trim(), 72, y); y += 58; line = w.trimStart();
         if (y > 1010) break;
-      } else line = line ? line + " " + w : w;
+      } else line += w;
     }
+    line = line.trim();
     if (line && y <= 1010) ctx.fillText(line, 72, y);
     /* stat chips */
     const chips = [`★ ${fmt(it.stars)}`, `${T.fork} ${fmt(it.forks)}`,
@@ -5342,7 +5380,10 @@ function routeFromLocation() {
   if (location.pathname === "/search") { renderSearch(); showView("search"); return true; }
   if (location.pathname === "/library") { renderLibrary(new URLSearchParams(location.search).get("tab")==="later"?"later":"history"); showView("library"); return true; }
   if (location.pathname === "/notifications") { openNotifications(false); return true; }
-  showView("home");
+  /* v180 Back to / must leave author/list feed state behind */
+  if (feedMode !== "home") { feedMode = "home"; listBack = null; authorCtx = null;
+    backPill.hidden = true; renderChannels(); showView("home"); loadFeed(true); }
+  else showView("home");
   return false;
 }
 window.addEventListener("popstate", () => {
@@ -5421,14 +5462,14 @@ async function openNotifications(push = true) {
     actions: `<button class="btn ghost" id="notifMarkAll">${T.notifMarkAll}</button>`, body: `
     <div class="segmented notif-seg">${[["all", T.notifAll], ["unread", T.notifUnread],
       ["mention", T.notifMention], ["participating", T.notifParticipating]]
-      .map(([k, label]) => `<button data-f="${k}" class="${k === notifFilter ? "active" : ""}">${label}</button>`).join("")}</div>
+      .map(([k, label]) => `<button data-f="${k}" class="${k === notifFilter ? "active" : ""}" aria-pressed="${k === notifFilter}">${label}</button>`).join("")}</div>
     <div id="notifList">${loadingState()}</div>` });
   $("#notifBack")?.addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
   notifEl.querySelectorAll(".notif-seg button").forEach((btn) =>
     btn.addEventListener("click", () => {
       notifFilter = btn.dataset.f;
       notifEl.querySelectorAll(".notif-seg button").forEach((x) =>
-        x.classList.toggle("active", x === btn));
+        { x.classList.toggle("active", x === btn); x.setAttribute("aria-pressed", String(x === btn)); });
       renderNotifList();
     }));
   $("#notifMarkAll").addEventListener("click", async () => {
@@ -5550,6 +5591,9 @@ function renderNotifList() {
         itemByFull.set(item.full_name, item);
         feedEl.prepend(makeCard(item));
         feedEl.scrollTop = 0;
+      } else if (item) { /* v180 already rendered: go to it */
+        const c = feedEl.querySelector(`.card[data-full="${CSS.escape(item.full_name)}"]`);
+        if (c) feedEl.scrollTop = c.offsetTop;
       }
     } catch { /* ignore deep link failure */ }
   }

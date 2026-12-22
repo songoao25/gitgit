@@ -47,6 +47,11 @@ export async function onRequestPost(ctx) {
 async function commentsGet({ request, env }) {
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
   const url = new URL(request.url);
+  /* v180 unknown query params must not bust the public edge cache
+     into per-request D1 reads (random ?x= burn) */
+  for (const k of url.searchParams.keys())
+    if (!["held", "counts", "repo"].includes(k))
+      return json({ error: "bad param" }, 400);
 
   if (url.searchParams.get("held")) {
     const sess = await getSession(env, request);
