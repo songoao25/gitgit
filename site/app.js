@@ -301,23 +301,44 @@ function isStarred(full) {
    locally; after the OAuth round-trip we restore that exact card and
    execute the action — no second tap, no jump back to the first screen. */
 const PENDING_TTL = 30 * 60 * 1000;
+/* v114 pending-intent registry (one system): every login-gated
+   intent registers {validate, snapshot} here; save/read/clear and
+   boot-resume dispatch all go through the registry — no scattered
+   store.set("pendingAction") call sites, no ad-hoc type checks.
+   Resume handlers live with boot (they need feed/profile fns) and
+   register into PENDING_RESUME. Storage format unchanged. */
+const PENDING_INTENTS = {
+  star: { valid: (p) => !!p.full_name },
+  fork: { valid: (p) => !!p.full_name },
+  follow: { valid: (p) => !!p.login },
+  following: { valid: () => true },
+  me: { valid: () => true },
+};
+const PENDING_RESUME = {}; // type -> async (pending, ctx) => void
 function savePending(type, it) {
-  const cards = [...feedEl.querySelectorAll(".card[data-full]")];
-  const index = Math.max(0, cards.findIndex((c) => c.dataset.full === it.full_name));
-  store.set("pendingAction", {
-    type, full_name: it.full_name, channel, index,
-    item: { full_name: it.full_name, name: it.name, owner: it.owner, avatar: it.avatar,
-      description: it.description, hook: it.hook, media: it.media, stars: it.stars,
-      forks: it.forks, language: it.language, topics: it.topics, license: it.license,
-      pushed_at: it.pushed_at, url: it.url },
-    ts: Date.now(),
-  });
+  if (!PENDING_INTENTS[type]) return;
+  if (type === "star" || type === "fork") {
+    const cards = [...feedEl.querySelectorAll(".card[data-full]")];
+    const index = Math.max(0, cards.findIndex((c) => c.dataset.full === it.full_name));
+    store.set("pendingAction", {
+      type, full_name: it.full_name, channel, index,
+      item: { full_name: it.full_name, name: it.name, owner: it.owner, avatar: it.avatar,
+        description: it.description, hook: it.hook, media: it.media, stars: it.stars,
+        forks: it.forks, language: it.language, topics: it.topics, license: it.license,
+        pushed_at: it.pushed_at, url: it.url },
+      ts: Date.now(),
+    });
+  } else if (type === "follow") {
+    store.set("pendingAction", { type, login: it?.login || it?.owner, ts: Date.now() });
+  } else {
+    store.set("pendingAction", { type, ts: Date.now() });
+  }
 }
 function readPending() {
   const p = store.get("pendingAction", null);
   if (!p || Date.now() - (p.ts || 0) > PENDING_TTL) return null;
-  if ((p.type === "star" || p.type === "fork") && !p.full_name) return null;
-  if (p.type === "follow" && !p.login) return null;
+  const intent = PENDING_INTENTS[p.type];
+  if (!intent || !intent.valid(p)) return null;
   return p;
 }
 function clearPending() {
@@ -345,12 +366,56 @@ function toast(msg) {
     setTimeout(() => { el.hidden = true; }, 260);
   }, 2600);
 }
+/* ---------- v114 gesture arbitration (one system) ----------
+   Every finger gesture registers here: sheet drag > carousel >
+   channel swipe > pull-refresh > feed scroll. One active pointer
+   owns the gesture; direction locks once (12px, 1.4x dominance);
+   velocity samples are shared; a new touch grabs the current
+   animated value instead of snapping back — follow-finger and
+   interruptible everywhere, from where it came to where it goes. */
+const GestureArbiter = {
+  owner: null, pointerId: null,
+  claim(name, id) {
+    if (this.owner && this.pointerId !== id) return false;
+    this.owner = name; this.pointerId = id; return true;
+  },
+  release(name, id) {
+    if (this.owner === name && (id === undefined || this.pointerId === id)) {
+      this.owner = null; this.pointerId = null;
+    }
+  },
+  heldBy(name) { return this.owner === name; },
+  /* horizontal lock steals from a not-yet-committed ptr claim */
+  steal(name, id) {
+    if (this.owner === "ptr" && this.pointerId === id) {
+      this.owner = name; return true;
+    }
+    return this.claim(name, id);
+  },
+  /* direction lock: returns "x" | "y" | null (undecided) */
+  lock(dx, dy) {
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) return "x";
+    if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) return "y";
+    return null;
+  },
+  velocity(samples) {
+    if (!samples || samples.length < 2) return 0;
+    const a = samples[0], b = samples[samples.length - 1];
+    return (b.y - a.y) / Math.max(1, b.t - a.t) * 1000;
+  },
+};
+window.__gesture = GestureArbiter;
 const sheetEl = $("#sheet");
 const backdropEl = $("#sheetBackdrop");
 const sheetBodyEl = $("#sheetBody");
 /* Apple sheet: sticky handle head, independent content scroll, 1:1 drag
-   to dismiss with velocity inheritance, backdrop + page scale coupled. */
+   to dismiss with velocity inheritance, backdrop + page scale coupled.
+   v114 single-animation state machine: closed/opening/open/dragging/
+   closing — springSheetTo is the ONLY animator; any pointerdown grabs
+   the current Y and cancels it (interruptible mid-open/mid-close),
+   reopening while closing starts from the live position, never jumps. */
 let sheetY = 0, sheetAnim = 0, sheetOpen = false, sheetFull = false;
+let sheetState = "closed";
 function sheetHeight() { return sheetEl.offsetHeight || innerHeight * 0.6; }
 function applySheetY(y) {
   sheetY = y;
@@ -361,7 +426,9 @@ function applySheetY(y) {
 }
 function springSheetTo(target, velocity, springName, onDone) {
   const token = ++sheetAnim;
-  if (reducedMotion) { applySheetY(target); onDone?.(); return; }
+  sheetState = target === 0 ? "opening" : "closing";
+  if (reducedMotion) { applySheetY(target);
+    sheetState = target === 0 ? "open" : "closed"; onDone?.(); return; }
   const { k, c } = SPRINGS[springName] || SPRINGS.smooth;
   let x = sheetY, v = velocity || 0, last = performance.now();
   function frame(now) {
@@ -372,7 +439,8 @@ function springSheetTo(target, velocity, springName, onDone) {
     if (target === 0 && x < 0) x = x * 0.35; // rubber-band past rest
     applySheetY(x);
     if (Math.abs(x - target) > 1.5 || Math.abs(v) > 30) requestAnimationFrame(frame);
-    else { applySheetY(target); onDone?.(); }
+    else { applySheetY(target);
+      sheetState = target === 0 ? "open" : "closed"; onDone?.(); }
   }
   requestAnimationFrame(frame);
 }
@@ -393,12 +461,13 @@ function openSheet(html, mode = "") {
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0;
     requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; }); });
   if (sheetOpen) { setSheetFull(false); return; }
+  const wasClosing = sheetState === "closing";
   sheetOpen = true;
   setSheetFull(false);
   backdropEl.hidden = false;
   sheetEl.hidden = false;
   document.body.classList.add("sheet-open");
-  applySheetY(sheetHeight());
+  if (!wasClosing) applySheetY(sheetHeight()); /* closing: grab live Y */
   springSheetTo(0, 0, "smooth");
 }
 function closeSheet(velocity = 0) {
@@ -419,17 +488,22 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
   let drag = null;
   const start = (e, fromHead) => {
     if (!sheetOpen || e.button > 0) return;
+    if (!GestureArbiter.claim("sheet", e.pointerId)) return;
     drag = { id: e.pointerId, fromHead, startY: e.clientY, startClientY: e.clientY, baseY: sheetY,
       active: fromHead, samples: [{ y: e.clientY, t: performance.now() }] };
-    if (fromHead) { sheetAnim++; }
+    sheetAnim++; /* grab live Y: cancel opening/closing spring */
+    if (fromHead) sheetState = "dragging";
   };
   const move = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const dy = e.clientY - drag.startY;
     if (!drag.active) {
       if (sheetBodyEl.scrollTop <= 0 && dy > 6) {
-        drag.active = true; drag.startY = e.clientY; drag.baseY = sheetY; sheetAnim++;
-      } else if (dy < -6) { drag = null; return; }
+        drag.active = true; drag.startY = e.clientY; drag.baseY = sheetY;
+        sheetState = "dragging";
+      } else if (dy < -6) {
+        GestureArbiter.release("sheet", drag.id); drag = null; return;
+      }
       else return;
     }
     e.preventDefault();
@@ -443,8 +517,9 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
     const wasActive = drag.active;
     const s = drag.samples;
     const dt = Math.max(1, s[s.length - 1].t - s[0].t);
-    const velocity = wasActive ? (s[s.length - 1].y - s[0].y) / dt * 1000 : 0;
+    const velocity = wasActive ? GestureArbiter.velocity(s) : 0;
     const dy = s[s.length - 1].y - drag.startClientY;
+    GestureArbiter.release("sheet", drag.id);
     drag = null;
     if (!wasActive) return;
     if (!sheetFull && (dy < -60 || velocity < -550)) {
@@ -644,23 +719,36 @@ function trCacheSet(key, val) {
   store.set("trCache", cache);
 }
 const trHash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+/* v114 translation state machine (one system):
+   element states idle -> pending -> done | failed, dataset.trState;
+   in-flight dedupe by cache key (same text on card+detail = one
+   request); generation token per element so a stale completion
+   never overwrites a newer wire/toggle; engines are a registry
+   with per-engine cooldown, raced, MyMemory last resort. */
+const TR_ENGINES = {
+  edge: { coolUntil: 0, token: null, tokenAt: 0 },
+  google: { coolUntil: 0 },
+};
+const trInflight = new Map(); // cacheKey -> Promise<string>
+let trGen = 0;
+function trSetState(el, state) { if (el) el.dataset.trState = state; }
 async function edgeTranslate(text, src) {
   try {
-    if (!window.__edgeTrTok || Date.now() - window.__edgeTrAt > 480000) {
+    if (!TR_ENGINES.edge.token || Date.now() - TR_ENGINES.edge.tokenAt > 480000) {
       const a = await fetchTimeout("https://edge.microsoft.com/translate/auth", {}, 8000);
-      if (a.ok) { window.__edgeTrTok = (await a.text()).trim(); window.__edgeTrAt = Date.now(); }
+      if (a.ok) { TR_ENGINES.edge.token = (await a.text()).trim(); TR_ENGINES.edge.tokenAt = Date.now(); }
     }
-    if (!window.__edgeTrTok) throw new Error("edge auth");
+    if (!TR_ENGINES.edge.token) throw new Error("edge auth");
     const to = trTargetBase() === "zh" ? "zh-Hans" : trTargetCode();
     const r = await fetchTimeout(
       `https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${src}&to=${to}`,
-      { method: "POST", headers: { Authorization: "Bearer " + window.__edgeTrTok,
+      { method: "POST", headers: { Authorization: "Bearer " + TR_ENGINES.edge.token,
         "Content-Type": "application/json" }, body: JSON.stringify([{ Text: text }]) }, 9000);
-    if (!r.ok) { window.__edgeTrTok = null; throw new Error("edge http"); }
+    if (!r.ok) { TR_ENGINES.edge.token = null; throw new Error("edge http"); }
     const out = (await r.json())?.[0]?.translations?.[0]?.text;
     if (!out) throw new Error("edge empty");
     return out;
-  } catch (e) { window.__trCoolEdge = Date.now() + 600000; throw e; }
+  } catch (e) { TR_ENGINES.edge.coolUntil = Date.now() + 600000; throw e; }
 }
 async function googleTranslate(text, src) {
   try {
@@ -671,7 +759,7 @@ async function googleTranslate(text, src) {
     const out = ((await g.json())?.[0] || []).map((seg) => seg?.[0] || "").join("");
     if (!out) throw new Error("google empty");
     return out;
-  } catch (e) { window.__trCoolGoogle = Date.now() + 600000; throw e; }
+  } catch (e) { TR_ENGINES.google.coolUntil = Date.now() + 600000; throw e; }
 }
 async function translateChunk(text, src) {
   if ("Translator" in window) {
@@ -689,42 +777,11 @@ async function translateChunk(text, src) {
      wins; a failing engine cools down 10 min instead of taxing
      every card. MyMemory is last resort (daily quota). */
   const race = [];
-  if (!window.__trCoolEdge || Date.now() > window.__trCoolEdge) race.push(edgeTranslate(text, src));
-  if (!window.__trCoolGoogle || Date.now() > window.__trCoolGoogle) race.push(googleTranslate(text, src));
+  if (Date.now() > TR_ENGINES.edge.coolUntil) race.push(edgeTranslate(text, src));
+  if (Date.now() > TR_ENGINES.google.coolUntil) race.push(googleTranslate(text, src));
   if (race.length) {
     try { return await Promise.any(race); } catch { /* both down */ }
   }
-  // Microsoft Edge free translator (visitor IP, CORS-open, reachable
-  // where Google is not); auth token cached ~8 min in memory only.
-  try {
-    if (!window.__edgeTrTok || Date.now() - window.__edgeTrAt > 480000) {
-      const a = await fetchTimeout("https://edge.microsoft.com/translate/auth", {}, 8000);
-      if (a.ok) { window.__edgeTrTok = (await a.text()).trim(); window.__edgeTrAt = Date.now(); }
-    }
-    if (window.__edgeTrTok) {
-      const to = trTargetBase() === "zh" ? "zh-Hans" : trTargetCode();
-      const r = await fetchTimeout(
-        `https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${src}&to=${to}`,
-        { method: "POST", headers: { Authorization: "Bearer " + window.__edgeTrTok,
-          "Content-Type": "application/json" }, body: JSON.stringify([{ Text: text }]) }, 9000);
-      if (r.ok) {
-        const j = await r.json();
-        const out = j?.[0]?.translations?.[0]?.text;
-        if (out) return out;
-      } else window.__edgeTrTok = null;
-    }
-  } catch { /* fall through */ }
-  // Google free endpoint (visitor IP, CORS-open), then MyMemory.
-  try {
-    const g = await fetchTimeout(
-      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${trTargetCode()}&dt=t&q=${encodeURIComponent(text)}`,
-      {}, 8000);
-    if (g.ok) {
-      const gj = await g.json();
-      const gout = (gj?.[0] || []).map((seg) => seg?.[0] || "").join("");
-      if (gout) return gout;
-    }
-  } catch { /* fall through */ }
   const pair = `${src}|${trTargetCode()}`;
   const res = await fetchTimeout(
     `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(pair)}`,
@@ -741,6 +798,8 @@ async function translateText(text) {
   const key = trTargetCode() + ":" + trHash(text);
   const hit = trCacheGet(key);
   if (hit) return hit;
+  if (trInflight.has(key)) return trInflight.get(key); /* dedupe */
+  const job = (async () => {
   // MyMemory caps q length; split long summaries at sentence bounds.
   const chunks = [];
   let rest = String(text).trim();
@@ -758,6 +817,9 @@ async function translateText(text) {
   const out = parts.join(trTargetBase() === "zh" ? "" : " ");
   trCacheSet(key, out);
   return out;
+  })();
+  trInflight.set(key, job);
+  try { return await job; } finally { trInflight.delete(key); }
 }
 /* Auto-translate by default, zero trace on the card (松松定版: no
    译文·原文 small print —突兀廉价). System language decides; change
@@ -767,11 +829,16 @@ function wireTranslate(textEl, original, onTranslated) {
   original = decodeEnt(original);
   if (!textEl || !needsTranslate(original) || !trSettings().auto) return;
   textEl.dataset.trOriginal = original;
+  const gen = ++trGen; textEl.dataset.trGen = String(gen);
+  trSetState(textEl, "pending");
   translateText(original)
-    .then((out) => { if (out) { textEl.dataset.trTranslated = decodeEnt(out);
-      textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated;
-      onTranslated?.(); } })
-    .catch(() => { /* silent: original stays */ });
+    .then((out) => { if (textEl.dataset.trGen !== String(gen)) return;
+      if (out) { textEl.dataset.trTranslated = decodeEnt(out);
+        trSetState(textEl, "done");
+        textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated;
+        onTranslated?.(); } })
+    .catch(() => { if (textEl.dataset.trGen === String(gen))
+      trSetState(textEl, "failed"); /* silent: original stays */ });
 }
 /* ONE translation toggle component site-wide: same quiet text button,
    same spot (right end of the meta/stats row) on project card, news
@@ -805,18 +872,26 @@ function wireNewsZh(textEl, original) {
   original = decodeEnt(original || "");
   if (!textEl || !original) return;
   textEl.dataset.trOriginal = original;
-  if (!needsTranslate(original)) { textEl.textContent = original; return; }
+  if (!needsTranslate(original)) { trSetState(textEl, "done");
+    textEl.textContent = original; return; }
   const hit = trCacheGet(trTargetCode() + ":" + trHash(original));
   if (hit) { textEl.dataset.trTranslated = decodeEnt(hit);
+    trSetState(textEl, "done");
     textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; return; }
+  const gen = ++trGen; textEl.dataset.trGen = String(gen);
+  trSetState(textEl, "pending");
   textEl.textContent = LANG === "zh" ? "正在翻译…" : "Translating…";
   textEl.classList.add("tr-pending");
   const attempt = (n) => translateText(original)
-    .then((out) => { textEl.classList.remove("tr-pending");
+    .then((out) => { if (textEl.dataset.trGen !== String(gen)) return;
+      textEl.classList.remove("tr-pending");
+      trSetState(textEl, "done");
       textEl.dataset.trTranslated = decodeEnt(out);
       textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; })
-    .catch(() => { if (n < 1) attempt(n + 1);
+    .catch(() => { if (textEl.dataset.trGen !== String(gen)) return;
+      if (n < 1) attempt(n + 1);
       else { textEl.classList.remove("tr-pending");
+        trSetState(textEl, "failed");
         textEl.textContent = LANG === "zh" ? "翻译暂时没出来，稍后再试。" : "Translation unavailable."; } });
   attempt(0);
 }
@@ -1382,9 +1457,19 @@ function ambApply(colors, instant) {
   });
   if (instant) requestAnimationFrame(() => root.classList.remove("amb-instant"));
 }
+/* v114 interpolation in HSL along the shortest hue arc with
+   smoothstep easing — RGB lerp crossed muddy gray midpoints and
+   hue jumps (red->blue via purple-gray); this stays premium. */
 function ambLerpApply(c1, c2, t) {
   if (!c1 || !c2) return;
-  const mix = (a, b) => a.map((v, i) => v + ((b[i] ?? v) - v) * t);
+  const e = t * t * (3 - 2 * t);
+  const mix = (a, b) => {
+    const [h1, s1, l1] = ambRgbToHsl(a[0], a[1], a[2]);
+    const [h2, s2, l2] = ambRgbToHsl(b[0], b[1], b[2]);
+    let dh = ((h2 - h1 + 540) % 360) - 180;
+    if (s1 < 0.08) dh = 0; /* neutral endpoint: keep hue, fade saturation */
+    return ambHslToRgb(h1 + dh * e, s1 + (s2 - s1) * e, l1 + (l2 - l1) * e);
+  };
   ambApply([0, 1, 2].map((i) => mix(c1[i] || c1[0], c2[i] || c2[0])), true);
 }
 function ambSample(src) {
@@ -1608,7 +1693,8 @@ const observer = new IntersectionObserver((entries) => {
     }, 320);
   };
   feedEl.addEventListener("touchstart", (e) => {
-    if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home") {
+    if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home"
+        && GestureArbiter.claim("ptr", e.touches[0].identifier)) {
       startY = e.touches[0].clientY; pull = 0; active = true;
       ind.classList.remove("settling");
     }
@@ -1623,6 +1709,7 @@ const observer = new IntersectionObserver((entries) => {
   const finish = async (cancelled) => {
     if (!active) return;
     active = false;
+    GestureArbiter.release("ptr");
     if (!cancelled && pull >= 64 && !refreshing) {
       refreshing = true;
       ind.classList.add("refreshing", "visible");
@@ -2052,7 +2139,7 @@ async function loadFeed(reset, opts = {}) {
   try {
     if (channel === "following") await ensureAuth();
     if (channel === "following" && !auth.user) {
-      store.set("pendingAction", { type: "following", ts: Date.now() });
+      savePending("following");
       openLoginSheet(null, "me");
       feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
       return;
@@ -2562,7 +2649,7 @@ function starBurst(card, x, y) {
 async function followFromFeed(it, btn) {
   await ensureAuth();
   if (!auth.user) {
-    store.set("pendingAction", { type: "follow", login: it.owner, ts: Date.now() });
+    savePending("follow", it);
     openLoginSheet({ login: it.owner }, "follow");
     return;
   }
@@ -2729,6 +2816,7 @@ function renderChannels() {
     if (currentView !== "home" || feedMode !== "home") return;
     const x = e.touches[0].clientX, edge = x < 28 || x > innerWidth - 28;
     if (!edge && e.target.closest(".carousel, .rail-actions, button, a, input")) return;
+    if (GestureArbiter.owner && GestureArbiter.owner !== "ptr") return;
     sx = x; sy = e.touches[0].clientY; lastX = x; lastT = performance.now(); vel = 0;
     dx = 0; base = curOffset(); tracking = true; horizontal = false;
     feedEl.style.transition = "none"; /* grab mid-animation: interruptible */
@@ -2740,9 +2828,14 @@ function renderChannels() {
     if (now > lastT) vel = (x - lastX) / (now - lastT);
     lastX = x; lastT = now;
     if (!horizontal) {
-      if (Math.abs(my) > 24 && Math.abs(my) >= Math.abs(mx)) { tracking = false; feedEl.style.transform = ""; return; }
-      if (Math.abs(mx) > 16 && Math.abs(mx) > Math.abs(my) * 1.4) horizontal = true;
-      else return;
+      const lock = GestureArbiter.lock(mx, my);
+      if (lock === "y" && Math.abs(my) > 24) { tracking = false; feedEl.style.transform = ""; return; }
+      if (lock === "x" && Math.abs(mx) > 16) {
+        if (!GestureArbiter.steal("channel", e.touches[0].identifier)) {
+          tracking = false; return;
+        }
+        horizontal = true;
+      } else return;
     }
     dx = mx;
     const idx = CHANNEL_IDS.indexOf(channel);
@@ -2752,6 +2845,7 @@ function renderChannels() {
   const end = (cancelled) => {
     if (!tracking) return;
     tracking = false;
+    GestureArbiter.release("channel");
     feedEl.style.transition = "transform 300ms var(--ease-smooth)";
     feedEl.style.transform = "";
     setTimeout(() => { if (!tracking) feedEl.style.transition = ""; }, 320);
@@ -2793,7 +2887,7 @@ $("#infoBtn").addEventListener("click", async () => {
   $("#infoMe").addEventListener("click", () => {
     closeSheet();
     if (auth.user) openProfile(auth.user.login);
-    else { store.set("pendingAction", { type: "me", ts: Date.now() }); openLoginSheet(null, "me"); }
+    else { savePending("me"); openLoginSheet(null, "me"); }
   });
   $("#infoNotif").addEventListener("click", () => { closeSheet(); openNotifications(); });
   $("#infoLibrary").addEventListener("click", () => { closeSheet(); renderLibrary("history", null); });
@@ -2807,7 +2901,7 @@ $("#authBtn").addEventListener("click", async () => {
   /* Avatar = my profile. Logged out: unified login, pending "me" so the
      OAuth round-trip lands on my own profile. Logout lives in Settings. */
   if (auth.user) { openProfile(auth.user.login); return; }
-  store.set("pendingAction", { type: "me", ts: Date.now() });
+  savePending("me");
   openLoginSheet(null, "me");
 });
 function openAbout() {
@@ -3195,7 +3289,7 @@ function renderProfile() {
 async function toggleFollow(login) {
   await ensureAuth();
   if (!auth.user) {
-    store.set("pendingAction", { type: "follow", login, ts: Date.now() });
+    savePending("follow", { login });
     openLoginSheet({ login }, "follow");
     return;
   }
@@ -4297,24 +4391,29 @@ function renderNotifList() {
   if (!pending && !repoParam) routeFromLocation();
   await authP;
   await feedP;
-  if (pending && (pending.type === "star" || pending.type === "fork")) {
+  /* resume dispatch through the pending-intent registry:
+     clear BEFORE execute (exactly once), handler per type. */
+  const canExecute = !!auth.user && authParam !== "error" && authParam !== "soon";
+  Object.assign(PENDING_RESUME, {
+    star: (p) => resumePending(p, canExecute),
+    fork: (p) => resumePending(p, canExecute),
+    follow: async (p) => {
+      await openProfile(p.login, false);
+      if (canExecute && profileCtx?.data && !profileCtx.data.is_following)
+        await toggleFollow(p.login);
+    },
+    following: async () => {
+      if (auth.user) { channel = "following"; renderChannels(); await loadFeed(true); }
+      else routeFromLocation();
+    },
+    me: async () => {
+      if (auth.user) await openProfile(auth.user.login, false);
+      else routeFromLocation();
+    },
+  });
+  if (pending && PENDING_RESUME[pending.type]) {
     clearPending();
-    const canExecute = !!auth.user && authParam !== "error" && authParam !== "soon";
-    await resumePending(pending, canExecute);
-  } else if (pending && pending.type === "follow") {
-    clearPending();
-    await openProfile(pending.login, false);
-    if (auth.user && authParam !== "error" && authParam !== "soon" && profileCtx?.data && !profileCtx.data.is_following) {
-      await toggleFollow(pending.login);
-    }
-  } else if (pending && pending.type === "following") {
-    clearPending();
-    if (auth.user) { channel = "following"; renderChannels(); await loadFeed(true); }
-    else routeFromLocation();
-  } else if (pending && pending.type === "me") {
-    clearPending();
-    if (auth.user) await openProfile(auth.user.login, false);
-    else routeFromLocation();
+    await PENDING_RESUME[pending.type](pending);
   } else if (pending || repoParam) {
     routeFromLocation();
   }

@@ -201,3 +201,10 @@
 - 混色：整页三层光晕（左上主/右上次/底部深）+ 顶部渐变，舞台阴影带主题色，letterbox 模糊图深浅分开（浅色提亮降饱和，不再暗带）+ 色板面纱。
 - 跟随：竖刷与轮播横滑都按滚动分数实时插值色板（手指锁定），停稳 @property 720ms 交叉淡化；资讯卡同样取色。
 - 尺寸：舞台 aspect-ratio 跟当前图真实比例（钳 1.0–2.05，OG 2:1、截图 16:9、信息页 8:5），max-height 54svh 封顶，不硬撑大图；余高作呼吸区由氛围填充。
+
+## v114 成体系重构批（2026-12-22）
+- 手势统一仲裁 GestureArbiter：sheet>轮播>频道横滑>下拉刷新>竖刷；单指针所有权、方向锁 12px/1.4 倍、速度样本共享、新触摸抓当前动画值可打断；频道横锁可从未提交的下拉 claim 偷取。
+- sheet 单动画状态机 closed/opening/open/dragging/closing：springSheetTo 唯一动画器，任意 pointerdown 抓 live Y 取消弹簧，关闭中重开从当前位置续，不跳变。
+- 混色插值 HSL 最短色相弧 + smoothstep，中性端点保色相只淡饱和，禁 RGB 直线插值（中点发脏）。
+- 翻译状态机：元素 idle→pending→done/failed（dataset.trState）；in-flight 按缓存键去重；代次 token 防旧完成覆盖新 wire；引擎注册表 TR_ENGINES（Edge/Google 竞速+10 分钟冷却，MyMemory 兜底），禁 window 散变量、禁竞速后重复重试。
+- pending 意图注册表 PENDING_INTENTS/PENDING_RESUME：star/fork/follow/following/me 统一保存/校验/恢复分发，执行前清除恰一次；禁散落 store.set("pendingAction")。

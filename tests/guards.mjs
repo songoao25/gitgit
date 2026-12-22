@@ -343,7 +343,7 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
     && (app.match(/wireNewsZh\(/g)||[]).length >= 6);
   check("v54 translate toggle original", app.includes("trShowOriginal") && app.includes("trToggleHTML") && (app.match(/trToggleHTML\(\)/g)||[]).length >= 4
     && css.includes(".tr-toggle {"));
-  check("v54 translate engines race", app.includes("Promise.any(race)") && app.includes("__trCoolEdge")
+  check("v54 translate engines race", app.includes("Promise.any(race)") && app.includes("TR_ENGINES.edge.coolUntil")
     && app.includes("TR_CODES"));
   check("v56 tags primer label restrained", css.includes("flex-wrap: wrap; overflow: visible; max-height: 52px")
     && css.includes("v56b Primer label") && app.includes("smart.slice(0, 1)")
@@ -362,7 +362,7 @@ check("v55 ptr retracts and cancels", app.includes("touchcancel") && app.include
   && !css.includes(".ptr-indicator.refreshing .spinner { animation: spin"));
 
 check("v55 channel horizontal swipe", app.includes("wireChannelSwipe")
-  && app.includes("Math.abs(mx) > Math.abs(my) * 1.4"));
+  && app.includes("Math.abs(dx) > Math.abs(dy) * 1.4"));
 
 check("v111 image size by aspect", app.includes("stageAspect") && css.includes("aspect-ratio: var(--stage-ar, 1.6)") && css.includes("max-height: 54svh"));
 check("v111 ambient hue-separated palette", app.includes(">= 30") && app.includes("chromaW / totalW < 0.16") && app.includes("ambLerpApply"));
@@ -373,5 +373,21 @@ check("v55 octicons official semantic", app.includes("compass=telescope")
   && !app.includes('github: _ic'));
 check("v112 tags never truncated block", app.includes("t.length<=22") && css.includes("flex-wrap: wrap; overflow: visible; max-height: 52px") && css.includes("text-overflow: clip"));
 check("v112 dead glass js removed", !css.includes("liquid-glass.js"));
+}
+// v114 systems batch: quota monitor / gesture arbiter / sheet single
+// animation / HSL ambient lerp / translation state machine / pending registry
+{
+  const fs = await import("node:fs");
+  const mon = fs.readFileSync(new URL("../scripts/cf-quota-monitor.py", import.meta.url), "utf8");
+  check("v114 quota thresholds 10-90", mon.includes("THRESHOLDS = [10, 20, 30, 50, 70, 90]"));
+  check("v114 quota all resources", ["kvOperationsAdaptiveGroups","d1AnalyticsAdaptiveGroups","workersInvocationsAdaptive","pagesFunctionsInvocationsAdaptiveGroups","analytics_engine/sql"].every((x)=>mon.includes(x)));
+  check("v114 quota rapid+stop", mon.includes("rapid") && mon.includes(".quota-stop") && mon.includes("--clear-stop"));
+  const push = fs.readFileSync(new URL("../push_repo.py", import.meta.url), "utf8");
+  check("v114 push respects quota stop", push.includes("QUOTA STOP") && push.includes("scripts/cf-quota-monitor.py"));
+  check("v114 gesture arbiter", app.includes("const GestureArbiter") && app.includes('GestureArbiter.claim("sheet"') && app.includes('GestureArbiter.steal("channel"') && app.includes('GestureArbiter.claim("ptr"'));
+  check("v114 sheet single animation", app.includes('let sheetState = "closed"') && app.includes("wasClosing") && app.includes("grab live Y"));
+  check("v114 ambient HSL lerp", app.includes("shortest hue arc") && app.includes("t * t * (3 - 2 * t)"));
+  check("v114 translation state machine", app.includes("const TR_ENGINES") && app.includes("trInflight") && app.includes("dataset.trState") && !app.includes("__trCool"));
+  check("v114 pending registry", app.includes("const PENDING_INTENTS") && app.includes("PENDING_RESUME[pending.type]") && (app.match(/store\.set\("pendingAction"/g)||[]).length === 4);
 }
 process.exit(fails ? 1 : 0);

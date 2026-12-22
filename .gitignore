@@ -5,3 +5,5 @@ wrangler_run.py
 .refresh-token
 .android-release-keystore
 .android-release-keystore.pass
+scripts/.quota-stop
+scripts/.cf-quota-state.json
