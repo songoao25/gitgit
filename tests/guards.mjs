@@ -407,4 +407,9 @@ check("v122 light rail no disc", css.includes('html[data-theme="light"] .rail-bt
 check("v122 swipe perf paint gate", app.includes("feed-scrolling") && css.includes("body.feed-scrolling .card .media"));
 check("v123 ambient soft no hard band", css.includes("v123 ambient soft") && css.includes("transparent 72%") && css.includes("border: 1px solid transparent"));
 check("v124 audit fixes", app.includes('GestureArbiter.heldBy("ptr")') && app.includes('querySelectorAll(".segmented")') && app.includes("searchQuery") && css.includes("background-image: none !important") && !css.includes("body.feed-scrolling .card { content-visibility: visible"));
+check("v125 PageShell single source", app.includes("function pageShell") && (app.match(/pageShell\(\{/g)||[]).length>=6 && css.includes(".page-shell-head") && !app.includes('class="page-head"'));
+check("v125 sheet return stack", app.includes("const sheetStack") && app.includes("sheetRestoring") && app.includes("pop back to previous sheet") && app.includes('e.key === "Escape" && sheetOpen'));
+check("v125 state separation", app.includes('data-state="loading"') && app.includes('data-state="empty"') && app.includes('data-state="error"') && app.includes("errorState(T.loadFail") && !app.includes('box.innerHTML = `<div class="page-msg">${esc(T.searchEmpty)}'));
+{ const bf = readFileSync(new URL("../scripts/build-feed.mjs", import.meta.url), "utf8");
+  check("v125 pool slimming", bf.includes("function slimPool") && bf.includes("slice(0, 420)") && bf.includes('m.u = "@"') && app.includes('m.u?.startsWith("@")')); }
 process.exit(fails ? 1 : 0);

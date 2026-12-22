@@ -214,3 +214,9 @@
 - v118 圆形单源 44 真圆禁 squircle；v120 顶栏双钮光学直径统一；v119 手势区 touch-action 无祖先否决+混色同心光晕四周均匀。
 - v122：顶栏渐隐初始完整、用户真划才渐隐（边距 padding 10/fade 36）；手势仲裁优先级入仲裁器（sheet>轮播>频道>下拉>竖刷）；资讯清洗裸 URL/Points/Comments 原始文本（服务端+客户端双门）；深浅侧轨同体系无圈底、阴影同步；竖刷性能滚动期关重绘（大阴影/backdrop/will-change）。
 - 圆角阶梯现行 10/14/18/24/28/32/pill；图标 Octicons 16；液态玻璃禁引入。
+
+## v125 二级 PageShell / sheet 返回栈 / 状态分离 / 池瘦身（2026-12-22）
+- PageShell 单源：profile/settings/search/library/discover/notifications 全走 pageShell()（back|居中题|actions 同 grid、同 wrap、安全区同节奏），禁各页手拼 header/page-head。
+- sheet 返回栈：sheetStack 压栈（html/mode/full/scroll/reopen），close/backdrop/Esc 先弹回上一 sheet（恢复重接线 sheetRestoring 防重复压栈），最后一关才落回 feed；详情/评论 reopen 重渲染。
+- 状态三分离：loadingState/emptyState/errorState（data-state 标记），错误必带重试、空态不冒充失败；搜索/发现/通知/评论/主页/历史失败全走 errorState。
+- 池瘦身 slimPool：summary 420、topics 6、media 5、删可派生 url/enriched_at/last_seen/空字段、media raw 前缀压 "@path" 前端展开；模拟 762KB→586KB raw、232KB→196KB gz。池仍归 Actions，本地不推 feed.json。

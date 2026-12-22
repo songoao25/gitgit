@@ -108,6 +108,29 @@ async function enrichOne(item) {
   item.enriched_at = new Date().toISOString();
 }
 
+/* v125 pool slimming: 762KB -> target <520KB raw. Summary is the
+   biggest field (490B/item avg): 700->420 chars (detail re-fetches
+   README anyway). Topics 8->6, media 6->5, drop derivable url
+   (github.com/<full_name>), enriched_at/last_seen (build-internal),
+   null/empty fields. Frontend derives url when absent. */
+function slimPool(items) {
+  for (const it of items) {
+    if (it.summary && it.summary.length > 420) it.summary = it.summary.slice(0, 420);
+    if (it.summary_zh && it.summary_zh.length > 420) it.summary_zh = it.summary_zh.slice(0, 420);
+    if (it.topics) it.topics = it.topics.slice(0, 6);
+    if (it.media_list) it.media_list = it.media_list.slice(0, 5);
+    if (it.media && (it.media_list || []).some((m) => m.u === it.media)) delete it.media;
+    /* media URLs: strip derivable raw.githubusercontent prefix -> "@path" */
+    const pre = `https://raw.githubusercontent.com/${it.full_name}/${it.default_branch || "main"}/`;
+    for (const m of it.media_list || []) if (m.u?.startsWith(pre)) m.u = "@" + m.u.slice(pre.length);
+    if (it.media?.startsWith(pre)) it.media = "@" + it.media.slice(pre.length);
+    if (it.avatar) it.avatar = it.avatar.replace(/\?v=\d+$/, "");
+    if (it.description && it.description === it.hook) delete it.description;
+    delete it.url; delete it.enriched_at; delete it.last_seen;
+    for (const k of Object.keys(it))
+      if (it[k] === null || it[k] === "" || (Array.isArray(it[k]) && !it[k].length)) delete it[k];
+  }
+}
 async function main() {
   const now = Date.now();
   let prev = { items: [] };
@@ -155,7 +178,7 @@ async function main() {
   items = items.slice(0, 420);
 
   /* Enrich stale/missing README data, highest score first, bounded. */
-  const stale = (it) => !it.enriched_at || !Array.isArray(it.media_list) || now - Date.parse(it.enriched_at) > 7 * DAY;
+  const stale = (it) => (!it.enriched_at && !it.summary && !(it.media_list || []).length) || !Array.isArray(it.media_list) || (it.enriched_at && now - Date.parse(it.enriched_at) > 7 * DAY);
   const candidates = items.filter(stale).slice(0, 360);
   let done = 0;
   const queue = [...candidates];
@@ -173,11 +196,7 @@ async function main() {
   }
   items.sort((a, b) => b.score - a.score);
 
-  for (const it of items) {
-    if (it.summary && it.summary.length > 700) it.summary = it.summary.slice(0, 700);
-    if (it.topics) it.topics = it.topics.slice(0, 8);
-    if (it.media_list) it.media_list = it.media_list.slice(0, 6);
-  }
+  slimPool(items);
   if (searchOk < 12) { console.error(`search_ok=${searchOk} below gate; keeping previous feed.json`); process.exit(1); }
   if (items.length < 200 && (prev.items || []).length >= 200) {
     console.error(`pool collapsed to ${items.length}; keeping previous feed.json`);
@@ -215,12 +234,8 @@ async function enrichOnly() {
     }
   }));
   const now = Date.now();
-  for (const it of items) {
-    it.score = scoreRepo(it, now);
-    if (it.summary && it.summary.length > 700) it.summary = it.summary.slice(0, 700);
-    if (it.topics) it.topics = it.topics.slice(0, 8);
-    if (it.media_list) it.media_list = it.media_list.slice(0, 6);
-  }
+  for (const it of items) it.score = scoreRepo(it, now);
+  slimPool(items);
   items.sort((a, b) => b.score - a.score);
   const feed = { ...prev, generated_at: new Date(now).toISOString(),
     count: items.length,

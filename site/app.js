@@ -348,9 +348,32 @@ function clearPending() {
 /* Empty state component: icon + human line + optional action.
    Never a bare dash/line. Used by settings/library/search/profile. */
 function emptyState(icon, text, actionLabel = "", actionId = "") {
-  return `<div class="empty-state"><span class="empty-ic">${icon}</span>
+  return `<div class="empty-state" data-state="empty"><span class="empty-ic">${icon}</span>
     <p>${esc(text)}</p>
     ${actionLabel ? `<button class="btn empty-action" id="${actionId}">${esc(actionLabel)}</button>` : ""}</div>`;
+}
+/* v125 state system: loading / empty / error are three distinct
+   states, never interchangeable. Error always carries retry;
+   empty never pretends a failure happened. */
+function loadingState(text) {
+  return `<div class="page-msg state-loading" data-state="loading" role="status"><span class="spinner"></span>${esc(text || T.loadingShort)}</div>`;
+}
+function errorState(text, retryId) {
+  return `<div class="empty-state state-error" data-state="error" role="alert"><span class="empty-ic">${ICONS.info || ""}</span>
+    <p>${esc(text)}</p>
+    ${retryId ? `<button class="btn empty-action" id="${retryId}">${esc(T.retry)}</button>` : ""}</div>`;
+}
+/* v125 PageShell: every secondary page (profile/settings/search/
+   library/discover/notifications) renders through this one shell —
+   same topbar grid (back | centred title | actions), same wrap,
+   same safe-area rhythm. No page hand-rolls its own header. */
+function pageShell({ title, backId, actions = "", body = "", wrap = true }) {
+  const head = `<div class="profile-topbar page-shell-head">
+      ${backId ? `<button class="icon-btn" id="${backId}" aria-label="Back">${ICONS.back}</button>` : `<span class="icon-btn" aria-hidden="true"></span>`}
+      <span class="profile-top-name page-shell-title">${esc(title)}</span>
+      <span class="profile-top-actions">${actions || `<span class="icon-btn" aria-hidden="true"></span>`}</span>
+    </div>`;
+  return wrap ? `<div class="settings-wrap page-shell">${head}${body}</div>` : head + body;
 }
 
 /* ---------- toast / sheet ---------- */
@@ -450,12 +473,24 @@ function springSheetTo(target, velocity, springName, onDone) {
   requestAnimationFrame(frame);
 }
 let sheetMode = "";
+/* v125 sheet return stack: opening a sheet over another pushes the
+   previous sheet (html/mode/full/scroll); close/backdrop/Esc pops
+   back to it instead of dropping to the feed. Only the last close
+   dismisses. Reopen callbacks re-wire listeners after restore. */
+const sheetStack = [];
+let sheetReopen = null, sheetRestoring = false;
+window.__sheetStack = sheetStack;
 function setSheetFull(full) {
   if (sheetMode === "comments") full = false; /* comments: half sheet, never full */
   sheetFull = full;
   sheetEl.classList.toggle("full", full);
 }
-function openSheet(html, mode = "") {
+function openSheet(html, mode = "", reopen = null) {
+  if (sheetOpen && sheetState !== "closing" && !sheetRestoring) {
+    sheetStack.push({ html: sheetBodyEl.innerHTML, mode: sheetMode,
+      full: sheetFull, scroll: sheetBodyEl.scrollTop, reopen: sheetReopen });
+  }
+  sheetReopen = reopen;
   /* v54: every sheet opens at the first screen — reset before and
      after paint; scroll anchoring is off in CSS so async images/
      translation cannot drag the position down. */
@@ -477,6 +512,17 @@ function openSheet(html, mode = "") {
 }
 function closeSheet(velocity = 0) {
   if (!sheetOpen) return;
+  const prev = sheetStack.pop();
+  if (prev) { /* pop back to previous sheet, stay open */
+    sheetMode = prev.mode; sheetReopen = prev.reopen;
+    sheetEl.classList.toggle("sheet-comments", prev.mode === "comments");
+    sheetBodyEl.innerHTML = prev.html;
+    setSheetFull(prev.full);
+    sheetBodyEl.scrollTop = prev.scroll || 0;
+    if (prev.reopen) { sheetRestoring = true; try { prev.reopen(); } finally { sheetRestoring = false; } }
+    springSheetTo(0, 0, "smooth");
+    return;
+  }
   sheetOpen = false;
   springSheetTo(sheetHeight() + 24, Math.max(velocity, 0), "snappy", () => {
     sheetMode = ""; sheetEl.classList.remove("sheet-comments", "full"); sheetFull = false;
@@ -487,6 +533,7 @@ function closeSheet(velocity = 0) {
   });
 }
 backdropEl.addEventListener("click", () => closeSheet());
+addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) closeSheet(); });
 $("#sheetClose").addEventListener("click", () => closeSheet());
 /* Drag: head always; body only when scrolled to top and pulling down. */
 (function wireSheetDrag() {
@@ -1942,7 +1989,7 @@ async function fetchRepoDetail(full) {
 async function fetchRepoDetailFresh(full) {
   await loadFeedPool().catch(() => null);
   const hit = feedPool?.byName.get(full);
-  if (hit?.enriched_at) {
+  if (hit && (hit.summary || (hit.media_list || []).length)) { /* v125 slim pool: no enriched_at */
     const item = { ...hit };
     if (LANG === "zh" && item.summary_zh) {
       item.summary = item.summary_zh; item.readmeLang = "localized";
@@ -2024,6 +2071,16 @@ async function loadFeedPool() {
       .sort((a, b) => Date.parse(b.generated_at || 0) - Date.parse(a.generated_at || 0));
     if (!ok.length) throw new Error("feed failed");
     const data = ok[0];
+    /* v125 slim pool: derive dropped fields client-side */
+    for (const i of data.items) {
+      if (!i.url) i.url = "https://github.com/" + i.full_name;
+      if (!i.media && (i.media_list || []).length) i.media = i.media_list[0].u;
+      i.topics = i.topics || []; i.channels = i.channels || [];
+      const pre = `https://raw.githubusercontent.com/${i.full_name}/${i.default_branch || "main"}/`;
+      for (const m of i.media_list || []) if (m.u?.startsWith("@")) m.u = pre + m.u.slice(1);
+      if (i.media?.startsWith("@")) i.media = pre + i.media.slice(1);
+      if (!i.description && i.hook) i.description = i.hook;
+    }
     feedPool = { generated_at: data.generated_at, items: data.items,
       byName: new Map(data.items.map((i) => [i.full_name, i])) };
     return feedPool;
@@ -2634,7 +2691,7 @@ function renderDetail(detail, keepScroll = false) {
         <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
       </div>
       <button class="btn danger-ghost detail-not-interested" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
-    </div>`);
+    </div>`, "", () => renderDetail(detail, true));
   document.querySelectorAll(".gallery-item img").forEach((img) =>
     img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
@@ -3097,7 +3154,7 @@ async function openProfile(login, push = true, tab = "works") {
     profileCtx.data = { ...cached.data, partial: Date.now() - cached.ts > 3600e3 };
     renderProfile();
   } else {
-    profileEl.innerHTML = `<div class="page-msg"><span class="spinner"></span> ${esc(T.profileLoading)}</div>`;
+    profileEl.innerHTML = loadingState(T.profileLoading);
   }
   showView("profile");
   profileEl.scrollTop = 0;
@@ -3156,11 +3213,8 @@ async function openProfile(login, push = true, tab = "works") {
     (r) => r.status === "rejected" && r.reason?.rateLimited);
   const notFound = uR.status === "rejected" && /github 404/.test(String(uR.reason?.message));
   if (notFound && !prev.works.length && !cached) {
-    profileEl.innerHTML = `<div class="profile-topbar">
-      <button class="icon-btn" id="profileErrBack" aria-label="Back">${ICONS.back}</button>
-      <span class="profile-top-name">@${esc(login)}</span><span class="icon-btn" aria-hidden="true"></span></div>
-      <div class="page-msg">${esc(T.profileError)}</div>
-      <div class="page-msg"><button class="sk-retry" id="profileRetry">${esc(T.retry)}</button></div>`;
+    profileEl.innerHTML = pageShell({ title: "@" + login, backId: "profileErrBack",
+      body: errorState(T.profileError, "profileRetry") });
     $("#profileErrBack")?.addEventListener("click", () => {
       feedMode = "home"; showView("home"); history.pushState(null, "", "/");
     });
@@ -3279,12 +3333,8 @@ function renderProfile() {
     ? `<a class="follow-btn ghost" href="https://github.com/${esc(u.login)}" target="_blank" rel="noopener">${T.editOnGithub}</a>`
     : `<button class="follow-btn${data.is_following ? " ghost" : ""}" id="followBtn" aria-pressed="${!!data.is_following}">${data.is_following ? T.followingBtn : T.follow}</button>
        <a class="follow-btn ghost slim" href="https://github.com/${esc(u.login)}" target="_blank" rel="noopener">${T.githubHome}</a>`;
-  profileEl.innerHTML = `
-  <div class="profile-topbar">
-    <button class="icon-btn" id="profileBack" aria-label="Back">${ICONS.back}</button>
-    <span class="profile-top-name">@${esc(u.login)}</span>
-    <span class="profile-top-actions"><button class="icon-btn" id="profileShare" aria-label="${T.share}">${ICONS.share}</button><button class="icon-btn" id="profileSettings" aria-label="${T.settings}">${ICONS.gear}</button></span>
-  </div>
+  profileEl.innerHTML = pageShell({ title: "@" + u.login, backId: "profileBack", wrap: false,
+    actions: `<button class="icon-btn" id="profileShare" aria-label="${T.share}">${ICONS.share}</button><button class="icon-btn" id="profileSettings" aria-label="${T.settings}">${ICONS.gear}</button>` }) + `
   <div class="profile-head">
     <div class="profile-row">
       <span class="avatar-wrap profile-avatar-wrap"><span class="avatar-fallback">${esc((u.login||"?")[0].toUpperCase())}</span><img class="profile-avatar" src="${esc(u.avatar)}" alt="" onerror="this.remove()"></span>
@@ -3399,7 +3449,7 @@ let discoverLoaded = false;
 async function renderDiscover() {
   if (discoverLoaded) return;
   discoverLoaded = true;
-  discoverEl.innerHTML = `
+  discoverEl.innerHTML = pageShell({ title: T.navDiscover, backId: "discoverBack", body: `
     <h2 class="discover-title">${T.browseChannels}</h2>
     <div class="discover-channels">${DISCOVER_CHANNEL_IDS.map((id) =>
       `<button class="chip discover-chip" data-channel="${id}">${T.channels[id]}</button>`).join("")}</div>
@@ -3408,8 +3458,9 @@ async function renderDiscover() {
     <h2 class="discover-title">${T.langRank}</h2>
     <div class="discover-channels" id="langRank"></div>
     <h2 class="discover-title">${T.hotAuthors}</h2>
-    <div id="hotAuthors"><div class="page-msg"><span class="spinner"></span>${esc(T.loadingShort)}</div></div>
-    <button class="about-link" id="aboutLink">gitgit · ${T.settings}</button>`;
+    <div id="hotAuthors">${loadingState()}</div>
+    <button class="about-link" id="aboutLink">gitgit · ${T.settings}</button>` });
+  $("#discoverBack")?.addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
   $("#aboutLink")?.addEventListener("click", () => openSettings());
   discoverEl.querySelectorAll(".discover-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -3459,7 +3510,8 @@ async function renderDiscover() {
   } catch {
     discoverLoaded = false;
     const el = $("#hotAuthors");
-    if (el) el.innerHTML = `<div class="page-msg">${esc(T.profileError)}</div>`;
+    if (el) { el.innerHTML = errorState(T.loadFail, "discoverRetry");
+      $("#discoverRetry")?.addEventListener("click", () => renderDiscover()); }
   }
 }
 
@@ -3507,12 +3559,8 @@ function openSettings() {
 }
 function renderSettings() {
   settingsEl.innerHTML = `
-  <div class="settings-wrap">
-    <div class="profile-topbar">
-      <button class="icon-btn" id="settingsBack" aria-label="Back">${ICONS.back}</button>
-      <span class="profile-top-name">${T.settings}</span>
-      <span class="icon-btn" aria-hidden="true"></span>
-    </div>
+  <div class="settings-wrap page-shell">
+    ${pageShell({ title: T.settings, backId: "settingsBack", wrap: false })}
     <h3 class="settings-title">${T.appearance}</h3>
     <div class="settings-card"><div class="segmented" role="group" aria-label="${T.appearance}">${[["system",T.themeSystem],["light",T.themeLight],["dark",T.themeDark]].map(([id,label])=>`<button data-theme="${id}" class="${themePref()===id?"active":""}" aria-pressed="${themePref()===id}">${label}</button>`).join("")}</div></div>
     <h3 class="settings-title">${T.trSettings}</h3>
@@ -3897,7 +3945,7 @@ async function openComments(it) {
       <button class="btn primary" id="commentSend" ${auth.user ? "" : "disabled"}>${T.commentSend}</button>
     </div>
     ${auth.user ? "" : `<div class="sheet-actions comment-login"><button class="btn github" id="commentLoginBtn">${T.loginBtn}</button></div>`}`,
-    "comments");
+    "comments", () => openComments(it));
   $("#commentLoginBtn")?.addEventListener("click", () => openLoginSheet(it, null));
   const listEl = $("#commentList");
   const load = async () => {
@@ -3914,7 +3962,8 @@ async function openComments(it) {
         ? data.comments.map((c) => commentNode(c, 0)).join("")
         : `<p class="comment-empty">${esc(T.commentEmpty)}</p>`;
       wireCommentActions();
-    } catch { listEl.innerHTML = `<p class="comment-empty">${esc(T.commentEmpty)}</p>`; }
+    } catch { listEl.innerHTML = errorState(T.loadFail, "commentRetry");
+      $("#commentRetry")?.addEventListener("click", load); }
   };
   const wireCommentActions = () => {
     listEl.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
@@ -4024,12 +4073,8 @@ function openSearch() {
 }
 function renderSearch() {
   searchEl.innerHTML = `
-  <div class="settings-wrap">
-    <div class="profile-topbar">
-      <button class="icon-btn" id="searchBack" aria-label="Back">${ICONS.back}</button>
-      <span class="profile-top-name">${T.search}</span>
-      <span class="icon-btn" aria-hidden="true"></span>
-    </div>
+  <div class="settings-wrap page-shell">
+    ${pageShell({ title: T.search, backId: "searchBack", wrap: false })}
     <div class="search-box">
       <input id="searchInput" type="search" value="${esc(searchQuery)}" placeholder="${T.searchHint}"
         autocomplete="off" enterkeyhint="search">
@@ -4059,7 +4104,7 @@ function renderSearch() {
 async function runSearch(q) {
   if (!q) return;
   const box = $("#searchResults");
-  box.innerHTML = `<div class="page-msg"><span class="spinner"></span>${esc(T.loadingShort)}</div>`;
+  box.innerHTML = loadingState();
   try {
     await loadFeedPool().catch(() => null);
     let data;
@@ -4090,7 +4135,8 @@ async function runSearch(q) {
           openListFeed(items, tile.dataset.full, `← ${T.search}`, () => openSearch())));
     }
   } catch (e) {
-    box.innerHTML = `<div class="page-msg">${esc(T.searchEmpty)}</div>`;
+    box.innerHTML = errorState(T.loadFail, "searchRetry");
+    $("#searchRetry")?.addEventListener("click", () => runSearch(q));
   }
 }
 
@@ -4105,17 +4151,13 @@ async function renderLibrary(tab, backFn) {
   const list = (tab === "later" ? laterList : historyList)
     .filter((h) => tab === "later" || !String(h.full_name || "").startsWith("news/"));
   libraryEl.innerHTML = `
-  <div class="settings-wrap">
-    <div class="profile-topbar">
-      <button class="icon-btn" id="libraryBack" aria-label="Back">${ICONS.back}</button>
-      <span class="profile-top-name">${tab === "later" ? T.later : T.history}</span>
-      <span class="icon-btn" aria-hidden="true"></span>
-    </div>
+  <div class="settings-wrap page-shell">
+    ${pageShell({ title: tab === "later" ? T.later : T.history, backId: "libraryBack", wrap: false })}
     <div class="segmented search-tabs" role="group">
       <button data-ltab="history" class="${tab === "history" ? "active" : ""}">${T.history}</button>
       <button data-ltab="later" class="${tab === "later" ? "active" : ""}">${T.later}</button>
     </div>
-    <div id="libraryList"><div class="page-msg"><span class="spinner"></span>${esc(T.loadingShort)}</div></div>
+    <div id="libraryList">${loadingState()}</div>
   </div>`;
   wireSegmented(libraryEl, "library");
   $("#libraryBack").addEventListener("click", () => {
@@ -4147,7 +4189,8 @@ async function renderLibrary(tab, backFn) {
   }
   box.innerHTML = items.length
     ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
-    : emptyState(ICONS.clock, T.emptyHistory);
+    : errorState(T.loadFail, "libraryRetry");
+  $("#libraryRetry")?.addEventListener("click", () => renderLibrary(tab));
   wireWorkTiles(box, items);
   box.querySelectorAll(".work-tile").forEach((tile) =>
     tile.addEventListener("click", () =>
@@ -4386,12 +4429,13 @@ async function openNotifications() {
   if (!auth.user) { openLoginSheet(null, "me"); return; }
   showView("notifications");
   history.pushState(null, "", "/notifications");
-  notifEl.innerHTML = `<div class="page-head"><h2>${T.notifications}</h2>
-    <button class="btn ghost" id="notifMarkAll">${T.notifMarkAll}</button></div>
+  notifEl.innerHTML = pageShell({ title: T.notifications, backId: "notifBack",
+    actions: `<button class="btn ghost" id="notifMarkAll">${T.notifMarkAll}</button>`, body: `
     <div class="segmented notif-seg">${[["all", T.notifAll], ["unread", T.notifUnread],
       ["mention", T.notifMention], ["participating", T.notifParticipating]]
       .map(([k, label]) => `<button data-f="${k}" class="${k === notifFilter ? "active" : ""}">${label}</button>`).join("")}</div>
-    <div id="notifList"><div class="empty-state"><p>…</p></div></div>`;
+    <div id="notifList">${loadingState()}</div>` });
+  $("#notifBack")?.addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
   notifEl.querySelectorAll(".notif-seg button").forEach((btn) =>
     btn.addEventListener("click", () => {
       notifFilter = btn.dataset.f;
@@ -4409,7 +4453,12 @@ async function openNotifications() {
     const res = await fetch("/api/notifications?all=1", { cache: "no-store" });
     if (res.status === 401) { sessionExpired(null, "me"); return; }
     notifItems = (await res.json()).items || [];
-  } catch { notifItems = []; }
+  } catch {
+    const l = $("#notifList");
+    if (l) { l.innerHTML = errorState(T.loadFail, "notifRetry");
+      $("#notifRetry")?.addEventListener("click", () => openNotifications()); }
+    return;
+  }
   renderNotifList();
 }
 function renderNotifList() {

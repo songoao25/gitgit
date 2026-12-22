@@ -5217,3 +5217,16 @@ body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: 
 }
 .segmented .seg-thumb { border-radius: var(--r-pill); corner-shape: round; }
 .notif-avatar, .notif-avatar img { width: 40px; height: 40px; object-fit: cover; }
+
+/* v125 PageShell + state system: one secondary shell, three states */
+.page-shell { width: min(720px, 100%); margin: 0 auto; }
+.page-shell-head { padding-top: var(--sp-4); }
+.page-shell-title { text-align: center; }
+#discover .page-shell, #notifications .page-shell { width: min(880px, 100%); }
+.state-loading { display: flex; align-items: center; justify-content: center; gap: var(--sp-10); }
+.state-error .empty-ic { color: var(--muted); }
+[data-state="error"] .empty-action { min-height: 44px; }
+/* v125 segmented overflow: many-option segmented scrolls, never squeezes text vertical */
+.segmented { overflow-x: auto; scrollbar-width: none; }
+.segmented::-webkit-scrollbar { display: none; }
+.segmented button { white-space: nowrap; min-width: max-content; padding-inline: var(--sp-12); }
