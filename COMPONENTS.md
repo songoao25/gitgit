@@ -279,3 +279,5 @@
 - v152 README 引用体系：引用式链接/图片/徽章 `[txt][id]`、`![alt][id]`、`[![alt][s]][h]` 全支持，定义行收集不渲染；代码段与已生成链接/图片占位封口后才跑强调与裸 URL 自动链接，禁嵌套 a、禁代码内链接化；裸 URL 尾随标点不入 href。
 
 - v153 README GFM 完整性：脚注 `[^id]` 按首次使用编号、定义文末成节；Setext 标题（`===`/`---`）与 ATX 同体系，标题生成 GitHub 式 slug id，`#anchor` 链接站内跳转不新开页；安全内联 HTML（`<a href><img></a>`/`<img>`/strong/em/br 等白名单，href/src 仍走 readmeResolve/safeMedia）；www/邮箱/尖括号自动链接；下划线强调不误伤 snake_case；表格 `\|` 与代码段内竖线不拆格、分隔行对齐生效、短行补齐；波浪线围栏与变长围栏；引用/脚注集合每份 README 重置，禁跨仓库串定义。纯文本摘要同步剥脚注/引用定义/Setext 下划线。
+
+- v154 README GitHub 余项：@提及/@组织团队、#issue 与 owner/repo#issue、40 位 commit SHA、emoji 短码、行内/块级数学公式、转义标点、HTML img width/height/align、picture 深浅色 source 按主题切换、HTML/裸链视频、alert 同行文字、有序列表 start、缩进代码块、硬换行、代码围栏语言标；纯文本摘要同步剥公式/转义且不误伤 snake_case。

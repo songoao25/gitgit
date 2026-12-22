@@ -15,7 +15,7 @@ check("zh no 收藏 as action", !/save: "收藏"|已收藏/.test(zh));
 check("zh 星标 present", zh.includes('save: "星标"'));
 check("zh 复刻 present", zh.includes('fork: "复刻"'));
 check("zh about uses 星标/复刻", zh.includes("星标或复刻"));
-check("no heart icon refs", !/heart/i.test(app));
+check("no heart icon refs", !/heart/i.test(app.replace(/const MD_EMOJI = \{[\s\S]*?\};/, ""))); // v154 :heart: emoji shortcode is content, not a UI icon
 check("Octicons star path", app.includes("M8 .25a.75.75 0 0 1 .673.418"));
 check("no bare dash empty state", !app.includes('page-msg">—'));
 check("emptyState component used >=6", (app.match(/emptyState\(/g) || []).length >= 6);
@@ -459,5 +459,6 @@ check("v150 safe external urls", app.includes("function safeHref") && app.includ
 check("v151 safe media urls + css seal", app.includes("function safeMedia") && app.includes("const mediaSrc") && app.includes("cssMediaUrl") && app.includes("JSON.stringify(v)") && !app.includes("url('${esc(") && !/src="\$\{esc\((?:x\.u|it\.(?:avatar|image)|auth\.user\.avatar|u\.avatar|i\.avatar|src)\)\}"/.test(app) && app.includes("safeMedia(it.media)") && app.includes("url = safeMedia(url)"));
 check("v152 readme reference links + autolink seal", app.includes("_mdRefs") && app.includes("v152 reference links") && app.includes("sealed.push(html)") && !app.includes("'$1<a href=\"$2\""));
 check("v153 readme GFM completeness", app.includes("v153 GFM completeness") && app.includes("_mdFootnotes") && app.includes("md-footnotes") && app.includes("function mdSlug") && app.includes('href="#md-h-') && app.includes("md-align-") && app.includes("safe inline HTML") && app.includes("www\\.") && app.includes("mailto:") && css.includes("v153 audit batch") && css.includes(".md-body .md-align-right"));
+check("v154 readme github remainder", app.includes("v154 GitHub README remainder") && app.includes("MD_EMOJI") && app.includes("md-math-block") && app.includes("md-pic-dark") && app.includes("mdImgAttrs") && app.includes("sameLine") && app.includes("startNum") && css.includes("v154 audit batch") && css.includes(".md-body .md-video"));
 process.exit(fails ? 1 : 0);
 

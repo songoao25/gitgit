@@ -4618,3 +4618,22 @@ body[data-view="discover"] .discover-chip[data-topic] {
 .md-body .md-footnotes ol { padding-left: var(--sp-20); }
 .md-body h1[id], .md-body h2[id], .md-body h3[id],
 .md-body h4[id], .md-body h5[id], .md-body h6[id] { scroll-margin-top: var(--sp-16); }
+
+/* v154 audit batch: README GitHub remainder — mentions/issues/emoji/
+   math/video/picture scheme/HTML size-align */
+.md-body .md-math { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+.md-body .md-math-block { font-family: Georgia, "Times New Roman", serif; font-style: italic;
+  text-align: center; overflow-x: auto; padding: var(--sp-12); margin: var(--sp-8) 0;
+  background: var(--card-2); border: 1px solid var(--border); border-radius: var(--r-md); }
+.md-body .md-video { display: block; width: 100%; max-height: 70svh; margin: var(--sp-8) 0;
+  background: var(--card-2); border: 1px solid var(--card-edge); border-radius: var(--r-md); }
+.md-body img.md-img-left { float: left; margin: 0 var(--sp-12) var(--sp-8) 0; }
+.md-body img.md-img-right { float: right; margin: 0 0 var(--sp-8) var(--sp-12); }
+.md-body img.md-img-center { display: block; margin-left: auto; margin-right: auto; }
+.md-body img.md-pic-dark { display: none; }
+html[data-theme="dark"] .md-body img.md-pic-dark { display: inline-block; }
+html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
+.md-body .md-code[data-lang] { position: relative; }
+.md-body .md-code[data-lang]::before { content: attr(data-lang); position: absolute;
+  top: var(--sp-6); right: var(--sp-10); font-size: 11px; color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }

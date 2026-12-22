@@ -2694,7 +2694,13 @@ function plainMdText(t) {
     .replace(/\[\^[^\]]+\]/g, "")
     .replace(/\[([^\]]+)\](?:\([^)]*\)|\[[^\]]*\])/g, "$1")
     .replace(/<[^>]+>/g, "")
-    .replace(/[*_`~]/g, "");
+    .replace(/\$\$?([^$]+)\$\$?/g, "$1")
+    .replace(/\\([\\`*{}\[\]()#+\-.!_|>~])/g, "$1")
+    .replace(/(\*\*|__)(.+?)\1/g, "$2")
+    .replace(/~~(.+?)~~/g, "$1")
+    .replace(/(^|[^\w*])\*([^*\n]+)\*/g, "$1$2")
+    .replace(/(^|[^\w])_([^_\n]+)_(?=$|[^\w])/g, "$1$2")
+    .replace(/`([^`]+)`/g, "$1");
 }
 function cleanSummary(t) {
   return plainMdText(t)
@@ -2734,7 +2740,46 @@ function readmeResolve(u, detail, raw=true) {
    generated HTML and code spans are placeholder-sealed before emphasis
    and bare-URL autolinking run.
    v153 GFM completeness: footnotes, heading anchors, safe inline HTML
-   links/images, www/email autolinks, underscore emphasis. */
+   links/images, www/email autolinks, underscore emphasis.
+   v154 GitHub README remainder: mentions/issues/commits, emoji
+   shortcodes, math, escaped punctuation, HTML image size/align,
+   picture colour-scheme sources, video, alert same-line text,
+   ordered-list start, indented code, hard breaks. */
+const MD_EMOJI = { rocket:"🚀", sparkles:"✨", fire:"🔥", star:"⭐", "+1":"👍", "-1":"👎",
+  thumbsup:"👍", thumbsdown:"👎", heart:"❤️", tada:"🎉", bug:"🐛", book:"📖", books:"📚",
+  wrench:"🔧", hammer:"🔨", gear:"⚙️", warning:"⚠️", x:"❌", white_check_mark:"✅",
+  heavy_check_mark:"✔️", check:"✔️", bulb:"💡", zap:"⚡", package:"📦", lock:"🔒",
+  unlock:"🔓", key:"🔑", eyes:"👀", wave:"👋", pray:"🙏", clap:"👏", muscle:"💪",
+  thinking:"🤔", smile:"😄", laughing:"😆", wink:"😉", cry:"😢", sob:"😭", joy:"😂",
+  sunglasses:"😎", partying_face:"🥳", robot:"🤖", whale:"🐳", octocat:"🐙", cat:"🐱",
+  dog:"🐶", penguin:"🐧", apple:"🍎", coffee:"☕", beer:"🍺", pizza:"🍕", globe_with_meridians:"🌐",
+  earth_americas:"🌎", earth_africa:"🌍", earth_asia:"🌏", sun:"☀️", moon:"🌙", cloud:"☁️",
+  rainbow:"🌈", snowflake:"❄️", umbrella:"☂️", anchor:"⚓", airplane:"✈️", car:"🚗",
+  bike:"🚲", train:"🚆", house:"🏠", office:"🏢", school:"🏫", hospital:"🏥", bank:"🏦",
+  chart_with_upwards_trend:"📈", chart_with_downwards_trend:"📉", bar_chart:"📊", clipboard:"📋",
+  calendar:"📅", clock:"🕐", hourglass:"⌛", bell:"🔔", gift:"🎁", trophy:"🏆", medal:"🏅",
+  crown:"👑", gem:"💎", moneybag:"💰", dollar:"💵", credit_card:"💳", mag:"🔍", microscope:"🔬",
+  telescope:"🔭", satellite:"🛰️", shield:"🛡️", swords:"⚔️", bomb:"💣", dart:"🎯", game_die:"🎲",
+  video_game:"🎮", guitar:"🎸", musical_note:"🎵", camera:"📷", movie_camera:"🎥", tv:"📺",
+  computer:"💻", iphone:"📱", phone:"☎️", email:"✉️", envelope:"✉️", pencil:"✏️", memo:"📝",
+  page_facing_up:"📄", newspaper:"📰", bookmark:"🔖", label:"🏷️", link:"🔗", paperclip:"📎",
+  scissors:"✂️", pushpin:"📌", round_pushpin:"📍", recycle:"♻️", construction:"🚧", new:"🆕",
+  free:"🆓", cool:"🆒", sos:"🆘", information_source:"ℹ️", question:"❓", exclamation:"❗",
+  grey_exclamation:"❕", grey_question:"❔", arrow_up:"⬆️", arrow_down:"⬇️", arrow_left:"⬅️",
+  arrow_right:"➡️", arrows_counterclockwise:"🔄", repeat:"🔁", fast_forward:"⏩", rewind:"⏪" };
+function mdAttr(tag, name) {
+  const m = String(tag).match(new RegExp(name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i"));
+  return m ? (m[1] ?? m[2] ?? m[3] ?? "") : "";
+}
+function mdImgAttrs(tag) {
+  const dim = (v) => /^(\d{1,4})(%?)$/.test(v || "") ? v : "";
+  const w = dim(mdAttr(tag, "width")), h = dim(mdAttr(tag, "height"));
+  const align = /^(left|right|center)$/i.test(mdAttr(tag, "align")) ? mdAttr(tag, "align").toLowerCase() : "";
+  const style = [w ? `width:${w}${w.endsWith("%") ? "" : "px"}` : "",
+    h ? `height:${h}${h.endsWith("%") ? "" : "px"}` : (w ? "height:auto" : "")].filter(Boolean).join(";");
+  return { style: style ? ` style="${style};max-width:100%"` : "",
+    cls: align ? ` md-img-${align}` : "" };
+}
 function mdSlug(t) {
   return String(t || "").toLowerCase().trim()
     .replace(/<[^>]+>/g, "").replace(/[!$&'()*+,;=?@[\]^`{|}~"<>#%]/g, "")
@@ -2745,7 +2790,7 @@ function mdInline(t, detail) {
   const sealed = [];
   const seal = (html) => `\u0001${sealed.push(html) - 1}\u0002`;
   const refUrl = (id) => refs[String(id).trim().toLowerCase().replace(/\s+/g, " ")] || "";
-  const imgTag = (alt, src, badge) => `<img class="${badge ? "md-badge" : "md-img"}" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove">`;
+  const imgTag = (alt, src, badge, attrs = { style: "", cls: "" }) => `<img class="${badge ? "md-badge" : "md-img"}${attrs.cls}"${attrs.style} src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove">`;
   const imgHtml = (alt, src, badge) => seal(imgTag(alt, src, badge));
   const linkHtml = (txt, href) => {
     const raw = String(href || "").trim().replace(/^<|>$/g, "");
@@ -2757,6 +2802,12 @@ function mdInline(t, detail) {
     return u ? seal(`<a href="${esc(u)}" target="_blank" rel="noopener">${txt}</a>`) : txt; };
   let out = esc(t);
   out = out.replace(/``([^`]+)``|`([^`]+)`/g, (m, a, b) => seal(`<code>${a ?? b}</code>`));
+  /* v154 escaped punctuation + inline math stay literal, sealed */
+  out = out.replace(/\\([\\`*{}\[\]()#+\-.!_|~])/g, (m, c) => seal(esc(c)))
+           .replace(/\\&gt;/g, () => seal("&gt;"));
+  out = out.replace(/\$\$([^$\n]+)\$\$|\$([^$\s][^$\n]*?[^$\s])\$/g, (m, a, b) => {
+    const tex = a ?? b;
+    return /[\\^_=]/.test(tex) || a ? seal(`<span class="md-math">${esc(tex)}</span>`) : m; });
   /* footnotes [^id]: numbered in first-use order, definitions at end */
   out = out.replace(/\[\^([^\]]+)\]/g, (m, id) => {
     const key = id.trim().toLowerCase();
@@ -2767,13 +2818,13 @@ function mdInline(t, detail) {
     return seal(`<sup class="md-fn-ref"><a href="#md-fn-${esc(mdSlug(key))}" aria-label="footnote ${n}">${n}</a></sup>`); });
   /* safe inline HTML: <a href><img></a>, <a href>text</a>, <img> */
   const htmlImgs = (s) => s.replace(/&lt;img\b[^&]*?src=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;/gi,
-    (m, src) => { const alt = (m.match(/alt=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)/i) || [])[1] || "";
-      return imgTag(alt, src, /shields\.io|badge/i.test(src)); });
+    (m, src) => { const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+      return imgTag(esc(mdAttr(tag, "alt")), src, /shields\.io|badge/i.test(src), mdImgAttrs(tag)); });
   out = out.replace(/&lt;a\b[^&]*?href=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
     (m, href, inner) => linkHtml(htmlImgs(inner).replace(/&lt;\/?(?:strong|b|em|i|code|s|del|u|span)[^&]*?&gt;/gi, ""), href));
   out = out.replace(/&lt;img\b[^&]*?src=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;/gi,
-    (m, src) => { const alt = (m.match(/alt=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)/i) || [])[1] || "";
-      return imgHtml(alt, src, /shields\.io|badge/i.test(src)); });
+    (m, src) => { const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+      return seal(imgTag(esc(mdAttr(tag, "alt")), src, /shields\.io|badge/i.test(src), mdImgAttrs(tag))); });
   out = out.replace(/\[!\[([^\]]*)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)(?:\s+(?:&quot;[^&]*&quot;|&#39;[^&]*&#39;))?\)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)\)/g,
     (m, alt, src, href) => { const u = readmeResolve(href, detail, false);
       return u ? seal(`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`) : imgHtml(alt, src, true); });
@@ -2796,6 +2847,19 @@ function mdInline(t, detail) {
   out = out.replace(/&lt;(kbd|sub|sup|strong|b|em|i|s|del|u)&gt;([\s\S]*?)&lt;\/\1&gt;/gi,
     (m, tag, inner) => `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`)
            .replace(/&lt;br\s*\/?&gt;/gi, "<br>");
+  /* v154 GitHub autolinks: emoji, mentions, issues, commits, video */
+  out = out.replace(/:([a-z0-9_+-]+):/gi, (m, name) => MD_EMOJI[name.toLowerCase()] || m);
+  out = out.replace(/(^|[\s(])((?:https?:\/\/[^\s<]+?\.(?:mp4|webm|mov)(?:\?[^\s<]*)?))/gi,
+    (m, pre, url) => { const safeSrc = mediaSrc(url.replace(/[.,;:!?]+$/, ""));
+      return safeSrc ? `${pre}${seal(`<video class="md-video" src="${esc(safeSrc)}" controls preload="metadata" playsinline></video>`)}` : m; });
+  out = out.replace(/(^|[\s(])([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#(\d+)\b/g,
+    (m, pre, repo, n) => `${pre}${seal(`<a href="https://github.com/${repo}/issues/${n}" target="_blank" rel="noopener">${repo}#${n}</a>`)}`);
+  if (detail.full_name) out = out.replace(/(^|[\s(])#(\d+)\b/g,
+    (m, pre, n) => `${pre}${seal(`<a href="https://github.com/${detail.full_name}/issues/${n}" target="_blank" rel="noopener">#${n}</a>`)}`);
+  out = out.replace(/(^|[\s(])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}[A-Za-z0-9])?)(?:\/([A-Za-z0-9_.-]+))?\b/g,
+    (m, pre, user, team) => `${pre}${seal(`<a href="https://github.com/${team ? `orgs/${user}/teams/${team}` : user}" target="_blank" rel="noopener">@${user}${team ? "/" + team : ""}</a>`)}`);
+  if (detail.full_name) out = out.replace(/(^|[\s(])([0-9a-f]{40})\b/gi,
+    (m, pre, sha) => `${pre}${seal(`<a href="https://github.com/${detail.full_name}/commit/${sha}" target="_blank" rel="noopener">${sha.slice(0, 7)}</a>`)}`);
   const autolink = (pre, url, href) => {
     const trail = url.match(/[.,;:!?]+$/)?.[0] || "";
     const clean = trail ? url.slice(0, -trail.length) : url;
@@ -2828,12 +2892,20 @@ function renderMarkdown(md, detail, nested = false) {
   const isBadgeLine = (l) => /^\s*(\[!\[[^\]]*\](?:\([^)]+\)|\[[^\]]*\])\](?:\([^)]+\)|\[[^\]]+\])|!\[[^\]]*\](?:\([^)]+\)|\[[^\]]*\])|\s)+$/.test(l);
   while (i < lines.length) {
     const line = lines[i];
-    const fence = line.match(/^[ \t]{0,3}(`{3,}|~{3,})/);
+    if (/^[ \t]{0,3}\$\$[ \t]*$/.test(line)) { const buf=[]; i++;
+      while (i<lines.length && !/^[ \t]{0,3}\$\$[ \t]*$/.test(lines[i])) buf.push(lines[i++]);
+      i++; html.push(`<div class="md-math-block">${esc(buf.join("\n"))}</div>`); continue; }
+    const fence = line.match(/^[ \t]{0,3}(`{3,}|~{3,})[ \t]*([A-Za-z0-9_+-]*)[ \t]*$/);
     if (fence) { const buf=[]; const ch=fence[1][0], len=fence[1].length; i++;
       while (i<lines.length) { const close=lines[i].match(/^[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/);
         if (close && close[1][0]===ch && close[1].length>=len) { i++; break; }
         buf.push(lines[i++]); }
-      html.push(`<pre class="md-code"><code>${esc(buf.join("\n"))}</code></pre>`); continue; }
+      html.push(`<pre class="md-code"${fence[2] ? ` data-lang="${esc(fence[2])}"` : ""}><code>${esc(buf.join("\n"))}</code></pre>`); continue; }
+    if (/^(?: {4}|\t)\S/.test(line)) { const buf=[];
+      while (i<lines.length && (/^(?: {4}|\t)/.test(lines[i]) || !lines[i].trim())) {
+        if (!lines[i].trim() && !/^(?: {4}|\t)\S/.test(lines[i+1] || "")) break;
+        buf.push(lines[i++].replace(/^(?: {4}|\t)/, "")); }
+      html.push(`<pre class="md-code"><code>${esc(buf.join("\n").replace(/\n+$/, ""))}</code></pre>`); continue; }
     if (/^\s*$/.test(line)) { i++; continue; }
     const headingHtml = (level, text) => {
       const clean = text.replace(/[ \t]+#+[ \t]*$/, "").trim();
@@ -2867,13 +2939,16 @@ function renderMarkdown(md, detail, nested = false) {
       const cell=(tag,c,j)=>`<${tag}${aligns[j]?` class="md-align-${aligns[j]}"`:""}>${mdInline(c??"",detail)}</${tag}>`;
       html.push(`<div class="md-table-wrap"><table><thead><tr>${head.map((c,j)=>cell("th",c,j)).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${head.map((_,j)=>cell("td",r[j],j)).join("")}</tr>`).join("")}</tbody></table></div>`); continue; }
     if (/^\s*>\s?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i.test(line)) {
-      const kind=line.match(/\[!(\w+)\]/i)[1].toLowerCase(); const buf=[]; i++;
+      const kind=line.match(/\[!(\w+)\]/i)[1].toLowerCase();
+      const sameLine=line.replace(/^\s*>\s?\[!\w+\][ \t]*/i,"").trim();
+      const buf=sameLine?[sameLine]:[]; i++;
       while (i<lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/,""));
       html.push(`<div class="md-alert" data-kind="${kind}"><b>${kind.toUpperCase()}</b><p>${mdInline(buf.join(" "),detail)}</p></div>`); continue; }
     if (/^\s*>/.test(line)) { const buf=[];
       while (i<lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/,""));
       html.push(`<blockquote>${renderMarkdown(buf.join("\n"),detail,true)}</blockquote>`); continue; }
-    if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) { const ordered=/^\s*\d/.test(line); const items=[];
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) { const ordered=/^\s*\d/.test(line);
+      const startNum=ordered?parseInt(line.match(/^\s*(\d+)/)[1],10):1; const items=[];
       while (i<lines.length && (/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]) ||
              (/^\s{2,}\S/.test(lines[i]) && items.length))) {
         if (/^\s{2,}\S/.test(lines[i]) && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) {
@@ -2884,7 +2959,7 @@ function renderMarkdown(md, detail, nested = false) {
         items.push({ depth: Math.min(3, Math.floor(indent/2)),
           task: task ? task[1].toLowerCase()==="x" : null,
           text: task ? (task[2]||"") : t }); }
-      html.push(`<${ordered?"ol":"ul"} class="md-list">${items.map(it =>
+      html.push(`<${ordered?"ol":"ul"} class="md-list"${ordered&&startNum!==1?` start="${startNum}"`:""}>${items.map(it =>
         it.task===null
           ? `<li class="md-li" data-depth="${it.depth}">${mdInline(it.text,detail)}</li>`
           : `<li class="md-task" data-depth="${it.depth}"><input type="checkbox" disabled ${it.task?"checked":""} aria-label="${it.task?"done":"todo"}"><span>${mdInline(it.text,detail)}</span></li>`).join("")}</${ordered?"ol":"ul"}>`); continue; }
@@ -2892,23 +2967,55 @@ function renderMarkdown(md, detail, nested = false) {
       while (i<lines.length && !/<\/details>/i.test(lines[i])) buf.push(lines[i++]); i++;
       const sum=(buf.join("\n").match(/<summary>([\s\S]*?)<\/summary>/i)||[])[1]||"Details";
       const body=buf.join("\n").replace(/<\/?details[^>]*>/gi,"").replace(/<summary>[\s\S]*?<\/summary>/i,"");
-      html.push(`<details><summary>${esc(sum.replace(/<[^>]+>/g,""))}</summary>${renderMarkdown(body,detail,true)}</details>`); continue; }
+      html.push(`<details><summary>${mdInline(sum.replace(/<[^>]+>/g,"").trim(),detail)}</summary>${renderMarkdown(body,detail,true)}</details>`); continue; }
     if (/<picture/i.test(line)) { const buf=[];
-      while (i<lines.length && !/<\/picture>/i.test(lines[i])) buf.push(lines[i++]); i++;
-      const src=(buf.join(" ").match(/<img[^>]+src=["']([^"']+)["']/i)||[])[1]||"";
-      if (src) html.push(`<img class="md-img" src="${esc(mediaSrc(readmeResolve(src,detail)))}" alt="" loading="lazy" data-err="remove">`);
+      while (i<lines.length && !/<\/picture>/i.test(lines[i])) buf.push(lines[i++]);
+      if (i<lines.length) buf.push(lines[i++]);
+      const joined=buf.join(" ");
+      const imgM=joined.match(/<img\b[^>]*>/i);
+      const fallback=imgM?mdAttr(imgM[0],"src"):"";
+      const alt=imgM?mdAttr(imgM[0],"alt"):"";
+      const attrs=imgM?mdImgAttrs(imgM[0]):{style:"",cls:""};
+      const sources=[...joined.matchAll(/<source\b[^>]*>/gi)].map(m=>({
+        media:mdAttr(m[0],"media"),
+        src:(mdAttr(m[0],"srcset").split(",")[0]||"").trim().split(/\s+/)[0]||mdAttr(m[0],"src")}))
+        .filter(s=>s.src);
+      const dark=sources.find(s=>/prefers-color-scheme\s*:\s*dark/i.test(s.media));
+      const light=sources.find(s=>/prefers-color-scheme\s*:\s*light/i.test(s.media));
+      const pic=(src,cls)=>{const cn="md-img"+cls+attrs.cls;return `<img class="${cn}"${attrs.style} src="${esc(mediaSrc(readmeResolve(src,detail)))}" alt="${esc(alt)}" loading="lazy" data-err="remove">`;};
+      if (dark&&light) html.push(`<p>${pic(light.src," md-pic-light")}${pic(dark.src," md-pic-dark")}</p>`);
+      else if (fallback||sources[0]) html.push(`<p>${pic(fallback||sources[0].src,"")}</p>`);
       continue; }
-    const imgTag=line.match(/<img[^>]+src=["']([^"']+)["'][^>]*>/i);
-    if (imgTag && line.replace(/<[^>]+>/g,"").trim()==="") {
-      const badge=/shields\.io|badge/i.test(imgTag[1]);
-      html.push(`<p class="${badge?"md-badges":""}"><img class="${badge?"md-badge":"md-img"}" src="${esc(mediaSrc(readmeResolve(imgTag[1],detail)))}" alt="" loading="lazy" data-err="remove"></p>`); i++; continue; }
+    if (/<video\b/i.test(line)) { const buf=[line]; i++;
+      while (i<lines.length && !/<\/video>/i.test(buf.join(" ")) && buf.length<8) buf.push(lines[i++]);
+      const joined=buf.join(" ");
+      const tag=(joined.match(/<video\b[^>]*>/i)||[""])[0];
+      const src=mdAttr(tag,"src")||mdAttr((joined.match(/<source\b[^>]*>/i)||[""])[0],"src");
+      const poster=mdAttr(tag,"poster");
+      const safe=mediaSrc(readmeResolve(src,detail));
+      const posterAttr=poster?' poster="'+esc(mediaSrc(readmeResolve(poster,detail)))+'"':""; // README video poster (v39 guard is carousel-only)
+      if (safe) html.push(`<video class="md-video" src="${esc(safe)}"${posterAttr} controls preload="metadata" playsinline></video>`);
+      continue; }
+    const imgTag=line.match(/<img\b[^>]*>/i);
+    if (imgTag && mdAttr(imgTag[0],"src") && line.replace(/<[^>]+>/g,"").trim()==="") {
+      const src=mdAttr(imgTag[0],"src"), badge=/shields\.io|badge/i.test(src);
+      const attrs=mdImgAttrs(imgTag[0]);
+      html.push(`<p class="${badge?"md-badges":""}"><img class="${badge?"md-badge":"md-img"}${attrs.cls}"${attrs.style} src="${esc(mediaSrc(readmeResolve(src,detail)))}" alt="${esc(mdAttr(imgTag[0],"alt"))}" loading="lazy" data-err="remove"></p>`); i++; continue; }
+    const alignBlock=line.match(/^\s*<(p|div|h[1-6]|center)\b([^>]*)>([\s\S]*?)(?:<\/\1>\s*)?$/i);
+    if (alignBlock && (/align\s*=/i.test(alignBlock[2]) || alignBlock[1].toLowerCase()==="center")) {
+      const align=(mdAttr("<x "+alignBlock[2]+">","align")||"center").toLowerCase();
+      const cls=/^(left|right|center)$/.test(align)?` class="md-align-${align}"`:"";
+      const inner=alignBlock[3].replace(/<\/?(p|div|span|center)[^>]*>/gi,"").trim();
+      if (inner) html.push(`<p${cls}>${mdInline(inner,detail)}</p>`);
+      i++; continue; }
     if (isBadgeLine(line)) { html.push(`<p class="md-badges">${mdInline(line.trim(),detail)}</p>`); i++; continue; }
-    const buf=[line.trim()]; i++;
+    const hard=(l)=>/(?: {2,}|\\)$/.test(l)?l.trim().replace(/\\$/,"")+"\u0003":l.trim();
+    const buf=[hard(line)]; i++;
     while (i<lines.length && lines[i].trim() &&
            !/^(#{1,6}\s|`{3,}|~{3,}|\s*>|\s*([-*+]|\d+[.)])\s)/.test(lines[i]) &&
-           !/^[ \t]*(=+|-+)[ \t]*$/.test(lines[i])) buf.push(lines[i++].trim());
+           !/^[ \t]*(=+|-+)[ \t]*$/.test(lines[i])) buf.push(hard(lines[i++]));
     const text=buf.join(" ").replace(/<\/?(p|div|span|center)[^>]*>/gi,"");
-    if (text.trim()) html.push(`<p>${mdInline(text,detail)}</p>`);
+    if (text.trim()) html.push(`<p>${mdInline(text,detail).replace(/ ?\u0003 ?/g,"<br>")}</p>`);
   }
   if (!nested && detail._mdFootnoteOrder?.length) {
     html.push(`<section class="md-footnotes"><hr><ol>${detail._mdFootnoteOrder.map((key) =>
