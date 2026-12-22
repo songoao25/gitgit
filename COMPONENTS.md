@@ -313,3 +313,4 @@
 - v171 手动偏好与输入体系：手动主题/界面语言必须压过系统——theme-color 两枚 media meta 由 `syncThemeColor()` 同步到生效主题（手动浅色+系统深色时浏览器顶栏禁仍是深色），启动与每次 applyTheme 同步；资讯日期跟界面语言 locale（zh-CN/en-US）禁裸 toLocaleDateString() 跟系统。键盘快捷键禁劫持浏览器/系统组合键（meta/ctrl/alt 一律放行，Cmd/Ctrl+S 保存、Cmd/Ctrl+F 查找不得触发星标/复刻）、禁 IME 组合中触发、禁 contentEditable 内触发。
 
 - v172 复制/分享体系：全部复制按钮走单源 `copyText`（Clipboard API 仅安全上下文，失败降级临时 textarea+execCommand，成功/失败都如实 toast，禁 catch 吞错点复制毫无反应）；分享走 `shareOrCopy`，只有 AbortError 算用户取消，其余分享失败降级复制链接；海报保存报「图片已保存」禁误报已复制。
+- v173 内容语言体系：`contentLang()` 单源决定仓库内容选版语言——自动翻译开时跟翻译目标、关时跟界面语言；卡片摘要/详情摘要/README 选版全走它，禁按界面语言选版又按目标语言翻译（英文界面漏中文摘要、中文界面+英文目标白译中文摘要）。摘要按段落语言挑（summary 字段本身可为中文，19/420 池实测），summary_zh 只作中文内容候选。翻译目标「跟随系统」实际跟界面语言，改名「跟随界面/Match UI」禁误导；跨标签改翻译设置同步重载。

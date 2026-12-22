@@ -4760,3 +4760,6 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 
 /* v172 audit batch: copy/share system — clipboard fallback + truthful
    failure toast, share errors fall back to link copy (logic only) */
+
+/* v173 audit batch: content-language system — summary/README
+   selection follows translation target vs UI language (logic only) */

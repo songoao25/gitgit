@@ -50,7 +50,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -113,7 +113,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -979,6 +979,16 @@ function trTargetBase() {
   const t = trSettings().target;
   return t === "system" ? LANG : t;
 }
+/* v173 content-language system: ONE source for which language repo
+   content is selected/shown in — translation target when auto-translate
+   is on, otherwise the UI language. Card summary, detail summary and
+   README selection all read this; selecting by UI language while
+   translating to a different target leaked Chinese summaries into the
+   English UI (and vice versa). "system" target means match the UI
+   language (labelled 跟随界面/Match UI), never the OS language. */
+function contentLang() {
+  return trSettings().auto ? trTargetBase() : LANG;
+}
 const TR_CODES = { zh:"zh-CN", en:"en", ja:"ja", ko:"ko", es:"es", fr:"fr", de:"de", ru:"ru" };
 function trTargetCode() { return TR_CODES[trTargetBase()] || "en"; }
 function textLang(text) {
@@ -1415,12 +1425,31 @@ function slideHTML(x, first, it) {
   if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="${first ? "auto" : "metadata"}" data-load="slide" data-err="slide"></video></div>`;
   return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:${esc(cssMediaUrl(x.u))}">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(mediaSrc(x.u))}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" data-load="slide" data-err="slide"></div>`;
 }
+function summarySources(it) {
+  /* ordered by content language; summary_zh is a candidate only for
+     Chinese content, and the summary field itself may be Chinese
+     (19/420 pool items) so paragraph language decides, not the field */
+  return contentLang() === "zh"
+    ? [it.summary_zh, it.summary, it.description]
+    : [it.summary, it.description];
+}
 function cardSummary(it) {
-  /* v149 language-consistent summary: zh pool summary only in zh UI,
-     English UI never leaks summary_zh (screenshot audit 2026-12-22) */
-  const raw = String((LANG === "zh" ? (it.summary_zh || it.summary) : it.summary) || it.description || "");
-  const para = raw.split(/\n\s*\n/).map((x) => plainMdText(x).replace(/\s+/g, " ").trim())
-    .find((x) => x.length >= 40 && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation/i.test(x)) || "";
+  const paras = [];
+  for (const raw of summarySources(it)) {
+    for (const x of String(raw || "").split(/\n\s*\n/)) {
+      const t = plainMdText(x).replace(/\s+/g, " ").trim();
+      const minLen = ["zh", "ja", "ko"].includes(textLang(t)) ? 20 : 40; /* CJK density */
+      if (t.length >= minLen && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation/i.test(t))
+        paras.push(t);
+    }
+  }
+  const pref = contentLang();
+  const strict = (x) => pref === "en"
+    ? !/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(x) && textLang(x) === "en"
+    : textLang(x) === pref;
+  const para = paras.find(strict)
+    || paras.find((x) => textLang(x) === pref)
+    || paras.find((x) => !textLang(x)) || paras[0] || "";
   return cleanSummary(para).slice(0, 420);
 }
 /* Author row (feed + detail + desktop rail, one component): */
@@ -2149,7 +2178,7 @@ function borrowFromPool(it) {
    repo default README, then whole-README translation if its actual
    content language still differs. */
 function readmePreferredLang() {
-  return trSettings().auto ? trTargetBase() : LANG;
+  return contentLang(); /* v173 single source, see contentLang */
 }
 function readmeLocalizedCandidates(base = readmePreferredLang()) {
   if (base === "zh") return ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
@@ -2175,10 +2204,11 @@ function readmeMeaningful(md) {
   return plain.length >= 60 || /!\[[^\]]*\]\(|<img\b|\|.*\|/i.test(md);
 }
 function readmeSummaryText(d) {
-  const pref = readmePreferredLang();
-  const raw = pref === "zh" ? (d.summary_zh || d.summary)
-    : (d.summary || d.summary_zh);
-  return cleanSummary(raw || d.description || T.noSummary);
+  const pref = contentLang();
+  const cands = summarySources(d).filter((x) => x && String(x).trim());
+  const raw = cands.find((x) => { const l = textLang(String(x)); return !l || l === pref; })
+    || cands[0] || T.noSummary;
+  return cleanSummary(raw);
 }
 const readmeLangCache = new Map();
 async function fetchLocalizedSummary(full, branch) {
@@ -2193,8 +2223,8 @@ async function fetchLocalizedSummary(full, branch) {
       if (!res.ok) continue;
       const md = (await res.text()).slice(0, 300000);
       if (!readmeMeaningful(md)) continue;
-      const contentLang = readmeContentLang(md);
-      if (contentLang && contentLang !== pref) continue; /* misnamed file */
+      const fileLang = readmeContentLang(md);
+      if (fileLang && fileLang !== pref) continue; /* misnamed file */
       const paras = [];
       for (const raw of md.replace(/```[\s\S]*?```/g, "\n\n").split(/\n\s*\n/)) {
         const text = plainMdText(raw).replace(/\s+/g, " ").trim();
@@ -2203,7 +2233,7 @@ async function fetchLocalizedSummary(full, branch) {
       }
       if (paras.length) {
         out = { summary: paras.map((t) => t.slice(0, 420)).join("\n\n"),
-          readmeLang: "localized", readmeFile: name, readmeContentLang: contentLang || pref };
+          readmeLang: "localized", readmeFile: name, readmeContentLang: fileLang || pref };
         break;
       }
     } catch { /* try next candidate */ }
@@ -3380,7 +3410,7 @@ async function loadReadmeInto(el, detail) {
       if (!res.ok) continue;
       const md = (await res.text()).slice(0, 300000);
       if (!readmeMeaningful(md)) continue;
-      const contentLang = readmeContentLang(md);
+      const fileLang = readmeContentLang(md);
       if (localized.has(name) && contentLang && contentLang !== pref) continue;
       if (el.dataset.readmeGen !== gen) return;
       detail.readmeFile = name;
@@ -4294,6 +4324,8 @@ addEventListener("storage", (e) => {
     if (document.body.dataset.view === "settings") renderSettings();
   } else if (e.key === "gitgit:langPref" && e.newValue !== LANG_PREF) {
     location.reload();
+  } else if (e.key === "gitgit:trSettings") {
+    location.reload(); /* v173 content language changed in another tab */
   }
 });
 function openSettings() {
@@ -4315,7 +4347,7 @@ function renderSettings() {
       <div class="settings-row settings-switch-row"><span>${T.trSettings}</span>
         <button class="switch${trSettings().auto ? " on" : ""}" id="trAutoSwitch" role="switch" aria-checked="${trSettings().auto}" aria-label="${T.trSettings}"><span class="switch-knob"></span></button></div>
       <div class="segmented" role="group" aria-label="${T.trTarget}">
-        ${[["system", T.trSystem], ["zh", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"]].map(([id, label]) =>
+        ${[["system", T.trFollowUi], ["zh", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"]].map(([id, label]) =>
           `<button data-trtarget="${id}" class="${trSettings().target === id ? "active" : ""}" aria-pressed="${trSettings().target === id}">${label}</button>`).join("")}
       </div>
     </div>
@@ -5017,7 +5049,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=172") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=173") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
