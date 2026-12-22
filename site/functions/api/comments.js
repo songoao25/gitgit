@@ -20,6 +20,7 @@ import {
   json, validCommentKey, boolField, readJsonBody, sameOrigin, isOwner,
   strictQuery, sessionGate, verifyGitHubToken,
   sessionCookie, legacySessionCookieClear,
+  makeDeadline, HANDLER_BUDGET_MS, chargeUid, rateLimitedResponse,
 } from "../_lib/session.js";
 import { moderationVerdict } from "../_lib/moderation.js";
 
@@ -79,21 +80,10 @@ async function commentsGet({ request, env }) {
   const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode" });
   if (!q || q.size !== 1) return json({ error: "bad param" }, 400);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
-  /* v190 cheap field validation BEFORE verifyGitHubToken: invalid
-     requests used to burn a GitHub /user call each. */
-  if (action !== "create" && !commentId(body.id))
-    return json({ error: "bad id" }, 400);
-  if (action === "review" && boolField(body, "approve") === null)
-    return json({ error: "bad approve" }, 400);
-  if (action === "create") {
-    const r0 = typeof body.repo === "string" ? body.repo.toLowerCase() : body.repo;
-    const t0 = typeof body.body === "string" ? body.body.trim() : "";
-    if (!validCommentKey(LEGACY_NEWS_RE.test(r0 || "") ? "news:" + r0.slice(5) : r0))
-      return json({ error: "bad repo" }, 400);
-    if (!t0 || t0.length > 500) return json({ error: "bad body" }, 400);
-    if (body.parent_id != null && !commentId(body.parent_id))
-      return json({ error: "bad parent" }, 400);
-  }
+  /* v191: the v190 cheap-validation block was pasted HERE, where
+     action/body do not exist — every comments GET threw
+     ReferenceError into the 503 catch. It now lives in
+     commentsPost before verifyGitHubToken, as intended. */
 
   if (q.has("held")) {
     if (q.get("held") !== "1") return json({ error: "bad param" }, 400);
@@ -102,12 +92,15 @@ async function commentsGet({ request, env }) {
     if (!isOwner(gate.sess)) return json({ error: "forbidden" }, 403);
     /* v183: owner queue needs a live token for the owner uid,
        not just a sealed cookie minted up to 90 days ago */
-    const proof = await verifyGitHubToken(gate.sess);
+    const deadline = makeDeadline(HANDLER_BUDGET_MS.comments); /* v191 */
+    const proof = await verifyGitHubToken(gate.sess, deadline);
     if (!proof.ok) return proof.response;
-    const { results } = await env.DB.prepare(
-      "SELECT * FROM comments WHERE status='held' ORDER BY created_at ASC, id ASC LIMIT 100").all();
-    const total = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM comments WHERE status='held'").first();
+    const [{ results }, total] = await Promise.all([
+      env.DB.prepare(
+        "SELECT * FROM comments WHERE status='held' ORDER BY created_at ASC, id ASC LIMIT 100").all(),
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM comments WHERE status='held'").first(),
+    ]); /* v191 parallel, was serial after verify */
     return json({ held: results.map((r) => ({ ...rowOut(r), repo: r.repo, reports: r.reports })),
       held_total: total?.n ?? results.length }); /* v189 queue never silently capped */
   }
@@ -195,10 +188,28 @@ async function commentsPost({ request, env }) {
   if (action === "review" && !isOwner(sess))
     return json({ error: "forbidden" }, 403);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
+  /* v191 cheap field validation BEFORE verifyGitHubToken (the v190
+     block landed in commentsGet and killed every GET): invalid
+     requests must burn zero GitHub /user calls. */
+  if (action !== "create" && !commentId(body.id))
+    return json({ error: "bad id" }, 400);
+  if (action === "review" && boolField(body, "approve") === null)
+    return json({ error: "bad approve" }, 400);
+  if (action === "create") {
+    const r0 = typeof body.repo === "string" ? body.repo.toLowerCase() : body.repo;
+    const t0 = typeof body.body === "string" ? body.body.trim() : "";
+    if (!validCommentKey(LEGACY_NEWS_RE.test(r0 || "") ? "news:" + r0.slice(5) : r0))
+      return json({ error: "bad repo" }, 400);
+    if (!t0 || t0.length > 500) return json({ error: "bad body" }, 400);
+    if (body.parent_id != null && !commentId(body.parent_id))
+      return json({ error: "bad parent" }, 400);
+  }
+  const retry = chargeUid(sess.uid, [["mutation", 1]]); /* v191 before verify */
+  if (retry !== null) return rateLimitedResponse(retry);
   /* v183: every comment write proves the token is still valid and
      belongs to this uid (revoked token / renamed account cannot
      keep writing or reviewing on a 90-day sealed cookie). */
-  const proof = await verifyGitHubToken(sess);
+  const proof = await verifyGitHubToken(sess, makeDeadline(HANDLER_BUDGET_MS.comments));
   if (!proof.ok) {
     if (proof.response.status === 401)
       return json({ error: "unauthorized", status: 401 }, 401,

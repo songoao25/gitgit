@@ -1,0 +1,108 @@
+/* v191 server behavior tests: guards.mjs substring checks cannot
+   catch undefined-variable runtime bugs (v190 comments GET died
+   behind green guards). These import the real handlers with a
+   stubbed global fetch + stub D1. Local only — never production. */
+import { makeDeadline, ghFetch, chargeUid, coalescePrivate, json,
+  makeSessionCookie } from "../site/functions/_lib/session.js";
+import { onRequestGet as commentsGet, onRequestPost as commentsPost }
+  from "../site/functions/api/comments.js";
+import { onRequestGet as newsGet } from "../site/functions/api/news.js";
+
+let fails = 0;
+const check = (label, cond) => {
+  console.log(label, cond ? "OK" : "FAIL");
+  if (!cond) { fails++; process.exitCode = 1; }
+};
+const uid = () => 900000000 + Math.floor(Math.random() * 99999999);
+let fetchCalls = [];
+globalThis.fetch = async (url) => {
+  fetchCalls.push(String(url));
+  return new Response("{}", { status: 200,
+    headers: { "Content-Type": "application/json" } });
+};
+
+/* deadline: expired budget must not fire upstream at all */
+fetchCalls = [];
+const dead = await ghFetch("tok", "/user", { deadline: makeDeadline(-1000) });
+check("deadline expired: synthetic 502, zero upstream", dead.status === 502 && fetchCalls.length === 0);
+
+/* per-uid buckets: fork capacity 3, 4th rapid rejected */
+const u1 = uid();
+check("fork bucket 3 allowed", [1, 2, 3].every(() => chargeUid(u1, [["fork", 1]]) === null));
+check("fork bucket 4th rate-limited", chargeUid(u1, [["fork", 1]]) > 0);
+/* all-or-nothing: oversized charge deducts nothing */
+const u2 = uid();
+check("oversized charge rejected", chargeUid(u2, [["read", 9999]]) > 0);
+check("rejected charge deducted nothing", chargeUid(u2, [["read", 180]]) === null);
+
+/* coalesce: joiner rides free, next creator after drain gets 429 */
+const u3 = uid();
+let produced = 0;
+const producer = async () => { produced++;
+  await new Promise((r) => setTimeout(r, 30)); return json({ ok: true }); };
+const charge = { uid: u3, charges: [["fork", 3]] };
+const [r1, r2] = await Promise.all([
+  coalescePrivate("t:" + u3, 0, producer, charge),
+  coalescePrivate("t:" + u3, 0, producer, charge),
+]);
+check("coalesce joiner free, producer once",
+  r1.status === 200 && r2.status === 200 && produced === 1);
+const r3 = await coalescePrivate("t:" + u3, 0, producer, charge);
+check("coalesce drained creator 429, no upstream",
+  r3.status === 429 && produced === 1 && r3.headers.get("Retry-After"));
+
+/* comments GET regression (v190: every GET 503'd on undefined vars) */
+const db = { prepare: (sql) => { const stmt = {
+  bind: () => stmt,
+  all: async () => ({ results: sql.includes("GROUP BY") ? [{ repo: "a/b", n: 2 }] : [] }),
+  first: async () => ({ n: 0 }),
+}; return stmt; } };
+const env = { DB: db, GITHUB_CLIENT_ID: "test-client-id",
+  GITHUB_CLIENT_SECRET: "s".repeat(48) };
+const counts = await commentsGet({ env, request: new Request(
+  "https://gitgit.songsong.win/api/comments?counts=a%2Fb") });
+const countsBody = await counts.json();
+check("comments counts GET 200 (v190 regression)",
+  counts.status === 200 && countsBody.counts?.["a/b"] === 2);
+const thread = await commentsGet({ env, request: new Request(
+  "https://gitgit.songsong.win/api/comments?repo=a%2Fb") });
+check("comments thread GET 200 (v190 regression)", thread.status === 200);
+
+/* comments POST invalid body: zero GitHub /user calls burned */
+fetchCalls = [];
+const cookie = await makeSessionCookie(env,
+  { token: "test-token-0123456789", login: "someone", avatar: "", uid: uid() });
+const badPost = await commentsPost({ env, request: new Request(
+  "https://gitgit.songsong.win/api/comments", {
+    method: "POST",
+    headers: { Origin: "https://gitgit.songsong.win",
+      "Content-Type": "application/json", Cookie: cookie.split(";")[0] },
+    body: JSON.stringify({ repo: "bad", body: "" }),
+  }) });
+check("comments POST invalid 400 before verify",
+  badPost.status === 400 && fetchCalls.length === 0);
+
+/* news: transient 503 + 200 maintenance page must read as partial
+   with short negative cache, sources_ok by content not transport */
+const rss = (i) => `<rss><channel><item><title>AI model launch ${i}</title>` +
+  `<link>https://example.com/a${i}</link><description>software</description>` +
+  `<pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
+let feedIdx = 0;
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  if (u.includes("hnrss.org")) return new Response("busy", { status: 503 });
+  if (u.includes("theverge.com"))
+    return new Response("<html><body>maintenance</body></html>", { status: 200 });
+  if (/rss|feed/.test(u)) return new Response(rss(feedIdx++), { status: 200 });
+  return new Response("nope", { status: 404 });
+};
+const news = await newsGet({ env, request: new Request(
+  "https://gitgit.songsong.win/api/news") });
+const newsBody = await news.json();
+check("news partial flagged, sources_ok by content",
+  news.status === 200 && newsBody.partial === true && newsBody.sources_ok === 5);
+check("news partial short cache",
+  (news.headers.get("Cache-Control") || "").includes("s-maxage=300"));
+
+console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
+process.exit(fails ? 1 : 0);

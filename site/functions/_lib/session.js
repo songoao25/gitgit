@@ -181,11 +181,37 @@ export async function getSession(env, request) {
    takes its existing !ok / status branch: mutations report a clean
    github error, profile degrades partial, auth/me keeps the session
    (502 is not 401), live sources skip silently. */
+/* v191 handler deadline system: ONE budget per handler, shared by
+   every upstream hop. Per-request timeouts alone let serial chains
+   (me: starred paging -> renewal -> following paging) run 20-52s
+   against an 8s client timeout — quota burned on results nobody
+   receives. Budgets = client fetchTimeout (app.js) minus ~1.5s
+   RTT/parse/serialize headroom; guards assert both sides agree. */
+export const HANDLER_BUDGET_MS = {
+  me: 6500, live: 4500, following: 7500, profile: 7500,
+  notifications: 7500, comments: 7500, newsList: 8500,
+  newsArticle: 7000, callback: 10000,
+};
+export function makeDeadline(ms) {
+  const end = Date.now() + ms;
+  return { end, remaining: () => end - Date.now(),
+    budget: (cap) => Math.min(cap, end - Date.now()) };
+}
+
 export async function ghFetch(token, path, init = {}) {
-  const { timeoutMs = 4000, /* v185 two-stage chains fit client budget */ ...rest } = init; /* v181 caller deadline budget */
+  const { timeoutMs = 4000, deadline = null, ...rest } = init;
+  /* v191: remaining budget caps the hop; <=100ms left = do not fire
+     at all (synthetic 502, callers take their partial branch). The
+     old 500ms floor resurrected every expired budget per page. */
+  const remain = deadline ? deadline.remaining() : Infinity;
+  if (remain <= 100) {
+    return new Response(JSON.stringify({ error: "github_unreachable" }), {
+      status: 502, headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  }
   try {
     return await fetch(`https://api.github.com${path}`, {
-      signal: AbortSignal.timeout(Math.max(500, timeoutMs)),
+      signal: AbortSignal.timeout(Math.max(50, Math.min(timeoutMs, remain))),
       ...rest,
       headers: {
         ...GH_HEADERS,
@@ -203,7 +229,7 @@ export async function ghFetch(token, path, init = {}) {
 
 /* User's starred repo names + language/topic weights. Once per page
    load from /api/auth/me; no KV, no server cache. */
-export async function getStarred(env, sess) {
+export async function getStarred(env, sess, deadline = null) {
   /* v137 starred beyond 300, up to 1000 names for star-state echo.
      v177 paging system: page 1's Link header says how many pages
      exist, so only those are fetched (the old code fired pages
@@ -221,7 +247,7 @@ export async function getStarred(env, sess) {
   } };
   const page = async (n) => {
     const res = await ghFetch(sess.token,
-      `/user/starred?per_page=100&page=${n}&sort=created&direction=desc`);
+      `/user/starred?per_page=100&page=${n}&sort=created&direction=desc`, { deadline });
     if (!res.ok) throw githubFailure(res); /* v183 error contract */
     const batch = await res.json().catch(() => null); /* v159 shape guard */
     if (!Array.isArray(batch)) {
@@ -479,8 +505,8 @@ export function githubError(resOrErr, extra = {}) {
    alone is not authority — the GitHub token must still be valid
    AND belong to the session uid. Returns {ok, login, avatar} or
    {ok:false, response} with the unified error contract. */
-export async function verifyGitHubToken(sess) {
-  const res = await ghFetch(sess.token, "/user", { timeoutMs: 5000 });
+export async function verifyGitHubToken(sess, deadline = null) {
+  const res = await ghFetch(sess.token, "/user", { timeoutMs: 5000, deadline });
   if (!res.ok) return { ok: false, response: githubError(res) };
   const me = await res.json().catch(() => null);
   if (!me || me.id !== sess.uid || !validLogin(me.login)) {
@@ -496,7 +522,68 @@ export async function verifyGitHubToken(sess) {
    the stored status/body/headers briefly. Error responses are
    never replayed past the in-flight window. Bounded map. */
 const privateSlots = new Map();
-export async function coalescePrivate(key, ttlMs, producer) {
+
+/* v191 per-uid rate buckets: same-origin proof stops cross-site
+   triggers and single-flight merges concurrent twins, but neither
+   brakes a signed-in loop (me ~17 upstream calls/request, live 4
+   searches, fork unbounded) burning the user's GitHub quota, the
+   shared Pages Functions pool and the OAuth App's reputation.
+   Isolate-local token buckets, zero KV/D1: honest limit is
+   per-isolate counting (distributed loops multiply by colo count)
+   — this brakes loops/misfires/single-point abuse, it is not a
+   hard security boundary. Costs are upstream-weighted and buckets
+   are shared across endpoints so switching routes cannot dodge.
+   Keyed by uid (sealed cookie, unforgeable), never tokenSlot, so
+   re-login does not reset the allowance. */
+const BUCKETS = {
+  read: { capacity: 180, refillPerSec: 2 },
+  search: { capacity: 30, refillPerSec: 0.5 },
+  mutation: { capacity: 30, refillPerSec: 0.5 },
+  fork: { capacity: 3, refillPerSec: 1 / 600 },
+};
+const uidBuckets = new Map(); /* `${bucket}:${uid}` -> {tokens, at} */
+export function chargeUid(uid, charges) {
+  /* charges: [[bucket, cost], ...] — all-or-nothing: a rejected
+     charge deducts nothing. Returns null when allowed, else
+     retry_after seconds. */
+  const now = Date.now();
+  const plan = [];
+  for (const [name, cost] of charges || []) {
+    const spec = BUCKETS[name];
+    if (!spec || !cost) continue;
+    const key = `${name}:${uid}`;
+    let b = uidBuckets.get(key);
+    if (!b) {
+      if (uidBuckets.size >= 2048) {
+        /* only evict refilled buckets: evicting a drained one hands
+           the abuser a reset. If none can go, the new uid shares a
+           conservative overflow bucket instead of passing free. */
+        for (const [k, v] of uidBuckets) {
+          const s = BUCKETS[k.split(":")[0]];
+          if (v.tokens + ((now - v.at) / 1000) * s.refillPerSec >= s.capacity)
+            uidBuckets.delete(k);
+          if (uidBuckets.size < 2048) break;
+        }
+      }
+      b = uidBuckets.get(key) ||
+        { tokens: uidBuckets.size >= 2048 ? Math.min(10, spec.capacity) : spec.capacity, at: now };
+      uidBuckets.set(key, b);
+    }
+    const tokens = Math.min(spec.capacity,
+      b.tokens + ((now - b.at) / 1000) * spec.refillPerSec);
+    if (tokens < cost)
+      return Math.max(1, Math.ceil((cost - tokens) / spec.refillPerSec));
+    plan.push([b, tokens - cost]);
+  }
+  for (const [b, tokens] of plan) { b.tokens = tokens; b.at = now; }
+  return null;
+}
+export function rateLimitedResponse(retryAfter) {
+  return json({ error: "rate_limited", status: 429, rate_limited: true,
+    retry_after: retryAfter }, 429, { "Retry-After": String(retryAfter) });
+}
+
+export async function coalescePrivate(key, ttlMs, producer, charge = null) {
   /* v189 invalidation generation: an invalidated in-flight entry is
      never joined by new callers (they wait it out, then rerun) and
      producer throws become the unified 502 JSON contract, never a
@@ -507,6 +594,13 @@ export async function coalescePrivate(key, ttlMs, producer) {
   if (entry && entry.exp <= now) { privateSlots.delete(key); entry = null; }
   if (entry?.dead) { await entry.promise.catch(() => {}); continue; }
   if (!entry) {
+    /* v191 charge only the caller that actually runs the producer;
+       joiners ride free. Rejected = unified 429, no entry, no
+       upstream call. */
+    if (charge) {
+      const retry = chargeUid(charge.uid, charge.charges);
+      if (retry !== null) return rateLimitedResponse(retry);
+    }
     const promise = (async () => {
       let res;
       try { res = await producer(); }

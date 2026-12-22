@@ -12,7 +12,8 @@
 - 密钥轮换：GitHub OAuth App 重新生成 Client Secret → Cloudflare Pages 环境变量 `GITHUB_CLIENT_SECRET` 更新 → 重新部署。轮换会使全部现有会话失效（加密密钥随之变化），用户需重新登录，属预期。Client ID 不变。切勿把 secret 写进仓/日志/聊天。
 
 ## 稳定性
-- 所有服务端 GitHub 请求 8 秒超时；浏览器公开读 9 秒、feed 池 5 秒超时；失败降级：池子→站内副本→错误卡重试；主页缓存→池数据→限流提示，永不白屏。
+- 服务端超时体系（v191）：单跳 ghFetch 默认 4 秒、verifyGitHubToken 5 秒、callback token 交换 ≤8 秒；每个 handler 有总 deadline（HANDLER_BUDGET_MS：me 6.5s/live 4.5s/following·profile·notifications·comments 7.5s/news 列表 8.5s/全文 7s/callback 10s），串行链共享同一预算、剩余不足不发请求，预算必须小于对应客户端超时。登录态昂贵接口 per-uid 令牌桶限流（read/search/mutation/fork 四桶，single-flight 加入者不收费；isolate 本地、非硬安全边界）。news 子请求禁 bare cacheTtl（瞬时 403/503 会被钉 30 分钟–6 小时，击穿响应层短负缓存）：RSS/全文不走 cf 子请求缓存、封面图 cacheTtlByStatus 只缓存 2xx，sources_ok 按内容（rawBlocks>0）判定，partial 列表客户端只缓存 60 秒。浏览器公开读 9 秒、feed 池 5 秒超时；失败降级：池子→站内副本→错误卡重试；主页缓存→池数据→限流提示，永不白屏。
+- 部署 staging 封印（v191）：守卫→刷新池→快照清单（含 feed.json 与 wrangler_run.py 哈希）→stage_payload 白名单复制到 .deploy-staging-*（O_NOFOLLOW、只收普通文件、复制中 sha256 核对、site 文件集精确相等）→wrangler/readback/push 只读封印树，push 核对 manifest digest；封印后源码漂移只警告为下一批，禁发布后硬中止造成已部署未推送分叉。直推 push_repo 在锁内先快照 FILES 哈希、blob 循环逐个核对。
 - feed.json 前端校验（≥20 条且字段齐全）才采用，坏池自动切下一来源。
 - Service Worker：导航 network-first、离线兜底页；JS/CSS network-first（部署即生效）、缓存仅离线兜底；`/api/` 永不缓存。发版时 bump `index.html` 资源 `?v=` 与 SW `CACHE` 版本。
 - 部署（v143 串行定版）：唯一入口 `python3 scripts/deploy-serial.py`——flock 独占锁覆盖守卫→部署（组装目录内、显式 --branch main，防 functions 丢失）→回读验 index/app/css/qr sha256、_headers、sw shell、auth 与 feed 池龄→同批推送，第二路排队。禁并行部署、禁绕过脚本直接 wrangler（v142 竞态毒缓存事故）。

@@ -24,9 +24,34 @@ if _unknown:
 # 与 scripts/deploy-serial.py 同一把 flock；串行脚本调用时已持锁跳过。
 if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1":
     import fcntl
-    _lock_f = open(os.path.join(ROOT, ".deploy.lock"), "w")
+    _lock_f = open(os.path.join(ROOT, ".deploy.lock"), "a+")  # v191 queueing must not truncate holder info
     print("acquiring deploy lock for push (queues if a deploy is running)...")
     fcntl.flock(_lock_f, fcntl.LOCK_EX)
+
+# v191 direct-push seal: snapshot FILES hashes under the lock BEFORE
+# guards run; the blob loop verifies every file still matches, so an
+# edit during guards/upload aborts instead of pushing a mixed tree.
+# (Staged pushes verify GITGIT_MANIFEST_SHA256 instead, below.)
+_direct_snapshot = None
+if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1":
+    import ast as _ast
+    import hashlib as _hashlib
+    _tree = _ast.parse(open(os.path.abspath(__file__), encoding="utf-8").read())
+    _files = []
+    for _node in _tree.body:
+        if isinstance(_node, _ast.Assign) and any(
+                isinstance(_t, _ast.Name) and _t.id == "FILES"
+                for _t in _node.targets) and isinstance(_node.value, _ast.List):
+            _files = [e.value for e in _node.value.elts
+                      if isinstance(e, _ast.Constant) and isinstance(e.value, str)]
+            break
+    _direct_snapshot = {}
+    for _rel in dict.fromkeys(_files):
+        try:
+            with open(os.path.join(ROOT, _rel), "rb") as _f:
+                _direct_snapshot[_rel] = _hashlib.sha256(_f.read()).hexdigest()
+        except OSError:
+            _direct_snapshot[_rel] = "MISSING"
 
 # CF 额度制止标记（scripts/cf-quota-monitor.py 快速消耗/>=90% 时写入）：
 # 见标记拒绝推送类高写入，等松松审核后 --clear-stop 才继续。
@@ -37,7 +62,11 @@ if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1":
     print("running guards before direct push...")
     if subprocess.run(["node", "tests/guards.mjs"], cwd=ROOT).returncode:
         sys.exit("GUARDS FAILED: direct push refused")
-_stop = os.path.join(ROOT, "scripts", ".quota-stop")
+# v191 staged push: ROOT is the sealed staging dir; the quota-stop
+# marker lives in the real repo (GITGIT_REPO_ROOT, set by deploy-serial
+# only while it holds the lock).
+_stop = os.path.join(os.environ.get("GITGIT_REPO_ROOT") or ROOT,
+                     "scripts", ".quota-stop")
 if os.path.exists(_stop) and "--force-after-quota-review" not in sys.argv:
     print("QUOTA STOP: scripts/.quota-stop 存在，停高写入，报告松松审核。")
     sys.exit(3)
@@ -74,7 +103,8 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs", "shot-v130.mjs", "shot-v131.mjs", "shot-v132.mjs", "shot-v133.mjs", "shot-v134.mjs",
+    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs", "shot-v130.mjs", "shot-v131.mjs", "shot-v132.mjs", "shot-v133.mjs", "shot-v134.mjs", "shot-v135.mjs",
+    "tests/server-behavior.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)
@@ -193,12 +223,31 @@ remote_sha = fetch_tree_sha_map(parent_commit["tree"]["sha"], "remote")
 tree = []
 skipped = 0
 local_sha = {}
+# v191 staged-push manifest verification (formula shared with
+# deploy-serial.manifest_digest): sealed FILES bytes or abort.
+_manifest_want = os.environ.get("GITGIT_MANIFEST_SHA256")
+if _manifest_want:
+    _h = hashlib.sha256()
+    for _rel in FILES:
+        try:
+            with open(os.path.join(ROOT, _rel), "rb") as _f:
+                _digest = hashlib.sha256(_f.read()).hexdigest()
+        except OSError:
+            _digest = "MISSING"
+        _h.update(f"{_rel} {_digest}\n".encode())
+    if _h.hexdigest() != _manifest_want:
+        sys.exit("PUSH ABORTED: staged manifest digest mismatch; fail closed")
+    print("manifest seal verified:", _manifest_want[:12])
 for rel in FILES:
     try:
         with open(os.path.join(ROOT, rel), "rb") as f:
             raw = f.read()
     except OSError as e:
         sys.exit(f"PUSH ABORTED: FILES entry unreadable {rel}: {e}")
+    if _direct_snapshot is not None and \
+            hashlib.sha256(raw).hexdigest() != _direct_snapshot.get(rel):
+        sys.exit(f"PUSH ABORTED: {rel} changed during guards/upload; "
+                 "re-run push from a clean snapshot")
     blob_sha = hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
     local_sha[rel] = blob_sha
     if remote_sha.get(rel) == blob_sha:

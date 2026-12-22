@@ -45,7 +45,7 @@ const STR = {
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库", profileSectionFail: "这一栏没刷出来，先看其他的", profileTruncated: (n,total)=> total?`只显示最近 ${n} 个（共 ${total} 个）`:`只显示最近 ${n} 个`,
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注", feedEmpty: "这里刷完了，刷新看看新的",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `星标 ${s}`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
@@ -108,7 +108,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet", profileSectionFail: "This tab did not load — showing what we have", profileTruncated: (n,total)=> total?`Showing the latest ${n} of ${total}`:`Showing the latest ${n}`,
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author", feedEmpty: "Nothing left here — refresh for more",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -498,6 +498,10 @@ async function loadAuth(force = false) {
       if (delay) await new Promise((r) => setTimeout(r, delay));
       try {
         const res = await fetchTimeout("/api/auth/me", { cache: "no-store" }, 8000);
+        /* v191 429/503 are verdicts, not transients: retrying a
+           rate limit or a config fault only burns more quota.
+           Break into the 60s degraded window below. */
+        if (res.status === 429 || res.status === 503) break;
         if (!res.ok) continue;
         const data = await res.json();
         if (epoch !== authEpoch) return auth; /* v190 logout/expired mid-flight: late me must not resurrect */
@@ -987,7 +991,9 @@ function closeSheet(velocity = 0) {
     document.body.style.setProperty("--sheet-p", "0");
     syncSheetInert(); syncCardInert(); /* v183 release background first */
     resumeSettledVideo();
+    /* v191 return target may have been deleted with its card */
     if (sheetReturnFocus?.isConnected) sheetReturnFocus.focus({ preventScroll: true });
+    else VIEW_ELS[currentView]?.focus({ preventScroll: true });
     sheetReturnFocus = null;
   });
 }
@@ -2371,6 +2377,72 @@ function resetFeedWindow() {
   feedTailItems = []; /* v184 tail belongs to the old author/list feed */
   feedEl.querySelector(".feed-spacer")?.remove();
 }
+/* v191 delete-card re-anchor system: block/not-interested used to
+   remove DOM cards with no position/state follow-up — deleting
+   cards above settled shifted content up N screens while
+   scrollTop stayed (jumped N cards), deleting settled left the
+   next card inert with a stale settledFull and empty rail until
+   the IO rescued it, deleting the last card left a blank feed
+   (blockAuthor never even refilled), and pruned/tail kept ghost
+   items. ONE helper now: anchor first, purge DOM+pruned+tail,
+   re-anchor synchronously, refill near tail, empty decision tree. */
+let pendingFeedAnchor = null;
+function removeFeedCardsWhere(pred) {
+  const cards = [...feedEl.querySelectorAll(".card[data-full]")];
+  const settled = cards.find((c) => c.classList.contains("settled")) ||
+    cards.find((c) => c.dataset.full === settledFull);
+  const sIdx = settled ? cards.indexOf(settled) : 0;
+  const doomed = cards.filter((c) => pred(itemByFull.get(c.dataset.full), c));
+  let purged = 0;
+  for (const listName of ["pruned", "tail"]) {
+    const list = listName === "pruned" ? prunedFeedItems : feedTailItems;
+    const kept = list.filter((it) => !pred(it, null));
+    purged += list.length - kept.length;
+    for (const it of list) if (pred(it, null)) rendered.delete(it.full_name);
+    if (listName === "pruned") prunedFeedItems = kept; else feedTailItems = kept;
+  }
+  if (!doomed.length && !purged) return;
+  const survivors = cards.filter((c) => !doomed.includes(c));
+  let anchor = settled && survivors.includes(settled) ? settled
+    : survivors.find((c) => cards.indexOf(c) > sIdx) ||
+      survivors[survivors.length - 1] || null;
+  for (const c of doomed) { rendered.delete(c.dataset.full); removeFeedCard(c); }
+  syncFeedSpacer();
+  if (!anchor && feedTailItems.length) {
+    appendFeedTail(); /* stranded tail survivors become the feed */
+    anchor = feedEl.querySelector(".card[data-full]");
+  }
+  if (anchor) {
+    feedEl.querySelectorAll(".card[data-full]").forEach((c) =>
+      c.classList.toggle("settled", c === anchor));
+    settledFull = anchor.dataset.full; settledSince = Date.now();
+    if (currentView === "home" && !feedEl.hidden)
+      feedEl.scrollTop = anchor.offsetTop; /* above-deletions follow */
+    else pendingFeedAnchor = anchor.dataset.full; /* hidden: offsetTop is 0 */
+    syncCardInert();
+    renderDetailRail(itemByFull.get(anchor.dataset.full));
+    ambFromCard(anchor);
+    const rest = [...feedEl.querySelectorAll(".card[data-full]")];
+    if (feedMode === "home" && hasMore && !loadingFeed &&
+        rest.length - rest.indexOf(anchor) <= 4) loadFeed(false);
+    return;
+  }
+  /* deleted empty */
+  settledFull = null;
+  if (feedMode === "home" && (hasMore || loadingFeed)) { loadFeed(true); return; }
+  resetFeedWindow(); clearFeedCards(); feedEl.scrollTop = 0;
+  detailRailFull = "";
+  const rail = $("#detailRail");
+  if (rail) { rail.innerHTML = ""; rail.dataset.enriched = ""; rail.dataset.paintedFull = ""; }
+  const back = feedMode !== "home";
+  feedEl.innerHTML = emptyState(ICONS.compass,
+    !back && channel === "following" ? T.followingEmpty : T.feedEmpty,
+    back ? T.back : T.refresh, "feedEmptyAction");
+  $("#feedEmptyAction")?.addEventListener("click", () => {
+    if (back) backPill.click();
+    else { freshSeed(); loadFeed(true); }
+  });
+}
 /* v184 windowed open for author/list feeds: render start-8..start+20,
    spacer the head, queue the tail. Returns the start card. */
 function openWindowedFeed(items, startFull) {
@@ -3605,7 +3677,7 @@ function renderNewsRail(it, rail) {
     if (b) b.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
     return;
   }
-  fetch(newsArticleUrl(it), { signal: AbortSignal.timeout(8000) })
+  fetchTimeout(newsArticleUrl(it), {}, 10000) /* v191 same as mobile */
     .then((r) => r.json())
     .then((art) => {
       if (token !== detailRailToken) return;
@@ -4269,12 +4341,8 @@ function markNotInterested(it, card) {
   learnTaste(it, -1.5);
   closeSheet();
   toast(T.notInterestedDone);
-  rendered.delete(it.full_name); /* v180 all copies leave, rail clears */
-  feedEl.querySelectorAll(`.card[data-full="${CSS.escape(it.full_name)}"]`).forEach(removeFeedCard); /* v189 */
-  if (detailRailFull === it.full_name) { detailRailFull = ""; const r = $("#detailRail"); if (r) { r.innerHTML = ""; r.dataset.enriched = ""; } }
-  if (card) {
-    if (hasMore && !loadingFeed) loadFeed(false);
-  }
+  /* v191 one removal system: re-anchor/refill/empty-state inside */
+  removeFeedCardsWhere((ci) => ci?.full_name === it.full_name);
 }
 function starBurst(card, x, y) {
   const el = document.createElement("div");
@@ -4646,8 +4714,13 @@ const backPill = $("#backPill");
 let profileCtx = null, profileGen = 0; /* v180 A-B-A race token */ // {login, data, tab, scrollTop}
 let authorCtx = null;  // {login, tab}
 
+const VIEW_ELS = { home: feedEl, profile: profileEl, discover: discoverEl,
+  settings: settingsEl, search: searchEl, library: libraryEl,
+  notifications: notifEl }; /* v191 single source (was 3 maps) */
 function showView(name) {
   if (name !== currentView) { topicGen++; bumpAuthIntent(); } /* v179+v183 navigation kills late loads/intents */
+  const prevView = currentView;
+  const activeBefore = document.activeElement; /* v191 focus landing */
   if (currentView === "profile" && name !== "profile" && profileCtx)
     profileCtx.scrollTop = profileEl.scrollTop;
   const changed = name !== currentView;
@@ -4671,14 +4744,30 @@ function showView(name) {
     $("#channels").style.visibility =
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   if (name !== "home" || feedMode !== "author") backPill.hidden = true;
-  if (changed && ["discover","search","library","notifications","settings"].includes(name)) {
-    const el0 = { discover: discoverEl, search: searchEl, library: libraryEl,
-      notifications: notifEl, settings: settingsEl }[name];
-    if (el0) el0.scrollTop = 0;
+  if (changed && ["discover","search","library","notifications","settings"].includes(name))
+    VIEW_ELS[name].scrollTop = 0;
+  if (name === "home" && pendingFeedAnchor) { /* v191 hidden deletion anchor */
+    const card = feedEl.querySelector(
+      `.card[data-full="${CSS.escape(pendingFeedAnchor)}"]`);
+    pendingFeedAnchor = null;
+    if (card) feedEl.scrollTop = card.offsetTop;
+  }
+  /* v191 focus landing: hiding the view that held focus dropped it
+     to <body> and reset Tab order. Land on the new landmark only
+     when focus was inside the outgoing view (or on chrome that
+     this switch hides); persistent deskNav/topbar focus and touch
+     (activeElement=body) are never stolen. Sheet owns focus. */
+  if (changed && !sheetOpen && activeBefore && activeBefore !== document.body) {
+    const channels = $("#channels"), topbar = $("#topbar");
+    const stranded = VIEW_ELS[prevView]?.contains(activeBefore) ||
+      sheetEl.contains(activeBefore) || /* closing sheet focus */
+      activeBefore === backPill || backPill.contains(activeBefore) ||
+      (name !== "home" && channels?.contains(activeBefore)) ||
+      (prevView === "profile" && topbar?.contains(activeBefore));
+    if (stranded) VIEW_ELS[name]?.focus({ preventScroll: true });
   }
   if (changed && !reducedMotion) {
-    const el = { home: feedEl, profile: profileEl, discover: discoverEl,
-      settings: settingsEl, search: searchEl, library: libraryEl, notifications: notifEl }[name];
+    const el = VIEW_ELS[name];
     if (el) {
       el.classList.remove("view-enter"); void el.offsetWidth;
       el.classList.add("view-enter");
@@ -5406,7 +5495,7 @@ function renderSettings() {
 
 
 /* news （资讯） ---------- */
-let newsCache = null, newsCacheAt = 0;
+let newsCache = null, newsCacheAt = 0, newsCachePartial = false; /* v191 */
 const newsRatio = () => {
   const r = store.get("newsRatio", 0.12);
   return Number.isFinite(r) ? Math.max(0.03, Math.min(0.3, r)) : 0.12;
@@ -5430,7 +5519,9 @@ const newsArticleUrl = (it) =>
   `/api/news?article=${encodeURIComponent(it.url)}&exp=${it.exp || 0}&sig=${it.sig || ""}`;
 let newsFailAt = 0, newsPromise = null; /* v183 negative cache + single-flight */
 async function loadNews() {
-  if (newsCache && Date.now() - newsCacheAt < 900000) return newsCache;
+  /* v191 partial list (some sources down) caches 60s, not 15min */
+  if (newsCache && Date.now() - newsCacheAt < (newsCachePartial ? 60000 : 900000))
+    return newsCache;
   /* v183 a failing /api/news must not be re-hit on every feed page:
      serve stale/empty for 60s after a failure. */
   if (newsFailAt && Date.now() - newsFailAt < 60000) return newsCache || [];
@@ -5454,6 +5545,7 @@ async function loadNews() {
           stars: 0, forks: 0, topics: [], channels: ["news"],
         }));
       newsCacheAt = Date.now();
+      newsCachePartial = data.partial === true; /* v191 */
       newsFailAt = 0;
     } catch {
       newsFailAt = Date.now();
@@ -5901,7 +5993,8 @@ function openSearch() {
   renderSearch();
   showView("search");
   history.pushState(null, "", "/search");
-  setTimeout(() => $("#searchInput")?.focus(), 60);
+  /* v191 quick return must not yank focus into hidden search */
+  setTimeout(() => { if (currentView === "search") $("#searchInput")?.focus(); }, 60);
 }
 function renderSearch() {
   searchEl.innerHTML = `
@@ -6069,13 +6162,9 @@ function blockAuthor(it, card) {
   persistPrefs();
   closeSheet();
   toast(T.blockedDone);
-  /* v180 every card by this author leaves now, not next queue */
-  feedEl.querySelectorAll(".card[data-full]").forEach((c) => {
-    const ci = itemByFull.get(c.dataset.full);
-    if (ci && ci.owner.toLowerCase() === it.owner.toLowerCase()) { rendered.delete(ci.full_name); removeFeedCard(c); } /* v189 */
-  });
-  if (detailRailFull && itemByFull.get(detailRailFull)?.owner.toLowerCase() === it.owner.toLowerCase()) {
-    detailRailFull = ""; const r = $("#detailRail"); if (r) { r.innerHTML = ""; r.dataset.enriched = ""; } }
+  /* v191 one removal system: re-anchor/refill/empty-state inside */
+  removeFeedCardsWhere((ci) =>
+    ci && String(ci.owner || "").toLowerCase() === it.owner.toLowerCase());
 }
 function openCardMenu(it, card) {
   if (it.kind === "news") return;
@@ -6097,7 +6186,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=190") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=191") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

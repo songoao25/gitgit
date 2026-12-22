@@ -1,7 +1,7 @@
 /* AI/tech news from high-quality public RSS sources, edge-cached
    30 minutes. No API key, no quota: public feeds only, fetched at
    most a few times per hour thanks to s-maxage. */
-import { json, strictQuery } from "../_lib/session.js";
+import { json, strictQuery, makeDeadline, HANDLER_BUDGET_MS } from "../_lib/session.js";
 
 const FEEDS = [
   { source: "Hacker News", url: "https://hnrss.org/frontpage?points=100", filter: true },
@@ -275,7 +275,9 @@ async function fetchArticleImage(url, timeoutMs = 3000) {
       signal: AbortSignal.timeout(Math.max(250, timeoutMs)),
       headers: { "User-Agent": "Mozilla/5.0 (compatible; gitgit/1.0; +https://gitgit.songsong.win)",
         Accept: "text/html" },
-      cf: { cacheTtl: 86400, cacheEverything: true },
+      /* v191 status-gated: bare cacheTtl pinned transient 403s for
+         a day (cover missing across regenerations) */
+      cf: { cacheTtlByStatus: { "200-299": 3600, "300-599": 0 }, cacheEverything: true },
     });
     if (!got) return "";
     const { res, url: finalUrl } = got;
@@ -313,8 +315,9 @@ async function fillArticleImages(items, budgetMs = 3500) {
 }
 function parseFeed(xml, source, filter) {
   const items = [];
-  const blocks = [...extractBlocks(xml, "item", 25),
-    ...extractBlocks(xml, "entry", 25)]
+  const rawBlocks = [...extractBlocks(xml, "item", 25),
+    ...extractBlocks(xml, "entry", 25)];
+  const blocks = rawBlocks
     .sort((a, b) => a.start - b.start).slice(0, 25).map((b) => b.outer);
   for (const b of blocks) {
     /* v183 output caps: title/link bounded before they reach
@@ -352,7 +355,10 @@ function parseFeed(xml, source, filter) {
     const date = Date.parse(tag(b, "pubDate") || tag(b, "published") || tag(b, "updated")) || 0;
     items.push({ title, url: link, summary, image: img, source, published: date });
   }
-  return items;
+  /* v191 rawBlocks distinguishes a healthy feed whose items all
+     filtered out (HN) from a 200 maintenance page with no entries
+     at all — the latter must not count as a working source. */
+  return { items, rawBlocks: rawBlocks.length };
 }
 
 
@@ -401,13 +407,17 @@ function articleImages(html, base, cover) {
   }
   return out;
 }
-async function fetchArticle(rawUrl) {
+async function fetchArticle(rawUrl, deadline) {
   try {
     const got = await fetchPublicHttps(rawUrl, {
-      signal: AbortSignal.timeout(10000),
+      /* v191 handler deadline; NO cf subrequest cache — bare
+         cacheTtl pinned a transient bot-wall 403 for 6h, fully
+         defeating the response layer's 300s negative cache. The
+         signed article URL's s-maxage already shields origin. */
+      signal: AbortSignal.timeout(Math.max(50,
+        Math.min(6500, deadline ? deadline.remaining() : 6500))),
       headers: { "User-Agent": "Mozilla/5.0 (compatible; gitgit/1.0; +https://gitgit.songsong.win)",
         Accept: "text/html" },
-      cf: { cacheTtl: 21600, cacheEverything: true },
     });
     if (!got) return null;
     const { res, url: base } = got;
@@ -531,24 +541,31 @@ export async function onRequestGet({ request, env }) {
       return json({ error: "bad param" }, 400);
     if (!(await verifyArticleSig(env, articleUrl, q.get("exp"), q.get("sig"))))
       return json({ error: "bad signature" }, 403);
-    const art = await fetchArticle(articleUrl);
+    const art = await fetchArticle(articleUrl,
+      makeDeadline(HANDLER_BUDGET_MS.newsArticle)); /* v191 */
     if (!art || !art.paragraphs.length)
       return json({ paragraphs: [], image: "", images: [], article_ok: false }, 200,
         { "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=300" }); /* v166: negative cache short, transient upstream failure must not pin empty article 15min at edge */
-    return json({ ...art, article_ok: true }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400" }); /* v166 */
+    /* v191 SWR 86400 -> 3600: a paywall-excerpt mis-extraction must
+       not pin for a day; s-maxage 21600 already shields origin. */
+    return json({ ...art, article_ok: true }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600, stale-while-revalidate=3600" });
   }
+  const deadline = makeDeadline(HANDLER_BUDGET_MS.newsList); /* v191 client 10s */
   const settled = await Promise.allSettled(FEEDS.map(async (f) => {
+    /* v191 NO cf subrequest cache: bare cacheTtl pinned transient
+       RSS 403/503 for 30min under the handler's 300s negative
+       cache. The parameterless list URL's s-maxage already
+       shields origin; regeneration fetches 7 feeds per colo. */
     const got = await fetchPublicHttps(f.url, {
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(Math.max(50, Math.min(5000, deadline.remaining()))),
       headers: { "User-Agent": "gitgit (gitgit.songsong.win)", Accept: "application/rss+xml, application/atom+xml, text/xml" },
-      cf: { cacheTtl: 1800, cacheEverything: true },
     });
     if (!got || !got.res.ok) throw new Error(String(got?.res.status || "blocked"));
     return parseFeed(await readBoundedText(got.res, 2000000), f.source, f.filter);
   }));
   const seen = new Set();
   const items = settled
-    .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+    .flatMap((r) => (r.status === "fulfilled" ? r.value.items : []))
     .filter((it) => {
       const k = it.url.split("?")[0];
       if (seen.has(k)) return false;
@@ -561,13 +578,20 @@ export async function onRequestGet({ request, env }) {
     perSource[it.source] = (perSource[it.source] || 0) + 1;
     return perSource[it.source] <= 8;
   }).slice(0, 48);
-  await fillArticleImages(capped);
+  /* v191 cover budget = remaining handler budget minus signing/
+     serialize headroom, not a fixed 3.5s after an 8s RSS stage */
+  await fillArticleImages(capped, Math.max(0, deadline.remaining() - 500));
   await signNewsItems(env, capped); /* v178 */
   /* v177: all-sources-failed empty list gets the short negative
      cache like the article endpoint — the old code pinned an empty
-     news list at the edge for 30 minutes on a transient outage. */
-  const sourcesOk = settled.filter((r) => r.status === "fulfilled").length;
-  return json({ items: capped, sources: FEEDS.map((f) => f.source) }, 200, {
+     news list at the edge for 30 minutes on a transient outage.
+     v191 sourcesOk by CONTENT: a 200 maintenance page parses to
+     zero raw blocks and must not count as a working source. */
+  const sourcesOk = settled.filter((r) =>
+    r.status === "fulfilled" && r.value.rawBlocks > 0).length;
+  const partial = sourcesOk < FEEDS.length;
+  return json({ items: capped, sources: FEEDS.map((f) => f.source),
+    partial, sources_ok: sourcesOk }, 200, {
     /* v181 partial-source list must not pin at edge like a full one */
     "Cache-Control": capped.length && sourcesOk >= FEEDS.length - 1
       ? "public, max-age=900, s-maxage=1800, stale-while-revalidate=3600"

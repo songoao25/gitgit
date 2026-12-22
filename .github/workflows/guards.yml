@@ -11,3 +11,4 @@ jobs:
       - run: for f in scripts/build-feed.mjs site/app.js site/sw.js site/qr.js $(find site/functions -name '*.js'); do node --check "$f" || exit 1; done
       - run: python3 -m py_compile push_repo.py scripts/deploy-serial.py
       - run: node tests/guards.mjs
+      - run: node tests/server-behavior.mjs

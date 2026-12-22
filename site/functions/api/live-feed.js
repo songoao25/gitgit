@@ -9,11 +9,13 @@
    A failing source is skipped, but v183: a dead token is 401 and
    an all-sources failure is the unified GitHub error — never an
    empty 200 masquerading as "nothing new". Private expensive GET:
-   same-origin proof required, isolate single-flight + 20s cache
+   same-origin proof required, isolate single-flight only (ttl=0,
+   no result cache — v185), v191 handler deadline + per-uid buckets
    keyed by uid. */
 import {
   json, ghFetch, strictQuery, sessionGate, coalescePrivate, tokenSlot,
   githubError, isRateLimited, retryAfterSeconds,
+  makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
 
@@ -24,17 +26,20 @@ export async function onRequestGet({ request, env }) {
   if (!q || q.size) return json({ error: "bad param" }, 400);
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
-  return coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */, () => liveFeed(gate.sess));
+  return coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
+    () => liveFeed(gate.sess),
+    { uid: gate.sess.uid, charges: [["read", 8], ["search", 4]] }); /* v191 */
 }
 
 async function liveFeed(sess) {
+  const deadline = makeDeadline(HANDLER_BUDGET_MS.live); /* v191 client 6s */
   const failures = [];
   let sourcesOk = 0;
   const note = (res) => { if (!res.ok) failures.push(res); };
   const search = async (q, sort = "updated", per = 20) => {
     const params = new URLSearchParams({ q, sort, order: "desc", per_page: String(per) });
     /* v161: one upstream system — ghFetch never throws (502 branch) */
-    const res = await ghFetch(sess.token, `/search/repositories?${params}`);
+    const res = await ghFetch(sess.token, `/search/repositories?${params}`, { deadline });
     if (!res.ok) { note(res); return []; }
     const data = await res.json().catch(() => null); /* v159 shape guard */
     if (!Array.isArray(data?.items)) { failures.push(new Response(null,{status:502})); return []; } /* v185 */
@@ -60,7 +65,7 @@ async function liveFeed(sess) {
       .then((rs) => add(rs, "live_new")).catch(() => {}),
     // following authors' recent updates (first 20 follows, 2 chunks)
     (async () => {
-      const res = await ghFetch(sess.token, "/user/following?per_page=20");
+      const res = await ghFetch(sess.token, "/user/following?per_page=20", { deadline });
       if (!res.ok) { note(res); return; } /* v186 direct source counts -> v190 aux list is not content */
       const rawFollowing = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawFollowing)) { failures.push(new Response(null,{status:502})); return; } const logins = rawFollowing
@@ -73,7 +78,7 @@ async function liveFeed(sess) {
     })().catch(() => {}),
     // starred-related: top language/topic from recent stars
     (async () => {
-      const res = await ghFetch(sess.token, "/user/starred?per_page=30");
+      const res = await ghFetch(sess.token, "/user/starred?per_page=30", { deadline });
       if (!res.ok) { note(res); return; } /* v190 aux */
       const rawStarred = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawStarred)) { failures.push(new Response(null,{status:502})); return; } const starred = rawStarred;
@@ -91,7 +96,7 @@ async function liveFeed(sess) {
     })().catch(() => {}),
     // notifications inbox repositories (scope-gated, silent skip)
     (async () => {
-      const res = await ghFetch(sess.token, "/notifications?per_page=30");
+      const res = await ghFetch(sess.token, "/notifications?per_page=30", { deadline });
       /* v186 scope missing = silent skip, not permanent partial */
       /* v190 403 rate-limit is not scope-missing: note it; only non-rate 403/404 scope missing = silent skip. Aux success no count. */
       if (!res.ok) { if (isRateLimited(res) || (res.status !== 403 && res.status !== 404)) note(res); return; }
@@ -99,7 +104,7 @@ async function liveFeed(sess) {
       if (!Array.isArray(rawNotes)) { failures.push(new Response(null,{status:502})); return; } const notes = rawNotes;
       const names = [...new Set(notes.map((n) => n.repository?.full_name).filter(Boolean))].slice(0, 8);
       const repos = await Promise.all(names.map(async (full) => {
-        const r = await ghFetch(sess.token, `/repos/${full}`);
+        const r = await ghFetch(sess.token, `/repos/${full}`, { deadline });
         if (!r.ok && r.status !== 404) note(r); /* deleted repo: skip */
         return r.ok ? r.json().catch(() => null) : null; /* v159 */
       }));

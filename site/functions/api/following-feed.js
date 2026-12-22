@@ -3,6 +3,7 @@
 import {
   json, ghFetch, strictQuery, sessionGate, coalescePrivate, tokenSlot,
   githubError, isRateLimited, retryAfterSeconds,
+  makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
 
@@ -14,11 +15,13 @@ export async function onRequestGet({ request, env }) {
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
   return coalescePrivate(`following:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
-    () => followingFeed(gate.sess));
+    () => followingFeed(gate.sess),
+    { uid: gate.sess.uid, charges: [["read", 4], ["search", 3]] }); /* v191 */
 }
 
 async function followingFeed(sess) {
-  const followingRes = await ghFetch(sess.token, "/user/following?per_page=50");
+  const deadline = makeDeadline(HANDLER_BUDGET_MS.following); /* v191 */
+  const followingRes = await ghFetch(sess.token, "/user/following?per_page=50", { deadline });
   if (!followingRes.ok) return githubError(followingRes);
   const rawFollowing = await followingRes.json().catch(() => null); /* v159 shape guard */
   if (!Array.isArray(rawFollowing)) return json({ error: "github shape" }, 502); /* v181 */
@@ -43,7 +46,7 @@ async function followingFeed(sess) {
     const params = new URLSearchParams({ q, sort: "updated", order: "desc", per_page: "30" });
     /* v161: search goes through ghFetch too — one upstream system,
        network failure is a 502 branch, never a throw */
-    const res = await ghFetch(sess.token, `/search/repositories?${params}`);
+    const res = await ghFetch(sess.token, `/search/repositories?${params}`, { deadline });
     if (!res.ok) { failures.push(res); return; }
     const data = await res.json().catch(() => null); /* v159 shape guard */
     if (Array.isArray(data?.items) && !data.incomplete_results) chunksOk++; /* v185 */

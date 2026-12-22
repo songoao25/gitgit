@@ -6,7 +6,7 @@
 import {
   ghFetch, readOauthCookie, unsealJSON, makeSessionCookie,
   oauthCookie, legacyOauthCookieClear, legacySessionCookieClear, REDIRECT_URI,
-  secretConfig,
+  secretConfig, makeDeadline, HANDLER_BUDGET_MS,
 } from "../../_lib/session.js";
 import { countEventOnce } from "../../_lib/stats.js";
 
@@ -57,6 +57,7 @@ export async function onRequestGet(ctx) {
   };
   payload["client_" + "secret"] = env.GITHUB_CLIENT_SECRET;
 
+  const deadline = makeDeadline(HANDLER_BUDGET_MS.callback); /* v191 shared */
   let tokenData;
   try {
     const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
@@ -67,7 +68,7 @@ export async function onRequestGet(ctx) {
         "User-Agent": "gitgit (gitgit.songsong.win)",
       },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(Math.max(50, Math.min(8000, deadline.remaining()))),
     });
     tokenData = await tokenRes.json().catch(() => ({}));
     if (!tokenData || typeof tokenData !== "object") tokenData = {};
@@ -81,7 +82,7 @@ export async function onRequestGet(ctx) {
   }
 
   let meRes;
-  try { meRes = await ghFetch(tokenData.access_token, "/user"); }
+  try { meRes = await ghFetch(tokenData.access_token, "/user", { deadline }); }
   catch { return fail("user"); }
   if (!meRes.ok) {
     console.log("oauth user fetch failed:", meRes.status);

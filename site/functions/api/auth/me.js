@@ -4,11 +4,15 @@
    the user's quota) — same-origin proof required, isolate
    single-flight per uid; half-broken secret config is a unified
    503, not a fake anonymous; starred truncation / rate limit are
-   reported, not hidden. */
+   reported, not hidden.
+   v191: ONE handler deadline (client 8s) shared by starred +
+   renewal + following, run in parallel (serial summed to 20-52s
+   worst case); per-uid read bucket charges the producer only. */
 import {
   json, getSession, getStarred, ghFetch, makeSessionCookie, sessionCookie,
   legacySessionCookieClear, SESSION_MAX_AGE, strictQuery, privateGetAllowed,
   secretConfig, notConfigured, coalescePrivate, tokenSlot,
+  makeDeadline, HANDLER_BUDGET_MS,
 } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
@@ -21,54 +25,79 @@ export async function onRequestGet({ request, env }) {
   const configured = cfg.oauthConfigured;
   const sess = await getSession(env, request);
   if (!sess) return json({ configured, user: null, starred: [], starred_ok: true });
-  return coalescePrivate(`me:${await tokenSlot(sess)}`, 0, () => meResponse(env, sess, configured));
+  return coalescePrivate(`me:${await tokenSlot(sess)}`, 0,
+    () => meResponse(env, sess, configured),
+    { uid: sess.uid, charges: [["read", 8]] }); /* v191 per-uid bucket */
 }
 
 async function meResponse(env, sess, configured) {
-  let starred = [], starredOk = true, starredPartial = false;
-  let starredTruncated = false, rateLimited = false, retryAfter = null;
-  try {
-    const got = await getStarred(env, sess);
-    starred = got.names;
-    starredPartial = !!got.partial; /* v177 partial echo, not zero stars */
-    starredTruncated = !!got.truncated; /* v183: >1000 stars, echo is capped */
-  } catch (e) {
-    starredOk = false; /* v177 failure is explicit, never zero-star masquerade */
-    rateLimited = !!e?.rateLimited;
-    retryAfter = e?.retryAfter ?? null;
-    /* Token revoked/expired at GitHub: clear the dead session quietly;
-       the next personal action routes through unified re-login.
-       Transient failures keep the session (best-effort echo). */
-    if (e?.status === 401) {
-      return json({ configured, user: null, starred: [], starred_ok: false }, 200,
-        [["Set-Cookie", sessionCookie("", 0)], ["Set-Cookie", legacySessionCookieClear()]]);
-    }
+  const deadline = makeDeadline(HANDLER_BUDGET_MS.me);
+  const [starredPart, renewal, followingPart] = await Promise.all([
+    starredEcho(sess, deadline),
+    renewalIdentity(sess, deadline),
+    followingEcho(sess, deadline),
+  ]);
+  if (starredPart.dead) {
+    /* Token revoked/expired at GitHub: clear the dead session
+       quietly; the next personal action routes through re-login. */
+    return json({ configured, user: null, starred: [], starred_ok: false }, 200,
+      [["Set-Cookie", sessionCookie("", 0)], ["Set-Cookie", legacySessionCookieClear()]]);
   }
-  /* Sliding renewal: past half-life, re-seal for another full term so
-     active users never hit expiry. */
   const headers = [];
-  const now = Math.floor(Date.now() / 1000);
-  if (sess.exp - now < SESSION_MAX_AGE / 2) {
-    /* v181 renewal refreshes login/avatar (rename-safe); uid is key */
-    try {
-      const r = await ghFetch(sess.token, "/user", { timeoutMs: 4000 });
-      if (r.ok) { const me = await r.json().catch(() => null);
-        if (me?.id === sess.uid && typeof me.login === "string") {
-          sess.login = me.login; sess.avatar = me.avatar_url || sess.avatar; } }
-    } catch { /* keep old identity */ }
+  if (renewal.due) {
+    if (renewal.login) { sess.login = renewal.login; sess.avatar = renewal.avatar; }
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
     headers.push(["Set-Cookie", legacySessionCookieClear()]); /* v162 migration */
   }
-  /* v186 following echo (cap 500, exactly-500 not truncation);
-     v189 Link-parallel pages +
-     shared 6s budget (serial 5 pages could burn ~20s past the
-     client timeout, quota spent on a result nobody receives) */
+  return json({
+    configured, following: followingPart.following,
+    following_ok: followingPart.ok, following_truncated: followingPart.truncated,
+    user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
+    starred: starredPart.starred, starred_ok: starredPart.ok,
+    starred_partial: starredPart.partial,
+    starred_truncated: starredPart.truncated, truncated: starredPart.truncated,
+    rate_limited: starredPart.rateLimited, retry_after: starredPart.retryAfter,
+  }, 200, headers);
+}
+
+async function starredEcho(sess, deadline) {
+  try {
+    const got = await getStarred(null, sess, deadline);
+    return { starred: got.names, ok: true, partial: !!got.partial,
+      truncated: !!got.truncated, rateLimited: false, retryAfter: null };
+  } catch (e) {
+    /* v177 failure is explicit, never zero-star masquerade */
+    return { starred: [], ok: false, partial: false, truncated: false,
+      rateLimited: !!e?.rateLimited, retryAfter: e?.retryAfter ?? null,
+      dead: e?.status === 401 };
+  }
+}
+
+/* Sliding renewal: past half-life, re-seal for another full term so
+   active users never hit expiry. v181 refreshes login/avatar
+   (rename-safe); uid is key. Tight deadline: skip the identity
+   refresh, still re-seal with the known identity. */
+async function renewalIdentity(sess, deadline) {
+  const now = Math.floor(Date.now() / 1000);
+  if (sess.exp - now >= SESSION_MAX_AGE / 2) return { due: false };
+  try {
+    const r = await ghFetch(sess.token, "/user", { timeoutMs: 4000, deadline });
+    if (r.ok) {
+      const me = await r.json().catch(() => null);
+      if (me?.id === sess.uid && typeof me.login === "string")
+        return { due: true, login: me.login, avatar: me.avatar_url || sess.avatar };
+    }
+  } catch { /* keep old identity */ }
+  return { due: true };
+}
+
+/* v186 following echo (cap 500, exactly-500 not truncation);
+   v189 Link-parallel pages; v191 shared handler deadline. */
+async function followingEcho(sess, deadline) {
   let following = [], followingOk = true, followingTruncated = false;
-  const deadline = Date.now() + 6000;
-  const budget = () => Math.max(500, Math.min(4000, deadline - Date.now()));
   const fpage = async (n) => {
     const r = await ghFetch(sess.token,
-      `/user/following?per_page=100&page=${n}`, { timeoutMs: budget() });
+      `/user/following?per_page=100&page=${n}`, { deadline });
     if (!r.ok) throw new Error("following page");
     const batch = await r.json().catch(() => null);
     if (!Array.isArray(batch)) throw new Error("following shape");
@@ -96,7 +125,7 @@ async function meResponse(env, sess, configured) {
           if (batch.length < 100) break;
           if (n === 5) {
             const probe = await ghFetch(sess.token,
-              "/user/following?per_page=1&page=501", { timeoutMs: budget() });
+              "/user/following?per_page=1&page=501", { deadline });
             const b = probe.ok ? await probe.json().catch(() => null) : null;
             followingTruncated = Array.isArray(b) ? b.length > 0 : true;
           }
@@ -104,11 +133,5 @@ async function meResponse(env, sess, configured) {
       }
     }
   } catch { followingOk = false; }
-  return json({
-    configured, following, following_ok: followingOk, following_truncated: followingTruncated,
-    user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
-    starred, starred_ok: starredOk, starred_partial: starredPartial,
-    starred_truncated: starredTruncated, truncated: starredTruncated,
-    rate_limited: rateLimited, retry_after: retryAfter,
-  }, 200, headers);
+  return { following, ok: followingOk, truncated: followingTruncated };
 }

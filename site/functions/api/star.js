@@ -5,6 +5,7 @@
 import {
   json, ghFetch, validFullName, boolField, readJsonBody, sameOrigin,
   sessionGate, githubError, invalidatePrivate,
+  chargeUid, rateLimitedResponse,
 } from "../_lib/session.js";
 import { countEventOnce } from "../_lib/stats.js";
 
@@ -21,6 +22,8 @@ export async function onRequestPost(ctx) {
   if (!validFullName(body.full_name)) return json({ error: "bad full_name" }, 400);
   const want = boolField(body, "starred"); /* v167 strict boolean */
   if (want === null) return json({ error: "bad starred" }, 400);
+  const retry = chargeUid(sess.uid, [["mutation", 1]]); /* v191 */
+  if (retry !== null) return rateLimitedResponse(retry);
   const res = await ghFetch(sess.token, `/user/starred/${body.full_name}`, {
     method: want ? "PUT" : "DELETE",
     headers: { "Content-Length": "0" },

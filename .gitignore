@@ -7,3 +7,5 @@ wrangler_run.py
 .android-release-keystore.pass
 scripts/.quota-stop
 scripts/.cf-quota-state.json
+.deploy-staging-*/
+.deploy.lock

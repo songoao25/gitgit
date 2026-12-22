@@ -7,6 +7,7 @@
 import {
   json, ghFetch, validLogin, boolField, readJsonBody, sameOrigin,
   strictQuery, sessionGate, coalescePrivate, invalidatePrivate, githubError, tokenSlot,
+  chargeUid, rateLimitedResponse,
 } from "../_lib/session.js";
 
 export async function onRequestPost({ request, env }) {
@@ -22,6 +23,8 @@ export async function onRequestPost({ request, env }) {
   if (body.login.toLowerCase() === sess.login.toLowerCase()) return json({ error: "self" }, 400);
   const want = boolField(body, "following"); /* v167 strict boolean */
   if (want === null) return json({ error: "bad following" }, 400);
+  const retry = chargeUid(sess.uid, [["mutation", 1]]); /* v191 */
+  if (retry !== null) return rateLimitedResponse(retry);
   const res = await ghFetch(sess.token, `/user/following/${body.login}`, {
     method: want ? "PUT" : "DELETE",
     headers: { "Content-Length": "0" },
@@ -52,5 +55,5 @@ export async function onRequestGet({ request, env }) {
        silently reported as "not following" */
     if (res.status !== 204 && res.status !== 404) return githubError(res);
     return json({ following: res.status === 204 });
-  });
+  }, { uid: sess.uid, charges: [["read", 1]] }); /* v191 */
 }

@@ -4866,3 +4866,8 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v189 audit batch: multi-touch/queue/persist/observer + session cap/review sentinel/me budget + snapshot/preflight/probe-retained/push reconcile; no new visual surface. */
 
 /* v190 audit batch: auth epoch/ptr/topic-fork/amb dedup + sentinel/live/profile/comments-validation + quota merge/deploy equal-version/zhDue; no new visual surface. */
+
+/* v191 view-switch focus: landmark containers take programmatic
+   focus on view change; no full-screen outline (next Tab lands on
+   the first real control, whose :focus-visible ring shows). */
+#feed:focus, section[tabindex="-1"]:focus { outline: none; }

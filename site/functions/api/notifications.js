@@ -6,6 +6,7 @@
 import {
   json, ghFetch, readJsonBody, sameOrigin, strictQuery, sessionGate,
   coalescePrivate, invalidatePrivate, githubError, tokenSlot,
+  makeDeadline, HANDLER_BUDGET_MS, chargeUid, rateLimitedResponse,
 } from "../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
@@ -16,12 +17,14 @@ export async function onRequestGet({ request, env }) {
   if (gate.response) return gate.response;
   const all = q.has("all");
   return coalescePrivate(`notifications:${await tokenSlot(gate.sess)}:${all ? 1 : 0}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
-    () => listNotifications(gate.sess, all));
+    () => listNotifications(gate.sess, all),
+    { uid: gate.sess.uid, charges: [["read", 1]] }); /* v191 */
 }
 
 async function listNotifications(sess, all) {
+  const deadline = makeDeadline(HANDLER_BUDGET_MS.notifications); /* v191 */
   const res = await ghFetch(sess.token,
-    `/notifications?all=${all}&per_page=50`);
+    `/notifications?all=${all}&per_page=50`, { deadline });
   if (!res.ok) return githubError(res);
   const raw = await res.json().catch(() => null);
   if (!Array.isArray(raw)) return json({ error: "github shape" }, 502);
@@ -60,6 +63,8 @@ export async function onRequestPatch({ request, env }) {
     : typeof body.id === "number" && Number.isSafeInteger(body.id) && body.id > 0
       ? String(body.id) : "";
   if (hasId && !threadId) return json({ error: "bad id" }, 400);
+  const retry = chargeUid(sess.uid, [["mutation", 1]]); /* v191 */
+  if (retry !== null) return rateLimitedResponse(retry);
   const path = hasId ? `/notifications/threads/${threadId}` : "/notifications";
   /* v178: GitHub mark-all-read is PUT /notifications; PATCH is only
      for a single thread. PUT may answer 202 (async) — res.ok covers. */

@@ -10,6 +10,7 @@
 import {
   json, ghFetch, validLogin, strictQuery, sessionGate, coalescePrivate, tokenSlot,
   githubError, githubFailure, isRateLimited, retryAfterSeconds,
+  makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 
 function slimUser(u) {
@@ -51,15 +52,17 @@ export async function onRequestGet({ request, env }) {
   if (gate.response) return gate.response;
   const login = q.get("login");
   return coalescePrivate(`profile:${await tokenSlot(gate.sess)}:${login.toLowerCase()}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
-    () => profile(gate.sess, login));
+    () => profile(gate.sess, login),
+    { uid: gate.sess.uid, charges: [["read", 6]] }); /* v191 */
 }
 
 async function profile(sess, login) {
+  const deadline = makeDeadline(HANDLER_BUDGET_MS.profile); /* v191 */
   /* v137 profile calibre: repos/starred paginate to 300, counts in UI
      use public_repos, not loaded-page length. */
   const pages = async (path) => {
     const url = (n) => `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${n}`;
-    const first = await ghFetch(sess.token, url(1));
+    const first = await ghFetch(sess.token, url(1), { deadline });
     if (!first.ok) throw githubFailure(first);
     const batch1 = await first.json().catch(() => null);
     if (!Array.isArray(batch1)) throw Object.assign(new Error("github shape"), { status: 502 });
@@ -79,7 +82,7 @@ async function profile(sess, login) {
     let rateFailure = null;
     const rest = await Promise.all(
       Array.from({ length: Math.min(last, 3) - 1 }, (_, i) => i + 2).map(async (n) => {
-        const r = await ghFetch(sess.token, url(n));
+        const r = await ghFetch(sess.token, url(n), { deadline });
         if (!r.ok) {
           if (r.status === 401) throw githubFailure(r);
           partial = true;
@@ -111,7 +114,7 @@ async function profile(sess, login) {
          never misreport truncation (same class as exactly-500). */
       try {
         const probe = await ghFetch(sess.token,
-          `${path}${path.includes("?") ? "&" : "?"}per_page=1&page=301`);
+          `${path}${path.includes("?") ? "&" : "?"}per_page=1&page=301`, { deadline });
         if (probe.ok) {
           const b = await probe.json().catch(() => null);
           if (Array.isArray(b)) truncated = b.length > 0;
@@ -121,10 +124,10 @@ async function profile(sess, login) {
     return { items, partial, truncated, rateFailure };
   };
   const [uR, reposR, starredR, followR] = await Promise.allSettled([
-    ghFetch(sess.token, `/users/${login}`),
+    ghFetch(sess.token, `/users/${login}`, { deadline }),
     pages(`/users/${login}/repos?sort=pushed`),
     pages(`/users/${login}/starred`),
-    ghFetch(sess.token, `/user/following/${login}`),
+    ghFetch(sess.token, `/user/following/${login}`, { deadline }),
   ]);
   const body = async (r) => {
     if (r.status !== "fulfilled") return null;

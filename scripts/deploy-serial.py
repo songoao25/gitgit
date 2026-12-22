@@ -21,6 +21,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -121,9 +123,34 @@ def sha256_bytes(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def site_snapshot():
-    """relpath -> sha256 for everything that would upload, except
-    feed.json (refreshed by us mid-sequence) and local caches."""
+def push_files():
+    """FILES push payload parsed via ast (push_repo executes on import)."""
+    import ast
+    with open(os.path.join(ROOT, "push_repo.py"), encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "FILES" for t in node.targets) \
+                and isinstance(node.value, ast.List):
+            return list(dict.fromkeys(
+                e.value for e in node.value.elts
+                if isinstance(e, ast.Constant) and isinstance(e.value, str)))
+    return []
+
+
+def manifest_digest(manifest, files):
+    """v191 seal digest over the FILES subset; push_repo recomputes
+    the identical formula from its staged bytes before uploading."""
+    h = hashlib.sha256()
+    for rel in files:
+        h.update(f"{rel} {manifest.get(rel, 'MISSING')}\n".encode())
+    return h.hexdigest()
+
+
+def site_snapshot(include_feed=False):
+    """ROOT-relative relpath -> sha256 for everything that would
+    upload/push. feed.json excluded pre-refresh (we refresh it
+    mid-sequence), included in the v191 staging manifest."""
     snap = {}
     site_dir = os.path.join(ROOT, "site")
     for dirpath, dirnames, filenames in os.walk(site_dir):
@@ -131,28 +158,18 @@ def site_snapshot():
         for name in filenames:
             full = os.path.join(dirpath, name)
             rel = os.path.relpath(full, site_dir)
-            if rel == "feed.json":
+            if rel == "feed.json" and not include_feed:
                 continue
             with open(full, "rb") as f:
-                snap[rel] = sha256_bytes(f.read())
+                snap["site/" + rel] = sha256_bytes(f.read())
     # v186 snapshot covers push payload too, not only site/ (v189:
-    # snapshot = FILES push payload, parsed via ast — push_repo
-    # executes on import) ∪ site upload set − feed.json. The old
-    # scripts/tests walk included .cf-quota-state.json (hourly quota
-    # monitor writes it -> false STALE BASELINE, possibly after
-    # readback = deployed-not-pushed) and missed 132/174 FILES.
-    import ast
-    with open(os.path.join(ROOT, "push_repo.py"), encoding="utf-8") as f:
-        tree = ast.parse(f.read())
-    files = []
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(
-                isinstance(t, ast.Name) and t.id == "FILES" for t in node.targets) \
-                and isinstance(node.value, ast.List):
-            files = [e.value for e in node.value.elts
-                     if isinstance(e, ast.Constant) and isinstance(e.value, str)]
-            break
-    for rel in files:
+    # snapshot = FILES push payload ∪ site upload set − feed.json.
+    # The old scripts/tests walk included .cf-quota-state.json
+    # (hourly quota monitor writes it -> false STALE BASELINE,
+    # possibly after readback = deployed-not-pushed) and missed
+    # 132/174 FILES. v191 keys are ROOT-relative throughout so the
+    # snapshot IS the staging manifest.
+    for rel in push_files():
         full = os.path.join(ROOT, rel)
         if os.path.isfile(full):
             with open(full, "rb") as f:
@@ -186,9 +203,9 @@ JUNK_NAME = re.compile(
     r"^\.wrangler$|^node_modules$|\.pyc$)", re.I)
 
 
-def scan_site():
+def scan_site(site_dir=None):
     bad = []
-    site_dir = os.path.join(ROOT, "site")
+    site_dir = site_dir or os.path.join(ROOT, "site")
     for dirpath, dirnames, filenames in os.walk(site_dir):
         # .wrangler is wrangler's own state dir (created by deploying
         # from site/, ignored by pages upload) — exempt, don't descend
@@ -202,6 +219,75 @@ def scan_site():
     if bad:
         sys.exit("SITE SCAN FAILED (names only, contents not read):\n  " +
                  "\n  ".join(sorted(bad)))
+
+
+def stage_payload(manifest):
+    """v191 staging seal (TOCTOU): the flock serializes deploys, not
+    edits — wrangler/readback/push used to re-read the LIVE tree for
+    up to 900s after the snapshot check, so a concurrent edit could
+    publish an unguarded mixed tree and only be detected after the
+    fact. Now the guarded bytes are copied once into a private
+    staging dir (whitelist manifest only, O_NOFOLLOW, regular files
+    only, sha256-verified while copying, abort BEFORE publish on
+    any mismatch) and wrangler/readback/push read ONLY staging.
+    Source edits after sealing are next-batch drift, not divergence."""
+    staging = tempfile.mkdtemp(prefix=".deploy-staging-", dir=ROOT)
+    os.chmod(staging, 0o700)
+    try:
+        for rel, want in sorted(manifest.items()):
+            if want == "MISSING":
+                sys.exit(f"STAGING SEAL FAILED: manifest file missing {rel}")
+            src = os.path.join(ROOT, rel)
+            dst = os.path.join(staging, rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                    sys.exit(f"STAGING SEAL FAILED: not a regular file {rel}")
+                h = hashlib.sha256()
+                with os.fdopen(fd, "rb") as fin, open(dst, "wb") as fout:
+                    fd = None
+                    while True:
+                        chunk = fin.read(1 << 20)
+                        if not chunk:
+                            break
+                        h.update(chunk)
+                        fout.write(chunk)
+            finally:
+                if fd is not None:
+                    os.close(fd)
+            if h.hexdigest() != want:
+                sys.exit(f"STAGING SEAL FAILED: {rel} changed while sealing; "
+                         "re-run deploy from a clean snapshot")
+        # staging/site file set must equal the manifest site subset
+        staged_site = set()
+        for dirpath, dirnames, filenames in os.walk(os.path.join(staging, "site")):
+            dirnames[:] = [d for d in dirnames if d != ".wrangler"]
+            for name in filenames:
+                staged_site.add("site/" + os.path.relpath(
+                    os.path.join(dirpath, name), os.path.join(staging, "site")))
+        want_site = {k for k in manifest if k.startswith("site/")}
+        if staged_site != want_site:
+            sys.exit(f"STAGING SEAL FAILED: site set drift "
+                     f"extra={sorted(staged_site - want_site)[:5]} "
+                     f"missing={sorted(want_site - staged_site)[:5]}")
+        print(f"staging sealed: {len(manifest)} files, "
+              f"manifest sha256 {manifest_digest(manifest, push_files())[:12]}",
+              flush=True)
+        return staging
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+
+
+def clean_stale_staging():
+    """v191: a crashed deploy's staging dir must not accumulate;
+    only the lock holder cleans, never symlinks."""
+    for name in os.listdir(ROOT):
+        if name.startswith(".deploy-staging-"):
+            path = os.path.join(ROOT, name)
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path, ignore_errors=True)
 
 
 def refresh_feed():
@@ -299,6 +385,7 @@ def acquire_lock():
 def main():
     args = parse_args(sys.argv[1:])
     _lock_f = acquire_lock()  # held until process exit
+    clean_stale_staging()  # v191 crashed-deploy leftovers, lock holder only
 
     # v179: quota-stop must gate the DEPLOY, not just the push after
     # it — the old order deployed to Pages first, then push refused,
@@ -372,21 +459,46 @@ def main():
     refresh_feed()
     scan_site()
     check_snapshot(snapshot, "feed refresh")
-    # deploy from inside the assembled dir, explicit branch (functions/!)
-    run([sys.executable, os.path.join(ROOT, "wrangler_run.py"),
-         "pages", "deploy", ".", "--project-name", "gitgit", "--branch", "main"],
-        cwd=os.path.join(ROOT, "site"), timeout=900, label="wrangler")
+    # v191 staging seal: manifest = guarded snapshot + refreshed
+    # feed.json + the wrangler runner itself (hash-sealed, copied to
+    # staging, never pushed). Everything after this reads staging.
+    manifest = site_snapshot(include_feed=True)
+    with open(os.path.join(ROOT, "wrangler_run.py"), "rb") as f:
+        manifest["wrangler_run.py"] = sha256_bytes(f.read())
+    staging = stage_payload(manifest)
+    try:
+        return _deploy_staged(args, ver, staging, manifest)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
-    # readback: index version AND styles content marker (v142 lesson)
+
+def _deploy_staged(args, ver, staging, manifest):
+    # v191 pre-publish re-checks against the SEALED bytes: version
+    # still the one anti-downgrade approved, quota-stop not raised
+    # while guards ran, staging site passes the name scan.
+    index = open(os.path.join(staging, "site/index.html"), encoding="utf-8").read()
+    m = re.search(r"styles\.css\?v=(\d+)", index)
+    if not m or m.group(1) != ver:
+        sys.exit("STAGING SEAL FAILED: sealed version != approved version")
+    if os.path.exists(os.path.join(ROOT, "scripts", ".quota-stop")) and \
+            "--force-after-quota-review" not in args:
+        sys.exit("QUOTA STOP raised during guards; deploy refused pre-publish")
+    scan_site(os.path.join(staging, "site"))
+    # deploy from inside the sealed assembled dir, explicit branch
+    run([sys.executable, os.path.join(staging, "wrangler_run.py"),
+         "pages", "deploy", ".", "--project-name", "gitgit", "--branch", "main"],
+        cwd=os.path.join(staging, "site"), timeout=900, label="wrangler")
+
+    # readback vs SEALED bytes: index version AND content markers
     def local_sha(rel):
-        with open(os.path.join(ROOT, rel), "rb") as f:
+        with open(os.path.join(staging, rel), "rb") as f:
             return sha256_bytes(f.read())
 
     # _headers /* block: subset that must actually be served
     expected_headers = {}
     try:
         in_root = False
-        for line in open(os.path.join(ROOT, "site/_headers"), encoding="utf-8"):
+        for line in open(os.path.join(staging, "site/_headers"), encoding="utf-8"):
             if line.strip() == "/*":
                 in_root = True
                 continue
@@ -458,6 +570,11 @@ def main():
                 problems.append("qr sha256")
             if f"gitgit-shell-v{ver}" not in live_sw:
                 problems.append("sw shell version")
+            # v191 sealed feed/sw bytes must be what was published
+            if sha256_bytes(live_sw.encode()) != local_sha("site/sw.js"):
+                problems.append("sw sha256")
+            if s7 == 200 and sha256_bytes(feed_b) != local_sha("site/feed.json"):
+                problems.append("feed sha256")
             if '"configured":true' not in auth.replace(" ", ""):
                 problems.append("auth configured")
             if not headers_ok or not csp_ok:
@@ -480,15 +597,31 @@ def main():
     else:
         sys.exit(f"READBACK FAILED: {last_problem}")
 
-    check_snapshot(snapshot, "readback")
+    # v191 post-seal source drift is next-batch work, NOT a hard
+    # abort after publish (the old check_snapshot here created
+    # deployed-not-pushed divergence). Sealed bytes already shipped.
+    try:
+        now_snap = site_snapshot()
+        drift = sorted(k for k in set(now_snap) | set(manifest)
+                       if k not in ("site/feed.json", "wrangler_run.py")
+                       and now_snap.get(k) != manifest.get(k))
+        if drift:
+            print(f"WARNING source drifted after sealing (next batch): {drift[:10]}")
+    except Exception as e:  # noqa: BLE001
+        print("WARNING drift check failed:", e)
     if "--no-push" not in args:
-        env = dict(os.environ, GITGIT_DEPLOY_LOCK_HELD="1")
+        # v191 push the SEALED tree: staged push_repo.py with ROOT=
+        # staging; real ROOT only for the quota-stop marker, manifest
+        # digest verified by push_repo before any upload.
+        env = dict(os.environ, GITGIT_DEPLOY_LOCK_HELD="1",
+                   GITGIT_REPO_ROOT=ROOT,
+                   GITGIT_MANIFEST_SHA256=manifest_digest(manifest, push_files()))
         # v183: quota-review force must reach the push too, else the
         # deploy succeeds and the push then refuses (divergence).
-        push_cmd = [sys.executable, "push_repo.py"]
+        push_cmd = [sys.executable, os.path.join(staging, "push_repo.py")]
         if "--force-after-quota-review" in args:
             push_cmd.append("--force-after-quota-review")
-        run(push_cmd, env=env, timeout=1200, label="push")
+        run(push_cmd, cwd=staging, env=env, timeout=1200, label="push")
     print(f"v{ver} deployed serially, lock released on exit")
 
 

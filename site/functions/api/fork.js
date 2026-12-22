@@ -5,6 +5,7 @@
 import {
   json, ghFetch, validFullName, readJsonBody, sameOrigin,
   sessionGate, githubError, invalidatePrivate,
+  chargeUid, rateLimitedResponse,
 } from "../_lib/session.js";
 import { countEventOnce } from "../_lib/stats.js";
 
@@ -22,6 +23,8 @@ export async function onRequestPost(ctx) {
   if (body.full_name.split("/")[0].toLowerCase() === sess.login.toLowerCase()) {
     return json({ error: "own_repo", message: "这是你自己的仓库" }, 400);
   }
+  const retry = chargeUid(sess.uid, [["fork", 1]]); /* v191 bulk-fork brake */
+  if (retry !== null) return rateLimitedResponse(retry);
   const res = await ghFetch(sess.token, `/repos/${body.full_name}/forks`, { method: "POST", body: "{}" });
   if (res.status !== 202 && res.status !== 201) return githubError(res);
   invalidatePrivate(`profile:${sess.uid}:`);
