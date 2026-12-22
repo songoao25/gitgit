@@ -25,7 +25,7 @@ export async function onRequestGet({ request, env }) {
     const q = chunk.map((login) => `user:${login}`).join(" OR ");
     const params = new URLSearchParams({ q, sort: "updated", order: "desc", per_page: "30" });
     try {
-      const res = await fetch(`https://api.github.com/search/repositories?${params}`, { headers });
+      const res = await fetch(`https://api.github.com/search/repositories?${params}`, { headers, signal: AbortSignal.timeout(8000) });
       if (!res.ok) continue;
       const data = await res.json();
       for (const r of data.items || []) {

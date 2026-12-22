@@ -4582,3 +4582,10 @@ body[data-view="discover"] .discover-chip[data-topic] {
     margin-inline: auto;
   }
 }
+
+/* v147 audit batch: auth single avatar measured + PageShell pill true round */
+#authBtn:has(img) .avatar-fallback { display: none !important; }
+@media (min-width: 1024px) {
+  #topbar .topbar-shell #authBtn:has(img) { padding-left: var(--sp-6); gap: var(--sp-8); }
+}
+.page-shell-head .profile-top-actions .btn { corner-shape: round; }

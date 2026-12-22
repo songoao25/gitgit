@@ -16,6 +16,7 @@ export async function onRequestPost({ request, env }) {
           "User-Agent": "gitgit (gitgit.songsong.win)",
         },
         body: JSON.stringify({ access_token: sess.token }),
+        signal: AbortSignal.timeout(5000),
       });
     } catch { /* cookie cleared regardless */ }
   }
