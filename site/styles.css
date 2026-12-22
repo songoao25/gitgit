@@ -4914,3 +4914,5 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
   .rail-btn .label { display: block; font-size: 11px; }
   #sheet.sheet-comments, #sheet.sheet-comments.full { height: min(86dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); max-height: min(86dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); }
 }
+
+/* v194 internal thresholds never surface: starred-echo cap toast removed (logic only) */

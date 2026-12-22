@@ -538,11 +538,9 @@ async function loadAuth(force = false) {
           for (const l of data.following) followingSet.add(String(l).toLowerCase());
           persistPrefs();
         }
-        if (auth.starredTruncated && auth.user &&
-            !sessionStorage.getItem("gitgit:starTruncTold")) {
-          sessionStorage.setItem("gitgit:starTruncTold", "1");
-          setTimeout(() => toast(T.starredTruncated), 600);
-        }
+        /* v194 internal echo cap (1000) is NOT user-facing: no toast.
+           松松: 内部阈值/里程碑不得原样展示、为什么要提示. The flag
+           stays for state logic; tapping star is idempotent. */
         auth.state = "ready"; authFailAt = 0;
         break;
       } catch { /* retry with backoff */ }
@@ -6303,7 +6301,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=193") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=194") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

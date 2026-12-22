@@ -78,7 +78,7 @@ FILES = [
     "site/sw.js", "site/qr.js", "site/icon-192.png", "site/icon-512.png",
     "site/icon-180.png", "site/icon-maskable-512.png", "site/favicon.ico",
     "ICON.md", "scripts/make-icons.py", "shot-v136.mjs", "shot-v137.mjs",
-    ".github/dependabot.yml", "scripts/check-feed-pool.mjs",
+    ".github/dependabot.yml", "scripts/check-feed-pool.mjs", "shot-rotate-v194.mjs",
     "comments/schema.sql",
     "site/functions/_lib/enrich.js", "site/functions/_lib/session.js",
     "site/functions/api/star.js", "site/functions/api/fork.js",
