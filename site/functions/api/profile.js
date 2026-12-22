@@ -63,13 +63,19 @@ async function profile(sess, login) {
     if (!first.ok) throw githubFailure(first);
     const batch1 = await first.json().catch(() => null);
     if (!Array.isArray(batch1)) throw Object.assign(new Error("github shape"), { status: 502 });
-    if (batch1.length < 100) return { items: batch1, partial: false };
+    if (batch1.length < 100)
+      return { items: batch1, partial: false, truncated: false };
     /* v179: page count from the Link header, remaining pages in
        parallel. A failed later page keeps earlier pages (partial);
        a 401 later page is a dead token and propagates. */
-    const last = Number(/<[^>]*[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(
-      first.headers.get("link") || "")?.[1] || 1);
-    let partial = last > 3;
+    let last = Number(/<[^>]*[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(
+      first.headers.get("link") || "")?.[1] || 0);
+    /* v187: a full first page with no Link header is NOT proof of
+       exactly 100 — probe like getStarred instead of silently
+       truncating (the two pagers disagreed). */
+    if (!last) last = 4; /* probe to cap+1 to learn truncation */
+    let partial = false;
+    let truncated = last > 3;
     let rateFailure = null;
     const rest = await Promise.all(
       Array.from({ length: Math.min(last, 3) - 1 }, (_, i) => i + 2).map(async (n) => {
@@ -84,7 +90,31 @@ async function profile(sess, login) {
         if (!Array.isArray(b)) { partial = true; return []; }
         return b;
       }));
-    return { items: batch1.concat(...rest), partial, rateFailure };
+    const all = batch1.concat(...rest);
+    /* v187 page drift (push/star mid-pagination) duplicates rows;
+       dedupe by full_name, first occurrence wins. A probe page 4
+       (no-Link path) only proves truncation, never ships items. */
+    const seen = new Set(); const items = [];
+    for (const r of all) {
+      const k = String(r?.full_name || "").toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k); items.push(r);
+      if (items.length >= 300) break;
+    }
+    if (all.length > 300) truncated = true;
+    if (truncated && last === 4 && all.length === 300) {
+      /* exactly-300 vs >300 with no Link: one 1-item probe decides,
+         never misreport truncation (same class as exactly-500). */
+      try {
+        const probe = await ghFetch(sess.token,
+          `${path}${path.includes("?") ? "&" : "?"}per_page=1&page=301`);
+        if (probe.ok) {
+          const b = await probe.json().catch(() => null);
+          if (Array.isArray(b)) truncated = b.length > 0;
+        }
+      } catch { /* keep truncated=true, honest upper bound */ }
+    }
+    return { items, partial, truncated, rateFailure };
   };
   const [uR, reposR, starredR, followR] = await Promise.allSettled([
     ghFetch(sess.token, `/users/${login}`),
@@ -103,6 +133,7 @@ async function profile(sess, login) {
   const repos = reposP ? reposP.items.map(slimRepo).filter(Boolean) : null;
   const starred = starredP ? starredP.items.map(slimRepo).filter(Boolean) : null;
   const pagesPartial = !!(reposP?.partial || starredP?.partial);
+  const pagesTruncated = !!(reposP?.truncated || starredP?.truncated); /* v187 */
   /* Failure evidence from every section, for the contract. */
   const failures = [];
   if (uR.status === "fulfilled" && !uR.value.ok) failures.push(uR.value);
@@ -131,6 +162,20 @@ async function profile(sess, login) {
     rate_limited: rateLimited, retry_after: retryAfter,
     is_following: followR.status === "fulfilled" && followR.value.status === 204,
     follow_unknown: !(followR.status === "fulfilled" && [204, 404].includes(followR.value.status)),
+    /* v187 section contract: partial (failure) and truncated (cap)
+       are different facts; the client must not conflate or drop
+       them. follow_state is tri-state, unknown is never false. */
+    follow_state: followR.status === "fulfilled" && followR.value.status === 204 ? true
+      : followR.status === "fulfilled" && followR.value.status === 404 ? false : null,
+    sections: {
+      user: { ok: !!user },
+      repos: { ok: !!repos, partial: !!reposP?.partial,
+        truncated: !!reposP?.truncated, shown: repos?.length || 0,
+        total: user?.public_repos ?? null },
+      starred: { ok: !!starred, partial: !!starredP?.partial,
+        truncated: !!starredP?.truncated, shown: starred?.length || 0 },
+    },
+    truncated: pagesTruncated,
     partial: !user || !repos || !starred || pagesPartial,
   });
 }

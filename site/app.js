@@ -43,7 +43,7 @@ const STR = {
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
-    emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库",
+    emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库", profileSectionFail: "这一栏没刷出来，先看其他的", profileTruncated: (n,total)=> total?`只显示最近 ${n} 个（共 ${total} 个）`:`只显示最近 ${n} 个`,
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
     editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `星标 ${s}`,
@@ -106,7 +106,7 @@ const STR = {
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
     pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
-    emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet",
+    emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet", profileSectionFail: "This tab did not load — showing what we have", profileTruncated: (n,total)=> total?`Showing the latest ${n} of ${total}`:`Showing the latest ${n}`,
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
     editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
@@ -458,6 +458,7 @@ function learnTaste(it, weight) {
 
 /* auth state machine ---------- */
 const auth = { state: "unknown", configured: null, user: null, starred: new Set() };
+let authEpoch = 0, mutationEpoch = 0; /* v187 profile/auth race guard */
 let authPromise = null; let authFailAt = 0; /* v186 degraded negative cache */
 async function loadAuth(force = false) {
   if (authPromise) return authPromise;
@@ -487,7 +488,10 @@ async function loadAuth(force = false) {
         /* v186 following echo: local set alone went stale across
            devices/cache clears — server list overwrites when ok. */
         if (data.user && data.following_ok !== false && Array.isArray(data.following)) {
-          followingSet.clear();
+          /* v187 truncated echo (>500) must UNION, never replace:
+             replacing erased everyone past 500 into "not following"
+             and invited duplicate follow + follower-count drift. */
+          if (!data.following_truncated) followingSet.clear();
           for (const l of data.following) followingSet.add(String(l).toLowerCase());
           persistPrefs();
         }
@@ -531,6 +535,9 @@ function renderAuthBtn() {
 /* Token revoked/expired server-side: drop stale login state and offer */
 function sessionExpired(it, type) {
   auth.user = null; auth.starred = new Set(); auth.state = "ready";
+  authEpoch++; followingSet.clear(); persistPrefs(); /* v187 no cross-account residue */
+  if (profileCtx?.data) { profileCtx.data.is_following = false;
+    profileCtx.data.is_self = false; profileCtx.fetchedAt = 0; }
   renderAuthBtn();
   document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
   toast(T.authReason.state);
@@ -1203,23 +1210,43 @@ function needsTranslate(text) {
   const src = textLang(text);
   return !!src && src !== trTargetBase();
 }
+/* v187 translation cache: in-memory Map loaded once (the old code
+   JSON.parse+stringify of up to 360k chars on EVERY get/set — 58
+   gets + 58 sets on a cold 29-card window), get touches (true LRU,
+   was FIFO), write-back debounced. Long-form (README/news blocks)
+   and short card text share the pool but long values are capped
+   tighter so one README cannot evict every card translation. */
+let trCacheMap = null, trCacheChars = 0, trCacheSaveT = 0;
+function trCacheLoad() {
+  if (trCacheMap) return trCacheMap;
+  trCacheMap = new Map();
+  for (const [k, v] of Object.entries(store.getObject("trCache")))
+    if (typeof v === "string" && v.length <= 24000) {
+      trCacheMap.set(k, v); trCacheChars += k.length + v.length;
+    }
+  return trCacheMap;
+}
 function trCacheGet(key) {
-  const cache = store.getObject("trCache");
-  return typeof cache[key] === "string" ? cache[key] : null;
+  const m = trCacheLoad(); const v = m.get(key);
+  if (typeof v !== "string") return null;
+  m.delete(key); m.set(key, v); /* LRU touch */
+  return v;
 }
 function trCacheSet(key, val) {
   if (typeof val !== "string" || val.length > 24000) return;
-  const cache = store.getObject("trCache");
-  for (const [k, v] of Object.entries(cache))
-    if (typeof v !== "string" || v.length > 24000) delete cache[k];
-  delete cache[key]; cache[key] = val; /* refresh insertion order */
-  let keys = Object.keys(cache);
-  let chars = keys.reduce((s, k) => s + k.length + cache[k].length, 0);
-  while (keys.length > 240 || chars > 360000) {
-    const k = keys.shift(); chars -= k.length + cache[k].length; delete cache[k];
+  const m = trCacheLoad();
+  const old = m.get(key);
+  if (old) { trCacheChars -= key.length + old.length; m.delete(key); }
+  m.set(key, val); trCacheChars += key.length + val.length;
+  while (m.size > 240 || trCacheChars > 360000) {
+    const k = m.keys().next().value;
+    trCacheChars -= k.length + m.get(k).length; m.delete(k);
   }
-  store.set("trCache", cache);
+  clearTimeout(trCacheSaveT);
+  trCacheSaveT = setTimeout(() => store.set("trCache", Object.fromEntries(m)), 800);
 }
+const trCacheKey = (src, target, text) =>
+  `${target}:${src}:${text.length}:${trHash(text)}`; /* v187 src+len in key */
 const trHash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
 /* v114 translation state machine (one system): */
 const TR_ENGINES = {
@@ -1229,36 +1256,42 @@ const TR_ENGINES = {
 const trInflight = new Map(); // cacheKey -> Promise<string>
 let trGen = 0;
 function trSetState(el, state) { if (el) el.dataset.trState = state; }
-async function edgeTranslate(text, src) {
+let edgeTokenPromise = null; /* v187 single-flight auth */
+async function edgeTranslate(text, src, target) {
   try {
     if (!TR_ENGINES.edge.token || Date.now() - TR_ENGINES.edge.tokenAt > 480000) {
-      const a = await fetchTimeout("https://edge.microsoft.com/translate/auth", {}, 8000);
-      if (a.ok) { TR_ENGINES.edge.token = (await a.text()).trim(); TR_ENGINES.edge.tokenAt = Date.now(); }
+      edgeTokenPromise ??= (async () => {
+        const a = await fetchTimeout("https://edge.microsoft.com/translate/auth", {}, 8000);
+        if (a.ok) { TR_ENGINES.edge.token = (await a.text()).trim();
+          TR_ENGINES.edge.tokenAt = Date.now(); }
+      })().finally(() => { edgeTokenPromise = null; });
+      await edgeTokenPromise;
     }
     if (!TR_ENGINES.edge.token) throw new Error("edge auth");
-    const to = trTargetBase() === "zh" ? "zh-Hans" : trTargetCode();
+    const to = target.base === "zh" ? "zh-Hans" : target.code; /* v187 snapshot */
     const r = await fetchTimeout(
       `https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${src}&to=${to}`,
       { method: "POST", headers: { Authorization: "Bearer " + TR_ENGINES.edge.token,
         "Content-Type": "application/json" }, body: JSON.stringify([{ Text: text }]) }, 9000);
-    if (!r.ok) { TR_ENGINES.edge.token = null; throw new Error("edge http"); }
+    if (!r.ok) { if (r.status === 401 || r.status === 403) TR_ENGINES.edge.token = null;
+      throw new Error("edge http"); }
     const out = (await r.json())?.[0]?.translations?.[0]?.text;
     if (!out) throw new Error("edge empty");
     return out;
-  } catch (e) { TR_ENGINES.edge.coolUntil = Date.now() + 600000; throw e; }
+  } catch (e) { throw e; } /* v187 cooldown set by race, not loser */
 }
-async function googleTranslate(text, src) {
+async function googleTranslate(text, src, target) {
   try {
     const g = await fetchTimeout(
-      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${trTargetCode()}&dt=t&q=${encodeURIComponent(text)}`,
+      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${target.code}&dt=t&q=${encodeURIComponent(text)}`,
       {}, 8000);
     if (!g.ok) throw new Error("google http");
     const out = ((await g.json())?.[0] || []).map((seg) => seg?.[0] || "").join("");
     if (!out) throw new Error("google empty");
     return out;
-  } catch (e) { TR_ENGINES.google.coolUntil = Date.now() + 600000; throw e; }
+  } catch (e) { throw e; } /* v187 */
 }
-async function translateChunk(text, src) {
+async function translateChunk(text, src, target) {
   if ("Translator" in window) {
     try {
       /* v155 browser Translator can hang on model download: hard
@@ -1266,24 +1299,31 @@ async function translateChunk(text, src) {
       const withTimeout = (p, ms) => Promise.race([p,
         new Promise((_, reject) => setTimeout(() => reject(new Error("translator timeout")), ms))]);
       const avail = await withTimeout(
-        Translator.availability({ sourceLanguage: src, targetLanguage: trTargetCode() }), 4000);
+        Translator.availability({ sourceLanguage: src, targetLanguage: target.code }), 4000);
       if (avail === "available") {
         const tr = await withTimeout(
-          Translator.create({ sourceLanguage: src, targetLanguage: trTargetCode() }), 6000);
-        const out = await withTimeout(tr.translate(text), 8000);
-        tr.destroy?.();
-        if (out) return out;
+          Translator.create({ sourceLanguage: src, targetLanguage: target.code }), 6000);
+        try {
+          const out = await withTimeout(tr.translate(text), 8000);
+          if (out) return out;
+        } finally { tr.destroy?.(); } /* v187 timeout also destroys */
       }
     } catch { /* fall through to free endpoint */ }
   }
   /* v54 engines race: Edge + Google in parallel, first success */
-  const race = [];
-  if (Date.now() > TR_ENGINES.edge.coolUntil) race.push(edgeTranslate(text, src));
-  if (Date.now() > TR_ENGINES.google.coolUntil) race.push(googleTranslate(text, src));
+  const race = [], racers = [];
+  if (Date.now() > TR_ENGINES.edge.coolUntil) {
+    race.push(edgeTranslate(text, src, target)); racers.push("edge"); }
+  if (Date.now() > TR_ENGINES.google.coolUntil) {
+    race.push(googleTranslate(text, src, target)); racers.push("google"); }
   if (race.length) {
-    try { return await Promise.any(race); } catch { /* both down */ }
+    try { return await Promise.any(race); }
+    catch { /* v187 only a lost race cools engines, never the loser
+               of a won race (slow failure used to disable a good
+               engine for 10 minutes) */
+      for (const n of racers) TR_ENGINES[n].coolUntil = Date.now() + 600000; }
   }
-  const pair = `${src}|${trTargetCode()}`;
+  const pair = `${src}|${target.code}`;
   const res = await fetchTimeout(
     `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(pair)}`,
     {}, 9000);
@@ -1293,49 +1333,102 @@ async function translateChunk(text, src) {
   if (!out || /QUERY LENGTH LIMIT|INVALID|NO QUERY|MYMEMORY WARNING/i.test(out)) throw new Error("translate empty");
   return out;
 }
-let trActive = 0; const trQueue = []; /* v185 cap: windowed feed built 29 cards x2 translations at once */
-function trSlot() { return new Promise((res) => {
-  const go = () => { trActive++; res(() => { trActive--; trQueue.shift()?.(); }); };
-  trActive < 4 ? go() : trQueue.push(go);
-}); }
-async function translateText(text) {
+/* v187 translation priority scheduler (one system): the old FIFO
+   limiter queued settled/detail/news/README behind dozens of
+   offscreen card jobs (author window: the opened work was job
+   #17; detail after cold feed ~#31), never cancelled dead jobs,
+   and a target-language switch poisoned the cache (key computed
+   at enqueue, engines re-read the target at run time).
+   P0 settled hook / detail+news title-summary / news first para
+   P1 settled summary / README blocks / news rest / rail summary
+   P2 neighbours, P3 offscreen window cards (shed oldest >32).
+   Jobs carry alive() + epoch; dead/epoch-stale jobs are dropped
+   at dequeue without burning a slot. Dedup hits PROMOTE the
+   queued job. Long texts yield the slot per chunk. */
+let trActive = 0, trSeq = 0, trEpoch = 0;
+const trQueue = []; /* {prio, seq, key, alive, epoch, grant} */
+const trStats = { enqueued: 0, started: 0, dropped: 0, promoted: 0, shed: 0 };
+window.__trStats = () => ({ ...trStats, active: trActive, queued: trQueue.length });
+function trPump() {
+  while (trActive < 4 && trQueue.length) {
+    trQueue.sort((a, b) => a.prio - b.prio || a.seq - b.seq);
+    const job = trQueue.shift();
+    if (job.epoch !== trEpoch || (job.alive && !job.alive())) {
+      trStats.dropped++; job.grant(null); continue;
+    }
+    trActive++; trStats.started++;
+    job.grant(() => { trActive--; trPump(); });
+  }
+}
+function trSlot(prio, alive, key) {
+  return new Promise((res) => {
+    const job = { prio, seq: trSeq++, key, alive, epoch: trEpoch, grant: res };
+    trQueue.push(job); trStats.enqueued++;
+    /* shed stale offscreen work instead of letting it bury P0 */
+    const p3 = trQueue.filter((j) => j.prio >= 3);
+    if (p3.length > 32) {
+      const drop = p3.sort((a, b) => a.seq - b.seq)[0];
+      trQueue.splice(trQueue.indexOf(drop), 1);
+      trStats.shed++; drop.grant(null);
+    }
+    trPump();
+  });
+}
+function trPromote(key, prio) {
+  for (const j of trQueue)
+    if (j.key === key && prio < j.prio) { j.prio = prio; trStats.promoted++; }
+}
+function bumpTrEpoch() { trEpoch++; trPump(); } /* v187 settings change */
+async function translateText(text, opts = {}) {
   const src = textLang(text);
-  if (!src || src === trTargetBase()) return text;
-  const key = trTargetCode() + ":" + trHash(text);
+  const target = { base: trTargetBase(), code: trTargetCode() }; /* snapshot */
+  if (!src || src === target.base) return text;
+  const key = trCacheKey(src, target.code, text);
   const hit = trCacheGet(key);
   if (hit) return hit;
-  if (trInflight.has(key)) return trInflight.get(key); /* dedupe */
-  const job = (async () => { const releaseTr = await trSlot(); try {
-  // MyMemory caps q length; split long summaries at sentence bounds.
-  const chunks = [];
-  let rest = String(text).trim();
-  while (rest.length > 420) {
-    let cut = Math.max(rest.lastIndexOf(". ", 420), rest.lastIndexOf("。", 420),
-      rest.lastIndexOf("\n", 420));
-    if (cut < 160) cut = rest.lastIndexOf(" ", 420);
-    if (cut < 160) cut = 420;
-    chunks.push(rest.slice(0, cut + 1).trim());
-    rest = rest.slice(cut + 1).trim();
-  }
-  if (rest) chunks.push(rest);
-  const parts = [];
-  for (const c of chunks) parts.push(await translateChunk(c, src));
-  const out = parts.join(trTargetBase() === "zh" ? "" : " ");
-  trCacheSet(key, out);
-  return out;
-  } finally { releaseTr(); } })();
+  const prio = opts.prio ?? 3;
+  if (trInflight.has(key)) { trPromote(key, prio); return trInflight.get(key); }
+  const epoch = trEpoch;
+  const job = (async () => {
+    const chunks = [];
+    let rest = String(text).trim();
+    while (rest.length > 420) {
+      let cut = Math.max(rest.lastIndexOf(". ", 420), rest.lastIndexOf("。", 420),
+        rest.lastIndexOf("\n", 420));
+      if (cut < 160) cut = rest.lastIndexOf(" ", 420);
+      if (cut < 160) cut = 420;
+      chunks.push(rest.slice(0, cut + 1).trim());
+      rest = rest.slice(cut + 1).trim();
+    }
+    if (rest) chunks.push(rest);
+    const parts = [];
+    for (const c of chunks) {
+      /* chunk-level slot: a 58-chunk README block no longer owns
+         a slot end-to-end; P0 work interleaves between chunks */
+      const release = await trSlot(prio, opts.alive, key);
+      if (!release) throw new Error("tr dropped"); /* dead/epoch/shed */
+      try { parts.push(await translateChunk(c, src, target)); }
+      finally { release(); }
+      if (epoch !== trEpoch) throw new Error("tr epoch"); /* no poisoned cache */
+    }
+    const out = parts.join(target.base === "zh" ? "" : " ");
+    if (epoch === trEpoch) trCacheSet(key, out);
+    return out;
+  })();
   trInflight.set(key, job);
   try { return await job; } finally { trInflight.delete(key); }
 }
 const readmeTrState = new WeakMap(); /* v155 full README original/translated HTML */
 /* Auto-translate by default, zero trace on the card (松松定版: no */
-function wireTranslate(textEl, original, onTranslated) {
+function wireTranslate(textEl, original, onTranslated, prio = 3) {
   original = decodeEnt(original);
   if (!textEl || textEl.dataset.readmeLoaded || !needsTranslate(original) || !trSettings().auto) return;
   textEl.dataset.trOriginal = original;
   const gen = ++trGen; textEl.dataset.trGen = String(gen);
+  textEl.dataset.trKey = trCacheKey(textLang(original) || "", trTargetCode(), original);
   trSetState(textEl, "pending");
-  translateText(original)
+  translateText(original, { prio,
+    alive: () => textEl.isConnected && textEl.dataset.trGen === String(gen) })
     .then((out) => { if (textEl.dataset.trGen !== String(gen) || textEl.dataset.readmeLoaded) return;
       if (out) { textEl.dataset.trTranslated = decodeEnt(out);
         trSetState(textEl, "done");
@@ -1381,28 +1474,30 @@ document.addEventListener("click", (e) => {
   store.set("trShowOriginal", !trShowOriginal());
   applyTrToggle(document);
 });
-function wireNewsZh(textEl, original, quiet) {
+function wireNewsZh(textEl, original, quiet, prio = 3) {
   original = decodeEnt(original || "");
   if (!textEl || !original) return;
   textEl.dataset.trOriginal = original;
   if (!needsTranslate(original)) { trSetState(textEl, "done");
     textEl.textContent = original; return; }
-  const hit = trCacheGet(trTargetCode() + ":" + trHash(original));
+  const hit = trCacheGet(trCacheKey(textLang(original) || "", trTargetCode(), original));
   if (hit) { textEl.dataset.trTranslated = decodeEnt(hit);
     trSetState(textEl, "done");
     textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; return; }
   const gen = ++trGen; textEl.dataset.trGen = String(gen);
+  textEl.dataset.trKey = trCacheKey(textLang(original) || "", trTargetCode(), original);
   trSetState(textEl, "pending");
   textEl.textContent = LANG === "zh" ? "正在翻译…" : "Translating…";
   textEl.classList.add(quiet ? "tr-pending-quiet" : "tr-pending");
-  const attempt = (n) => translateText(original)
+  const attempt = (n) => translateText(original, { prio,
+    alive: () => textEl.isConnected && textEl.dataset.trGen === String(gen) })
     .then((out) => { if (textEl.dataset.trGen !== String(gen)) return;
       textEl.classList.remove("tr-pending", "tr-pending-quiet");
       trSetState(textEl, "done");
       textEl.dataset.trTranslated = decodeEnt(out);
       textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; })
     .catch(() => { if (textEl.dataset.trGen !== String(gen)) return;
-      if (n < 1) attempt(n + 1);
+      if (n < 1 && prio <= 1) attempt(n + 1); /* v187 no retry storm */
       else { textEl.classList.remove("tr-pending", "tr-pending-quiet");
         trSetState(textEl, "failed");
         textEl.textContent = LANG === "zh" ? "翻译暂时没出来，稍后再试。" : "Translation unavailable."; } });
@@ -2340,6 +2435,21 @@ const observer = new IntersectionObserver((entries) => {
       });
     });
     syncCardInert(); /* v183 only settled card interactive */
+    /* v187 promote what the user is actually looking at */
+    card.querySelectorAll("[data-tr-key]").forEach((el, i) => {
+      trPromote(el.dataset.trKey, i ? 1 : 0);
+      /* v187 shed/dropped offscreen jobs re-enqueue on settle —
+         shedding must never strand the card the user lands on */
+      if (el.dataset.trState === "failed" && el.dataset.trOriginal) {
+        if (itemByFull.get(full)?.kind === "news")
+          wireNewsZh(el, el.dataset.trOriginal,
+            el.classList.contains("news-summary"), i ? 1 : 0);
+        else wireTranslate(el, el.dataset.trOriginal, null, i ? 1 : 0);
+      }
+    });
+    for (const near of [cards[idx - 1], cards[idx + 1]])
+      near?.querySelectorAll("[data-tr-key]").forEach((el) =>
+        trPromote(el.dataset.trKey, 2));
     kickCarousel(60); /* v184 new settled card: dwell starts now */
     ambFromCard(card);
     /* v118c prefetch neighbour palettes so swipe interpolation */
@@ -3366,7 +3476,7 @@ function renderDetailRail(it) {
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
     if (keepReadme) rail.querySelector("#drSummary").replaceWith(keepReadme);
     else {
-      wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), () => markReadmeTranslated(rail));
+      wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), () => markReadmeTranslated(rail), 2);
       loadReadmeInto(rail.querySelector("#drSummary"), d); /* v145 desktop rail README full text, same as sheet */
     }
     if (prevFocusId) rail.querySelector(`#${CSS.escape(prevFocusId)}`)?.focus({ preventScroll: true });
@@ -3415,8 +3525,8 @@ function renderNewsRail(it, rail) {
       <span><kbd>/</kbd>${T.search}</span></div>
   </div>`;
   rail.scrollTop = 0;
-  wireNewsZh(rail.querySelector("#nrTitle"), it.title);
-  if (it.summary) wireNewsZh(rail.querySelector("#nrBody p"), it.summary);
+  wireNewsZh(rail.querySelector("#nrTitle"), it.title, false, 1);
+  if (it.summary) wireNewsZh(rail.querySelector("#nrBody p"), it.summary, false, 1);
   rail.querySelector("#nrComment").addEventListener("click", () => openComments(it));
   rail.querySelector("#nrShare").addEventListener("click", () => openNewsSharePreview(it));
   rail.querySelector("#nrLater").addEventListener("click", () => toggleLater(it));
@@ -3438,7 +3548,7 @@ function renderNewsRail(it, rail) {
       const paras = art.paragraphs || [];
       if (bodyEl && paras.length) {
         bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
-        bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i]));
+        bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i], false, i ? 1 : 0));
       } else {
         bodyEl?.querySelector(".news-loading")?.remove();
         if (art.article_ok === false && bodyEl) /* v184 */
@@ -3938,7 +4048,7 @@ async function translateMarkdown(md) {
       .replace(/https?:\/\/[^\s)<>"']+/g, seal)
       .replace(/<[^>]+>/g, seal)
       .replace(/\|/g, seal);
-    let translated = await translateText(protectedBlock);
+    let translated = await translateText(protectedBlock, { prio: 1 });
     translated = translated.replace(/\[\[GG(\d+)\]\]/g,
       (_, i) => sealed[Number(i)] ?? _);
     out.push(translated);
@@ -4069,7 +4179,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
   loadReadmeInto(sheetBodyEl.querySelector("#detailSummary"), detail);
   wireTranslate(sheetBodyEl.querySelector("#detailSummary"), readmeSummaryText(detail),
-    () => markReadmeTranslated(sheetBodyEl));
+    () => markReadmeTranslated(sheetBodyEl), 0);
   wireAuthorRow(sheetBodyEl);
   sheetBodyEl.querySelector("#detailStar").addEventListener("click", () => toggleStar(detail, card));
   sheetBodyEl.querySelector("#detailFork").addEventListener("click", () => openForkSheet(detail));
@@ -4491,20 +4601,37 @@ backPill.addEventListener("click", () => {
 
 /* Profile must open even when api.github.com rate-limits the visitor IP */
 const profileCacheKey = (login) => `gitgit:profile:${login.toLowerCase()}`;
+/* v187 profile cache schema v2: personal fields (is_self /
+   is_following) are NEVER cached — the old whole-data cache leaked
+   account A's follow/self state to anonymous/account B. Read
+   validates version, login match, element shape and 0<=age<=7d
+   (read-time TTL; the old code only pruned on writing someone
+   else, so a months-old cache painted forever). */
 function readProfileCache(login) {
   try {
     const raw = localStorage.getItem(profileCacheKey(login));
     if (!raw) return null;
     const hit = JSON.parse(raw);
     const d = hit?.data;
-    const valid = hit && Number.isFinite(hit.ts) && d && typeof d === "object" &&
-      d.user && typeof d.user.login === "string" &&
-      Array.isArray(d.works) && Array.isArray(d.liked) && Array.isArray(d.forks);
+    const age = Date.now() - hit?.ts;
+    const itemOk = (it) => it && typeof it.full_name === "string" &&
+      typeof it.owner === "string" && typeof it.name === "string";
+    const valid = hit?.v === 2 && Number.isFinite(hit.ts) &&
+      age >= 0 && age <= 7 * 86400000 && d && typeof d === "object" &&
+      d.user && String(d.user.login).toLowerCase() === login.toLowerCase() &&
+      Array.isArray(d.works) && Array.isArray(d.liked) && Array.isArray(d.forks) &&
+      [...d.works, ...d.liked, ...d.forks].every(itemOk);
     if (!valid) { localStorage.removeItem(profileCacheKey(login)); return null; }
     return hit;
   } catch { return null; }
 }
 function writeProfileCache(login, data) {
+  /* v187 never cache a failed/partial section over a good cache,
+     and never refresh the freshness ts with degraded data. A
+     truncated-but-complete section may cache WITH its flag. */
+  const sec = data.sections || {};
+  if (!sec.user?.ok || !sec.repos?.ok || !sec.starred?.ok ||
+      sec.repos?.partial || sec.starred?.partial) return;
   try {
     const prefix = "gitgit:profile:";
     const now = Date.now();
@@ -4514,16 +4641,26 @@ function writeProfileCache(login, data) {
       if (!k?.startsWith(prefix) || k === profileCacheKey(login)) continue;
       let ts = 0;
       try { ts = JSON.parse(localStorage.getItem(k))?.ts || 0; } catch { /* prune below */ }
-      if (!Number.isFinite(ts) || now - ts > 7 * 86400000) localStorage.removeItem(k);
+      if (!Number.isFinite(ts) || now - ts > 7 * 86400000 || ts > now)
+        localStorage.removeItem(k);
       else entries.push([k, ts]);
     }
     entries.sort((a, b) => b[1] - a[1]);
+    const payload = JSON.stringify({ v: 2, ts: now, data: {
+      user: data.user, sections: data.sections,
+      works: data.works.slice(0, 60), liked: data.liked.slice(0, 60),
+      forks: (data.forks || []).slice(0, 60),
+      cacheTruncated: data.works.length > 60 || data.liked.length > 60 ||
+        (data.forks || []).length > 60,
+    } });
+    /* write first, evict after: quota failure must not delete the
+       old caches and then fail to store the new one */
+    try { localStorage.setItem(profileCacheKey(login), payload); }
+    catch {
+      for (const [k] of entries.slice(5)) localStorage.removeItem(k);
+      localStorage.setItem(profileCacheKey(login), payload);
+    }
     for (const [k] of entries.slice(11)) localStorage.removeItem(k);
-    localStorage.setItem(profileCacheKey(login), JSON.stringify({
-      ts: now,
-      data: { ...data, works: data.works.slice(0, 60),
-        liked: data.liked.slice(0, 60), forks: (data.forks || []).slice(0, 60) },
-    }));
   } catch { /* storage full: profile still works */ }
 }
 function poolProfile(login) {
@@ -4541,7 +4678,10 @@ function poolProfile(login) {
 }
 async function openProfile(login, push = true, tab = "works") {
   if (!validLogin(login)) return;
-  if (profileCtx && profileCtx.login === login && profileCtx.data && !profileCtx.data.partial) {
+  if (profileCtx && profileCtx.login.toLowerCase() === login.toLowerCase() &&
+      profileCtx.data && !profileCtx.data.partial &&
+      profileCtx.authEpoch === authEpoch &&
+      Date.now() - (profileCtx.fetchedAt || 0) < 300000) { /* v187 5min memory TTL */
     profileCtx.tab = tab;
     renderProfile();
     showView("profile");
@@ -4550,12 +4690,18 @@ async function openProfile(login, push = true, tab = "works") {
     return;
   }
   const pgen = ++profileGen;
-  profileCtx = { login, data: null, tab, scrollTop: 0 };
+  const pAuthEpoch = authEpoch, pMutationEpoch = mutationEpoch; /* v187 */
+  profileCtx = { login, data: null, tab, scrollTop: 0, fetchedAt: 0, authEpoch };
   if (push) history.pushState(null, "", `/@${login}`);
   /* Instant paint: cache first, pool second — never a spinner-only page */
   const cached = readProfileCache(login);
   if (cached) {
-    profileCtx.data = { ...cached.data, partial: Date.now() - cached.ts > 3600e3 };
+    profileCtx.data = { ...cached.data,
+      is_self: !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase(),
+      is_following: followingSet.has(login.toLowerCase()),
+      partial: Date.now() - cached.ts > 3600e3 || !!cached.data.cacheTruncated ||
+        !!(cached.data.sections?.repos?.truncated ||
+           cached.data.sections?.starred?.truncated) };
     renderProfile();
   } else {
     profileEl.innerHTML = loadingState(T.profileLoading);
@@ -4571,7 +4717,7 @@ async function openProfile(login, push = true, tab = "works") {
   const shape = (r) => borrowFromPool(normalizeRepo(r));
   /* Signed-in: profile data rides the user's own 5000/hr quota via */
   await ensureAuth().catch(() => {});
-  let uR, reposR, starredR, proxyFollowing = null;
+  let uR, reposR, starredR, proxyFollowing = null, proxySections = null, proxyPartial = false;
   /* Proxy whenever signed in OR auth is still unknown (session cookie */
   let useDirect = !auth.user && auth.state === "ready";
   if (!useDirect) {
@@ -4590,7 +4736,10 @@ async function openProfile(login, push = true, tab = "works") {
         uR = sec(data.user_ok ?? !!data.user, data.user);
         reposR = sec(data.repos_ok ?? true, data.repos || []);
         starredR = sec(data.starred_ok ?? true, data.starred || []);
-        proxyFollowing = !!data.is_following;
+        proxyFollowing = data.follow_state !== undefined ? data.follow_state
+          : data.follow_unknown ? null : !!data.is_following; /* v187 tri-state */
+        proxySections = data.sections || null;
+        proxyPartial = !!data.partial;
       }
     } catch (e) {
       uR = reposR = starredR = { status: "rejected", reason: e };
@@ -4602,6 +4751,16 @@ async function openProfile(login, push = true, tab = "works") {
       ghDirect(`/users/${login}/repos?per_page=100&sort=pushed`),
       ghDirect(`/users/${login}/starred?per_page=100`),
     ]);
+    /* v187 anonymous direct is 1 page: a full page is truncated,
+       never silently complete (login path pages to 300) */
+    const secOf = (r) => ({ ok: r.status === "fulfilled",
+      partial: false, truncated: r.status === "fulfilled" &&
+        Array.isArray(r.value) && r.value.length >= 100,
+      shown: r.status === "fulfilled" && Array.isArray(r.value) ? r.value.length : 0 });
+    proxySections = { user: { ok: uR.status === "fulfilled" },
+      repos: secOf(reposR), starred: secOf(starredR) };
+    proxyPartial = uR.status === "rejected" || reposR.status === "rejected" ||
+      starredR.status === "rejected";
   }
   if (!profileCtx || profileCtx.login !== login || pgen !== profileGen) return;
   const prev = profileCtx.data;
@@ -4617,7 +4776,11 @@ async function openProfile(login, push = true, tab = "works") {
     $("#profileRetry")?.addEventListener("click", () => openProfile(login, false, tab));
     return;
   }
-  const data = { ...prev, partial: rateLimited || uR.status === "rejected" };
+  const data = { ...prev, sections: proxySections || prev.sections || null,
+    partial: rateLimited || uR.status === "rejected" || proxyPartial ||
+      !!(proxySections?.repos?.partial || proxySections?.starred?.partial),
+    truncated: !!(proxySections?.repos?.truncated ||
+      proxySections?.starred?.truncated) }; /* v187 consume contract */
   if (uR.status === "fulfilled") {
     const u = uR.value;
     data.user = { login: u.login, name: u.name || u.login, avatar: u.avatar_url,
@@ -4631,14 +4794,24 @@ async function openProfile(login, push = true, tab = "works") {
   }
   if (starredR.status === "fulfilled") data.liked = starredR.value.map(shape);
   data.is_self = !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase();
-  if (proxyFollowing !== null) data.is_following = proxyFollowing;
+  /* v187 follow unknown (null) keeps prior/followingSet truth;
+     a follow mutation during the flight wins over stale response */
+  if (mutationEpoch !== pMutationEpoch)
+    data.is_following = followingSet.has(login.toLowerCase());
+  else if (proxyFollowing !== null) data.is_following = proxyFollowing;
+  else data.is_following = prev.is_following ??
+    followingSet.has(login.toLowerCase());
   if (!profileCtx || profileCtx.login !== login || pgen !== profileGen) return;
+  if (authEpoch !== pAuthEpoch) { /* account changed mid-flight */
+    data.is_self = !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase();
+    data.is_following = followingSet.has(login.toLowerCase());
+  }
   const keepScroll = profileEl.scrollTop;
   profileCtx.data = data;
+  profileCtx.fetchedAt = Date.now(); profileCtx.authEpoch = authEpoch;
   renderProfile();
   profileEl.scrollTop = keepScroll;
-  if (uR.status === "fulfilled" && reposR.status === "fulfilled")
-    writeProfileCache(login, data);
+  writeProfileCache(login, data); /* v187 gated inside */
 }
 
 function wireWorkTiles(root, items) {
@@ -4719,6 +4892,13 @@ function renderProfile() {
   const u = data.user;
   const items = tab === "works" ? data.works : tab === "forks" ? (data.forks || []) : data.liked;
   const totalStars = data.works.reduce((sum, it) => sum + (it.stars || 0), 0);
+  const sec = data.sections || {};
+  const tabSec = tab === "liked" ? sec.starred : sec.repos;
+  const sectionNote = tabSec && !tabSec.ok
+    ? `<p class="list-note">${T.profileSectionFail}</p>`
+    : tabSec?.truncated
+      ? `<p class="list-note">${T.profileTruncated(items.length,
+          tab === "works" ? (sec.repos?.total ?? u.public_repos) : null)}</p>` : "";
   const followBtn = data.is_self
     ? `<a class="follow-btn ghost" href="https://github.com/${esc(u.login)}" target="_blank" rel="noopener">${T.editOnGithub}</a>`
     : `<button class="follow-btn${data.is_following ? " ghost" : ""}" id="followBtn" aria-pressed="${!!data.is_following}">${data.is_following ? T.followingBtn : T.follow}</button>
@@ -4749,10 +4929,12 @@ function renderProfile() {
     <button data-tab="liked" class="${tab === "liked" ? "active" : ""}" aria-pressed="${tab === "liked"}">${T.liked}</button>
     <button data-tab="forks" class="${tab === "forks" ? "active" : ""}" aria-pressed="${tab === "forks"}">${T.forksTab}</button>
   </div>
+  ${sectionNote}
   ${items.length
     ? (tab === "liked" ? starredGroups(items) : `<div class="work-grid">${items.map(workTile).join("")}</div>`)
     : emptyState(tab === "works" ? ICONS.image : ICONS.starOutline,
-        (tab === "works" ? T.emptyWorks : tab === "forks" ? T.emptyForks : T.emptyLiked))}`;
+        tabSec && !tabSec.ok ? T.profileSectionFail
+          : (tab === "works" ? T.emptyWorks : tab === "forks" ? T.emptyForks : T.emptyLiked))}`;
   profileEl.querySelectorAll(".profile-tabs button").forEach((b) => {
     b.addEventListener("click", () => { profileCtx.tab = b.dataset.tab; renderProfile(); });
   });
@@ -4793,9 +4975,9 @@ async function toggleFollowOnce(login) {
     openLoginSheet({ login }, "follow");
     return;
   }
-  const known = profileCtx?.login === login && profileCtx?.data
-    ? !!profileCtx.data.is_following
-    : followingSet.has(String(login).toLowerCase());
+  const known = followingSet.has(String(login).toLowerCase()) ||
+    (profileCtx?.login?.toLowerCase() === String(login).toLowerCase() &&
+     profileCtx?.data?.is_following === true); /* v187 */
   const want = !known;
   try {
     const res = await fetchTimeout("/api/follow", {
@@ -4807,11 +4989,14 @@ async function toggleFollowOnce(login) {
     if (!res.ok) throw new Error("follow failed");
     if (want) followingSet.add(String(login).toLowerCase());
     else followingSet.delete(String(login).toLowerCase());
+    mutationEpoch++; /* v187 in-flight profile must not flip this back */
     persistPrefs();
     refreshFollowBtns(login);
-    if (profileCtx?.data && profileCtx.login === login) {
+    if (profileCtx?.data &&
+        profileCtx.login.toLowerCase() === String(login).toLowerCase()) {
       profileCtx.data.is_following = want;
-      profileCtx.data.user.followers += want ? 1 : -1;
+      profileCtx.data.user.followers = Math.max(0,
+        (profileCtx.data.user.followers || 0) + (want ? 1 : -1));
       renderProfile();
       $("#followBtn")?.classList.add("follow-pop");
     }
@@ -5045,12 +5230,14 @@ function renderSettings() {
   $("#trAutoSwitch")?.addEventListener("click", () => {
     const cur = trSettings();
     store.set("trSettings", { ...cur, auto: !cur.auto });
+    bumpTrEpoch(); /* v187 queued jobs must not backfill after off */
     renderSettings();
     markFeedDirty();
   });
   settingsEl.querySelectorAll("[data-trtarget]").forEach((b) =>
     b.addEventListener("click", () => {
       store.set("trSettings", { ...trSettings(), target: b.dataset.trtarget });
+      bumpTrEpoch(); /* v187 cache-poison guard */
       renderSettings();
       markFeedDirty(); /* v183 was background loadFeed under settings */
     }));
@@ -5084,7 +5271,7 @@ function renderSettings() {
         await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "review", id: Number(id), approve: approve === "1" }) }, 9000);
         /* v182: approved/rejected comment changes counts now */
-        delete commentCountCache[b.dataset.reviewRepo || ""];
+        delete commentCountCache[(b.dataset.reviewRepo || "").toLowerCase()];
         persistCommentCounts(); paintCommentCounts();
         renderSettings();
       }));
@@ -5108,10 +5295,11 @@ function renderSettings() {
     const ld = lr ? await lr.json().catch(() => null) : null;
     if (ld?.revoke_failed) setTimeout(() => toast(T.revokeFailed), 300);
     clearPending();
+    authEpoch++; /* v187 */
     auth.user = null;
     auth.starred = new Set();
     followingSet.clear(); persistPrefs(); /* v180 logout clears follow state */
-    if (profileCtx?.data) { profileCtx.data.is_following = false; profileCtx.data.is_self = false; }
+    if (profileCtx?.data) { profileCtx.data.is_following = false; profileCtx.data.is_self = false; profileCtx.fetchedAt = 0; }
     document.querySelectorAll("[data-follow]").forEach((b) => refreshFollowBtns(b.dataset.follow));
     renderAuthBtn();
     document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
@@ -5237,8 +5425,8 @@ function openNewsPost(it) {
     </div>`);
   setSheetFull(true);
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; });
-  wireNewsZh($("#newsTitle"), it.title);
-  if (it.summary) wireNewsZh($("#newsBody p"), it.summary);
+  wireNewsZh($("#newsTitle"), it.title, false, 0);
+  if (it.summary) wireNewsZh($("#newsBody p"), it.summary, false, 0);
   /* Full text in-site: RSS only carries an excerpt ending in [...]; */
   /* v179: was an undefined identifier — mobile news detail threw
      after the sheet opened, killing body fetch + button wiring. */
@@ -5257,11 +5445,11 @@ function openNewsPost(it) {
       const paras = art.paragraphs || [];
       if (paras.length) {
         bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
-        bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i]));
+        bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i], false, i ? 1 : 0));
       } else {
         bodyEl.querySelector(".news-loading")?.remove();
-        if (!it.summary) { bodyEl.innerHTML = `<p></p>`; wireNewsZh(bodyEl.querySelector("p"), it.title); }
-        else bodyEl.querySelectorAll("p").forEach((el) => wireNewsZh(el, it.summary));
+        if (!it.summary) { bodyEl.innerHTML = `<p></p>`; wireNewsZh(bodyEl.querySelector("p"), it.title, false, 0); }
+        else bodyEl.querySelectorAll("p").forEach((el) => wireNewsZh(el, it.summary, false, 0));
         if (art.article_ok === false) /* v184 */
           bodyEl.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
       }
@@ -5318,10 +5506,17 @@ function wireNewsCard(card, it) {
 }
 
 /* comments (self-hosted, D1) ---------- */
-const commentCountCache = pruneTimedCache(
-  Object.fromEntries(Object.entries(store.getObject("commentCounts"))
-    .filter(([, v]) => v && Number.isFinite(v.n) && v.n >= 0)),
-  300, 86400000);
+/* v187 merge legacy mixed-case keys into the canonical lower key
+   (newest ts wins) — old builds stored both spellings. */
+const commentCountCache = pruneTimedCache((() => {
+  const merged = {};
+  for (const [k, v] of Object.entries(store.getObject("commentCounts"))) {
+    if (!v || !Number.isFinite(v.n) || v.n < 0) continue;
+    const key = k.toLowerCase();
+    if (!merged[key] || (v.ts || 0) > (merged[key].ts || 0)) merged[key] = v;
+  }
+  return merged;
+})(), 300, 86400000);
 function persistCommentCounts() {
   const pruned = pruneTimedCache(commentCountCache, 300, 86400000);
   for (const k of Object.keys(commentCountCache)) delete commentCountCache[k];
@@ -5332,8 +5527,12 @@ function persistCommentCounts() {
    news/<hash> collided with a real repo owned by user "news".
    Server read-aliases legacy rows; new writes use the colon key. */
 function commentKey(it) {
-  return it.kind === "news" || String(it.full_name).startsWith("news/")
-    ? "news:" + String(it.full_name).slice(5) : it.full_name;
+  /* v187 ONE canonical key everywhere: lower-case; colon form only
+     for actual news items (a real repo owned by "news" is a repo).
+     History reconstruction already tags news entries kind:"news". */
+  return it.kind === "news"
+    ? "news:" + String(it.full_name).replace(/^news[/:]/, "").toLowerCase()
+    : String(it.full_name).toLowerCase();
 }
 function paintCommentCounts() {
   document.querySelectorAll("[data-comment-count]").forEach((el) => {
@@ -5349,7 +5548,7 @@ async function refreshCommentCounts() {
   const want = [...new Set([...document.querySelectorAll("[data-comment-count]")]
     .map((el) => el.dataset.commentCount))]
     .filter((r) => !commentCountCache[r] || now - commentCountCache[r].ts > 60000) /* v182 takedown lag */
-    .slice(0, 30);
+    .sort().slice(0, 30); /* v187 sorted = one public cache key per set */
   if (!want.length) return;
   commentCountsBusy = true;
   try {
@@ -5449,7 +5648,7 @@ async function openComments(it, opts = {}) {
       if (gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
       if (titleEl) titleEl.textContent = data.count
         ? `${T.comments} · ${fmt(data.count)}` : T.comments;
-      const mineHeld = heldMineList().filter((h) => h.repo === commentKey(it));
+      const mineHeld = heldMineList().filter((h) => String(h.repo).toLowerCase() === commentKey(it));
       listEl.innerHTML =
         mineHeld.map(heldMineNode).join("") +
         (data.comments?.length
@@ -5803,7 +6002,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=186") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=187") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

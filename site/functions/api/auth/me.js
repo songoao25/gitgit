@@ -69,7 +69,20 @@ async function meResponse(env, sess, configured) {
       if (!Array.isArray(batch)) { followingOk = false; break; }
       for (const u of batch) if (u?.login) following.push(u.login);
       if (batch.length < 100) break;
-      if (n === 5) followingTruncated = true;
+      if (n === 5) {
+        /* v187 exactly-500 is not truncation: Link rel=last decides,
+           else one 1-item probe. Misreporting made the client
+           distrust a complete echo. */
+        const last = Number((r.headers.get("link") || "")
+          .match(/[?&]page=(\d+)>;\s*rel="last"/)?.[1] || 0);
+        if (last > 5) followingTruncated = true;
+        else if (!last) {
+          const probe = await ghFetch(sess.token,
+            "/user/following?per_page=1&page=501", { timeoutMs: 4000 });
+          const b = probe.ok ? await probe.json().catch(() => null) : null;
+          followingTruncated = Array.isArray(b) ? b.length > 0 : true;
+        }
+      }
     }
   } catch { followingOk = false; }
   return json({

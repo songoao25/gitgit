@@ -4860,3 +4860,5 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 }
 #sheet.full { height: calc(100dvh - var(--kb)); max-height: calc(100dvh - var(--kb)); }
 @media (min-width: 1024px) { #sheet { bottom: 0; } }
+
+/* v187 audit batch: profile section note reuses .list-note; no new visual surface. */

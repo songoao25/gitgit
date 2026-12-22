@@ -35,6 +35,21 @@ function commentId(v) {
 function legacyNewsKey(key) {
   return key.startsWith("news:") ? "news/" + key.slice(5) : null;
 }
+/* v187 canonical public cache key: one logical thread = one public
+   URL. Case/order variants used to mint unbounded CDN keys (2^n
+   case permutations, 30! counts orders) straight through s-maxage
+   to D1; the client also stored counts under the server's lower
+   key but painted by original case, so 32% of pool repos (any
+   uppercase) never showed a count and re-fetched on every settle.
+   Public GETs must already be canonical: lower-case, counts
+   sorted, news only in colon form. The hash-shaped news/<hash>
+   namespace stays reserved for the legacy alias (v167 collision
+   decision); it is read-aliased internally, never a public form. */
+const LEGACY_NEWS_RE = /^news\/[a-z0-9]{6,7}$/;
+function canonicalCommentKey(k) {
+  return typeof k === "string" && k === k.toLowerCase() &&
+    !LEGACY_NEWS_RE.test(k) && validCommentKey(k);
+}
 
 function rowOut(r) {
   return {
@@ -80,12 +95,12 @@ async function commentsGet({ request, env }) {
   }
 
   if (q.has("counts")) {
-    const repos = q.get("counts").split(",").map((r) => r.toLowerCase()); /* v185 canonical key */
-    /* v183: every entry legal, no duplicates, <=30 — silently
-       filtering invalid entries let random variants mint cache
-       keys and D1 reads for the same logical answer */
+    const repos = q.get("counts").split(",");
+    /* v183/v187: every entry legal + canonical, no duplicates,
+       sorted, <=30 — variants are rejected before any D1 read */
     if (repos.length > 30 || new Set(repos).size !== repos.length ||
-        !repos.every(validCommentKey))
+        !repos.every(canonicalCommentKey) ||
+        repos.some((r, i) => i && repos[i - 1] >= r))
       return json({ error: "bad counts" }, 400);
     const expanded = repos.flatMap((r) => [r, legacyNewsKey(r)].filter(Boolean));
     const marks = expanded.map(() => "?").join(",");
@@ -103,8 +118,8 @@ async function commentsGet({ request, env }) {
     });
   }
 
-  const repo = q.get("repo").toLowerCase(); /* v185 */
-  if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
+  const repo = q.get("repo");
+  if (!canonicalCommentKey(repo)) return json({ error: "bad repo" }, 400); /* v187 */
   const keys = [repo, legacyNewsKey(repo)].filter(Boolean);
   const marks = keys.map(() => "?").join(",");
   /* Roots first (newest 120), then their replies (<=480): a reply
@@ -273,7 +288,9 @@ async function commentsPost({ request, env }) {
   }
 
   /* create */
-  const repo = typeof body.repo === "string" ? body.repo.toLowerCase() : body.repo; /* v185 */
+  let repo = typeof body.repo === "string" ? body.repo.toLowerCase() : body.repo; /* v185 */
+  if (typeof repo === "string" && LEGACY_NEWS_RE.test(repo))
+    repo = "news:" + repo.slice(5); /* v187 old clients cannot revive legacy key */
   const text = typeof body.body === "string" ? body.body.trim() : "";
   if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
   if (!text || text.length > 500) return json({ error: "bad body" }, 400);

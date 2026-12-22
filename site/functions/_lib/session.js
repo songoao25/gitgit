@@ -224,9 +224,10 @@ export async function getStarred(env, sess) {
     return { batch, link: res.headers.get("link") || "" };
   };
   const first = await page(1); eat(first.batch);
-  let partial = false;
+  let partial = false; let starredLast = 0; /* v187 */
   if (first.batch.length === 100) {
     const last = Number((first.link.match(/[?&]page=(\d+)>;\s*rel="last"/) || [])[1] || 0);
+    starredLast = last;
     const want = [];
     if (last > 1) {
       for (let n = 2; n <= Math.min(last, 10); n++) want.push(n);
@@ -254,7 +255,9 @@ export async function getStarred(env, sess) {
     }
   }
   return { names, langs, topics, partial,
-    truncated: names.length >= 1000 };
+    /* v187 exactly-1000 with Link last<=10 is complete, not truncated;
+       no-Link full 10 pages keeps the honest upper-bound report. */
+    truncated: starredLast ? starredLast > 10 : names.length >= 1000 };
 }
 
 /* v158 mutation origin system: cookie-authenticated POST/PATCH must be
