@@ -50,7 +50,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -113,7 +113,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -1111,6 +1111,7 @@ function mediaListOf(it) {
   return [];
 }
 function carouselSlides(it) {
+  if (it.kind === "news") return it.image ? [{ t: "img", u: it.image, k: "news" }] : [];
   const og = { t: "img", u: `https://opengraph.githubassets.com/1/${it.full_name}`, k: "og" };
   const list = mediaListOf(it);
   if (list.length) {
@@ -1127,7 +1128,7 @@ function carouselSlides(it) {
   return [og, ...info];
 }
 function mediaKindLabel(x) {
-  return x.t === "info" ? T.mediaInfo : x.k === "og" ? T.mediaOg
+  return x.t === "info" ? T.mediaInfo : x.k === "og" ? T.mediaOg : x.k === "news" ? T.newsImage
     : x.t === "video" ? T.mediaVideo : x.t === "gif" ? T.mediaGif
     : x.k === "arch" ? T.mediaArch : x.k === "demo" ? T.mediaDemo
     : x.k === "shot" ? T.mediaShot : T.mediaImage;
@@ -1744,7 +1745,7 @@ const observer = new IntersectionObserver((entries) => {
     }
     for (const near of [cards[idx + 1], cards[idx - 1]]) {
       const nFull = near?.dataset.full;
-      if (nFull && !detailCacheGet(nFull) && feedPool?.byName.has(nFull))
+      if (nFull && near && itemByFull.get(nFull)?.kind !== "news" && !detailCacheGet(nFull) && feedPool?.byName.has(nFull))
         fetchRepoDetail(nFull).catch(() => {});
     }
     if (feedMode === "home" && idx >= cards.length - 4 && hasMore && !loadingFeed) loadFeed(false);
@@ -2515,7 +2516,7 @@ function homepageLabel(url) {
   if (path === "/" || path === "") return T.linkOfficial;
   return T.linkHome;
 }
-function shareRepo(it) { openPosterPreview(it); }
+function shareRepo(it) { if (it.kind === "news") return openNewsSharePreview(it); openPosterPreview(it); }
 
 /* ---------- v34 desktop detail rail + desk nav + channel boundary ---------- */
 const isDesktop = () => matchMedia("(min-width: 1024px)").matches;
@@ -2528,6 +2529,12 @@ function settledItem() {
 function renderDetailRail(it) {
   const rail = $("#detailRail");
   if (!rail || !it || !isDesktop()) return;
+  /* v132 kind split: news NEVER renders project components
+     (Project images / Project card / Star / Fork / README /
+     install / topics) in the desktop rail. News gets its own
+     article rail: source, title, original image or smart
+     typographic cover, full text, news actions only. */
+  if (it.kind === "news") return renderNewsRail(it, rail);
   if (detailRailFull === it.full_name && rail.dataset.enriched) return;
   detailRailFull = it.full_name;
   const token = ++detailRailToken;
@@ -2587,6 +2594,56 @@ function renderDetailRail(it) {
     paint({ ...it, ...en });
   }).catch(() => {});
 }
+function renderNewsRail(it, rail) {
+  if (detailRailFull === it.full_name && rail.dataset.enriched) return;
+  detailRailFull = it.full_name;
+  rail.dataset.enriched = "";
+  const token = ++detailRailToken;
+  const cover = it.image
+    ? `<figure class="gallery-item news-rail-cover"><img src="${esc(it.image)}" alt="" loading="eager" decoding="async" onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()"><figcaption>${esc(T.newsImage)}</figcaption></figure>`
+    : `<div class="news-smart-cover" role="img" aria-label="${esc(it.source)}"><span class="nsc-source">${esc(it.source)}</span><span class="nsc-title">${esc(it.title)}</span><span class="nsc-tag">${esc(T.newsTag)}</span></div>`;
+  rail.innerHTML = `<div class="detail-rail news-rail">
+    <div class="detail-rail-head news-rail-head"><span class="avatar-wrap"><span class="avatar-fallback">${esc((it.source || "?")[0].toUpperCase())}</span></span><span>${esc(it.source)}</span><span class="news-when">${it.published ? esc(relTime(it.published)) : ""}</span>${trToggleHTML()}</div>
+    <h2 class="detail-rail-title" id="nrTitle">${esc(it.title)}</h2>
+    <div class="detail-rail-actions news-rail-actions">
+      <button class="btn primary" id="nrComment">${ICONS.comment}${T.comments}</button>
+      <button class="btn" id="nrShare">${ICONS.share}${T.share}</button>
+      <button class="btn" id="nrLater">${ICONS.bookmark}${T.later}</button>
+      <a class="btn" id="nrOriginal" href="${esc(it.url)}" target="_blank" rel="noopener">${T.readOriginal}</a>
+    </div>
+    <div id="nrGallery">${cover}</div>
+    <div class="detail-rail-sec"><h4>${esc(T.newsBody)}</h4><div class="news-body" id="nrBody">
+      ${it.summary ? `<p>${esc(it.summary)}</p>` : ""}
+      <p class="news-loading"><span class="spinner"></span><span>${esc(T.newsLoading)}</span></p>
+    </div></div>
+    <div class="kbd-hint"><span><kbd>↑</kbd><kbd>↓</kbd>${LANG === "zh" ? "换资讯" : "article"}</span>
+      <span><kbd>L</kbd>${T.later}</span><span><kbd>O</kbd>${T.readOriginal}</span>
+      <span><kbd>/</kbd>${T.search}</span></div>
+  </div>`;
+  rail.scrollTop = 0;
+  wireNewsZh(rail.querySelector("#nrTitle"), it.title);
+  if (it.summary) wireNewsZh(rail.querySelector("#nrBody p"), it.summary);
+  rail.querySelector("#nrComment").addEventListener("click", () => openComments(it));
+  rail.querySelector("#nrShare").addEventListener("click", () => openNewsSharePreview(it));
+  rail.querySelector("#nrLater").addEventListener("click", () => toggleLater(it));
+  fetch(`/api/news?article=${encodeURIComponent(it.url)}`, { signal: AbortSignal.timeout(8000) })
+    .then((r) => r.json())
+    .then((art) => {
+      if (token !== detailRailToken) return;
+      rail.dataset.enriched = "1";
+      const bodyEl = rail.querySelector("#nrBody");
+      const paras = art.paragraphs || [];
+      if (bodyEl && paras.length) {
+        bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
+        bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i]));
+      } else bodyEl?.querySelector(".news-loading")?.remove();
+      const imgs = (art.images || []).filter(Boolean);
+      const gal = rail.querySelector("#nrGallery");
+      if (gal && imgs.length && (imgs.length > 1 || !it.image))
+        gal.innerHTML = `<p class="sheet-label gallery-label">${esc(T.newsImage)}</p><div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()"><figcaption>${esc(T.newsImage)}</figcaption></figure>`).join("")}</div>`;
+    })
+    .catch(() => { if (token === detailRailToken) rail.querySelector("#nrBody .news-loading")?.remove(); });
+}
 function renderDeskNav() {
   const nav = $("#deskNav");
   if (!nav || nav.dataset.done) return;
@@ -2636,6 +2693,7 @@ addEventListener("resize", () => { fitChannels(); if (isDesktop()) renderDetailR
 
 let detailToken = 0;
 async function openDetail(it) {
+  if (it.kind === "news") return openNewsPost(it);
   if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: "smooth" }); return; }
   learnTaste(it, 0.6);
   const token = ++detailToken;
@@ -3073,10 +3131,10 @@ document.addEventListener("keydown", (e) => {
     track.scrollBy({ left: (e.key === "ArrowLeft" ? -1 : 1) * track.clientWidth, behavior: reducedMotion ? "auto" : "smooth" });
     return;
   }
-  if (k === "s" && it) { toggleStar(it, card); return; }
-  if (k === "f" && it) { openForkSheet(it); return; }
+  if (k === "s" && it && it.kind !== "news") { toggleStar(it, card); return; }
+  if (k === "f" && it && it.kind !== "news") { openForkSheet(it); return; }
   if (k === "l" && it) { toggleLater(it); return; }
-  if (k === "o" && it) { window.open("https://github.com/" + it.full_name, "_blank", "noopener"); return; }
+  if (k === "o" && it) { window.open(it.kind === "news" ? it.url : "https://github.com/" + it.full_name, "_blank", "noopener"); return; }
   if (e.key === "/") { e.preventDefault(); openSearch(); return; }
   if (e.key === "?") { openGuide(); return; }
   if (!["ArrowDown", "ArrowUp", " ", "j", "k"].includes(e.key) && k !== "j" && k !== "k") return;
@@ -3771,7 +3829,7 @@ function newsCardHTML(it) {
   return `
   <div class="card-inner">
     <div class="media news-media" data-act="news" style="--slide-img:url('${esc(it.image || "")}')">
-      <div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)}</span><span class="fb-name">${esc(T.newsTag)}</span></div>
+      <div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)} · ${esc(T.newsTag)}</span><span class="fb-name news-fb-title">${esc(it.title)}</span></div>
       ${it.image ? `<img class="news-img" src="${esc(it.image)}" alt="" loading="lazy" onload="if(this.naturalWidth>=600&&this.naturalHeight>=300)this.classList.add('loaded');else this.remove()" onerror="this.remove()">` : ""}
       <span class="media-badge">${esc(T.newsTag)}</span>
     </div>
@@ -3792,7 +3850,8 @@ function newsCardHTML(it) {
 }
 function openNewsPost(it) {
   tuneNewsRatio(0.01);
-  const imgLabel = LANG === "zh" ? "资讯配图" : "News image";
+  if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  const imgLabel = T.newsImage;
   const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label gallery-label">${imgLabel}</p>
     <div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item">
       <img src="${esc(src)}" alt="" loading="eager" decoding="async"
@@ -4233,7 +4292,7 @@ function toggleLater(it) {
   else { laterList.unshift({ full_name: it.full_name, ts: Date.now(),
       ...(it.kind === "news" ? { title: it.title, source: it.source, url: it.url,
         summary: it.summary, image: it.image, published: it.published } : {}) });
-    learnTaste(it, 1.2); toast(T.laterDone); }
+    if (it.kind === "news") tuneNewsRatio(0.02); else learnTaste(it, 1.2); toast(T.laterDone); }
   persistPrefs();
 }
 function blockAuthor(it, card) {
@@ -4248,6 +4307,7 @@ function blockAuthor(it, card) {
   }
 }
 function openCardMenu(it, card) {
+  if (it.kind === "news") return;
   openSheet(`
     <h2>${esc(it.owner)} / ${esc(it.name)}</h2>
     <div class="sheet-actions">
