@@ -139,6 +139,7 @@ const STR = {
 };
 const T = STR[LANG];
 document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+document.title = LANG === "zh" ? "gitgit — 像刷抖音一样刷 GitHub" : "gitgit — Swipe GitHub like a feed";
 
 const CHANNEL_IDS = ["recommend", "following", "news"];
 const DISCOVER_CHANNEL_IDS = ["today", "new", "ai", "selfhosted", "tools", "fun", "python", "typescript", "rust", "go"];
@@ -2540,8 +2541,10 @@ function renderDetailRail(it) {
   const token = ++detailRailToken;
   const paint = (d) => {
     if (token !== detailRailToken) return;
+    const railSwap = rail.dataset.paintedFull !== d.full_name; /* v133 no hard cut */
+    rail.dataset.paintedFull = d.full_name;
     const slides = carouselSlides(d).filter((x) => x.u);
-    rail.innerHTML = `<div class="detail-rail">
+    rail.innerHTML = `<div class="detail-rail${railSwap ? " rail-enter" : ""}">
       ${authorRowHTML(d, "detail-rail-head")}
       <h2 class="detail-rail-title">${esc(d.owner)} / ${esc(d.name)}</h2>
       <p class="detail-rail-hook">${esc(shortHook(d))}</p>
@@ -2602,7 +2605,9 @@ function renderNewsRail(it, rail) {
   const cover = it.image
     ? `<figure class="gallery-item news-rail-cover"><img src="${esc(it.image)}" alt="" loading="eager" decoding="async" onload="this.classList.add('loaded');this.closest('.gallery-item').classList.add('loaded')" onerror="this.closest('.gallery-item').remove()"><figcaption>${esc(T.newsImage)}</figcaption></figure>`
     : `<div class="news-smart-cover" role="img" aria-label="${esc(it.source)}"><span class="nsc-source">${esc(it.source)}</span><span class="nsc-title">${esc(it.title)}</span><span class="nsc-tag">${esc(T.newsTag)}</span></div>`;
-  rail.innerHTML = `<div class="detail-rail news-rail">
+  const railSwap = rail.dataset.paintedFull !== it.full_name;
+  rail.dataset.paintedFull = it.full_name;
+  rail.innerHTML = `<div class="detail-rail news-rail${railSwap ? " rail-enter" : ""}">
     <div class="detail-rail-head news-rail-head"><span class="avatar-wrap"><span class="avatar-fallback">${esc((it.source || "?")[0].toUpperCase())}</span></span><span>${esc(it.source)}</span><span class="news-when">${it.published ? esc(relTime(it.published)) : ""}</span>${trToggleHTML()}</div>
     <h2 class="detail-rail-title" id="nrTitle">${esc(it.title)}</h2>
     <div class="detail-rail-actions news-rail-actions">
@@ -3905,12 +3910,7 @@ function openNewsPost(it) {
     .catch(() => { $("#newsBody .news-loading")?.remove(); });
   $("#newsComment")?.addEventListener("click", () => openComments(it));
   $("#newsShare")?.addEventListener("click", () => openNewsSharePreview(it));
-  $("#newsLater")?.addEventListener("click", () => {
-    const i = laterList.findIndex((x) => x.full_name === it.full_name);
-    if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
-    else { laterList.unshift({ full_name: it.full_name, ts: Date.now(), news: it }); toast(T.laterDone); }
-    persistPrefs();
-  });
+  $("#newsLater")?.addEventListener("click", () => toggleLater(it));
 }
 /* Share cards, two types, preview first — never straight to the
    system share sheet: repo = poster image card, news = article
@@ -4004,7 +4004,7 @@ function relTime(ts) {
 function commentNode(c, depth) {
   const mine = auth.user && auth.user.login === c.login;
   return `<div class="comment" style="--depth:${Math.min(depth, 3)}">
-    <img class="comment-avatar" src="${esc(c.avatar || "")}" alt="" loading="lazy">
+    <img class="comment-avatar" src="${esc(c.avatar || `https://github.com/${encodeURIComponent(c.login)}.png?size=72`)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
     <div class="comment-main">
       <div class="comment-head"><b>@${esc(c.login)}</b><span>${esc(relTime(c.created_at))}</span></div>
       <p class="comment-body">${esc(c.body)}</p>
@@ -4038,7 +4038,8 @@ async function openComments(it) {
   const listEl = $("#commentList");
   const load = async () => {
     try {
-      const res = await fetch(`/api/comments?repo=${encodeURIComponent(it.full_name)}`);
+      const res = await fetch(`/api/comments?repo=${encodeURIComponent(it.full_name)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("comments " + res.status);
       const data = await res.json();
       commentCountCache[it.full_name] = { n: data.count || 0, ts: Date.now() };
       store.set("commentCounts", commentCountCache);
@@ -4064,15 +4065,16 @@ async function openComments(it) {
     listEl.querySelectorAll("[data-report-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
         if (!auth.user) { openLoginSheet(it, null); return; }
-        await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }).catch(() => {});
-        toast(T.commentReported);
+        const r = await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }).catch(() => null);
+        if (r && r.status === 401) { sessionExpired(it, null); return; }
+        toast(r && r.ok ? T.commentReported : T.commentFail);
       }));
     listEl.querySelectorAll("[data-del-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
-        await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "delete", id: Number(b.dataset.delComment) }) }).catch(() => {});
-        load();
+        const r = await fetch("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete", id: Number(b.dataset.delComment) }) }).catch(() => null);
+        if (r && r.ok) load(); else toast(T.commentFail);
       }));
   };
   $("#commentReplyTag")?.addEventListener("click", (e) => {
@@ -4090,6 +4092,7 @@ async function openComments(it) {
         body: JSON.stringify({ repo: it.full_name, body: text, parent_id: replyTo }) });
       const data = await res.json();
       if (res.status === 429) { toast(T.commentRate); return; }
+      if (res.status === 401) { sessionExpired(it, null); return; }
       if (!res.ok) throw new Error(data.error || "failed");
       input.value = ""; replyTo = null;
       $("#commentReplyTag").hidden = true;
@@ -4100,7 +4103,7 @@ async function openComments(it) {
     finally { btn.disabled = false; }
   };
   $("#commentSend")?.addEventListener("click", send);
-  $("#commentInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+  $("#commentInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) send(); });
   load();
 }
 
@@ -4186,25 +4189,28 @@ function renderSearch() {
     timer = setTimeout(() => runSearch(q), 450);
   });
   $("#searchInput").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") runSearch(e.target.value.trim());
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) runSearch(e.target.value.trim());
   });
 }
+let searchToken = 0;
 async function runSearch(q) {
   if (!q) return;
+  const token = ++searchToken, tab = searchTab;
   const box = $("#searchResults");
   box.innerHTML = loadingState();
   try {
     await loadFeedPool().catch(() => null);
     let data;
-    if (searchTab === "users") {
+    if (tab === "users") {
       const r = await ghDirect(`/search/users?q=${encodeURIComponent(q)}&per_page=30`);
       data = { users: (r.items || []).map((u) => ({ login: u.login, avatar: u.avatar_url, type: u.type, url: u.html_url })) };
     } else {
-      const ghQ = searchTab === "topics" ? `topic:${q.replace(/\s+/g, "-").toLowerCase()}` : q;
+      const ghQ = tab === "topics" ? `topic:${q.toLowerCase().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "")}` : q;
       const r = await ghDirect(`/search/repositories?q=${encodeURIComponent(ghQ)}&sort=stars&order=desc&per_page=30`);
       data = { items: (r.items || []).map((repo) => borrowFromPool(normalizeRepo(repo))) };
     }
-    if (searchTab === "users") {
+    if (token !== searchToken) return; /* stale search never overwrites newer */
+    if (tab === "users") {
       box.innerHTML = (data.users || []).map((u) => `
         <button class="author-row" data-login="${esc(u.login)}">
           <img src="${esc(u.avatar)}" alt="" loading="lazy">
@@ -4223,7 +4229,8 @@ async function runSearch(q) {
           openListFeed(items, tile.dataset.full, `← ${T.search}`, () => openSearch())));
     }
   } catch (e) {
-    box.innerHTML = errorState(T.loadFail, "searchRetry");
+    if (token !== searchToken) return;
+    box.innerHTML = errorState(e && e.rateLimited ? T.rateLimited : T.loadFail, "searchRetry");
     $("#searchRetry")?.addEventListener("click", () => runSearch(q));
   }
 }
@@ -4263,10 +4270,11 @@ async function renderLibrary(tab, backFn) {
   const items = [];
   for (const entry of list.slice(0, 30)) {
     if (String(entry.full_name).startsWith("news/")) {
-      if (entry.title) items.push({ kind: "news", full_name: entry.full_name,
-        owner: entry.source || "", name: entry.title, title: entry.title,
-        source: entry.source || "", url: entry.url || "", summary: entry.summary || "",
-        image: entry.image || "", published: entry.published || 0, stars: 0, forks: 0, topics: [] });
+      const ne = entry.title ? entry : (entry.news || {});
+      if (ne.title) items.push({ kind: "news", full_name: entry.full_name,
+        owner: ne.source || "", name: ne.title, title: ne.title,
+        source: ne.source || "", url: ne.url || "", summary: ne.summary || "",
+        image: ne.image || "", published: ne.published || 0, stars: 0, forks: 0, topics: [] });
       continue;
     }
     let it = itemByFull.get(entry.full_name);
@@ -4465,7 +4473,8 @@ function routeFromLocation() {
   if (location.pathname === "/discover") { showView("discover"); renderDiscover(); return true; }
   if (location.pathname === "/settings") { renderSettings(); showView("settings"); return true; }
   if (location.pathname === "/search") { renderSearch(); showView("search"); return true; }
-  if (location.pathname === "/library") { renderLibrary("history"); showView("library"); return true; }
+  if (location.pathname === "/library") { renderLibrary(new URLSearchParams(location.search).get("tab")==="later"?"later":"history"); showView("library"); return true; }
+  if (location.pathname === "/notifications") { openNotifications(false); return true; }
   showView("home");
   return false;
 }
@@ -4511,13 +4520,13 @@ function reasonLabel(r) {
     participating: T.reasonParticipating, subscribed: T.reasonSubscribed,
     author: T.reasonAuthor, comment: T.reasonComment,
     review_requested: T.reasonReview, ci_activity: T.reasonCi,
-    assign: T.reasonAssign }[r] || r;
+    assign: T.reasonAssign, security_alert: LANG === "zh" ? "安全提醒" : "Security alert", state_change: LANG === "zh" ? "状态变更" : "State change" }[r] || (LANG === "zh" ? "通知" : "Notification");
 }
-async function openNotifications() {
+async function openNotifications(push = true) {
   await ensureAuth();
   if (!auth.user) { openLoginSheet(null, "me"); return; }
   showView("notifications");
-  history.pushState(null, "", "/notifications");
+  if (push) history.pushState(null, "", "/notifications");
   notifEl.innerHTML = pageShell({ title: T.notifications, backId: "notifBack",
     actions: `<button class="btn ghost" id="notifMarkAll">${T.notifMarkAll}</button>`, body: `
     <div class="segmented notif-seg">${[["all", T.notifAll], ["unread", T.notifUnread],
@@ -4533,14 +4542,16 @@ async function openNotifications() {
       renderNotifList();
     }));
   $("#notifMarkAll").addEventListener("click", async () => {
-    await fetch("/api/notifications", { method: "PATCH",
-      headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+    const r = await fetch("/api/notifications", { method: "PATCH",
+      headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+    if (!r || !r.ok) { toast(T.loadFail); return; }
     notifItems.forEach((i) => { i.unread = false; });
     renderNotifList();
   });
   try {
     const res = await fetch("/api/notifications?all=1", { cache: "no-store" });
     if (res.status === 401) { sessionExpired(null, "me"); return; }
+    if (!res.ok) throw new Error("notifications " + res.status);
     notifItems = (await res.json()).items || [];
   } catch {
     const l = $("#notifList");

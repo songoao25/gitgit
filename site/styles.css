@@ -5587,3 +5587,48 @@ button.topic-chip:hover, button.topic-link:hover,
   .card.cover-typo .news-media { aspect-ratio: 2 / 1; max-height: 46svh; }
 }
 .news-fallback .news-fb-title { -webkit-line-clamp: 4; }
+
+/* v133 full-site audit batch: desktop secondary pages never under
+   the detail rail; many-option segmented wraps instead of clipping;
+   typo stage density cap on large screens. */
+@media (min-width: 1024px) {
+  body:not([data-view="home"]) #detailRail { display: none !important; }
+}
+.settings-card .segmented { flex-wrap: wrap; overflow-x: visible; row-gap: var(--sp-4); }
+.settings-card .segmented button { flex: 1 1 auto; }
+@media (min-width: 700px) {
+  .card.cover-typo .media { max-height: 42svh; }
+}
+
+/* v133 motion system (apple-motion): no hard cuts anywhere.
+   Right rail swaps crossfade+rise on smooth spring; secondary
+   views enter the same way; enriched repaint of the SAME item
+   does not re-animate. Reduced motion: opacity only. */
+@keyframes rail-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.detail-rail.rail-enter { animation: rail-in 440ms var(--ease-smooth) both; }
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+body:not([data-view="home"]) .page-shell,
+body:not([data-view="home"]) .settings-wrap {
+  animation: view-in 380ms var(--ease-smooth) both;
+}
+.work-tile, .author-row, .notif-row {
+  transition: transform 180ms var(--ease-snappy), background-color 180ms var(--ease-smooth);
+}
+@media (prefers-reduced-motion: reduce) {
+  .detail-rail.rail-enter,
+  body:not([data-view="home"]) .page-shell,
+  body:not([data-view="home"]) .settings-wrap { animation-duration: 1ms; transform: none; }
+}
+
+/* v133b wrapped segmented: sliding thumb cannot span rows, so
+   many-option groups use per-button active fill (same pill). */
+.settings-card .segmented:has(> button:nth-of-type(5)) .seg-thumb { display: none; }
+.settings-card .segmented:has(> button:nth-of-type(5)) button.active {
+  background: var(--text); color: var(--bg);
+}
