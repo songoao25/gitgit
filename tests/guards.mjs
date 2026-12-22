@@ -415,4 +415,5 @@ check("v125 state separation", app.includes('data-state="loading"') && app.inclu
 check("v126 desktop own product", css.includes("v126 desktop as its own product") && css.includes("body { background-attachment: scroll; }") && css.includes(".sheet-handle { display: none; }") && app.includes("Start browsing") && app.includes('loading="lazy" decoding="async"') && !app.includes('preload="metadata"'));
 check("v127 carousel manual drag + topbar plain", app.includes("manual carousel drag") && app.includes("track.scrollLeft = drag.sl - dx") && css.includes(".carousel { touch-action: pan-y; }") && css.includes(".channels-fade, .channels-fade-l { display: none !important; }") && !readFileSync(new URL("../site/index.html", import.meta.url),"utf8").includes("chanMore"));
 check("v127 dwell + translation label", app.includes("dwell system") && app.includes("chars * 28") && app.includes('readmeTranslated: "已翻译"') && !app.includes("机器翻译") && !app.includes("Machine translated"));
+check("v128 dots bare stats dense copy", css.includes("v128 dots bare") && app.includes("info-hookline") && !app.includes("${T.history} / ${T.later}"));
 process.exit(fails ? 1 : 0);

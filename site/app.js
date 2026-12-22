@@ -1172,12 +1172,17 @@ function slideFallbackHTML(it) {
 }
 function infoSlideHTML(x, it) {
   if (x.k === "stats") return `<div class="info-slide info-stats">
-    <span class="info-label">${ICONS.star}${T.save} · ${T.fork}</span>
+    <span class="info-label">${ICONS.star}${esc(it.owner)} / ${esc(it.name)}</span>
+    <p class="info-hookline">${esc(shortHook(it))}</p>
     <div class="info-stat-grid">
       <span><b>${fmt(it.stars)}</b><small>${T.save}</small></span>
       <span><b>${fmt(it.forks)}</b><small>${T.fork}</small></span>
       ${it.language ? `<span><b>${esc(it.language)}</b><small>${T.langRank}</small></span>` : ""}
-    </div></div>`;
+      ${it.license ? `<span><b>${esc(it.license)}</b><small>License</small></span>` : ""}
+      ${freshness(it) ? `<span><b>${esc(freshness(it))}</b><small>${T.updated || ""}</small></span>` : ""}
+    </div>
+    ${(it.topics||[]).length ? `<div class="info-topics">${it.topics.slice(0,4).map(t=>`<span class="topic-chip">${esc(t)}</span>`).join("")}</div>` : ""}
+    </div>`;
   if (x.k === "install") return `<div class="info-slide info-install">
     <span class="info-label">${ICONS.code}${T.install}</span>
     <code>${esc(x.text || "")}</code></div>`;
@@ -2590,7 +2595,7 @@ function renderDeskNav() {
   document.querySelector(".topbar-shell .topbar-actions")?.before(nav);
   const rows = [
     ["search", ICONS.search, T.search], ["discover", ICONS.compass, T.navDiscover],
-    ["library", ICONS.clock, `${T.history} / ${T.later}`], ["guide", ICONS.book, T.guide],
+    ["library", ICONS.clock, `${T.history}`], ["guide", ICONS.book, T.guide],
     ["settings", ICONS.gear, T.settings],
   ];
   nav.innerHTML = rows.map(([id, ic, label]) =>
@@ -2998,7 +3003,7 @@ $("#infoBtn").addEventListener("click", async () => {
       <button class="menu-row" id="infoDiscover">${ICONS.compass}<span>${T.navDiscover}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoMe">${ICONS.person}<span>${T.navMe}${auth.user ? " · @" + esc(auth.user.login) : ""}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoNotif">${ICONS.bell}<span>${T.notifications}</span><span class="chev" aria-hidden="true">›</span></button>
-      <button class="menu-row" id="infoLibrary">${ICONS.clock}<span>${T.history} / ${T.later}</span><span class="chev" aria-hidden="true">›</span></button>
+      <button class="menu-row" id="infoLibrary">${ICONS.clock}<span>${T.history}</span><span class="chev" aria-hidden="true">›</span></button>
     </div>
     <div class="menu-list">
       <button class="menu-row" id="infoSettings">${ICONS.gear}<span>${T.settings}</span><span class="chev" aria-hidden="true">›</span></button>
