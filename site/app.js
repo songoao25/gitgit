@@ -1195,6 +1195,19 @@ function makeCard(it) {
    dots + kind badge follow, videos muted-autoplay only on the settled
    card. Horizontal swipe is direction-locked by the browser against
    the vertical feed; a swipe suppresses the tap-to-detail click. */
+/* v111 image size system: stage aspect follows the current slide's
+   real proportions (clamped), never a hard-stretched tower. OG 2:1
+   stays 2:1, screenshots 16:9, portrait news taller, info 8:5. */
+function stageAspect(media, slide) {
+  if (!media || !slide) return;
+  const img = slide.querySelector?.("img"), vid = slide.querySelector?.("video");
+  let ar = 1.6;
+  if (img?.naturalWidth) ar = img.naturalWidth / img.naturalHeight;
+  else if (vid?.videoWidth) ar = vid.videoWidth / vid.videoHeight;
+  else if (slide.classList?.contains("slide-og")) ar = 2;
+  if (slide.querySelector?.(".info-slide")) ar = 1.6;
+  media.style.setProperty("--stage-ar", String(Math.min(2.05, Math.max(1.0, ar))));
+}
 function wireCarousel(card, it) {
   const media = card.querySelector(".media");
   const track = card.querySelector(".carousel");
@@ -1220,9 +1233,11 @@ function wireCarousel(card, it) {
       slides[idx].t === "info" || el?.classList.contains("slide-loaded"));
   };
   syncBadge(0);
-  track.addEventListener("load", () => syncBadge(
-    Math.min(slides.length - 1,
-      Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))))), true);
+  track.addEventListener("load", () => {
+    const i = Math.min(slides.length - 1,
+      Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+    syncBadge(i); stageAspect(media, track.children[i]);
+  }, true);
   if (slides.length < 2) return;
   let raf = 0;
   track.addEventListener("scroll", () => {
@@ -1238,7 +1253,11 @@ function wireCarousel(card, it) {
         if (vi === idx && card.classList.contains("settled")) v.play().catch(() => {});
         else v.pause();
       });
-      if (card.classList.contains("settled")) ambFromCard(card);
+      stageAspect(media, track.children[idx]);
+      if (card.classList.contains("settled")) {
+        ambCarouselFollow(card, track);
+        ambFromCard(card);
+      }
       // preload the next slide so swiping never lands on blank
       const next = track.children[idx + 1]?.querySelector("img");
       if (next && next.loading === "lazy") next.loading = "eager";
@@ -1303,77 +1322,169 @@ function feedErrorCard() {
 }
 
 
-/* ---------- Apple Music-style adaptive background ----------
-   Dominant colors from the current card's media (OG/GIF/video first
-   frame/screenshot) wash the whole page; vertical swipe and
-   horizontal carousel both retint, CSS @property color transition
-   cross-fades. Canvas sampling cached per URL; CORS failure falls
-   back to the language color. Colors are theme-adjusted so text
-   contrast holds in both themes. */
-const ambCache = new Map();
+/* ---------- v111 intelligent ambient color system ----------
+   Four layers, one system: (1) sample — 48px center-crop (aspect
+   preserved), saturation/center/lightness weighted, near-white and
+   near-black penalized so white OG cards never wash the page dirty
+   gray; (2) palette — hue-bucketed, picks forced >=30deg apart,
+   analogous fill, neutral images stay clean neutral; (3) tone —
+   HSL lightness/saturation clamped per theme and role, never an RGB
+   mix toward black/white (that is what made it muddy); (4) follow —
+   vertical feed swipe and horizontal carousel both interpolate the
+   palette in real time with the finger, settle cross-fades via
+   @property. News cards sample too. CORS failure keeps last palette. */
+const ambCache = new Map();       // url -> palette [[r,g,b]x3] | null
+const ambCardPalette = new Map(); // full_name -> palette (feed lerp)
 let ambLast = null;
-function ambAdjust([r, g, b], dark) {
-  const mix = (c, t, k) => Math.round(c + (t - c) * k);
-  const gray = (r + g + b) / 3, boost = (c) => Math.max(0, Math.min(255, gray + (c - gray) * 1.18));
-  [r, g, b] = [boost(r), boost(g), boost(b)];
-  /* v24: wash is atmosphere only — mixed far toward theme base so the
-     bottom of the feed never becomes a saturated color slab */
-  return dark
-    ? [mix(r, 8, 0.70), mix(g, 10, 0.70), mix(b, 16, 0.68)]
-    : [mix(r, 255, 0.84), mix(g, 255, 0.84), mix(b, 255, 0.83)];
+const ambClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function ambRgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
 }
-function ambApply(colors) {
+function ambHslToRgb(h, s, l) {
+  h = ((h % 360) + 360) % 360 / 360;
+  const f = (n) => {
+    const k = (n + h * 12) % 12;
+    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return [f(0), f(8), f(4)];
+}
+/* tone: role 0 primary glow, 1 secondary, 2 deep base. Lightness is
+   pinned into a premium band per theme; saturation is tamed, never
+   boosted into neon and never grayed into mud. */
+function ambTone([r, g, b], dark, role) {
+  let [h, s, l] = ambRgbToHsl(r, g, b);
+  const neutral = s < 0.10;
+  if (neutral) { h = 222; s = 0.10; } // clean blue-gray, not dirty brown
+  if (dark) {
+    s = ambClamp(s * 0.82, neutral ? 0.08 : 0.24, [0.54, 0.46, 0.38][role]);
+    l = [0.21, 0.165, 0.125][role] + ambClamp((l - 0.5) * 0.05, -0.02, 0.02);
+  } else {
+    s = ambClamp(s * 0.68, neutral ? 0.07 : 0.20, [0.46, 0.38, 0.30][role]);
+    l = [0.895, 0.925, 0.95][role];
+  }
+  return ambHslToRgb(h, s, l);
+}
+function ambApply(colors, instant) {
   if (!colors?.length) return;
   ambLast = colors;
   const dark = document.documentElement.dataset.theme !== "light";
-  const [a, b, c] = [colors[0], colors[1] || colors[0], colors[2] || colors[0]];
-  const root = document.documentElement.style;
-  const rgb = (x) => `rgb(${ambAdjust(x, dark).join(",")})`;
-  root.setProperty("--amb-a", rgb(a));
-  root.setProperty("--amb-b", rgb(b));
-  root.setProperty("--amb-c", rgb(c));
+  const root = document.documentElement;
+  root.classList.toggle("amb-instant", !!instant);
+  [0, 1, 2].forEach((i) => {
+    const c = colors[i] || colors[0];
+    root.style.setProperty(`--amb-${"abc"[i]}`,
+      `rgb(${ambTone(c, dark, i).join(",")})`);
+  });
+  if (instant) requestAnimationFrame(() => root.classList.remove("amb-instant"));
+}
+function ambLerpApply(c1, c2, t) {
+  if (!c1 || !c2) return;
+  const mix = (a, b) => a.map((v, i) => v + ((b[i] ?? v) - v) * t);
+  ambApply([0, 1, 2].map((i) => mix(c1[i] || c1[0], c2[i] || c2[0])), true);
 }
 function ambSample(src) {
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 24;
+  const sw = src.videoWidth || src.naturalWidth || src.width;
+  const sh = src.videoHeight || src.naturalHeight || src.height;
+  if (!sw || !sh) return null;
+  const N = 48, cv = document.createElement("canvas");
+  cv.width = cv.height = N;
   const ctx = cv.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(src, 0, 0, 24, 24);
-  const d = ctx.getImageData(0, 0, 24, 24).data;
-  const buckets = new Map();
-  for (let i = 0; i < d.length; i += 4) {
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-    const sat = mx ? (mx - mn) / mx : 0;
-    const key = `${r >> 5},${g >> 5},${b >> 5}`;
-    const cur = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0, w: 0 };
-    const w = 1 + sat * 3;
-    cur.n++; cur.r += r * w; cur.g += g * w; cur.b += b * w; cur.w += w;
-    buckets.set(key, cur);
+  const side = Math.min(sw, sh);
+  ctx.drawImage(src, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, N, N);
+  const d = ctx.getImageData(0, 0, N, N).data;
+  const hues = new Map(); let neutral = { r: 0, g: 0, b: 0, w: 0 }, totalW = 0, chromaW = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = (y * N + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+    if (d[i + 3] < 200) continue;
+    const [h, s, l] = ambRgbToHsl(r, g, b);
+    const center = 1 - 0.45 * Math.hypot(x / N - 0.5, y / N - 0.5) * 2;
+    const lightPen = l > 0.93 ? 0.10 : l < 0.05 ? 0.18 : 1 - Math.abs(l - 0.5) * 0.55;
+    const w = center * lightPen * (0.22 + Math.pow(s, 1.4) * 2.6);
+    totalW += w;
+    if (s < 0.12) { neutral.r += r * w; neutral.g += g * w; neutral.b += b * w; neutral.w += w; continue; }
+    chromaW += w;
+    const key = Math.floor(h / 12);
+    const cur = hues.get(key) || { r: 0, g: 0, b: 0, w: 0, h: 0 };
+    cur.r += r * w; cur.g += g * w; cur.b += b * w; cur.w += w; cur.h += h * w;
+    hues.set(key, cur);
   }
-  return [...buckets.values()]
-    .sort((x, y) => y.w - x.w).slice(0, 3)
-    .map((x) => [x.r / x.w, x.g / x.w, x.b / x.w]);
+  if (!totalW) return null;
+  const avg = (c) => [c.r / c.w, c.g / c.w, c.b / c.w];
+  /* neutral image (white OG, grayscale shot): clean neutral palette,
+     analogous cool shift — never a dirty warm-gray wash */
+  if (chromaW / totalW < 0.16 || !hues.size) {
+    const base = neutral.w ? avg(neutral) : [120, 130, 145];
+    const [h, s] = ambRgbToHsl(...base);
+    return [base,
+      ambHslToRgb(h + 24, Math.max(s, 0.14), 0.5),
+      ambHslToRgb(h - 18, Math.max(s, 0.10), 0.42)];
+  }
+  const ranked = [...hues.values()].sort((a, b) => b.w - a.w)
+    .map((c) => ({ rgb: avg(c), h: c.h / c.w, w: c.w }));
+  const picks = [];
+  for (const c of ranked) {
+    if (picks.every((p) => {
+      const dh = Math.abs(p.h - c.h) % 360;
+      return Math.min(dh, 360 - dh) >= 30;
+    })) picks.push(c);
+    if (picks.length === 3) break;
+  }
+  const [ph, ps] = ambRgbToHsl(...picks[0].rgb);
+  while (picks.length < 3) {
+    const shift = picks.length === 1 ? 32 : -28;
+    picks.push({ rgb: ambHslToRgb(ph + shift, ps * 0.85, 0.48), h: ph + shift });
+  }
+  return picks.map((p) => p.rgb);
 }
-function ambFromCard(card) {
-  const track = card.querySelector(".carousel");
-  if (!track) return;
-  const idx = Math.min(track.children.length - 1,
-    Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
-  const slide = track.children[idx];
-  const vid = slide?.querySelector("video");
-  const img = slide?.querySelector("img");
-  const url = vid?.currentSrc || vid?.src || img?.currentSrc || img?.src;
+function ambSlideUrl(slide) {
+  const vid = slide?.querySelector("video"), img = slide?.querySelector("img");
+  return vid?.currentSrc || vid?.src || img?.currentSrc || img?.src || "";
+}
+function ambEnsure(url, vid, done) {
   if (!url) return;
-  if (ambCache.has(url)) { ambApply(ambCache.get(url)); return; }
-  const done = (colors) => { ambCache.set(url, colors); if (card.classList.contains("settled")) ambApply(colors); };
+  if (ambCache.has(url)) { const c = ambCache.get(url); if (c) done(c); return; }
+  const finish = (colors) => { ambCache.set(url, colors); if (colors) done(colors); };
   if (vid && vid.readyState >= 2) {
-    try { done(ambSample(vid)); return; } catch { /* tainted: fall through */ }
+    try { finish(ambSample(vid)); return; } catch { /* tainted */ }
   }
   const probe = new Image();
   probe.crossOrigin = "anonymous";
-  probe.onload = () => { try { done(ambSample(probe)); } catch { ambCache.set(url, null); } };
+  probe.onload = () => { try { finish(ambSample(probe)); } catch { ambCache.set(url, null); } };
   probe.onerror = () => ambCache.set(url, null);
   probe.src = url;
+}
+function ambFromCard(card) {
+  const track = card.querySelector(".carousel");
+  let slide = null, url = "", vid = null;
+  if (track) {
+    const idx = Math.min(track.children.length - 1,
+      Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+    slide = track.children[idx];
+    vid = slide?.querySelector("video");
+    url = ambSlideUrl(slide);
+  } else {
+    const img = card.querySelector(".news-img");
+    url = img?.currentSrc || img?.src || "";
+  }
+  if (!url) return;
+  ambEnsure(url, vid, (colors) => {
+    if (card.dataset.full) ambCardPalette.set(card.dataset.full, colors);
+    if (card.classList.contains("settled")) ambApply(colors);
+  });
+}
+/* carousel follow: palette interpolates with scroll fraction */
+function ambCarouselFollow(card, track) {
+  const pos = track.scrollLeft / Math.max(1, track.clientWidth);
+  const i = Math.floor(pos), frac = pos - i;
+  const c1 = ambCache.get(ambSlideUrl(track.children[i]));
+  const c2 = ambCache.get(ambSlideUrl(track.children[i + 1]));
+  if (c1 && c2 && frac > 0.01) ambLerpApply(c1, c2, frac);
+  else if (c1) ambApply(c1, frac > 0.01);
 }
 new MutationObserver(() => { if (ambLast) ambApply(ambLast); })
   .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -1452,6 +1563,10 @@ const observer = new IntersectionObserver((entries) => {
         const d = Math.min(1, Math.abs(pos - i));
         inner.style.transform = `scale(${1 - d * 0.02})`;
       }
+      const i0 = Math.floor(pos), frac = pos - i0;
+      const p1 = ambCardPalette.get(cards[i0]?.dataset?.full);
+      const p2 = ambCardPalette.get(cards[i0 + 1]?.dataset?.full);
+      if (p1 && p2 && frac > 0.01 && frac < 0.99) ambLerpApply(p1, p2, frac);
     });
   }, { passive: true });
 })();
@@ -3525,6 +3640,11 @@ function openNewsSharePreview(it) {
   });
 }
 function wireNewsCard(card, it) {
+  const nimg = card.querySelector(".news-img");
+  const setAr = () => { if (nimg?.naturalWidth)
+    card.querySelector(".news-media")?.style.setProperty("--stage-ar",
+      String(Math.min(2.05, Math.max(1.0, nimg.naturalWidth / nimg.naturalHeight)))); };
+  if (nimg?.complete) setAr(); else nimg?.addEventListener("load", setAr);
   card.querySelectorAll('[data-act="news"]').forEach((el) =>
     el.addEventListener("click", () => openNewsPost(it)));
   card.querySelector(".act-share")?.addEventListener("click", () =>

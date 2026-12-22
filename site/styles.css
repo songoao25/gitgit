@@ -3426,7 +3426,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 }
 /* v37 phone/tablet same centered group (later display:flex rule had
    dropped justify-content, pooling all leftover space at the top) */
-.card-inner { justify-content: center; }
+.card-inner { justify-content: flex-start; padding-top: clamp(var(--sp-16), 5svh, var(--sp-48)); }
 .card-inner { padding-top: 0; }
 /* v37 cover stage 16/10 at every size: taller stage fills the
    screen, media contain complete inside (never cropped) */
@@ -4884,3 +4884,57 @@ input, textarea { font-size: 16px; }
 }
 .tr-toggle:hover, .tr-toggle[aria-pressed="true"] { color: var(--accent); }
 .stats .tr-toggle, .detail-meta .tr-toggle, .news-source .tr-toggle { margin-left: auto; }
+
+/* ---------- v111 intelligent ambient + image size system ----------
+   Whole page washes in the current project's theme colors (Apple
+   Music restore + upgrade): three toned glows, top strongest,
+   bottom a deep base — atmosphere, never a slab, never muddy.
+   Palette interpolation during swipes is instant (finger-locked);
+   settle cross-fades 720ms via @property. */
+html.amb-instant { transition: none; }
+body {
+  background:
+    radial-gradient(130% 72% at 14% -10%, color-mix(in srgb, var(--amb-a) 92%, transparent), transparent 64%),
+    radial-gradient(115% 60% at 92% 8%, color-mix(in srgb, var(--amb-b) 70%, transparent), transparent 60%),
+    radial-gradient(140% 84% at 50% 116%, color-mix(in srgb, var(--amb-c) 52%, transparent), transparent 66%),
+    linear-gradient(180deg, color-mix(in srgb, var(--amb-b) 26%, transparent), transparent 42%),
+    var(--bg-deep);
+  background-attachment: fixed;
+}
+/* image size: stage follows slide proportions, capped — no hard
+   stretch, no letterbox tower. Leftover height becomes breathing
+   room around the group, filled by the ambient wash. */
+.card-inner { justify-content: flex-start; padding-top: clamp(var(--sp-16), 5svh, var(--sp-48)); }
+.card .media {
+  flex: none; width: 100%;
+  aspect-ratio: var(--stage-ar, 1.6);
+  max-height: 54svh; min-height: 0;
+  margin-inline: auto;
+  transition: aspect-ratio 420ms var(--ease-smooth);
+  box-shadow: var(--edge-hl),
+    0 18px 44px color-mix(in srgb, var(--amb-a) 34%, transparent),
+    0 8px 24px var(--c-009914b0);
+}
+@media (min-width: 700px) { .card .media { max-height: 58svh; } }
+@media (max-height: 700px) { .card .media { max-height: 46svh; } }
+/* letterbox fill: same image blurred, theme-aware — dark deepens,
+   light lifts (never dark bands on a light page); palette veil on
+   top ties the stage to the page wash. */
+.carousel .slide::before, .news-media::before {
+  filter: blur(48px) saturate(1.14) brightness(0.56);
+}
+html[data-theme="light"] .carousel .slide::before,
+html[data-theme="light"] .news-media::before {
+  filter: blur(48px) saturate(0.82) brightness(1.16);
+  opacity: 0.55;
+}
+.carousel .slide::after, .news-media::after {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(90% 70% at 20% 0%, color-mix(in srgb, var(--amb-a) 30%, transparent), transparent 62%),
+    linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--amb-c) 34%, transparent));
+}
+.carousel .slide-media, .news-img { z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .card .media { transition: none; }
+}

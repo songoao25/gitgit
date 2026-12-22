@@ -58,7 +58,7 @@ check("v24 track/slider/chip same capsule", (css.match(/corner-shape: squircle/g
 check("v24 no channel mask crescent", css.includes("mask-image: none; -webkit-mask-image: none;\n}\n#channels .chip"));
 check("v24 cover biased rhythm", css.includes("padding-top: clamp(var(--sp-20), 7svh, var(--sp-68))"));
 check("v24 rail aligned bottom", css.includes(".rail-actions { right: var(--sp-14); bottom: calc(var(--sp-30)"));
-check("v24 ambient restrained", css.includes("var(--amb-c) 34%") && app.includes("mix(r, 8, 0.70)"));
+check("v111 ambient tone system", app.includes("ambTone") && app.includes("ambCarouselFollow") && css.includes("var(--amb-c) 52%"));
 check("v24 fine badge/dots", css.includes(".carousel-dots .dot { width: 5px") && css.includes("font-size: 11.5px"));
 
 // HARD CONSTRAINT (松松 2026-12-21): component library is enforced, not
@@ -190,7 +190,7 @@ check("v40 readme license filter", app.includes("function cleanSummary") && app.
 check("v40 no static inline styles", !/style="(font|margin|color|padding)/.test(app));
 {
   const defined = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]));
-  const jsInjected = new Set(["--lang", "--amb-a", "--amb-b", "--amb-c", "--sheet-p", "--px", "--py"]);
+  const jsInjected = new Set(["--lang", "--amb-a", "--amb-b", "--amb-c", "--sheet-p", "--px", "--py", "--stage-ar"]);
   const undef = [...new Set([...css.matchAll(/var\((--[a-z0-9-]+)/gi)].map((m) => m[1]))]
     .filter((v) => !defined.has(v) && !jsInjected.has(v));
   check("v40 no undefined css vars " + undef.join(","), undef.length === 0);
@@ -364,6 +364,9 @@ check("v55 ptr retracts and cancels", app.includes("touchcancel") && app.include
 check("v55 channel horizontal swipe", app.includes("wireChannelSwipe")
   && app.includes("Math.abs(mx) > Math.abs(my) * 1.4"));
 
+check("v111 image size by aspect", app.includes("stageAspect") && css.includes("aspect-ratio: var(--stage-ar, 1.6)") && css.includes("max-height: 54svh"));
+check("v111 ambient hue-separated palette", app.includes(">= 30") && app.includes("chromaW / totalW < 0.16") && app.includes("ambLerpApply"));
+check("v111 news ambient sampled", app.includes('querySelector(".news-img")') && css.includes('html[data-theme="light"] .carousel .slide::before'));
 check("v55 octicons official semantic", app.includes("compass=telescope")
   && app.includes("M8 16a2 2 0 0 0 1.985-1.75")
   && app.includes("M6.766 11.328")
