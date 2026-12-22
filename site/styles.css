@@ -4944,7 +4944,14 @@ html[data-theme="light"] .news-media::before {
 .topic-chip, .smart-chip { min-width: 0; max-width: 100%; overflow: visible; text-overflow: clip; white-space: nowrap; }
 .card-info { padding-right: var(--sp-76); margin-top: 0; }
 @media (min-width: 1024px) { .card-info { padding-right: 0; } }
-.card-inner { justify-content: center; padding-top: 0; }
+/* v116 vertical rhythm ONE system: fixed breathing under topbar
+   (card padding-top), leftover splits 2:3 top:bottom via spacers
+   so group centre sits above mid — short cards never leave a top
+   void; long cards shrink spacers to 0 and info anchors bottom. */
+.card-inner { height: 100%; justify-content: flex-start; padding-top: 0; gap: 0; }
+.card-inner::before { content: ""; flex: 2 1 0; min-height: 0; max-height: var(--sp-72); }
+.card-inner::after { content: ""; flex: 3 1 0; min-height: 0; }
+.card-info { margin-top: var(--sp-18); }
 .card .media {
   flex: none; width: 100%; height: auto;
   aspect-ratio: var(--stage-ar, 1.6);
