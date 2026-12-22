@@ -1146,7 +1146,9 @@ function slideHTML(x, first, it) {
   return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:url('${esc(x.u)}')">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" data-load="slide" data-err="slide"></div>`;
 }
 function cardSummary(it) {
-  const raw = String(it.summary_zh || it.summary || it.description || "");
+  /* v149 language-consistent summary: zh pool summary only in zh UI,
+     English UI never leaks summary_zh (screenshot audit 2026-12-22) */
+  const raw = String((LANG === "zh" ? (it.summary_zh || it.summary) : it.summary) || it.description || "");
   const para = raw.split(/\n\s*\n/).map((x) => plainMdText(x).replace(/\s+/g, " ").trim())
     .find((x) => x.length >= 40 && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation/i.test(x)) || "";
   return cleanSummary(para).slice(0, 420);

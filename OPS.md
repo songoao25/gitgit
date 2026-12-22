@@ -20,8 +20,8 @@
 ## 已知硬限制
 - GitHub 无推荐/Trending 官方 API：推荐为每小时快照池+本地个性化，非实时。
 - 未登录访客 GitHub API 60 次/时/IP：搜索/主页可能限流，靠缓存与池兜底。
-- iPhone Safari 无 backdrop 折射：玻璃材质为近透明薄边方案。
-- Star 状态回显最多取最近 300 个 starred。
+- 液态玻璃已抛弃（2026-12-21 定版）：纯 CSS 表面，禁再引入。
+- Star 状态回显分页至最近 1000 个 starred（v137）。
 
 ## 备份推送（常驻规矩，2026-12-21 定版）
 - 任何部署上线同批 commit+push 到 github.com/songoao25/gitgit（`python3 push_repo.py`，新文件先登记进其 FILES 清单），推送后回读仓 head/topics。

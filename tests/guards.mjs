@@ -454,5 +454,6 @@ check("v145 readme task list no raw text", app.includes("function plainMdText") 
 check("v146 typo stage ratio + discover pill", css.includes("calc(38svh * 1.6)") && css.includes("calc(42svh * 1.6)") && css.includes(".discover-channels .chip {") && css.includes("corner-shape: round"));
 check("v147 server fetch timeouts + auth single avatar", readFileSync(new URL("../site/functions/api/auth/logout.js",import.meta.url),"utf8").includes("AbortSignal.timeout(5000)") && readFileSync(new URL("../site/functions/api/following-feed.js",import.meta.url),"utf8").includes("AbortSignal.timeout(8000)") && css.includes("#authBtn:has(img) .avatar-fallback { display: none !important; }") && css.includes(".page-shell-head .profile-top-actions .btn { corner-shape: round; }"));
 check("v148 single avatar system", css.includes(".avatar-wrap:has(> img) > .avatar-fallback") && css.includes(".rail-avatar-btn:has(> img) > .avatar-fallback"));
+check("v149 summary language consistent", app.includes("v149 language-consistent summary") && app.includes('LANG === "zh" ? (it.summary_zh || it.summary) : it.summary') && !app.includes("it.summary_zh || it.summary || it.description"));
 process.exit(fails ? 1 : 0);
 

@@ -4598,3 +4598,5 @@ body[data-view="discover"] .discover-chip[data-topic] {
 #authBtn:has(img) .avatar-fallback { display: none !important; }
 .rail-avatar-btn { position: relative; }
 .rail-avatar-btn img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* v149 audit batch: language-consistent card summary (en never summary_zh) */

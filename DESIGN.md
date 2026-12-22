@@ -152,7 +152,7 @@
 - 安全区 env(safe-area-inset-*) 全覆盖；100svh/dvh；横屏矮屏
   媒体限高、字阶收小。
 
-### 液态玻璃（gentpan/liquidglass 定版）
+### 液态玻璃（gentpan/liquidglass 定版）— superseded（2026-12-21 松松定版抛弃，纯 CSS 表面，禁再引入；现行见 COMPONENTS v131/v140）
 - 引擎 site/liquid-glass.js（MIT vendored）+ 接线 site/glass.js：
   自身像素 SVG 位移折射，Safari/Chrome/Firefox 全真折射，
   不靠 backdrop-filter:url。选型正本 LIQUID-GLASS.md。
@@ -248,7 +248,7 @@
 ## v23 轮廓与光源（2026-12-21 松松批圆角双层描边后定版）
 全站圆角单源轮廓 + 左上统一光源，细则见 COMPONENTS.md「v23 圆角轮廓单源 + 光源规范」。守卫 tests/guards.mjs 含轮廓/光源/居中/封面边距断言，部署前必跑。
 
-## iOS 27 液态玻璃体系（2026-12-21 定版，全站统一）
+## iOS 27 液态玻璃体系（2026-12-21 定版，全站统一）— superseded（液态玻璃已抛弃；圆角/空间/光源/动效条目仍现行，材质以纯 CSS 表面为准）
 - 材质：液态玻璃只用于浮动关键控件（顶栏钮/频道指示/侧轨圆），gentpan/liquidglass 真折射；列表/卡片/sheet 按钮用普通表面（--card/--card-2）保性能与轮廓干净。玻璃底色深 0.84/浅 0.90 保易读。
 - 圆角：连续曲率 squircle 全站（corner-shape 优先、超椭圆 clip 兜底），令牌 xs8/sm12/md16/lg20/xl24/sheet28/pill；同心圆角外=内+间距；单源轮廓（见 COMPONENTS v23）。
 - 空间：8pt 网格；页面边距封面 12、sheet 内容 20、分组卡行高 52、触控 ≥44；安全区 env(safe-area-inset-*) 全覆盖。

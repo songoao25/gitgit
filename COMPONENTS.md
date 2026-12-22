@@ -270,3 +270,5 @@
 - v147 审计批：服务端 logout/following-feed fetch 全加超时（弱网不挂起）；桌面账号行只显示真实头像（initial fallback 有图必隐藏，量测断言）；PageShell 动作胶囊 corner-shape round 真圆角。
 
 - v148 单头像体系：全站头像 initial fallback 只在无真图时显示（有 img 必隐藏，含侧轨/作者/主页/账号行），禁重复头像。
+
+- v149 审计批：卡片摘要语言一致（中文界面优先 summary_zh，英文界面只用 summary/description，禁串中文摘要）；DESIGN/OPS 液态玻璃与星标 300 旧口径标 superseded/更新。
