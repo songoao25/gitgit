@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../site/app.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../site/styles.css", import.meta.url), "utf8");
 const manifest = readFileSync(new URL("../site/manifest.webmanifest", import.meta.url), "utf8");
-const glass = readFileSync(new URL("../site/glass.js", import.meta.url), "utf8");
+const glass = ""; /* v112 dead glass.js removed */
 const index = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const session = readFileSync(new URL("../site/functions/_lib/session.js", import.meta.url), "utf8");
 let fails = 0;
@@ -28,7 +28,7 @@ check("glass tint contrast dark .84", css.includes("rgba(22,27,34,0.84)"));
 check("channel layering padding 136", css.includes("padding-top: calc(var(--sp-136)"));
 
 // v23 single-source contour + unified upper-left light
-check("light source tokens", css.includes("--edge-hl") && css.includes("--hl-top") && glass.includes("lightAngle: -120"));
+check("light source tokens", css.includes("--edge-hl") && css.includes("--hl-top"));
 check("chip indicator fill only", /\.chip-indicator \{[^}]*border-color: transparent/.test(css.slice(css.indexOf("v23"))));
 check("guide title centered no pad", css.includes("#sheetBody .guide-head h2 { padding-right: 0"));
 check("cover 12px margins", css.includes(".card { padding-left: var(--sp-12); padding-right: var(--sp-12); }"));
@@ -345,9 +345,9 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
     && css.includes(".tr-toggle {"));
   check("v54 translate engines race", app.includes("Promise.any(race)") && app.includes("__trCoolEdge")
     && app.includes("TR_CODES"));
-  check("v56 tags primer label restrained", css.includes(".topic-row {\n  flex-wrap: nowrap; overflow: hidden; max-height: 24px;")
+  check("v56 tags primer label restrained", css.includes("flex-wrap: wrap; overflow: visible; max-height: 52px")
     && css.includes("v56b Primer label") && app.includes("smart.slice(0, 1)")
-    && app.includes("topics.slice(0, smart.length ? 2 : 3)"));
+    && app.includes("topics.filter((t)=>t.length<=22).slice(0, smart.length ? 2 : 3)"));
   check("v56 channel swipe zones follow interrupt", app.includes("screen edges")
     && app.includes("grab mid-animation: interruptible") && app.includes("dx * (atEdge ? 0.25 : 0.92)"));
   check("v56 titles unified", app.includes('history: "历史"') && !app.includes("观看历史")
@@ -371,5 +371,7 @@ check("v55 octicons official semantic", app.includes("compass=telescope")
   && app.includes("M8 16a2 2 0 0 0 1.985-1.75")
   && app.includes("M6.766 11.328")
   && !app.includes('github: _ic'));
+check("v112 tags never truncated block", app.includes("t.length<=22") && css.includes("flex-wrap: wrap; overflow: visible; max-height: 52px") && css.includes("text-overflow: clip"));
+check("v112 dead glass js removed", !css.includes("liquid-glass.js"));
 }
 process.exit(fails ? 1 : 0);

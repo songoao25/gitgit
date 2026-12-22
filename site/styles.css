@@ -4938,3 +4938,32 @@ html[data-theme="light"] .news-media::before {
 @media (prefers-reduced-motion: reduce) {
   .card .media { transition: none; }
 }
+
+/* v112 system audit: tag row never clipped by rail — chips shrink
+   with ellipsis inside info column (rail room already reserved). */
+.topic-row { max-width: 100%; }
+.topic-chip, .smart-chip { min-width: 0; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-info { padding-right: var(--sp-76); }
+@media (min-width: 1024px) { .card-info { padding-right: 0; } }
+
+/* v112b tags: long topic wraps whole or is dropped, never clipped
+   into a truncated block segment. */
+.topic-row { flex-wrap: wrap; overflow: visible; max-height: 52px; }
+.topic-chip, .smart-chip { max-width: 100%; overflow: visible; text-overflow: clip; }
+
+/* v112 content balance: media+info group centred as one unit,
+   leftover height splits top/bottom instead of bottom void. */
+.card-inner { justify-content: center; padding-top: 0; }
+
+/* v112b balance: stage grows, info anchors bottom — no top/bottom void */
+.card-inner { justify-content: flex-start; padding-top: clamp(var(--sp-8), 2svh, var(--sp-20)); }
+.card .media { max-height: 60svh; }
+.card-info { margin-top: auto; }
+
+/* v112c stage absorbs leftover (contain+ambient fill), info bottom */
+.card .media { flex: 1 1 0; aspect-ratio: auto; max-height: none; min-height: var(--sp-190); }
+.card-info { margin-top: 0; }
+
+/* v112d stage capped 52svh, group top-biased, info natural */
+.card .media { flex: none; height: min(52svh, 460px); aspect-ratio: auto; }
+.card-inner { justify-content: flex-start; }

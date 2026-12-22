@@ -1153,7 +1153,7 @@ function cardHTML(it) {
         ${needsTranslate(shortHook(it) + " " + cardSummary(it)) ? trToggleHTML() : ""}
       </div>
       ${(smart.length || topics.length) ? `<div class="topic-row">${smart.slice(0, 1).map((t) =>
-        `<span class="smart-chip">${esc(t)}</span>`).join("")}${topics.slice(0, smart.length ? 2 : 3).map((t) =>
+        `<span class="smart-chip">${esc(t)}</span>`).join("")}${topics.filter((t)=>t.length<=22).slice(0, smart.length ? 2 : 3).map((t) =>
         `<button class="topic-chip" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
     </div>
   </div>
@@ -1888,21 +1888,23 @@ async function loadFeedPool() {
   if (feedPool) return feedPool;
   if (feedPoolPromise) return feedPoolPromise;
   feedPoolPromise = (async () => {
-    let lastErr = null;
-    for (const url of FEED_URLS) {
-      try {
-        const res = await fetchTimeout(url, { cache: "no-cache" }, 5000);
-        if (!res.ok) throw new Error(`feed ${res.status}`);
-        const data = await res.json();
-        if (!Array.isArray(data.items) || data.items.length < 20 ||
-            !data.items.every((i) => i && i.full_name && i.owner && i.name))
-          throw new Error("feed invalid");
-        feedPool = { generated_at: data.generated_at, items: data.items,
-          byName: new Map(data.items.map((i) => [i.full_name, i])) };
-        return feedPool;
-      } catch (e) { lastErr = e; }
-    }
-    throw lastErr || new Error("feed failed");
+    /* both sources, pick fresher generated_at (never stale-first) */
+    const got = await Promise.allSettled(FEED_URLS.map(async (url) => {
+      const res = await fetchTimeout(url, { cache: "no-cache" }, 5000);
+      if (!res.ok) throw new Error(`feed ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data.items) || data.items.length < 20 ||
+          !data.items.every((i) => i && i.full_name && i.owner && i.name))
+        throw new Error("feed invalid");
+      return data;
+    }));
+    const ok = got.filter((g) => g.status === "fulfilled").map((g) => g.value)
+      .sort((a, b) => Date.parse(b.generated_at || 0) - Date.parse(a.generated_at || 0));
+    if (!ok.length) throw new Error("feed failed");
+    const data = ok[0];
+    feedPool = { generated_at: data.generated_at, items: data.items,
+      byName: new Map(data.items.map((i) => [i.full_name, i])) };
+    return feedPool;
   })();
   try { return await feedPoolPromise; }
   finally { feedPoolPromise = null; }

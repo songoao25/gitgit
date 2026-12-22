@@ -3,3 +3,5 @@ screenshots/
 wrangler_run.py
 .wrangler/
 .refresh-token
+.android-release-keystore
+.android-release-keystore.pass

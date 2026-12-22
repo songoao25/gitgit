@@ -170,7 +170,6 @@ async function main() {
   for (const it of items) {
     it.score = scoreRepo(it, now);
     it.channels = channelTags(it);
-    delete it.last_seen;
   }
   items.sort((a, b) => b.score - a.score);
 
@@ -179,6 +178,7 @@ async function main() {
     if (it.topics) it.topics = it.topics.slice(0, 8);
     if (it.media_list) it.media_list = it.media_list.slice(0, 6);
   }
+  if (searchOk < 12) { console.error(`search_ok=${searchOk} below gate; keeping previous feed.json`); process.exit(1); }
   if (items.length < 200 && (prev.items || []).length >= 200) {
     console.error(`pool collapsed to ${items.length}; keeping previous feed.json`);
     process.exit(1);

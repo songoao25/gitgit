@@ -3,11 +3,11 @@
 ## 架构与额度
 - 推荐池：GitHub Actions 每小时（UTC :23，避开整点调度拥堵；巡查 UTC :17/:47，池龄 >70 分钟自动补触发）`scripts/build-feed.mjs` 抓取生成 `site/feed.json` 提交回仓；浏览器从 raw.githubusercontent 拉取、失败回退站内 `/feed.json`，本地排序。Cloudflare 只托管静态 + auth/star/fork/follow 薄接口，KV 零依赖。**池归 Actions 所有：`push_repo.py` 不得推送本地 `site/feed.json`**（2026-12-21 事故：本地旧池随每次部署推送覆盖 Actions 新池，`generated_at` 停滞 5 小时+；已改为 FILES 排除 feed.json + `base_tree` 保留远端文件）。
 - 额度：Actions 公开仓免费（GITHUB_TOKEN）；访客公开读走其 IP 额度（未登录 60/时，限流有缓存/池兜底+人话提示）；star/fork/关注走用户自己令牌额度。Pages Functions 只在登录/动作时计请求。
-- 监控：每月看一次 Cloudflare Pages 请求量与 Actions 成功率（仓 Actions 页）；feed.json `generated_at` 超过 3 小时未更新即查 Actions。池子 <200 时构建脚本拒绝覆盖旧池并以失败告警（Actions 红叉 + GitHub 邮件）。
+- 监控（成体系，2026-12-22 定）：CF 全部额度（KV/D1/Workers/Pages Functions/Analytics Engine）按 10%/20%/30%/50%/70%/90% 分级盯守，单小时消耗突增（快速消耗）立即定位来源并制止、报告松松审核后才继续高写入；gitgit 本体零 KV（gitgit-feed worker 已删），评论 D1 与匿名统计 AE 量级远低于免费额度。Muse 定时每小时查池龄 >70 分钟 dispatch 刷池（不存令牌第三方），成功静默、失败或池龄 >2 小时报告。池子 <200 时构建脚本拒绝覆盖旧池并以失败告警（Actions 红叉 + GitHub 邮件）。
 
 ## 登录系统
-- OAuth Authorization Code + PKCE S256 + state；state/verifier 封存在 10 分钟 AES-GCM httpOnly cookie；会话为 AES-GCM 加密 httpOnly+Secure+SameSite=Lax cookie（30 天），令牌 JS 不可读、不进日志/localStorage；密钥由 Client Secret 派生。
-- 最小权限 `public_repo read:user user:follow`。失败原因分 state/token/secret/user/denied/soon，前端人话提示+重试 sheet（denied/secret 不自动弹）。
+- OAuth Authorization Code + PKCE S256 + state；state/verifier 封存在 10 分钟 AES-GCM httpOnly cookie；会话为 AES-GCM 加密 httpOnly+Secure+SameSite=Lax cookie（90 天滑动续期），令牌 JS 不可读、不进日志/localStorage；密钥由 Client Secret 派生。
+- 权限 `public_repo read:user user:follow notifications`（通知中心需 notifications，旧登录需重登一次授权）。失败原因分 state/token/secret/user/denied/soon，前端人话提示+重试 sheet（denied/secret 不自动弹）。
 - 令牌被撤销/过期：动作接口回 401，前端清登录态并走统一重登录，pending 动作只执行一次（执行前清除）。
 - 密钥轮换：GitHub OAuth App 重新生成 Client Secret → Cloudflare Pages 环境变量 `GITHUB_CLIENT_SECRET` 更新 → 重新部署。轮换会使全部现有会话失效（加密密钥随之变化），用户需重新登录，属预期。Client ID 不变。切勿把 secret 写进仓/日志/聊天。
 
