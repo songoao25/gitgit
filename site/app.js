@@ -37,7 +37,7 @@ const STR = {
     statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数，不存个人信息、账号、仓库或 IP。",
     disclaimer: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     disclaimerEn: "gitgit is a small independent tool, not affiliated with GitHub.",
-    close: "关闭",
+    close: "关闭", back: "返回", menu: "菜单", channelsLabel: "频道", detailLabel: "详情", desktopNav: "桌面导航", skipToFeed: "跳到信息流", footnote: (n) => `脚注 ${n}`, taskDone: "已完成", taskTodo: "待办",
     navHome: "首页", navDiscover: "发现", navMe: "个人主页", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知，刷到好项目星标一下", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
     works: "作品", liked: "星标", forksTab: "复刻", followers: "粉丝", followingCount: "关注", likesCount: "获星", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
@@ -100,7 +100,7 @@ const STR = {
     statsNote: "Anonymous stats: only total counts of visits, sign-ins, stars and forks. No personal data, accounts, repos or IPs are stored.",
     disclaimer: "gitgit is a small independent tool, not affiliated with GitHub.",
     disclaimerEn: "gitgit 是独立小工具，和 GitHub 官方没关系。",
-    close: "Close",
+    close: "Close", back: "Back", menu: "Menu", channelsLabel: "Channels", detailLabel: "Detail", desktopNav: "Desktop navigation", skipToFeed: "Skip to feed", footnote: (n) => `Footnote ${n}`, taskDone: "Done", taskTodo: "To do",
     navHome: "Home", navDiscover: "Discover", navMe: "Profile", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications yet", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
     works: "Works", liked: "Starred", forksTab: "Forks", followers: "Followers", followingCount: "Following", likesCount: "Stars", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
@@ -140,6 +140,28 @@ const STR = {
 const T = STR[LANG];
 document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
 document.title = LANG === "zh" ? "gitgit — 像刷抖音一样刷 GitHub" : "gitgit — Swipe GitHub like a feed";
+/* v170 localized accessible chrome: static index.html labels are only
+   pre-JS fallbacks. Once the interface language is known, every
+   landmark/control name follows it — Chinese UI must not announce
+   Channels/Detail/Back/Close in English (and vice versa). */
+function applyChromeLabels() {
+  const setLabel = (sel, label) => document.querySelector(sel)?.setAttribute("aria-label", label);
+  const skip = document.querySelector(".skip-link");
+  if (skip) skip.textContent = T.skipToFeed;
+  setLabel("#channels", T.channelsLabel);
+  setLabel("#infoBtn", T.menu);
+  setLabel("#detailRail", T.detailLabel);
+  setLabel("#deskNav", T.desktopNav);
+  setLabel("#sheetClose", T.close);
+  setLabel("#feed", T.navHome);
+  setLabel("#profile", T.navMe);
+  setLabel("#discover", T.navDiscover);
+  setLabel("#settings", T.settings);
+  setLabel("#search", T.search);
+  setLabel("#library", T.history);
+  setLabel("#notifications", T.notifications);
+}
+applyChromeLabels();
 
 const CHANNEL_IDS = ["recommend", "following", "news"];
 const DISCOVER_CHANNEL_IDS = ["today", "new", "ai", "selfhosted", "tools", "fun", "python", "typescript", "rust", "go"];
@@ -506,7 +528,7 @@ function errorState(text, retryId) {
 /* v125 PageShell: every secondary page (profile/settings/search/ */
 function pageShell({ title, backId, actions = "", body = "", wrap = true }) {
   const head = `<div class="profile-topbar page-shell-head">
-      ${backId ? `<button class="icon-btn" id="${backId}" aria-label="Back">${ICONS.back}</button>` : `<span class="icon-btn" aria-hidden="true"></span>`}
+      ${backId ? `<button class="icon-btn" id="${backId}" aria-label="${T.back}">${ICONS.back}</button>` : `<span class="icon-btn" aria-hidden="true"></span>`}
       <span class="profile-top-name page-shell-title">${esc(title)}</span>
       <span class="profile-top-actions">${actions || `<span class="icon-btn" aria-hidden="true"></span>`}</span>
     </div>`;
@@ -633,6 +655,13 @@ addEventListener("keydown", (e) => {
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
+/* v170 dialog name follows the visible sheet heading; the return
+   stack carries the previous name so popping back never announces
+   the sheet that was just closed. */
+function syncSheetLabel(fallback = "") {
+  const heading = sheetBodyEl.querySelector("h2, h3")?.textContent?.trim();
+  sheetEl.setAttribute("aria-label", heading || fallback || T.detailLabel);
+}
 function setSheetFull(full) {
   if (sheetMode === "comments") full = false; /* comments: half sheet, never full */
   sheetFull = full;
@@ -641,13 +670,15 @@ function setSheetFull(full) {
 function openSheet(html, mode = "", reopen = null) {
   if (sheetOpen && sheetState !== "closing" && !sheetRestoring) {
     sheetStack.push({ html: sheetBodyEl.innerHTML, mode: sheetMode,
-      full: sheetFull, scroll: sheetBodyEl.scrollTop, reopen: sheetReopen });
+      full: sheetFull, scroll: sheetBodyEl.scrollTop, reopen: sheetReopen,
+      label: sheetEl.getAttribute("aria-label") || "" });
   }
   sheetReopen = reopen;
   /* v54: every sheet opens at the first screen — reset before and */
   sheetMode = mode;
   sheetEl.classList.toggle("sheet-comments", mode === "comments");
   sheetBodyEl.innerHTML = html;
+  syncSheetLabel();
   sheetBodyEl.scrollTop = 0;
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0;
     requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; }); });
@@ -678,9 +709,11 @@ function closeSheet(velocity = 0) {
     sheetMode = prev.mode; sheetReopen = prev.reopen;
     sheetEl.classList.toggle("sheet-comments", prev.mode === "comments");
     sheetBodyEl.innerHTML = prev.html;
+    syncSheetLabel(prev.label);
     setSheetFull(prev.full);
     sheetBodyEl.scrollTop = prev.scroll || 0;
     if (prev.reopen) { sheetRestoring = true; try { prev.reopen(); } finally { sheetRestoring = false; } }
+    syncSheetLabel(prev.label);
     springSheetTo(0, 0, "smooth");
     focusSheet();
     return;
@@ -3054,7 +3087,7 @@ function mdInline(t, detail) {
     detail._mdFootnoteOrder = detail._mdFootnoteOrder || [];
     if (!detail._mdFootnoteOrder.includes(key)) detail._mdFootnoteOrder.push(key);
     const n = detail._mdFootnoteOrder.indexOf(key) + 1;
-    return seal(`<sup class="md-fn-ref"><a href="#md-fn-${esc(mdSlug(key))}" aria-label="footnote ${n}">${n}</a></sup>`); });
+    return seal(`<sup class="md-fn-ref"><a href="#md-fn-${esc(mdSlug(key))}" aria-label="${esc(T.footnote(n))}">${n}</a></sup>`); });
   /* safe inline HTML: <a href><img></a>, <a href>text</a>, <img> */
   const htmlImgs = (s) => s.replace(/&lt;img\b[^&]*?src=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;/gi,
     (m, src) => { const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
@@ -3201,7 +3234,7 @@ function renderMarkdown(md, detail, nested = false) {
       html.push(`<${ordered?"ol":"ul"} class="md-list"${ordered&&startNum!==1?` start="${startNum}"`:""}>${items.map(it =>
         it.task===null
           ? `<li class="md-li" data-depth="${it.depth}">${mdInline(it.text,detail)}</li>`
-          : `<li class="md-task" data-depth="${it.depth}"><input type="checkbox" disabled ${it.task?"checked":""} aria-label="${it.task?"done":"todo"}"><span>${mdInline(it.text,detail)}</span></li>`).join("")}</${ordered?"ol":"ul"}>`); continue; }
+          : `<li class="md-task" data-depth="${it.depth}"><input type="checkbox" disabled ${it.task?"checked":""} aria-label="${it.task?T.taskDone:T.taskTodo}"><span>${mdInline(it.text,detail)}</span></li>`).join("")}</${ordered?"ol":"ul"}>`); continue; }
     if (/<details/i.test(line)) { const buf=[];
       while (i<lines.length && !/<\/details>/i.test(lines[i])) buf.push(lines[i++]); i++;
       const sum=(buf.join("\n").match(/<summary>([\s\S]*?)<\/summary>/i)||[])[1]||"Details";
@@ -4940,7 +4973,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=169") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=170") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

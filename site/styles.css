@@ -4747,3 +4747,8 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
   }
   #backPill span { max-width: none; }
 }
+
+/* v170 audit batch: localized accessible chrome system — static
+   landmark/control names follow the chosen interface language and
+   the modal sheet is named by its visible heading (logic; no
+   visual delta) */
