@@ -163,6 +163,21 @@ document.addEventListener("load", mediaLoaded, true);
 document.addEventListener("loadeddata", mediaLoaded, true);
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* v150 safe external URL system: every user/upstream-controlled href goes
+   through safeHref — http/https only, bare domains get https:// (pool had
+   freefall.run / graphify.com rendering as broken site-relative links),
+   protocol-relative gets https:, javascript:/data:/vbscript:/file: and
+   control-char smuggling (java\tscript:) are rejected to "". */
+function safeHref(u) {
+  if (!u) return "";
+  u = String(u).replace(/[\u0000-\u0020\u007f]/g, "");
+  if (!u) return "";
+  if (/^https?:\/\//i.test(u)) return u;
+  if (/^\/\//.test(u)) return "https:" + u;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return "";
+  if (/^[^\s/]+\.[^\s/]+/.test(u)) return "https://" + u;
+  return "";
+}
 const fmt = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n || 0);
 
 /* apple-motion springs (sampled, WAAPI) ---------- */
@@ -2408,7 +2423,7 @@ async function openForkSheet(it) {
       learnTaste(it, 2.5);
       closeSheet();
       toast(T.forked);
-      if (data.fork_url) window.open(data.fork_url, "_blank", "noopener");
+      if (safeHref(data.fork_url)) window.open(safeHref(data.fork_url), "_blank", "noopener");
     } catch (err) {
       toast(err.message === "own_repo" ? T.ownRepo : T.forkFail);
       closeSheet();
@@ -2485,8 +2500,8 @@ function renderDetailRail(it) {
         <div class="install-row"><code>${esc(d.install)}</code><button class="copy-btn" id="drCopy">${T.copy}</button></div></div>` : ""}
       <div class="detail-links">
         <a class="topic topic-link" href="https://github.com/${esc(d.full_name)}" target="_blank" rel="noopener">${T.openGithub}</a>
-        ${d.homepage ? `<a class="topic topic-link" href="${esc(d.homepage)}" target="_blank" rel="noopener">${homepageLabel(d.homepage)}</a>` : ""}
-        ${(d.deploy || []).map((x) => `<a class="topic topic-link" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join("")}
+        ${safeHref(d.homepage) ? `<a class="topic topic-link" href="${esc(safeHref(d.homepage))}" target="_blank" rel="noopener">${homepageLabel(d.homepage)}</a>` : ""}
+        ${(d.deploy || []).filter((x) => safeHref(x.url)).map((x) => `<a class="topic topic-link" href="${esc(safeHref(x.url))}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join("")}
       </div>
       <div class="kbd-hint"><span><kbd>↑</kbd><kbd>↓</kbd>${LANG === "zh" ? "换项目" : "project"}</span>
         <span><kbd>←</kbd><kbd>→</kbd>${LANG === "zh" ? "项目图片" : "images"}</span>
@@ -2531,7 +2546,7 @@ function renderNewsRail(it, rail) {
       <button class="btn primary" id="nrComment">${ICONS.comment}${T.comments}</button>
       <button class="btn" id="nrShare">${ICONS.share}${T.share}</button>
       <button class="btn" id="nrLater">${ICONS.bookmark}${T.later}</button>
-      <a class="btn" id="nrOriginal" href="${esc(it.url)}" target="_blank" rel="noopener">${T.readOriginal}</a>
+      <a class="btn" id="nrOriginal" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">${T.readOriginal}</a>
     </div>
     <div id="nrGallery">${cover}</div>
     <div class="detail-rail-sec"><h4>${esc(T.newsBody)}</h4><div class="news-body" id="nrBody">
@@ -2672,9 +2687,10 @@ function markReadmeTranslated(scope) {
 /* v137 GitHub README full-element renderer (safe GFM subset): */
 function readmeResolve(u, detail, raw=true) {
   if (!u) return "";
-  u = u.trim().replace(/^<|>$/g, "");
+  u = u.trim().replace(/^<|>$/g, "").replace(/[\u0000-\u0020\u007f]/g, "");
   if (/^(https?:|mailto:|#)/i.test(u)) return u;
-  if (/^(javascript:|data:text)/i.test(u)) return "";
+  if (/^\/\//.test(u)) return "https:" + u;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return "";
   const branch = detail.default_branch || "main";
   const clean = u.replace(/^\.\//, "").replace(/^\//, "");
   return raw ? `https://raw.githubusercontent.com/${detail.full_name}/${branch}/${clean}`
@@ -2799,9 +2815,9 @@ function renderDetail(detail, keepScroll = false) {
       <p class="sheet-label">${T.install}</p>
       <div class="install-row"><code>${esc(detail.install)}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
     ${(detail.homepage || (detail.deploy || []).length) ? `<div class="detail-links">
-      ${detail.homepage ? `<a class="topic topic-link" href="${esc(detail.homepage)}" target="_blank" rel="noopener">${homepageLabel(detail.homepage)}</a>` : ""}
-      ${(detail.deploy || []).map((d) =>
-        `<a class="topic topic-link" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>`).join("")}
+      ${safeHref(detail.homepage) ? `<a class="topic topic-link" href="${esc(safeHref(detail.homepage))}" target="_blank" rel="noopener">${homepageLabel(detail.homepage)}</a>` : ""}
+      ${(detail.deploy || []).filter((d) => safeHref(d.url)).map((d) =>
+        `<a class="topic topic-link" href="${esc(safeHref(d.url))}" target="_blank" rel="noopener">${esc(d.label)}</a>`).join("")}
     </div>` : ""}
     <div class="sheet-actions">
       <div class="detail-actions4">
@@ -3131,7 +3147,7 @@ document.addEventListener("keydown", (e) => {
   if (k === "s" && it && it.kind !== "news") { toggleStar(it, card); return; }
   if (k === "f" && it && it.kind !== "news") { openForkSheet(it); return; }
   if (k === "l" && it) { toggleLater(it); return; }
-  if (k === "o" && it) { window.open(it.kind === "news" ? it.url : "https://github.com/" + it.full_name, "_blank", "noopener"); return; }
+  if (k === "o" && it) { window.open(it.kind === "news" ? safeHref(it.url) : "https://github.com/" + it.full_name, "_blank", "noopener"); return; }
   if (e.key === "/") { e.preventDefault(); openSearch(); return; }
   if (e.key === "?") { openGuide(); return; }
   if (!["ArrowDown", "ArrowUp", " ", "j", "k"].includes(e.key) && k !== "j" && k !== "k") return;
@@ -3853,7 +3869,7 @@ function openNewsPost(it) {
         <button class="btn" id="newsShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="newsLater">${ICONS.bookmark}${T.later}</button>
       </div>
-      <a class="news-read-small" href="${esc(it.url)}" target="_blank" rel="noopener">${T.readOriginal}<span aria-hidden="true">›</span></a>
+      <a class="news-read-small" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">${T.readOriginal}<span aria-hidden="true">›</span></a>
     </div>`);
   setSheetFull(true);
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; });

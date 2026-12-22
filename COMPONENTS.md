@@ -272,3 +272,5 @@
 - v148 单头像体系：全站头像 initial fallback 只在无真图时显示（有 img 必隐藏，含侧轨/作者/主页/账号行），禁重复头像。
 
 - v149 审计批：卡片摘要语言一致（中文界面优先 summary_zh，英文界面只用 summary/description，禁串中文摘要）；DESIGN/OPS 液态玻璃与星标 300 旧口径标 superseded/更新。
+
+- v150 安全外链体系：用户/上游可控 href 全走 safeHref（只放 http/https，裸域名补 https://，协议相对补 https:，javascript:/data:/vbscript:/控制字符走私拒绝）；homepage/deploy/资讯原文/键盘 O/fork 跳转同体系，README readmeResolve 同步硬化。
