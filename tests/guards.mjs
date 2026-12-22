@@ -392,4 +392,8 @@ check("v112 dead glass js removed", !css.includes("liquid-glass.js"));
   check("v115 single stage system", !css.includes("52svh") && !css.includes("height: min(52") && (css.match(/aspect-ratio: calc\(var\(--stage-ar/g)||[]).length === 1 && css.includes("tr-pending-quiet"));
 }
 check("v117 content density system", app.includes("function densityClass") && css.includes(".card.density-sparse") && css.includes(".card.density-dense") && css.includes("justify-content: flex-end") && css.includes("--d-sum-lines"));
+check("v118 circle system 44 true circle", css.includes("v118 circle system") && css.includes(".topbar-shell #authBtn, .topbar-shell #infoBtn") && css.includes("width: 44px; height: 44px; min-width: 44px") && css.includes("aspect-ratio: 1;") && css.includes("flex-shrink: 0;"));
+check("v118 no squircle on circles", !/\.sheet-close \{[^}]*corner-shape: squircle/.test(css) && !/r-circle\); corner-shape: squircle/.test(css));
+check("v118b ambient restraint + stat fit", css.includes("v118b ambient restraint") && app.includes("s * 0.60") && css.includes("6.4cqw") && css.includes("grid-template-columns: auto auto minmax(0, 1fr)"));
+check("v118c ambient prefetch no flash", app.includes("prefetch neighbour palettes") && app.includes("ambFromCard(near, true)") && app.includes("ambLerpApply(p1, p2, frac)"));
 process.exit(fails ? 1 : 0);

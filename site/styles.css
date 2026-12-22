@@ -2788,7 +2788,7 @@ html, html[data-theme="light"] {
 #sheet.full { border-radius: 0; }
 .sheet-head { border-radius: inherit; background: var(--sheet); }
 .sheet-close {
-  border-radius: var(--r-circle); corner-shape: squircle;
+  border-radius: var(--r-circle); corner-shape: round;
   overflow: hidden; border: 1px solid var(--glass-border);
   background: var(--glass);
 }
@@ -5006,3 +5006,70 @@ html[data-theme="light"] .news-media::before {
 .card-inner::before { flex: 0 0 var(--sp-12); max-height: var(--sp-12); }
 .card .media { flex: 1 1 0; min-height: 0; height: auto; }
 @media (max-height: 700px) { .card.density-sparse { --d-stage-max: 50svh; } }
+
+/* v118 circle system ONE source (松松: 右上登录/info一个椭圆一个正圆):
+   root cause — auth was a text-sized pill (width>height, pill radius
+   reads as ellipse) while info was 40px; two components, two shapes.
+   Rule: every circular CONTROL is 44x44 true circle; avatars/dots
+   keep their size ladder but aspect-ratio 1 always. No squircle,
+   no clip, flex/grid can never stretch (flex none + shrink 0).
+   Guard: tests/guards.mjs v118 + shot-v63 measures ratio=1. */
+.topbar-shell #authBtn, .topbar-shell #infoBtn, .topbar-shell #chanMore,
+.icon-btn, .sheet-close, .ptr-indicator {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  max-width: 44px; max-height: 44px; aspect-ratio: 1;
+  padding: 0; flex: none; flex-shrink: 0;
+  border-radius: var(--r-circle); corner-shape: round; clip-path: none;
+  display: grid; place-items: center;
+}
+.topbar-shell #authBtn { font-size: 12.5px; font-weight: 650; white-space: nowrap; overflow: hidden; }
+.topbar-shell #authBtn:has(img) { padding: var(--sp-4); }
+.topbar-shell #authBtn img, .topbar-shell #authBtn .avatar-fallback {
+  width: 34px; height: 34px; aspect-ratio: 1; flex: none;
+  border-radius: var(--r-circle); corner-shape: round; clip-path: none;
+}
+.avatar-wrap, .avatar-wrap img, .avatar-fallback, .profile-avatar,
+.settings-avatar, .nav-avatar, .rail-avatar-btn, .rail-avatar-btn img,
+.rail-plus, .author-row img, .meta img, .meta-author img,
+.comment-avatar, .detail-rail-head img, .glass-btn img,
+.lang-dot, .smart-chip::before, .carousel-dots .dot, .spinner,
+.skeleton .sk-circle, .sk-rail .sk-circle {
+  aspect-ratio: 1; flex: none; flex-shrink: 0;
+  border-radius: var(--r-circle); corner-shape: round; clip-path: none;
+}
+.rail-avatar-btn { width: 48px; height: 48px; }
+.rail-plus { width: 20px; height: 20px; }
+
+/* v118b ambient restraint + corner containment + stat fit:
+   Apple Music atmosphere, GitHub palette discipline — saturation
+   tamed further in ambTone (app.js), wash opacity lowered here so
+   color whispers behind content, never competes with it. */
+body {
+  background:
+    radial-gradient(130% 72% at 14% -10%, color-mix(in srgb, var(--amb-a) 62%, transparent), transparent 64%),
+    radial-gradient(115% 60% at 92% 8%, color-mix(in srgb, var(--amb-b) 46%, transparent), transparent 60%),
+    radial-gradient(140% 84% at 50% 116%, color-mix(in srgb, var(--amb-c) 36%, transparent), transparent 66%),
+    linear-gradient(180deg, color-mix(in srgb, var(--amb-b) 16%, transparent), transparent 42%),
+    var(--bg-deep);
+  background-attachment: fixed;
+}
+/* corners: media stage is the ONE silhouette; every slide/layer
+   inside inherits it, nothing square-clips across the curve */
+.card .media, .news-media { overflow: hidden; }
+.carousel, .carousel .slide, .slide-info, .info-slide,
+.carousel .slide-media, .news-img, .media-fallback {
+  border-radius: inherit; corner-shape: inherit;
+}
+.info-install code { border-radius: var(--r-md); corner-shape: squircle; overflow: hidden; }
+/* data page: language name (TypeScript) never clipped — grid gives
+   it the flexible column, type scales with slide width (cqw) */
+.info-slide { container-type: inline-size; }
+.info-stat-grid {
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr);
+  gap: var(--sp-20); width: 100%;
+}
+.info-stat-grid > span { min-width: 0; }
+.info-stat-grid b {
+  font-size: clamp(17px, 6.4cqw, 32px); letter-spacing: -0.03em;
+  white-space: nowrap; overflow: visible;
+}

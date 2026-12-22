@@ -1446,10 +1446,10 @@ function ambTone([r, g, b], dark, role) {
   const neutral = s < 0.10;
   if (neutral) { h = 222; s = 0.10; } // clean blue-gray, not dirty brown
   if (dark) {
-    s = ambClamp(s * 0.82, neutral ? 0.08 : 0.24, [0.54, 0.46, 0.38][role]);
+    s = ambClamp(s * 0.60, neutral ? 0.06 : 0.16, [0.38, 0.32, 0.26][role]);
     l = [0.21, 0.165, 0.125][role] + ambClamp((l - 0.5) * 0.05, -0.02, 0.02);
   } else {
-    s = ambClamp(s * 0.68, neutral ? 0.07 : 0.20, [0.46, 0.38, 0.30][role]);
+    s = ambClamp(s * 0.50, neutral ? 0.05 : 0.14, [0.34, 0.28, 0.22][role]);
     l = [0.895, 0.925, 0.95][role];
   }
   return ambHslToRgb(h, s, l);
@@ -1553,7 +1553,7 @@ function ambEnsure(url, vid, done) {
   probe.onerror = () => ambCache.set(url, null);
   probe.src = url;
 }
-function ambFromCard(card) {
+function ambFromCard(card, prefetchOnly) {
   const track = card.querySelector(".carousel");
   let slide = null, url = "", vid = null;
   if (track) {
@@ -1569,11 +1569,16 @@ function ambFromCard(card) {
   if (!url) return;
   ambEnsure(url, vid, (colors) => {
     if (card.dataset.full) ambCardPalette.set(card.dataset.full, colors);
-    if (card.classList.contains("settled")) ambApply(colors);
+    if (!prefetchOnly && card.classList.contains("settled")) ambApply(colors);
   });
 }
 /* carousel follow: palette interpolates with scroll fraction */
 function ambCarouselFollow(card, track) {
+  const _pos = track.scrollLeft / Math.max(1, track.clientWidth);
+  for (const j of [Math.floor(_pos) + 1, Math.floor(_pos) + 2]) {
+    const u = ambSlideUrl(track.children[j]);
+    if (u && !ambCache.has(u)) ambEnsure(u, null, () => {});
+  }
   const pos = track.scrollLeft / Math.max(1, track.clientWidth);
   const i = Math.floor(pos), frac = pos - i;
   const c1 = ambCache.get(ambSlideUrl(track.children[i]));
@@ -1619,6 +1624,10 @@ const observer = new IntersectionObserver((entries) => {
       });
     });
     ambFromCard(card);
+    /* v118c prefetch neighbour palettes so swipe interpolation
+       always has both endpoints — no hard flash on settle */
+    for (const near of [cards[idx - 1], cards[idx + 1], cards[idx + 2]])
+      if (near) ambFromCard(near, true);
     refreshCommentCounts();
     renderDetailRail(itemByFull.get(full));
     // preload next covers (OG + demo) so swiping never lands on blank
