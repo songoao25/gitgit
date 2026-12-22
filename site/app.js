@@ -1826,7 +1826,7 @@ const observer = new IntersectionObserver((entries) => {
     }, 320);
   };
   feedEl.addEventListener("touchstart", (e) => {
-    if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home"
+    if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home" && feedMode === "home" /* v134 PTR never replaces author/topic/list feed */
         && GestureArbiter.claim("ptr", e.touches[0].identifier)) {
       startY = e.touches[0].clientY; pull = 0; active = true;
       ind.classList.remove("settling");
