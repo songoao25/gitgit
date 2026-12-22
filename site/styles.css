@@ -3263,7 +3263,7 @@ input, textarea { font-size: 16px; }
 .btn:active, .chip:active, .work-tile:active, .rail-btn:active .circle { transform: none; }
 }
 /* v46 swipe perf: offscreen cards skip paint; inner layer contained */
-.card { content-visibility: auto; contain-intrinsic-size: auto 100dvh; }
+.card { content-visibility: auto; contain-intrinsic-size: auto 100svh; } /* v176: card height is 100svh; dvh placeholder drifted snap points as toolbars collapsed */
 .card-inner { contain: layout paint; }
 #feed { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 /* v47 topbar no-overlap system (松松 2026-12-22 截图: brand g 左下 */
@@ -4768,3 +4768,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 
 /* v175 audit batch: pool-fallback phase-lock (55min threshold) +
    guards CI ships push_repo.py (ops only, no visual change) */
+
+/* v176 audit batch: pool state fields kept (enriched_at/last_seen),
+   prune spacer single compensation, SW shell write-back + feed.json
+   out of shell cache, contain-intrinsic-size 100svh (no visual change) */

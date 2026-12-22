@@ -31,3 +31,7 @@
 
 /sw.js
   Cache-Control: no-cache
+
+# v176: hourly pool — revalidate, never pin; SW no longer caches it.
+/feed.json
+  Cache-Control: no-cache

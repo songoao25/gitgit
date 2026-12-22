@@ -112,7 +112,11 @@ async function enrichOne(item) {
    biggest field (490B/item avg): 700->420 chars (detail re-fetches
    README anyway). Topics 8->6, media 6->5, drop derivable url
    (github.com/<full_name>), enriched_at/last_seen (build-internal),
-   null/empty fields. Frontend derives url when absent. */
+   null/empty fields. Frontend derives url when absent.
+   v176: enriched_at/last_seen are NOT derivable — they are the next
+   build's refresh/eviction state. Slimming them away (v125) froze
+   289/420 enriched items forever, re-enriched 131 no-media items
+   hourly, and disabled 14-day eviction entirely. Keep both. */
 function slimPool(items) {
   for (const it of items) {
     if (it.summary && it.summary.length > 420) it.summary = it.summary.slice(0, 420);
@@ -126,7 +130,7 @@ function slimPool(items) {
     if (it.media?.startsWith(pre)) it.media = "@" + it.media.slice(pre.length);
     if (it.avatar) it.avatar = it.avatar.replace(/\?v=\d+$/, "");
     if (it.description && it.description === it.hook) delete it.description;
-    delete it.url; delete it.enriched_at; delete it.last_seen;
+    delete it.url; /* v176 keep enriched_at/last_seen: next-build state */
     for (const k of Object.keys(it))
       if (it[k] === null || it[k] === "" || (Array.isArray(it[k]) && !it[k].length)) delete it[k];
   }
@@ -136,7 +140,20 @@ async function main() {
   let prev = { items: [] };
   try { prev = JSON.parse(await readFile(OUT, "utf8")); } catch { /* first build */ }
   const byName = new Map();
-  for (const it of prev.items || []) byName.set(it.full_name, it);
+  /* v176 migration: pools slimmed by v125 lost enriched_at/last_seen.
+     Seed last_seen from the pool's own generated_at (eviction resumes
+     from last known sighting, not from now) and enriched_at staggered
+     by name hash over the past 7 days so the 7-day refresh does not
+     stampede all 420 items in one build. */
+  const prevGen = Date.parse(prev.generated_at || "") || now;
+  for (const it of prev.items || []) {
+    if (!it.last_seen) it.last_seen = prevGen;
+    if (!it.enriched_at && (it.summary || (it.media_list || []).length)) {
+      let h = 0; for (const c of it.full_name || "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      it.enriched_at = new Date(prevGen - (h % 7) * DAY).toISOString();
+    }
+    byName.set(it.full_name, it);
+  }
 
   const errors = [];
   let searchOk = 0;
@@ -177,8 +194,18 @@ async function main() {
   items.sort((a, b) => b.score - a.score);
   items = items.slice(0, 420);
 
-  /* Enrich stale/missing README data, highest score first, bounded. */
-  const stale = (it) => (!it.enriched_at && !it.summary && !(it.media_list || []).length) || !Array.isArray(it.media_list) || (it.enriched_at && now - Date.parse(it.enriched_at) > 7 * DAY);
+  /* v176 gates before enrich: a doomed build must not burn up to 360
+     README fetches before discovering it will keep the previous feed. */
+  if (searchOk < 12) { console.error(`search_ok=${searchOk} below gate; keeping previous feed.json`); process.exit(1); }
+  if (items.length < 200 && (prev.items || []).length >= 200) {
+    console.error(`pool collapsed to ${items.length}; keeping previous feed.json`);
+    process.exit(1);
+  }
+  /* Enrich stale/missing README data, highest score first, bounded.
+     v176: staleness is enriched_at only — slimPool deletes empty
+     media_list, so "!Array.isArray(media_list)" re-enriched every
+     no-media item every hour. enrichOne always stamps enriched_at. */
+  const stale = (it) => !it.enriched_at || now - Date.parse(it.enriched_at) > 7 * DAY;
   const candidates = items.filter(stale).slice(0, 360);
   let done = 0;
   const queue = [...candidates];
@@ -197,11 +224,6 @@ async function main() {
   items.sort((a, b) => b.score - a.score);
 
   slimPool(items);
-  if (searchOk < 12) { console.error(`search_ok=${searchOk} below gate; keeping previous feed.json`); process.exit(1); }
-  if (items.length < 200 && (prev.items || []).length >= 200) {
-    console.error(`pool collapsed to ${items.length}; keeping previous feed.json`);
-    process.exit(1);
-  }
   const feed = {
     generated_at: new Date(now).toISOString(),
     source: "github-actions",

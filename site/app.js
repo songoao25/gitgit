@@ -1961,7 +1961,9 @@ function pruneFeedWindow(idx) {
   if (!spacer) { spacer = document.createElement("div"); spacer.className = "feed-spacer"; spacer.setAttribute("aria-hidden","true"); feedEl.prepend(spacer); }
   spacer.style.height = ((parseFloat(spacer.style.height) || 0) + remove.length * h) + "px";
   for (const c of remove) { observer.unobserve(c); c.remove(); }
-  feedEl.scrollTop = Math.max(0, feedEl.scrollTop - remove.length * h);
+  /* v176: spacer height already replaces the removed cards 1:1, so
+     scrollTop must NOT move. Subtracting remove.length*h as well was
+     double compensation — settling on card ~18 jumped back ~8 cards. */
 }
 let settledFull = null, settledSince = 0;
 const observer = new IntersectionObserver((entries) => {
@@ -5068,7 +5070,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=175") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=176") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

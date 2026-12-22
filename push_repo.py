@@ -62,7 +62,7 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v119.mjs",
+    "push_repo.py", "shot-v120.mjs",
 ]
 
 

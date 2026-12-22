@@ -3,8 +3,8 @@
    the shell sat at v158 while the page moved to v161, so an offline
    load could pair a current index with three-versions-old JS/CSS.
    API requests always go to network; feed.json is network-first below. */
-const CACHE = "gitgit-shell-v175";
-const SHELL = ["/", "/styles.css?v=175", "/app.js?v=175", "/manifest.webmanifest", "/favicon.svg"];
+const CACHE = "gitgit-shell-v176";
+const SHELL = ["/", "/styles.css?v=176", "/app.js?v=176", "/manifest.webmanifest", "/favicon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -22,7 +22,17 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.startsWith("/api/")) return; // auth/actions: network only
   if (e.request.mode === "navigate") {
     e.respondWith(
-      fetch(e.request).catch(() =>
+      /* v176: write the fresh shell back to "/" — otherwise the cached
+         index freezes at SW-install time and any index-only change
+         (meta/inline theme script) pairs old index with old ?v= assets
+         offline, the v162 mismatch through another door. */
+      fetch(e.request).then((res) => {
+        if (res.status === 200 && res.type === "basic") {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put("/", copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() =>
         caches.match("/").then((hit) => hit || new Response(
           "<!doctype html><meta charset=utf-8><title>gitgit</title>" +
           "<body style='background:#000;color:#fff;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0'>" +
@@ -37,7 +47,11 @@ self.addEventListener("fetch", (e) => {
      Downloads (APK), range requests and partial/opaque responses must
      never enter the cache — a 206 put() throws and a cached APK bloats
      storage until the shell itself gets evicted. */
-  const cacheable = /\.(?:js|css|webmanifest|svg|png|json)$/.test(url.pathname)
+  /* v176: feed.json (~600KB, hourly) is not a shell asset — caching it
+     here bloats the shell cache until the shell itself is evicted.
+     Browsers fetch the fresher raw pool first anyway. */
+  const cacheable = /\.(?:js|css|webmanifest|svg|png)$/.test(url.pathname)
+    && url.pathname !== "/feed.json"
     && !url.pathname.startsWith("/download/")
     && !e.request.headers.has("range");
   e.respondWith(
