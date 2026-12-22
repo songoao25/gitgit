@@ -5494,3 +5494,48 @@ body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: 
   #detailRail { width: var(--sp-440); }
   .card-inner { width: min(var(--sp-840), 100%); }
 }
+
+/* v131 independent card boundary ONE system (松松: 卡片与周边
+   融为一体). Audit root cause: v123 set media border transparent
+   and slide surface = ambient tone; v124 removed the edge
+   highlight — card face, page wash and halo became one color,
+   silhouette gone in BOTH themes (worst light: white on white).
+   Restore: every card-like surface, every size, both themes,
+   shares ONE boundary spec from these tokens — 1px card-edge
+   border + card surface distinct from page wash (amb tint over
+   --card, never amb over --bg-deep) + edge highlight + restrained
+   drop; ambient halo stays as atmosphere BEHIND the boundary,
+   never instead of it. Scrolling drops shadow only; the border
+   (cheap paint) never leaves, so the card never melts mid-swipe. */
+:root {
+  --card-edge: color-mix(in srgb, var(--text) 20%, transparent);
+  --card-face: color-mix(in srgb, var(--amb-b) 20%, var(--card));
+  --card-drop: var(--edge-hl), var(--drop),
+    0 0 var(--sp-56) color-mix(in srgb, var(--amb-a) 22%, transparent);
+}
+.card .media, .news-media,
+.work-tile, .work-og, .author-card, .share-card,
+.settings-card, .menu-list, .gallery-item,
+.sheet-cover, .sheet-media, .news-post-img, .poster-img,
+.skeleton .sk-media {
+  border: 1px solid var(--card-edge);
+  background-color: var(--card-face);
+  box-shadow: var(--card-drop);
+}
+.carousel .slide, .slide-info, .info-slide,
+.media-fallback, .news-fallback {
+  background-color: var(--card-face);
+}
+.detail-rail .gallery-item {
+  border: 1px solid var(--card-edge);
+  box-shadow: var(--edge-hl);
+}
+body.feed-scrolling .card .media, body.feed-scrolling .news-media {
+  box-shadow: none;
+}
+@media (min-width: 1024px) {
+  .card .media, .news-media { box-shadow: var(--card-drop); }
+  body.feed-scrolling .card .media, body.feed-scrolling .news-media {
+    box-shadow: none;
+  }
+}
