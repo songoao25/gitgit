@@ -8,7 +8,11 @@ export async function onRequestGet({ request, env }) {
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
   const login = new URL(request.url).searchParams.get("login") || "";
-  if (!/^[\w-]{1,39}$/.test(login)) return json({ error: "bad login" }, 400);
+  /* v160: real GitHub login charset (no underscore, no edge hyphen),
+     same rule as /api/follow — one login system site-wide */
+  if (!/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(login)) {
+    return json({ error: "bad login" }, 400);
+  }
   /* v137 profile calibre: repos/starred paginate to 300, counts in UI
      use public_repos, not loaded-page length. */
   const pages = async (path) => {

@@ -2496,6 +2496,20 @@ async function loadFeed(reset, opts = {}) {
 }
 
 /* actions ---------- */
+/* v160 mutation single-flight system: one in-flight mutation per
+   target. Rapid double-taps used to race optimistic star/follow
+   updates against out-of-order requests (UI ending opposite to
+   GitHub, follower counts drifting), and Enter re-entered comment
+   send while the button was disabled, posting duplicates. Every
+   mutation entry (star/follow/fork/comment/report/delete) claims
+   its key here first; a second claim while in flight is a no-op. */
+const mutationInFlight = new Set();
+function beginMutation(key) {
+  if (mutationInFlight.has(key)) return false;
+  mutationInFlight.add(key);
+  return true;
+}
+function endMutation(key) { mutationInFlight.delete(key); }
 async function toggleStar(it, card) {
   const full = it.full_name;
   await ensureAuth();
@@ -2508,6 +2522,12 @@ async function toggleStar(it, card) {
   await setStar(it, card, !auth.starred.has(full));
 }
 async function setStar(it, card, want) {
+  const key = `star:${it.full_name}`;
+  if (!beginMutation(key)) return;
+  try { await setStarOnce(it, card, want); }
+  finally { endMutation(key); }
+}
+async function setStarOnce(it, card, want) {
   const full = it.full_name;
   // optimistic
   if (want) { auth.starred.add(full); it.stars += 1; } else { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
@@ -2584,6 +2604,8 @@ async function openForkSheet(it) {
     </div>`);
   $("#sheetLater")?.addEventListener("click", closeSheet);
   $("#forkConfirm").addEventListener("click", async (e) => {
+    const key = `fork:${it.full_name}`;
+    if (!beginMutation(key)) return;
     e.currentTarget.disabled = true;
     try {
       const res = await fetchTimeout("/api/fork", {
@@ -2601,7 +2623,7 @@ async function openForkSheet(it) {
     } catch (err) {
       toast(err.message === "own_repo" ? T.ownRepo : T.forkFail);
       closeSheet();
-    }
+    } finally { endMutation(key); }
   });
 }
 
@@ -3968,6 +3990,12 @@ function renderProfile() {
 }
 
 async function toggleFollow(login) {
+  const key = `follow:${String(login).toLowerCase()}`;
+  if (!beginMutation(key)) return;
+  try { await toggleFollowOnce(login); }
+  finally { endMutation(key); }
+}
+async function toggleFollowOnce(login) {
   await ensureAuth();
   if (!auth.user) {
     savePending("follow", { login });
@@ -4559,16 +4587,26 @@ async function openComments(it) {
     listEl.querySelectorAll("[data-report-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
         if (!auth.user) { savePending("comment", it); openLoginSheet(it, "comment"); return; }
-        const r = await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }, 9000).catch(() => null);
-        if (r && r.status === 401) { sessionExpired(it, "comment"); return; }
-        toast(r && r.ok ? T.commentReported : T.commentFail);
+        const key = `report:${b.dataset.reportComment}`;
+        if (!beginMutation(key)) return;
+        b.disabled = true;
+        try {
+          const r = await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }, 9000).catch(() => null);
+          if (r && r.status === 401) { sessionExpired(it, "comment"); return; }
+          toast(r && r.ok ? T.commentReported : T.commentFail);
+        } finally { endMutation(key); b.disabled = false; }
       }));
     listEl.querySelectorAll("[data-del-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
-        const r = await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "delete", id: Number(b.dataset.delComment) }) }, 9000).catch(() => null);
-        if (r && r.ok) load(); else toast(T.commentFail);
+        const key = `delete:${b.dataset.delComment}`;
+        if (!beginMutation(key)) return;
+        b.disabled = true;
+        try {
+          const r = await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "delete", id: Number(b.dataset.delComment) }) }, 9000).catch(() => null);
+          if (r && r.ok) load(); else toast(T.commentFail);
+        } finally { endMutation(key); b.disabled = false; }
       }));
   };
   $("#commentReplyTag")?.addEventListener("click", (e) => {
@@ -4578,6 +4616,9 @@ async function openComments(it) {
     const input = $("#commentInput");
     const text = input.value.trim();
     if (!text) return;
+    /* v160: Enter bypassed the disabled button and double-posted */
+    const key = `comment:${it.full_name}`;
+    if (!beginMutation(key)) return;
     const btn = $("#commentSend");
     btn.disabled = true;
     try {
@@ -4594,7 +4635,7 @@ async function openComments(it) {
       if (data.held) toast(T.commentHeld);
       else load();
     } catch { toast(T.commentFail); }
-    finally { btn.disabled = false; }
+    finally { btn.disabled = false; endMutation(key); }
   };
   $("#commentSend")?.addEventListener("click", send);
   $("#commentInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) send(); });
@@ -4634,9 +4675,11 @@ async function openTopicFeed(topic) {
     }
     let items = orderLocal(poolItems, "recommend", sessionSeed);
     if (items.length < 8) {
+      /* v160: quote the language qualifier (language:C++/C# is
+         invalid GitHub search syntax) and keep topic to its charset */
       const q = topic.startsWith("lang:")
-        ? `language:${topic.slice(5)} stars:>50`
-        : `topic:${topic.toLowerCase()} stars:>20`;
+        ? `language:"${topic.slice(5).replace(/"/g, "")}" stars:>50`
+        : `topic:${topic.toLowerCase().replace(/[^\w-]+/g, "-")} stars:>20`;
       const data = await ghDirect(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=30`);
       const seenNames = new Set(items.map((i) => i.full_name));
       items = items.concat((data.items || []).map((r) => borrowFromPool(normalizeRepo(r)))

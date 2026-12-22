@@ -30,5 +30,12 @@ export async function onRequestGet({ request, env }) {
   if (!LOGIN_RE.test(login)) return json({ error: "bad login" }, 400);
   if (login.toLowerCase() === sess.login.toLowerCase()) return json({ following: false, is_self: true });
   const res = await ghFetch(sess.token, `/user/following/${login}`);
+  /* v160: 204 = following, 404 = not following; anything else
+     (401 revoked, 403/429 rate limit, 5xx) is unknown, never
+     silently reported as "not following" */
+  if (res.status === 401) return json({ error: "unauthorized" }, 401);
+  if (res.status !== 204 && res.status !== 404) {
+    return json({ error: `github ${res.status}` }, 502);
+  }
   return json({ following: res.status === 204 });
 }

@@ -4661,3 +4661,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 
 /* v159 audit batch: upstream JSON shape guards (live/following/callback/
    starred) + quoted language search qualifier (logic; no visual delta) */
+
+/* v160 audit batch: mutation single-flight (star/follow/fork/comment/
+   report/delete) + stats same-origin + follow-state truth + quoted
+   topic language qualifier (logic; no visual delta) */
