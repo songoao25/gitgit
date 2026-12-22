@@ -81,7 +81,7 @@ check("v24 fine badge/dots", css.includes(".carousel-dots .dot { width: 5px") &&
   // pages may only use library classes: every class in app templates
   // must be defined in styles.css (act-* are JS hooks styled via .rail-btn)
   const cssClasses = new Set([...clean.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((x) => x[1]));
-  const hooks = new Set(["act-star", "act-fork", "act-share", "act-later", "act-comment", "info-"]);
+  const hooks = new Set(["act-star", "act-fork", "act-share", "act-later", "act-comment", "info-", "md-align-"]); // md-align-{left,center,right} dynamic
   const used = new Set();
   for (const m of app.matchAll(/class="([^"$]+)"/g)) m[1].split(/\s+/).forEach((c) => c && used.add(c));
   for (const m of app.matchAll(/class="([^"]*)\$\{/g)) m[1].split(/\s+/).forEach((c) => c && used.add(c));
@@ -458,5 +458,6 @@ check("v149 summary language consistent", app.includes("v149 language-consistent
 check("v150 safe external urls", app.includes("function safeHref") && app.includes("esc(safeHref(d.homepage))") && app.includes("esc(safeHref(detail.homepage))") && app.includes("esc(safeHref(it.url))") && !app.includes('href="${esc(d.homepage)}"') && !app.includes('href="${esc(it.url)}"') && app.includes('if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return "";'));
 check("v151 safe media urls + css seal", app.includes("function safeMedia") && app.includes("const mediaSrc") && app.includes("cssMediaUrl") && app.includes("JSON.stringify(v)") && !app.includes("url('${esc(") && !/src="\$\{esc\((?:x\.u|it\.(?:avatar|image)|auth\.user\.avatar|u\.avatar|i\.avatar|src)\)\}"/.test(app) && app.includes("safeMedia(it.media)") && app.includes("url = safeMedia(url)"));
 check("v152 readme reference links + autolink seal", app.includes("_mdRefs") && app.includes("v152 reference links") && app.includes("sealed.push(html)") && !app.includes("'$1<a href=\"$2\""));
+check("v153 readme GFM completeness", app.includes("v153 GFM completeness") && app.includes("_mdFootnotes") && app.includes("md-footnotes") && app.includes("function mdSlug") && app.includes('href="#md-h-') && app.includes("md-align-") && app.includes("safe inline HTML") && app.includes("www\\.") && app.includes("mailto:") && css.includes("v153 audit batch") && css.includes(".md-body .md-align-right"));
 process.exit(fails ? 1 : 0);
 

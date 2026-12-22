@@ -2688,8 +2688,11 @@ function plainMdText(t) {
       .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
       .replace(/^\s*#{1,6}\s+/, ""))
     .join("\n")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^[ \t]{0,3}\[[^\]]+\]:.*$/gm, "")
+    .replace(/^(?:=+|-{3,})[ \t]*$/gm, "")
+    .replace(/!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/g, "")
+    .replace(/\[\^[^\]]+\]/g, "")
+    .replace(/\[([^\]]+)\](?:\([^)]*\)|\[[^\]]*\])/g, "$1")
     .replace(/<[^>]+>/g, "")
     .replace(/[*_`~]/g, "");
 }
@@ -2729,44 +2732,94 @@ function readmeResolve(u, detail, raw=true) {
 }
 /* v152 reference links/images + autolink never nests into code/links:
    generated HTML and code spans are placeholder-sealed before emphasis
-   and bare-URL autolinking run. */
+   and bare-URL autolinking run.
+   v153 GFM completeness: footnotes, heading anchors, safe inline HTML
+   links/images, www/email autolinks, underscore emphasis. */
+function mdSlug(t) {
+  return String(t || "").toLowerCase().trim()
+    .replace(/<[^>]+>/g, "").replace(/[!$&'()*+,;=?@[\]^`{|}~"<>#%]/g, "")
+    .replace(/[^\p{L}\p{N}_\- ]/gu, "").replace(/ /g, "-");
+}
 function mdInline(t, detail) {
   const refs = detail._mdRefs || {};
   const sealed = [];
   const seal = (html) => `\u0001${sealed.push(html) - 1}\u0002`;
   const refUrl = (id) => refs[String(id).trim().toLowerCase().replace(/\s+/g, " ")] || "";
-  const imgHtml = (alt, src, badge) => seal(`<img class="${badge ? "md-badge" : "md-img"}" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove">`);
-  const linkHtml = (txt, href) => { const u = readmeResolve(href, detail, false);
+  const imgTag = (alt, src, badge) => `<img class="${badge ? "md-badge" : "md-img"}" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove">`;
+  const imgHtml = (alt, src, badge) => seal(imgTag(alt, src, badge));
+  const linkHtml = (txt, href) => {
+    const raw = String(href || "").trim().replace(/^<|>$/g, "");
+    if (raw.startsWith("#")) {
+      const slug = mdSlug(decodeURIComponent(raw.slice(1)).replace(/-/g, " "));
+      return seal(`<a href="#md-h-${esc(slug)}">${txt}</a>`);
+    }
+    const u = readmeResolve(raw, detail, false);
     return u ? seal(`<a href="${esc(u)}" target="_blank" rel="noopener">${txt}</a>`) : txt; };
   let out = esc(t);
-  out = out.replace(/`([^`]+)`/g, (m, c) => seal(`<code>${c}</code>`));
-  out = out.replace(/\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)\]\(([^)\s]+)\)/g,
+  out = out.replace(/``([^`]+)``|`([^`]+)`/g, (m, a, b) => seal(`<code>${a ?? b}</code>`));
+  /* footnotes [^id]: numbered in first-use order, definitions at end */
+  out = out.replace(/\[\^([^\]]+)\]/g, (m, id) => {
+    const key = id.trim().toLowerCase();
+    if (!detail._mdFootnotes?.[key]) return m;
+    detail._mdFootnoteOrder = detail._mdFootnoteOrder || [];
+    if (!detail._mdFootnoteOrder.includes(key)) detail._mdFootnoteOrder.push(key);
+    const n = detail._mdFootnoteOrder.indexOf(key) + 1;
+    return seal(`<sup class="md-fn-ref"><a href="#md-fn-${esc(mdSlug(key))}" aria-label="footnote ${n}">${n}</a></sup>`); });
+  /* safe inline HTML: <a href><img></a>, <a href>text</a>, <img> */
+  const htmlImgs = (s) => s.replace(/&lt;img\b[^&]*?src=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;/gi,
+    (m, src) => { const alt = (m.match(/alt=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)/i) || [])[1] || "";
+      return imgTag(alt, src, /shields\.io|badge/i.test(src)); });
+  out = out.replace(/&lt;a\b[^&]*?href=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
+    (m, href, inner) => linkHtml(htmlImgs(inner).replace(/&lt;\/?(?:strong|b|em|i|code|s|del|u|span)[^&]*?&gt;/gi, ""), href));
+  out = out.replace(/&lt;img\b[^&]*?src=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;/gi,
+    (m, src) => { const alt = (m.match(/alt=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)/i) || [])[1] || "";
+      return imgHtml(alt, src, /shields\.io|badge/i.test(src)); });
+  out = out.replace(/\[!\[([^\]]*)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)(?:\s+(?:&quot;[^&]*&quot;|&#39;[^&]*&#39;))?\)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)\)/g,
     (m, alt, src, href) => { const u = readmeResolve(href, detail, false);
       return u ? seal(`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`) : imgHtml(alt, src, true); });
   out = out.replace(/\[!\[([^\]]*)\]\[([^\]]*)\]\]\[([^\]]+)\]/g,
     (m, alt, sid, hid) => { const s = refUrl(sid || alt), h = refUrl(hid);
       return s && h ? seal(`<a href="${esc(readmeResolve(h, detail, false))}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(s, detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`) : m; });
-  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
-    (m, alt, src) => imgHtml(alt, src, false));
+  out = out.replace(/!\[([^\]]*)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)(?:\s+(?:&quot;[^&]*&quot;|&#39;[^&]*&#39;))?\)/g,
+    (m, alt, src) => imgHtml(alt, src, /shields\.io|badge/i.test(src)));
   out = out.replace(/!\[([^\]]*)\]\[([^\]]*)\]/g,
     (m, alt, id) => { const s = refUrl(id || alt); return s ? imgHtml(alt, s, false) : m; });
-  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
+  out = out.replace(/\[([^\]]+)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)(?:\s+(?:&quot;[^&]*&quot;|&#39;[^&]*&#39;))?\)/g,
     (m, txt, href) => linkHtml(txt, href));
   out = out.replace(/\[([^\]]+)\]\[([^\]]*)\]/g,
     (m, txt, id) => { const h = refUrl(id || txt); return h ? linkHtml(txt, h) : m; });
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
            .replace(/__([^_]+)__/g, "<strong>$1</strong>")
            .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+           .replace(/(^|[^\w])_([^_\n]+)_(?=$|[^\w])/g, "$1<em>$2</em>")
            .replace(/~~([^~]+)~~/g, "<del>$1</del>");
-  out = out.replace(/&lt;(kbd|sub|sup)&gt;([\s\S]*?)&lt;\/\1&gt;/g, "<$1>$2</$1>");
-  out = out.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (m, pre, url) => {
+  out = out.replace(/&lt;(kbd|sub|sup|strong|b|em|i|s|del|u)&gt;([\s\S]*?)&lt;\/\1&gt;/gi,
+    (m, tag, inner) => `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`)
+           .replace(/&lt;br\s*\/?&gt;/gi, "<br>");
+  const autolink = (pre, url, href) => {
     const trail = url.match(/[.,;:!?]+$/)?.[0] || "";
     const clean = trail ? url.slice(0, -trail.length) : url;
-    return `${pre}<a href="${clean}" target="_blank" rel="noopener">${clean}</a>${trail}`; });
+    const target = trail ? href.slice(0, -trail.length) : href;
+    return `${pre}<a href="${target}" target="_blank" rel="noopener">${clean}</a>${trail}`; };
+  out = out.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (m, pre, url) => autolink(pre, url, url));
+  out = out.replace(/(^|\s)(www\.[^\s<]+)/g, (m, pre, url) => autolink(pre, url, "https://" + url));
+  out = out.replace(/(^|\s)([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g,
+    (m, pre, mail) => `${pre}<a href="mailto:${mail}">${mail}</a>`);
+  out = out.replace(/&lt;((?:https?:\/\/|mailto:)[^&\s]+)&gt;/g,
+    (m, url) => seal(`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^mailto:/, ""))}</a>`));
   return out.replace(/\u0001(\d+)\u0002/g, (m, n) => sealed[+n] || "");
 }
-function renderMarkdown(md, detail) {
+function renderMarkdown(md, detail, nested = false) {
   md = md.replace(/<!--[\s\S]*?-->/g, "").slice(0, 120000);
+  /* v153: refs/footnotes reset per README (never leak across repos);
+     nested blockquote/details inherit the parent's collections. */
+  if (!nested) {
+    detail._mdRefs = {}; detail._mdFootnotes = {};
+    detail._mdFootnoteOrder = []; detail._mdHeadingSeen = {};
+    md = md.replace(/^[ \t]{0,3}\[\^([^\]]+)\]:[ \t]*(.*(?:\n[ \t]{2,}.*)*)/gm,
+      (m, id, text) => { detail._mdFootnotes[id.trim().toLowerCase()] =
+        text.replace(/\n[ \t]+/g, " ").trim(); return ""; });
+  }
   /* v152 link reference definitions: collected, never rendered as text */
   detail._mdRefs = detail._mdRefs || {};
   md = md.replace(/^[ \t]{0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$/gm,
@@ -2775,25 +2828,51 @@ function renderMarkdown(md, detail) {
   const isBadgeLine = (l) => /^\s*(\[!\[[^\]]*\](?:\([^)]+\)|\[[^\]]*\])\](?:\([^)]+\)|\[[^\]]+\])|!\[[^\]]*\](?:\([^)]+\)|\[[^\]]*\])|\s)+$/.test(l);
   while (i < lines.length) {
     const line = lines[i];
-    if (/^```/.test(line)) { const buf=[]; i++;
-      while (i<lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]); i++;
+    const fence = line.match(/^[ \t]{0,3}(`{3,}|~{3,})/);
+    if (fence) { const buf=[]; const ch=fence[1][0], len=fence[1].length; i++;
+      while (i<lines.length) { const close=lines[i].match(/^[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/);
+        if (close && close[1][0]===ch && close[1].length>=len) { i++; break; }
+        buf.push(lines[i++]); }
       html.push(`<pre class="md-code"><code>${esc(buf.join("\n"))}</code></pre>`); continue; }
     if (/^\s*$/.test(line)) { i++; continue; }
+    const headingHtml = (level, text) => {
+      const clean = text.replace(/[ \t]+#+[ \t]*$/, "").trim();
+      const slug = mdSlug(clean.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1"));
+      detail._mdHeadingSeen = detail._mdHeadingSeen || {};
+      const seen = detail._mdHeadingSeen[slug] || 0;
+      detail._mdHeadingSeen[slug] = seen + 1;
+      return `<h${level} id="md-h-${esc(slug)}${seen ? "-" + seen : ""}">${mdInline(clean, detail)}</h${level}>`; };
+    /* v153 Setext headings (Title / === or ---) before hr/list rules */
+    if (!/^\s*([-*+]|\d+[.)]|>)\s/.test(line) && /^[ \t]*(=+|-+)[ \t]*$/.test(lines[i+1] || "")) {
+      html.push(headingHtml(lines[i+1].trim().startsWith("=") ? 1 : 2, line.trim()));
+      i += 2; continue; }
     if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { html.push("<hr>"); i++; continue; }
     const h = line.match(/^(#{1,6})\s+(.*)$/);
-    if (h) { html.push(`<h${h[1].length}>${mdInline(h[2], detail)}</h${h[1].length}>`); i++; continue; }
-    if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1]||"")) {
-      const cells=(l)=>l.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
-      const head=cells(line); i+=2; const rows=[];
-      while (i<lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
-      html.push(`<div class="md-table-wrap"><table><thead><tr>${head.map(c=>`<th>${mdInline(c,detail)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${mdInline(c,detail)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`); continue; }
+    if (h) { html.push(headingHtml(h[1].length, h[2])); i++; continue; }
+    if (line.includes("|") && /^\s*\|?[ \t:|-]+\|?[ \t]*$/.test(lines[i+1]||"") && (lines[i+1]||"").includes("-")) {
+      /* v153 table cells: \| and pipes inside code spans never split;
+         delimiter alignment honoured, short rows padded. */
+      const cells=(l)=>{ const s=l.trim().replace(/^\|/,"").replace(/\|[ \t]*$/,"");
+        const out=[]; let cur="", code=false;
+        for (let k=0;k<s.length;k++) { const c=s[k];
+          if (c==="\\" && s[k+1]==="|") { cur+="|"; k++; continue; }
+          if (c==="`") code=!code;
+          if (c==="|" && !code) { out.push(cur.trim()); cur=""; continue; }
+          cur+=c; }
+        out.push(cur.trim()); return out; };
+      const head=cells(line);
+      const aligns=cells(lines[i+1]).map(c=>/^:-+:$/.test(c)?"center":/^-+:$/.test(c)?"right":/^:-+$/.test(c)?"left":"");
+      i+=2; const rows=[];
+      while (i<lines.length && lines[i].includes("|") && lines[i].trim()) rows.push(cells(lines[i++]));
+      const cell=(tag,c,j)=>`<${tag}${aligns[j]?` class="md-align-${aligns[j]}"`:""}>${mdInline(c??"",detail)}</${tag}>`;
+      html.push(`<div class="md-table-wrap"><table><thead><tr>${head.map((c,j)=>cell("th",c,j)).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${head.map((_,j)=>cell("td",r[j],j)).join("")}</tr>`).join("")}</tbody></table></div>`); continue; }
     if (/^\s*>\s?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i.test(line)) {
       const kind=line.match(/\[!(\w+)\]/i)[1].toLowerCase(); const buf=[]; i++;
       while (i<lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/,""));
       html.push(`<div class="md-alert" data-kind="${kind}"><b>${kind.toUpperCase()}</b><p>${mdInline(buf.join(" "),detail)}</p></div>`); continue; }
     if (/^\s*>/.test(line)) { const buf=[];
       while (i<lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/,""));
-      html.push(`<blockquote>${renderMarkdown(buf.join("\n"),detail)}</blockquote>`); continue; }
+      html.push(`<blockquote>${renderMarkdown(buf.join("\n"),detail,true)}</blockquote>`); continue; }
     if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) { const ordered=/^\s*\d/.test(line); const items=[];
       while (i<lines.length && (/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]) ||
              (/^\s{2,}\S/.test(lines[i]) && items.length))) {
@@ -2813,7 +2892,7 @@ function renderMarkdown(md, detail) {
       while (i<lines.length && !/<\/details>/i.test(lines[i])) buf.push(lines[i++]); i++;
       const sum=(buf.join("\n").match(/<summary>([\s\S]*?)<\/summary>/i)||[])[1]||"Details";
       const body=buf.join("\n").replace(/<\/?details[^>]*>/gi,"").replace(/<summary>[\s\S]*?<\/summary>/i,"");
-      html.push(`<details><summary>${esc(sum.replace(/<[^>]+>/g,""))}</summary>${renderMarkdown(body,detail)}</details>`); continue; }
+      html.push(`<details><summary>${esc(sum.replace(/<[^>]+>/g,""))}</summary>${renderMarkdown(body,detail,true)}</details>`); continue; }
     if (/<picture/i.test(line)) { const buf=[];
       while (i<lines.length && !/<\/picture>/i.test(lines[i])) buf.push(lines[i++]); i++;
       const src=(buf.join(" ").match(/<img[^>]+src=["']([^"']+)["']/i)||[])[1]||"";
@@ -2825,9 +2904,15 @@ function renderMarkdown(md, detail) {
       html.push(`<p class="${badge?"md-badges":""}"><img class="${badge?"md-badge":"md-img"}" src="${esc(mediaSrc(readmeResolve(imgTag[1],detail)))}" alt="" loading="lazy" data-err="remove"></p>`); i++; continue; }
     if (isBadgeLine(line)) { html.push(`<p class="md-badges">${mdInline(line.trim(),detail)}</p>`); i++; continue; }
     const buf=[line.trim()]; i++;
-    while (i<lines.length && lines[i].trim() && !/^(#{1,6}\s|```|\s*>|\s*([-*+]|\d+[.)])\s)/.test(lines[i])) buf.push(lines[i++].trim());
-    const text=buf.join(" ").replace(/<\/?(p|div|span|center)[^>]*>/gi,"").replace(/<br\s*\/?>/gi," ");
+    while (i<lines.length && lines[i].trim() &&
+           !/^(#{1,6}\s|`{3,}|~{3,}|\s*>|\s*([-*+]|\d+[.)])\s)/.test(lines[i]) &&
+           !/^[ \t]*(=+|-+)[ \t]*$/.test(lines[i])) buf.push(lines[i++].trim());
+    const text=buf.join(" ").replace(/<\/?(p|div|span|center)[^>]*>/gi,"");
     if (text.trim()) html.push(`<p>${mdInline(text,detail)}</p>`);
+  }
+  if (!nested && detail._mdFootnoteOrder?.length) {
+    html.push(`<section class="md-footnotes"><hr><ol>${detail._mdFootnoteOrder.map((key) =>
+      `<li id="md-fn-${esc(mdSlug(key))}">${mdInline(detail._mdFootnotes[key], detail)}</li>`).join("")}</ol></section>`);
   }
   return html.join("");
 }

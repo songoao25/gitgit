@@ -277,3 +277,5 @@
 - v151 安全媒体体系：上游可控 img/video/CSS url 全走 safeMedia/mediaSrc/cssMediaUrl（只放 http/https，协议相对补 https:，其余 scheme/控制字符拒绝）；CSS 背景禁 `url('${esc(u)}')` 拼串（HTML 实体解码后单引号可逃逸注入声明），必须 JSON 编码封口；无效媒体透明占位经 data-err 移除，头像首字母/字标兜底恢复；封面链/混色探针/预加载同门。
 
 - v152 README 引用体系：引用式链接/图片/徽章 `[txt][id]`、`![alt][id]`、`[![alt][s]][h]` 全支持，定义行收集不渲染；代码段与已生成链接/图片占位封口后才跑强调与裸 URL 自动链接，禁嵌套 a、禁代码内链接化；裸 URL 尾随标点不入 href。
+
+- v153 README GFM 完整性：脚注 `[^id]` 按首次使用编号、定义文末成节；Setext 标题（`===`/`---`）与 ATX 同体系，标题生成 GitHub 式 slug id，`#anchor` 链接站内跳转不新开页；安全内联 HTML（`<a href><img></a>`/`<img>`/strong/em/br 等白名单，href/src 仍走 readmeResolve/safeMedia）；www/邮箱/尖括号自动链接；下划线强调不误伤 snake_case；表格 `\|` 与代码段内竖线不拆格、分隔行对齐生效、短行补齐；波浪线围栏与变长围栏；引用/脚注集合每份 README 重置，禁跨仓库串定义。纯文本摘要同步剥脚注/引用定义/Setext 下划线。

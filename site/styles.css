@@ -4606,3 +4606,15 @@ body[data-view="discover"] .discover-chip[data-topic] {
 /* v151 audit batch: safe media URL system (safeMedia/cssMediaUrl) */
 
 /* v152 audit batch: README reference links + autolink sealing */
+
+/* v153 audit batch: README GFM completeness — footnotes, heading
+   anchors, table alignment, safe inline HTML */
+.md-body .md-align-left { text-align: left; }
+.md-body .md-align-center { text-align: center; }
+.md-body .md-align-right { text-align: right; }
+.md-body .md-fn-ref { font-size: 0.75em; line-height: 0; }
+.md-body .md-fn-ref a { text-decoration: none; padding: 0 var(--sp-2); }
+.md-body .md-footnotes { font-size: 0.9em; color: var(--muted); }
+.md-body .md-footnotes ol { padding-left: var(--sp-20); }
+.md-body h1[id], .md-body h2[id], .md-body h3[id],
+.md-body h4[id], .md-body h5[id], .md-body h6[id] { scroll-margin-top: var(--sp-16); }
