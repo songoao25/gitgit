@@ -4929,3 +4929,5 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
   .card .media { max-height: min(48svh, calc(100svh - var(--sp-316))); }
   .card-summary { -webkit-line-clamp: 2; }
 }
+
+/* v196 audit batch: pool logic module/probe-stop/lower-dedupe; no new visual surface. */

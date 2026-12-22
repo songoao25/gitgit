@@ -8,6 +8,12 @@
 import { readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { parseReadme, cleanDescription, scoreRepo, channelTags, normalizeRepo, rawRepoUrl }
   from "../site/functions/_lib/enrich.js";
+/* v196 pool logic module: pure merge/select/probe/enrich/slim
+   decisions live in feed-logic.mjs with behavior tests; this file
+   keeps network + publish side effects only. */
+import { DAY, nameKey, dedupeByName, applyChannels, mergeFresh, slimPool,
+  trimToBudget, QUOTA, selectPool, probeCandidates, probeStopStatus,
+  enrichCandidates } from "./feed-logic.mjs";
 
 const OUT = new URL("../site/feed.json", import.meta.url);
 const TOKEN = process.env.GITHUB_TOKEN || "";
@@ -16,7 +22,6 @@ const HEADERS = {
   "User-Agent": "gitgit-feed-builder (gitgit.songsong.win)",
   ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}),
 };
-const DAY = 86400000;
 const iso = (d) => new Date(Date.now() - d * DAY).toISOString().slice(0, 10);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /* v183 global deadline: the workflow kills at 15min; a build that
@@ -212,102 +217,6 @@ async function enrichOne(item, zhOnly = false) {
     : Date.now() - 7 * DAY + 6 * 3600000).toISOString();
 }
 
-/* v125 pool slimming: 762KB -> target <520KB raw. Summary is the
-   biggest field (490B/item avg): 700->420 chars (detail re-fetches
-   README anyway). Topics 8->6, media 6->5, drop derivable url
-   (github.com/<full_name>), enriched_at/last_seen (build-internal),
-   null/empty fields. Frontend derives url when absent.
-   v176: enriched_at/last_seen are NOT derivable — they are the next
-   build's refresh/eviction state. Slimming them away (v125) froze
-   289/420 enriched items forever, re-enriched 131 no-media items
-   hourly, and disabled 14-day eviction entirely. Keep both. */
-function slimPool(items) {
-  for (const it of items) {
-    if (it.summary && it.summary.length > 420) it.summary = it.summary.slice(0, 420);
-    if (it.summary_zh && it.summary_zh.length > 420) it.summary_zh = it.summary_zh.slice(0, 420);
-    if (it.topics?.length > 6 && !it.topics_all) it.topics_all = it.topics; /* v181 state */
-    if (it.topics) it.topics = it.topics.slice(0, 6);
-    if (it.media_list) it.media_list = it.media_list.slice(0, 5);
-    if (it.media && (it.media_list || []).some((m) => m.u === it.media)) delete it.media;
-    /* media URLs: strip derivable raw.githubusercontent prefix -> "@path" */
-    const pre = `https://raw.githubusercontent.com/${it.full_name}/${it.default_branch || "main"}/`;
-    for (const m of it.media_list || []) if (m.u?.startsWith(pre)) m.u = "@" + m.u.slice(pre.length);
-    if (it.media?.startsWith(pre)) it.media = "@" + it.media.slice(pre.length);
-    if (it.avatar) it.avatar = it.avatar.replace(/\?v=\d+$/, "");
-    if (it.description && it.description === it.hook) delete it.description;
-    delete it.url; /* v176 keep enriched_at/last_seen: next-build state */
-    for (const k of Object.keys(it))
-      if (it[k] === null || it[k] === "" || (Array.isArray(it[k]) && !it[k].length)) delete it[k];
-  }
-}
-/* v183 byte-budget trim: progressively shed the bulkiest optional
-   fields (summary length, gallery depth) until the serialized pool
-   fits the soft budget. Returns final byte size; caller hard-fails
-   above POOL_HARD_BYTES. State fields (enriched_at/last_seen/
-   topics_all/verified_at) are never trimmed — losing them breaks
-   the next build (v176 lesson). */
-function trimToBudget(feed) {
-  let text = JSON.stringify(feed);
-  let bytes = byteLen(text);
-  const steps = [
-    () => { for (const it of feed.items) {
-      if (it.summary?.length > 300) it.summary = it.summary.slice(0, 300);
-      if (it.summary_zh?.length > 300) it.summary_zh = it.summary_zh.slice(0, 300);
-    } },
-    () => { for (const it of feed.items) if (it.media_list?.length > 3) it.media_list = it.media_list.slice(0, 3); },
-    () => { for (const it of feed.items) {
-      if (it.summary?.length > 180) it.summary = it.summary.slice(0, 180);
-      if (it.summary_zh?.length > 180) it.summary_zh = it.summary_zh.slice(0, 180);
-      delete it.deploy;
-    } },
-    () => { for (const it of feed.items) if (it.media_list?.length > 2) it.media_list = it.media_list.slice(0, 2); },
-  ];
-  for (const step of steps) {
-    if (bytes <= POOL_SOFT_BYTES) break;
-    step();
-    text = JSON.stringify(feed);
-    bytes = byteLen(text);
-  }
-  return { text, bytes };
-}
-/* v183 merge: fresh search data wins for identity/topics; enrich
-   state is kept from the old item only when actually present.
-   The old keep-object copied id/topics_all from the OLD item (stale
-   topics after a repo retopics, old id after re-creation) and
-   copied undefined over fresh values. */
-function mergeFresh(old, fresh, channel) {
-  const prevChannels = old.channels || [];
-  /* v193 no-id identity guard: legacy stock without id (16/420)
-     merges by NAME only — if the name was deleted and re-registered
-     by a different repo, old enrich (media/summary/install) would
-     transfer to a stranger. created_at is the identity witness:
-     same name + different created_at = different repo, strip all
-     enrich state and let it re-enrich as fresh. Missing created_at
-     on either side cannot witness identity either: strip too.
-     With matching created_at the fresh id is adopted and the blind
-     spot heals itself. */
-  const identityOk = old.id && fresh.id ? old.id === fresh.id
-    : !!(old.created_at && fresh.created_at && old.created_at === fresh.created_at);
-  const keep = {};
-  if (identityOk) {
-    for (const k of ["hook", "media", "media_list", "install", "summary",
-                     "summary_zh", "deploy", "enriched_at", "zh_checked_at",
-                     "verified_at"])
-      if (old[k] !== undefined) keep[k] = old[k];
-  } else {
-    for (const k of ["hook", "media", "media_list", "install", "summary",
-                     "summary_zh", "deploy", "enriched_at", "zh_checked_at",
-                     "verified_at", "topics_all"])
-      delete old[k];
-  }
-  Object.assign(old, fresh, keep);
-  old.id = identityOk ? (fresh.id || old.id || null) : (fresh.id || null);
-  if (fresh.topics?.length > 6) old.topics_all = fresh.topics;
-  else if (fresh.topics) delete old.topics_all; /* fresh topics are the truth now */
-  else if (old.topics_all) old.topics_all = old.topics_all;
-  old.channels = [...new Set([...prevChannels, channel].filter(Boolean))];
-  return old;
-}
 async function main() {
   const now = Date.now();
   let prev = { items: [] };
@@ -339,7 +248,9 @@ async function main() {
   const warnings = [];
   if (staleEscape && (prev.items || []).length)
     warnings.push(`prev pool ${Math.round(prevAge / 3600000)}h old: gates in best-effort mode`);
-  const byName = new Map();
+  /* v196 byName keyed by nameKey (lower): case-variant duplicates
+     collapse, case-only renames merge instead of evicting enrich */
+  let byName;
   /* v176 migration: pools slimmed by v125 lost enriched_at/last_seen.
      Seed last_seen from the pool's own generated_at (eviction resumes
      from last known sighting, not from now) and enriched_at staggered
@@ -352,8 +263,8 @@ async function main() {
       let h = 0; for (const c of it.full_name || "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
       it.enriched_at = new Date(prevGen - (h % 7) * DAY).toISOString();
     }
-    byName.set(it.full_name, it);
   }
+  byName = dedupeByName(prev.items || []);
 
   const errors = [];
   let searchOk = 0, searchIncomplete = 0, searchEvicted = 0;
@@ -374,23 +285,25 @@ async function main() {
           /* v183: search just proved this pool member is now a
              fork/archived — evict immediately instead of letting
              it ride the 14-day unseen window. Count it. */
-          const victim = byName.get(r.full_name) ||
+          const victim = byName.get(nameKey(r.full_name)) ||
             [...byName.values()].find((v) => r.id && v.id === r.id);
-          if (victim && byName.delete(victim.full_name)) searchEvicted++;
+          if (victim && byName.delete(nameKey(victim.full_name))) searchEvicted++;
           continue;
         }
         const fresh = normalizeRepo(r, channel);
-        if (fresh.id) for (const [k, v] of byName) /* v181 renamed repo: drop old name */
-          if (v.id === fresh.id && k !== fresh.full_name) byName.delete(k);
-        const old = byName.get(fresh.full_name);
+        if (fresh.id) for (const [k, v] of byName) /* v181 renamed repo: drop old name;
+             v196 lower key: case-only rename keeps the entry to merge */
+          if (v.id === fresh.id && k !== nameKey(fresh.full_name)) byName.delete(k);
+        const old = byName.get(nameKey(fresh.full_name));
         if (old) {
           /* v178 channel union + v183 fresh id/topics (mergeFresh) */
           mergeFresh(old, fresh, channel);
           old.last_seen = now;
         } else {
           fresh.last_seen = now;
+          fresh._candidate_channels = [channel]; /* v196 candidate metadata */
           if (fresh.topics?.length > 6) fresh.topics_all = fresh.topics;
-          byName.set(fresh.full_name, fresh);
+          byName.set(nameKey(fresh.full_name), fresh);
         }
       }
       console.log(channel, incomplete ? "incomplete, pool" : "ok, pool", byName.size);
@@ -434,79 +347,38 @@ async function main() {
      while retained dead cards outside the budget kept serving.
      Provisional selection -> probe retained unseen -> evict ->
      re-select backfills from the remaining stock. */
-  const QUOTA = { today: 40, new: 30, ai: 40, selfhosted: 25, tools: 25, fun: 20,
-    python: 20, typescript: 20, rust: 15, go: 15 };
-  const selectPool = () => {
-    const all = [...byName.values()].filter((it) => now - (it.last_seen || now) < 14 * DAY);
-    for (const it of all) { it.score = scoreRepo(it, now); it.channels = channelTags(it); }
-    all.sort((a, b) => b.score - a.score);
-    const picked = new Set();
-    for (const [chan, quota] of Object.entries(QUOTA)) {
-      let n = 0;
-      for (const it of all) {
-        if (n >= quota) break;
-        if ((it.channels || []).includes(chan)) { picked.add(it); n++; }
-      }
-    }
-    /* v193 quota was a ceiling in practice: new/fun landed EXACTLY
-       on quota (30/20) every pool because the remaining seats filled
-       by global score, where small-channel items never win. Quota is
-       a floor; reserve the last 60 seats for channel round-robin
-       diversity (best remaining per channel, rotating) so small
-       channels can exceed quota on merit within their lane. */
-    for (const it of all) {
-      if (picked.size >= 360) break;
-      picked.add(it);
-    }
-    const lanes = Object.keys(QUOTA);
-    let progressed = true;
-    while (picked.size < 420 && progressed) {
-      progressed = false;
-      for (const chan of lanes) {
-        if (picked.size >= 420) break;
-        const next = all.find((it) => !picked.has(it) &&
-          (it.channels || []).includes(chan));
-        if (next) { picked.add(next); progressed = true; }
-      }
-    }
-    for (const it of all) {
-      if (picked.size >= 420) break;
-      picked.add(it);
-    }
-    return [...picked].sort((a, b) => b.score - a.score).slice(0, 420);
-  };
-  const provisional = new Set(selectPool());
+  const pickPool = () => selectPool(byName.values(), now, { scoreRepo, channelTags });
+  const provisional = new Set(pickPool());
   const probeBudget = remainingMs() < 180000 ? 0 : remainingMs() < 360000 ? 30 : 80;
-  const probe = [...provisional]
-    .filter((it) => (it.last_seen || now) < now &&
-      /* v193 no-id stock probes first regardless of verified_at:
-         identity is unwitnessed until a probe adopts the id */
-      (!it.id || now - (Date.parse(it.verified_at || "") || 0) > 3 * DAY))
-    .sort((a, b) =>
-      (a.id ? 1 : 0) - (b.id ? 1 : 0) ||
-      (Date.parse(a.verified_at || "") || 0) - (Date.parse(b.verified_at || "") || 0) ||
-      (a.last_seen || 0) - (b.last_seen || 0))
-    .slice(0, probeBudget);
+  const probe = probeCandidates(provisional, now, probeBudget);
   const probeQueue = [...probe];
+  let probeAttempted = 0, probeStopped = 0; /* v196 probe 403 stop queue */
   await Promise.all(Array.from({ length: 8 }, async () => {
-    while (probeQueue.length) {
+    while (probeQueue.length && !probeStopped) {
       const it = probeQueue.shift();
+      probeAttempted++;
       try {
         const res = await fetch(`https://api.github.com/repos/${it.full_name}`,
           { headers: HEADERS, signal: AbortSignal.timeout(10000) });
         if (res.status === 404 || res.status === 410) {
-          byName.delete(it.full_name); verifiedRemoved++; continue;
+          byName.delete(nameKey(it.full_name)); verifiedRemoved++; continue;
+        }
+        if (probeStopStatus(res.status)) {
+          /* v196 rate-limit verdict is about the token: stop the
+             whole queue, leave this + queued items unstamped so
+             the next build retries instead of back-dating all 80 */
+          probeStopped = res.status; probeQueue.length = 0; continue;
         }
         if (!res.ok) throw new Error(`verify ${res.status}`);
         const r = await res.json();
         if (r.archived || r.disabled || r.private || r.fork) {
-          byName.delete(it.full_name); verifiedRemoved++; continue;
+          byName.delete(nameKey(it.full_name)); verifiedRemoved++; continue;
         }
         it.verified_at = new Date(now).toISOString();
         if (r.id && it.id && r.id !== it.id) {
           /* name was re-registered by a different repo: old enrich
              must not transfer; treat as evict + fresh entry */
-          byName.delete(it.full_name); verifiedRemoved++; continue;
+          byName.delete(nameKey(it.full_name)); verifiedRemoved++; continue;
         }
         { /* alive: refresh metadata from the probe, keep last_seen
              (unseen eviction still applies) and channels */
@@ -516,20 +388,25 @@ async function main() {
           mergeFresh(it, fresh, null); /* v183 fresh id/topics win */
           it.channels = channels; it.last_seen = lastSeen;
           it.verified_at = new Date(now).toISOString(); /* v193 after identity strip */
-          if (fresh.full_name !== oldName) {
-            byName.delete(oldName);
+          if (nameKey(fresh.full_name) !== nameKey(oldName)) {
+            byName.delete(nameKey(oldName));
             for (const [k, v] of byName) if (v !== it && v.id && v.id === fresh.id) byName.delete(k);
-            byName.set(fresh.full_name, it);
+            byName.set(nameKey(fresh.full_name), it);
           }
         }
       } catch {
-        it.verified_at = new Date(now - 2 * DAY).toISOString(); /* retry ~1d at 3d gate */
+        if (!probeStopped)
+          it.verified_at = new Date(now - 2 * DAY).toISOString(); /* retry ~1d at 3d gate */
       }
     }
   }));
-  if (probe.length) console.log(`stock verify: probed ${probe.length}, evicted ${verifiedRemoved}`);
+  if (probeStopped) {
+    warnings.push(`stock verify stopped: GitHub ${probeStopped} after ${probeAttempted} probes`);
+    console.log("WARNING " + warnings[warnings.length - 1]);
+  }
+  if (probe.length) console.log(`stock verify: probed ${probeAttempted}/${probe.length}, evicted ${verifiedRemoved}`);
 
-  let items = selectPool(); /* v189 re-select backfills probe evictions */
+  let items = pickPool(); /* v189 re-select backfills probe evictions */
   /* v183 small-channel quota warning: quota seats are a floor the
      pool is supposed to meet; when a channel cannot fill even half
      its quota (query rot, topic drift), say so loudly in log+feed
@@ -565,28 +442,8 @@ async function main() {
      v176: staleness is enriched_at only — slimPool deletes empty
      media_list, so "!Array.isArray(media_list)" re-enriched every
      no-media item every hour. enrichOne always stamps enriched_at. */
-  const stale = (it) => !it.enriched_at || now - Date.parse(it.enriched_at) > 7 * DAY;
-  /* v183 budget shrink: cap enrich candidates by remaining time
-     (~2.5s/item at concurrency 8, keep 60s to publish) */
-  const enrichCap = Math.max(0, Math.min(360,
-    Math.floor(Math.max(0, remainingMs() - 60000) / 2500) * 8));
-  /* v190 zhDue candidate: zh probe transient-failure back-dates
-     zh_checked_at for ~1d retry, but stale() only looks at
-     enriched_at (7d) so the retry never ran. zh-due items enter
-     candidates too (enrichOne skips main README when fresh? it
-     re-runs; bounded by enrichCap, correctness over one fetch). */
-  const zhDueItem = (it) => {
-    if (process.env.SKIP_ZH) return false;
-    const age = it.zh_checked_at ? now - Date.parse(it.zh_checked_at) : Infinity;
-    return !it.summary_zh ? age > 30 * DAY : age > 7 * DAY;
-  };
-  /* v192 zh stampede guard: 393/420 legacy items lack zh_checked_at,
-     so zhDue alone flooded the 360 cap and starved stale enrich.
-     Stale first; zh-only capped 60/build (~7 builds to clear). */
-  const staleItems = items.filter(stale);
-  const zhOnlyItems = items.filter((it) => !stale(it) && zhDueItem(it)).slice(0, 60);
-  const candidates = [...staleItems, ...zhOnlyItems].slice(0, enrichCap);
-  const zhOnlySet = new Set(zhOnlyItems);
+  const { candidates, zhOnlySet } = enrichCandidates(items, now, enrichCap,
+    !!process.env.SKIP_ZH);
   if (enrichCap < 360) console.log(`enrich budget shrunk to ${enrichCap} candidates (deadline)`);
   let done = 0;
   const queue = [...candidates];
@@ -601,7 +458,7 @@ async function main() {
 
   for (const it of items) {
     it.score = scoreRepo(it, now);
-    it.channels = channelTags(it);
+    applyChannels(it, channelTags); /* v196 candidate metadata union */
   }
   items.sort((a, b) => b.score - a.score);
 
@@ -616,7 +473,8 @@ async function main() {
     search_ok: searchOk,
     search_incomplete: searchIncomplete,
     search_evicted: searchEvicted,
-    verified_probed: probe.length, /* v188 observability: 0 = gate never fired */
+    verified_probed: probeAttempted,
+    verified_probe_stopped: probeStopped, /* v196 0 = queue ran out */ /* v188 observability: 0 = gate never fired */
     verified_retained: items.filter((i) =>
       now - (Date.parse(i.verified_at || "") || 0) <= 3 * DAY).length, /* v189 retained coverage */
     verified_removed: verifiedRemoved,
@@ -657,7 +515,7 @@ async function main() {
     console.log("WARNING " + warnings[warnings.length - 1]);
   }
   /* v183 byte budget gate */
-  const { text: finalText, bytes } = trimToBudget(feed);
+  const { text: finalText, bytes } = trimToBudget(feed, POOL_SOFT_BYTES);
   if (byteLen(finalText) > POOL_HARD_BYTES && prevItems.length >= 200 && !staleEscape) {
     console.error(`pool ${byteLen(finalText)}B over hard budget ${POOL_HARD_BYTES}B; keeping previous feed.json`);
     process.exit(1);
@@ -713,7 +571,7 @@ async function enrichOnly() {
     with_media: items.filter((i) => (i.media_list || []).length).length,
     with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
     items };
-  const { text, bytes } = trimToBudget(feed);
+  const { text, bytes } = trimToBudget(feed, POOL_SOFT_BYTES);
   if (bytes > POOL_HARD_BYTES) { /* v185 hard gate like main path */
     console.error(`enrich-only pool ${bytes}B over hard budget; keeping previous`);
     process.exit(1);

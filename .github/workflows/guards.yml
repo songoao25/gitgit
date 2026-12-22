@@ -10,10 +10,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - run: for f in scripts/build-feed.mjs scripts/check-feed-pool.mjs site/app.js site/sw.js site/qr.js $(find site/functions -name '*.js'); do node --check "$f" || exit 1; done
+      - run: for f in scripts/build-feed.mjs scripts/feed-logic.mjs scripts/check-feed-pool.mjs tests/feed-logic.mjs site/app.js site/sw.js site/qr.js $(find site/functions -name '*.js'); do node --check "$f" || exit 1; done
       - run: python3 -m py_compile push_repo.py scripts/deploy-serial.py
       - run: node tests/guards.mjs
       - run: node tests/server-behavior.mjs
+      - run: node tests/feed-logic.mjs
       # v193 pool CI quality: the committed pool itself must satisfy
       # the same invariants build-feed claims (unique names/ids,
       # channel floors, enrich/media ratios, state fields present).
