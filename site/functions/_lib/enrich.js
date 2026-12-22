@@ -115,6 +115,10 @@ export function decodeEnt(t) {
 }
 function cleanInline(s) {
   return decodeEnt(s)
+    .split(/\r?\n/).map((l) => l.replace(/^\s*(?:>\s?)+/, "")
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s*/, "")
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
+      .replace(/^\s*#{1,6}\s+/, "")).join(" ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]+>/g, "")

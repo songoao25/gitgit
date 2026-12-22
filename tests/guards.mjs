@@ -450,4 +450,5 @@ check("v143 serial deploy lock", (() => { const d = readFileSync(new URL("../scr
 check("v143 components superseded marked", (() => { const c = readFileSync(new URL("../COMPONENTS.md", import.meta.url), "utf8"); return (c.match(/superseded/g) || []).length >= 15 && c.includes("现行正本（v143 清理）") && !c.includes("| 收藏 | Save |"); })());
 check("v143 version marker sync", css.includes("v143 docs superseded"));
 check("v144 auth avatar no duplicate initial", css.includes("#authBtn:has(img) .avatar-fallback { display: none; }"));
+check("v145 readme task list no raw text", app.includes("function plainMdText") && app.includes("md-task") && app.includes('data-depth="${it.depth}"') && app.includes("renderMarkdown(buf.join") && css.includes(".md-body .md-task input") && readFileSync(new URL("../site/functions/_lib/enrich.js", import.meta.url),"utf8").includes("\\[[ xX]\\]"));
 process.exit(fails ? 1 : 0);

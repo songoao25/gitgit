@@ -1147,7 +1147,7 @@ function slideHTML(x, first, it) {
 }
 function cardSummary(it) {
   const raw = String(it.summary_zh || it.summary || it.description || "");
-  const para = raw.split(/\n\s*\n/).map((x) => x.replace(/[#>*`_\[\]()]/g, " ").replace(/\s+/g, " ").trim())
+  const para = raw.split(/\n\s*\n/).map((x) => plainMdText(x).replace(/\s+/g, " ").trim())
     .find((x) => x.length >= 40 && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation/i.test(x)) || "";
   return cleanSummary(para).slice(0, 420);
 }
@@ -1888,10 +1888,7 @@ async function fetchLocalizedSummary(full, branch) {
       const md = (await res.text()).slice(0, 300000);
       const paras = [];
       for (const raw of md.replace(/```[\s\S]*?```/g, "\n\n").split(/\n\s*\n/)) {
-        const text = raw.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-          .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-          .replace(/<[^>]+>/g, "").replace(/[*_`~>#]/g, "")
-          .replace(/\s+/g, " ").trim();
+        const text = plainMdText(raw).replace(/\s+/g, " ").trim();
         if (text.length >= 40 && (text.match(/https?:\/\//g) || []).length <= 2) paras.push(text);
         if (paras.length >= 3) break;
       }
@@ -2000,10 +1997,7 @@ async function fetchRepoDetailFresh(full) {
       const noCode = md.replace(/```[\s\S]*?```/g, "\n\n");
       const paras = [];
       for (const raw of noCode.split(/\n\s*\n/)) {
-        const text = raw.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-          .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-          .replace(/<[^>]+>/g, "").replace(/[*_`~>#]/g, "")
-          .replace(/\s+/g, " ").trim();
+        const text = plainMdText(raw).replace(/\s+/g, " ").trim();
         if (text.length >= 40 && (text.match(/https?:\/\//g) || []).length <= 2) paras.push(text);
         if (paras.length >= 3) break;
       }
@@ -2482,7 +2476,7 @@ function renderDetailRail(it) {
           ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
             : `<img src="${esc(x.u)}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
-      <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><p id="drSummary">${esc(cleanSummary((LANG === "zh" && d.summary_zh) || d.summary || d.description || T.noSummary))}</p></div>
+      <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><div id="drSummary" class="readme-summary">${esc(cleanSummary((LANG === "zh" && d.summary_zh) || d.summary || d.description || T.noSummary))}</div></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
         ${(d.topics || []).length ? `<div class="who-tags">${d.topics.slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>
       ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
@@ -2507,6 +2501,7 @@ function renderDetailRail(it) {
     rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
     wireTranslate(rail.querySelector("#drSummary"), cleanSummary(d.summary || d.description || ""), () => markReadmeTranslated(rail));
+    loadReadmeInto(rail.querySelector("#drSummary"), d); /* v145 desktop rail README full text, same as sheet */
     const cp = rail.querySelector("#drCopy");
     if (cp) cp.addEventListener("click", async () => { try { await navigator.clipboard.writeText(d.install); toast(T.copied); } catch {} });
   };
@@ -2634,9 +2629,24 @@ async function openDetail(it) {
   if (enriched) renderDetail(detail, true);
 }
 const LICENSE_RE = /(SPDX-License-Identifier|Licensed under|Apache License|MIT License|BSD [23]-Clause|ISC License|Unlicense|GNU (General|Affero|Lesser) Public License|Permission is hereby granted|Copyright \(c\)|©\s*\d{4}|All rights reserved|Redistribution and use|许可证|版权所有)/i;
-function cleanSummary(t) {
+/* v145 plain-text surfaces (card/detail/rail fallback) never show raw
+   markdown: task/list/quote/heading markers stripped per line. */
+function plainMdText(t) {
   return decodeEnt(String(t || ""))
     .replace(/<!--[\s\S]*?-->/g, "")
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:>\s?)+/, "")
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s*/, "")
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
+      .replace(/^\s*#{1,6}\s+/, ""))
+    .join("\n")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/[*_`~]/g, "");
+}
+function cleanSummary(t) {
+  return plainMdText(t)
     .split(/\n{2,}/)
     .filter((para) => !LICENSE_RE.test(para))
     .join("\n\n").trim();
@@ -2709,13 +2719,22 @@ function renderMarkdown(md, detail) {
       html.push(`<div class="md-alert" data-kind="${kind}"><b>${kind.toUpperCase()}</b><p>${mdInline(buf.join(" "),detail)}</p></div>`); continue; }
     if (/^\s*>/.test(line)) { const buf=[];
       while (i<lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/,""));
-      html.push(`<blockquote>${buf.map(l=>`<p>${mdInline(l,detail)}</p>`).join("")}</blockquote>`); continue; }
+      html.push(`<blockquote>${renderMarkdown(buf.join("\n"),detail)}</blockquote>`); continue; }
     if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) { const ordered=/^\s*\d/.test(line); const items=[];
-      while (i<lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) {
+      while (i<lines.length && (/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]) ||
+             (/^\s{2,}\S/.test(lines[i]) && items.length))) {
+        if (/^\s{2,}\S/.test(lines[i]) && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) {
+          items[items.length-1].text += " " + lines[i++].trim(); continue; }
+        const indent=(lines[i].match(/^\s*/)[0].replace(/\t/g,"  ").length);
         let t=lines[i++].replace(/^\s*([-*+]|\d+[.)])\s+/,"");
-        const task=t.match(/^\[([ xX])\]\s+(.*)$/);
-        items.push(task?`<li class="md-task"><input type="checkbox" disabled ${task[1].toLowerCase()==="x"?"checked":""}> ${mdInline(task[2],detail)}</li>`:`<li>${mdInline(t,detail)}</li>`); }
-      html.push(`<${ordered?"ol":"ul"}>${items.join("")}</${ordered?"ol":"ul"}>`); continue; }
+        const task=t.match(/^\[([ xX])\](?:\s+(.*))?$/);
+        items.push({ depth: Math.min(3, Math.floor(indent/2)),
+          task: task ? task[1].toLowerCase()==="x" : null,
+          text: task ? (task[2]||"") : t }); }
+      html.push(`<${ordered?"ol":"ul"} class="md-list">${items.map(it =>
+        it.task===null
+          ? `<li class="md-li" data-depth="${it.depth}">${mdInline(it.text,detail)}</li>`
+          : `<li class="md-task" data-depth="${it.depth}"><input type="checkbox" disabled ${it.task?"checked":""} aria-label="${it.task?"done":"todo"}"><span>${mdInline(it.text,detail)}</span></li>`).join("")}</${ordered?"ol":"ul"}>`); continue; }
     if (/<details/i.test(line)) { const buf=[];
       while (i<lines.length && !/<\/details>/i.test(lines[i])) buf.push(lines[i++]); i++;
       const sum=(buf.join("\n").match(/<summary>([\s\S]*?)<\/summary>/i)||[])[1]||"Details";

@@ -4542,3 +4542,15 @@ body[data-view="discover"] .discover-chip[data-topic] {
 /* v144 auth avatar single display: real avatar only, initial fallback
    shows only if the image fails (data-err removes it) */
 #authBtn:has(img) .avatar-fallback { display: none; }
+
+/* v145 README task list: GitHub task rows, nested depth, no raw text */
+.md-body .md-list {padding-left:var(--sp-20);margin:var(--sp-8) 0}
+.md-body .md-task {list-style:none;display:flex;gap:var(--sp-8);align-items:flex-start;margin-left:calc(-1 * var(--sp-20))}
+.md-body .md-task input[type="checkbox"] {flex:none;width:var(--sp-16);height:var(--sp-16);margin-top:var(--sp-2);accent-color:var(--accent)}
+.md-body .md-task[data-depth="1"], .md-body .md-li[data-depth="1"] {margin-left:var(--sp-16)}
+.md-body .md-task[data-depth="1"] {margin-left:calc(var(--sp-16) - var(--sp-20))}
+.md-body .md-task[data-depth="2"], .md-body .md-li[data-depth="2"] {margin-left:var(--sp-32)}
+.md-body .md-task[data-depth="2"] {margin-left:calc(var(--sp-32) - var(--sp-20))}
+.md-body .md-task[data-depth="3"], .md-body .md-li[data-depth="3"] {margin-left:var(--sp-48)}
+.md-body .md-task[data-depth="3"] {margin-left:calc(var(--sp-48) - var(--sp-20))}
+.md-body blockquote .md-list {margin:var(--sp-4) 0}

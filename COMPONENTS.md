@@ -262,3 +262,5 @@
 ## v143 文档清理 + 部署串行（2026-12-22）
 - COMPONENTS 旧条目清理：v20–v56 过时条目标 superseded 并指向现行条目，顶部加现行正本声明；控件/文案表同步现行（文字标签频道、44 真圆、无圈侧轨、星标/获星）。
 - 部署串行防竞态：唯一入口 `python3 scripts/deploy-serial.py`，flock 独占锁覆盖守卫→部署→回读（验 styles 内容标记）→推送全程，第二路排队不并行；`push_repo.py` 直跑取同一把锁。禁绕过脚本直接 wrangler deploy / 并行部署。版本号与 styles 标记同批升，脚本断言一致才部署。
+
+- v145 README 任务列表：正文/引用块/嵌套/续行全渲染 GitHub task 行（checkbox+深度缩进）；卡片/详情/右栏摘要兜底走 plainMdText 剥任务/列表/引用/标题标记，enrich 池摘要同规则，永不露 `- [ ]` 原始文本。
