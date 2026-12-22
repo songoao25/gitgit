@@ -5230,3 +5230,108 @@ body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: 
 .segmented { overflow-x: auto; scrollbar-width: none; }
 .segmented::-webkit-scrollbar { display: none; }
 .segmented button { white-space: nowrap; min-width: max-content; padding-inline: var(--sp-12); }
+
+/* v126 desktop as its own product (松松截图: 手机放大/触屏习惯/
+   登录头像散落/卡顿). >=1024: solid left nav column (brand,
+   channels, tools, account row pinned bottom), center feed column,
+   right detail rail; hover + focus-visible + pointer cursors;
+   sheets become centered dialogs (no grabber); perf: no fixed
+   background repaint, no backdrop blur, small shadows only. */
+@media (min-width: 1024px) {
+  body { background-attachment: scroll; }
+  #topbar {
+    width: var(--sp-252); padding: 0; background: var(--bg-deep) !important;
+    border-right: 1px solid var(--border);
+  }
+  .topbar-shell {
+    height: 100dvh; max-width: none; margin: 0;
+    flex-direction: column; align-items: stretch; justify-content: flex-start;
+    gap: var(--sp-4); padding: var(--sp-22) var(--sp-16) var(--sp-16);
+    background: transparent !important; border: none; border-radius: 0;
+    backdrop-filter: none; -webkit-backdrop-filter: none; overflow: visible;
+  }
+  .topbar-shell .brand { font-size: 27px; padding: 0 var(--sp-10); margin-bottom: var(--sp-16); }
+  .channels-wrap { flex: none; }
+  .channels-fade { display: none; }
+  #channels { flex-direction: column; align-items: stretch; gap: var(--sp-2); overflow: visible; }
+  #channels .chip {
+    height: var(--sp-40); min-height: var(--sp-40); padding: 0 var(--sp-12);
+    justify-content: flex-start; text-align: left;
+    border-radius: var(--r-md); corner-shape: squircle;
+    font-size: 14.5px; cursor: pointer;
+  }
+  #channels .chip:hover { background: var(--card-2); color: var(--text); }
+  #channels .chip.active { background: var(--card-2); }
+  .chip-indicator { display: none; }
+  #deskNav { margin-top: var(--sp-14); padding-top: var(--sp-14); }
+  .desk-nav-btn { height: var(--sp-40); cursor: pointer; }
+  .desk-nav-btn:hover { background: var(--card-2); color: var(--text); }
+  .topbar-shell .topbar-actions {
+    order: 3; margin-top: auto; padding-top: var(--sp-14);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: var(--sp-8);
+  }
+  .topbar-shell #authBtn {
+    flex: 1; width: auto; min-width: 0; height: var(--sp-40); padding: 0 var(--sp-14);
+    border-radius: var(--r-pill); corner-shape: round;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-8);
+    font-size: 14px; font-weight: 650; cursor: pointer;
+    background: var(--card-2); border: 1px solid var(--border); box-shadow: none;
+  }
+  .topbar-shell #authBtn:hover { background: var(--card); }
+  .topbar-shell #authBtn:has(img) { justify-content: flex-start; padding-left: var(--sp-6); }
+  .topbar-shell #authBtn img, .topbar-shell #authBtn .avatar-fallback {
+    width: var(--sp-28); height: var(--sp-28); position: static; inset: auto; flex: none;
+  }
+  .topbar-shell #infoBtn {
+    width: var(--sp-40); height: var(--sp-40); flex: none; cursor: pointer;
+    background: var(--card-2); border: 1px solid var(--border); box-shadow: none;
+  }
+  .topbar-shell #infoBtn:hover { background: var(--card); }
+  #feed { padding-left: var(--sp-252); }
+  #profile, #discover, #settings, #search, #library, #notifications { padding-left: var(--sp-252); }
+  #detailRail {
+    background: var(--bg-deep); backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  .card .media, .news-media { box-shadow: 0 var(--sp-12) var(--sp-32) color-mix(in srgb, var(--amb-a) 18%, transparent); }
+  body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: none; }
+  button, a, .chip, .topic-link, .gallery-item img { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .detail-rail-actions .btn:hover, .btn:hover { filter: brightness(1.06); }
+  .gallery-item img { transition: transform 180ms var(--ease-smooth); }
+  .gallery-item:hover img { transform: scale(1.02); }
+  /* centered dialog, not a phone sheet */
+  #sheet {
+    inset: 0; margin: auto; height: fit-content;
+    width: min(var(--sp-664), calc(100vw - var(--sp-64))); max-height: calc(100dvh - var(--sp-64));
+    border-radius: var(--rad-26); corner-shape: squircle;
+    padding: var(--sp-8) var(--sp-28) var(--sp-26);
+  }
+  #sheet.sheet-comments { height: min(72dvh, var(--sp-664)); max-height: min(72dvh, var(--sp-664)); }
+  .sheet-handle { display: none; }
+  .sheet-head { min-height: var(--sp-36); }
+  .guide-list { grid-template-columns: 1fr 1fr; gap: var(--sp-4) var(--sp-22); }
+  .guide-row { align-items: flex-start; }
+  .guide-head { padding-top: 0; }
+  .sheet-actions { display: flex; gap: var(--sp-10); }
+  .sheet-actions .btn.primary { flex: 1; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  #feed { padding-right: var(--sp-24); }
+}
+
+@media (max-width: 1023px) { .auth-name { display: none; } }
+.auth-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 1024px) {
+  .topbar-shell .topbar-actions { flex-direction: row; }
+  #topbar .topbar-shell #authBtn { order: 1; flex: 1 1 auto !important; width: auto; min-width: 0; max-width: none; max-height: none; aspect-ratio: auto; height: var(--sp-44); font-size: 14px; }
+  #topbar .topbar-shell #infoBtn { order: 2; width: var(--sp-44); height: var(--sp-44); }
+  .card { justify-content: flex-start; padding-top: var(--sp-28); }
+}
+
+@media (min-width: 1024px) {
+  .card-inner { justify-content: center; }
+  .card-inner::before { flex: 0 0 0; max-height: 0; }
+  .card .media, .news-media { max-height: 62svh; }
+}

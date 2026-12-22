@@ -270,7 +270,7 @@ async function ensureAuth() {
 function renderAuthBtn() {
   const btn = $("#authBtn");
   if (auth.user) {
-    btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(auth.user.avatar)}" alt="" onerror="this.remove()">`;
+    btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(auth.user.avatar)}" alt="" onerror="this.remove()"><span class="auth-name">${esc(auth.user.login)}</span>`;
     btn.setAttribute("aria-label", T.loggedInAs(auth.user.login));
   } else if (auth.state !== "ready") {
     btn.textContent = "…";
@@ -1023,13 +1023,12 @@ function openGuide() {
     <div class="guide-list">
       ${row(ICONS.compass, T.guideWhat)}
       ${row(ICONS.swipe, desk ? (LANG === "zh" ? "↑↓ 或 J/K 换仓库，←→ 看项目图片，S 星标、F 复刻、L 稍后看、O 打开 GitHub，/ 搜索、? 引导；右边详情栏跟随当前仓库，不用点开。" : "Up/Down or J/K for repos, Left/Right for project images, S star, F fork, L later, O open GitHub, / search, ? guide; the detail rail follows the current repo.") : T.guideSwipe)}
-      ${desk ? row(ICONS.search, LANG === "zh" ? "S 星标 · F 复刻 · L 稍后看 · O 打开 GitHub · / 搜索。" : "S star · F fork · L later · O open GitHub · / search.") : ""}
       ${row(ICONS.starOutline, T.guideStar)}
       ${row(ICONS.person, T.guideAuthor)}
     </div>
     <p class="guide-terms">${esc(T.guideTerms)}</p>
     <div class="sheet-actions">
-      <button class="btn primary" id="guideStart">${T.guideStart}</button>
+      <button class="btn primary" id="guideStart">${desk ? (LANG === "zh" ? "开始浏览" : "Start browsing") : T.guideStart}</button>
       <button class="btn danger-ghost" id="guideSkip">${T.guideSkip}</button>
     </div>`);
   const done = () => { store.set("guideSeen", true); closeSheet(); };
@@ -2499,8 +2498,8 @@ function renderDetailRail(it) {
       </div>
       <div class="detail-rail-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
         <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
-          ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata"></video>`
-            : `<img src="${esc(x.u)}" alt="" loading="eager" onerror="this.closest('.gallery-item').remove()">`}
+          ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="none"></video>`
+            : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.gallery-item').remove()">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
       <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><p id="drSummary">${esc(cleanSummary((LANG === "zh" && d.summary_zh) || d.summary || d.description || T.noSummary))}</p></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
@@ -2665,7 +2664,7 @@ function renderDetail(detail, keepScroll = false) {
     <div class="gallery">${slides.map((x) => `
       <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
         ${x.t === "video"
-          ? `<video src="${esc(x.u)}" muted loop playsinline autoplay preload="metadata"></video>`
+          ? `<video src="${esc(x.u)}" muted loop playsinline autoplay preload="none"></video>`
           : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="this.closest('.gallery-item').remove()">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}

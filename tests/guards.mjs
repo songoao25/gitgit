@@ -412,4 +412,5 @@ check("v125 sheet return stack", app.includes("const sheetStack") && app.include
 check("v125 state separation", app.includes('data-state="loading"') && app.includes('data-state="empty"') && app.includes('data-state="error"') && app.includes("errorState(T.loadFail") && !app.includes('box.innerHTML = `<div class="page-msg">${esc(T.searchEmpty)}'));
 { const bf = readFileSync(new URL("../scripts/build-feed.mjs", import.meta.url), "utf8");
   check("v125 pool slimming", bf.includes("function slimPool") && bf.includes("slice(0, 420)") && bf.includes('m.u = "@"') && app.includes('m.u?.startsWith("@")')); }
+check("v126 desktop own product", css.includes("v126 desktop as its own product") && css.includes("body { background-attachment: scroll; }") && css.includes(".sheet-handle { display: none; }") && app.includes("Start browsing") && app.includes('loading="lazy" decoding="async"') && !app.includes('preload="metadata"'));
 process.exit(fails ? 1 : 0);
