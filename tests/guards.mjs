@@ -405,4 +405,5 @@ check("v122 gesture priority enforced", app.includes("rank: { sheet: 5, carousel
 check("v122 news cleaning", app.includes("function cleanNewsSummary") && app.includes("Article URL:"));
 check("v122 light rail no disc", css.includes('html[data-theme="light"] .rail-btn .ic') && css.includes(".rail-btn .circle, .rail-btn.starred .circle"));
 check("v122 swipe perf paint gate", app.includes("feed-scrolling") && css.includes("body.feed-scrolling .card .media"));
+check("v123 ambient soft no hard band", css.includes("v123 ambient soft") && css.includes("transparent 72%") && css.includes("border: 1px solid transparent"));
 process.exit(fails ? 1 : 0);
