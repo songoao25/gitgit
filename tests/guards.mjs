@@ -328,5 +328,15 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   check("v52 author row follow everywhere", app.includes("authorRowHTML") && app.includes("data-follow") && css.includes(".follow-pill"));
   check("v52 rail avatar plus, no later", app.includes("railAuthorHTML") && app.includes("data-follow-plus") && !app.includes('class="rail-btn act-later"'));
   check("v52 share preview both types", app.includes("openNewsSharePreview") && app.includes("openPosterPreview") && css.includes(".share-card"));
+  check("v54 media absorbs leftover", css.includes(".card .media {\n  flex: 1 1 0;") && css.includes(".card-info {\n  margin-top: 0; min-height: 0;"));
+  check("v54 no info reserve void", !css.slice(css.indexOf("v54 content balance")).includes("min-height: min(var(--sp-354)"));
+  check("v54 click hot zone", css.includes(".card, .card .media, .card-info, .repo-title, .hook { touch-action: manipulation; }")
+    && app.includes("selAtDown") && app.includes("removeAllRanges"));
+  check("v54 double-tap no zoom", app.includes('document.addEventListener("dblclick", (e) => e.preventDefault())')
+    && css.includes(".repo-title { user-select: none;"));
+  check("v54 ptr angle from distance", app.includes("rotate(${(px / 110) * 360}deg)")
+    && css.includes(".ptr-indicator .spinner { animation: none; }")
+    && !app.includes("prog * 270"));
+  check("v54 news image quality gate", app.includes("naturalWidth>=600"));
 }
 process.exit(fails ? 1 : 0);

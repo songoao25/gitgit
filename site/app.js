@@ -956,7 +956,7 @@ function infoSlideHTML(x, it) {
 function slideHTML(x, first, it) {
   if (x.t === "info") return `<div class="slide slide-info">${infoSlideHTML(x, it)}</div>`;
   if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}" onloadeddata="this.classList.add('loaded');this.closest('.slide').classList.add('slide-loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></video></div>`;
-  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded');this.closest('.slide').classList.add('slide-loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
+  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:url('${esc(x.u)}')">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" onload="this.classList.add('loaded');this.closest('.slide').classList.add('slide-loaded')" onerror="this.closest('.slide').classList.add('slide-broken')"></div>`;
 }
 function cardSummary(it) {
   const raw = String(it.summary_zh || it.summary || it.description || "");
@@ -1370,9 +1370,13 @@ const observer = new IntersectionObserver((entries) => {
     ind.classList.toggle("armed", prog >= 1);
     if (prog >= 1 && !armed) { armed = true; navigator.vibrate?.(10); }
     if (prog < 1) armed = false;
+    /* v54: angle = f(pull distance) only — pull 1..10 rotates a
+       segment clockwise, holding still holds the angle, pulling
+       further continues, sliding back reverses counter-clockwise.
+       Full travel (110px) = one full turn. No free-running spin. */
     if (!refreshing)
       ind.querySelector(".spinner").style.transform =
-        `rotate(${prog * 270}deg)`;
+        `rotate(${(px / 110) * 360}deg)`;
   };
   feedEl.addEventListener("touchstart", (e) => {
     if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home") {
@@ -1393,10 +1397,14 @@ const observer = new IntersectionObserver((entries) => {
       refreshing = true;
       ind.classList.add("refreshing");
       setPull(76);
+      /* settle to one full turn and hold — never infinite spin */
+      ind.querySelector(".spinner").style.transition = "transform 600ms var(--ease-smooth)";
+      ind.querySelector(".spinner").style.transform = "rotate(360deg)";
       freshSeed();
       try { await loadFeed(true); } catch { /* keep current */ }
       refreshing = false;
       ind.classList.remove("refreshing");
+      ind.querySelector(".spinner").style.transition = "";
     }
     pull = 0; setPull(0);
   }, { passive: true });
@@ -2365,9 +2373,17 @@ function wireCard(card, it) {
   card.querySelector(".act-share").addEventListener("click", () => shareRepo(it));
   card.querySelector(".act-comment")?.addEventListener("click", () => openComments(it));
   card.querySelector(".act-fork").addEventListener("click", () => openForkSheet(it));
-  card.querySelector(".card-info")?.addEventListener("click", (e) => {
+  const infoEl = card.querySelector(".card-info");
+  let selAtDown = "";
+  infoEl?.addEventListener("pointerdown", () => { selAtDown = String(getSelection() || ""); });
+  infoEl?.addEventListener("click", (e) => {
     if (e.target.closest("[data-author], .topic-chip, a, button")) return;
-    if (String(getSelection() || "").length > 0) return; // text selection wins
+    const sel = String(getSelection() || "");
+    /* v54: only a selection made during THIS press (long-press to
+       copy) wins; a stale selection from earlier must not eat the
+       tap — that was the "tap several times to enter" bug. */
+    if (sel.length > 0 && sel !== selAtDown) return;
+    if (sel.length > 0) getSelection()?.removeAllRanges();
     openDetail(it);
   });
   card.querySelectorAll(".topic-chip").forEach((chip) =>
@@ -2511,6 +2527,9 @@ function openAbout() {
   $("#sheetLater")?.addEventListener("click", closeSheet);
 }
 document.addEventListener("gesturestart", (e) => e.preventDefault());
+/* v54: double-tap must never zoom anywhere (iOS ignores
+   user-scalable=no); media double-tap = star is handled on click. */
+document.addEventListener("dblclick", (e) => e.preventDefault());
 
 document.addEventListener("keydown", (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
@@ -3215,9 +3234,9 @@ function newsCardHTML(it) {
     : new Date(it.published).toLocaleDateString();
   return `
   <div class="card-inner">
-    <div class="media news-media" data-act="news">
+    <div class="media news-media" data-act="news" style="--slide-img:url('${esc(it.image || "")}')">
       <div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)}</span><span class="fb-name">${esc(T.newsTag)}</span></div>
-      ${it.image ? `<img class="news-img" src="${esc(it.image)}" alt="" loading="lazy" onload="this.classList.add('loaded')" onerror="this.remove()">` : ""}
+      ${it.image ? `<img class="news-img" src="${esc(it.image)}" alt="" loading="lazy" onload="if(this.naturalWidth>=600&&this.naturalHeight>=300)this.classList.add('loaded');else this.remove()" onerror="this.remove()">` : ""}
       <span class="media-badge">${esc(T.newsTag)}</span>
     </div>
     <div class="card-info news-info">

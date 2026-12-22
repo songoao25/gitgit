@@ -34,7 +34,7 @@ function stripHtml(s) {
    the picture the publisher chose for sharing. Bounded: only items
    that survive the caps, concurrency-limited, 6s timeout, edge
    cached a day; logos/trackers rejected, failure keeps the item. */
-const BAD_NEWS_IMG = /(logo|favicon|avatar|sprite|pixel|tracker|tracking|1x1|placeholder|default[-_]?(og|share|image))/i;
+const BAD_NEWS_IMG = /(logo|favicon|avatar|sprite|pixel|tracker|tracking|1x1|placeholder|default[-_]?(og|share|image)|icon|badge|generic|social[-_]?(card|default)|thumb(nail)?[-_]?(small|tiny))/i;
 function cleanNewsImg(raw, base) {
   if (!raw) return "";
   try {
@@ -42,6 +42,12 @@ function cleanNewsImg(raw, base) {
     if (!/^https?:$/.test(u.protocol)) return "";
     if (BAD_NEWS_IMG.test(u.pathname)) return "";
     if (/\.svg($|\?)/i.test(u.pathname)) return "";
+    /* quality gate: explicit tiny dimensions in path/query are
+       thumbnails/icons, not article covers */
+    const dim = u.pathname.match(/(\d{2,4})x(\d{2,4})/);
+    if (dim && (+dim[1] < 600 || +dim[2] < 300)) return "";
+    const w = +(u.searchParams.get("w") || u.searchParams.get("width") || 0);
+    if (w && w < 600) return "";
     return u.href;
   } catch { return ""; }
 }

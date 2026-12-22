@@ -4712,3 +4712,85 @@ input, textarea { font-size: 16px; }
   position: absolute; inset: 0; width: 100%; height: 100%;
   aspect-ratio: auto; object-fit: contain;
 }
+
+/* v54 content balance redo (松松: 太空不协调). Root cause: info
+   stack had a fixed 354px reserve with justify-end, so short news
+   copy left a ~140px void between media and source row, while the
+   media stage was aspect-locked and could not absorb it. Now the
+   media stage is the only flexible element: it absorbs ALL leftover
+   height at every size, info is natural height anchored to the
+   bottom, gap media->info is one constant rhythm token. Short copy
+   = taller stage (image cover / typographic centre), never a void;
+   long copy = stage shrinks, info never clipped. One type rhythm
+   for project + news: author 15/700, title 28-30, hook 16.5,
+   summary 15, meta 13.5, gaps 10/18. */
+.card-inner { gap: var(--sp-18); padding-top: var(--sp-8); }
+.card .media {
+  flex: 1 1 0; min-height: var(--sp-190); aspect-ratio: auto;
+}
+.card-info {
+  margin-top: 0; min-height: 0; flex: none;
+  justify-content: flex-start; gap: var(--sp-10);
+}
+@media (max-width: 1023px) {
+  .card-info { min-height: 0; }
+}
+.repo-title { font-size: clamp(27px, 7.2vw, 32px); line-height: 1.16; }
+.hook { font-size: 16.5px; line-height: 1.5; }
+.card-summary { font-size: 15px; line-height: 1.58; -webkit-line-clamp: 2; }
+.stats { font-size: 13.5px; }
+.topic-row { max-height: 76px; }
+.news-title { font-size: clamp(24px, 6.4vw, 29px); line-height: 1.3; -webkit-line-clamp: 3; }
+.news-summary { font-size: 15.5px; line-height: 1.62; -webkit-line-clamp: 4; }
+.news-info { gap: var(--sp-12); }
+@media (min-width: 700px) {
+  .card-inner { gap: var(--sp-20); }
+  .card-summary { -webkit-line-clamp: 3; }
+  .news-summary { -webkit-line-clamp: 5; }
+}
+@media (max-height: 700px) {
+  .card-inner { gap: var(--sp-12); padding-top: 0; }
+  .card .media { min-height: var(--sp-140); }
+  .card-summary { -webkit-line-clamp: 2; }
+  .news-summary { -webkit-line-clamp: 3; }
+}
+
+/* v54 click hot-zone + double-tap zoom regression lock: manipulation
+   everywhere on the card (pan-x pan-y allowed, double-tap zoom off),
+   title is a tap target not selectable text, info press feedback. */
+.card, .card .media, .card-info, .repo-title, .hook { touch-action: manipulation; }
+.repo-title { user-select: none; -webkit-user-select: none; cursor: pointer; }
+.card-info { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.card-info:active { opacity: 0.82; }
+.ptr-indicator .spinner { animation: none; }
+.ptr-indicator.refreshing .spinner { animation: none; }
+/* v54 tablet: stage capped so it never becomes an empty tower;
+   summary breathes more lines to balance the column. */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .card-summary { -webkit-line-clamp: 4; }
+  .news-summary { -webkit-line-clamp: 5; }
+}
+
+/* v54 ambient letterbox: contain media never sits in dead bands —
+   the same image, blurred, fills the stage behind it. */
+.carousel .slide::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--sp-40)); z-index: 0;
+  background-image: var(--slide-img); background-size: cover;
+  background-position: center; filter: blur(42px) saturate(1.35) brightness(0.62);
+  opacity: 0; transition: opacity 420ms var(--ease-smooth);
+}
+.carousel .slide.slide-loaded::before { opacity: 1; }
+.news-media::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--sp-40)); z-index: 0;
+  background-image: var(--slide-img); background-size: cover;
+  background-position: center; filter: blur(42px) saturate(1.35) brightness(0.62);
+}
+.news-img { z-index: 1; }
+
+@media (min-width: 700px) and (max-width: 1023px) {
+  .card { justify-content: flex-start; }
+  .card-inner { flex: 1; min-height: 0; }
+  .rail-actions { margin-top: var(--sp-16); }
+}
+
+:root { --slide-img: none; }
