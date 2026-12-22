@@ -1249,9 +1249,19 @@ function refreshStarBtn(card) {
   btn.setAttribute("aria-pressed", String(on));
   btn.querySelector(".rail-icon").innerHTML = on ? ICONS.star : ICONS.starOutline;
 }
+/* v117 content-density system: one score from real text volume
+   drives stage height, type scale and rhythm together — sparse
+   cards grow, dense cards tighten, bottom never voids. */
+function densityClass(it) {
+  const text = it.kind === "news"
+    ? `${it.title || ""} ${it.summary || ""}`
+    : `${it.name || ""} ${shortHook(it)} ${cardSummary(it)} ${(it.topics || []).join(" ")}`;
+  const n = text.length;
+  return n < 150 ? "density-sparse" : n > 280 ? "density-dense" : "density-normal";
+}
 function makeCard(it) {
   const card = document.createElement("section");
-  card.className = "card";
+  card.className = "card " + densityClass(it);
   card.dataset.full = it.full_name;
   card.style.setProperty("--lang", LANG_COLORS[it.language] || "#2f81f7");
   if (it.kind === "news") {

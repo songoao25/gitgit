@@ -389,9 +389,7 @@ check("v112 dead glass js removed", !css.includes("liquid-glass.js"));
   check("v114 ambient HSL lerp", app.includes("shortest hue arc") && app.includes("t * t * (3 - 2 * t)"));
   check("v114 translation state machine", app.includes("const TR_ENGINES") && app.includes("trInflight") && app.includes("dataset.trState") && !app.includes("__trCool"));
   check("v114 pending registry", app.includes("const PENDING_INTENTS") && app.includes("PENDING_RESUME[pending.type]") && (app.match(/store\.set\("pendingAction"/g)||[]).length === 4);
-  check("v115 single stage system", !css.includes("52svh") && !css.includes("height: min(52") && (css.match(/aspect-ratio: var\(--stage-ar/g)||[]).length === 1 && css.includes("tr-pending-quiet"));
+  check("v115 single stage system", !css.includes("52svh") && !css.includes("height: min(52") && (css.match(/aspect-ratio: calc\(var\(--stage-ar/g)||[]).length === 1 && css.includes("tr-pending-quiet"));
 }
-check("v116 vertical rhythm 2:3 spacers", css.includes(".card-inner::before { content: \"\"; flex: 2 1 0; min-height: 0; max-height: var(--sp-72); }")
-  && css.includes(".card-inner::after { content: \"\"; flex: 3 1 0; min-height: 0; }")
-  && !css.slice(css.indexOf("v116 vertical rhythm")).includes("justify-content: center"));
+check("v117 content density system", app.includes("function densityClass") && css.includes(".card.density-sparse") && css.includes(".card.density-dense") && css.includes("justify-content: flex-end") && css.includes("--d-sum-lines"));
 process.exit(fails ? 1 : 0);
