@@ -57,8 +57,8 @@ async function shot(name, viewport, theme, lang, skip) {
   await pg.screenshot({ path: `screenshots/${name}.png` });
   await ctx.close();
 }
-await shot("v194-phone-zh-dark", { width: 390, height: 844 }, "dark", "zh-CN", 0);
-await shot("v194-phone-zh-light", { width: 390, height: 844 }, "light", "zh-CN", 3);
-await shot("v194-desk-en-light", { width: 1440, height: 900 }, "light", "en-US", 6);
-await shot("v194-landscape-zh-dark", { width: 844, height: 390 }, "dark", "zh-CN", 9);
+await shot("v194-phone-zh-dark", { width: 390, height: 844 }, "dark", "zh-CN", 1);
+await shot("v194-phone-zh-light", { width: 390, height: 844 }, "light", "zh-CN", 4);
+await shot("v194-desk-en-light", { width: 1440, height: 900 }, "light", "en-US", 7);
+await shot("v194-landscape-zh-dark", { width: 844, height: 390 }, "dark", "zh-CN", 10);
 await browser.close(); srv.close(); console.log("distinct cards:", seen.join(" | "));

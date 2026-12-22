@@ -4916,3 +4916,16 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 }
 
 /* v194 internal thresholds never surface: starred-echo cap toast removed (logic only) */
+
+/* v195 safe-area remainder (independent audit): EN topbar padding
+   override dropped the side insets; sheet head/body/close and
+   desktop detail rail never consumed them; 501-700px tall tablet
+   widths still clipped. */
+html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-left)); padding-right: calc(var(--sp-10) + var(--safe-right)); }
+.sheet-head, #sheetBody { padding-left: calc(var(--sp-20) + var(--safe-left)); padding-right: calc(var(--sp-20) + var(--safe-right)); }
+.sheet-close { right: calc(var(--sp-10) + var(--safe-right)); }
+#detailRail { padding-right: calc(var(--sp-20) + var(--safe-right)); }
+@media (min-width: 700px) and (max-width: 1023px) and (max-height: 700px) and (min-height: 501px) {
+  .card .media { max-height: min(48svh, calc(100svh - var(--sp-316))); }
+  .card-summary { -webkit-line-clamp: 2; }
+}
