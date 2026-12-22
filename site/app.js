@@ -25,7 +25,7 @@ const STR = {
     forkBody: "复刻（Fork）会把这个仓库复制一份到你的 GitHub 账号下，随时可以在 GitHub 里删掉。",
     forkBtn: "确认复刻", cancel: "取消",
     forked: "复刻成功", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库",
-    copied: "已复制", copy: "复制", install: "安装 / 使用",
+    copied: "已复制", copyFail: "没复制上，长按选中手动复制", savedImage: "图片已保存", copy: "复制", install: "安装 / 使用",
     whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣",
     notInterestedDone: "好，以后少推这类",
     detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
@@ -88,7 +88,7 @@ const STR = {
     forkBody: "This forks the repo to your GitHub account. You can delete it on GitHub anytime.",
     forkBtn: "Fork it", cancel: "Cancel",
     forked: "Forked", forkFail: "Fork failed, try again", ownRepo: "This is your own repo",
-    copied: "Copied", copy: "Copy", install: "Install / use",
+    copied: "Copied", copyFail: "Copy failed — long-press to select and copy manually", savedImage: "Image saved", copy: "Copy", install: "Install / use",
     whoFor: "Who it's for", openGithub: "Open on GitHub", notInterested: "Not interested",
     notInterestedDone: "Got it, less like this",
     detailLoading: "Loading detail…", noSummary: "No README summary here — open it on GitHub.",
@@ -265,6 +265,40 @@ function validFullName(s) {
     /^[A-Za-z0-9._-]{1,100}$/.test(repo) && repo !== "." && repo !== "..";
 }
 const fmt = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n || 0);
+/* v172 copy/share system: one path for every copy/share button.
+   Clipboard API is absent in insecure contexts and rejects without
+   permission/focus — the old per-button try/catch swallowed that, so
+   tapping copy did nothing at all. copyText falls back to a temporary
+   textarea + execCommand and reports truthfully; shareOrCopy treats
+   only AbortError as user-cancelled, any other share failure falls
+   back to copying the link instead of vanishing. */
+async function copyText(text, okMsg) {
+  const value = String(text ?? "");
+  let ok = false;
+  try {
+    if (navigator.clipboard?.writeText && window.isSecureContext) {
+      await navigator.clipboard.writeText(value); ok = true;
+    }
+  } catch { /* fall through to legacy path */ }
+  if (!ok) {
+    const ta = document.createElement("textarea");
+    ta.value = value; ta.readOnly = true;
+    ta.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, value.length);
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+  }
+  toast(ok ? (okMsg || T.copied) : T.copyFail);
+  return ok;
+}
+async function shareOrCopy(data) {
+  if (navigator.share) {
+    try { await navigator.share(data); return true; }
+    catch (e) { if (e?.name === "AbortError") return false; /* else copy */ }
+  }
+  return data?.url ? copyText(data.url, T.shareCopied) : false;
+}
 
 /* apple-motion springs (sampled, WAAPI) ---------- */
 const SPRINGS = {
@@ -2808,7 +2842,7 @@ function renderDetailRail(it) {
     wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), () => markReadmeTranslated(rail));
     loadReadmeInto(rail.querySelector("#drSummary"), d); /* v145 desktop rail README full text, same as sheet */
     const cp = rail.querySelector("#drCopy");
-    if (cp) cp.addEventListener("click", async () => { try { await navigator.clipboard.writeText(d.install); toast(T.copied); } catch {} });
+    if (cp) cp.addEventListener("click", () => copyText(d.install));
   };
   paint(it);
   fetchRepoDetail(it.full_name).then((en) => {
@@ -3428,7 +3462,7 @@ function renderDetail(detail, keepScroll = false) {
   $("#detailNotInterested").addEventListener("click", () => markNotInterested(detail, card));
   const copyBtn = $("#copyInstall");
   if (copyBtn) copyBtn.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(detail.install); toast(T.copied); } catch { /* noop */ }
+    copyText(detail.install);
   });
   if (keepScroll) sheetBodyEl.scrollTop = scroll;
 }
@@ -4078,10 +4112,7 @@ function renderProfile() {
   });
   $("#profileShare")?.addEventListener("click", async () => {
     const url = `${location.origin}/@${u.login}`;
-    try {
-      if (navigator.share) await navigator.share({ title: `@${u.login} — gitgit`, url });
-      else { await navigator.clipboard.writeText(url); toast(T.shareCopied); }
-    } catch { /* user cancelled */ }
+    shareOrCopy({ title: `@${u.login} — gitgit`, url });
   });
   if (currentView === "profile") showView("profile");
 }
@@ -4548,14 +4579,10 @@ function openNewsSharePreview(it) {
       <button class="btn" id="newsCopy">${ICONS.check}${T.copyLink}</button>
     </div>`);
   $("#newsShareNow")?.addEventListener("click", async () => {
-    try {
-      if (navigator.share) await navigator.share({ title: it.title, text: it.summary || "", url: it.url });
-      else { await navigator.clipboard.writeText(it.url); toast(T.shareCopied); }
-    } catch { /* user cancelled */ }
+    shareOrCopy({ title: it.title, text: it.summary || "", url: safeHref(it.url) || it.url });
   });
   $("#newsCopy")?.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(it.url); toast(T.shareCopied); }
-    catch { toast(it.url); }
+    copyText(it.url, T.shareCopied);
   });
 }
 function wireNewsCard(card, it) {
@@ -4990,7 +5017,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=171") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=172") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -5108,17 +5135,16 @@ async function openPosterPreview(it) {
       else if (navigator.share)
         await navigator.share({ title: `gitgit · ${it.full_name}`, text: built.hook, url });
       else throw new Error("no_share");
-    } catch (e) { if (e?.name !== "AbortError") toast(T.posterFail); }
+    } catch (e) { if (e?.name !== "AbortError") copyText(url, T.shareCopied); }
   });
   $("#posterSave")?.addEventListener("click", () => {
     if (!built || !objUrl) return;
     const a = document.createElement("a");
     a.href = objUrl; a.download = `gitgit-${it.name}.png`; a.click();
-    toast(T.copied);
+    toast(T.savedImage);
   });
   $("#posterCopy")?.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(url); toast(T.shareCopied); }
-    catch { toast(url); }
+    copyText(url, T.shareCopied);
   });
 }
 function makePoster(it) { openPosterPreview(it); }

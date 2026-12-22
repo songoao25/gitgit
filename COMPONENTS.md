@@ -311,3 +311,5 @@
 - v170 本地化无障碍 chrome 体系：index.html 静态 aria-label 只是 JS 前兜底，界面语言确定后 `applyChromeLabels()` 单源接管 skip link、频道、菜单、详情栏、桌面导航、sheet 关闭及全部二级页 landmark，中英界面不得串台播报；PageShell 返回、README 脚注/任务状态同样走 STR。模态 sheet 的 accessible name 跟随当前可见 h2/h3 标题，sheet 返回栈保存并恢复上一层名称，重渲染后再次同步，禁无名 dialog、禁返回后仍播报已关闭的 sheet。
 
 - v171 手动偏好与输入体系：手动主题/界面语言必须压过系统——theme-color 两枚 media meta 由 `syncThemeColor()` 同步到生效主题（手动浅色+系统深色时浏览器顶栏禁仍是深色），启动与每次 applyTheme 同步；资讯日期跟界面语言 locale（zh-CN/en-US）禁裸 toLocaleDateString() 跟系统。键盘快捷键禁劫持浏览器/系统组合键（meta/ctrl/alt 一律放行，Cmd/Ctrl+S 保存、Cmd/Ctrl+F 查找不得触发星标/复刻）、禁 IME 组合中触发、禁 contentEditable 内触发。
+
+- v172 复制/分享体系：全部复制按钮走单源 `copyText`（Clipboard API 仅安全上下文，失败降级临时 textarea+execCommand，成功/失败都如实 toast，禁 catch 吞错点复制毫无反应）；分享走 `shareOrCopy`，只有 AbortError 算用户取消，其余分享失败降级复制链接；海报保存报「图片已保存」禁误报已复制。
