@@ -406,4 +406,5 @@ check("v122 news cleaning", app.includes("function cleanNewsSummary") && app.inc
 check("v122 light rail no disc", css.includes('html[data-theme="light"] .rail-btn .ic') && css.includes(".rail-btn .circle, .rail-btn.starred .circle"));
 check("v122 swipe perf paint gate", app.includes("feed-scrolling") && css.includes("body.feed-scrolling .card .media"));
 check("v123 ambient soft no hard band", css.includes("v123 ambient soft") && css.includes("transparent 72%") && css.includes("border: 1px solid transparent"));
+check("v124 audit fixes", app.includes('GestureArbiter.heldBy("ptr")') && app.includes('querySelectorAll(".segmented")') && app.includes("searchQuery") && css.includes("background-image: none !important") && !css.includes("body.feed-scrolling .card { content-visibility: visible"));
 process.exit(fails ? 1 : 0);

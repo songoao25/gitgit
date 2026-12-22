@@ -1658,7 +1658,6 @@ const observer = new IntersectionObserver((entries) => {
 /* Swipe depth: the card leaving the snap point shrinks/fades a touch,
    the arriving one settles to full — transform+opacity only, rAF-throttled. */
 (function wireFeedDepth() {
-  if (reducedMotion) return;
   let ticking = false;
   let scrollEndT = 0;
   feedEl.addEventListener("scroll", () => {
@@ -1679,10 +1678,14 @@ const observer = new IntersectionObserver((entries) => {
         const d = Math.min(1, Math.abs(pos - i));
         inner.style.transform = `scale(${1 - d * 0.02})`;
       }
+      if (reducedMotion) return;
       const i0 = Math.floor(pos), frac = pos - i0;
       const p1 = ambCardPalette.get(cards[i0]?.dataset?.full);
       const p2 = ambCardPalette.get(cards[i0 + 1]?.dataset?.full);
-      if (p1 && p2 && frac > 0.01 && frac < 0.99) ambLerpApply(p1, p2, frac);
+      if (p1 && p2 && frac > 0.01 && frac < 0.99 &&
+          Math.abs(frac - (wireFeedDepth._lf ?? -1)) > 0.03) {
+        wireFeedDepth._lf = frac; ambLerpApply(p1, p2, frac);
+      }
     });
   }, { passive: true });
 })();
@@ -1732,6 +1735,7 @@ const observer = new IntersectionObserver((entries) => {
   }, { passive: true });
   feedEl.addEventListener("touchmove", (e) => {
     if (!active) return;
+    if (!GestureArbiter.heldBy("ptr")) { active = false; pull = 0; hide(); return; }
     const dy = e.touches[0].clientY - startY;
     if (dy <= 0 || feedEl.scrollTop > 0) { pull = 0; setPull(0); return; }
     pull = Math.min(110, dy * 0.45); /* rubber band */
@@ -2422,7 +2426,7 @@ function renderDetailRail(it) {
   const token = ++detailRailToken;
   const paint = (d) => {
     if (token !== detailRailToken) return;
-    const slides = carouselSlides(d);
+    const slides = carouselSlides(d).filter((x) => x.u);
     rail.innerHTML = `<div class="detail-rail">
       ${authorRowHTML(d, "detail-rail-head")}
       <h2 class="detail-rail-title">${esc(d.owner)} / ${esc(d.name)}</h2>
@@ -2599,7 +2603,7 @@ function renderDetail(detail, keepScroll = false) {
     <h2 class="detail-title">${esc(shortHook(detail))}</h2>
     <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
     ${authorRowHTML(detail, "author-card")}
-    ${(() => { const slides = carouselSlides(detail); return `
+    ${(() => { const slides = carouselSlides(detail).filter((x) => x.u); return `
     <p class="sheet-label">${T.gallery}</p>
     <div class="gallery">${slides.map((x) => `
       <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
@@ -3027,6 +3031,11 @@ function showView(name) {
     $("#channels").style.visibility =
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   if (name !== "home" || feedMode !== "author") backPill.hidden = true;
+  if (changed && ["discover","search","library","notifications","settings"].includes(name)) {
+    const el0 = { discover: discoverEl, search: searchEl, library: libraryEl,
+      notifications: notifEl, settings: settingsEl }[name];
+    if (el0) el0.scrollTop = 0;
+  }
   if (changed && !reducedMotion) {
     const el = { home: feedEl, profile: profileEl, discover: discoverEl,
       settings: settingsEl, search: searchEl, library: libraryEl, notifications: notifEl }[name];
@@ -3242,9 +3251,9 @@ function placeInk(container, activeBtn, key, cls) {
   inkMemory[key] = tx;
 }
 function wireSegmented(root, key) {
-  const seg = root.querySelector(".segmented");
-  if (seg) requestAnimationFrame(() =>
-    placeInk(seg, seg.querySelector("button.active"), key, "seg-thumb"));
+  root.querySelectorAll(".segmented").forEach((seg, i) =>
+    requestAnimationFrame(() =>
+      placeInk(seg, seg.querySelector("button.active"), key + i, "seg-thumb")));
 }
 /* Starred tab: GitHub Lists have no public API, so group locally by
    language (the closest honest equivalent), largest group first. */
@@ -4006,7 +4015,7 @@ async function openTopicFeed(topic) {
   } catch { toast(T.profileError); }
 }
 
-let searchTab = "repos";
+let searchTab = "repos", searchQuery = "";
 function openSearch() {
   renderSearch();
   showView("search");
@@ -4022,7 +4031,7 @@ function renderSearch() {
       <span class="icon-btn" aria-hidden="true"></span>
     </div>
     <div class="search-box">
-      <input id="searchInput" type="search" placeholder="${T.searchHint}"
+      <input id="searchInput" type="search" value="${esc(searchQuery)}" placeholder="${T.searchHint}"
         autocomplete="off" enterkeyhint="search">
     </div>
     <div class="segmented search-tabs" role="group">
@@ -4034,11 +4043,12 @@ function renderSearch() {
   wireSegmented(searchEl, "search");
   $("#searchBack").addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
   searchEl.querySelectorAll("[data-stab]").forEach((b) =>
-    b.addEventListener("click", () => { searchTab = b.dataset.stab; renderSearch(); $("#searchInput")?.focus(); }));
+    b.addEventListener("click", () => { searchTab = b.dataset.stab; renderSearch();
+      $("#searchInput")?.focus(); if (searchQuery.trim()) runSearch(searchQuery.trim()); }));
   let timer = null;
   $("#searchInput").addEventListener("input", (e) => {
     clearTimeout(timer);
-    const q = e.target.value.trim();
+    const q = e.target.value.trim(); searchQuery = e.target.value;
     if (!q) { $("#searchResults").innerHTML = emptyState(ICONS.search, T.searchHint); return; }
     timer = setTimeout(() => runSearch(q), 450);
   });
@@ -4093,7 +4103,7 @@ async function renderLibrary(tab, backFn) {
   showView("library");
   if (location.pathname !== "/library") history.pushState(null, "", "/library");
   const list = (tab === "later" ? laterList : historyList)
-    .filter((h) => !String(h.full_name || "").startsWith("news/"));
+    .filter((h) => tab === "later" || !String(h.full_name || "").startsWith("news/"));
   libraryEl.innerHTML = `
   <div class="settings-wrap">
     <div class="profile-topbar">
@@ -4122,6 +4132,13 @@ async function renderLibrary(tab, backFn) {
   }
   const items = [];
   for (const entry of list.slice(0, 30)) {
+    if (String(entry.full_name).startsWith("news/")) {
+      if (entry.title) items.push({ kind: "news", full_name: entry.full_name,
+        owner: entry.source || "", name: entry.title, title: entry.title,
+        source: entry.source || "", url: entry.url || "", summary: entry.summary || "",
+        image: entry.image || "", published: entry.published || 0, stars: 0, forks: 0, topics: [] });
+      continue;
+    }
     let it = itemByFull.get(entry.full_name);
     if (!it) {
       try { it = await fetchRepoDetail(entry.full_name); } catch { it = null; }
@@ -4141,7 +4158,10 @@ async function renderLibrary(tab, backFn) {
 function toggleLater(it) {
   const i = laterList.findIndex((x) => x.full_name === it.full_name);
   if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
-  else { laterList.unshift({ full_name: it.full_name, ts: Date.now() }); learnTaste(it, 1.2); toast(T.laterDone); }
+  else { laterList.unshift({ full_name: it.full_name, ts: Date.now(),
+      ...(it.kind === "news" ? { title: it.title, source: it.source, url: it.url,
+        summary: it.summary, image: it.image, published: it.published } : {}) });
+    learnTaste(it, 1.2); toast(T.laterDone); }
   persistPrefs();
 }
 function blockAuthor(it, card) {

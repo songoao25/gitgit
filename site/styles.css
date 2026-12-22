@@ -5169,7 +5169,7 @@ body.feed-scrolling .channels-fade, body.feed-scrolling .topbar-shell {
 }
 .card-inner { will-change: auto; }
 .card.settled .card-inner { will-change: transform; }
-body.feed-scrolling .card { content-visibility: visible; }
+
 
 /* v123 ambient soft system (松松截图: 上下色带硬切/右上圆角露白边):
    root causes — body linear top band ended at 42% (visible seam),
@@ -5198,3 +5198,22 @@ body {
   background: radial-gradient(135% 135% at 50% 50%, transparent 62%,
     color-mix(in srgb, var(--amb-c) 12%, transparent) 100%);
 }
+
+/* v124 audit FAIL fixes: slide gradient layer removed (ambient tone
+   only, no white), media white rim removed, topbar blends into
+   ambient (no hard seam), segmented thumb pill radius. */
+.carousel .slide, .slide-info, .info-slide, .media-fallback, .news-fallback {
+  background-image: none !important;
+}
+.card .media, .news-media { box-shadow:
+  0 0 72px color-mix(in srgb, var(--amb-a) 30%, transparent),
+  0 0 28px color-mix(in srgb, var(--amb-b) 22%, transparent),
+  0 0 10px color-mix(in srgb, var(--amb-c) 16%, transparent); }
+body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: none; }
+.topbar-shell, #topbar {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg-deep) 72%, transparent), transparent) !important;
+  border-bottom: none !important;
+}
+.segmented .seg-thumb { border-radius: var(--r-pill); corner-shape: round; }
+.notif-avatar, .notif-avatar img { width: 40px; height: 40px; object-fit: cover; }
