@@ -14,6 +14,12 @@ from dynamic_credentials import add_surrogate_to_request  # noqa: E402
 BASE = "https://api.github.com"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
+# v183 strict CLI (before taking the lock): unknown flags fail loudly
+_unknown = [a for a in sys.argv[1:] if a != "--force-after-quota-review"]
+if _unknown:
+    print(f"unknown argument(s): {' '.join(_unknown)} (known: --force-after-quota-review)")
+    sys.exit(2)
+
 # 部署串行锁（v143，v142 并行竞态毒缓存事故）：直接推送也排队，
 # 与 scripts/deploy-serial.py 同一把 flock；串行脚本调用时已持锁跳过。
 if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1":
@@ -45,7 +51,6 @@ FILES = [
     ".github/workflows/feed.yml", ".github/workflows/feed-patrol.yml",
     "site/functions/api/auth/login.js", "site/functions/api/auth/callback.js",
     "site/functions/api/auth/me.js", "site/functions/api/auth/logout.js",
-    "worker/wrangler.toml", "worker/src/index.js", "worker/src/enrich.js",
     "shot.mjs", "shot-v7.mjs", "shot-v8.mjs", "shot-v9.mjs", "shot-v10.mjs",
     "shot-v11.mjs", "shot-v16.mjs",
     "shot-v12.mjs", "shot-v13.mjs",
@@ -55,17 +60,38 @@ FILES = [
     "android/res/values/styles.xml", "android/res/drawable/splash.xml",
     "android/res/mipmap-xxxhdpi/ic_launcher.png",
     "android/src/win/songsong/gitgit/MainActivity.java", "tests/guards.mjs",
-    "shot-v23.mjs", "shot-v23b.mjs", "shot-v23c.mjs", "shot-v23d.mjs", "shot-v30.mjs", "shot-v33.mjs", "shot-v35-audit.mjs", "shot-v37.mjs", "shot-v38.mjs", "shot-v40.mjs", "shot-v40-profile.mjs", "shot-v40-topbar.mjs", "shot-v40-optical.mjs", "shot-v40-pages.mjs", "shot-v41.mjs", "shot-v42.mjs", "shot-v42-pages.mjs", "shot-v48.mjs", "shot-v49.mjs", "shot-v50.mjs", "shot-v51.mjs", "shot-v52.mjs", "shot-v53.mjs", "shot-v54.mjs", "shot-v54b.mjs", "shot-v55.mjs", "shot-v56.mjs", "shot-v57.mjs", "shot-v58.mjs", "shot-v59.mjs", "shot-v60.mjs", "shot-v61.mjs", "shot-v62.mjs", "shot-v63.mjs", "shot-v64.mjs", "shot-v65.mjs", "shot-v66.mjs", "shot-v67.mjs", "shot-v68.mjs", "shot-v69.mjs", "shot-v70.mjs", "shot-v71.mjs", "shot-v74.mjs", "shot-v76.mjs", "shot-v78.mjs", "shot-v82.mjs", "shot-v79.mjs", "shot-v83.mjs", "shot-v84.mjs", "shot-v85.mjs", "shot-v86.mjs", "shot-v87.mjs", "shot-v88.mjs", "shot-v89.mjs", "shot-v90.mjs", "shot-v91.mjs", "shot-v92.mjs", "shot-v93.mjs", "shot-v94.mjs", "shot-v95.mjs", "shot-v96.mjs", "shot-v97.mjs", "shot-v98.mjs", "shot-v99.mjs", "shot-v100.mjs", "shot-v101.mjs", "shot-v102.mjs", "shot-v103.mjs", "shot-v104.mjs", "shot-v105.mjs", "shot-v106.mjs", "shot-v107.mjs", "shot-v108.mjs", "shot-v109.mjs", "shot-v110.mjs", "shot-v111.mjs", "MOTION.md", "site/_redirects", "site/_headers", ".github/workflows/guards.yml", "site/wrangler.toml", "site/functions/_lib/stats.js", "site/functions/api/stats.js",
+    "shot-v23.mjs", "shot-v23b.mjs", "shot-v23c.mjs", "shot-v23d.mjs", "shot-v30.mjs", "shot-v33.mjs", "shot-v35-audit.mjs", "shot-v37.mjs", "shot-v38.mjs", "shot-v40.mjs", "shot-v40-profile.mjs", "shot-v40-topbar.mjs", "shot-v40-optical.mjs", "shot-v40-pages.mjs", "shot-v41.mjs", "shot-v42.mjs", "shot-v42-pages.mjs", "shot-v48.mjs", "shot-v49.mjs", "shot-v50.mjs", "shot-v51.mjs", "shot-v52.mjs", "shot-v53.mjs", "shot-v54.mjs", "shot-v54b.mjs", "shot-v55.mjs", "shot-v56.mjs", "shot-v57.mjs", "shot-v58.mjs", "shot-v59.mjs", "shot-v60.mjs", "shot-v61.mjs", "shot-v62.mjs", "shot-v63.mjs", "shot-v64.mjs", "shot-v65.mjs", "shot-v66.mjs", "shot-v67.mjs", "shot-v68.mjs", "shot-v69.mjs", "shot-v70.mjs", "shot-v71.mjs", "shot-v74.mjs", "shot-v76.mjs", "shot-v78.mjs", "shot-v82.mjs", "shot-v79.mjs", "shot-v83.mjs", "shot-v84.mjs", "shot-v85.mjs", "shot-v86.mjs", "shot-v87.mjs", "shot-v88.mjs", "shot-v89.mjs", "shot-v90.mjs", "shot-v91.mjs", "shot-v92.mjs", "shot-v93.mjs", "shot-v94.mjs", "shot-v95.mjs", "shot-v96.mjs", "shot-v97.mjs", "shot-v98.mjs", "shot-v99.mjs", "shot-v100.mjs", "shot-v101.mjs", "shot-v102.mjs", "shot-v103.mjs", "shot-v104.mjs", "shot-v105.mjs", "shot-v106.mjs", "shot-v107.mjs", "shot-v108.mjs", "shot-v109.mjs", "shot-v110.mjs", "shot-v111.mjs", "MOTION.md", "site/_headers", ".github/workflows/guards.yml", "site/wrangler.toml", "site/functions/_lib/stats.js", "site/functions/api/stats.js",
     "site/functions/api/notifications.js", "site/functions/api/comments.js", "site/functions/api/news.js",
     "site/functions/_lib/moderation.js", "comments/schema.sql",
     "site/404.html", "shot-v112.mjs", "shot-v113.mjs", "shot-v114.mjs", "shot-v115.mjs", "shot-v116.mjs", "shot-v117.mjs", "shot-v118.mjs",
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs",
+    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs",
 ]
+# v183 FILES dedupe at definition (a duplicate path in one tree
+# payload is at best noise, at worst a rejected tree)
+FILES = list(dict.fromkeys(FILES))
 # v181 tombstones: paths deleted locally must leave the repo too
-DELETED = []
+DELETED = list(dict.fromkeys([
+    # v183 retired gitgit-feed worker: source + KV binding must not
+    # remain deployable in the repo (quota path resurrection risk)
+    "worker/wrangler.toml", "worker/src/index.js", "worker/src/enrich.js",
+]))
+_overlap = set(FILES) & set(DELETED)
+if _overlap:
+    print(f"CONFIG ERROR: paths in both FILES and DELETED: {sorted(_overlap)}")
+    sys.exit(2)
+
+
+def _json_or_empty(raw):
+    """v183: a proxy/error page returning HTML must surface as an
+    API failure with its status, not crash json.loads and mask it."""
+    try:
+        data = json.loads(raw or b"{}")
+        return data if isinstance(data, dict) else {"_non_object": data}
+    except (ValueError, UnicodeDecodeError):
+        return {"_unparseable_body": True}
 
 
 def call(method, path, body=None):
@@ -84,14 +110,17 @@ def call(method, path, body=None):
         add_surrogate_to_request(req, "custom.github-classic", allowed_hosts=["api.github.com"])
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
-                return resp.status, json.loads(resp.read() or b"{}")
+                return resp.status, _json_or_empty(resp.read())
         except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read() or b"{}")
+            return e.code, _json_or_empty(e.read())
         except (http.client.RemoteDisconnected, urllib.error.URLError, TimeoutError) as e:
             last = e; time.sleep(2 * (attempt + 1))
     raise last
 
 
+# v183 fail-closed: ONLY a 404 means "create/seed". A 401/403/5xx
+# used to fall through to seeding/parent_sha KeyError or, worse,
+# push on top of an unverified baseline.
 status, repo = call("GET", "/repos/songoao25/gitgit")
 if status == 404:
     status, repo = call("POST", "/user/repos", {
@@ -102,19 +131,27 @@ if status == 404:
         "auto_init": False,
     })
     print("create repo:", status)
-else:
+    if status not in (200, 201):
+        sys.exit(f"PUSH ABORTED: create repo failed {status}: {repo}")
+elif status == 200:
     print("repo exists:", status)
+else:
+    sys.exit(f"PUSH ABORTED: repo check failed {status} (not 404, not seeding): {repo}")
 
 # empty repos reject blob creation; seed main via Contents API first
 s, head = call("GET", "/repos/songoao25/gitgit/git/refs/heads/main")
 print("head check:", s)
-if s != 200:
+if s == 404:
     with open(os.path.join(ROOT, "README.md"), "rb") as f:
         seed = base64.b64encode(f.read()).decode()
     s, out = call("PUT", "/repos/songoao25/gitgit/contents/README.md",
                   {"message": "gitgit update (system audit batch)", "content": seed, "branch": "main"})
     print("seed main:", s)
+    if s not in (200, 201):
+        sys.exit(f"PUSH ABORTED: seed main failed {s}: {out}")
     s, head = call("GET", "/repos/songoao25/gitgit/git/refs/heads/main")
+if s != 200 or not head.get("object", {}).get("sha"):
+    sys.exit(f"PUSH ABORTED: head check failed {s} (only 404 seeds): {head}")
 parent_sha = head["object"]["sha"]
 print("parent:", parent_sha[:8])
 initial_parent = parent_sha
@@ -123,28 +160,55 @@ initial_parent = parent_sha
 # re-uploading all ~167 files every push stretched the race window
 # to minutes; dedupe FILES too (site/_redirects appeared twice).
 import hashlib
+
+
+def fetch_tree_sha_map(tree_sha, what):
+    """v183 fail-closed tree read: any failure/truncation aborts.
+    The old `else {}` treated a failed tree fetch as an empty repo
+    and re-uploaded/rebuilt on an unverified baseline."""
+    s, remote_tree = call(
+        "GET", f"/repos/songoao25/gitgit/git/trees/{tree_sha}?recursive=1")
+    if s != 200 or not isinstance(remote_tree.get("tree"), list):
+        sys.exit(f"PUSH ABORTED: {what} tree fetch failed {s}; fail closed")
+    if remote_tree.get("truncated"):
+        sys.exit(f"PUSH ABORTED: {what} tree truncated; cannot verify, fail closed")
+    return {e["path"]: e["sha"] for e in remote_tree["tree"] if e.get("type") == "blob"}
+
+
 s, parent_commit = call("GET", f"/repos/songoao25/gitgit/git/commits/{parent_sha}")
-assert s == 200, (s, parent_commit)
-s, remote_tree = call(
-    "GET", f"/repos/songoao25/gitgit/git/trees/{parent_commit['tree']['sha']}?recursive=1")
-remote_sha = {e["path"]: e["sha"] for e in remote_tree.get("tree", [])} if s == 200 else {}
+if s != 200 or not parent_commit.get("tree", {}).get("sha"):
+    sys.exit(f"PUSH ABORTED: parent commit fetch failed {s}; fail closed")
+remote_sha = fetch_tree_sha_map(parent_commit["tree"]["sha"], "remote")
 tree = []
 skipped = 0
-for rel in dict.fromkeys(FILES):
-    with open(os.path.join(ROOT, rel), "rb") as f:
-        raw = f.read()
+local_sha = {}
+for rel in FILES:
+    try:
+        with open(os.path.join(ROOT, rel), "rb") as f:
+            raw = f.read()
+    except OSError as e:
+        sys.exit(f"PUSH ABORTED: FILES entry unreadable {rel}: {e}")
     blob_sha = hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
+    local_sha[rel] = blob_sha
     if remote_sha.get(rel) == blob_sha:
         skipped += 1
     else:
         s, blob = call("POST", "/repos/songoao25/gitgit/git/blobs",
                        {"content": base64.b64encode(raw).decode(), "encoding": "base64"})
-        assert s == 201, (rel, s, blob)
-        blob_sha = blob["sha"]
+        if s != 201 or blob.get("sha") != blob_sha:
+            sys.exit(f"PUSH ABORTED: blob upload {rel} -> {s} sha mismatch; fail closed")
         print("blob", rel, "ok")
     tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": blob_sha})
+deleted_present = [rel for rel in DELETED if rel in remote_sha]
 for rel in DELETED: tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": None})
-print(f"blobs: {len(tree) - skipped} uploaded, {skipped} unchanged skipped")
+changed_files = len(FILES) - skipped
+print(f"blobs: {changed_files} uploaded, {skipped} unchanged skipped, "
+      f"{len(deleted_present)} tombstone(s) to apply")
+# v183 no-change skip: an identical tree needs no commit/ref write
+# (topics are still reconciled below, read-first).
+no_change = changed_files == 0 and not deleted_present
+if no_change:
+    print("no-change: remote tree already matches FILES; skipping commit")
 
 # base_tree = parent's tree, so files not in FILES (above all the
 # Actions-owned site/feed.json) are preserved instead of being dropped
@@ -155,9 +219,12 @@ print(f"blobs: {len(tree) - skipped} uploaded, {skipped} unchanged skipped")
 # 0 — deploy-serial announced success while the repo never updated.
 # Re-read head and rebuild tree/commit on the fresh parent (blobs are
 # already uploaded and reusable); any final non-200 exits non-zero.
-for attempt in range(5):
+pushed_commit = None
+base_feed_sha = remote_sha.get("site/feed.json")
+for attempt in range(5 if not no_change else 0):
     s, head = call("GET", "/repos/songoao25/gitgit/git/refs/heads/main")
-    assert s == 200, (s, head)
+    if s != 200 or not head.get("object", {}).get("sha"):
+        sys.exit(f"PUSH ABORTED: head re-check failed {s}; fail closed")
     parent_sha = head["object"]["sha"]
     # v179: if head moved beyond feed.json, a concurrent SOURCE commit
     # landed during upload — rebuilding our full tree on it would
@@ -167,36 +234,69 @@ for attempt in range(5):
         if s != 200 or len(cmp_.get("files", [])) >= 300:
             sys.exit(f"PUSH ABORTED: cannot verify concurrent changes (compare {s}); fail closed")  # v180
         changed = {f["filename"] for f in cmp_.get("files", [])}
-        clash = changed & set(FILES)
+        # v183 clash includes DELETED: a concurrent commit touching
+        # a tombstoned path must not be silently deleted by us
+        clash = changed & (set(FILES) | set(DELETED))
         if clash:
             sys.exit(f"PUSH ABORTED: concurrent source commit touched {sorted(clash)}; "
                      "re-sync local files before pushing")
         print("head moved only outside FILES (feed bot); safe to rebuild")
     s, parent_commit = call("GET", f"/repos/songoao25/gitgit/git/commits/{parent_sha}")
-    assert s == 200, (s, parent_commit)
+    if s != 200 or not parent_commit.get("tree", {}).get("sha"):
+        sys.exit(f"PUSH ABORTED: parent commit fetch failed {s}; fail closed")
     base_tree = parent_commit["tree"]["sha"]
+    # feed sha on the exact parent we build on: post-push readback
+    # must find this same feed blob (we never touch the pool)
+    base_feed_sha = fetch_tree_sha_map(base_tree, "base").get("site/feed.json")
     s, tree_obj = call("POST", "/repos/songoao25/gitgit/git/trees",
                        {"tree": tree, "base_tree": base_tree})
-    assert s == 201, (s, tree_obj)
+    if s != 201 or not tree_obj.get("sha"):
+        sys.exit(f"PUSH ABORTED: tree create failed {s}: {tree_obj}; fail closed")
     s, commit = call("POST", "/repos/songoao25/gitgit/git/commits", {
         "message": "gitgit update (system audit batch)",
         "tree": tree_obj["sha"],
         "parents": [parent_sha],
     })
-    assert s == 201, (s, commit)
+    if s != 201 or not commit.get("sha"):
+        sys.exit(f"PUSH ABORTED: commit create failed {s}: {commit}; fail closed")
     s, ref = call("PATCH", "/repos/songoao25/gitgit/git/refs/heads/main",
                   {"sha": commit["sha"], "force": False})
     print("ref:", s, "attempt", attempt + 1)
     if s == 200:
+        pushed_commit = commit["sha"]
         break
     if s != 422:
         sys.exit(f"PUSH FAILED ref update {s}: {ref}")
     print("head moved during push (feed bot?); rebuilding on fresh parent")
 else:
-    sys.exit("PUSH FAILED: ref update kept returning 422 after 5 attempts")
-s, topics = call("PUT", "/repos/songoao25/gitgit/topics",
-                 {"names": ["github", "feed", "swipe", "discovery", "cloudflare-pages",
-                            "short-video", "open-source", "web"]})
-print("topics:", s, topics.get("names"))
-assert s == 200, (s, topics)
+    if not no_change:
+        sys.exit("PUSH FAILED: ref update kept returning 422 after 5 attempts")
+
+# v183 post-push readback: re-read the pushed commit's tree and
+# verify every FILES blob sha, tombstones absent, and the
+# Actions-owned feed.json blob untouched vs the parent we built on.
+if pushed_commit:
+    s, pushed = call("GET", f"/repos/songoao25/gitgit/git/commits/{pushed_commit}")
+    if s != 200 or not pushed.get("tree", {}).get("sha"):
+        sys.exit(f"PUSH UNVERIFIED: pushed commit readback failed {s}; check repo manually")
+    final_sha = fetch_tree_sha_map(pushed["tree"]["sha"], "pushed")
+    mismatched = [rel for rel in FILES if final_sha.get(rel) != local_sha[rel]]
+    undeleted = [rel for rel in DELETED if rel in final_sha]
+    feed_touched = final_sha.get("site/feed.json") != base_feed_sha
+    if mismatched or undeleted or feed_touched:
+        sys.exit(f"PUSH UNVERIFIED: mismatched={mismatched[:10]} undeleted={undeleted} "
+                 f"feed_touched={feed_touched}; check repo manually")
+    print(f"readback OK: {len(FILES)} FILES sha match, tombstones absent, "
+          f"feed.json blob unchanged ({(base_feed_sha or 'none')[:8]})")
+
+WANT_TOPICS = ["github", "feed", "swipe", "discovery", "cloudflare-pages",
+               "short-video", "open-source", "web"]
+s, topics = call("GET", "/repos/songoao25/gitgit/topics")
+if s == 200 and sorted(topics.get("names", [])) == sorted(WANT_TOPICS):
+    print("topics: already correct, skipped")
+else:
+    s, topics = call("PUT", "/repos/songoao25/gitgit/topics", {"names": WANT_TOPICS})
+    print("topics:", s, topics.get("names"))
+    if s != 200:
+        sys.exit(f"PUSH FAILED topics {s}: {topics}")
 print("done https://github.com/songoao25/gitgit")

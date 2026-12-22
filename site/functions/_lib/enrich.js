@@ -4,6 +4,17 @@
 
 const BAD_MEDIA = /(shields\.io|badge|codecov|travis|circleci|appveyor|sponsor|opencollective|star-history|contrib|avatar|favicon|\.svg(\?|$)|actions\/workflows|wakatime|hits\.|visitor|profile-counter|readme-typing|skillicons|devicon|deploy-on|open-btn|open-in|button)/i;
 
+/* v183: encode each path segment separately — a branch like
+   "feature/x" or "fix #1" must stay one logical ref in the raw URL
+   (segment-wise %XX), not break into extra path parts / a fragment. */
+export function encodePathSegments(path) {
+  return String(path || "").split("/").filter(Boolean)
+    .map((s) => encodeURIComponent(s)).join("/");
+}
+export function rawRepoUrl(fullName, branch, path) {
+  return `https://raw.githubusercontent.com/${encodePathSegments(fullName)}/` +
+    `${encodePathSegments(branch || "main")}/${encodePathSegments(path)}`;
+}
 function resolveMedia(url, fullName, branch) {
   if (!url) return null;
   url = url.trim().replace(/^<|>$/g, "").split(/\s+/)[0];
@@ -17,7 +28,11 @@ function resolveMedia(url, fullName, branch) {
     if (p === "..") parts.pop();
     else if (p && p !== ".") parts.push(p);
   }
-  return `https://raw.githubusercontent.com/${fullName}/${branch || "main"}/${parts.join("/")}`;
+  /* keep query/fragment suffixes on the file part intact-ish: only
+     the repo/branch segments are re-encoded here, file segments keep
+     their original spelling (already-encoded %XX must not double). */
+  return `https://raw.githubusercontent.com/${encodePathSegments(fullName)}/` +
+    `${encodePathSegments(branch || "main")}/${parts.join("/")}`;
 }
 
 /* Mine ALL valuable README media, ranked: demo video > demo GIF >
@@ -36,21 +51,29 @@ export function mediaKind(hint) {
 }
 const LOGO_MEDIA = /(^|[\/_-])(logo|icon|favicon|avatar|banner|header|cover|og[-_]?image|social[-_]?preview)([\/_.-]|$)/i;
 export function extractMediaList(md, fullName, branch) {
-  const found = []; // {url, alt, w, h, pos}
-  let m, pos = 0;
+  /* v183: collect in DOCUMENT order (pos = match index), filter
+     first, cap last. The old per-type caps (40 md images, then refs,
+     then html...) let a badge wall at the top exhaust the budget
+     before a demo video further down was even seen, and "earlier"
+     meant per-type order, not where it sits in the README.
+     srcKind records the embedding context: an extension-less
+     user-attachments URL is a video in <video>, an image in <img>,
+     and unknowable as a bare link (must not default to img). */
+  const found = []; // {url, alt, w, h, pos, srcKind}
+  let m;
   const mdImg = /!\[([^\]]*)\]\(([^)\s]+(?:\([^)]*\))?[^)\s]*)(?:\s+"[^"]*")?\)/g; /* v181 paren URLs */
-  while ((m = mdImg.exec(md)) && found.length < 40)
-    found.push({ url: m[2], alt: m[1] || "", pos: pos++ });
+  while ((m = mdImg.exec(md)))
+    found.push({ url: m[2], alt: m[1] || "", pos: m.index, srcKind: "img" });
   /* v181 reference-style images ![alt][ref] + [ref]: url */
   const refs = {};
   for (const rm of md.matchAll(/^\s*\[([^\]]+)\]:\s*(\S+)/gm)) refs[rm[1].toLowerCase()] = rm[2];
   const refImg = /!\[([^\]]*)\]\[([^\]]+)\]/g;
-  while ((m = refImg.exec(md)) && found.length < 48) {
+  while ((m = refImg.exec(md))) {
     const u = refs[m[2].toLowerCase()];
-    if (u) found.push({ url: u, alt: m[1] || "", pos: pos++ });
+    if (u) found.push({ url: u, alt: m[1] || "", pos: m.index, srcKind: "img" });
   }
   const htmlImg = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
-  while ((m = htmlImg.exec(md)) && found.length < 56) {
+  while ((m = htmlImg.exec(md))) {
     const tag = m[0];
     const w = tag.match(/width=["']?(\d+)(%?)/i);
     const h = tag.match(/height=["']?(\d+)(%?)/i);
@@ -59,39 +82,58 @@ export function extractMediaList(md, fullName, branch) {
     if (w && !wPct && parseInt(w[1], 10) < 240) continue;
     if (h && !hPct && parseInt(h[1], 10) <= 80) continue;
     found.push({ url: m[1], alt: alt?.[1] || "", w: w && !wPct ? +w[1] : null,
-      h: h && !hPct ? +h[1] : null, pos: pos++ });
+      h: h && !hPct ? +h[1] : null, pos: m.index, srcKind: "img" });
   }
   const htmlVideo = /<(?:video|source)[^>]+src=["']([^"']+)["'][^>]*>/gi;
-  while ((m = htmlVideo.exec(md)) && found.length < 64)
-    found.push({ url: m[1], alt: "", pos: pos++ });
-  const mdVideo = /\[[^\]]*\]\(([^)\s]+\.(?:mp4|webm|mov)(?:\?[^)\s]*)?)\)/gi;
-  while ((m = mdVideo.exec(md)) && found.length < 64)
-    found.push({ url: m[1], alt: "", pos: pos++ });
+  while ((m = htmlVideo.exec(md)))
+    found.push({ url: m[1], alt: "", pos: m.index, srcKind: "video" });
+  /* bare links: video extensions, plus extension-less
+     user-attachments assets (GitHub's uploaded-video URLs) — the
+     latter stay srcKind "link" so they are not misread as images */
+  const mdVideo = /\[[^\]]*\]\(([^)\s]+(?:\.(?:mp4|webm|mov)(?:\?[^)\s]*)?|user-attachments\/assets\/[0-9a-f-]{36}))\)/gi;
+  while ((m = mdVideo.exec(md)))
+    found.push({ url: m[1], alt: "", pos: m.index, srcKind: "link" });
+  found.sort((a, b) => a.pos - b.pos);
+  found.forEach((c, i) => { c.rank = i; });
 
   const seen = new Set();
   const scored = [];
   for (const c of found) {
     const u = resolveMedia(c.url, fullName, branch);
     if (!u || seen.has(u) || BAD_MEDIA.test(u)) continue;
-    const isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(u) ||
-      /user-attachments\/assets\//i.test(u) && /\.(mp4|webm|mov)/i.test(c.url);
-    const isGif = /\.gif(\?|$)/i.test(u);
-    const isImg = /\.(png|jpe?g|webp|avif)(\?|$)/i.test(u) ||
-      /user-attachments|githubusercontent/i.test(u);
+    const extVideo = /\.(mp4|webm|mov)(\?|$)/i.test(u);
+    const isGif = /\.gif(\?|$)/i.test(u) && c.srcKind !== "video";
+    /* v183 context decides extension-less assets: <video>/bare-link
+       user-attachments = video, <img>/md-image = image; a bare
+       githubusercontent URL with no extension and no img context
+       is unknown and dropped, never guessed as an image. */
+    const isVideo = extVideo || c.srcKind === "video" ||
+      (c.srcKind === "link" && /user-attachments\/assets\//i.test(u));
+    const isImg = !isVideo && !isGif &&
+      (/\.(png|jpe?g|webp|avif)(\?|$)/i.test(u) ||
+        (c.srcKind === "img" && /user-attachments|githubusercontent/i.test(u)));
     if (!isVideo && !isGif && !isImg) continue;
     const hint = `${c.alt} ${u}`.toLowerCase();
     const kind = mediaKind(hint);
     const isDemo = kind === "demo", isShot = kind === "shot", isArch = kind === "arch";
-    if (!isVideo && !isGif && LOGO_MEDIA.test(u) && !isShot && !isDemo) continue;
+    if (!isVideo && LOGO_MEDIA.test(u) && !isShot && !isDemo) continue; /* v183 gif logos too */
     if (c.w && c.h && (c.w / c.h > 4 || c.w / c.h < 0.25)) continue; // banner strip
+    /* v183 gif gate: a small/unknown gif (spinner, reaction, badge
+       animation) must not outrank a real screenshot. Explicit demo/
+       shot gifs and large gifs keep the high tier; the rest need
+       demo/shot evidence or width >= 480 to enter at all when the
+       README also offers stills — handled by demotion below. */
+    if (isGif && c.w && c.w < 240) continue;
     seen.add(u);
-    let score = isVideo ? 100 : isGif ? 90 : 50;
+    let score = isVideo ? 100
+      : isGif ? (isDemo || isShot || (c.w && c.w >= 480) ? 90 : 58)
+      : 50;
     if (isDemo) score += 30;
     if (isShot) score += 22;
     if (isArch) score += 8;
     if (c.w && c.w >= 800) score += 10;
     else if (c.w && c.w >= 480) score += 5;
-    score += Math.max(0, 12 - c.pos); // earlier in README = more central
+    score += Math.max(0, 12 - c.rank); // earlier in README = more central
     scored.push({
       t: isVideo ? "video" : isGif ? "gif" : "img",
       u, k: kind,
@@ -100,7 +142,7 @@ export function extractMediaList(md, fullName, branch) {
     });
   }
   scored.sort((a, b) => b._s - a._s || a._p - b._p);
-  return scored.slice(0, 8).map(({ _s, _p, ...rest }) => rest);
+  return scored.slice(0, 8).map(({ _s, _p, ...rest }) => rest); /* cap after filtering */
 }
 export function extractMedia(md, fullName, branch) {
   const list = extractMediaList(md, fullName, branch);
@@ -195,6 +237,15 @@ function truncateSentence(s, max) {
 
 const INSTALL_RE = /^(npm|pnpm|yarn|bun|deno|pip|pipx|uv|poetry|brew|cargo|go|docker|podman|git|curl|wget|gem|composer|apt|apt-get|pacman|nix|helm|kubectl|npx|bunx|uvx|rye|conda|mamba|dotnet|mvn|gradle)\b/i;
 
+/* v183 install safety/quality gate: never surface a pipe-to-shell
+   one-liner (curl|sh, wget|bash, incl. via sudo), a sudo command,
+   or a template placeholder (<pkg>, YOUR_TOKEN, xxx, example.com)
+   as the copy-paste install command — skip to the next candidate. */
+const UNSAFE_INSTALL = /(\|\s*(sudo\s+)?(ba|z|fi)?sh\b|\|\s*sudo\b|^\s*sudo\b|\bsudo\s+(apt|apt-get|pacman|dnf|yum|brew|npm|pip|docker|systemctl|rm|chmod|chown)\b)/i;
+const PLACEHOLDER_INSTALL = /(<[^>\s]+>|\byour[-_ ]|\bYOUR[_-]|XXX+|\btodo\b|example\.(com|org)|\.\.\.|placeholder|\$\{[A-Z_]+\}|\busername\b|\bowner\/repo\b)/i;
+export function isSafeInstall(line) {
+  return !!line && !UNSAFE_INSTALL.test(line) && !PLACEHOLDER_INSTALL.test(line);
+}
 export function extractInstall(md) {
   const blocks = [...md.matchAll(/```[a-zA-Z]*\n([\s\S]*?)```/g)].map((m) => m[1]);
   let fallback = null;
@@ -202,6 +253,7 @@ export function extractInstall(md) {
     for (let line of block.split("\n")) {
       line = line.trim().replace(/^\$\s*/, "");
       if (!line || line.startsWith("#") || line.length > 140) continue;
+      if (!isSafeInstall(line)) continue;
       if (INSTALL_RE.test(line) || /^(curl|wget)\b/i.test(line)) {
         if (/\b(install|add|clone|run|get|create|init|up|pull)\b/i.test(line)) return line;
         if (!fallback) fallback = line;

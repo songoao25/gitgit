@@ -3,7 +3,7 @@
 ## 架构与额度
 - 推荐池：GitHub Actions 每小时（UTC :23，避开整点调度拥堵；巡查 UTC :17/:47，池龄 >55 分钟自动补触发（v175 相位锁定修复，见下））`scripts/build-feed.mjs` 抓取生成 `site/feed.json` 提交回仓；浏览器从 raw.githubusercontent 拉取、失败回退站内 `/feed.json`，本地排序。Cloudflare 只托管静态 + auth/star/fork/follow 薄接口，KV 零依赖。**池归 Actions 所有：`push_repo.py` 不得推送本地 `site/feed.json`**（2026-12-21 事故：本地旧池随每次部署推送覆盖 Actions 新池，`generated_at` 停滞 5 小时+；已改为 FILES 排除 feed.json + `base_tree` 保留远端文件）。
 - 额度：Actions 公开仓免费（GITHUB_TOKEN）；访客公开读走其 IP 额度（未登录 60/时，限流有缓存/池兜底+人话提示）；star/fork/关注走用户自己令牌额度。Pages Functions 只在登录/动作时计请求。
-- 监控（成体系，2026-12-22 定，v114 落地）：`python3 scripts/cf-quota-monitor.py` 查 CF 全部额度（KV 读/写/删/列、D1 读/写行、Workers、Pages Functions、Analytics Engine 近24h）按 10%/20%/30%/50%/70%/90% 分级，带来源拆分；快速消耗=最近1h>日限额10% 或 >此前小时中位数5倍（且>日限额2%）；快速消耗或≥90% 写 scripts/.quota-stop 制止标记，push_repo.py 见标记拒绝推送（退出3），报告松松审核后 `--clear-stop` 才继续；退出码 0正常/2达10%+/3制止；查询失败报未知不当0。gitgit 本体零 KV（gitgit-feed worker 已删），评论 D1 与匿名统计 AE 量级远低于免费额度。Muse 定时每小时（北京 :20）查池龄 >55 分钟 dispatch 刷池（不存令牌第三方），成功静默、失败或池龄 >2 小时报告。阈值禁回 70（v175 相位锁定：池在 dispatch 后约 :22 生成，下一次 :20 检查池龄恒约 58 分钟，70 阈值必跳过、118 分钟才触发，GitHub schedule 掉线时池退化为 2 小时一刷，2026-12-23 01:22→03:20 实证；Muse 与 patrol 双阈值同为 55）。池子 <200 时构建脚本拒绝覆盖旧池并以失败告警（Actions 红叉 + GitHub 邮件）。
+- 监控（成体系，2026-12-22 定，v114 落地）：`python3 scripts/cf-quota-monitor.py` 查 CF 全部额度（KV 读/写/删/列、D1 读/写行、Workers、Pages Functions、Analytics Engine 近24h）按 10%/20%/30%/50%/70%/90% 分级，带来源拆分；快速消耗=最近1h>日限额10% 或 >此前小时中位数5倍（且>日限额2%）；快速消耗或≥90% 写 scripts/.quota-stop 制止标记，push_repo.py 见标记拒绝推送（退出3），报告松松审核后 `--clear-stop` 才继续；退出码 0正常/2达10%+/3制止；查询失败报未知不当0。gitgit 本体零 KV（gitgit-feed worker 已删，v183 退役源码亦删并墓碑传播，禁复活），评论 D1 与匿名统计 AE 量级远低于免费额度。Muse 定时每小时（北京 :20）查池龄 >55 分钟 dispatch 刷池（不存令牌第三方），成功静默、失败或池龄 >2 小时报告。阈值禁回 70（v175 相位锁定：池在 dispatch 后约 :22 生成，下一次 :20 检查池龄恒约 58 分钟，70 阈值必跳过、118 分钟才触发，GitHub schedule 掉线时池退化为 2 小时一刷，2026-12-23 01:22→03:20 实证；Muse 与 patrol 双阈值同为 55）。池子质量门与 prev 比较（绝对差且实质更差才拒，prev 陈旧 >6h 逃生发布，禁永久冻结）；小频道配额不足告警入 warnings；手动修池用 feed workflow_dispatch force=true（新鲜跳过可绕），patrol 坏 JSON/缺 generated_at 必须 dispatch 不许崩。
 
 ## 登录系统
 - OAuth Authorization Code + PKCE S256 + state；state/verifier 封存在 10 分钟 AES-GCM httpOnly cookie；会话为 AES-GCM 加密 httpOnly+Secure+SameSite=Lax cookie（90 天滑动续期），令牌 JS 不可读、不进日志/localStorage；密钥由 Client Secret 派生。
@@ -15,7 +15,7 @@
 - 所有服务端 GitHub 请求 8 秒超时；浏览器公开读 9 秒、feed 池 5 秒超时；失败降级：池子→站内副本→错误卡重试；主页缓存→池数据→限流提示，永不白屏。
 - feed.json 前端校验（≥20 条且字段齐全）才采用，坏池自动切下一来源。
 - Service Worker：导航 network-first、离线兜底页；JS/CSS network-first（部署即生效）、缓存仅离线兜底；`/api/` 永不缓存。发版时 bump `index.html` 资源 `?v=` 与 SW `CACHE` 版本。
-- 部署（v143 串行定版）：唯一入口 `python3 scripts/deploy-serial.py`——flock 独占锁覆盖守卫→部署（组装目录内、显式 --branch main，防 functions 丢失）→回读验 styles 内容版本标记+auth→同批推送，第二路排队。禁并行部署、禁绕过脚本直接 wrangler（v142 竞态毒缓存事故）。
+- 部署（v143 串行定版）：唯一入口 `python3 scripts/deploy-serial.py`——flock 独占锁覆盖守卫→部署（组装目录内、显式 --branch main，防 functions 丢失）→回读验 index/app/css/qr sha256、_headers、sw shell、auth 与 feed 池龄→同批推送，第二路排队。禁并行部署、禁绕过脚本直接 wrangler（v142 竞态毒缓存事故）。
 
 ## 已知硬限制
 - GitHub 无推荐/Trending 官方 API：推荐为每小时快照池+本地个性化，非实时。

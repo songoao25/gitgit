@@ -306,7 +306,13 @@ const SPRINGS = {
   snappy: { k: 157.91, c: 21.36 },
   bouncy: { k: 157.91, c: 17.59 },
 };
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* v183: reduced-motion is live state, not a boot snapshot — toggling
+   the OS setting mid-session must stop carousel/video/depth motion
+   (and re-enabling motion resumes only the settled slide). */
+const reducedMotionMq = matchMedia("(prefers-reduced-motion: reduce)");
+let reducedMotion = reducedMotionMq.matches;
+/* change listener registered with sheet/video state below (v183:
+   registering here could fire before sheetOpen/currentView exist) */
 function springAnimate(el, from, to, springName, apply) {
   if (reducedMotion) { apply(to); return; }
   const { k, c } = SPRINGS[springName] || SPRINGS.smooth;
@@ -644,6 +650,104 @@ const sheetBodyEl = $("#sheetBody");
 let sheetY = 0, sheetAnim = 0, sheetOpen = false, sheetFull = false;
 let topicGen = 0; /* v179 topic-feed generation token */
 let sheetState = "closed";
+/* v183 sheet identity + auth-intent generations (one system):
+   sheetGen increments on EVERY open/replace/pop/final-close, so an
+   async completion captured against sheet A can never paint into
+   sheet B (or a reopened A). authIntentGen increments on every
+   navigation/sheet change and on each new gated intent, so a slow
+   ensureAuth() resolution cannot hijack wherever the user went
+   meanwhile. currentView/feedMode/channel are declared later;
+   these helpers only run after boot, so the references are live. */
+let sheetGen = 0;
+let authIntentGen = 0;
+let currentView = "home"; /* v183 declared early: visibility/motion
+   listeners below can fire before the views section evaluates */
+function bumpAuthIntent() { authIntentGen++; }
+function captureAuthIntent() {
+  return { id: ++authIntentGen, view: currentView, feedMode,
+    channel, sheetGen, sheetOpen };
+}
+function authIntentCurrent(c) {
+  return !!c && c.id === authIntentGen && c.view === currentView &&
+    c.feedMode === feedMode && c.channel === channel &&
+    c.sheetGen === sheetGen && c.sheetOpen === sheetOpen;
+}
+/* Card-bound intents (star/fork/comment) also die when the user
+   swipes away from that card while auth resolves — unless a sheet
+   (detail/comments) is the surface they tapped from. */
+function authIntentCardCurrent(it) {
+  if (sheetOpen || currentView !== "home") return true;
+  const card = feedEl.querySelector(
+    `.card[data-full="${CSS.escape(it.full_name)}"]`);
+  return !!card && card.classList.contains("settled");
+}
+/* v183 unified video pause: one path for sheet open/close, view
+   switches and tab hiding. Only muted autoplay surfaces (settled
+   carousel slide, detail gallery) ever auto-resume; user-controlled
+   README videos are paused on the way out and never restarted. */
+function pauseVideosIn(root) {
+  root?.querySelectorAll?.("video").forEach((v) => { if (!v.paused) v.pause(); });
+}
+function pauseAllVideos() { pauseVideosIn(document); }
+function pauseVideosOutside(root) {
+  document.querySelectorAll("video").forEach((v) => {
+    if ((!root || !root.contains(v)) && !v.paused) v.pause();
+  });
+}
+function resumeSettledVideo() {
+  if (document.hidden || reducedMotion || sheetOpen || currentView !== "home") return;
+  const card = feedEl.querySelector(".card.settled");
+  const track = card?.querySelector(".carousel");
+  if (!track) return;
+  const idx = Math.min(track.children.length - 1,
+    Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+  [...track.children].forEach((slide, i) => {
+    const v = slide.querySelector("video");
+    if (!v) return;
+    if (i === idx) v.play().catch(() => {}); else if (!v.paused) v.pause();
+  });
+}
+function resumeGalleryVideos() {
+  if (document.hidden || reducedMotion || !sheetOpen) return;
+  sheetBodyEl.querySelectorAll(".gallery video[data-autoplay-video]")
+    .forEach((v) => v.play().catch(() => {}));
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pauseAllVideos();
+  else if (sheetOpen) resumeGalleryVideos();
+  else resumeSettledVideo();
+});
+reducedMotionMq.addEventListener?.("change", (e) => {
+  reducedMotion = e.matches;
+  if (reducedMotion) {
+    pauseAllVideos();
+    document.querySelectorAll(".card-inner").forEach((el) => { el.style.transform = ""; });
+  } else resumeSettledVideo();
+});
+/* v183 inert system: non-settled feed cards are inert (keyboard /
+   AT / pointer cannot land on an off-screen card), and while a
+   sheet is open every background landmark is inert (the backdrop
+   stays live so tap-outside still closes). */
+const SHEET_BACKGROUND_SEL = "#topbar,#rightRail,#detailRail,#deskNav," +
+  "#feed,#profile,#discover,#settings,#search,#library,#notifications,.skip-link";
+function syncSheetInert() {
+  document.querySelectorAll(SHEET_BACKGROUND_SEL)
+    .forEach((el) => { el.inert = sheetOpen; });
+}
+function syncCardInert() {
+  feedEl.querySelectorAll(".card[data-full]").forEach((c) => {
+    c.inert = sheetOpen || currentView !== "home" ||
+      !c.classList.contains("settled");
+  });
+  /* inerting the focused card would drop focus to <body> and reset
+     Tab order; park it on the feed instead (sheet takes focus
+     itself when open, so only do this on the plain feed). */
+  if (!sheetOpen && currentView === "home" &&
+      feedEl.contains(document.activeElement) &&
+      document.activeElement !== feedEl &&
+      document.activeElement.closest(".card")?.inert)
+    feedEl.focus({ preventScroll: true });
+}
 function sheetHeight() { return sheetEl.offsetHeight || innerHeight * 0.6; }
 function applySheetY(y) {
   sheetY = y;
@@ -718,6 +822,26 @@ addEventListener("keydown", (e) => {
 /* v170 dialog name follows the visible sheet heading; the return
    stack carries the previous name so popping back never announces
    the sheet that was just closed. */
+/* v183 focus restore across innerHTML redraws (settings/profile/
+   search/library): remember the focused control by id or its
+   identifying data-* pair, refocus the same control after wiring.
+   Only fires when focus was inside the redrawn root, so navigation
+   into a page never steals focus. */
+const FOCUS_KEYS = ["data-theme", "data-uilang", "data-trtarget",
+  "data-rec", "data-unblock", "data-tab", "data-stab", "data-ltab", "data-f"];
+function captureFocus(root) {
+  const ae = document.activeElement;
+  if (!ae || !root.contains(ae) || ae === document.body) return null;
+  if (ae.id) return { sel: "#" + CSS.escape(ae.id) };
+  for (const k of FOCUS_KEYS)
+    if (ae.hasAttribute(k))
+      return { sel: `[${k}="${CSS.escape(ae.getAttribute(k))}"]` };
+  return null;
+}
+function restoreFocus(root, cap) {
+  if (!cap) return;
+  root.querySelector(cap.sel)?.focus({ preventScroll: true });
+}
 function syncSheetLabel(fallback = "") {
   const heading = sheetBodyEl.querySelector("h2, h3")?.textContent?.trim();
   sheetEl.setAttribute("aria-label", heading || fallback || T.detailLabel);
@@ -727,8 +851,10 @@ function setSheetFull(full) {
   sheetFull = full;
   sheetEl.classList.toggle("full", full);
 }
-function openSheet(html, mode = "", reopen = null) {
-  if (sheetOpen && sheetState !== "closing" && !sheetRestoring) {
+function openSheet(html, mode = "", reopen = null, opts = {}) {
+  sheetGen++; bumpAuthIntent(); /* v183 new sheet identity */
+  pauseVideosOutside(sheetEl); /* v183 feed/rail video stops under sheet */
+  if (sheetOpen && sheetState !== "closing" && !sheetRestoring && !opts.replace) {
     sheetStack.push({ nodes: [...sheetBodyEl.childNodes], mode: sheetMode,
       full: sheetFull, scroll: sheetBodyEl.scrollTop, reopen: sheetReopen,
       label: sheetEl.getAttribute("aria-label") || "" });
@@ -737,12 +863,13 @@ function openSheet(html, mode = "", reopen = null) {
   /* v54: every sheet opens at the first screen — reset before and */
   sheetMode = mode;
   sheetEl.classList.toggle("sheet-comments", mode === "comments");
+  pauseVideosIn(sheetBodyEl); /* v183 outgoing gallery/README video */
   sheetBodyEl.innerHTML = html;
   syncSheetLabel();
   sheetBodyEl.scrollTop = 0;
   const scrollGen = ++sheetScrollGen;
   requestAnimationFrame(() => { if (scrollGen === sheetScrollGen && sheetBodyEl.scrollTop < 2) sheetBodyEl.scrollTop = 0; });
-  if (sheetOpen) { setSheetFull(false); focusSheet(); return; }
+  if (sheetOpen) { setSheetFull(false); syncSheetInert(); syncCardInert(); focusSheet(); return sheetGen; }
   if (!sheetHist) {
     /* adopt a still-current marker (reopen during closing spring,
        before the sync history.back() lands) instead of stacking one */
@@ -751,7 +878,9 @@ function openSheet(html, mode = "", reopen = null) {
     sheetHist = true;
     sheetHistUrl = location.href;
   }
-  if (!sheetEl.contains(document.activeElement)) sheetReturnFocus = document.activeElement;
+  if (!sheetEl.contains(document.activeElement) &&
+      document.activeElement && document.activeElement !== document.body)
+    sheetReturnFocus = document.activeElement; /* v183 keep original during closing */
   const wasClosing = sheetState === "closing";
   sheetOpen = true;
   setSheetFull(false);
@@ -759,11 +888,15 @@ function openSheet(html, mode = "", reopen = null) {
   sheetEl.hidden = false;
   document.body.classList.add("sheet-open");
   if (!wasClosing) applySheetY(sheetHeight()); /* closing: grab live Y */
+  syncSheetInert(); syncCardInert(); /* v183 background inert */
   springSheetTo(0, 0, "smooth");
   focusSheet();
+  return sheetGen;
 }
 function closeSheet(velocity = 0) {
   if (!sheetOpen) return;
+  sheetGen++; bumpAuthIntent(); /* v183 close invalidates async writers */
+  pauseVideosIn(sheetBodyEl); /* v183 detail gallery stops on close/pop */
   const prev = sheetStack.pop();
   if (prev) { /* pop back to previous sheet, stay open */
     sheetMode = prev.mode; sheetReopen = prev.reopen;
@@ -774,11 +907,14 @@ function closeSheet(velocity = 0) {
     sheetScrollGen++; sheetBodyEl.scrollTop = prev.scroll || 0;
     if (prev.reopen) { sheetRestoring = true; try { prev.reopen(); } finally { sheetRestoring = false; } }
     syncSheetLabel(prev.label);
+    syncSheetInert(); syncCardInert();
+    resumeGalleryVideos(); /* v183 restored detail gallery resumes */
     springSheetTo(0, 0, "smooth");
     focusSheet();
     return;
   }
   sheetOpen = false;
+  syncCardInert();
   for (const u of posterUrls) URL.revokeObjectURL(u); /* v178 final close only */
   posterUrls.clear();
   if (sheetHist) {
@@ -791,6 +927,8 @@ function closeSheet(velocity = 0) {
     backdropEl.hidden = true;
     document.body.classList.remove("sheet-open");
     document.body.style.setProperty("--sheet-p", "0");
+    syncSheetInert(); syncCardInert(); /* v183 release background first */
+    resumeSettledVideo();
     if (sheetReturnFocus?.isConnected) sheetReturnFocus.focus({ preventScroll: true });
     sheetReturnFocus = null;
   });
@@ -1632,6 +1770,7 @@ function makeCard(it) {
     refreshStarBtn(card);
     wireCard(card, it);
   }
+  card.inert = true; /* v183 until observer settles it */
   observer.observe(card);
   return card;
 }
@@ -1687,9 +1826,15 @@ function wireCarousel(card, it) {
         Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
       dots.forEach((d, i) => d.classList.toggle("on", i === idx));
       syncBadge(idx);
-      track.querySelectorAll("video").forEach((v, vi) => {
-        if (vi === idx && card.classList.contains("settled")) v.play().catch(() => {});
-        else v.pause();
+      /* v183 judge by SLIDE index, not video index: with info/OG
+         slides mixed in, the Nth video is rarely the Nth slide. */
+      [...track.children].forEach((slide, si) => {
+        const v = slide.querySelector("video");
+        if (!v) return;
+        if (si === idx && card.classList.contains("settled") &&
+            !sheetOpen && currentView === "home" && !document.hidden && !reducedMotion)
+          v.play().catch(() => {});
+        else if (!v.paused) v.pause();
       });
       stageAspect(media, track.children[idx]);
       if (card.classList.contains("settled")) {
@@ -1702,7 +1847,17 @@ function wireCarousel(card, it) {
     });
   }, { passive: true });
   /* smart auto-carousel: image 3.5s, GIF one pass (~4.5s), video on */
-  let timer = 0, pauseUntil = 0;
+  let timer = 0, pauseUntil = 0, held = false; /* v183 focus/hover hold */
+  card.addEventListener("focusin", () => { held = true; });
+  card.addEventListener("focusout", (e) => {
+    if (!card.contains(e.relatedTarget)) { held = false; pauseUntil = Date.now() + 1500; }
+  });
+  media.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse") held = true;
+  });
+  media.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "mouse") { held = false; pauseUntil = Date.now() + 1500; }
+  });
   const curIdx = () => Math.min(slides.length - 1, Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
   const schedule = () => {
     clearTimeout(timer);
@@ -1710,7 +1865,7 @@ function wireCarousel(card, it) {
   };
   const step = () => {
     if (!card.isConnected) return;
-    if (!card.classList.contains("settled") || document.hidden || Date.now() < pauseUntil || currentView !== "home" || sheetOpen || reducedMotion) { schedule(); return; } /* v135 carousel pauses under sheet/other views */
+    if (!card.classList.contains("settled") || document.hidden || held || Date.now() < pauseUntil || currentView !== "home" || sheetOpen || reducedMotion) { schedule(); return; } /* v135+v183 carousel pauses under sheet/other views/focus/hover */
     const idx = curIdx(), x = slides[idx];
     const vid = track.children[idx]?.querySelector("video");
     /* v127 dwell system: stay by content, not one fixed beat — */
@@ -1721,7 +1876,7 @@ function wireCarousel(card, it) {
       : x.k === "og" ? 2800
       : x.k === "arch" ? 5200 : 3800; /* v135 dwell reads k, not t */
     timer = setTimeout(() => {
-      if (!card.classList.contains("settled") || Date.now() < pauseUntil || document.hidden || currentView !== "home" || sheetOpen || reducedMotion) { schedule(); return; } /* v180 inner dwell rechecks */
+      if (!card.classList.contains("settled") || held || Date.now() < pauseUntil || document.hidden || currentView !== "home" || sheetOpen || reducedMotion) { schedule(); return; } /* v180+v183 inner dwell rechecks */
       const cur = curIdx();
       if (cur >= slides.length - 1) { track.scrollTo({ left: 0, behavior: "auto" }); } /* v135 no rewind replay */
       else track.scrollTo({ left: (cur + 1) * track.clientWidth, behavior: "smooth" });
@@ -1984,20 +2139,81 @@ function ambCarouselFollow(card, track) {
 new MutationObserver(() => { if (ambLast) ambApply(ambLast); })
   .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-/* v137 feed virtualization: keep a window of cards in DOM, far-behind */
+/* v137+v183 feed virtualization: keep a window of cards in DOM.
+   The spacer height is calc(N * 100svh) — card height IS 100svh,
+   so resize/rotation re-derives it in CSS with zero JS and zero
+   drift (the old px accumulation froze the pre-rotation height).
+   Pruned items are remembered in order; scrolling back near the
+   spacer edge restores them in batches, shrinking the spacer by
+   exactly the restored count so scrollTop never moves. */
+let prunedFeedItems = [];
+function feedSpacer() {
+  let spacer = feedEl.querySelector(".feed-spacer");
+  if (!spacer) {
+    spacer = document.createElement("div");
+    spacer.className = "feed-spacer";
+    spacer.setAttribute("aria-hidden", "true");
+    feedEl.prepend(spacer);
+  }
+  return spacer;
+}
+function syncFeedSpacer() {
+  const spacer = feedEl.querySelector(".feed-spacer");
+  if (!spacer) return;
+  const n = prunedFeedItems.length;
+  spacer.dataset.count = String(n);
+  spacer.style.height = n ? `calc(${n} * 100svh)` : "0px";
+  if (!n) spacer.remove();
+}
+function resetFeedWindow() {
+  prunedFeedItems = [];
+  feedEl.querySelector(".feed-spacer")?.remove();
+}
 function pruneFeedWindow(idx) {
   if (feedMode !== "home") return;
   const cards = [...feedEl.querySelectorAll(".card[data-full]")];
   if (cards.length <= 28 || idx <= 16) return;
   const remove = cards.slice(0, idx - 8);
+  for (const c of remove) {
+    const it = itemByFull.get(c.dataset.full);
+    if (it) prunedFeedItems.push(it);
+    pauseVideosIn(c);
+    observer.unobserve(c); c.remove();
+  }
+  feedSpacer(); syncFeedSpacer();
+  /* v176: spacer replaces removed cards 1:1, scrollTop must NOT move */
+}
+let restoringFeed = false;
+function maybeRestorePruned() {
+  if (restoringFeed || feedMode !== "home" || !prunedFeedItems.length) return;
   const h = feedEl.clientHeight || 1;
-  let spacer = feedEl.querySelector(".feed-spacer");
-  if (!spacer) { spacer = document.createElement("div"); spacer.className = "feed-spacer"; spacer.setAttribute("aria-hidden","true"); feedEl.prepend(spacer); }
-  spacer.style.height = ((parseFloat(spacer.style.height) || 0) + remove.length * h) + "px";
-  for (const c of remove) { observer.unobserve(c); c.remove(); }
-  /* v176: spacer height already replaces the removed cards 1:1, so
-     scrollTop must NOT move. Subtracting remove.length*h as well was
-     double compensation — settling on card ~18 jumped back ~8 cards. */
+  const spacerH = prunedFeedItems.length * h;
+  /* restore while still ~1.5 screens from the edge, so the user
+     never lands on blank spacer; batch of 8 per pass */
+  if (feedEl.scrollTop > spacerH + h * 0.5) return;
+  restoringFeed = true;
+  try {
+    const batch = prunedFeedItems.splice(-8);
+    const spacer = feedSpacer();
+    syncFeedSpacer();
+    const ref = spacer.nextSibling;
+    let dropped = 0;
+    for (const it of batch) {
+      if (notInterested.has(it.full_name) ||
+          blockedAuthors.has(String(it.owner || "").toLowerCase())) {
+        rendered.delete(it.full_name); dropped++; continue;
+      }
+      feedEl.insertBefore(makeCard(it), ref);
+    }
+    /* dropped cards shrink total height; compensate so the card
+       in view does not jump */
+    if (dropped) feedEl.scrollTop = Math.max(0, feedEl.scrollTop - dropped * h);
+    syncCardInert();
+  } finally { restoringFeed = false; }
+  /* still near the (now higher) edge: keep restoring next frame */
+  if (prunedFeedItems.length &&
+      feedEl.scrollTop <= prunedFeedItems.length * h + h * 0.5)
+    requestAnimationFrame(maybeRestorePruned);
 }
 let settledFull = null, settledSince = 0;
 const observer = new IntersectionObserver((entries) => {
@@ -2032,9 +2248,13 @@ const observer = new IntersectionObserver((entries) => {
         const tr = v.closest(".carousel");
         const cur = tr ? Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) : 0;
         const mine = [...tr.children].indexOf(v.closest(".slide"));
-        if (ci === idx && mine === cur) v.play().catch(() => {}); else v.pause(); /* v135 only current slide plays */
+        if (ci === idx && mine === cur && !sheetOpen &&
+            currentView === "home" && !document.hidden && !reducedMotion)
+          v.play().catch(() => {});
+        else if (!v.paused) v.pause(); /* v135+v183 only current slide plays */
       });
     });
+    syncCardInert(); /* v183 only settled card interactive */
     ambFromCard(card);
     /* v118c prefetch neighbour palettes so swipe interpolation */
     for (const near of [cards[idx - 1], cards[idx + 1], cards[idx + 2]])
@@ -2064,6 +2284,7 @@ const observer = new IntersectionObserver((entries) => {
   let ticking = false;
   let scrollEndT = 0;
   feedEl.addEventListener("scroll", () => {
+    maybeRestorePruned(); /* v183 back-scroll restores pruned cards */
     document.body.classList.add("feed-scrolling");
     clearTimeout(scrollEndT);
     scrollEndT = setTimeout(() => document.body.classList.remove("feed-scrolling"), 140);
@@ -2445,20 +2666,59 @@ async function loadFeedPool(force = false) {
   if (feedPool && !force) return feedPool;
   if (feedPoolPromise) return feedPoolPromise;
   feedPoolPromise = (async () => {
-    /* both sources, pick fresher generated_at (never stale-first) */
-    const got = await Promise.allSettled(FEED_URLS.map(async (url) => {
+    /* v183 sequential sources: raw first (hourly pool, usually
+       freshest); the ~600KB site copy is downloaded ONLY when raw
+       fails, is invalid, or is stale — never both in parallel.
+       A stale-but-valid raw pool still beats nothing if the site
+       copy also fails or is older. */
+    const FEED_STALE_MS = 6 * 3600000; /* hourly pool: 6 missed runs */
+    const validateFeed = (data) => {
+      if (!data || typeof data !== "object" || Array.isArray(data))
+        throw new Error("feed invalid");
+      const gen = Date.parse(data.generated_at || "");
+      if (!Number.isFinite(gen) || gen > Date.now() + 3600000)
+        throw new Error("feed invalid generated_at");
+      if (!Array.isArray(data.items) || data.items.length < 20 ||
+          data.items.length > 5000)
+        throw new Error("feed invalid items");
+      const seenNames = new Set();
+      for (const i of data.items) {
+        if (!i || typeof i !== "object" || !validFullName(i.full_name) ||
+            i.owner !== i.full_name.split("/")[0] ||
+            i.name !== i.full_name.split("/")[1] ||
+            seenNames.has(i.full_name) ||
+            !Number.isFinite(i.stars) || i.stars < 0 ||
+            !Number.isFinite(i.forks) || i.forks < 0 ||
+            (i.topics != null && !Array.isArray(i.topics)) ||
+            (i.channels != null && !Array.isArray(i.channels)) ||
+            (i.media_list != null && !Array.isArray(i.media_list)))
+          throw new Error("feed invalid item");
+        seenNames.add(i.full_name);
+      }
+      return data;
+    };
+    const fetchFeed = async (url) => {
       const res = await fetchTimeout(url, { cache: "no-cache" }, 5000);
       if (!res.ok) throw new Error(`feed ${res.status}`);
-      const data = await res.json();
-      if (!Array.isArray(data.items) || data.items.length < 20 ||
-          !data.items.every((i) => i && i.full_name && i.owner && i.name))
-        throw new Error("feed invalid");
-      return data;
-    }));
-    const ok = got.filter((g) => g.status === "fulfilled").map((g) => g.value)
-      .sort((a, b) => Date.parse(b.generated_at || 0) - Date.parse(a.generated_at || 0));
-    if (!ok.length) throw new Error("feed failed");
-    const data = ok[0];
+      return validateFeed(await res.json());
+    };
+    let data = null, staleRaw = null;
+    try {
+      const raw = await fetchFeed(FEED_URLS[0]);
+      if (Date.now() - Date.parse(raw.generated_at) <= FEED_STALE_MS) data = raw;
+      else staleRaw = raw;
+    } catch { /* fall through to site copy */ }
+    if (!data) {
+      try {
+        const site = await fetchFeed(FEED_URLS[1]);
+        data = staleRaw &&
+          Date.parse(staleRaw.generated_at) > Date.parse(site.generated_at)
+          ? staleRaw : site;
+      } catch {
+        if (!staleRaw) throw new Error("feed failed");
+        data = staleRaw;
+      }
+    }
     /* v125 slim pool: derive dropped fields client-side */
     for (const i of data.items) {
       if (!i.url) i.url = "https://github.com/" + i.full_name;
@@ -2608,6 +2868,7 @@ async function loadFeed(reset, opts = {}) {
     page = 0; hasMore = true; rendered.clear();
     localQueue = []; localQueueKey = "";
     if (!keepCards) {
+      resetFeedWindow(); /* v183 */
       feedEl.innerHTML = "";
       feedEl.appendChild(skeletonCard());
     }
@@ -2710,7 +2971,7 @@ async function loadFeed(reset, opts = {}) {
     }
     if (bailIfStale()) return;
     feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-    if (keepCards) feedEl.innerHTML = "";
+    if (keepCards) { resetFeedWindow(); feedEl.innerHTML = ""; } /* v183 */
     for (const it of items) {
       rendered.add(it.full_name);
       itemByFull.set(it.full_name, it);
@@ -2756,7 +3017,9 @@ function beginMutation(key) {
 function endMutation(key) { mutationInFlight.delete(key); }
 async function toggleStar(it, card) {
   const full = it.full_name;
+  const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
+  if (!authIntentCurrent(intent) || !authIntentCardCurrent(it)) return;
   if (!auth.user) {
     /* No optimistic starred state before login succeeds: remember the */
     savePending("star", it);
@@ -2839,8 +3102,11 @@ function openLoginSheet(it, type) {
     });
   }
 }
-async function openForkSheet(it) {
+async function openForkSheet(it, opts = {}) {
+  const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
+  if (!authIntentCurrent(intent) ||
+      (!opts.skipCardCheck && !authIntentCardCurrent(it))) return;
   if (!auth.user) { savePending("fork", it); openLoginSheet(it, "fork"); return; }
   openSheet(`
     <h2>${esc(T.forkTitle(it.full_name))}</h2>
@@ -3089,6 +3355,13 @@ async function openDetail(it) {
   // Instant first paint from card/pool data already in hand; README and
   // media enrich in the background and only missing blocks update.
   renderDetail(it);
+  /* v183 capture THIS sheet's identity: any close/pop/replace/new
+     sheet increments sheetGen, so a slow enrich can never repaint
+     whatever sheet the user moved to. Marker double-checks repo. */
+  const sheetId = sheetGen;
+  const stillThisSheet = () => token === detailToken && sheetOpen &&
+    sheetId === sheetGen &&
+    sheetBodyEl.querySelector("[data-sheet-detail]")?.dataset.sheetDetail === it.full_name;
   requestAnimationFrame(() => {
     window.__detailFirstPaintMs = Math.round(performance.now() - t0);
   });
@@ -3096,12 +3369,12 @@ async function openDetail(it) {
   try {
     detail = { ...it, ...(await fetchRepoDetail(it.full_name)) };
   } catch { return; }
-  if (token !== detailToken || sheetEl.hidden) return;
+  if (!stillThisSheet()) return;
   itemByFull.set(detail.full_name, detail);
   const enriched = detail.summary !== it.summary ||
     (detail.media_list || []).length !== (it.media_list || []).length ||
     detail.readmeLang !== it.readmeLang;
-  if (enriched) renderDetail(detail, true);
+  if (enriched) renderDetail(detail, true, true); /* replace, no stack */
 }
 const LICENSE_RE = /(SPDX-License-Identifier|Licensed under|Apache License|MIT License|BSD [23]-Clause|ISC License|Unlicense|GNU (General|Affero|Lesser) Public License|Permission is hereby granted|Copyright \(c\)|©\s*\d{4}|All rights reserved|Redistribution and use|许可证|版权所有)/i;
 /* v145 plain-text surfaces (card/detail/rail fallback) never show raw
@@ -3508,6 +3781,10 @@ async function loadReadmeInto(el, detail) {
   if (!el) return;
   const gen = String((Number(el.dataset.readmeGen) || 0) + 1);
   el.dataset.readmeGen = gen;
+  /* v183 sheet-bound writes die with that sheet; rail writes don't */
+  const sheetId = sheetBodyEl.contains(el) ? sheetGen : null;
+  const stale = () => el.dataset.readmeGen !== gen || !el.isConnected ||
+    (sheetId !== null && sheetId !== sheetGen);
   const pref = readmePreferredLang();
   const localized = new Set(readmeLocalizedCandidates(pref));
   for (const name of readmeCandidates()) {
@@ -3521,7 +3798,7 @@ async function loadReadmeInto(el, detail) {
          always true, so localized READMEs were always skipped and
          every README was misjudged as a language mismatch. */
       if (localized.has(name) && fileLang && fileLang !== pref) continue;
-      if (el.dataset.readmeGen !== gen || !el.isConnected) return; /* v180 detached write */
+      if (stale()) return; /* v180+v183 detached/sheet-gone write */
       detail.readmeFile = name;
       detail.readmeContentLang = fileLang;
       const originalHtml = renderMarkdown(md, detail);
@@ -3534,7 +3811,7 @@ async function loadReadmeInto(el, detail) {
       if (mismatch && trSettings().auto) {
         try {
           const translatedMd = await translateMarkdown(md);
-          if (el.dataset.readmeGen !== gen || !el.isConnected) return;
+          if (stale()) return;
           const translatedHtml = renderMarkdown(translatedMd, detail);
           readmeTrState.set(el, { originalHtml, translatedHtml });
           el.dataset.readmeTr = "1";
@@ -3547,10 +3824,10 @@ async function loadReadmeInto(el, detail) {
   }
 }
 
-function renderDetail(detail, keepScroll = false) {
+function renderDetail(detail, keepScroll = false, replace = false) {
   const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
   openSheet(`
-    <h2 class="detail-title">${esc(shortHook(detail))}</h2>
+    <h2 class="detail-title" data-sheet-detail="${esc(detail.full_name)}">${esc(shortHook(detail))}</h2>
     <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
     ${authorRowHTML(detail, "author-card")}
     ${(() => { const slides = carouselSlides(detail).filter((x) => x.u); return `
@@ -3558,7 +3835,7 @@ function renderDetail(detail, keepScroll = false) {
     <div class="gallery">${slides.map((x) => `
       <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
         ${x.t === "video"
-          ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline autoplay preload="metadata" data-load="gallery" data-err="gallery"></video>`
+          ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline ${reducedMotion ? "" : "autoplay"} preload="metadata" data-autoplay-video data-load="gallery" data-err="gallery"></video>`
           : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
@@ -3584,7 +3861,7 @@ function renderDetail(detail, keepScroll = false) {
         <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
       </div>
       <button class="btn danger-ghost detail-not-interested" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
-    </div>`, "", () => renderDetail(detail, true));
+    </div>`, "", () => renderDetail(detail, true, true), { replace }); /* v183 */
   /* v177: wire ONLY inside this sheet. Document-scope binding
      stacked another click listener on every persistent
      [data-topic]/gallery node (rail, discover, cards) each time a
@@ -3753,11 +4030,15 @@ function renderChannels() {
       if (chip.dataset.channel === channel && feedMode === "home" && currentView === "home") return;
       channel = chip.dataset.channel;
       feedMode = "home";
+      bumpAuthIntent(); /* v183 */
       freshSeed();
       showView("home");
       history.pushState(null, "", "/");
-      nav.querySelectorAll(".chip").forEach((c) =>
-        c.classList.toggle("active", c.dataset.channel === channel));
+      nav.querySelectorAll(".chip").forEach((c) => {
+        const on = c.dataset.channel === channel;
+        c.classList.toggle("active", on);
+        c.setAttribute("aria-pressed", String(on)); /* v183 */
+      });
       moveChipIndicator(nav);
       chanHint();
       const sl = nav.scrollLeft, vw = nav.clientWidth;
@@ -3830,7 +4111,9 @@ function renderChannels() {
 })();
 $("#searchBtn")?.addEventListener("click", () => openSearch());
 $("#infoBtn").addEventListener("click", async () => {
+  const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
+  if (!authIntentCurrent(intent)) return;
   openSheet(`
     <h2 class="brand brand-lg">gitgit</h2>
     <p>${T.aboutWhat}</p>
@@ -3866,7 +4149,9 @@ $("#infoBtn").addEventListener("click", async () => {
   $("#infoAbout").addEventListener("click", () => openAbout());
 });
 $("#authBtn").addEventListener("click", async () => {
+  const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
+  if (!authIntentCurrent(intent)) return;
   /* Avatar = my profile. Logged out: unified login, pending "me" so the */
   if (auth.user) { openProfile(auth.user.login); return; }
   savePending("me");
@@ -3886,7 +4171,9 @@ function openAbout() {
 `);
   $("#sheetLater")?.addEventListener("click", closeSheet);
 }
-document.addEventListener("gesturestart", (e) => e.preventDefault());
+/* v183 pinch zoom is the user's (accessibility): no gesturestart
+   block. Double-tap zoom stays off via touch-action:manipulation
+   + the dblclick guard below. */
 /* v54: double-tap must never zoom anywhere (iOS ignores */
 document.addEventListener("dblclick", (e) => e.preventDefault());
 
@@ -3934,12 +4221,12 @@ const searchEl = $("#search");
 const libraryEl = $("#library");
 const notifEl = $("#notifications");
 const backPill = $("#backPill");
-let currentView = "home";
+/* currentView declared with sheet/intent state above (v183) */
 let profileCtx = null, profileGen = 0; /* v180 A-B-A race token */ // {login, data, tab, scrollTop}
 let authorCtx = null;  // {login, tab}
 
 function showView(name) {
-  if (name !== currentView) topicGen++; /* v179 late topic load loses to navigation */
+  if (name !== currentView) { topicGen++; bumpAuthIntent(); } /* v179+v183 navigation kills late loads/intents */
   if (currentView === "profile" && name !== "profile" && profileCtx)
     profileCtx.scrollTop = profileEl.scrollTop;
   const changed = name !== currentView;
@@ -3955,6 +4242,11 @@ function showView(name) {
   searchEl.hidden = name !== "search";
   libraryEl.hidden = name !== "library";
   notifEl.hidden = name !== "notifications";
+  if (changed) { /* v183 unified video pause on view switch */
+    if (sheetOpen) pauseVideosOutside(sheetEl);
+    else { pauseAllVideos(); if (name === "home") resumeSettledVideo(); }
+    syncCardInert();
+  }
     $("#channels").style.visibility =
     (name === "home" && feedMode === "home") || matchMedia("(min-width: 1024px)").matches ? "visible" : "hidden";
   if (name !== "home" || feedMode !== "author") backPill.hidden = true;
@@ -4202,6 +4494,7 @@ function starredGroups(items) {
       <div class="work-grid">${list.map(workTile).join("")}</div>`).join("");
 }
 function renderProfile() {
+  const focusCap = currentView === "profile" ? captureFocus(profileEl) : null; /* v183 */
   const { data, tab } = profileCtx;
   const hasContent = data.works.length || data.liked.length || (data.forks || []).length;
   /* rate-limit: silent degrade, never a toast (松松定版) */
@@ -4263,6 +4556,7 @@ function renderProfile() {
     const url = `${location.origin}/@${u.login}`;
     shareOrCopy({ title: `@${u.login} — gitgit`, url });
   });
+  restoreFocus(profileEl, focusCap); /* v183 */
   if (currentView === "profile") showView("profile");
 }
 
@@ -4273,7 +4567,9 @@ async function toggleFollow(login) {
   finally { endMutation(key); }
 }
 async function toggleFollowOnce(login) {
+  const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
+  if (!authIntentCurrent(intent)) return;
   if (!auth.user) {
     savePending("follow", { login });
     openLoginSheet({ login }, "follow");
@@ -4315,6 +4611,7 @@ function openAuthorFeed(login, items, startFull, tab, push = true) {
   feedMode = "author";
   hasMore = false;
   rendered.clear();
+  resetFeedWindow(); bumpAuthIntent(); /* v183 */
   feedEl.innerHTML = "";
   for (const it of items) {
     rendered.add(it.full_name);
@@ -4336,7 +4633,7 @@ async function renderDiscover(force = false) {
   discoverEl.innerHTML = pageShell({ title: T.navDiscover, backId: "discoverBack", actions: `<button class="btn ghost" id="discoverRefresh">${T.refresh}</button>`, body: `
     <h2 class="discover-title">${T.browseChannels}</h2>
     <div class="discover-channels">${DISCOVER_CHANNEL_IDS.map((id) =>
-      `<button class="chip discover-chip" data-channel="${id}">${T.channels[id]}</button>`).join("")}</div>
+      `<button class="chip discover-chip${id === channel ? " active" : ""}" data-channel="${id}" aria-pressed="${id === channel}">${T.channels[id]}</button>`).join("")}</div>
     <h2 class="discover-title">${T.topicRank}</h2>
     <div class="discover-channels" id="topicRank"></div>
     <h2 class="discover-title">${T.langRank}</h2>
@@ -4451,6 +4748,9 @@ addEventListener("storage", (e) => {
   }
 });
 let feedDirty = false; /* v180 settings prefs apply on return home, not under settings */
+/* v183 ONE path: every feed-affecting settings change marks dirty;
+   none resets the feed in the background under the settings page. */
+function markFeedDirty() { if (feedMode === "home") feedDirty = true; }
 function openSettings() {
   renderSettings();
   showView("settings");
@@ -4458,6 +4758,7 @@ function openSettings() {
   settingsEl.scrollTop = 0;
 }
 function renderSettings() {
+  const focusCap = currentView === "settings" ? captureFocus(settingsEl) : null; /* v183 */
   settingsEl.innerHTML = `
   <div class="settings-wrap page-shell">
     ${pageShell({ title: T.settings, backId: "settingsBack", wrap: false })}
@@ -4533,13 +4834,13 @@ function renderSettings() {
     const cur = trSettings();
     store.set("trSettings", { ...cur, auto: !cur.auto });
     renderSettings();
-    if (feedMode === "home") feedDirty = true;
+    markFeedDirty();
   });
   settingsEl.querySelectorAll("[data-trtarget]").forEach((b) =>
     b.addEventListener("click", () => {
       store.set("trSettings", { ...trSettings(), target: b.dataset.trtarget });
       renderSettings();
-      if (feedMode === "home") loadFeed(true);
+      markFeedDirty(); /* v183 was background loadFeed under settings */
     }));
   settingsEl.querySelectorAll("[data-rec]").forEach((b) =>
     b.addEventListener("click", () => {
@@ -4547,13 +4848,13 @@ function renderSettings() {
       recPrefs[key] = Number(v);
       store.set("recPrefs", recPrefs);
       renderSettings();
-      if (feedMode === "home") loadFeed(true);
+      markFeedDirty(); /* v183 was background loadFeed under settings */
     }));
   $("#settingsRecReset")?.addEventListener("click", () => {
     for (const o of [langPref, topicPref, authorPref])
       for (const k of Object.keys(o)) delete o[k];
     persistPrefs(); renderSettings();
-    if (feedMode === "home") feedDirty = true;
+    markFeedDirty();
   });
   $("#settingsReview")?.addEventListener("click", async () => {
     const card = $("#reviewCard");
@@ -4582,9 +4883,11 @@ function renderSettings() {
   settingsEl.querySelectorAll("[data-unblock]").forEach((b) =>
     b.addEventListener("click", () => {
       blockedAuthors.delete(b.dataset.unblock); persistPrefs(); renderSettings();
+      markFeedDirty(); /* v183 */
     }));
   $("#settingsClearNI")?.addEventListener("click", () => {
     notInterested.clear(); persistPrefs(); renderSettings();
+    markFeedDirty(); /* v183 */
   });
   $("#settingsLogout")?.addEventListener("click", async () => {
     await fetchTimeout("/api/auth/logout", { method: "POST" }, 8000).catch(() => {});
@@ -4597,7 +4900,9 @@ function renderSettings() {
     renderAuthBtn();
     document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
     renderSettings();
+    markFeedDirty(); /* v183 starred/following exclusions changed */
   });
+  restoreFocus(settingsEl, focusCap); /* v183 */
 }
 
 
@@ -4624,22 +4929,40 @@ function cleanNewsSummary(t) {
 /* v178: article fetch carries the list-issued HMAC signature. */
 const newsArticleUrl = (it) =>
   `/api/news?article=${encodeURIComponent(it.url)}&exp=${it.exp || 0}&sig=${it.sig || ""}`;
+let newsFailAt = 0, newsPromise = null; /* v183 negative cache + single-flight */
 async function loadNews() {
   if (newsCache && Date.now() - newsCacheAt < 900000) return newsCache;
-  try {
-    const res = await fetchTimeout("/api/news", {}, 10000);
-    if (!res.ok) throw new Error("news failed");
-    const data = await res.json();
-    newsCache = (data.items || []).map((n, i) => ({
-      kind: "news", full_name: "news/" + hashNum(n.url).toString(36), /* comment key is news:<hash>, see commentKey */
-      owner: n.source, name: cleanNewsSummary(n.title), title: cleanNewsSummary(n.title), source: n.source,
-      url: n.url, sig: n.sig || "", exp: n.exp || 0, /* v178 signed article fetch */
-      summary: cleanNewsSummary(n.summary), image: n.image, published: n.published,
-      stars: 0, forks: 0, topics: [], channels: ["news"],
-    }));
-    newsCacheAt = Date.now();
-  } catch { newsCache = newsCache || []; }
-  return newsCache;
+  /* v183 a failing /api/news must not be re-hit on every feed page:
+     serve stale/empty for 60s after a failure. */
+  if (newsFailAt && Date.now() - newsFailAt < 60000) return newsCache || [];
+  if (newsPromise) return newsPromise;
+  newsPromise = (async () => {
+    try {
+      const res = await fetchTimeout("/api/news", {}, 10000);
+      if (!res.ok) throw new Error("news failed");
+      const data = await res.json();
+      if (!data || !Array.isArray(data.items)) throw new Error("news invalid");
+      newsCache = data.items
+        .filter((n) => n && typeof n.url === "string" && safeHref(n.url) &&
+          typeof n.title === "string" && n.title.trim() &&
+          typeof n.source === "string" && n.source.trim())
+        .map((n) => ({
+          kind: "news", full_name: "news/" + hashNum(n.url).toString(36), /* comment key is news:<hash>, see commentKey */
+          owner: n.source, name: cleanNewsSummary(n.title), title: cleanNewsSummary(n.title), source: n.source,
+          url: n.url, sig: n.sig || "", exp: n.exp || 0, /* v178 signed article fetch */
+          summary: cleanNewsSummary(n.summary), image: n.image, published: n.published,
+          stars: 0, forks: 0, topics: [], channels: ["news"],
+        }));
+      newsCacheAt = Date.now();
+      newsFailAt = 0;
+    } catch {
+      newsFailAt = Date.now();
+      newsCache = newsCache || [];
+    }
+    return newsCache;
+  })();
+  try { return await newsPromise; }
+  finally { newsPromise = null; }
 }
 function newsCardHTML(it) {
   const ageH = it.published ? Math.max(0, (Date.now() - it.published) / 3600000) : null;
@@ -4703,11 +5026,13 @@ function openNewsPost(it) {
   /* v179: was an undefined identifier — mobile news detail threw
      after the sheet opened, killing body fetch + button wiring. */
   const newsToken = (openNewsPost._t = (openNewsPost._t || 0) + 1);
+  const sheetId = sheetGen; /* v183 sheet identity */
+  const bodyEl0 = $("#newsBody"), galEl0 = $("#newsGallery");
   fetchTimeout(newsArticleUrl(it), {}, 10000)
     .then((r) => r.json())
     .then((art) => {
-      if (newsToken !== openNewsPost._t) return;
-      const bodyEl = $("#newsBody");
+      if (newsToken !== openNewsPost._t || sheetId !== sheetGen) return;
+      const bodyEl = bodyEl0?.isConnected ? bodyEl0 : null;
       if (!bodyEl) return;
       const paras = art.paragraphs || [];
       if (paras.length) {
@@ -4719,11 +5044,13 @@ function openNewsPost(it) {
         else bodyEl.querySelectorAll("p").forEach((el) => wireNewsZh(el, it.summary));
       }
       const imgs = (art.images || []).filter(Boolean);
-      const gal = $("#newsGallery");
+      const gal = galEl0?.isConnected ? galEl0 : null;
       if (gal && imgs.length > 1) gal.innerHTML = galleryHTML(imgs);
       else if (gal && !it.image && imgs.length) gal.innerHTML = galleryHTML(imgs);
     })
-    .catch(() => { $("#newsBody .news-loading")?.remove(); });
+    .catch(() => {
+      if (sheetId === sheetGen) bodyEl0?.querySelector(".news-loading")?.remove();
+    });
   $("#newsComment")?.addEventListener("click", () => openComments(it));
   $("#newsShare")?.addEventListener("click", () => openNewsSharePreview(it));
   $("#newsLater")?.addEventListener("click", () => toggleLater(it));
@@ -4840,9 +5167,12 @@ function commentNode(c, depth, rootId) { /* v163 replies attach to root thread *
     </div>
   </div>`;
 }
-async function openComments(it) {
+async function openComments(it, opts = {}) {
   if (it.kind !== "news") learnTaste(it, 0.4);
+  const intent = captureAuthIntent(); /* v183 */
   await ensureAuth().catch(() => {});
+  if (!authIntentCurrent(intent) ||
+      (!opts.skipCardCheck && !authIntentCardCurrent(it))) return;
   let replyTo = null;
   /* Douyin-style half sheet: title is just 评论 (+ count once known), */
   openSheet(`
@@ -4854,7 +5184,7 @@ async function openComments(it) {
       <button class="btn primary" id="commentSend" ${auth.user ? "" : "disabled"}>${T.commentSend}</button>
     </div>
     ${auth.user ? "" : `<div class="sheet-actions comment-login"><button class="btn github" id="commentLoginBtn">${T.loginBtn}</button></div>`}`,
-    "comments", () => openComments(it));
+    "comments", () => openComments(it, { replace: true }), opts); /* v183 restore replaces, never re-stacks */
   $("#commentLoginBtn")?.addEventListener("click", () => { savePending("comment", it); openLoginSheet(it, "comment"); });
   const listEl = $("#commentList");
   const titleEl = $("#commentsTitle");
@@ -4863,6 +5193,7 @@ async function openComments(it) {
      stack A's retry handler on B's button. Capture this sheet's
      nodes and drop stale completions. */
   const gen = (openComments._gen = (openComments._gen || 0) + 1);
+  const sheetId = sheetGen; /* v183 */
   const load = async () => {
     try {
       const res = await fetchTimeout(`/api/comments?repo=${encodeURIComponent(commentKey(it))}`, { cache: "no-store" }, 9000);
@@ -4871,7 +5202,7 @@ async function openComments(it) {
       commentCountCache[commentKey(it)] = { n: data.count || 0, ts: Date.now() };
       persistCommentCounts();
       paintCommentCounts();
-      if (gen !== openComments._gen || !listEl.isConnected) return;
+      if (gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
       if (titleEl) titleEl.textContent = data.count
         ? `${T.comments} · ${fmt(data.count)}` : T.comments;
       listEl.innerHTML = data.comments?.length
@@ -4879,7 +5210,7 @@ async function openComments(it) {
         : `<p class="comment-empty">${esc(T.commentEmpty)}</p>`;
       wireCommentActions();
     } catch {
-      if (gen !== openComments._gen || !listEl.isConnected) return;
+      if (gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
       listEl.innerHTML = errorState(T.loadFail, "commentRetry");
       listEl.querySelector("#commentRetry")?.addEventListener("click", load); }
   };
@@ -4960,6 +5291,7 @@ function openListFeed(items, startFull, backLabel, backFn) {
   feedMode = "author";
   hasMore = false;
   rendered.clear();
+  resetFeedWindow(); bumpAuthIntent(); /* v183 */
   feedEl.innerHTML = "";
   for (const it of items) {
     rendered.add(it.full_name);
@@ -5022,7 +5354,7 @@ function renderSearch() {
     </div>
     <div class="segmented search-tabs" role="group">
       ${[["repos", T.searchRepos], ["users", T.searchUsers], ["topics", T.searchTopics]]
-        .map(([id, label]) => `<button data-stab="${id}" class="${searchTab === id ? "active" : ""}">${label}</button>`).join("")}
+        .map(([id, label]) => `<button data-stab="${id}" class="${searchTab === id ? "active" : ""}" aria-pressed="${searchTab === id}">${label}</button>`).join("")}
     </div>
     <div id="searchResults">${emptyState(ICONS.search, T.searchHint)}</div>
   </div>`;
@@ -5091,6 +5423,7 @@ async function runSearch(q) {
 let libraryBackFn = null;
 let libraryRenderToken = 0;
 async function renderLibrary(tab, backFn, shown = 30) {
+  const focusCap = currentView === "library" ? captureFocus(libraryEl) : null; /* v183 */
   const token = ++libraryRenderToken;
   if (backFn !== undefined) libraryBackFn = backFn;
   showView("library");
@@ -5101,8 +5434,8 @@ async function renderLibrary(tab, backFn, shown = 30) {
   <div class="settings-wrap page-shell">
     ${pageShell({ title: tab === "later" ? T.later : T.history, backId: "libraryBack", wrap: false, actions: list.length ? `<button class="btn ghost" id="libraryClear">${tab === "later" ? T.clearLater : T.clearHistory}</button>` : "" })}
     <div class="segmented search-tabs" role="group">
-      <button data-ltab="history" class="${tab === "history" ? "active" : ""}">${T.history}</button>
-      <button data-ltab="later" class="${tab === "later" ? "active" : ""}">${T.later}</button>
+      <button data-ltab="history" class="${tab === "history" ? "active" : ""}" aria-pressed="${tab === "history"}">${T.history}</button>
+      <button data-ltab="later" class="${tab === "later" ? "active" : ""}" aria-pressed="${tab === "later"}">${T.later}</button>
     </div>
     <div id="libraryList">${loadingState()}</div>
   </div>`;
@@ -5113,6 +5446,7 @@ async function renderLibrary(tab, backFn, shown = 30) {
   });
   libraryEl.querySelectorAll("[data-ltab]").forEach((b) =>
     b.addEventListener("click", () => renderLibrary(b.dataset.ltab)));
+  restoreFocus(libraryEl, focusCap); /* v183 */
   /* v156 clear is wired immediately (not after async item loading),
      and laterList is reassignable — clearing watch-later used to
      throw on a const assignment. */
@@ -5204,7 +5538,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=182") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=183") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -5224,8 +5558,14 @@ async function buildPosterBlob(it) {
     ctx.fillStyle = "#21262d"; ctx.fillRect(72, 196, 936, 468);
     try {
       const img = new Image(); img.crossOrigin = "anonymous";
+      /* v183 cover timeout: a hung OG image must not hang the poster */
       await new Promise((resolve, reject) => {
-        img.onload = resolve; img.onerror = reject;
+        const timer = setTimeout(() => {
+          img.onload = img.onerror = null; img.src = "";
+          reject(new Error("poster cover timeout"));
+        }, 8000);
+        img.onload = () => { clearTimeout(timer); resolve(); };
+        img.onerror = () => { clearTimeout(timer); reject(new Error("poster cover")); };
         img.src = `https://opengraph.githubassets.com/1/${it.full_name}`;
       });
       ctx.drawImage(img, 72, 196, 936, 468);
@@ -5309,7 +5649,9 @@ async function openPosterPreview(it) {
   const box = $("#posterPreview"), shareBtn = $("#posterShare"),
     saveBtn = $("#posterSave"), copyBtn = $("#posterCopy");
   const gen = (openPosterPreview._gen = (openPosterPreview._gen || 0) + 1);
-  const current = () => gen === openPosterPreview._gen && box?.isConnected;
+  const sheetId = sheetGen; /* v183 */
+  const current = () => gen === openPosterPreview._gen &&
+    sheetId === sheetGen && box?.isConnected;
   let built = null, objUrl = null;
   const fail = () => {
     if (!current()) return;
@@ -5318,7 +5660,12 @@ async function openPosterPreview(it) {
     box.querySelector("#posterRetry")?.addEventListener("click", () => openPosterPreview(it));
   };
   try {
-    built = await buildPosterBlob(it);
+    /* v183 overall poster timeout -> honest fail + retry, no spinner forever */
+    built = await Promise.race([
+      buildPosterBlob(it),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("poster timeout")), 15000)),
+    ]);
     objUrl = URL.createObjectURL(built.blob);
     if (!current()) { URL.revokeObjectURL(objUrl); return; }
     posterUrls.add(objUrl);
@@ -5439,7 +5786,7 @@ async function resumePending(pending, execute) {
     if (!auth.starred.has(it.full_name)) await setStar(it, card, true);
     else toast(T.starred);
   } else if (pending.type === "fork") {
-    openForkSheet(it);
+    openForkSheet(it, { skipCardCheck: true }); /* v183 just restored */
   }
 }
 
@@ -5458,8 +5805,9 @@ function reasonLabel(r) {
 }
 async function openNotifications(push = true) {
   const gen = ++notifGen; notifMarkedAll = false; /* v179 generation token */
+  const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
-  if (gen !== notifGen) return;
+  if (gen !== notifGen || !authIntentCurrent(intent)) return;
   if (!auth.user) { savePending("notifications"); openLoginSheet(null, "notifications"); return; }
   showView("notifications");
   if (push) history.pushState(null, "", "/notifications");
@@ -5553,48 +5901,102 @@ function renderNotifList() {
   const authParam = params.get("auth");
   const authReason = params.get("reason");
   const repoParam = params.get("repo");
-  if (authParam || repoParam) history.replaceState(null, "", location.pathname);
+  if (authParam || repoParam) {
+    /* strip auth/repo but keep ?work= deep-link state */
+    const keep = new URLSearchParams();
+    if (params.get("work")) keep.set("work", params.get("work"));
+    const qs = keep.toString();
+    history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
+  }
+  /* v183 route FIRST, pending never blocks first paint:
+     - non-home deep link renders its view immediately and does
+       NOT download the home feed behind it;
+     - destination pendings (settings/follow/me/notifications)
+       paint their destination shell immediately, no home feed;
+     - feed pendings/repo/home paint the feed skeleton, auth and
+       feed resolve in parallel, resume runs after — and only if
+       the user has not navigated away meanwhile. */
+  const homePath = location.pathname === "/";
+  let feedP = null, profileP = null;
+  if (!homePath) {
+    routeFromLocation();
+  } else if (pending?.type === "settings") {
+    openSettings();
+  } else if (pending?.type === "follow" && validLogin(pending.login)) {
+    profileP = openProfile(pending.login, false);
+  } else if (pending?.type === "me") {
+    profileEl.innerHTML = loadingState(T.profileLoading);
+    showView("profile");
+  } else if (pending?.type === "notifications") {
+    notifEl.innerHTML = loadingState();
+    showView("notifications");
+  } else {
+    if (pending?.type === "following") { channel = "following"; renderChannels(); }
+    showView("home");
+    feedP = loadFeed(true);
+  }
+  const bootIntent = authIntentGen;
+  const userMoved = () => authIntentGen !== bootIntent &&
+    !(pending?.type === "following" && sheetOpen); /* login sheet is ours */
   const authP = loadAuth();
-  const feedP = loadFeed(true);
-  if (!pending && !repoParam) routeFromLocation();
   await authP;
-  await feedP;
+  if (feedP) await feedP;
+  if (profileP) await profileP.catch(() => {});
+  if (currentView === "settings" && !userMoved()) renderSettings();
   /* resume dispatch through the pending-intent registry: */
   const canExecute = !!auth.user && authParam !== "error" && authParam !== "soon";
   Object.assign(PENDING_RESUME, {
     star: (p) => resumePending(p, canExecute),
     fork: (p) => resumePending(p, canExecute),
     follow: async (p) => {
-      await openProfile(p.login, false);
-      if (canExecute && profileCtx?.data && !profileCtx.data.is_following)
+      if (profileCtx?.login !== p.login) await openProfile(p.login, false);
+      if (canExecute && !userMoved() && profileCtx?.data && !profileCtx.data.is_following)
         await toggleFollow(p.login);
     },
     following: async () => {
-      if (auth.user) { channel = "following"; renderChannels(); await loadFeed(true); }
-      else routeFromLocation();
+      if (auth.user) {
+        if (channel !== "following") { channel = "following"; renderChannels(); await loadFeed(true); }
+      } else if (!sheetOpen) routeFromLocation();
     },
-    comment: async (p) => { const it = itemByFull.get(p.full_name) || p.item; if (it) openComments(it); },
-    notifications: async () => { if (auth.user) openNotifications(false); else routeFromLocation(); },
-    settings: async () => { openSettings(); },
+    comment: async (p) => { const it = itemByFull.get(p.full_name) || p.item; if (it) openComments(it, { skipCardCheck: true }); },
+    notifications: async () => {
+      if (auth.user) openNotifications(false);
+      else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
+    },
+    settings: async () => { if (currentView !== "settings") openSettings(); },
     home: async () => { showView("home"); },
     me: async () => {
       if (auth.user) await openProfile(auth.user.login, false);
-      else routeFromLocation();
+      else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
     },
   });
   if (pending && PENDING_RESUME[pending.type]) {
+    /* user navigated away while auth/feed resolved: pending dies
+       here instead of hijacking their new view (or a future boot) */
     clearPending();
-    await PENDING_RESUME[pending.type](pending);
-  } else if (pending || repoParam) {
-    routeFromLocation();
+    /* v183 deep link wins: on a non-home route only a pending whose
+       destination IS that route resumes; the rest die here. */
+    const routeMatchesPending = homePath ||
+      (pending.type === "settings" && location.pathname === "/settings") ||
+      (pending.type === "notifications" && location.pathname === "/notifications") ||
+      (pending.type === "follow" &&
+        location.pathname.toLowerCase() === "/@" + String(pending.login || "").toLowerCase()) ||
+      (pending.type === "me" && auth.user &&
+        location.pathname.toLowerCase() === "/@" + auth.user.login.toLowerCase());
+    if (!userMoved() && routeMatchesPending)
+      await PENDING_RESUME[pending.type](pending);
   }
-  if (repoParam && validFullName(repoParam)) {
+  if (repoParam && homePath && validFullName(repoParam) &&
+      !userMoved() && currentView === "home" && !sheetOpen) {
     try {
       const item = await fetchRepoDetail(repoParam);
-      if (item && !rendered.has(item.full_name)) {
+      if (userMoved() || currentView !== "home" || sheetOpen) { /* moved on */ }
+      else if (item && !rendered.has(item.full_name)) {
         rendered.add(item.full_name);
         itemByFull.set(item.full_name, item);
-        feedEl.prepend(makeCard(item));
+        const spacer = feedEl.querySelector(".feed-spacer");
+        if (spacer) spacer.after(makeCard(item));
+        else feedEl.prepend(makeCard(item));
         feedEl.scrollTop = 0;
       } else if (item) { /* v180 already rendered: go to it */
         const c = feedEl.querySelector(`.card[data-full="${CSS.escape(item.full_name)}"]`);
@@ -5602,13 +6004,17 @@ function renderNotifList() {
       }
     } catch { /* ignore deep link failure */ }
   }
-  if (!authParam && !repoParam && !pending) maybeShowGuide();
+  if (!authParam && !repoParam && !pending && homePath) maybeShowGuide();
   if (authParam === "ok" && !pending) toast(T.authOk);
   else if (authParam === "soon") toast(T.authSoon);
   else if (authParam === "error") {
     toast(T.authReason[authReason] || T.authErr);
     if (!auth.user && authReason !== "denied" && authReason !== "secret")
-      setTimeout(() => { savePending("home"); openLoginSheet(null, "home"); }, 650);
+      setTimeout(() => {
+        if (!userMoved() && currentView === "home" && !sheetOpen) {
+          savePending("home"); openLoginSheet(null, "home");
+        }
+      }, 650);
   }
 })();
 

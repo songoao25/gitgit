@@ -6,21 +6,37 @@
    - following: recently updated repos from followed authors
    - related: fresh repos in the user's starred languages/topics
    - live_new: brand-new high-star projects from GitHub Search
-   Any source failing or rate-limited is skipped silently; the client
-   falls back to the static pool. */
-import { json, getSession, ghFetch } from "../_lib/session.js";
+   A failing source is skipped, but v183: a dead token is 401 and
+   an all-sources failure is the unified GitHub error — never an
+   empty 200 masquerading as "nothing new". Private expensive GET:
+   same-origin proof required, isolate single-flight + 20s cache
+   keyed by uid. */
+import {
+  json, ghFetch, strictQuery, sessionGate, coalescePrivate, tokenSlot,
+  githubError, isRateLimited, retryAfterSeconds,
+} from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
 
 const PRIORITY = { mentioned: 0, following: 1, related: 2, live_new: 3 };
 
 export async function onRequestGet({ request, env }) {
-  const sess = await getSession(env, request);
-  if (!sess) return json({ error: "unauthorized" }, 401);
+  const q = strictQuery(request, {});
+  if (!q || q.size) return json({ error: "bad param" }, 400);
+  const gate = await sessionGate(env, request, { privateGet: true });
+  if (gate.response) return gate.response;
+  return coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 20000, () => liveFeed(gate.sess));
+}
+
+async function liveFeed(sess) {
+  const failures = [];
+  let sourcesOk = 0;
+  const note = (res) => { if (!res.ok) failures.push(res); };
   const search = async (q, sort = "updated", per = 20) => {
     const params = new URLSearchParams({ q, sort, order: "desc", per_page: String(per) });
     /* v161: one upstream system — ghFetch never throws (502 branch) */
     const res = await ghFetch(sess.token, `/search/repositories?${params}`);
-    if (!res.ok) return [];
+    if (!res.ok) { note(res); return []; }
+    sourcesOk++;
     const data = await res.json().catch(() => null); /* v159 shape guard */
     return Array.isArray(data?.items) ? data.items : [];
   };
@@ -43,7 +59,7 @@ export async function onRequestGet({ request, env }) {
     // following authors' recent updates (first 20 follows, 2 chunks)
     (async () => {
       const res = await ghFetch(sess.token, "/user/following?per_page=20");
-      if (!res.ok) return;
+      if (!res.ok) { note(res); return; }
       const rawFollowing = await res.json().catch(() => null); /* v159 shape guard */
       const logins = (Array.isArray(rawFollowing) ? rawFollowing : [])
         .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
@@ -56,7 +72,7 @@ export async function onRequestGet({ request, env }) {
     // starred-related: top language/topic from recent stars
     (async () => {
       const res = await ghFetch(sess.token, "/user/starred?per_page=30");
-      if (!res.ok) return;
+      if (!res.ok) { note(res); return; }
       const rawStarred = await res.json().catch(() => null); /* v159 shape guard */
       const starred = Array.isArray(rawStarred) ? rawStarred : [];
       const langs = {}, topics = {};
@@ -74,12 +90,13 @@ export async function onRequestGet({ request, env }) {
     // notifications inbox repositories (scope-gated, silent skip)
     (async () => {
       const res = await ghFetch(sess.token, "/notifications?per_page=30");
-      if (!res.ok) return;
+      if (!res.ok) { note(res); return; }
       const rawNotes = await res.json().catch(() => null); /* v159 shape guard */
       const notes = Array.isArray(rawNotes) ? rawNotes : [];
       const names = [...new Set(notes.map((n) => n.repository?.full_name).filter(Boolean))].slice(0, 8);
       const repos = await Promise.all(names.map(async (full) => {
         const r = await ghFetch(sess.token, `/repos/${full}`);
+        if (!r.ok && r.status !== 404) note(r); /* deleted repo: skip */
         return r.ok ? r.json().catch(() => null) : null; /* v159 */
       }));
       add(repos.filter(Boolean), "mentioned");
@@ -101,5 +118,18 @@ export async function onRequestGet({ request, env }) {
     });
   const counts = {};
   for (const it of items) counts[it.source_label] = (counts[it.source_label] || 0) + 1;
-  return json({ source: "live", generated_at: new Date().toISOString(), counts, items });
+  /* v183 dead token / total failure is an error, not empty feed.
+     Notifications scope missing (403/404 on that one source) with
+     other sources alive stays a silent partial, as before. */
+  const dead = failures.find((r) => r.status === 401);
+  if (dead) return githubError(dead);
+  if (!items.length && failures.length && !sourcesOk) {
+    const rate = failures.find(isRateLimited);
+    return githubError(rate || failures[0]);
+  }
+  const rate = failures.find(isRateLimited);
+  return json({ source: "live", generated_at: new Date().toISOString(), counts, items,
+    partial: failures.length > 0,
+    rate_limited: !!rate,
+    retry_after: rate ? retryAfterSeconds(rate.headers) : null });
 }

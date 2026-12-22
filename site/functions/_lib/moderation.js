@@ -89,7 +89,7 @@ const SYLLABLES = {
   ma: "码骂麻", pao: "跑泡炮袍", xi: "洗喜细戏席", se: "色瑟涩", si: "私思斯丝司死四似寺肆",
   qian: "钱前千签欠", tao: "套讨逃桃萄", xian: "现先限县献",
   gao: "高搞膏糕", li: "利力立丽例历", luo: "裸罗螺萝骡洛",
-  wang: "网王望忘旺", kou: "口扣寇", zi: "子字自紫资", xin: "信心新欣芯馨",
+  wang: "网王望忘旺", kou: "口扣寇", zi: "子字自紫资咨", xin: "信心新欣芯馨",
   yong: "用永勇泳拥", ka: "卡咖喀", huan: "还环换缓幻", xiu: "修休秀绣",
   fu: "复服福幅副府覆", shan: "删山衫闪善", tie: "帖铁贴", you: "有由友又右油游",
   chang: "偿常长场厂尝", bing: "冰兵并病饼", hai: "海还孩害",
@@ -110,7 +110,8 @@ const SYLLABLES = {
   cang: "藏仓苍舱", jiang: "疆江将讲姜奖", dian: "颠点电店典垫",
   guo: "国果过锅郭", tui: "推腿退褪", fan: "翻饭反犯烦",
   dong: "动东懂洞冬冻", xing: "行星形型醒幸", zu: "组足祖阻租",
-  jia: "加家假价架佳嘉", wei: "微威薇维唯", zhuan: "赚专砖",
+  jia: "加家假价架佳嘉", wei: "微威薇维唯围尾伟纬", zhuan: "赚专砖",
+  xiang: "详想向象像香", xun: "询讯寻", ge: "个各格隔",
   ri: "日", ru: "入如儒乳辱", tang: "躺汤糖唐堂烫", mian: "免面棉眠勉",
   fei: "费非飞肥废肺", ling: "领零灵另令龄", jin: "金今近进紧仅斤",
   ji: "击机及极集急计记纪", lian: "链联连脸练恋", zhong: "中种重终钟忠",
@@ -120,7 +121,14 @@ const CHAR_PINYIN = {};
 for (const [syl, chars] of Object.entries(SYLLABLES))
   for (const ch of chars) if (!(ch in CHAR_PINYIN)) CHAR_PINYIN[ch] = syl;
 
-export function phoneticStream(s) {
+/* v183 leet dual path: digits are ambiguous — tone numbers in
+   du1bo2 (drop) vs leetspeak in dub0 / ji4wei / zhuanqi4n (map).
+   Neither reading alone catches both, so the verdict checks the
+   plain stream AND the leet stream. "+" / "➕" is the 加 of
+   "+薇详聊" solicitations and folds to jia in both. */
+const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", 8: "b",
+  "@": "a", $: "s", "!": "i", "€": "e" };
+export function phoneticStream(s, leet = false) {
   const text = String(s || "").normalize("NFD").toLowerCase()
     .replace(/[\p{Cf}\p{Mn}\p{Me}]/gu, "")
     .replace(FOLD_RE, (ch) => FOLD[ch]);
@@ -128,6 +136,8 @@ export function phoneticStream(s) {
   for (const ch of text) {
     if (CHAR_PINYIN[ch]) out += CHAR_PINYIN[ch];
     else if (/[a-z]/.test(ch)) out += ch;
+    else if (ch === "+" || ch === "＋" || ch === "➕") out += "jia";
+    else if (leet && LEET[ch]) out += LEET[ch];
     else if (/[\u3400-\u9fff\uf900-\ufaff]/.test(ch)) out += "#";
     /* digits (tone numbers), punctuation, emoji: dropped */
   }
@@ -140,10 +150,21 @@ export function phoneticStream(s) {
 const PHONETIC_BLOCKED = [...new Set(BLOCKED.map((w) => phoneticStream(w)))]
   .filter((w) => w.length >= 4 && !w.includes("#"));
 const PHONETIC_EXTRA = ["taidu", "gangdu", "cangdu", "jiangdu", "jiazhuanqian"];
-const CONTACT = "(?:weixin|vx|wx|vxin|v|q)";
+/* v183 contact solicitation: 加薇 / 加微 / 加个V / +薇 are the
+   standard WeChat evasion (薇/微/围 all fold to wei), and 详聊 /
+   私聊 / 了解 / 咨询 is the intent that replaces an explicit
+   money word. 详聊 alone, 加微信 alone stay legitimate; the pair
+   (or 详聊 next to money) is held for review. */
+const CONTACT = "(?:weixin|weix|vxin|wei|vx|wx|v|qq|q)";
+const ADD_CONTACT = `jia(?:wo|ge|woge)?${CONTACT}`;
 const MONEY = "(?:zhuanqian|zhuanmi|gaoqian|gaomi|rizhuan|yueruguowan|siliao|jianzhi|shuadan)";
+const INTENT = "(?:xiangliao|siliao|liaoliao|lejie|zixun)";
 const CONTACT_MONEY = new RegExp(
-  `jia${CONTACT}.{0,16}${MONEY}|${MONEY}.{0,16}jia${CONTACT}`);
+  `${ADD_CONTACT}.{0,16}${MONEY}|${MONEY}.{0,16}${ADD_CONTACT}`);
+const CONTACT_INTENT = new RegExp(
+  `${ADD_CONTACT}.{0,8}${INTENT}|${INTENT}.{0,12}${ADD_CONTACT}` +
+  `|(?:weixin|vxin|vx|wx).{0,4}${INTENT}` +
+  `|xiangliao.{0,16}${MONEY}|${MONEY}.{0,16}xiangliao`);
 
 export function moderationVerdict(body) {
   const text = String(body || "");
@@ -158,19 +179,32 @@ export function moderationVerdict(body) {
     .replace(/hxxps?/gi, "http")
     .replace(/\[\.\]|\(\.\)/g, ".")
     .replace(/(\w)。(\w)/g, "$1.$2");
-  /* v165: pinyin / homophone / mixed-script evasions */
-  const phon = phoneticStream(text);
+  /* v165: pinyin / homophone / mixed-script evasions.
+     v183: checked on BOTH the tone-number stream and the leet
+     stream (dub0, ji4wei, zhuanqi4n). */
+  const streams = [phoneticStream(text), phoneticStream(text, true)];
+  const leetClass = { o: "[o0]", i: "[i1!]", e: "[e3]", a: "[a4@]",
+    s: "[s5$]", t: "[t7]", b: "[b8]" };
   for (const word of [...PHONETIC_BLOCKED, ...PHONETIC_EXTRA]) {
-    if (!phon.includes(word)) continue;
+    if (!streams.some((p) => p.includes(word))) continue;
     /* short terms (dubo/liusi) inside a longer pure-Latin word are
        names, not evasions (Dubois); mixed-script or bounded forms
-       still hold */
-    if (word.length <= 4 && !/[\u3400-\u9fff]/.test(text) &&
-        !new RegExp(`(^|[^a-z])${word}([^a-z]|$)`).test(text.toLowerCase()))
-      continue;
+       (including bounded leet forms like dub0) still hold */
+    if (word.length <= 4 && !/[\u3400-\u9fff]/.test(text)) {
+      const pat = [...word].map((c) => leetClass[c] || c).join("");
+      const rawBounded =
+        new RegExp(`(^|[^a-z0-9])${pat}([^a-z0-9]|$)`).test(text.toLowerCase());
+      /* accented / tone-number forms (dǔbó, du1bo2) are invisible to
+         the raw check; in the phonetic stream they are the whole
+         token, while Dubois keeps trailing letters there too */
+      const streamBounded = streams.some((p) =>
+        new RegExp(`(^|#)${word}(#|$)`).test(p));
+      if (!rawBounded && !streamBounded) continue;
+    }
     return { held: true, reason: "blocked-phonetic" };
   }
-  if (CONTACT_MONEY.test(phon)) return { held: true, reason: "blocked-phonetic" };
+  if (streams.some((p) => CONTACT_MONEY.test(p) || CONTACT_INTENT.test(p)))
+    return { held: true, reason: "blocked-phonetic" };
   const links = (deob.match(/https?:\/\/|www\./gi) || []).length;
   if (links > 2) return { held: true, reason: "too-many-links" };
   if (/(.)\1{9,}/.test(text)) return { held: true, reason: "spam-repeat" };

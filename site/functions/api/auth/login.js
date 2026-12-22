@@ -4,11 +4,14 @@
    against KV eventual consistency. */
 import {
   json, REDIRECT_URI, OAUTH_SCOPE, oauthCookie,
-  sealJSON, randomToken, pkceChallenge,
+  sealJSON, randomToken, pkceChallenge, secretConfig,
 } from "../../_lib/session.js";
 
 export async function onRequestGet({ env }) {
-  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
+  /* v183: absent OR half-broken secret config is the same 503 —
+     sealing with a too-short SESSION_SECRET used to throw a 500 */
+  const cfg = secretConfig(env);
+  if (!cfg.oauthConfigured || cfg.halfBroken) {
     return json({ error: "not_configured", message: "GitHub 登录即将开放" }, 503);
   }
   const state = randomToken(32);

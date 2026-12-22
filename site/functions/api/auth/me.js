@@ -1,23 +1,46 @@
 /* GET /api/auth/me — login state + starred names for star-state echo.
-   Never errors for anonymous visitors. */
-import { json, getSession, getStarred, ghFetch, makeSessionCookie, sessionCookie, legacySessionCookieClear, SESSION_MAX_AGE } from "../../_lib/session.js";
+   Never errors for anonymous visitors.
+   v183: private expensive GET when signed in (starred paging spends
+   the user's quota) — same-origin proof required, isolate
+   single-flight per uid; half-broken secret config is a unified
+   503, not a fake anonymous; starred truncation / rate limit are
+   reported, not hidden. */
+import {
+  json, getSession, getStarred, ghFetch, makeSessionCookie, sessionCookie,
+  legacySessionCookieClear, SESSION_MAX_AGE, strictQuery, privateGetAllowed,
+  secretConfig, notConfigured, coalescePrivate, tokenSlot,
+} from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
-  const configured = !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
+  const q = strictQuery(request, {});
+  if (!q || q.size) return json({ error: "bad param" }, 400);
+  if (!privateGetAllowed(request)) return json({ error: "cross-origin" }, 403);
+  const cfg = secretConfig(env);
+  if (cfg.halfBroken)
+    return notConfigured({ configured: false, user: null, starred: [], starred_ok: false });
+  const configured = cfg.oauthConfigured;
   const sess = await getSession(env, request);
   if (!sess) return json({ configured, user: null, starred: [], starred_ok: true });
+  return coalescePrivate(`me:${await tokenSlot(sess)}`, 0, () => meResponse(env, sess, configured));
+}
+
+async function meResponse(env, sess, configured) {
   let starred = [], starredOk = true, starredPartial = false;
+  let starredTruncated = false, rateLimited = false, retryAfter = null;
   try {
     const got = await getStarred(env, sess);
     starred = got.names;
     starredPartial = !!got.partial; /* v177 partial echo, not zero stars */
+    starredTruncated = !!got.truncated; /* v183: >1000 stars, echo is capped */
   } catch (e) {
     starredOk = false; /* v177 failure is explicit, never zero-star masquerade */
+    rateLimited = !!e?.rateLimited;
+    retryAfter = e?.retryAfter ?? null;
     /* Token revoked/expired at GitHub: clear the dead session quietly;
        the next personal action routes through unified re-login.
        Transient failures keep the session (best-effort echo). */
     if (e?.status === 401) {
-      return json({ configured, user: null, starred: [] }, 200,
+      return json({ configured, user: null, starred: [], starred_ok: false }, 200,
         [["Set-Cookie", sessionCookie("", 0)], ["Set-Cookie", legacySessionCookieClear()]]);
     }
   }
@@ -36,5 +59,11 @@ export async function onRequestGet({ request, env }) {
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
     headers.push(["Set-Cookie", legacySessionCookieClear()]); /* v162 migration */
   }
-  return json({ configured, user: { id: sess.uid, login: sess.login, avatar: sess.avatar } /* v163 uid for identity checks */, starred, starred_ok: starredOk, starred_partial: starredPartial }, 200, headers);
+  return json({
+    configured,
+    user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
+    starred, starred_ok: starredOk, starred_partial: starredPartial,
+    starred_truncated: starredTruncated, truncated: starredTruncated,
+    rate_limited: rateLimited, retry_after: retryAfter,
+  }, 200, headers);
 }

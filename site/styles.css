@@ -4801,3 +4801,18 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v182 residual batch: pool stock verification (deleted/archived/
    private eviction), stats anti-brush daily dedupe, comment
    takedown cache tightening (logic only, no visual change) */
+
+/* v183 audit batch: sheet/auth intent generations, unified video
+   pause, sequential feed pool + news negative cache, spacer
+   calc(N*100svh) + pruned-card restore, inert cards/background,
+   carousel focus/hover hold, aria-pressed sync, focus restore,
+   unified feedDirty, route-first boot, noscript, live
+   reduced-motion (logic + noscript surface only) */
+.noscript-msg {
+  position: fixed; inset: 0; z-index: 999;
+  display: grid; place-content: center; gap: var(--sp-12);
+  padding: var(--sp-24); text-align: center;
+  background: var(--bg); color: var(--text);
+}
+.noscript-msg h1 { font-family: Georgia, serif; margin: 0; }
+.noscript-msg p { margin: 0; color: var(--muted); max-width: 34em; }

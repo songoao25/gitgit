@@ -9,6 +9,11 @@ on:
     # around :00; the 2026-12-21 :07 runs were delayed ~40min or dropped.
     - cron: "23 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Force rebuild even if pool is fresh (<50min)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,7 +34,15 @@ jobs:
       - name: Build feed.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/build-feed.mjs
+          # v183: workflow_dispatch force must reach build-feed,
+          # else a manual "force" dispatch fresh-skips as a no-op
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            node scripts/build-feed.mjs --force
+          else
+            node scripts/build-feed.mjs
+          fi
       - name: Commit if changed
         run: |
           if git diff --quiet -- site/feed.json; then

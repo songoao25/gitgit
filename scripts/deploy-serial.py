@@ -10,53 +10,263 @@ lock when run directly (bypassed only via GITGIT_DEPLOY_LOCK_HELD=1,
 set here for the child push).
 
 Usage: python3 scripts/deploy-serial.py [--no-push]
+       [--force-after-quota-review] [--allow-downgrade]
 Readback verifies styles CONTENT contains the current version marker,
-not just that index.html references it.
+not just that index.html references it. (v183: also index/qr sha256,
+_headers actually served, functions answering, feed pool age.)
 """
 import fcntl
+import hashlib
+import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
-import urllib.request
+from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCK = os.path.join(ROOT, ".deploy.lock")
 SITE = "https://gitgit.songsong.win"
+KNOWN_ARGS = {"--no-push", "--force-after-quota-review", "--allow-downgrade"}
+LOCK_TIMEOUT_S = 30 * 60
 
 
-def run(cmd, cwd=ROOT, env=None):
+def parse_args(argv):
+    """v183 strict CLI: unknown flags fail loudly instead of being
+    silently ignored (a typo'd --force-after-quota-review used to
+    look like it worked until the quota stop fired)."""
+    unknown = [a for a in argv if a not in KNOWN_ARGS]
+    if unknown:
+        print(f"unknown argument(s): {' '.join(unknown)} "
+              f"(known: {' '.join(sorted(KNOWN_ARGS))})", file=sys.stderr)
+        sys.exit(2)
+    return set(argv)
+
+
+def run(cmd, cwd=ROOT, env=None, timeout=900, label=None):
+    """v183: every child gets a timeout + heartbeat. A hung wrangler
+    used to hold the deploy lock forever with zero output, queueing
+    every later deploy behind a corpse."""
     print("+", " ".join(cmd), flush=True)
-    proc = subprocess.run(cmd, cwd=cwd, env=env)
-    if proc.returncode != 0:
-        sys.exit(f"FAILED ({proc.returncode}): {' '.join(cmd)}")
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env)
+    start = time.time()
+    last_beat = start
+    while True:
+        try:
+            rc = proc.wait(timeout=5)
+            break
+        except subprocess.TimeoutExpired:
+            now = time.time()
+            if now - start > timeout:
+                proc.kill()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
+                sys.exit(f"TIMEOUT ({timeout}s): {' '.join(cmd)}")
+            if now - last_beat >= 30:
+                print(f"  ... {label or cmd[0]} running {int(now - start)}s", flush=True)
+                last_beat = now
+    if rc != 0:
+        sys.exit(f"FAILED ({rc}): {' '.join(cmd)}")
 
 
-def fetch(url):
-    # curl, not urllib: the egress proxy truncates urllib reads
-    # (IncompleteRead 0 bytes) while curl reads the same URL fine.
-    proc = subprocess.run(
-        ["curl", "-s", "-m", "30", "-H", "Cache-Control: no-cache",
-         "-w", "\n%{http_code}", url],
-        capture_output=True, text=True, timeout=40)
-    body, _, code = proc.stdout.rpartition("\n")
-    return int(code or 0), body
+def fetch(url, headers=None):
+    """(status, body_text). curl, not urllib: the egress proxy
+    truncates urllib reads while curl reads the same URL fine."""
+    status, _headers, body = fetch_full(url, headers)
+    return status, body.decode("utf-8", "replace")
 
 
-def main():
-    lock_f = open(LOCK, "w")
-    print("acquiring deploy lock (queues if another deploy is running)...", flush=True)
-    fcntl.flock(lock_f, fcntl.LOCK_EX)  # blocking: serial, never parallel
+def fetch_full(url, headers=None):
+    """(status, headers dict lower-cased, body bytes)."""
+    with tempfile.NamedTemporaryFile("w+", delete=False) as hf:
+        header_path = hf.name
+    try:
+        extra = [x for h in (headers or []) for x in ("-H", h)]
+        proc = subprocess.run(
+            ["curl", "-s", "-m", "30", "-H", "Cache-Control: no-cache",
+             *extra, "-D", header_path, "-w", "\n%{http_code}", url],
+            capture_output=True, timeout=40)
+        out = proc.stdout
+        body, _, code = out.rpartition(b"\n")
+        headers = {}
+        try:
+            with open(header_path, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if ":" in line and not line.startswith("HTTP/"):
+                        k, _, v = line.partition(":")
+                        headers[k.strip().lower()] = v.strip()
+        except OSError:
+            pass
+        try:
+            return int(code or 0), headers, body
+        except ValueError:
+            return 0, headers, body
+    finally:
+        try:
+            os.unlink(header_path)
+        except OSError:
+            pass
+
+
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def site_snapshot():
+    """relpath -> sha256 for everything that would upload, except
+    feed.json (refreshed by us mid-sequence) and local caches."""
+    snap = {}
+    site_dir = os.path.join(ROOT, "site")
+    for dirpath, dirnames, filenames in os.walk(site_dir):
+        dirnames[:] = [d for d in dirnames if d not in (".wrangler", "__pycache__", "node_modules")]
+        for name in filenames:
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, site_dir)
+            if rel == "feed.json":
+                continue
+            with open(full, "rb") as f:
+                snap[rel] = sha256_bytes(f.read())
+    return snap
+
+
+def check_snapshot(before, stage):
+    """v183 stale-baseline guard: if another agent edits site/ while
+    guards/deploy run (the flock only serializes deploys, not
+    edits), deploying the half-edited tree / pushing a different
+    tree than was deployed is exactly the v142 divergence class."""
+    after = site_snapshot()
+    if after != before:
+        changed = sorted(k for k in set(before) | set(after)
+                         if before.get(k) != after.get(k))
+        sys.exit(f"STALE BASELINE: site/ changed during {stage}: "
+                 f"{changed[:10]}; re-run deploy from a clean snapshot")
+
+
+# v183 upload scan: names only, contents are NEVER read. Anything
+# secret-shaped or junk-shaped inside site/ would be published by
+# `pages deploy .` — fail closed and let a human remove it.
+SECRET_NAME = re.compile(
+    r"(^\.env($|\.)|\.pem$|\.key$|\.p12$|\.keystore$|id_rsa|id_ed25519|"
+    r"secret|credential|\.pass$|refresh-token|access-token|api[-_]?key)", re.I)
+JUNK_NAME = re.compile(
+    r"(^\.DS_Store$|~$|\.swp$|\.swo$|\.tmp$|\.bak$|\.orig$|^__pycache__$|"
+    r"^\.wrangler$|^node_modules$|\.pyc$)", re.I)
+
+
+def scan_site():
+    bad = []
+    site_dir = os.path.join(ROOT, "site")
+    for dirpath, dirnames, filenames in os.walk(site_dir):
+        # .wrangler is wrangler's own state dir (created by deploying
+        # from site/, ignored by pages upload) — exempt, don't descend
+        dirnames[:] = [d for d in dirnames if d != ".wrangler"]
+        for name in list(dirnames) + filenames:
+            rel = os.path.relpath(os.path.join(dirpath, name), site_dir)
+            if SECRET_NAME.search(name):
+                bad.append(f"secret-shaped name: site/{rel}")
+            elif JUNK_NAME.search(name):
+                bad.append(f"junk file: site/{rel}")
+    if bad:
+        sys.exit("SITE SCAN FAILED (names only, contents not read):\n  " +
+                 "\n  ".join(sorted(bad)))
+
+
+def refresh_feed():
+    """v183: download to a temp file, validate, atomically replace —
+    and only if newer than the local copy. The old `curl -o
+    site/feed.json` truncated the fallback pool on any network
+    error and could roll it back to an older remote snapshot."""
+    local_path = os.path.join(ROOT, "site/feed.json")
+
+    def pool_info(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+            gen = datetime.fromisoformat(str(d["generated_at"]).replace("Z", "+00:00"))
+            if gen.tzinfo is None:
+                gen = gen.replace(tzinfo=timezone.utc)
+            items = d.get("items")
+            if not isinstance(items, list) or len(items) < 50:
+                return None
+            return gen, len(items)
+        except Exception:  # noqa: BLE001 - any unreadable pool is just invalid
+            return None
+
+    local = pool_info(local_path)
+    fd, tmp = tempfile.mkstemp(prefix=".feed-", suffix=".tmp",
+                               dir=os.path.join(ROOT, "site"))
+    os.close(fd)
+    try:
+        proc = subprocess.run(
+            ["curl", "-sf", "-m", "30", "-o", tmp,
+             "https://raw.githubusercontent.com/songoao25/gitgit/main/site/feed.json"],
+            check=False, timeout=40)
+        remote = pool_info(tmp) if proc.returncode == 0 else None
+        if remote is None:
+            print("WARNING feed refresh failed/invalid; keeping local fallback"
+                  + ("" if local else " (local fallback ALSO invalid)"), flush=True)
+            return
+        age_h = (datetime.now(timezone.utc) - remote[0]).total_seconds() / 3600
+        if age_h < -0.1 or age_h > 24:
+            print(f"WARNING remote feed age {age_h:.1f}h implausible; keeping local", flush=True)
+            return
+        if local and remote[0] <= local[0]:
+            print(f"feed fallback already current ({local[0].isoformat()}); not rolling back")
+            return
+        os.replace(tmp, local_path)  # atomic, same filesystem
+        tmp = None
+        print(f"feed fallback refreshed: {remote[1]} items, generated {remote[0].isoformat()}")
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def acquire_lock():
+    """v183 lock with heartbeat + timeout instead of silent forever."""
+    lock_f = open(LOCK, "a+")
+    start = time.time()
+    last_beat = 0
+    while True:
+        try:
+            fcntl.flock(lock_f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            now = time.time()
+            if now - start > LOCK_TIMEOUT_S:
+                sys.exit(f"deploy lock held >{LOCK_TIMEOUT_S // 60}min; "
+                         "check for a hung deploy before retrying")
+            if now - last_beat >= 30:
+                holder = ""
+                try:
+                    lock_f.seek(0)
+                    holder = lock_f.read().strip()
+                except OSError:
+                    pass
+                print(f"waiting for deploy lock ({int(now - start)}s, holder: {holder or 'unknown'})...",
+                      flush=True)
+                last_beat = now
+            time.sleep(2)
+    lock_f.seek(0)
+    lock_f.truncate()
     lock_f.write(f"pid={os.getpid()} at={time.strftime('%Y-%m-%dT%H:%M:%S%z')}\n")
     lock_f.flush()
     print("lock held; whole sequence is serial from here", flush=True)
+    return lock_f
+
+
+def main():
+    args = parse_args(sys.argv[1:])
+    _lock_f = acquire_lock()  # held until process exit
 
     # v179: quota-stop must gate the DEPLOY, not just the push after
     # it — the old order deployed to Pages first, then push refused,
     # leaving deployed-but-unpushed divergence under a stop marker.
     if os.path.exists(os.path.join(ROOT, "scripts", ".quota-stop")) and \
-            "--force-after-quota-review" not in sys.argv:
+            "--force-after-quota-review" not in args:
         sys.exit("QUOTA STOP: scripts/.quota-stop exists; deploy refused")
 
     index = open(os.path.join(ROOT, "site/index.html"), encoding="utf-8").read()
@@ -67,53 +277,145 @@ def main():
     assert f"v{ver}" in css, f"styles.css lacks v{ver} marker; bump version+marker together"
     print(f"deploying v{ver}", flush=True)
 
-    run(["node", "tests/guards.mjs"])
-    # v181 fallback feed.json must not freeze at an old local copy:
-    # refresh it from the Actions-owned remote pool before deploying
-    subprocess.run(["curl", "-sf", "-m", "30", "-o",
-                    os.path.join(ROOT, "site/feed.json"),
-                    "https://raw.githubusercontent.com/songoao25/gitgit/main/site/feed.json"],
-                   check=False)
+    # v183 anti-downgrade: a stale local checkout must not roll the
+    # live site back. Live version > local = sync first.
+    try:
+        s_live, live_html = fetch(SITE + "/")
+        lm = re.search(r"styles\.css\?v=(\d+)", live_html) if s_live == 200 else None
+        if lm and int(lm.group(1)) > int(ver) and "--allow-downgrade" not in args:
+            sys.exit(f"DOWNGRADE REFUSED: live is v{lm.group(1)}, local is v{ver}; "
+                     "sync local baseline first (or --allow-downgrade)")
+        if lm:
+            print(f"live baseline v{lm.group(1)} -> deploying v{ver}")
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001 - live check is best-effort preflight
+        print("WARNING live baseline check failed:", e)
+
+    scan_site()
+    snapshot = site_snapshot()
+    run(["node", "tests/guards.mjs"], timeout=600, label="guards")
+    check_snapshot(snapshot, "guards")
+    refresh_feed()
+    scan_site()
+    check_snapshot(snapshot, "feed refresh")
     # deploy from inside the assembled dir, explicit branch (functions/!)
     run([sys.executable, os.path.join(ROOT, "wrangler_run.py"),
          "pages", "deploy", ".", "--project-name", "gitgit", "--branch", "main"],
-        cwd=os.path.join(ROOT, "site"))
+        cwd=os.path.join(ROOT, "site"), timeout=900, label="wrangler")
 
     # readback: index version AND styles content marker (v142 lesson)
+    def local_sha(rel):
+        with open(os.path.join(ROOT, rel), "rb") as f:
+            return sha256_bytes(f.read())
+
+    # _headers /* block: subset that must actually be served
+    expected_headers = {}
+    try:
+        in_root = False
+        for line in open(os.path.join(ROOT, "site/_headers"), encoding="utf-8"):
+            if line.strip() == "/*":
+                in_root = True
+                continue
+            if in_root:
+                if line and not line[0].isspace():
+                    break
+                if ":" in line:
+                    k, _, v = line.strip().partition(":")
+                    expected_headers[k.strip().lower()] = v.strip()
+    except OSError:
+        pass
+
+    last_problem = "no attempt"
     for attempt in range(6):
         try:
-            s, html = fetch(SITE + "/")
-            s2, live_css = fetch(f"{SITE}/styles.css?v={ver}")
+            s, hdrs, html_b = fetch_full(SITE + "/")
+            html = html_b.decode("utf-8", "replace")
+            s2, _h, css_b = fetch_full(f"{SITE}/styles.css?v={ver}")
             # v178: app.js is immutable-cached exactly like styles.css
             # (v142 poisoned-cache class) and sw.js pins the shell —
             # readback must verify both contents, not styles alone.
-            s4, live_js = fetch(f"{SITE}/app.js?v={ver}")
+            s4, _h, js_b = fetch_full(f"{SITE}/app.js?v={ver}")
             s5, live_sw = fetch(SITE + "/sw.js")
-            s3, auth = fetch(SITE + "/api/auth/me")
-            # v179: verify ALL statuses and exact content hashes of
-            # app/css vs local files — a version substring also matches
-            # a mixed/stale build of the same version.
-            import hashlib
-            def sha(text):
-                return hashlib.sha256(text.encode()).hexdigest()
-            local_css = open(os.path.join(ROOT, "site/styles.css"), encoding="utf-8").read()
-            local_js = open(os.path.join(ROOT, "site/app.js"), encoding="utf-8").read()
-            if s == s2 == s4 == s5 == s3 == 200 and f"?v={ver}" in html \
-                    and sha(live_css) == sha(local_css) \
-                    and sha(live_js) == sha(local_js) \
-                    and f"gitgit-shell-v{ver}" in live_sw \
-                    and '"configured":true' in auth.replace(" ", ""):
-                print(f"readback OK: index v{ver}, styles+app sha256 match local, sw shell v{ver}, auth configured")
+            # v183 private GETs require positive same-origin proof
+            s3, auth = fetch(SITE + "/api/auth/me",
+                             ["Sec-Fetch-Site: same-origin", f"Origin: {SITE}"])
+            # v183 expanded readback: index + qr.js content hashes,
+            # _headers actually served, a second functions route,
+            # and the fallback feed's validity/pool age.
+            s6, _h, qr_b = fetch_full(f"{SITE}/qr.js?v={ver}")
+            s7, _h, feed_b = fetch_full(SITE + "/feed.json")
+            feed_age_h = None
+            feed_ok = False
+            if s7 == 200:
+                try:
+                    d = json.loads(feed_b.decode("utf-8", "replace"))
+                    gen = datetime.fromisoformat(str(d["generated_at"]).replace("Z", "+00:00"))
+                    if gen.tzinfo is None:
+                        gen = gen.replace(tzinfo=timezone.utc)
+                    feed_age_h = (datetime.now(timezone.utc) - gen).total_seconds() / 3600
+                    feed_ok = isinstance(d.get("items"), list) and len(d["items"]) >= 50 \
+                        and -0.1 <= feed_age_h <= 24
+                except Exception:  # noqa: BLE001
+                    feed_ok = False
+            headers_ok = all(hdrs.get(k, "").lower() == v.lower()
+                             for k, v in expected_headers.items()
+                             if k != "content-security-policy")
+            csp_ok = ("content-security-policy" not in expected_headers
+                      or "content-security-policy" in hdrs)
+            problems = []
+            if not (s == s2 == s4 == s5 == s3 == s6 == 200):
+                problems.append(f"status index={s} css={s2} js={s4} sw={s5} auth={s3} qr={s6}")
+            if f"?v={ver}" not in html:
+                problems.append("index version ref")
+            # Cloudflare injects its challenge-platform script into
+            # served HTML; strip exactly that injection before hashing
+            # (everything else must match local byte-for-byte).
+            html_norm = re.sub(
+                r"<script>\(function\(\)\{function c\(\)\{.*?"
+                r"cdn-cgi/challenge-platform.*?</script>",
+                "", html, flags=re.S)
+            if sha256_bytes(html_norm.encode()) != local_sha("site/index.html"):
+                problems.append("index sha256")
+            if sha256_bytes(css_b) != local_sha("site/styles.css"):
+                problems.append("styles sha256")
+            if sha256_bytes(js_b) != local_sha("site/app.js"):
+                problems.append("app sha256")
+            if sha256_bytes(qr_b) != local_sha("site/qr.js"):
+                problems.append("qr sha256")
+            if f"gitgit-shell-v{ver}" not in live_sw:
+                problems.append("sw shell version")
+            if '"configured":true' not in auth.replace(" ", ""):
+                problems.append("auth configured")
+            if not headers_ok or not csp_ok:
+                problems.append(f"_headers served (got {sorted(hdrs)[:8]})")
+            if not feed_ok:
+                problems.append(f"feed.json valid/age (age_h={feed_age_h})")
+            if not problems:
+                print(f"readback OK: index v{ver} sha256, styles+app+qr sha256 match local, "
+                      f"sw shell v{ver}, auth configured, _headers served, "
+                      f"feed age {feed_age_h:.1f}h")
+                if feed_age_h is not None and feed_age_h > 3:
+                    print(f"WARNING feed pool age {feed_age_h:.1f}h (>3h): check feed workflow/patrol")
                 break
+            last_problem = ", ".join(problems)
+            print(f"readback attempt {attempt + 1}: {last_problem}")
         except Exception as e:  # noqa: BLE001 - retry propagation
+            last_problem = str(e)
             print("readback retry:", e)
         time.sleep(5)
     else:
-        sys.exit("READBACK FAILED: live content does not match deployed version")
+        sys.exit(f"READBACK FAILED: {last_problem}")
 
-    if "--no-push" not in sys.argv:
+    check_snapshot(snapshot, "readback")
+    if "--no-push" not in args:
         env = dict(os.environ, GITGIT_DEPLOY_LOCK_HELD="1")
-        run([sys.executable, "push_repo.py"], env=env)
+        # v183: quota-review force must reach the push too, else the
+        # deploy succeeds and the push then refuses (divergence).
+        push_cmd = [sys.executable, "push_repo.py"]
+        if "--force-after-quota-review" in args:
+            push_cmd.append("--force-after-quota-review")
+        run(push_cmd, env=env, timeout=1200, label="push")
     print(f"v{ver} deployed serially, lock released on exit")
 
 

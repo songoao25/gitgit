@@ -1,7 +1,7 @@
 /* AI/tech news from high-quality public RSS sources, edge-cached
    30 minutes. No API key, no quota: public feeds only, fetched at
    most a few times per hour thanks to s-maxage. */
-import { json } from "../_lib/session.js";
+import { json, strictQuery } from "../_lib/session.js";
 
 const FEEDS = [
   { source: "Hacker News", url: "https://hnrss.org/frontpage?points=100", filter: true },
@@ -162,6 +162,25 @@ function safePublicHttpsUrl(raw, base) {
       /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) return null;
   return u;
 }
+/* v183 item-link gate: an RSS entry URL is handed to every
+   visitor's browser (and signed for article fetch), so it gets
+   the same host rules as the fetch gate — http/https only, no
+   credentials, no non-default ports, no IP literals, no
+   localhost/.local/.internal/metadata hosts, bounded length.
+   The old check was a bare /^https?:/ prefix. */
+function safePublicHttpUrl(raw) {
+  if (typeof raw !== "string" || raw.length > 2048) return null;
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password ||
+      (u.port && u.port !== (u.protocol === "https:" ? "443" : "80")) ||
+      !host.includes(".") || host === "localhost" ||
+      host.endsWith(".localhost") || host.endsWith(".local") ||
+      host.endsWith(".internal") || host === "metadata.google.internal" ||
+      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) return null;
+  return u;
+}
 async function fetchPublicHttps(raw, init = {}, maxRedirects = 4) {
   let u = safePublicHttpsUrl(raw);
   if (!u) return null;
@@ -202,9 +221,10 @@ async function readBoundedText(res, maxChars) {
    cached a day; logos/trackers rejected, failure keeps the item. */
 const BAD_NEWS_IMG = /(logo|favicon|avatar|sprite|pixel|tracker|tracking|1x1|placeholder|default[-_]?(og|share|image)|icon|badge|generic|social[-_]?(card|default)|thumb(nail)?[-_]?(small|tiny))/i;
 function cleanNewsImg(raw, base) {
-  if (!raw) return "";
+  if (!raw || String(raw).length > 2048) return ""; /* v183 output cap */
   try {
     const u = new URL(decode(raw).trim(), base);
+    if (u.href.length > 2048) return "";
     if (!/^https?:$/.test(u.protocol)) return "";
     /* v179: same host rules as the fetch SSRF gate — an og:image
        pointing at 127.0.0.1/metadata/credential URLs must never be
@@ -291,13 +311,17 @@ function parseFeed(xml, source, filter) {
     ...extractBlocks(xml, "entry", 25)]
     .sort((a, b) => a.start - b.start).slice(0, 25).map((b) => b.outer);
   for (const b of blocks) {
-    const title = stripHtml(tag(b, "title"));
+    /* v183 output caps: title/link bounded before they reach
+       every visitor (a feed could ship a 100KB title) */
+    const title = stripHtml(tag(b, "title")).slice(0, 240);
     let link = stripHtml(tag(b, "link"));
     if (!link || !/^https?:/.test(link)) {
       const m = b.match(/<link[^>]+href="([^"]+)"/i);
-      link = m ? decode(m[1]) : "";
+      link = m ? decode(m[1]).trim() : "";
     }
-    if (!title || title.length < 12 || !/^https?:/.test(link)) continue;
+    const safeLink = safePublicHttpUrl(link);
+    if (!title || title.length < 12 || !safeLink) continue;
+    link = safeLink.href;
     const summary = stripHtml(tag(b, "description") || tag(b, "summary") || tag(b, "content"))
       .replace(/Article URL:\s*\S+/gi, " ").replace(/Comments URL:\s*\S+/gi, " ")
       .replace(/#?\s*Comments:\s*\d+/gi, " ").replace(/Points:\s*\d+/gi, " ")
@@ -417,8 +441,18 @@ async function fetchArticle(rawUrl) {
       if (rest) parts.push(rest);
       return parts;
     });
+    /* v183 paragraph output cap: <=40 paragraphs, <=1000 chars
+       each, <=16000 chars total, whatever the source page held */
+    const cappedParas = [];
+    let paraTotal = 0;
+    for (const t of paras) {
+      if (cappedParas.length >= 40 || paraTotal >= 16000) break;
+      const cut = t.slice(0, Math.min(1000, 16000 - paraTotal));
+      cappedParas.push(cut);
+      paraTotal += cut.length;
+    }
     const cover = metaImage(html, base);
-    return { paragraphs: paras.slice(0, 40), image: cover,
+    return { paragraphs: cappedParas, image: cover,
       images: articleImages(html, base, cover) };
   } catch { return null; }
 }
@@ -438,21 +472,33 @@ async function articleSig(secret, url, exp) {
     new TextEncoder().encode(`gitgit-news-article\n${exp}\n${url}`));
   return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+/* v183: signing key falls back to SESSION_SECRET so a half-broken
+   OAuth config does not silently kill in-site reading; with no
+   usable key items carry article_ok:false instead of a dead
+   exp/sig pair the client cannot distinguish. */
+function articleSecret(env) {
+  const gh = typeof env?.GITHUB_CLIENT_SECRET === "string" ? env.GITHUB_CLIENT_SECRET : "";
+  const sess = typeof env?.SESSION_SECRET === "string" ? env.SESSION_SECRET : "";
+  return gh.length >= 16 ? gh : sess.length >= 16 ? sess : "";
+}
 async function signNewsItems(env, items) {
-  const secret = env?.GITHUB_CLIENT_SECRET || "";
+  const secret = articleSecret(env);
   /* v179: exp bucketed to the UTC day — second-precision exp made
      every 30-min list regeneration change all article URLs and
      bypass the 6h article edge cache wholesale. */
   const exp = Math.floor(Date.now() / 86400000) * 86400 + ARTICLE_SIG_TTL;
-  if (secret.length < 16) return items; /* no key: article fetch stays closed below */
   for (const it of items) {
-    it.exp = exp;
-    it.sig = await articleSig(secret, it.url, exp);
+    /* only https items can pass the article fetch gate */
+    it.article_ok = !!secret && it.url.startsWith("https://");
+    if (it.article_ok) {
+      it.exp = exp;
+      it.sig = await articleSig(secret, it.url, exp);
+    }
   }
   return items;
 }
 async function verifyArticleSig(env, url, expRaw, sig) {
-  const secret = env?.GITHUB_CLIENT_SECRET || "";
+  const secret = articleSecret(env);
   const exp = Number(expRaw);
   if (secret.length < 16 || !Number.isSafeInteger(exp) ||
       exp < Math.floor(Date.now() / 1000) ||
@@ -465,19 +511,25 @@ async function verifyArticleSig(env, url, expRaw, sig) {
 }
 
 export async function onRequestGet({ request, env }) {
-  const params = new URL(request.url).searchParams;
-  for (const k of params.keys()) /* v180 cache-bust burn guard */
-    if (!["article", "exp", "sig"].includes(k))
+  /* v183 strict query: list mode takes NO params; article mode
+     takes exactly article+exp+sig, canonical encoding, no
+     duplicates, no empty values (empty article= used to fall
+     through into a full list regeneration). */
+  const q = strictQuery(request, { article: "encode", exp: "plain", sig: "plain" });
+  if (!q || (q.size !== 0 && q.size !== 3))
+    return json({ error: "bad param" }, 400);
+  if (q.size === 3) {
+    const articleUrl = q.get("article");
+    if (articleUrl.length > 2048 || !/^\d{1,12}$/.test(q.get("exp")) ||
+        !/^[0-9a-f]{64}$/.test(q.get("sig")) || !safePublicHttpsUrl(articleUrl))
       return json({ error: "bad param" }, 400);
-  const articleUrl = params.get("article");
-  if (articleUrl) {
-    if (!(await verifyArticleSig(env, articleUrl, params.get("exp"), params.get("sig"))))
+    if (!(await verifyArticleSig(env, articleUrl, q.get("exp"), q.get("sig"))))
       return json({ error: "bad signature" }, 403);
     const art = await fetchArticle(articleUrl);
     if (!art || !art.paragraphs.length)
-      return json({ paragraphs: [], image: "", images: [] }, 200,
+      return json({ paragraphs: [], image: "", images: [], article_ok: false }, 200,
         { "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=300" }); /* v166: negative cache short, transient upstream failure must not pin empty article 15min at edge */
-    return json(art, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400" }); /* v166 */
+    return json({ ...art, article_ok: true }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400" }); /* v166 */
   }
   const settled = await Promise.allSettled(FEEDS.map(async (f) => {
     const got = await fetchPublicHttps(f.url, {

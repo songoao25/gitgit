@@ -3,11 +3,14 @@
    v160: same-origin only, with positive proof (Origin or
    Sec-Fetch-Site) — cross-site beacons/forms must not inflate the
    counter or burn Analytics Engine writes. The site's own
-   sendBeacon/fetch always carries at least one of those headers. */
+   sendBeacon/fetch always carries at least one of those headers.
+   v183: counting runs in waitUntil with a timeout and fails
+   closed; the beacon response never waits on it. */
 import { json, sameOrigin } from "../_lib/session.js";
 import { countEventOnce } from "../_lib/stats.js";
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(ctx) {
+  const { request, env } = ctx;
   const proof = request.headers.get("origin") ||
     request.headers.get("sec-fetch-site");
   if (!proof || !sameOrigin(request)) {
@@ -17,6 +20,6 @@ export async function onRequestPost({ request, env }) {
      loops must not inflate visits or burn AE writes */
   const ip = request.headers.get("cf-connecting-ip") ||
     (request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-  await countEventOnce(env, "visit", ip);
+  countEventOnce(env, "visit", ip, ctx);
   return json({ ok: true });
 }

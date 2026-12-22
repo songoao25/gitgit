@@ -1,15 +1,25 @@
 /* GET /api/following-feed — latest works from authors the signed-in user
    follows on GitHub, queried live (following list + repository search). */
-import { json, getSession, ghFetch } from "../_lib/session.js";
+import {
+  json, ghFetch, strictQuery, sessionGate, coalescePrivate, tokenSlot,
+  githubError, isRateLimited, retryAfterSeconds,
+} from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
 
+/* v183 private expensive GET: same-origin proof, single-flight +
+   20s uid-keyed cache, unified GitHub error contract. */
 export async function onRequestGet({ request, env }) {
-  const sess = await getSession(env, request);
-  if (!sess) return json({ error: "unauthorized" }, 401);
+  const q = strictQuery(request, {});
+  if (!q || q.size) return json({ error: "bad param" }, 400);
+  const gate = await sessionGate(env, request, { privateGet: true });
+  if (gate.response) return gate.response;
+  return coalescePrivate(`following:${await tokenSlot(gate.sess)}`, 20000,
+    () => followingFeed(gate.sess));
+}
 
+async function followingFeed(sess) {
   const followingRes = await ghFetch(sess.token, "/user/following?per_page=50");
-  if (followingRes.status === 401) return json({ error: "unauthorized" }, 401);
-  if (!followingRes.ok) return json({ error: `github ${followingRes.status}` }, 502);
+  if (!followingRes.ok) return githubError(followingRes);
   const rawFollowing = await followingRes.json().catch(() => null); /* v159 shape guard */
   if (!Array.isArray(rawFollowing)) return json({ error: "github shape" }, 502); /* v181 */
   const following = rawFollowing
@@ -27,13 +37,14 @@ export async function onRequestGet({ request, env }) {
      ~32s worst case, past the client's 9s timeout, burning search
      quota on results nobody receives. */
   let chunksOk = 0;
+  const failures = [];
   await Promise.all(chunks.map(async (chunk) => {
     const q = chunk.map((login) => `user:${login}`).join(" OR ");
     const params = new URLSearchParams({ q, sort: "updated", order: "desc", per_page: "30" });
     /* v161: search goes through ghFetch too — one upstream system,
        network failure is a 502 branch, never a throw */
     const res = await ghFetch(sess.token, `/search/repositories?${params}`);
-    if (!res.ok) return;
+    if (!res.ok) { failures.push(res); return; }
     const data = await res.json().catch(() => null); /* v159 shape guard */
     if (Array.isArray(data?.items)) chunksOk++;
     for (const r of Array.isArray(data?.items) ? data.items : []) {
@@ -52,10 +63,20 @@ export async function onRequestGet({ request, env }) {
       it.channels = channelTags(it);
       return it;
     });
-  if (!chunksOk) return json({ error: "github search failed" }, 502); /* v181 not "follows nobody" */
+  /* v183: dead token in a search chunk is 401, rate limit is 429
+     with retry_after — not a generic 502 */
+  const dead = failures.find((r) => r.status === 401);
+  if (dead) return githubError(dead);
+  if (!chunksOk) {
+    const rate = failures.find(isRateLimited);
+    return githubError(rate || failures[0] || 502);
+  }
+  const rate = failures.find(isRateLimited);
   return json({
     source: "live", generated_at: new Date().toISOString(),
     following: following.length, items,
     partial: chunksOk < chunks.length, truncated: following.length > 30,
+    rate_limited: !!rate,
+    retry_after: rate ? retryAfterSeconds(rate.headers) : null,
   });
 }

@@ -1,25 +1,53 @@
-/* POST /api/auth/logout — clear the session cookie and best-effort revoke
-   the GitHub grant so the token stops working everywhere. */
-import { getSession, sessionCookie, oauthCookie, legacySessionCookieClear, legacyOauthCookieClear, sameOrigin } from "../../_lib/session.js";
+/* POST /api/auth/logout — clear the session cookie and revoke the
+   GitHub grant so the token stops working everywhere.
+   v183: revocation outcome is reported honestly — ok:true means
+   the local cookie is cleared; revoke_failed:true means the
+   GitHub grant may still be live (network error, non-204/404,
+   missing/half-broken config, unreadable session). The old code
+   swallowed every failure behind a bare {ok:true}. */
+import {
+  getSession, readSessionCookie, sessionCookie, oauthCookie,
+  legacySessionCookieClear, legacyOauthCookieClear, sameOrigin,
+  secretConfig, invalidatePrivate,
+} from "../../_lib/session.js";
 
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return new Response(JSON.stringify({ error: "cross-origin" }), { status: 403, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   const sess = await getSession(env, request);
-  if (sess?.token && env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
-    try {
-      const basic = btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`);
-      await fetch(`https://api.github.com/applications/${env.GITHUB_CLIENT_ID}/grant`, {
-        method: "DELETE",
-        headers: {
-          Accept: "application/vnd.github+json",
-          Authorization: `Basic ${basic}`,
-          "Content-Type": "application/json",
-          "User-Agent": "gitgit (gitgit.songsong.win)",
-        },
-        body: JSON.stringify({ access_token: sess.token }),
-        signal: AbortSignal.timeout(5000),
-      });
-    } catch { /* cookie cleared regardless */ }
+  let revoked = false;
+  let revokeFailed = false;
+  if (sess?.token) {
+    if (!secretConfig(env).oauthConfigured) {
+      revokeFailed = true; /* cannot authenticate the revoke call */
+    } else {
+      try {
+        const basic = btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`);
+        const res = await fetch(`https://api.github.com/applications/${env.GITHUB_CLIENT_ID}/grant`, {
+          method: "DELETE",
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Basic ${basic}`,
+            "Content-Type": "application/json",
+            "User-Agent": "gitgit (gitgit.songsong.win)",
+          },
+          body: JSON.stringify({ access_token: sess.token }),
+          signal: AbortSignal.timeout(5000),
+        });
+        /* 204 = grant deleted; 404 = token/grant already gone,
+           which is the same end state */
+        revoked = res.status === 204 || res.status === 404;
+        revokeFailed = !revoked;
+      } catch { revokeFailed = true; }
+    }
+    invalidatePrivate(`live:${sess.uid}:`);
+    invalidatePrivate(`following:${sess.uid}:`);
+    invalidatePrivate(`profile:${sess.uid}:`);
+    invalidatePrivate(`notifications:${sess.uid}:`);
+    invalidatePrivate(`me:${sess.uid}:`);
+  } else if (readSessionCookie(request)) {
+    /* A session cookie existed but could not be read (half-broken
+       secret / corruption): its token was never revoked. */
+    revokeFailed = true;
   }
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
@@ -29,5 +57,7 @@ export async function onRequestPost({ request, env }) {
   headers.append("Set-Cookie", legacySessionCookieClear());
   headers.append("Set-Cookie", oauthCookie("", 0));
   headers.append("Set-Cookie", legacyOauthCookieClear());
-  return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
+  return new Response(
+    JSON.stringify({ ok: true, revoked, revoke_failed: revokeFailed }),
+    { status: 200, headers });
 }

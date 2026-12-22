@@ -12,6 +12,11 @@ on:
     # Avoid :00/:30 (schedule congestion); patrol had zero runs on */30.
     - cron: "17,47 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Force rebuild even if pool looks fresh (passed through to feed build)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,19 +35,33 @@ jobs:
       - name: Check pool age and re-trigger if stale
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ inputs.force }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
           from datetime import datetime, timezone
+          # v183: bad JSON / missing generated_at / non-dict payload
+          # must dispatch, not crash — the old code referenced `d`
+          # in the print below even when json.load had raised.
+          d = {}
+          force = os.environ.get("FORCE", "").lower() == "true"
           try:
-              d = json.load(open("site/feed.json"))
-              gen = datetime.fromisoformat(d["generated_at"].replace("Z", "+00:00"))
+              loaded = json.load(open("site/feed.json"))
+              if not isinstance(loaded, dict): raise ValueError("feed.json is not an object")
+              d = loaded
+              gen_raw = d.get("generated_at")
+              if not gen_raw: raise ValueError("feed.json missing generated_at")
+              gen = datetime.fromisoformat(str(gen_raw).replace("Z", "+00:00"))
+              if gen.tzinfo is None: gen = gen.replace(tzinfo=timezone.utc)
               age_min = (datetime.now(timezone.utc) - gen).total_seconds() / 60
               if age_min < -5: age_min = 999  # v181 future stamp must not suppress patrol
+              if not isinstance(d.get("items"), list) or len(d["items"]) < 50:
+                  print("pool items missing/tiny, dispatching"); age_min = 999
           except Exception as e:
               print("pool unreadable, dispatching:", e); age_min = 999
-          print(f"pool generated_at={d['generated_at']} age={age_min:.0f}min items={len(d.get('items', []))}")
-          if age_min <= 55:
+          items = d.get("items") if isinstance(d.get("items"), list) else []
+          print(f"pool generated_at={d.get('generated_at')} age={age_min:.0f}min items={len(items)} force={force}")
+          if age_min <= 55 and not force:
               print("fresh enough, no action")
               raise SystemExit(0)
           # v181 do not queue a second full build behind a running one
@@ -58,9 +77,12 @@ jobs:
                   print("feed build already active, no dispatch"); raise SystemExit(0)
           except SystemExit: raise
           except Exception as e: print("runs check failed, dispatching anyway:", e)
+          # v183 force passthrough: a forced patrol dispatch must
+          # force the build too, else build-feed fresh-skip no-ops it
+          payload = {"ref": "main", "inputs": {"force": "true" if force else "false"}}
           req = urllib.request.Request(
               "https://api.github.com/repos/${{ github.repository }}/actions/workflows/feed.yml/dispatches",
-              data=json.dumps({"ref": "main"}).encode(), method="POST",
+              data=json.dumps(payload).encode(), method="POST",
               headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
                        "Accept": "application/vnd.github+json"})
           with urllib.request.urlopen(req) as r:

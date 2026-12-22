@@ -5,8 +5,8 @@
    feed costs zero Cloudflare quota: browsers download feed.json from
    GitHub raw and rank/shuffle/personalize locally.
    Local run: node scripts/build-feed.mjs (token optional). */
-import { readFile, writeFile } from "node:fs/promises";
-import { parseReadme, cleanDescription, scoreRepo, channelTags, normalizeRepo }
+import { readFile, writeFile, rename, unlink } from "node:fs/promises";
+import { parseReadme, cleanDescription, scoreRepo, channelTags, normalizeRepo, rawRepoUrl }
   from "../site/functions/_lib/enrich.js";
 
 const OUT = new URL("../site/feed.json", import.meta.url);
@@ -19,6 +19,33 @@ const HEADERS = {
 const DAY = 86400000;
 const iso = (d) => new Date(Date.now() - d * DAY).toISOString().slice(0, 10);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* v183 global deadline: the workflow kills at 15min; a build that
+   runs into the kill loses everything and blocks the concurrency
+   queue. Budget 10min and SHRINK work as it approaches (fewer
+   verify probes / enrich candidates, no new searches) so a partial
+   but valid pool still publishes. FEED_DEADLINE_MS overrides (tests). */
+const BUILD_START = Date.now();
+const DEADLINE_MS = Number(process.env.FEED_DEADLINE_MS || 10 * 60000);
+const remainingMs = () => BUILD_START + DEADLINE_MS - Date.now();
+/* v183 pool byte budget: browsers download this hourly; growth must
+   be a deliberate decision, not drift. Soft-trim to fit, hard-fail
+   (keep previous) only if trimming cannot get under the hard cap. */
+const POOL_SOFT_BYTES = 700000;
+const POOL_HARD_BYTES = 900000;
+const byteLen = (s) => new TextEncoder().encode(s).length;
+/* v183 atomic publish: write temp in the same dir + rename, so a
+   killed/crashed build never leaves a truncated feed.json behind
+   (the patrol then had to dispatch on its own wreckage). */
+async function writeAtomic(url, text) {
+  const tmp = new URL(url.href + `.tmp-${process.pid}`);
+  try {
+    await writeFile(tmp, text);
+    await rename(tmp, url);
+  } catch (e) {
+    try { await unlink(tmp); } catch {}
+    throw e;
+  }
+}
 
 /* Query pool per channel: [channel, query, sort]. Rotates hourly so the
    pool composition turns over instead of freezing on one list. */
@@ -48,28 +75,46 @@ function queries() {
 
 async function searchRepos(q, sort) {
   const params = new URLSearchParams({ q, per_page: "50", sort, order: "desc" });
+  let lastErr = null;
   for (let attempt = 0; attempt < 3; attempt++) {
-    /* v179: a hung search must not stall the whole build to the
-       15-min workflow timeout and block the concurrency queue */
-    const res = await fetch(`https://api.github.com/search/repositories?${params}`,
-      { headers: HEADERS, signal: AbortSignal.timeout(20000) });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.incomplete_results && attempt < 2) { await sleep(3000); continue; } /* v181 */
-      return data.items || [];
+    if (remainingMs() < 30000) throw new Error("search skipped: deadline budget");
+    try {
+      /* v179: a hung search must not stall the whole build to the
+         15-min workflow timeout and block the concurrency queue */
+      const res = await fetch(`https://api.github.com/search/repositories?${params}`,
+        { headers: HEADERS, signal: AbortSignal.timeout(20000) });
+      if (res.ok) {
+        /* v183: a truncated/invalid JSON body is a transient too —
+           retry it instead of failing the whole channel. */
+        const data = await res.json();
+        if (!data || !Array.isArray(data.items)) throw new Error("search bad payload");
+        if (data.incomplete_results && attempt < 2) { await sleep(3000); continue; } /* v181 */
+        /* v183 incomplete counts as an error upstream (partial
+           results must not pass the search gate as a clean ok) */
+        return { items: data.items, incomplete: !!data.incomplete_results };
+      }
+      if ((res.status === 403 || res.status === 429 || res.status >= 500) && attempt < 2) {
+        const retryAfter = Number(res.headers.get("retry-after") || 0) * 1000;
+        const reset = Number(res.headers.get("x-ratelimit-reset") || 0) * 1000;
+        const wait = Math.min(20000, Math.max(3000, retryAfter || reset - Date.now() + 1000),
+          Math.max(0, remainingMs() - 30000));
+        if (reset - Date.now() > 120000 && !retryAfter) throw new Error(`search ${res.status} reset far`);
+        console.log(`search rate-limited, waiting ${Math.round(wait / 1000)}s`);
+        await sleep(wait);
+        continue;
+      }
+      throw new Error(`search ${res.status}`);
+    } catch (e) {
+      /* v183 network errors (DNS/reset/timeout) retry with backoff;
+         HTTP verdicts above already decided retry-or-throw. */
+      lastErr = e;
+      const retryable = e.name === "TimeoutError" || e.name === "AbortError" ||
+        e instanceof TypeError || /bad payload/.test(e.message);
+      if (!retryable || attempt >= 2) throw e;
+      await sleep(Math.min(3000 * (attempt + 1), Math.max(0, remainingMs() - 30000)));
     }
-    if ((res.status === 403 || res.status === 429 || res.status >= 500) && attempt < 2) {
-      const retryAfter = Number(res.headers.get("retry-after") || 0) * 1000;
-      const reset = Number(res.headers.get("x-ratelimit-reset") || 0) * 1000;
-      const wait = Math.min(20000, Math.max(3000, retryAfter || reset - Date.now() + 1000));
-      if (reset - Date.now() > 120000 && !retryAfter) throw new Error(`search ${res.status} reset far`);
-      console.log(`search rate-limited, waiting ${Math.round(wait / 1000)}s`);
-      await sleep(wait);
-      continue;
-    }
-    throw new Error(`search ${res.status}`);
   }
-  return [];
+  throw lastErr || new Error("search failed");
 }
 
 async function readCapped(res, cap = 300000) { /* v181 bounded download */
@@ -85,21 +130,25 @@ async function readCapped(res, cap = 300000) { /* v181 bounded download */
   return out.slice(0, cap);
 }
 async function enrichOne(item) {
-  const url = `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/README.md`;
   /* v179: stamp only on a definitive answer. A transient failure
      (network/timeout/5xx) used to stamp enriched_at anyway, locking
      stale/no media in for 7 days; now it back-dates the stamp so
-     the item goes stale again in ~6h instead. 404 is definitive
-     for README.md and stamps normally. */
+     the item goes stale again in ~6h instead.
+     v183: "definitive" means the body was actually read AND parsed
+     (a 200 whose download dies mid-stream is not a verdict), and
+     README.md 404 is not definitive while README.markdown /
+     README.rst / extension-less README may still exist. Only when
+     every candidate 404s is the README gone and old enrich cleared. */
   let definitive = false;
-  try {
-    const res = await fetch(url, { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(10000) });
-    if (res.ok || res.status === 404) definitive = true;
-    if (res.status === 404) { /* v181 README gone: old enrich must not renew forever */
-      item.summary = null; item.media = null; item.media_list = [];
-      item.install = null; item.deploy = []; item.hook = cleanDescription(item.description);
-    }
-    if (res.ok) {
+  const readmeNames = ["README.md", "README.markdown", "README.rst", "README", "readme.md"];
+  let sawTransient = false, found = false;
+  for (const name of readmeNames) {
+    if (found) break;
+    try {
+      const res = await fetch(rawRepoUrl(item.full_name, item.default_branch, name),
+        { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(10000) });
+      if (res.status === 404) continue;
+      if (!res.ok) { sawTransient = true; continue; }
       const md = await readCapped(res);
       const parsed = parseReadme(md, item.full_name, item.default_branch, item.description);
       item.hook = parsed.hook || cleanDescription(item.description);
@@ -115,8 +164,15 @@ async function enrichOne(item) {
         if (!deploy.some((d) => d.label === label)) deploy.push({ label, url: m[0] });
       }
       item.deploy = deploy;
-    }
-  } catch { /* metadata-only fallback */ }
+      found = true;
+      definitive = true; /* only after read+parse succeeded */
+    } catch { sawTransient = true; /* try next candidate / retry cycle */ }
+  }
+  if (!found && !sawTransient) { /* every candidate 404: README gone */
+    definitive = true;
+    item.summary = null; item.media = null; item.media_list = [];
+    item.install = null; item.deploy = []; item.hook = cleanDescription(item.description);
+  }
   /* Chinese README variant for zh-system detail sheets (parallel probe).
      v179 negative cache: repos with no zh README were re-probed with
      6 doomed 404s every refresh cycle (~2124 requests/cycle); probe
@@ -128,20 +184,22 @@ async function enrichOne(item) {
     const names = ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
                    "README.zh.md", "README_zh-CN.md", "README-zh.md"];
     let zhDefinitive = true, zhFound = false;
-    const texts = await Promise.all(names.map(async (name) => {
+    /* v183 short-circuit: probe in priority order and stop at the
+       first usable zh README instead of firing all 6 requests for
+       every repo that has README.zh-CN.md (the common case). */
+    for (const name of names) {
+      if (zhFound) break;
       try {
-        const r = await fetch(
-          `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/${name}`,
+        const r = await fetch(rawRepoUrl(item.full_name, item.default_branch, name),
           { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(8000) });
-        if (r.ok) return await readCapped(r);
+        if (r.ok) {
+          const text = await readCapped(r);
+          const parsed = parseReadme(text, item.full_name, item.default_branch, item.description);
+          if (parsed.summary) { item.summary_zh = parsed.summary; zhFound = true; }
+          continue; /* exists but unusable summary: try next name */
+        }
         if (r.status !== 404) zhDefinitive = false; /* v181 transient != absent */
-        return null;
-      } catch { zhDefinitive = false; return null; }
-    }));
-    for (const text of texts) {
-      if (!text) continue;
-      const parsed = parseReadme(text, item.full_name, item.default_branch, item.description);
-      if (parsed.summary) { item.summary_zh = parsed.summary; zhFound = true; break; }
+      } catch { zhDefinitive = false; }
     }
     if (zhDefinitive && !zhFound) item.summary_zh = null; /* zh README deleted */
     item.zh_checked_at = new Date(zhDefinitive || zhFound ? Date.now()
@@ -180,6 +238,56 @@ function slimPool(items) {
       if (it[k] === null || it[k] === "" || (Array.isArray(it[k]) && !it[k].length)) delete it[k];
   }
 }
+/* v183 byte-budget trim: progressively shed the bulkiest optional
+   fields (summary length, gallery depth) until the serialized pool
+   fits the soft budget. Returns final byte size; caller hard-fails
+   above POOL_HARD_BYTES. State fields (enriched_at/last_seen/
+   topics_all/verified_at) are never trimmed — losing them breaks
+   the next build (v176 lesson). */
+function trimToBudget(feed) {
+  let text = JSON.stringify(feed);
+  let bytes = byteLen(text);
+  const steps = [
+    () => { for (const it of feed.items) {
+      if (it.summary?.length > 300) it.summary = it.summary.slice(0, 300);
+      if (it.summary_zh?.length > 300) it.summary_zh = it.summary_zh.slice(0, 300);
+    } },
+    () => { for (const it of feed.items) if (it.media_list?.length > 3) it.media_list = it.media_list.slice(0, 3); },
+    () => { for (const it of feed.items) {
+      if (it.summary?.length > 180) it.summary = it.summary.slice(0, 180);
+      if (it.summary_zh?.length > 180) it.summary_zh = it.summary_zh.slice(0, 180);
+      delete it.deploy;
+    } },
+    () => { for (const it of feed.items) if (it.media_list?.length > 2) it.media_list = it.media_list.slice(0, 2); },
+  ];
+  for (const step of steps) {
+    if (bytes <= POOL_SOFT_BYTES) break;
+    step();
+    text = JSON.stringify(feed);
+    bytes = byteLen(text);
+  }
+  return { text, bytes };
+}
+/* v183 merge: fresh search data wins for identity/topics; enrich
+   state is kept from the old item only when actually present.
+   The old keep-object copied id/topics_all from the OLD item (stale
+   topics after a repo retopics, old id after re-creation) and
+   copied undefined over fresh values. */
+function mergeFresh(old, fresh, channel) {
+  const prevChannels = old.channels || [];
+  const keep = {};
+  for (const k of ["hook", "media", "media_list", "install", "summary",
+                   "summary_zh", "deploy", "enriched_at", "zh_checked_at",
+                   "verified_at"])
+    if (old[k] !== undefined) keep[k] = old[k];
+  Object.assign(old, fresh, keep);
+  old.id = fresh.id || old.id || null;
+  if (fresh.topics?.length > 6) old.topics_all = fresh.topics;
+  else if (fresh.topics) delete old.topics_all; /* fresh topics are the truth now */
+  else if (old.topics_all) old.topics_all = old.topics_all;
+  old.channels = [...new Set([...prevChannels, channel].filter(Boolean))];
+  return old;
+}
 async function main() {
   const now = Date.now();
   let prev = { items: [] };
@@ -192,6 +300,17 @@ async function main() {
     console.log(`pool fresh (${Math.round(prevAge / 60000)}min); skipping rebuild`);
     return;
   }
+  /* v183 anti-freeze: gates that keep the previous pool are right
+     for one bad hour, wrong forever — if every build keeps failing
+     the gate, the pool ages without bound and patrol dispatches
+     into the same wall hourly. Once the previous pool is >6h old,
+     a best-effort fresh pool (>=100 items) beats a frozen one:
+     gates degrade to warnings. >24h lowers the floor to 50. */
+  const staleEscape = prevAge > 6 * 3600000 || !(prev.items || []).length;
+  const minViable = prevAge > 24 * 3600000 ? 50 : 100;
+  const warnings = [];
+  if (staleEscape && (prev.items || []).length)
+    warnings.push(`prev pool ${Math.round(prevAge / 3600000)}h old: gates in best-effort mode`);
   const byName = new Map();
   /* v176 migration: pools slimmed by v125 lost enriched_at/last_seen.
      Seed last_seen from the pool's own generated_at (eviction resumes
@@ -209,43 +328,51 @@ async function main() {
   }
 
   const errors = [];
-  let searchOk = 0;
+  let searchOk = 0, searchIncomplete = 0, searchEvicted = 0;
   for (const [channel, q, sort] of queries()) {
+    if (remainingMs() < 90000) { /* v183 budget shrink: keep time to enrich+publish */
+      errors.push(`${channel}: skipped (deadline budget)`);
+      console.log(channel, "skipped: deadline budget");
+      continue;
+    }
     try {
-      const repos = await searchRepos(q, sort);
-      searchOk++;
+      const { items: repos, incomplete } = await searchRepos(q, sort);
+      if (incomplete) { /* v183 计错: partial results are used but not a clean ok */
+        searchIncomplete++;
+        errors.push(`${channel}: incomplete_results`);
+      } else searchOk++;
       for (const r of repos) {
-        if (r.fork || r.archived) continue;
+        if (r.fork || r.archived || r.disabled || r.private) {
+          /* v183: search just proved this pool member is now a
+             fork/archived — evict immediately instead of letting
+             it ride the 14-day unseen window. Count it. */
+          const victim = byName.get(r.full_name) ||
+            [...byName.values()].find((v) => r.id && v.id === r.id);
+          if (victim && byName.delete(victim.full_name)) searchEvicted++;
+          continue;
+        }
         const fresh = normalizeRepo(r, channel);
         if (fresh.id) for (const [k, v] of byName) /* v181 renamed repo: drop old name */
           if (v.id === fresh.id && k !== fresh.full_name) byName.delete(k);
         const old = byName.get(fresh.full_name);
         if (old) {
-          const keep = {
-            hook: old.hook, media: old.media, media_list: old.media_list, install: old.install,
-            summary: old.summary, summary_zh: old.summary_zh, deploy: old.deploy, enriched_at: old.enriched_at,
-            zh_checked_at: old.zh_checked_at, topics_all: old.topics_all, id: old.id,
-          };
-          /* v178: fresh.channels=[channel] would overwrite old.channels
-             in the assign, making the union below dead code — the
-             `today` tag (not re-derivable by channelTags) was washed
-             out by every later query that also matched the repo. */
-          const prevChannels = old.channels || [];
-          Object.assign(old, fresh, keep);
-          old.channels = [...new Set([...prevChannels, channel])];
+          /* v178 channel union + v183 fresh id/topics (mergeFresh) */
+          mergeFresh(old, fresh, channel);
           old.last_seen = now;
         } else {
           fresh.last_seen = now;
+          if (fresh.topics?.length > 6) fresh.topics_all = fresh.topics;
           byName.set(fresh.full_name, fresh);
         }
       }
-      console.log(channel, "ok, pool", byName.size);
+      console.log(channel, incomplete ? "incomplete, pool" : "ok, pool", byName.size);
     } catch (e) {
       errors.push(`${channel}: ${e.message}`);
       console.log(channel, "failed:", e.message);
     }
     if (!TOKEN) await sleep(1500); // unauthenticated search is 10/min
   }
+  if (searchEvicted) console.log(`search evicted archived/fork: ${searchEvicted}`);
   if (!searchOk && !(prev.items || []).length) {
     throw new Error("all searches failed and no previous feed to keep");
   }
@@ -262,11 +389,18 @@ async function main() {
      touching last_seen (14-day unseen eviction still applies);
      transient failure retries in ~1 day, never evicts. */
   let verifiedRemoved = 0;
+  /* v183 trigger: unseen >1d (was 2d) and not verified in >3d (was
+     7d) — worst-case dead-card ride drops from ~9d to ~4d, still
+     bounded 80/build and shrunk by the deadline budget. Never-
+     verified stock goes first, then oldest last_seen. */
+  const probeBudget = remainingMs() < 180000 ? 0 : remainingMs() < 360000 ? 30 : 80;
   const probe = [...byName.values()]
-    .filter((it) => now - (it.last_seen || now) > 2 * DAY &&
-      now - (Date.parse(it.verified_at || "") || 0) > 7 * DAY)
-    .sort((a, b) => (a.last_seen || 0) - (b.last_seen || 0))
-    .slice(0, 80);
+    .filter((it) => now - (it.last_seen || now) > DAY &&
+      now - (Date.parse(it.verified_at || "") || 0) > 3 * DAY)
+    .sort((a, b) =>
+      (Date.parse(a.verified_at || "") || 0) - (Date.parse(b.verified_at || "") || 0) ||
+      (a.last_seen || 0) - (b.last_seen || 0))
+    .slice(0, probeBudget);
   const probeQueue = [...probe];
   await Promise.all(Array.from({ length: 8 }, async () => {
     while (probeQueue.length) {
@@ -283,21 +417,26 @@ async function main() {
           byName.delete(it.full_name); verifiedRemoved++; continue;
         }
         it.verified_at = new Date(now).toISOString();
-        if (r.full_name && r.full_name !== it.full_name) {
+        if (r.id && it.id && r.id !== it.id) {
+          /* name was re-registered by a different repo: old enrich
+             must not transfer; treat as evict + fresh entry */
+          byName.delete(it.full_name); verifiedRemoved++; continue;
+        }
+        { /* alive: refresh metadata from the probe, keep last_seen
+             (unseen eviction still applies) and channels */
+          const oldName = it.full_name;
           const fresh = normalizeRepo(r, (it.channels || [])[0] || "recommend");
-          const keep = {
-            hook: it.hook, media: it.media, media_list: it.media_list, install: it.install,
-            summary: it.summary, summary_zh: it.summary_zh, deploy: it.deploy,
-            enriched_at: it.enriched_at, zh_checked_at: it.zh_checked_at,
-            topics_all: it.topics_all, channels: it.channels, last_seen: it.last_seen,
-            verified_at: it.verified_at,
-          };
-          byName.delete(it.full_name);
-          for (const [k, v] of byName) if (v.id && v.id === fresh.id) byName.delete(k);
-          byName.set(fresh.full_name, Object.assign(fresh, keep));
+          const channels = it.channels, lastSeen = it.last_seen;
+          mergeFresh(it, fresh, null); /* v183 fresh id/topics win */
+          it.channels = channels; it.last_seen = lastSeen;
+          if (fresh.full_name !== oldName) {
+            byName.delete(oldName);
+            for (const [k, v] of byName) if (v !== it && v.id && v.id === fresh.id) byName.delete(k);
+            byName.set(fresh.full_name, it);
+          }
         }
       } catch {
-        it.verified_at = new Date(now - 6 * DAY).toISOString(); /* retry ~1d */
+        it.verified_at = new Date(now - 2 * DAY).toISOString(); /* retry ~1d at 3d gate */
       }
     }
   }));
@@ -324,24 +463,53 @@ async function main() {
     picked.add(it);
   }
   items = [...picked].sort((a, b) => b.score - a.score).slice(0, 420);
+  /* v183 small-channel quota warning: quota seats are a floor the
+     pool is supposed to meet; when a channel cannot fill even half
+     its quota (query rot, topic drift), say so loudly in log+feed
+     instead of silently shipping a starved channel. */
+  for (const [chan, quota] of Object.entries(QUOTA)) {
+    const n = items.filter((i) => (i.channels || []).includes(chan)).length;
+    if (n < Math.ceil(quota / 2)) {
+      warnings.push(`channel ${chan} ${n}/${quota} quota`);
+      console.log(`WARNING channel ${chan} only ${n}/${quota} quota seats filled`);
+    }
+  }
 
   /* v176 gates before enrich: a doomed build must not burn up to 360
-     README fetches before discovering it will keep the previous feed. */
-  if (searchOk < 12) { console.error(`search_ok=${searchOk} below gate; keeping previous feed.json`); process.exit(1); }
+     README fetches before discovering it will keep the previous feed.
+     v183: in stale-escape mode (>6h old prev) these warn instead of
+     freezing the pool forever, down to the minViable floor. */
+  if (searchOk < 12) {
+    if (!staleEscape || items.length < minViable) {
+      console.error(`search_ok=${searchOk} below gate; keeping previous feed.json`); process.exit(1);
+    }
+    warnings.push(`search_ok=${searchOk} below gate, publishing best-effort (stale prev)`);
+    console.log(warnings[warnings.length - 1]);
+  }
   if (items.length < 200 && (prev.items || []).length >= 200) {
-    console.error(`pool collapsed to ${items.length}; keeping previous feed.json`);
-    process.exit(1);
+    if (!staleEscape || items.length < minViable) {
+      console.error(`pool collapsed to ${items.length}; keeping previous feed.json`);
+      process.exit(1);
+    }
+    warnings.push(`pool shrank to ${items.length}, publishing best-effort (stale prev)`);
+    console.log(warnings[warnings.length - 1]);
   }
   /* Enrich stale/missing README data, highest score first, bounded.
      v176: staleness is enriched_at only — slimPool deletes empty
      media_list, so "!Array.isArray(media_list)" re-enriched every
      no-media item every hour. enrichOne always stamps enriched_at. */
   const stale = (it) => !it.enriched_at || now - Date.parse(it.enriched_at) > 7 * DAY;
-  const candidates = items.filter(stale).slice(0, 360);
+  /* v183 budget shrink: cap enrich candidates by remaining time
+     (~2.5s/item at concurrency 8, keep 60s to publish) */
+  const enrichCap = Math.max(0, Math.min(360,
+    Math.floor(Math.max(0, remainingMs() - 60000) / 2500) * 8));
+  const candidates = items.filter(stale).slice(0, enrichCap);
+  if (enrichCap < 360) console.log(`enrich budget shrunk to ${enrichCap} candidates (deadline)`);
   let done = 0;
   const queue = [...candidates];
   await Promise.all(Array.from({ length: 8 }, async () => {
     while (queue.length) {
+      if (remainingMs() < 45000) break; /* publish what we have */
       const it = queue.shift();
       await enrichOne(it);
       if (++done % 60 === 0) console.log("enriched", done, "/", candidates.length);
@@ -363,26 +531,54 @@ async function main() {
     with_media: items.filter((i) => (i.media_list || []).length).length,
     with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
     search_ok: searchOk,
+    search_incomplete: searchIncomplete,
+    search_evicted: searchEvicted,
     verified_removed: verifiedRemoved,
     errors,
+    warnings,
     items,
   };
   /* v179 publish quality gate: a fresh-but-degraded pool (enrich
      outage, whole channels missing) used to overwrite a good pool
      and serve silently for an hour — patrol only checks age and
-     guards never read feed.json. Keep the previous pool instead. */
-  const chanCount = (c) => items.filter((i) => (i.channels || []).includes(c)).length;
-  const qualityBad =
+     guards never read feed.json. Keep the previous pool instead.
+     v183 compare against prev: reject only when materially WORSE
+     than what is already serving (absolute thresholds alone froze
+     the pool when prev itself was degraded — every fresh build
+     failed the same absolute bar), and never in stale-escape mode
+     above the viable floor. */
+  const chanCount = (c, list = items) => list.filter((i) => (i.channels || []).includes(c)).length;
+  const prevItems = prev.items || [];
+  const ratio = (n, d) => (d ? n / d : 0);
+  const prevEnriched = prevItems.filter((i) => i.summary || (i.media_list || []).length).length;
+  const prevMedia = prevItems.filter((i) => (i.media_list || []).length).length;
+  const absoluteBad =
     feed.enriched_count < items.length * 0.7 ||
     feed.with_media < items.length * 0.35 ||
     ["today", "new", "ai", "fun"].some((c) => chanCount(c) < 5);
-  if (qualityBad && (prev.items || []).length >= 200) {
+  const worseThanPrev = prevItems.length >= 200 && (
+    ratio(feed.enriched_count, items.length) < ratio(prevEnriched, prevItems.length) - 0.15 ||
+    ratio(feed.with_media, items.length) < ratio(prevMedia, prevItems.length) - 0.15 ||
+    ["today", "new", "ai", "fun"].some((c) => chanCount(c) < 5 && chanCount(c, prevItems) >= 10));
+  if (absoluteBad && worseThanPrev && !staleEscape) {
     console.error(`quality gate: enriched=${feed.enriched_count} media=${feed.with_media} ` +
       `today=${chanCount("today")} new=${chanCount("new")} fun=${chanCount("fun")}; keeping previous feed.json`);
     process.exit(1);
   }
-  await writeFile(OUT, JSON.stringify(feed));
-  console.log(`feed.json: ${feed.count} repos, ${feed.enriched_count} enriched, ${feed.with_media} with media, search_ok=${searchOk}`);
+  if (absoluteBad) {
+    warnings.push(`quality below absolute bar (enriched=${feed.enriched_count}/${items.length} ` +
+      `media=${feed.with_media}); publishing: ${staleEscape ? "stale prev" : "not worse than prev"}`);
+    console.log("WARNING " + warnings[warnings.length - 1]);
+  }
+  /* v183 byte budget gate */
+  const { text: finalText, bytes } = trimToBudget(feed);
+  if (byteLen(finalText) > POOL_HARD_BYTES && prevItems.length >= 200 && !staleEscape) {
+    console.error(`pool ${byteLen(finalText)}B over hard budget ${POOL_HARD_BYTES}B; keeping previous feed.json`);
+    process.exit(1);
+  }
+  if (bytes > POOL_SOFT_BYTES) console.log(`WARNING pool ${bytes}B over soft budget ${POOL_SOFT_BYTES}B after trim`);
+  await writeAtomic(OUT, finalText);
+  console.log(`feed.json: ${feed.count} repos, ${feed.enriched_count} enriched, ${feed.with_media} with media, search_ok=${searchOk}, ${byteLen(finalText)}B`);
   if (feed.count < 300) console.log("WARNING: pool below 300");
 }
 
@@ -391,28 +587,47 @@ async function enrichOnly() {
   const items = prev.items || [];
   const queue = [...items];
   let done = 0;
+  /* v183 intermediate checkpoints are atomic too, and serialized
+     through one chain so 24 workers cannot rename over each other
+     out of order. */
+  let checkpoint = Promise.resolve();
   await Promise.all(Array.from({ length: 24 }, async () => {
     while (queue.length) {
       const it = queue.shift();
       await enrichOne(it);
       if (++done % 60 === 0) {
         console.log("enriched", done, "/", items.length);
-        await writeFile(OUT, JSON.stringify({ ...prev, items })).catch(() => {});
+        const snapshot = JSON.stringify({ ...prev, items });
+        checkpoint = checkpoint.then(() => writeAtomic(OUT, snapshot)).catch(() => {});
       }
     }
   }));
+  await checkpoint;
   const now = Date.now();
   for (const it of items) it.score = scoreRepo(it, now);
   slimPool(items);
   items.sort((a, b) => b.score - a.score);
-  const feed = { ...prev, generated_at: new Date(now).toISOString(),
+  /* v183 enrich-only must not launder generated_at: it did not
+     re-search the pool, so the pool's age (patrol, fresh-skip,
+     stale-escape) must keep reflecting the last real build. */
+  const feed = { ...prev,
+    enriched_only_at: new Date(now).toISOString(),
     count: items.length,
     enriched_count: items.filter((i) => i.summary || (i.media_list || []).length).length,
     with_media: items.filter((i) => (i.media_list || []).length).length,
     with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
     items };
-  await writeFile(OUT, JSON.stringify(feed));
+  const { text, bytes } = trimToBudget(feed);
+  if (bytes > POOL_SOFT_BYTES) console.log(`WARNING pool ${bytes}B over soft budget after trim`);
+  await writeAtomic(OUT, text);
   console.log(`enrich-only: ${feed.count} repos, ${feed.with_media} with media, ${feed.with_demo} with demo gif/video`);
+}
+/* v183 strict CLI: a typo'd flag must not silently run a full build */
+const KNOWN_ARGS = new Set(["--force", "--enrich-only"]);
+const unknownArgs = process.argv.slice(2).filter((a) => !KNOWN_ARGS.has(a));
+if (unknownArgs.length) {
+  console.error(`unknown argument(s): ${unknownArgs.join(" ")} (known: --force --enrich-only)`);
+  process.exit(2);
 }
 if (process.argv.includes("--enrich-only")) enrichOnly().catch((e) => { console.error(e); process.exit(1); });
 else main().catch((e) => { console.error(e); process.exit(1); });

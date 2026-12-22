@@ -7,15 +7,26 @@
    POST /api/comments {action:"report", id}  login, 3 reports -> held
    POST /api/comments {action:"delete", id}  own comment only
    POST /api/comments {action:"review", id, approve}  owner only
-   GET  /api/comments?held=1                 owner review queue */
-import { json, getSession, validCommentKey, boolField, readJsonBody, sameOrigin, isOwner } from "../_lib/session.js";
+   GET  /api/comments?held=1                 owner review queue
+
+   v183: query modes are mutually exclusive and canonical (strict
+   query system); report insert + recount + takedown are ONE D1
+   batch and report rows are never time-purged (the old 1h purge
+   let one uid report, wait, and report again until 3 = held);
+   every write and the owner queue first prove the GitHub token
+   is still valid for the session uid; a reply is visible only
+   under a visible root. */
+import {
+  json, validCommentKey, boolField, readJsonBody, sameOrigin, isOwner,
+  strictQuery, sessionGate, verifyGitHubToken,
+  sessionCookie, legacySessionCookieClear,
+} from "../_lib/session.js";
 import { moderationVerdict } from "../_lib/moderation.js";
 
-/* v157: comment ids are positive integers; anything else is a clean
-   400, never a NaN bind or an orphan report row. */
+/* v183 strict id type: JSON number, safe positive integer only.
+   "1" / true / 1.5 / null are 400, never coerced. */
 function commentId(v) {
-  const id = Number(v);
-  return Number.isSafeInteger(id) && id > 0 ? id : 0;
+  return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : 0;
 }
 
 /* v167: pre-v167 news comments live under news/<hash>, which collides
@@ -32,9 +43,14 @@ function rowOut(r) {
   };
 }
 
-/* v161: D1 failure is a clean 503 JSON, never an unhandled 500 HTML
-   page the client's res.json() chokes on (same upstream-failure
-   system as ghFetch). */
+/* Visible = visible root, or visible reply under a visible root.
+   A held/deleted root hides its whole thread (counts included). */
+const VISIBLE_RULE = (marks) =>
+  `(c.parent_id IS NULL OR EXISTS (SELECT 1 FROM comments p
+     WHERE p.id = c.parent_id AND p.status='visible'
+       AND p.parent_id IS NULL AND p.repo IN (${marks})))`;
+
+/* v161: D1 failure is a clean 503 JSON, never an unhandled 500. */
 export async function onRequestGet(ctx) {
   try { return await commentsGet(ctx); }
   catch { return json({ error: "comments unavailable" }, 503); }
@@ -45,176 +61,261 @@ export async function onRequestPost(ctx) {
 }
 
 async function commentsGet({ request, env }) {
+  const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode" });
+  if (!q || q.size !== 1) return json({ error: "bad param" }, 400);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
-  const url = new URL(request.url);
-  /* v180 unknown query params must not bust the public edge cache
-     into per-request D1 reads (random ?x= burn) */
-  for (const k of url.searchParams.keys())
-    if (!["held", "counts", "repo"].includes(k))
-      return json({ error: "bad param" }, 400);
 
-  if (url.searchParams.get("held")) {
-    const sess = await getSession(env, request);
-    if (!isOwner(sess)) return json({ error: "forbidden" }, 403); /* v163 uid, not login */
+  if (q.has("held")) {
+    if (q.get("held") !== "1") return json({ error: "bad param" }, 400);
+    const gate = await sessionGate(env, request, { privateGet: true });
+    if (gate.response) return gate.response;
+    if (!isOwner(gate.sess)) return json({ error: "forbidden" }, 403);
+    /* v183: owner queue needs a live token for the owner uid,
+       not just a sealed cookie minted up to 90 days ago */
+    const proof = await verifyGitHubToken(gate.sess);
+    if (!proof.ok) return proof.response;
     const { results } = await env.DB.prepare(
-      "SELECT * FROM comments WHERE status='held' ORDER BY created_at ASC LIMIT 100 /* v181 oldest first, no starvation */").all();
+      "SELECT * FROM comments WHERE status='held' ORDER BY created_at ASC, id ASC LIMIT 100").all();
     return json({ held: results.map((r) => ({ ...rowOut(r), repo: r.repo, reports: r.reports })) });
   }
 
-  const countsParam = url.searchParams.get("counts");
-  if (countsParam) {
-    const repos = [...new Set(countsParam.split(","))].filter(validCommentKey).slice(0, 30); /* v167 dedupe + comment keys */
+  if (q.has("counts")) {
+    const repos = q.get("counts").split(",");
+    /* v183: every entry legal, no duplicates, <=30 — silently
+       filtering invalid entries let random variants mint cache
+       keys and D1 reads for the same logical answer */
+    if (repos.length > 30 || new Set(repos).size !== repos.length ||
+        !repos.every(validCommentKey))
+      return json({ error: "bad counts" }, 400);
+    const expanded = repos.flatMap((r) => [r, legacyNewsKey(r)].filter(Boolean));
+    const marks = expanded.map(() => "?").join(",");
+    const { results } = await env.DB.prepare(
+      `SELECT c.repo, COUNT(*) AS n FROM comments c
+       WHERE c.status='visible' AND c.repo IN (${marks})
+         AND ${VISIBLE_RULE(marks)} GROUP BY c.repo`)
+      .bind(...expanded, ...expanded).all();
+    const byKey = {};
+    for (const r of results) byKey[r.repo] = r.n;
     const counts = {};
-    if (repos.length) {
-      const expanded = repos.flatMap((r) => [r, legacyNewsKey(r)].filter(Boolean));
-      const marks = expanded.map(() => "?").join(",");
-      const { results } = await env.DB.prepare(
-        `SELECT repo, COUNT(*) AS n FROM comments
-         WHERE status='visible' AND repo IN (${marks}) GROUP BY repo`)
-        .bind(...expanded).all();
-      const byKey = {};
-      for (const r of results) byKey[r.repo] = r.n;
-      for (const r of repos) counts[r] = (byKey[r] || 0) + (byKey[legacyNewsKey(r)] || 0);
-    }
-    for (const r of repos) counts[r] = counts[r] || 0;
+    for (const r of repos) counts[r] = (byKey[r] || 0) + (byKey[legacyNewsKey(r)] || 0);
     return json({ counts }, 200, {
-      "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=60", /* v182 takedown: counts must not lag 15min at edge */
+      "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=60",
     });
   }
 
-  const repo = url.searchParams.get("repo") || "";
+  const repo = q.get("repo");
   if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
-  const keys = [repo, legacyNewsKey(repo)].filter(Boolean); /* v167 alias */
-  const keyMarks = keys.map(() => "?").join(",");
-  const { results } = await env.DB.prepare(
-    `SELECT * FROM (SELECT * FROM comments WHERE repo IN (${keyMarks}) AND status='visible' ORDER BY created_at DESC LIMIT 300) ORDER BY created_at ASC`).bind(...keys).all();
-  const byId = new Map(results.map((r) => [r.id, rowOut(r)]));
-  const roots = [];
-  for (const r of results) {
-    const node = byId.get(r.id);
-    const parent = r.parent_id && byId.get(r.parent_id);
-    if (parent) parent.replies.push(node);
-    else { if (r.parent_id) node.orphan = true; roots.push(node); } /* v181 orphan reply: reply btn must not target it */
+  const keys = [repo, legacyNewsKey(repo)].filter(Boolean);
+  const marks = keys.map(() => "?").join(",");
+  /* Roots first (newest 120), then their replies (<=480): a reply
+     can never surface without its visible root, and one giant
+     thread cannot blow up the payload. */
+  const { results: rootRows } = await env.DB.prepare(
+    `SELECT * FROM comments WHERE repo IN (${marks}) AND status='visible'
+       AND parent_id IS NULL ORDER BY created_at DESC, id DESC LIMIT 120`)
+    .bind(...keys).all();
+  const roots = rootRows.map(rowOut);
+  const byId = new Map(roots.map((r) => [r.id, r]));
+  let shown = roots.length;
+  if (roots.length) {
+    const idMarks = roots.map(() => "?").join(",");
+    const { results: replyRows } = await env.DB.prepare(
+      `SELECT * FROM comments WHERE parent_id IN (${idMarks})
+         AND status='visible' ORDER BY created_at ASC, id ASC LIMIT 480`)
+      .bind(...roots.map((r) => r.id)).all();
+    for (const r of replyRows) {
+      const parent = byId.get(r.parent_id);
+      if (parent) { parent.replies.push(rowOut(r)); shown++; }
+    }
   }
-  roots.reverse(); /* newest threads first, replies chronological */
-  /* v157: count is the real visible total, not the 300-row page size */
   const total = await env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM comments WHERE repo IN (${keyMarks}) AND status='visible'`)
-    .bind(...keys).first();
-  return json({ repo, count: total?.n ?? results.length, comments: roots }, 200, {
-    "Cache-Control": "public, max-age=0, s-maxage=15, stale-while-revalidate=30", /* v182 takedown: deleted/held comment leaves edge in ~45s worst case */
+    `SELECT COUNT(*) AS n FROM comments c
+     WHERE c.repo IN (${marks}) AND c.status='visible' AND ${VISIBLE_RULE(marks)}`)
+    .bind(...keys, ...keys).first();
+  const count = total?.n ?? shown;
+  return json({ repo, count, comments: roots, truncated: count > shown }, 200, {
+    "Cache-Control": "public, max-age=0, s-maxage=15, stale-while-revalidate=30",
   });
 }
 
+const ACTION_FIELDS = {
+  create: ["action", "repo", "body", "parent_id"],
+  report: ["action", "id"],
+  delete: ["action", "id"],
+  review: ["action", "id", "approve"],
+};
+
 async function commentsPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: "cross-origin" }, 403);
-  if (!env.DB) return json({ error: "comments unavailable" }, 503);
-  const sess = await getSession(env, request);
-  if (!sess) return json({ error: "unauthorized" }, 401);
+  const gate = await sessionGate(env, request);
+  if (gate.response) return gate.response;
+  const sess = gate.sess;
   const body = await readJsonBody(request, 16384);
   if (!body) return json({ error: "bad json" }, 400);
+  /* v183 action whitelist + per-action field whitelist: an unknown
+     action used to fall through into create. */
+  const action = body.action === undefined ? "create" : body.action;
+  if (typeof action !== "string" || !(action in ACTION_FIELDS))
+    return json({ error: "bad action" }, 400);
+  if (Object.keys(body).some((k) => !ACTION_FIELDS[action].includes(k)))
+    return json({ error: "bad field" }, 400);
+  if (action === "review" && !isOwner(sess))
+    return json({ error: "forbidden" }, 403);
+  if (!env.DB) return json({ error: "comments unavailable" }, 503);
+  /* v183: every comment write proves the token is still valid and
+     belongs to this uid (revoked token / renamed account cannot
+     keep writing or reviewing on a 90-day sealed cookie). */
+  const proof = await verifyGitHubToken(sess);
+  if (!proof.ok) {
+    if (proof.response.status === 401)
+      return json({ error: "unauthorized", status: 401 }, 401,
+        [["Set-Cookie", sessionCookie("", 0)],
+         ["Set-Cookie", legacySessionCookieClear()]]);
+    return proof.response;
+  }
   const now = Date.now();
 
-  if (body.action === "report") {
+  if (action === "report") {
     const id = commentId(body.id);
     if (!id) return json({ error: "bad id" }, 400);
-    /* v157: only visible comments by someone else can be reported —
-       no orphan report rows for nonexistent/deleted/own comments */
     const target = await env.DB.prepare(
       "SELECT uid FROM comments WHERE id=? AND status='visible'").bind(id).first();
     if (!target) return json({ error: "not found" }, 404);
     if (target.uid === sess.uid) return json({ error: "own comment" }, 400);
-    /* v179: report is rate-limited like create (atomic conditional
-       insert: 10/min, 60/hour) — unbounded report/delete loops could
-       burn the D1 daily write quota and kill comments for everyone. */
-    const ins = await env.DB.prepare(
-      `INSERT OR IGNORE INTO comment_reports (comment_id, uid, created_at)
-       SELECT ?,?,?
-       WHERE (SELECT COUNT(*) FROM comment_reports WHERE uid=? AND created_at > ?) < 10
-         AND (SELECT COUNT(*) FROM comment_reports WHERE uid=? AND created_at > ?) < 60`)
-      .bind(id, sess.uid, now, sess.uid, now - 60000, sess.uid, now - 3600000).run();
-    if (ins.meta.changes) {
-      /* v179 status guard: never resurrect a comment deleted/held
-         between the visible check and this update */
-      await env.DB.prepare(
-        `UPDATE comments SET reports = reports + 1,
-           status = CASE WHEN reports + 1 >= 3 THEN 'held' ELSE status END
-         WHERE id = ? AND status='visible'`).bind(id).run();
-    }
-    /* v181 purge report rows past the 1h rate window + honest receipt */
-    await env.DB.prepare("DELETE FROM comment_reports WHERE created_at < ?")
-      .bind(now - 3600000).run().catch(() => {});
-    return json({ ok: !!ins.meta.changes, counted: !!ins.meta.changes });
+    /* v183 atomic report: insert (unique per uid, rate-limited,
+       target still visible and not own — all inside the INSERT)
+       + recount from the report rows + takedown at 3, in ONE D1
+       batch transaction. Report rows are NEVER time-purged; they
+       are deleted only when the comment is disposed of (review /
+       author delete), so one uid can never count twice toward
+       the 3-report takedown, however long they wait. The recount
+       UPDATE is guarded so a duplicate report writes zero rows. */
+    const countReports =
+      "(SELECT COUNT(*) FROM comment_reports WHERE comment_id=?)";
+    const [ins] = await env.DB.batch([
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO comment_reports (comment_id, uid, created_at)
+         SELECT ?,?,?
+         WHERE EXISTS (SELECT 1 FROM comments
+                 WHERE id=? AND status='visible' AND uid<>?)
+           AND (SELECT COUNT(*) FROM comment_reports
+                  WHERE uid=? AND created_at > ?) < 10
+           AND (SELECT COUNT(*) FROM comment_reports
+                  WHERE uid=? AND created_at > ?) < 60`)
+        .bind(id, sess.uid, now, id, sess.uid,
+          sess.uid, now - 60000, sess.uid, now - 3600000),
+      env.DB.prepare(
+        `UPDATE comments SET reports = ${countReports},
+           status = CASE WHEN ${countReports} >= 3 THEN 'held' ELSE status END
+         WHERE id = ? AND status='visible'
+           AND (reports <> ${countReports} OR ${countReports} >= 3)`)
+        .bind(id, id, id, id, id),
+    ]);
+    if (ins.meta.changes) return json({ ok: true, counted: true });
+    const state = await env.DB.prepare(
+      `SELECT EXISTS (SELECT 1 FROM comment_reports
+                WHERE comment_id=? AND uid=?) AS dup,
+              (SELECT status FROM comments WHERE id=?) AS status,
+              (SELECT COUNT(*) FROM comment_reports
+                WHERE uid=? AND created_at > ?) AS recent_min,
+              (SELECT COUNT(*) FROM comment_reports
+                WHERE uid=? AND created_at > ?) AS recent_hour`)
+      .bind(id, sess.uid, id, sess.uid, now - 60000, sess.uid, now - 3600000)
+      .first();
+    if (state?.dup) return json({ ok: true, counted: false, duplicate: true });
+    if (state?.status !== "visible")
+      return json({ ok: false, counted: false, error: "not_visible" });
+    if ((state?.recent_min ?? 0) >= 10 || (state?.recent_hour ?? 0) >= 60)
+      return json({ error: "rate_limited", retry_after: 60 }, 429,
+        { "Retry-After": "60" });
+    return json({ ok: false, counted: false });
   }
 
-  if (body.action === "delete") {
+  if (action === "delete") {
     const id = commentId(body.id);
     if (!id) return json({ error: "bad id" }, 400);
-    /* v179: already-deleted rows must match zero rows (zero D1 row
-       writes) — the old WHERE matched forever, so looping delete on
-       one own comment burned a write per request indefinitely. */
-    const res = await env.DB.prepare(
-      "UPDATE comments SET status='deleted', body='', avatar='' WHERE id=? AND uid=? AND status<>'deleted'") /* v181 purge content */
-      .bind(id, sess.uid).run();
+    /* Own comment in any non-deleted state (held included, so the
+       author can withdraw a held comment by the id create gave
+       back). Content purged; report rows disposed of with it. */
+    const [res] = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE comments SET status='deleted', body='', avatar='', reports=0
+         WHERE id=? AND uid=? AND status<>'deleted'`).bind(id, sess.uid),
+      env.DB.prepare(
+        `DELETE FROM comment_reports WHERE comment_id=? AND EXISTS
+         (SELECT 1 FROM comments WHERE id=? AND uid=? AND status='deleted')`)
+        .bind(id, id, sess.uid),
+    ]);
     return json({ ok: !!res.meta.changes });
   }
 
-  if (body.action === "review") {
-    if (!isOwner(sess)) return json({ error: "forbidden" }, 403); /* v163 uid, not login */
+  if (action === "review") {
     const id = commentId(body.id);
     if (!id) return json({ error: "bad id" }, 400);
-    const approve = boolField(body, "approve"); /* v167: "false" string must never approve */
+    const approve = boolField(body, "approve");
     if (approve === null) return json({ error: "bad approve" }, 400);
-    /* v179: status flip + report-row cleanup in ONE D1 batch — the
-       two-step version let a fresh report land between them and be
-       deleted while its count stayed, enabling repeat counting. */
-    const stmts = [env.DB.prepare(
-      "UPDATE comments SET status=?, reports=0 WHERE id=? AND status='held'")
-      .bind(approve ? "visible" : "deleted", id)];
-    /* v181 cleanup only when the flip actually happened (reports=0
-       is set by the flip); non-held comments keep their report rows */
-    stmts.push(env.DB.prepare(
-      `DELETE FROM comment_reports WHERE comment_id=? AND EXISTS
-       (SELECT 1 FROM comments WHERE id=? AND reports=0 AND status IN ('visible','deleted'))`)
-      .bind(id, id));
-    const [res] = await env.DB.batch(stmts);
+    /* Reject purges body/avatar like author delete (the old reject
+       kept the held text in D1 forever). Report rows are cleared
+       only in the same batch as the flip that disposed of them. */
+    const [res] = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE comments SET status=?, reports=0,
+           body = CASE WHEN ? THEN body ELSE '' END,
+           avatar = CASE WHEN ? THEN avatar ELSE '' END
+         WHERE id=? AND status='held'`)
+        .bind(approve ? "visible" : "deleted", approve ? 1 : 0, approve ? 1 : 0, id),
+      env.DB.prepare(
+        `DELETE FROM comment_reports WHERE comment_id=? AND EXISTS
+         (SELECT 1 FROM comments WHERE id=? AND reports=0
+            AND status IN ('visible','deleted'))`).bind(id, id),
+    ]);
     return json({ ok: !!res.meta.changes });
   }
 
   /* create */
-  const repo = body.repo || "";
+  const repo = body.repo;
   const text = typeof body.body === "string" ? body.body.trim() : "";
   if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
   if (!text || text.length > 500) return json({ error: "bad body" }, 400);
-  const parentId = body.parent_id ? commentId(body.parent_id) : null;
-  if (body.parent_id && !parentId) return json({ error: "bad parent" }, 400);
-  if (parentId) {
-    /* v163 two-level tree: replies attach to root threads only, so the
-       tree can never grow unbounded nesting depth via the API */
-    const parentKeys = [repo, legacyNewsKey(repo)].filter(Boolean);
-    const parent = await env.DB.prepare(
-      `SELECT id FROM comments WHERE id=? AND repo IN (${parentKeys.map(() => "?").join(",")}) AND status='visible' AND parent_id IS NULL`)
-      .bind(parentId, ...parentKeys).first();
-    if (!parent) return json({ error: "bad parent" }, 400);
-  }
+  const parentId = body.parent_id === undefined || body.parent_id === null
+    ? null : commentId(body.parent_id);
+  if (parentId === 0) return json({ error: "bad parent" }, 400);
+  const parentKeys = [repo, legacyNewsKey(repo)].filter(Boolean);
+  const parentMarks = parentKeys.map(() => "?").join(",");
+  const parentOk = async () => !parentId || !!(await env.DB.prepare(
+    `SELECT id FROM comments WHERE id=? AND repo IN (${parentMarks})
+       AND status='visible' AND parent_id IS NULL`)
+    .bind(parentId, ...parentKeys).first());
+  if (!(await parentOk())) return json({ error: "bad parent" }, 400);
   const verdict = moderationVerdict(text);
   const status = verdict.held ? "held" : "visible";
-  /* v162 atomic rate limit: 3/min, 20/hour per account enforced inside
-     the INSERT itself. The old count-then-insert let parallel requests
-     all pass the count check before any of them inserted. */
+  /* Atomic insert: rate limit AND parent still a visible root at
+     insert time (EXISTS inside the INSERT — a root held/deleted
+     between the check above and here cannot collect a reply). */
   const ins = await env.DB.prepare(
     `INSERT INTO comments (repo, parent_id, uid, login, avatar, body, status, created_at)
      SELECT ?,?,?,?,?,?,?,?
      WHERE (SELECT COUNT(*) FROM comments WHERE uid=? AND created_at > ?) < 3
-       AND (SELECT COUNT(*) FROM comments WHERE uid=? AND created_at > ?) < 20`)
-    .bind(repo, parentId, sess.uid, sess.login, sess.avatar || "", text, status, now,
-      sess.uid, now - 60000, sess.uid, now - 3600000).run();
-  if (!ins.meta.changes) return json({ error: "rate_limited" }, 429);
+       AND (SELECT COUNT(*) FROM comments WHERE uid=? AND created_at > ?) < 20
+       AND (? IS NULL OR EXISTS (SELECT 1 FROM comments
+             WHERE id=? AND repo IN (${parentMarks})
+               AND status='visible' AND parent_id IS NULL))`)
+    .bind(repo, parentId, sess.uid, proof.login, proof.avatar, text, status, now,
+      sess.uid, now - 60000, sess.uid, now - 3600000,
+      parentId, parentId, ...parentKeys).run();
+  if (!ins.meta.changes) {
+    if (!(await parentOk())) return json({ error: "bad parent" }, 400);
+    return json({ error: "rate_limited", retry_after: 60 }, 429,
+      { "Retry-After": "60" });
+  }
+  const id = ins.meta.last_row_id;
   return json({
-    ok: true, held: verdict.held,
+    ok: true, held: verdict.held, id,
+    /* held: comment stays null so the client never renders it,
+       but id is returned so the author can delete it */
     comment: verdict.held ? null : {
-      id: ins.meta.last_row_id, parent_id: parentId, uid: sess.uid, login: sess.login,
-      avatar: sess.avatar || "", body: text, created_at: now, replies: [],
+      id, parent_id: parentId, uid: sess.uid, login: proof.login,
+      avatar: proof.avatar, body: text, created_at: now, replies: [],
     },
   });
 }

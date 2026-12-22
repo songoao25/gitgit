@@ -6,10 +6,12 @@
 import {
   ghFetch, readOauthCookie, unsealJSON, makeSessionCookie,
   oauthCookie, legacyOauthCookieClear, legacySessionCookieClear, REDIRECT_URI,
+  secretConfig,
 } from "../../_lib/session.js";
 import { countEventOnce } from "../../_lib/stats.js";
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet(ctx) {
+  const { request, env } = ctx;
   const url = new URL(request.url);
   const fail = (reason) => {
     const headers = new Headers({
@@ -20,7 +22,15 @@ export async function onRequestGet({ request, env }) {
     headers.append("Set-Cookie", legacyOauthCookieClear()); /* v162 migration */
     return new Response(null, { status: 302, headers });
   };
-  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return fail("soon");
+  /* v183 half-broken secret config fails the same way as absent */
+  const cfg = secretConfig(env);
+  if (!cfg.oauthConfigured || cfg.halfBroken) return fail("soon");
+  /* duplicate query keys are never a real GitHub redirect */
+  const seenKeys = new Set();
+  for (const k of url.searchParams.keys()) {
+    if (seenKeys.has(k)) return fail("state");
+    seenKeys.add(k);
+  }
 
   if (url.searchParams.get("error")) {
     console.log("oauth authorize error:", String(url.searchParams.get("error")).slice(0, 64).replace(/[^\w.-]/g, "")); /* v181 log injection */
@@ -82,7 +92,7 @@ export async function onRequestGet({ request, env }) {
       !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(me.login) ||
       !Number.isSafeInteger(me.id) || me.id <= 0) return fail("user");
 
-  await countEventOnce(env, "login", String(me.id)); /* v182 relogin loop counts once/day */
+  countEventOnce(env, "login", String(me.id), ctx); /* v183 waitUntil: redirect never waits on stats */
   const headers = new Headers({
     Location: "https://gitgit.songsong.win/?auth=ok",
     "Cache-Control": "no-store",

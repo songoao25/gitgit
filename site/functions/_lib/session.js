@@ -216,7 +216,7 @@ export async function getStarred(env, sess) {
   const page = async (n) => {
     const res = await ghFetch(sess.token,
       `/user/starred?per_page=100&page=${n}&sort=created&direction=desc`);
-    if (!res.ok) { const e = new Error(`github ${res.status}`); e.status = res.status; throw e; }
+    if (!res.ok) throw githubFailure(res); /* v183 error contract */
     const batch = await res.json().catch(() => null); /* v159 shape guard */
     if (!Array.isArray(batch)) {
       const e = new Error("github shape"); e.status = 502; throw e;
@@ -339,4 +339,206 @@ export async function readJsonBody(request, maxBytes = 8192) {
   let body;
   try { body = JSON.parse(text); } catch { return null; }
   return body && typeof body === "object" && !Array.isArray(body) ? body : null;
+}
+
+/* ---------- v183 server batch systems ---------- */
+
+/* Secret configuration, ONE reading: fully absent = feature off
+   (login says not_configured, anonymous pages keep working);
+   HALF-configured (id without secret, secret without id, or a
+   present-but-too-short secret/session secret) is a server fault
+   and every auth-dependent endpoint answers the same 503 instead
+   of pretending the visitor is anonymous / the token is dead. */
+export function secretConfig(env) {
+  const id = typeof env?.GITHUB_CLIENT_ID === "string" ? env.GITHUB_CLIENT_ID : "";
+  const secret = typeof env?.GITHUB_CLIENT_SECRET === "string" ? env.GITHUB_CLIENT_SECRET : "";
+  const sess = typeof env?.SESSION_SECRET === "string" ? env.SESSION_SECRET : "";
+  return {
+    oauthConfigured: !!id && secret.length >= 16,
+    halfBroken: (!!id !== !!secret) ||
+      (!!secret && secret.length < 16) || (!!sess && sess.length < 16),
+    sessionMaterialOk: sess.length >= 16 || secret.length >= 16,
+  };
+}
+export function notConfigured(extra = {}) {
+  return json({ error: "not_configured", ...extra }, 503);
+}
+
+/* Strict query normalisation: unknown keys, duplicate keys, empty
+   values, empty segments and non-canonical percent-encoding are
+   all 400. Encoding variants of the same logical query
+   (?repo=%61%2Fb vs ?repo=a%2Fb) otherwise mint unbounded edge
+   cache keys and burn D1/RSS per random variant. spec maps key ->
+   "encode" (raw must be encodeURIComponent(decoded), the client's
+   form), "counts" (comma-joined encodeURIComponent entries) or
+   "plain" (unreserved characters only). Returns Map or null. */
+export function strictQuery(request, spec) {
+  const url = new URL(request.url);
+  const raw = url.search.startsWith("?") ? url.search.slice(1) : "";
+  const out = new Map();
+  if (!raw) return out;
+  if (raw.length > 4096) return null;
+  for (const pair of raw.split("&")) {
+    const eq = pair.indexOf("=");
+    if (eq <= 0) return null; /* bare key / empty segment */
+    const key = pair.slice(0, eq), rawVal = pair.slice(eq + 1);
+    if (!(key in spec) || out.has(key) || !rawVal) return null;
+    let val;
+    try { val = decodeURIComponent(rawVal.replace(/\+/g, "%20")); }
+    catch { return null; }
+    const kind = spec[key];
+    const canonical = kind === "counts"
+      ? val.split(",").map(encodeURIComponent).join(",")
+      : kind === "plain" ? val : encodeURIComponent(val);
+    if (rawVal !== canonical) return null;
+    if (kind === "plain" && !/^[A-Za-z0-9._~-]+$/.test(val)) return null;
+    out.set(key, val);
+  }
+  return out;
+}
+
+/* Private expensive GET same-origin matrix. These endpoints spend
+   the signed-in user's GitHub quota / read private data, so a
+   cross-site <img>/<script> trigger (which cannot read the reply
+   but still burns quota) must not run them. Positive proof is
+   required: Sec-Fetch-Site: same-origin, or a matching Origin.
+   same-site (sibling subdomain), cross-site, a mismatching Origin,
+   "none" alone (typed URL / bookmark) and no proof at all (older
+   browser subresource, curl) are all refused. The site's own fetch
+   always carries at least one proof. */
+export function privateGetAllowed(request) {
+  const site = (request.headers.get("sec-fetch-site") || "").toLowerCase();
+  if (site && site !== "same-origin" && site !== "none") return false;
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try { return new URL(origin).origin === new URL(request.url).origin; }
+    catch { return false; }
+  }
+  return site === "same-origin";
+}
+
+/* GitHub error contract, ONE mapping site-wide:
+   401 -> 401 unauthorized (dead token, never disguised)
+   403/429 rate limit -> 429 rate_limited + retry_after (+ header)
+   403 other -> 403 forbidden; 404 -> 404 not_found;
+   422 -> 422 unprocessable; anything else -> 502. */
+export function retryAfterSeconds(headers) {
+  const ra = headers?.get?.("retry-after");
+  if (ra && /^\d+$/.test(ra.trim())) return Math.min(86400, Number(ra.trim()));
+  if (ra) {
+    const t = Date.parse(ra);
+    if (Number.isFinite(t)) return Math.max(0, Math.min(86400, Math.ceil((t - Date.now()) / 1000)));
+  }
+  const reset = Number(headers?.get?.("x-ratelimit-reset") || 0);
+  if (reset > 0) return Math.max(0, Math.min(86400, Math.ceil(reset - Date.now() / 1000)));
+  return null;
+}
+export function isRateLimited(res) {
+  return res?.status === 429 || (res?.status === 403 &&
+    (!!res.headers?.get?.("retry-after") ||
+     res.headers?.get?.("x-ratelimit-remaining") === "0"));
+}
+/* Error object carrying the contract fields (for paging helpers). */
+export function githubFailure(res) {
+  const e = new Error(`github ${res.status}`);
+  e.status = res.status;
+  e.rateLimited = isRateLimited(res);
+  e.retryAfter = e.rateLimited ? retryAfterSeconds(res.headers) : null;
+  return e;
+}
+export function githubError(resOrErr, extra = {}) {
+  const status = typeof resOrErr === "number" ? resOrErr : resOrErr?.status;
+  const rate = typeof resOrErr === "object" && resOrErr !== null &&
+    ("headers" in resOrErr ? isRateLimited(resOrErr) : !!resOrErr.rateLimited);
+  const retry = rate
+    ? ("headers" in (resOrErr || {}) ? retryAfterSeconds(resOrErr.headers)
+       : resOrErr.retryAfter ?? null)
+    : null;
+  if (status === 401) return json({ error: "unauthorized", status: 401, ...extra }, 401);
+  if (rate || status === 429) {
+    const headers = retry !== null ? { "Retry-After": String(retry) } : {};
+    return json({ error: "rate_limited", status: 429, rate_limited: true,
+      retry_after: retry, ...extra }, 429, headers);
+  }
+  if (status === 403) return json({ error: "forbidden", status: 403, ...extra }, 403);
+  if (status === 404) return json({ error: "not_found", status: 404, ...extra }, 404);
+  if (status === 422) return json({ error: "unprocessable", status: 422, ...extra }, 422);
+  return json({ error: "github_unavailable", status: status || 502, ...extra }, 502);
+}
+
+/* Live token proof for writes / owner queue: the sealed session
+   alone is not authority — the GitHub token must still be valid
+   AND belong to the session uid. Returns {ok, login, avatar} or
+   {ok:false, response} with the unified error contract. */
+export async function verifyGitHubToken(sess) {
+  const res = await ghFetch(sess.token, "/user", { timeoutMs: 5000 });
+  if (!res.ok) return { ok: false, response: githubError(res) };
+  const me = await res.json().catch(() => null);
+  if (!me || me.id !== sess.uid || !validLogin(me.login)) {
+    return { ok: false, response: json({ error: "unauthorized", status: 401 }, 401) };
+  }
+  return { ok: true, login: me.login,
+    avatar: typeof me.avatar_url === "string" ? me.avatar_url : sess.avatar || "" };
+}
+
+/* Isolate single-flight + optional short cache for private GETs.
+   Key MUST include uid (callers do), so users never share a slot.
+   ttlMs=0 coalesces only while in flight; a positive ttl replays
+   the stored status/body/headers briefly. Error responses are
+   never replayed past the in-flight window. Bounded map. */
+const privateSlots = new Map();
+export async function coalescePrivate(key, ttlMs, producer) {
+  const now = Date.now();
+  let entry = privateSlots.get(key);
+  if (entry && entry.exp <= now) { privateSlots.delete(key); entry = null; }
+  if (!entry) {
+    const promise = (async () => {
+      const res = await producer();
+      const headers = [...res.headers.entries()]
+        .filter(([k]) => k.toLowerCase() !== "set-cookie");
+      const cookies = typeof res.headers.getSetCookie === "function"
+        ? res.headers.getSetCookie() : [];
+      for (const c of cookies) headers.push(["set-cookie", c]);
+      return { status: res.status, text: await res.text(), headers };
+    })();
+    entry = { exp: ttlMs > 0 ? now + ttlMs : Infinity, promise };
+    privateSlots.set(key, entry);
+    const drop = () => {
+      if (privateSlots.get(key) === entry) privateSlots.delete(key);
+    };
+    promise.then((r) => { if (ttlMs <= 0 || r.status >= 400) drop(); }, drop);
+    if (privateSlots.size > 512) {
+      for (const [k, v] of privateSlots) if (v.exp <= now) privateSlots.delete(k);
+      while (privateSlots.size > 512)
+        privateSlots.delete(privateSlots.keys().next().value);
+    }
+  }
+  const r = await entry.promise;
+  return new Response(r.text, { status: r.status, headers: r.headers });
+}
+export function invalidatePrivate(prefix) {
+  for (const k of privateSlots.keys())
+    if (k.startsWith(prefix)) privateSlots.delete(k);
+}
+/* Cache-slot identity: uid + a fingerprint of the current token.
+   Keying by uid alone would replay private data for the cache TTL
+   after the token was revoked / the user re-logged in. The raw
+   token never enters the key. */
+export async function tokenSlot(sess) {
+  const digest = await crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode(sess.token));
+  const hex = [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${sess.uid}:${hex.slice(0, 16)}`;
+}
+
+/* Auth gate for private endpoints: same-origin proof (GETs),
+   half-broken secret config -> 503, no session -> 401. */
+export async function sessionGate(env, request, { privateGet = false } = {}) {
+  if (privateGet && !privateGetAllowed(request))
+    return { response: json({ error: "cross-origin" }, 403) };
+  if (secretConfig(env).halfBroken) return { response: notConfigured() };
+  const sess = await getSession(env, request);
+  if (!sess) return { response: json({ error: "unauthorized" }, 401) };
+  return { sess };
 }
