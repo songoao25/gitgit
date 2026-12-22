@@ -293,7 +293,13 @@ async function fillArticleImages(items, budgetMs = 3500) {
      typographic cover renders; per-image timeout shrinks to the
      remaining budget so no worker overruns the deadline. */
   const deadline = Date.now() + budgetMs;
-  const missing = items.filter((it) => !it.image);
+  /* v185: HN links are arbitrary user submissions — auto-fetching
+     them server-side bypasses the signed-article gate and can hit
+     one-shot/state-changing GETs or our own services. Only known
+     publisher feeds get cover auto-fetch; own domains never. */
+  const missing = items.filter((it) => !it.image &&
+    it.source !== "Hacker News" &&
+    !/(^|\.)songsong\.win$/i.test((() => { try { return new URL(it.url).hostname; } catch { return ""; } })()));
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(6, missing.length) }, async () => {
     while (i < missing.length) {

@@ -48,7 +48,7 @@ function rowOut(r) {
 const VISIBLE_RULE = (marks) =>
   `(c.parent_id IS NULL OR EXISTS (SELECT 1 FROM comments p
      WHERE p.id = c.parent_id AND p.status='visible'
-       AND p.parent_id IS NULL AND p.repo IN (${marks})))`;
+       AND p.parent_id IS NULL AND lower(p.repo) IN (${marks})))`;
 
 /* v161: D1 failure is a clean 503 JSON, never an unhandled 500. */
 export async function onRequestGet(ctx) {
@@ -80,7 +80,7 @@ async function commentsGet({ request, env }) {
   }
 
   if (q.has("counts")) {
-    const repos = q.get("counts").split(",");
+    const repos = q.get("counts").split(",").map((r) => r.toLowerCase()); /* v185 canonical key */
     /* v183: every entry legal, no duplicates, <=30 — silently
        filtering invalid entries let random variants mint cache
        keys and D1 reads for the same logical answer */
@@ -90,9 +90,9 @@ async function commentsGet({ request, env }) {
     const expanded = repos.flatMap((r) => [r, legacyNewsKey(r)].filter(Boolean));
     const marks = expanded.map(() => "?").join(",");
     const { results } = await env.DB.prepare(
-      `SELECT c.repo, COUNT(*) AS n FROM comments c
-       WHERE c.status='visible' AND c.repo IN (${marks})
-         AND ${VISIBLE_RULE(marks)} GROUP BY c.repo`)
+      `SELECT lower(c.repo) AS repo, COUNT(*) AS n FROM comments c
+       WHERE c.status='visible' AND lower(c.repo) IN (${marks})
+         AND ${VISIBLE_RULE(marks)} GROUP BY lower(c.repo)`)
       .bind(...expanded, ...expanded).all();
     const byKey = {};
     for (const r of results) byKey[r.repo] = r.n;
@@ -103,7 +103,7 @@ async function commentsGet({ request, env }) {
     });
   }
 
-  const repo = q.get("repo");
+  const repo = q.get("repo").toLowerCase(); /* v185 */
   if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
   const keys = [repo, legacyNewsKey(repo)].filter(Boolean);
   const marks = keys.map(() => "?").join(",");
@@ -111,7 +111,7 @@ async function commentsGet({ request, env }) {
      can never surface without its visible root, and one giant
      thread cannot blow up the payload. */
   const { results: rootRows } = await env.DB.prepare(
-    `SELECT * FROM comments WHERE repo IN (${marks}) AND status='visible'
+    `SELECT * FROM comments WHERE lower(repo) IN (${marks}) AND status='visible'
        AND parent_id IS NULL ORDER BY created_at DESC, id DESC LIMIT 120`)
     .bind(...keys).all();
   const roots = rootRows.map(rowOut);
@@ -130,7 +130,7 @@ async function commentsGet({ request, env }) {
   }
   const total = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM comments c
-     WHERE c.repo IN (${marks}) AND c.status='visible' AND ${VISIBLE_RULE(marks)}`)
+     WHERE lower(c.repo) IN (${marks}) AND c.status='visible' AND ${VISIBLE_RULE(marks)}`)
     .bind(...keys, ...keys).first();
   const count = total?.n ?? shown;
   return json({ repo, count, comments: roots, truncated: count > shown }, 200, {
@@ -155,7 +155,7 @@ async function commentsPost({ request, env }) {
   /* v183 action whitelist + per-action field whitelist: an unknown
      action used to fall through into create. */
   const action = body.action === undefined ? "create" : body.action;
-  if (typeof action !== "string" || !(action in ACTION_FIELDS))
+  if (typeof action !== "string" || !Object.hasOwn(ACTION_FIELDS, action) /* v185 */)
     return json({ error: "bad action" }, 400);
   if (Object.keys(body).some((k) => !ACTION_FIELDS[action].includes(k)))
     return json({ error: "bad field" }, 400);
@@ -273,7 +273,7 @@ async function commentsPost({ request, env }) {
   }
 
   /* create */
-  const repo = body.repo;
+  const repo = typeof body.repo === "string" ? body.repo.toLowerCase() : body.repo; /* v185 */
   const text = typeof body.body === "string" ? body.body.trim() : "";
   if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
   if (!text || text.length > 500) return json({ error: "bad body" }, 400);
@@ -283,7 +283,7 @@ async function commentsPost({ request, env }) {
   const parentKeys = [repo, legacyNewsKey(repo)].filter(Boolean);
   const parentMarks = parentKeys.map(() => "?").join(",");
   const parentOk = async () => !parentId || !!(await env.DB.prepare(
-    `SELECT id FROM comments WHERE id=? AND repo IN (${parentMarks})
+    `SELECT id FROM comments WHERE id=? AND lower(repo) IN (${parentMarks})
        AND status='visible' AND parent_id IS NULL`)
     .bind(parentId, ...parentKeys).first());
   if (!(await parentOk())) return json({ error: "bad parent" }, 400);
@@ -298,7 +298,7 @@ async function commentsPost({ request, env }) {
      WHERE (SELECT COUNT(*) FROM comments WHERE uid=? AND created_at > ?) < 3
        AND (SELECT COUNT(*) FROM comments WHERE uid=? AND created_at > ?) < 20
        AND (? IS NULL OR EXISTS (SELECT 1 FROM comments
-             WHERE id=? AND repo IN (${parentMarks})
+             WHERE id=? AND lower(repo) IN (${parentMarks})
                AND status='visible' AND parent_id IS NULL))`)
     .bind(repo, parentId, sess.uid, proof.login, proof.avatar, text, status, now,
       sess.uid, now - 60000, sess.uid, now - 3600000,

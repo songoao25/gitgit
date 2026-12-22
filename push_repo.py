@@ -67,7 +67,7 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs",
+    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)

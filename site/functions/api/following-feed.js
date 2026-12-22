@@ -13,7 +13,7 @@ export async function onRequestGet({ request, env }) {
   if (!q || q.size) return json({ error: "bad param" }, 400);
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
-  return coalescePrivate(`following:${await tokenSlot(gate.sess)}`, 20000,
+  return coalescePrivate(`following:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => followingFeed(gate.sess));
 }
 
@@ -46,7 +46,9 @@ async function followingFeed(sess) {
     const res = await ghFetch(sess.token, `/search/repositories?${params}`);
     if (!res.ok) { failures.push(res); return; }
     const data = await res.json().catch(() => null); /* v159 shape guard */
-    if (Array.isArray(data?.items)) chunksOk++;
+    if (Array.isArray(data?.items) && !data.incomplete_results) chunksOk++; /* v185 */
+    else if (Array.isArray(data?.items)) { /* incomplete: partial, keep items */ }
+    else failures.push(new Response(null,{status:502}));
     for (const r of Array.isArray(data?.items) ? data.items : []) {
       if (r?.full_name && !byName.has(r.full_name)) byName.set(r.full_name, r);
     }

@@ -15,7 +15,7 @@ export async function onRequestGet({ request, env }) {
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
   const all = q.has("all");
-  return coalescePrivate(`notifications:${await tokenSlot(gate.sess)}:${all ? 1 : 0}`, 10000,
+  return coalescePrivate(`notifications:${await tokenSlot(gate.sess)}:${all ? 1 : 0}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => listNotifications(gate.sess, all));
 }
 

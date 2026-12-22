@@ -28,7 +28,15 @@ export function countEvent(env, event) {
   } catch { /* stats must never break the action */ }
 }
 
+const statsInflight = new Map(); /* v185 parallel brush coalesce (per isolate) */
 async function dedupeAndCount(env, event, key) {
+  const slot = event + ":" + key;
+  if (statsInflight.has(slot)) return statsInflight.get(slot);
+  const work = dedupeInner(env, event, key).finally(() => statsInflight.delete(slot));
+  statsInflight.set(slot, work);
+  return work;
+}
+async function dedupeInner(env, event, key) {
   const material = env.SESSION_SECRET || env.GITHUB_CLIENT_SECRET || "";
   const cache = globalThis.caches?.default;
   if (typeof material !== "string" || material.length < 16 || !cache || !key) return;

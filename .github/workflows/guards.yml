@@ -1,11 +1,13 @@
 name: guards
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   guards:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: node --check scripts/build-feed.mjs && node --check site/app.js && node --check site/functions/_lib/enrich.js
+      - run: for f in scripts/build-feed.mjs site/app.js site/sw.js site/qr.js $(find site/functions -name '*.js'); do node --check "$f" || exit 1; done
       - run: python3 -m py_compile push_repo.py scripts/deploy-serial.py
       - run: node tests/guards.mjs

@@ -176,7 +176,7 @@ export async function getSession(env, request) {
    github error, profile degrades partial, auth/me keeps the session
    (502 is not 401), live sources skip silently. */
 export async function ghFetch(token, path, init = {}) {
-  const { timeoutMs = 8000, ...rest } = init; /* v181 caller deadline budget */
+  const { timeoutMs = 4000, /* v185 two-stage chains fit client budget */ ...rest } = init; /* v181 caller deadline budget */
   try {
     return await fetch(`https://api.github.com${path}`, {
       signal: AbortSignal.timeout(Math.max(500, timeoutMs)),
@@ -382,7 +382,7 @@ export function strictQuery(request, spec) {
     const eq = pair.indexOf("=");
     if (eq <= 0) return null; /* bare key / empty segment */
     const key = pair.slice(0, eq), rawVal = pair.slice(eq + 1);
-    if (!(key in spec) || out.has(key) || !rawVal) return null;
+    if (!Object.hasOwn(spec, key) /* v185 prototype keys */ || out.has(key) || !rawVal) return null;
     let val;
     try { val = decodeURIComponent(rawVal.replace(/\+/g, "%20")); }
     catch { return null; }

@@ -292,9 +292,17 @@ async function main() {
   const now = Date.now();
   let prev = { items: [] };
   try { prev = JSON.parse(await readFile(OUT, "utf8")); } catch { /* first build */ }
+  /* v185 shape guard: valid JSON with a bad shape (null/array/items
+     non-array/null item) used to crash before stale-escape, and
+     patrol dispatched into the same wall hourly. */
+  if (!prev || typeof prev !== "object" || Array.isArray(prev) ||
+      !Array.isArray(prev.items)) prev = { items: [] };
+  prev.items = prev.items.filter((it) => it && typeof it === "object" &&
+    typeof it.full_name === "string");
   /* v181 fresh pool: duplicate dispatch/schedule must not re-run the
      full search+enrich burn; --force overrides for manual rebuilds */
-  const prevAge = now - (Date.parse(prev.generated_at || "") || 0);
+  let prevAge = now - (Date.parse(prev.generated_at || "") || 0);
+  if (prevAge < 0) prevAge = 24 * 3600000 + 1; /* v185 future stamp = frozen pool, escape */
   if (!process.argv.includes("--force") && (prev.items || []).length >= 200 &&
       prevAge > 0 && prevAge < 50 * 60000) {
     console.log(`pool fresh (${Math.round(prevAge / 60000)}min); skipping rebuild`);
@@ -583,8 +591,10 @@ async function main() {
 }
 
 async function enrichOnly() {
-  const prev = JSON.parse(await readFile(OUT, "utf8"));
-  const items = prev.items || [];
+  let prev = JSON.parse(await readFile(OUT, "utf8"));
+  if (!prev || typeof prev !== "object" || !Array.isArray(prev.items))
+    prev = { items: [] }; /* v185 shape guard */
+  const items = prev.items.filter((it) => it && typeof it.full_name === "string");
   const queue = [...items];
   let done = 0;
   /* v183 intermediate checkpoints are atomic too, and serialized
@@ -597,7 +607,15 @@ async function enrichOnly() {
       await enrichOne(it);
       if (++done % 60 === 0) {
         console.log("enriched", done, "/", items.length);
-        const snapshot = JSON.stringify({ ...prev, items });
+        /* v185 checkpoint must be a valid slim pool with fresh
+           counts — a kill here used to leave bloated stale-count
+           feed.json on disk. */
+        const snapItems = JSON.parse(JSON.stringify(items));
+        slimPool(snapItems);
+        const snapshot = JSON.stringify({ ...prev, count: snapItems.length,
+          enriched_count: snapItems.filter((i) => i.summary || (i.media_list || []).length).length,
+          with_media: snapItems.filter((i) => (i.media_list || []).length).length,
+          items: snapItems });
         checkpoint = checkpoint.then(() => writeAtomic(OUT, snapshot)).catch(() => {});
       }
     }
@@ -618,6 +636,10 @@ async function enrichOnly() {
     with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
     items };
   const { text, bytes } = trimToBudget(feed);
+  if (bytes > POOL_HARD_BYTES) { /* v185 hard gate like main path */
+    console.error(`enrich-only pool ${bytes}B over hard budget; keeping previous`);
+    process.exit(1);
+  }
   if (bytes > POOL_SOFT_BYTES) console.log(`WARNING pool ${bytes}B over soft budget after trim`);
   await writeAtomic(OUT, text);
   console.log(`enrich-only: ${feed.count} repos, ${feed.with_media} with media, ${feed.with_demo} with demo gif/video`);

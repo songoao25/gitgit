@@ -16,6 +16,7 @@ not just that index.html references it. (v183: also index/qr sha256,
 _headers actually served, functions answering, feed pool age.)
 """
 import fcntl
+import signal
 import hashlib
 import json
 import os
@@ -50,7 +51,7 @@ def run(cmd, cwd=ROOT, env=None, timeout=900, label=None):
     used to hold the deploy lock forever with zero output, queueing
     every later deploy behind a corpse."""
     print("+", " ".join(cmd), flush=True)
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env)
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True)  # v185 own pgid
     start = time.time()
     last_beat = start
     while True:
@@ -60,7 +61,11 @@ def run(cmd, cwd=ROOT, env=None, timeout=900, label=None):
         except subprocess.TimeoutExpired:
             now = time.time()
             if now - start > timeout:
-                proc.kill()
+                # v185 kill the whole group: orphan wrangler/node
+                # grandchildren must not outlive the flock and race
+                # the next deploy (v142 class).
+                try: os.killpg(proc.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError): proc.kill()
                 try:
                     proc.wait(timeout=10)
                 except subprocess.TimeoutExpired:
@@ -153,7 +158,7 @@ SECRET_NAME = re.compile(
     r"(^\.env($|\.)|\.pem$|\.key$|\.p12$|\.keystore$|id_rsa|id_ed25519|"
     r"secret|credential|\.pass$|refresh-token|access-token|api[-_]?key)", re.I)
 JUNK_NAME = re.compile(
-    r"(^\.DS_Store$|~$|\.swp$|\.swo$|\.tmp$|\.bak$|\.orig$|^__pycache__$|"
+    r"(^\.DS_Store$|~$|\.swp$|\.swo$|\.tmp($|-)|feed\.json\.tmp-|\.bak$|\.orig$|^__pycache__$|"
     r"^\.wrangler$|^node_modules$|\.pyc$)", re.I)
 
 
@@ -287,9 +292,17 @@ def main():
                      "sync local baseline first (or --allow-downgrade)")
         if lm:
             print(f"live baseline v{lm.group(1)} -> deploying v{ver}")
+        elif "--allow-downgrade" not in args:
+            sys.exit("LIVE BASELINE UNVERIFIED (no version in live HTML); "
+                     "refusing deploy (--allow-downgrade to override)")
     except SystemExit:
         raise
-    except Exception as e:  # noqa: BLE001 - live check is best-effort preflight
+    except Exception as e:  # noqa: BLE001
+        # v185 fail-closed: anti-downgrade must not evaporate exactly
+        # when the network/live site is unhealthy.
+        if "--allow-downgrade" not in args:
+            sys.exit(f"LIVE BASELINE UNVERIFIED ({e}); refusing deploy "
+                     "(--allow-downgrade to override)")
         print("WARNING live baseline check failed:", e)
 
     scan_site()

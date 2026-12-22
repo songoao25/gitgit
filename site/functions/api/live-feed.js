@@ -24,7 +24,7 @@ export async function onRequestGet({ request, env }) {
   if (!q || q.size) return json({ error: "bad param" }, 400);
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
-  return coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 20000, () => liveFeed(gate.sess));
+  return coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */, () => liveFeed(gate.sess));
 }
 
 async function liveFeed(sess) {
@@ -36,9 +36,11 @@ async function liveFeed(sess) {
     /* v161: one upstream system — ghFetch never throws (502 branch) */
     const res = await ghFetch(sess.token, `/search/repositories?${params}`);
     if (!res.ok) { note(res); return []; }
-    sourcesOk++;
     const data = await res.json().catch(() => null); /* v159 shape guard */
-    return Array.isArray(data?.items) ? data.items : [];
+    if (!Array.isArray(data?.items)) { failures.push(new Response(null,{status:502})); return []; } /* v185 */
+    sourcesOk++;
+    if (data.incomplete_results) failures.push(new Response(null,{status:502})); /* v185 partial */
+    return data.items;
   };
   const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
   const byName = new Map();
@@ -61,7 +63,7 @@ async function liveFeed(sess) {
       const res = await ghFetch(sess.token, "/user/following?per_page=20");
       if (!res.ok) { note(res); return; }
       const rawFollowing = await res.json().catch(() => null); /* v159 shape guard */
-      const logins = (Array.isArray(rawFollowing) ? rawFollowing : [])
+      if (!Array.isArray(rawFollowing)) { failures.push(new Response(null,{status:502})); return; } const logins = rawFollowing
         .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
       /* v179 parallel chunks, same deadline system as following-feed */
       const chunks = [];
@@ -74,7 +76,7 @@ async function liveFeed(sess) {
       const res = await ghFetch(sess.token, "/user/starred?per_page=30");
       if (!res.ok) { note(res); return; }
       const rawStarred = await res.json().catch(() => null); /* v159 shape guard */
-      const starred = Array.isArray(rawStarred) ? rawStarred : [];
+      if (!Array.isArray(rawStarred)) { failures.push(new Response(null,{status:502})); return; } const starred = rawStarred;
       const langs = {}, topics = {};
       for (const r of starred) {
         if (r.language) langs[r.language] = (langs[r.language] || 0) + 1;
@@ -92,7 +94,7 @@ async function liveFeed(sess) {
       const res = await ghFetch(sess.token, "/notifications?per_page=30");
       if (!res.ok) { note(res); return; }
       const rawNotes = await res.json().catch(() => null); /* v159 shape guard */
-      const notes = Array.isArray(rawNotes) ? rawNotes : [];
+      if (!Array.isArray(rawNotes)) { failures.push(new Response(null,{status:502})); return; } const notes = rawNotes;
       const names = [...new Set(notes.map((n) => n.repository?.full_name).filter(Boolean))].slice(0, 8);
       const repos = await Promise.all(names.map(async (full) => {
         const r = await ghFetch(sess.token, `/repos/${full}`);

@@ -55,8 +55,13 @@ jobs:
           git commit -m "feed: hourly pool refresh"
           # main moves often (deploy pushes); rebase+retry instead of
           # failing the refresh on a non-fast-forward push.
+          # v185: exit inside ( ) only leaves the subshell — success
+          # used to loop 3x and still exit 1 (workflow恒红, real
+          # failures drowned). Break on success in the parent shell.
+          ok=0
           for i in 1 2 3; do
-            (git pull --rebase origin main && git push && exit 0) || git rebase --abort 2>/dev/null || true
+            if git pull --rebase origin main && git push; then ok=1; break; fi
+            git rebase --abort 2>/dev/null || true
             sleep 10
           done
-          exit 1
+          [ "$ok" = 1 ] || exit 1

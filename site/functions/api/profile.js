@@ -50,7 +50,7 @@ export async function onRequestGet({ request, env }) {
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
   const login = q.get("login");
-  return coalescePrivate(`profile:${await tokenSlot(gate.sess)}:${login.toLowerCase()}`, 30000,
+  return coalescePrivate(`profile:${await tokenSlot(gate.sess)}:${login.toLowerCase()}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => profile(gate.sess, login));
 }
 

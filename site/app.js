@@ -614,14 +614,18 @@ function toast(msg) {
 }
 /* v114 gesture arbitration (one system) ---------- */
 const GestureArbiter = {
-  owner: null, pointerId: null,
+  owner: null, pointerId: null, claimedAt: 0, /* v185 watchdog */
   rank: { sheet: 5, carousel: 4, channel: 3, ptr: 2, feed: 1 },
   claim(name, id) {
+    /* v185: a claim whose touchend landed on a detached node (feed
+       reset mid-touch) must not leak forever and kill every later
+       sheet/channel/ptr gesture. Stale claims expire. */
+    if (this.owner && Date.now() - this.claimedAt > 4000) this.release(this.owner);
     if (this.owner && this.pointerId !== id) return false;
     /* v122 priority enforced in arbiter: lower rank never steals */
     if (this.owner && this.owner !== name &&
         (this.rank[name] || 0) < (this.rank[this.owner] || 0)) return false;
-    this.owner = name; this.pointerId = id; return true;
+    this.owner = name; this.pointerId = id; this.claimedAt = Date.now(); return true;
   },
   release(name, id) {
     if (this.owner === name && (id === undefined || this.pointerId === id)) {
@@ -877,7 +881,7 @@ function openSheet(html, mode = "", reopen = null, opts = {}) {
   sheetBodyEl.scrollTop = 0;
   const scrollGen = ++sheetScrollGen;
   requestAnimationFrame(() => { if (scrollGen === sheetScrollGen && sheetBodyEl.scrollTop < 2) sheetBodyEl.scrollTop = 0; });
-  if (sheetOpen) { setSheetFull(false); syncSheetInert(); syncCardInert(); focusSheet(); return sheetGen; }
+  if (sheetOpen) { if (!opts.keepFull) setSheetFull(false); syncSheetInert(); syncCardInert(); focusSheet(); return sheetGen; } /* v185 enrich redraw keeps full */
   if (!sheetHist) {
     /* adopt a still-current marker (reopen during closing spring,
        before the sync history.back() lands) instead of stacking one */
@@ -1277,6 +1281,11 @@ async function translateChunk(text, src) {
   if (!out || /QUERY LENGTH LIMIT|INVALID|NO QUERY|MYMEMORY WARNING/i.test(out)) throw new Error("translate empty");
   return out;
 }
+let trActive = 0; const trQueue = []; /* v185 cap: windowed feed built 29 cards x2 translations at once */
+function trSlot() { return new Promise((res) => {
+  const go = () => { trActive++; res(() => { trActive--; trQueue.shift()?.(); }); };
+  trActive < 4 ? go() : trQueue.push(go);
+}); }
 async function translateText(text) {
   const src = textLang(text);
   if (!src || src === trTargetBase()) return text;
@@ -1284,7 +1293,7 @@ async function translateText(text) {
   const hit = trCacheGet(key);
   if (hit) return hit;
   if (trInflight.has(key)) return trInflight.get(key); /* dedupe */
-  const job = (async () => {
+  const job = (async () => { const releaseTr = await trSlot(); try {
   // MyMemory caps q length; split long summaries at sentence bounds.
   const chunks = [];
   let rest = String(text).trim();
@@ -1302,7 +1311,7 @@ async function translateText(text) {
   const out = parts.join(trTargetBase() === "zh" ? "" : " ");
   trCacheSet(key, out);
   return out;
-  })();
+  } finally { releaseTr(); } })();
   trInflight.set(key, job);
   try { return await job; } finally { trInflight.delete(key); }
 }
@@ -1611,8 +1620,8 @@ function infoSlideHTML(x, it) {
 }
 function slideHTML(x, first, it) {
   if (x.t === "info") return `<div class="slide slide-info">${infoSlideHTML(x, it)}</div>`;
-  if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="${first ? "auto" : "metadata"}" data-load="slide" data-err="slide"></video></div>`;
-  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:${esc(cssMediaUrl(x.u))}">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(mediaSrc(x.u))}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" data-load="slide" data-err="slide"></div>`;
+  if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" /* v185 windowed cards: no eager video */ data-load="slide" data-err="slide"></video></div>`;
+  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:${esc(cssMediaUrl(x.u))}">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" /* v185 29-card window must not eager-load */ decoding="async" data-load="slide" data-err="slide"></div>`;
 }
 function summarySources(it) {
   /* ordered by content language; summary_zh is a candidate only for
@@ -1701,14 +1710,14 @@ function cardHTML(it) {
   const smart = smartTags(it);
   return `
   <div class="card-inner">
-    <div class="media" data-act="detail">
+    <div class="media" data-act="detail" role="button" tabindex="0" aria-label="${esc(T.detailLabel)} ${esc(it.full_name)}">
       <div class="carousel">${slides.map((x, i) => slideHTML(x, i === 0, it)).join("")}</div>
       ${slides.length > 1 ? `<span class="media-badge">${esc(mediaKindLabel(slides[0]))}</span>
       <div class="carousel-dots">${slides.map((_, i) => `<span class="dot${i === 0 ? " on" : ""}"></span>`).join("")}</div>` : ""}
     </div>
     <div class="card-info">
       ${authorRowHTML(it, "", false)}
-      <h2 class="repo-title" data-act="detail">${esc(it.name)}</h2>
+      <h2 class="repo-title" data-act="detail" role="button" tabindex="0">${esc(it.name)}</h2>
       <p class="hook">${esc(shortHook(it))}</p>
       <p class="card-summary">${esc(cardSummary(it))}</p>
       <div class="stats">
@@ -3439,6 +3448,13 @@ function renderDeskNav() {
     else openSettings();
   }));
 }
+/* v185 arbiter leak guard: any pointer end anywhere releases a
+   claim whose feed node was detached by a reset mid-touch. */
+for (const ev of ["pointerup", "pointercancel", "touchend", "touchcancel"])
+  addEventListener(ev, () => {
+    if (GestureArbiter.owner && GestureArbiter.owner !== "sheet")
+      GestureArbiter.release(GestureArbiter.owner);
+  }, { passive: true, capture: true });
 /* Channel tabs (v42 text tabs + sliding underline, free scroll; */
 function chanHint() { /* v127: no arrow, no fade mask — tabs plain */ }
 function fitChannels() {
@@ -3453,7 +3469,21 @@ for (const ev of ["touchmove", "wheel", "pointerdown"])
     if (ev === "pointerdown" && e.pointerType === "mouse" && e.button !== 0) return;
     e.currentTarget.dataset.userScrolled = "1";
   }, { passive: true });
-let railResizeT = 0; addEventListener("resize", () => { fitChannels(); clearTimeout(railResizeT); railResizeT = setTimeout(() => { if (isDesktop()) renderDetailRail(settledItem()); }, 180); }); /* v135 resize debounce */
+let railResizeT = 0, lastFeedH = 0;
+addEventListener("resize", () => {
+  fitChannels();
+  /* v185 rotation/resize: card height is 100svh, scrollTop is px —
+     re-anchor to the settled card index or position jumps screens. */
+  const h = feedEl.clientHeight;
+  if (lastFeedH && h && Math.abs(h - lastFeedH) > 40 && currentView === "home") {
+    const idx = Math.round(feedEl.scrollTop / lastFeedH);
+    requestAnimationFrame(() => { feedEl.scrollTop = idx * feedEl.clientHeight; });
+  }
+  if (h) lastFeedH = h;
+  clearTimeout(railResizeT);
+  railResizeT = setTimeout(() => { if (isDesktop()) renderDetailRail(settledItem()); }, 180);
+}); /* v135/v185 */
+lastFeedH = feedEl.clientHeight;
 
 let detailToken = 0;
 async function openDetail(it) {
@@ -3959,6 +3989,7 @@ async function loadReadmeInto(el, detail) {
 
 function renderDetail(detail, keepScroll = false, replace = false) {
   const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
+  const focusCap = replace ? captureFocus(sheetBodyEl) : null; /* v185 */
   openSheet(`
     <h2 class="detail-title" data-sheet-detail="${esc(detail.full_name)}">${esc(shortHook(detail))}</h2>
     <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
@@ -3994,13 +4025,19 @@ function renderDetail(detail, keepScroll = false, replace = false) {
         <button class="btn" id="detailLater">${ICONS.bookmark}${T.later}</button>
       </div>
       <button class="btn danger-ghost detail-not-interested" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
-    </div>`, "", () => renderDetail(detail, true, true), { replace }); /* v183 */
+    </div>`, "", () => renderDetail(detail, true, true), { replace, keepFull: replace }); /* v183/v185 */
   /* v177: wire ONLY inside this sheet. Document-scope binding
      stacked another click listener on every persistent
      [data-topic]/gallery node (rail, discover, cards) each time a
      detail opened — topic clicks then fired openTopicFeed N times. */
-  sheetBodyEl.querySelectorAll(".gallery-item img").forEach((img) =>
-    img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
+  sheetBodyEl.querySelectorAll(".gallery-item img").forEach((img) => {
+    img.tabIndex = 0; img.setAttribute("role", "button"); /* v185 keyboard */
+    img.setAttribute("aria-label", T.gallery);
+    const openImg = () => window.open(img.src, "_blank", "noopener");
+    img.addEventListener("click", openImg);
+    img.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openImg(); } });
+  });
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
   loadReadmeInto(sheetBodyEl.querySelector("#detailSummary"), detail);
   wireTranslate(sheetBodyEl.querySelector("#detailSummary"), readmeSummaryText(detail),
@@ -4018,6 +4055,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
     copyText(detail.install);
   });
   if (keepScroll) { sheetScrollGen++; sheetBodyEl.scrollTop = scroll; } /* v180 */
+  if (focusCap) restoreFocus(sheetBodyEl, focusCap); /* v185 */
 }
 function markNotInterested(it, card) {
   notInterested.add(it.full_name);
@@ -4083,7 +4121,14 @@ function wireCard(card, it) {
       return;
     }
     lastTap = now;
-    clickTimer = setTimeout(() => openDetail(it), 330);
+    /* v185: single-tap timer must not hijack a view the user already
+       left (swiped on / navigated) within the 330ms window. */
+    const viewAtTap = currentView, modeAtTap = feedMode;
+    clickTimer = setTimeout(() => {
+      if (!card.isConnected || currentView !== viewAtTap || feedMode !== modeAtTap) return;
+      if (settledItem()?.full_name !== it.full_name) return;
+      openDetail(it);
+    }, 330);
   });
   wireAuthorRow(card);
   wireTranslate(card.querySelector(".hook"), shortHook(it));
@@ -4331,6 +4376,7 @@ document.addEventListener("keydown", (e) => {
     track.scrollBy({ left: (e.key === "ArrowLeft" ? -1 : 1) * track.clientWidth, behavior: reducedMotion ? "auto" : "smooth" });
     return;
   }
+  if (e.key === "Enter" && it && !/BUTTON|A/.test(ae?.tagName || "")) { openDetail(it); return; } /* v185 */
   if (k === "s" && it && it.kind !== "news") { toggleStar(it, card); return; }
   if (k === "f" && it && it.kind !== "news") { openForkSheet(it); return; }
   if (k === "l" && it) { toggleLater(it); return; }
@@ -4342,6 +4388,17 @@ document.addEventListener("keydown", (e) => {
   const dir = (e.key === "ArrowUp" || k === "k") ? -1 : 1;
   feedEl.scrollBy({ top: dir * feedEl.clientHeight, behavior: reducedMotion ? "auto" : "smooth" });
 });
+/* v185 iOS keyboard: dvh does not shrink for the soft keyboard;
+   track visualViewport and lift the sheet above it. */
+if (window.visualViewport) {
+  const syncKb = () => {
+    const kb = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop);
+    document.documentElement.style.setProperty("--kb", kb + "px");
+  };
+  visualViewport.addEventListener("resize", syncKb);
+  visualViewport.addEventListener("scroll", syncKb);
+  syncKb();
+}
 renderDeskNav();
 
 /* boot ---------- */
@@ -5104,7 +5161,7 @@ function newsCardHTML(it) {
     : new Date(it.published).toLocaleDateString(LANG === "zh" ? "zh-CN" : "en-US"); /* v171 UI locale, not OS */
   return `
   <div class="card-inner">
-    <div class="media news-media" data-act="news" style="--slide-img:${esc(cssMediaUrl(it.image))}">
+    <div class="media news-media" data-act="news" role="button" tabindex="0" aria-label="${esc(T.detailLabel)}" style="--slide-img:${esc(cssMediaUrl(it.image))}">
       <div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)} · ${esc(T.newsTag)}</span><span class="fb-name news-fb-title">${esc(it.title)}</span></div>
       ${it.image ? `<img class="news-img" src="${esc(mediaSrc(it.image))}" alt="" loading="lazy" data-load="news" data-err="remove">` : ""}
       <span class="media-badge">${esc(T.newsTag)}</span>
@@ -5115,7 +5172,7 @@ function newsCardHTML(it) {
         <span>${esc(it.source)}</span><span class="news-when">${esc(when)}</span>
         ${trToggleHTML()}
       </div>
-      <h2 class="repo-title news-title" data-act="news">${esc(it.title)}</h2>
+      <h2 class="repo-title news-title" data-act="news" role="button" tabindex="0">${esc(it.title)}</h2>
       <p class="card-summary news-summary">${esc(it.summary || "")}</p>
     </div>
   </div>
@@ -5718,7 +5775,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=184") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=185") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -6052,6 +6109,7 @@ function renderNotifList() {
     : emptyState(ICONS.bell, T.notifEmpty));
   list.querySelectorAll(".notif-row").forEach((row) =>
     row.addEventListener("click", async () => {
+      const tok = (renderNotifList._t = (renderNotifList._t || 0) + 1); /* v185 */
       const item = notifItems.find((x) => String(x.id) === row.dataset.id);
       if (item?.unread) {
         item.unread = false; row.classList.remove("unread");
@@ -6061,8 +6119,14 @@ function renderNotifList() {
           body: JSON.stringify({ id: item.id }) }, 9000).catch(() => {});
       }
       if (row.dataset.repo && validFullName(row.dataset.repo)) {
-        try { openDetail(borrowFromPool(normalizeRepo(await ghDirect(`/repos/${row.dataset.repo}`)))); }
-        catch { window.open(`https://github.com/${row.dataset.repo}`, "_blank", "noopener"); }
+        try {
+          const repo = normalizeRepo(await ghDirect(`/repos/${row.dataset.repo}`));
+          if (tok !== renderNotifList._t || currentView !== "notifications") return;
+          openDetail(borrowFromPool(repo));
+        } catch {
+          if (tok !== renderNotifList._t) return;
+          toast(T.loadFailed || "GitHub"); /* v185 popup-blocked window.open after await = silent */
+        }
       }
     }));
 }
