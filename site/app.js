@@ -154,6 +154,17 @@ document.addEventListener("error", (e) => {
 }, true);
 const mediaLoaded = (e) => {
   const t = e.target, k = t && t.dataset && t.dataset.load;
+  /* v151 invalid upstream media loads as transparent placeholder:
+     route it through the same removal path as a real load error so
+     avatar initials / typographic fallbacks reappear, never blank. */
+  if (t && t.getAttribute && (t.getAttribute("src") || "").startsWith("data:image/gif;base64,R0lGODlhAQAB")) {
+    const err = t.dataset && t.dataset.err;
+    if (err === "remove") t.remove();
+    else if (err === "hide") t.style.visibility = "hidden";
+    else if (err === "slide") t.closest(".slide")?.classList.add("slide-broken");
+    else if (err === "gallery") t.closest(".gallery-item")?.remove();
+    return;
+  }
   if (!k) return;
   if (k === "news") { if (t.naturalWidth >= 600 && t.naturalHeight >= 300) t.classList.add("loaded"); else t.remove(); }
   else if (k === "slide") { t.classList.add("loaded"); t.closest(".slide")?.classList.add("slide-loaded"); }
@@ -178,6 +189,25 @@ function safeHref(u) {
   if (/^[^\s/]+\.[^\s/]+/.test(u)) return "https://" + u;
   return "";
 }
+/* v151 safe media URL system: upstream-controlled img/video/CSS-url
+   values share safeMedia — http/https only (protocol-relative gets
+   https:), every other scheme/control-char smuggling rejected.
+   esc() alone cannot protect style="--slide-img:url('…')": the HTML
+   parser decodes &#39; back to a quote before CSS parsing, so a media
+   URL containing ');… could inject extra declarations. cssMediaUrl
+   JSON-encodes the string, sealing the CSS context. Invalid media
+   renders a transparent placeholder that mediaLoaded removes via
+   data-err, restoring avatar-initial / typographic fallbacks. */
+const MEDIA_FALLBACK = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+function safeMedia(u) {
+  if (!u) return "";
+  u = String(u).replace(/[\u0000-\u0020\u007f]/g, "");
+  if (/^https?:\/\//i.test(u)) return u;
+  if (/^\/\//.test(u)) return "https:" + u;
+  return "";
+}
+const mediaSrc = (u) => safeMedia(u) || MEDIA_FALLBACK;
+const cssMediaUrl = (u) => { const v = safeMedia(u); return v ? `url(${JSON.stringify(v)})` : "none"; };
 const fmt = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n || 0);
 
 /* apple-motion springs (sampled, WAAPI) ---------- */
@@ -292,7 +322,7 @@ async function ensureAuth() {
 function renderAuthBtn() {
   const btn = $("#authBtn");
   if (auth.user) {
-    btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(auth.user.avatar)}" alt="" data-err="remove"><span class="auth-name">${esc(auth.user.login)}</span>`;
+    btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(mediaSrc(auth.user.avatar))}" alt="" data-err="remove"><span class="auth-name">${esc(auth.user.login)}</span>`;
     btn.setAttribute("aria-label", T.loggedInAs(auth.user.login));
   } else if (auth.state !== "ready") {
     btn.textContent = T.login; /* v129 never bare ellipsis */
@@ -1045,7 +1075,7 @@ const itemByFull = new Map();
 /* Cover chain: OG first (complete 2:1), then README demo media, then a */
 function coverSources(it) {
   const og = `https://opengraph.githubassets.com/1/${it.full_name}`;
-  return [...new Set([og, it.media].filter(Boolean))];
+  return [...new Set([og, safeMedia(it.media)].filter(Boolean))];
 }
 /* Smart media: README demo video/GIF/screenshots mined at pool build, */
 /* Media quality gate (v33): banners/buttons/badges/low-info images */
@@ -1157,8 +1187,8 @@ function infoSlideHTML(x, it) {
 }
 function slideHTML(x, first, it) {
   if (x.t === "info") return `<div class="slide slide-info">${infoSlideHTML(x, it)}</div>`;
-  if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(x.u)}" muted loop playsinline preload="${first ? "auto" : "metadata"}" data-load="slide" data-err="slide"></video></div>`;
-  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:url('${esc(x.u)}')">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(x.u)}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" data-load="slide" data-err="slide"></div>`;
+  if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="${first ? "auto" : "metadata"}" data-load="slide" data-err="slide"></video></div>`;
+  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:${esc(cssMediaUrl(x.u))}">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(mediaSrc(x.u))}" alt="" loading="${first ? "eager" : "lazy"}" decoding="async" data-load="slide" data-err="slide"></div>`;
 }
 function cardSummary(it) {
   /* v149 language-consistent summary: zh pool summary only in zh UI,
@@ -1175,7 +1205,7 @@ function authorRowHTML(it, cls = "", withFollow = true) {
   const following = followingSet.has(String(it.owner).toLowerCase());
   return `<div class="author-line ${cls}">
     <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
-      <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" data-err="remove"></span><span class="author-name">${esc(it.owner)}</span><span class="chev" aria-hidden="true">›</span>
+      <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="remove"></span><span class="author-name">${esc(it.owner)}</span><span class="chev" aria-hidden="true">›</span>
     </button>
     ${!withFollow || self ? "" : `<button class="follow-pill${following ? " on" : ""}" data-follow="${esc(it.owner)}" aria-pressed="${following}">${following ? T.followingBtn : T.follow}</button>`}
   </div>`;
@@ -1187,7 +1217,7 @@ function railAuthorHTML(it) {
   const following = followingSet.has(String(it.owner).toLowerCase());
   return `<div class="rail-author">
     <button class="rail-avatar-btn" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
-      <span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(it.avatar)}" alt="" loading="lazy" data-err="remove">
+      <span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="remove">
     </button>
     ${self || following ? "" :
       `<button class="rail-plus" data-follow-plus="${esc(it.owner)}" aria-label="${T.follow} ${esc(it.owner)}">+</button>`}
@@ -1598,6 +1628,7 @@ function ambSlideUrl(slide) {
   return vid?.currentSrc || vid?.src || img?.currentSrc || img?.src || "";
 }
 function ambEnsure(url, vid, done) {
+  url = safeMedia(url);
   if (!url) return;
   if (ambCache.has(url)) { const c = ambCache.get(url); if (c) done(c); return; }
   const finish = (colors) => { ambCache.set(url, colors); if (colors) done(colors); };
@@ -1706,7 +1737,7 @@ const observer = new IntersectionObserver((entries) => {
       next.querySelectorAll(".media img").forEach((img) => { if (img.loading === "lazy") img.loading = "eager"; });
       const item = itemByFull.get(next.dataset.full);
       if (item) for (const x of carouselSlides(item).slice(0, 2))
-        if (x.t !== "video") { const pre = new Image(); pre.src = x.u; }
+        if (x.t !== "video" && safeMedia(x.u)) { const pre = new Image(); pre.src = safeMedia(x.u); }
     }
     for (const near of [cards[idx + 1], cards[idx - 1]]) {
       const nFull = near?.dataset.full;
@@ -2490,8 +2521,8 @@ function renderDetailRail(it) {
       </div>
       <div class="detail-rail-sec gallery-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
         <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
-          ${x.t === "video" ? `<video src="${esc(x.u)}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
-            : `<img src="${esc(x.u)}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery">`}
+          ${x.t === "video" ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
+            : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
       <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><div id="drSummary" class="readme-summary">${esc(cleanSummary((LANG === "zh" && d.summary_zh) || d.summary || d.description || T.noSummary))}</div></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
@@ -2535,7 +2566,7 @@ function renderNewsRail(it, rail) {
   rail.dataset.enriched = "";
   const token = ++detailRailToken;
   const cover = it.image
-    ? `<figure class="gallery-item news-rail-cover"><img src="${esc(it.image)}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery"><figcaption>${esc(T.newsImage)}</figcaption></figure>`
+    ? `<figure class="gallery-item news-rail-cover"><img src="${esc(mediaSrc(it.image))}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery"><figcaption>${esc(T.newsImage)}</figcaption></figure>`
     : `<div class="news-smart-cover" role="img" aria-label="${esc(it.source)}"><span class="nsc-source">${esc(it.source)}</span><span class="nsc-title">${esc(it.title)}</span><span class="nsc-tag">${esc(T.newsTag)}</span></div>`;
   const railSwap = rail.dataset.paintedFull !== it.full_name;
   rail.dataset.paintedFull = it.full_name;
@@ -2577,7 +2608,7 @@ function renderNewsRail(it, rail) {
       const imgs = (art.images || []).filter(Boolean);
       const gal = rail.querySelector("#nrGallery");
       if (gal && imgs.length && (imgs.length > 1 || !it.image))
-        gal.innerHTML = `<p class="sheet-label gallery-label">${esc(T.newsImage)}</p><div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery"><figcaption>${esc(T.newsImage)}</figcaption></figure>`).join("")}</div>`;
+        gal.innerHTML = `<p class="sheet-label gallery-label">${esc(T.newsImage)}</p><div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item"><img src="${esc(mediaSrc(src))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery"><figcaption>${esc(T.newsImage)}</figcaption></figure>`).join("")}</div>`;
     })
     .catch(() => { if (token === detailRailToken) rail.querySelector("#nrBody .news-loading")?.remove(); });
 }
@@ -2700,9 +2731,9 @@ function mdInline(t, detail) {
   let out = esc(t);
   out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
   out = out.replace(/\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)\]\(([^)\s]+)\)/g,
-    (m, alt, src, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(readmeResolve(src, detail))}" alt="${alt}" loading="lazy" data-err="remove"></a>`);
+    (m, alt, src, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`);
   out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
-    (m, alt, src) => `<img class="md-img" src="${esc(readmeResolve(src, detail))}" alt="${alt}" loading="lazy" data-err="remove">`);
+    (m, alt, src) => `<img class="md-img" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove">`);
   out = out.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
     (m, txt, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener">${txt}</a>`);
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
@@ -2761,12 +2792,12 @@ function renderMarkdown(md, detail) {
     if (/<picture/i.test(line)) { const buf=[];
       while (i<lines.length && !/<\/picture>/i.test(lines[i])) buf.push(lines[i++]); i++;
       const src=(buf.join(" ").match(/<img[^>]+src=["']([^"']+)["']/i)||[])[1]||"";
-      if (src) html.push(`<img class="md-img" src="${esc(readmeResolve(src,detail))}" alt="" loading="lazy" data-err="remove">`);
+      if (src) html.push(`<img class="md-img" src="${esc(mediaSrc(readmeResolve(src,detail)))}" alt="" loading="lazy" data-err="remove">`);
       continue; }
     const imgTag=line.match(/<img[^>]+src=["']([^"']+)["'][^>]*>/i);
     if (imgTag && line.replace(/<[^>]+>/g,"").trim()==="") {
       const badge=/shields\.io|badge/i.test(imgTag[1]);
-      html.push(`<p class="${badge?"md-badges":""}"><img class="${badge?"md-badge":"md-img"}" src="${esc(readmeResolve(imgTag[1],detail))}" alt="" loading="lazy" data-err="remove"></p>`); i++; continue; }
+      html.push(`<p class="${badge?"md-badges":""}"><img class="${badge?"md-badge":"md-img"}" src="${esc(mediaSrc(readmeResolve(imgTag[1],detail)))}" alt="" loading="lazy" data-err="remove"></p>`); i++; continue; }
     if (isBadgeLine(line)) { html.push(`<p class="md-badges">${mdInline(line.trim(),detail)}</p>`); i++; continue; }
     const buf=[line.trim()]; i++;
     while (i<lines.length && lines[i].trim() && !/^(#{1,6}\s|```|\s*>|\s*([-*+]|\d+[.)])\s)/.test(lines[i])) buf.push(lines[i++].trim());
@@ -2801,8 +2832,8 @@ function renderDetail(detail, keepScroll = false) {
     <div class="gallery">${slides.map((x) => `
       <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
         ${x.t === "video"
-          ? `<video src="${esc(x.u)}" muted loop playsinline autoplay preload="metadata" data-load="gallery" data-err="gallery"></video>`
-          : `<img src="${esc(x.u)}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
+          ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline autoplay preload="metadata" data-load="gallery" data-err="gallery"></video>`
+          : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
     <p class="sheet-label">README ${readmeLabelHtml(detail)}</p>
@@ -3422,7 +3453,7 @@ function renderProfile() {
     actions: `<button class="icon-btn" id="profileShare" aria-label="${T.share}">${ICONS.share}</button><button class="icon-btn" id="profileSettings" aria-label="${T.settings}">${ICONS.gear}</button>` }) + `
   <div class="profile-head">
     <div class="profile-row">
-      <span class="avatar-wrap profile-avatar-wrap"><span class="avatar-fallback">${esc((u.login||"?")[0].toUpperCase())}</span><img class="profile-avatar" src="${esc(u.avatar)}" alt="" data-err="remove"></span>
+      <span class="avatar-wrap profile-avatar-wrap"><span class="avatar-fallback">${esc((u.login||"?")[0].toUpperCase())}</span><img class="profile-avatar" src="${esc(mediaSrc(u.avatar))}" alt="" data-err="remove"></span>
       <div class="profile-counts">
         <span><b>${fmt(totalStars)}</b><small>${T.likesCount}</small></span>
         <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.following)}</b><small>${T.followingCount}</small></span>
@@ -3586,7 +3617,7 @@ async function renderDiscover(force = false) {
       b.addEventListener("click", () => openTopicFeed(`lang:${b.dataset.lang}`)));
     $("#hotAuthors").innerHTML = authors.map((it) => `
       <button class="author-row" data-login="${esc(it.owner)}">
-        <img src="${esc(it.avatar)}" alt="" loading="lazy">
+        <img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="hide">
         <span class="author-main"><b>${esc(it.owner)}</b><small>${esc(shortHook(it))}</small></span>
         <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
       </button>`).join("");
@@ -3614,7 +3645,7 @@ function renderRightRail(items) {
   rail.dataset.done = "1";
   rail.innerHTML = `<h3>${T.hotAuthors}</h3>` + authors.map((it) => `
     <button class="author-row" data-login="${esc(it.owner)}">
-      <img src="${esc(it.avatar)}" alt="" loading="lazy">
+      <img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="hide">
       <span class="author-main"><b>${esc(it.owner)}</b><small>${esc(it.name)}</small></span>
       <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
     </button>`).join("");
@@ -3674,7 +3705,7 @@ function renderSettings() {
     <h3 class="settings-title">${T.account}</h3>
     <div class="settings-card">
       ${auth.user
-        ? `<div class="settings-row"><img class="settings-avatar" src="${esc(auth.user.avatar)}" alt=""><span>@${esc(auth.user.login)}</span></div>
+        ? `<div class="settings-row"><img class="settings-avatar" src="${esc(mediaSrc(auth.user.avatar))}" alt="" data-err="hide"><span>@${esc(auth.user.login)}</span></div>
            <button class="settings-row-btn" id="settingsLogout">${T.logout}</button>`
         : `<div class="settings-row"><span>${T.notLoggedIn}</span></div>
            <button class="settings-row-btn" id="settingsLogin">${T.loginBtn}</button>`}
@@ -3825,9 +3856,9 @@ function newsCardHTML(it) {
     : new Date(it.published).toLocaleDateString();
   return `
   <div class="card-inner">
-    <div class="media news-media" data-act="news" style="--slide-img:url('${esc(it.image || "")}')">
+    <div class="media news-media" data-act="news" style="--slide-img:${esc(cssMediaUrl(it.image))}">
       <div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)} · ${esc(T.newsTag)}</span><span class="fb-name news-fb-title">${esc(it.title)}</span></div>
-      ${it.image ? `<img class="news-img" src="${esc(it.image)}" alt="" loading="lazy" data-load="news" data-err="remove">` : ""}
+      ${it.image ? `<img class="news-img" src="${esc(mediaSrc(it.image))}" alt="" loading="lazy" data-load="news" data-err="remove">` : ""}
       <span class="media-badge">${esc(T.newsTag)}</span>
     </div>
     <div class="card-info news-info">
@@ -3851,7 +3882,7 @@ function openNewsPost(it) {
   const imgLabel = T.newsImage;
   const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label gallery-label">${imgLabel}</p>
     <div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item">
-      <img src="${esc(src)}" alt="" loading="eager" decoding="async"
+      <img src="${esc(mediaSrc(src))}" alt="" loading="eager" decoding="async"
         data-load="gallery" data-err="gallery">
       <figcaption>${imgLabel}</figcaption></figure>`).join("")}</div>` : "";
   openSheet(`
@@ -3907,7 +3938,7 @@ function openNewsSharePreview(it) {
   openSheet(`
     <h2>${T.posterPreview}</h2>
     <div class="share-card">
-      ${it.image ? `<img class="share-card-img" src="${esc(it.image)}" alt="" data-err="remove">` : ""}
+      ${it.image ? `<img class="share-card-img" src="${esc(mediaSrc(it.image))}" alt="" data-err="remove">` : ""}
       <div class="share-card-body">
         <p class="share-card-src">${esc(T.newsTag)} · ${esc(it.source)}</p>
         <h3>${esc(it.title)}</h3>
@@ -3988,7 +4019,7 @@ function relTime(ts) {
 function commentNode(c, depth) {
   const mine = auth.user && auth.user.login === c.login;
   return `<div class="comment" style="--depth:${Math.min(depth, 3)}">
-    <img class="comment-avatar" src="${esc(c.avatar || `https://github.com/${encodeURIComponent(c.login)}.png?size=72`)}" alt="" loading="lazy" data-err="hide">
+    <img class="comment-avatar" src="${esc(mediaSrc(c.avatar || `https://github.com/${encodeURIComponent(c.login)}.png?size=72`))}" alt="" loading="lazy" data-err="hide">
     <div class="comment-main">
       <div class="comment-head"><b>@${esc(c.login)}</b><span>${esc(relTime(c.created_at))}</span></div>
       <p class="comment-body">${esc(c.body)}</p>
@@ -4196,7 +4227,7 @@ async function runSearch(q) {
     if (tab === "users") {
       box.innerHTML = (data.users || []).map((u) => `
         <button class="author-row" data-login="${esc(u.login)}">
-          <img src="${esc(u.avatar)}" alt="" loading="lazy">
+          <img src="${esc(mediaSrc(u.avatar))}" alt="" loading="lazy" data-err="hide">
           <span class="author-main"><b>@${esc(u.login)}</b><small>${esc(u.type || "")}</small></span>
         </button>`).join("") || emptyState(ICONS.search, T.searchEmpty);
       box.querySelectorAll(".author-row").forEach((row) =>
@@ -4556,7 +4587,7 @@ function renderNotifList() {
     : ["participating", "comment", "author", "review_requested"].includes(i.reason));
   list.innerHTML = items.length ? items.map((i) => `
     <button class="notif-row${i.unread ? " unread" : ""}" data-id="${esc(i.id)}" data-repo="${esc(i.repo)}">
-      <span class="avatar-wrap"><span class="avatar-fallback">${esc((i.repo || "?")[0].toUpperCase())}</span>${i.avatar ? `<img src="${esc(i.avatar)}" alt="" loading="lazy" data-err="remove">` : ""}</span>
+      <span class="avatar-wrap"><span class="avatar-fallback">${esc((i.repo || "?")[0].toUpperCase())}</span>${i.avatar ? `<img src="${esc(mediaSrc(i.avatar))}" alt="" loading="lazy" data-err="remove">` : ""}</span>
       <span class="notif-main"><b>${esc(i.title)}</b>
       <small>${esc(i.repo)} · ${esc(reasonLabel(i.reason))} · ${esc(freshness({ pushed_at: i.updated_at }))}</small></span>
       ${i.unread ? `<span class="notif-dot" aria-label="${T.notifUnread}"></span>` : ""}

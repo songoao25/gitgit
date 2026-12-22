@@ -456,5 +456,6 @@ check("v147 server fetch timeouts + auth single avatar", readFileSync(new URL(".
 check("v148 single avatar system", css.includes(".avatar-wrap:has(> img) > .avatar-fallback") && css.includes(".rail-avatar-btn:has(> img) > .avatar-fallback"));
 check("v149 summary language consistent", app.includes("v149 language-consistent summary") && app.includes('LANG === "zh" ? (it.summary_zh || it.summary) : it.summary') && !app.includes("it.summary_zh || it.summary || it.description"));
 check("v150 safe external urls", app.includes("function safeHref") && app.includes("esc(safeHref(d.homepage))") && app.includes("esc(safeHref(detail.homepage))") && app.includes("esc(safeHref(it.url))") && !app.includes('href="${esc(d.homepage)}"') && !app.includes('href="${esc(it.url)}"') && app.includes('if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return "";'));
+check("v151 safe media urls + css seal", app.includes("function safeMedia") && app.includes("const mediaSrc") && app.includes("cssMediaUrl") && app.includes("JSON.stringify(v)") && !app.includes("url('${esc(") && !/src="\$\{esc\((?:x\.u|it\.(?:avatar|image)|auth\.user\.avatar|u\.avatar|i\.avatar|src)\)\}"/.test(app) && app.includes("safeMedia(it.media)") && app.includes("url = safeMedia(url)"));
 process.exit(fails ? 1 : 0);
 
