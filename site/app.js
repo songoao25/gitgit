@@ -38,14 +38,14 @@ const STR = {
     disclaimer: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     disclaimerEn: "gitgit is a small independent tool, not affiliated with GitHub.",
     close: "关闭", back: "返回", menu: "菜单", channelsLabel: "频道", detailLabel: "详情", desktopNav: "桌面导航", skipToFeed: "跳到信息流", footnote: (n) => `脚注 ${n}`, taskDone: "已完成", taskTodo: "待办",
-    navHome: "首页", navDiscover: "发现", navMe: "个人主页", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知", notifEmptyUnread: "没有未读通知", notifEmptyMention: "没有提及你的通知", notifEmptyParticipating: "没有你参与的通知", notifMore: "只显示最近一批", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
+    navHome: "首页", navDiscover: "发现", navMe: "个人主页", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知", notifEmptyUnread: "没有未读通知", notifEmptyMention: "没有提及你的通知", notifEmptyParticipating: "没有你参与的通知", notifMore: "只显示最近一批", notifEmptyBatch: "这一批里没有，更早的可能有", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
     works: "作品", liked: "星标", forksTab: "复刻", followers: "粉丝", followingCount: "关注", likesCount: "获星", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
-    profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "GitHub 限流了，过一会儿再试",
+    profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "GitHub 限流了，过一会儿再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库", profileSectionFail: "这一栏没刷出来，先看其他的", profileTruncated: ()=>"还有更多，去 GitHub 看全部",
-    backToProfile: "主页", hotAuthors: "高星作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", topicRank: "常见话题", langRank: "常见语言", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注", feedEmpty: "这里刷完了，刷新看看新的",
+    backToProfile: "主页", hotAuthors: "近期高星项目作者", browseChannels: "刷频道",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchMore: "还有更多结果，换个更具体的关键词", searchIncomplete: "结果可能不完整，稍后再试", searchBlockedAll: "这一批结果都被你屏蔽了，换个关键词", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", laterEvicted: "已放进稍后看，最早一条已移出", blockedEvicted: "已屏蔽；最早屏蔽的一位将恢复显示", heldEvicted: "已提交审核；最早一条的撤回入口已移出", storeFail: "没存上，浏览器存储不可用", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", topicRank: "常见话题", langRank: "常见语言", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", historyNote: "只保留最近看过的一批", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注", feedEmpty: "这里刷完了，刷新看看新的",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `星标 ${s}`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
@@ -101,14 +101,14 @@ const STR = {
     disclaimer: "gitgit is a small independent tool, not affiliated with GitHub.",
     disclaimerEn: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     close: "Close", back: "Back", menu: "Menu", channelsLabel: "Channels", detailLabel: "Detail", desktopNav: "Desktop navigation", skipToFeed: "Skip to feed", footnote: (n) => `Footnote ${n}`, taskDone: "Done", taskTodo: "To do",
-    navHome: "Home", navDiscover: "Discover", navMe: "Profile", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications", notifEmptyUnread: "No unread notifications", notifEmptyMention: "No mentions", notifEmptyParticipating: "Nothing you're participating in", notifMore: "Showing the latest batch", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
+    navHome: "Home", navDiscover: "Discover", navMe: "Profile", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications", notifEmptyUnread: "No unread notifications", notifEmptyMention: "No mentions", notifEmptyParticipating: "Nothing you're participating in", notifMore: "Showing the latest batch", notifEmptyBatch: "None in this batch — older ones may exist", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
     works: "Works", liked: "Starred", forksTab: "Forks", followers: "Followers", followingCount: "Following", likesCount: "Stars", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
     pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
-    profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — try again in a bit",
+    profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "Showing what we have for now — refresh to complete", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — try again in a bit",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet", profileSectionFail: "This tab did not load — showing what we have", profileTruncated: ()=>"More on GitHub",
-    backToProfile: "Profile", hotAuthors: "Top-starred authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", topicRank: "Common topics", langRank: "Common languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author", feedEmpty: "Nothing left here — refresh for more",
+    backToProfile: "Profile", hotAuthors: "Authors of recent top-starred projects", browseChannels: "Browse channels",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchMore: "More results exist — try a more specific keyword", searchIncomplete: "Results may be incomplete — try again later", searchBlockedAll: "This batch is all blocked by you — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", laterEvicted: "Saved — the oldest entry was removed", blockedEvicted: "Blocked — your earliest block will show again", heldEvicted: "Submitted — the oldest withdraw entry was removed", storeFail: "Could not save — browser storage unavailable", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", topicRank: "Common topics", langRank: "Common languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", historyNote: "Only your recent viewing is kept", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author", feedEmpty: "Nothing left here — refresh for more",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -363,7 +363,8 @@ function springAnimate(el, from, to, springName, apply) {
    newer prefs. */
 const store = {
   get(key, fallback) { try { return JSON.parse(localStorage.getItem("gitgit:" + key)) ?? fallback; } catch { return fallback; } },
-  set(key, val) { try { localStorage.setItem("gitgit:" + key, JSON.stringify(val)); } catch { /* private mode / quota */ } },
+  set(key, val) { try { localStorage.setItem("gitgit:" + key, JSON.stringify(val)); return true; }
+    catch { return false; } /* v200 callers can receipt failure */ },
   getArray(key) { const v = store.get(key, []); return Array.isArray(v) ? v : []; },
   getObject(key) { const v = store.get(key, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; },
 };
@@ -446,8 +447,19 @@ let persistTimer = 0, persistDirty = false;
    tab last wrote/loaded them. Whole-snapshot writeback let a stale
    tab silently roll back another tab's block/later/unfollow. */
 const prefSnapshot = new Map();
+/* v200 capped add with eviction receipt: memory and disk share
+   one cap; evicted entries are returned so the toast can say so
+   instead of silently dropping the oldest (稍后看/屏蔽/held). */
+function addCappedSet(set, val, cap) {
+  set.delete(val); set.add(val);
+  const evicted = [];
+  while (set.size > cap) { const oldest = set.values().next().value;
+    set.delete(oldest); evicted.push(oldest); }
+  return evicted;
+}
 function writePrefs() {
   persistDirty = false;
+  let ok = true;
   const entries = [
     ["blockedAuthors", [...blockedAuthors].slice(-500)],
     ["later", laterList.slice(0, 500)],
@@ -463,16 +475,19 @@ function writePrefs() {
   for (const [k, v] of entries) {
     const text = JSON.stringify(v);
     if (prefSnapshot.get(k) === text) continue;
-    prefSnapshot.set(k, text);
-    store.set(k, v);
+    if (store.set(k, v)) prefSnapshot.set(k, text);
+    else ok = false; /* v200 retry next flush, receipt to caller */
   }
+  if (!ok) persistDirty = true;
+  return ok;
 }
 function persistPrefs() {
   persistDirty = true;
   if (persistTimer) return;
   persistTimer = setTimeout(() => { persistTimer = 0; if (persistDirty) writePrefs(); }, 500);
 }
-function flushPrefs() { if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; } if (persistDirty) writePrefs(); }
+function flushPrefs() { if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; }
+  return persistDirty ? writePrefs() : true; }
 addEventListener("pagehide", flushPrefs);
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushPrefs(); });
 /* Local taste learning (v48, see ALGORITHM.md): behaviour weights */
@@ -502,7 +517,8 @@ function learnTaste(it, weight) {
 }
 
 /* auth state machine ---------- */
-const auth = { state: "unknown", configured: null, user: null, starred: new Set() };
+const auth = { state: "unknown", configured: null, user: null, starred: new Set(),
+  starredUnknown: false, followingUnknown: false }; /* v200 tri-state flags */
 let authEpoch = 0, mutationEpoch = 0; /* v187 profile/auth race guard */
 let authPromise = null; let authFailAt = 0; /* v186 degraded negative cache */
 let authPromiseEpoch = -1; /* v190 in-flight loadAuth identity */
@@ -548,6 +564,12 @@ async function loadAuth(force = false) {
         /* v184 consume truncated: >1000 stars echo is capped, say so
            once per session instead of silently showing unstarred. */
         auth.starredTruncated = !!(data.starred_truncated || data.truncated);
+        /* v200 tri-state: truncated/partial/failed echo means
+           absence from the set is UNKNOWN, not unstarred */
+        auth.starredUnknown = !!(data.user && (auth.starredTruncated ||
+          data.starred_partial || data.starred_ok === false));
+        auth.followingUnknown = !!(data.user &&
+          (data.following_truncated || data.following_ok === false));
         /* v186 following echo: local set alone went stale across
            devices/cache clears — server list overwrites when ok. */
         if (data.user && data.following_ok !== false && Array.isArray(data.following)) {
@@ -607,6 +629,24 @@ function sessionExpired(it, type) {
 }
 function isStarred(full) {
   return !!auth.user && auth.starred.has(full); /* logged-out never shows starred */
+}
+/* v200 tri-state: true / false / null(unknown echo). Unknown
+   toggles single-check first; unresolved = idempotent write with
+   ZERO count delta, never a guessed increment. */
+function starState(full) {
+  if (!auth.user) return false;
+  if (auth.starred.has(full)) return true;
+  return auth.starredUnknown ? null : false;
+}
+function followState(login) {
+  const key = String(login).toLowerCase();
+  if (followingSet.has(key)) return true;
+  if (profileCtx?.login?.toLowerCase() === key &&
+      profileCtx?.data?.is_following === true) return true;
+  if (profileCtx?.login?.toLowerCase() === key &&
+      profileCtx?.data?.is_following === false &&
+      !profileCtx?.data?.follow_unknown) return false;
+  return auth.followingUnknown ? null : false;
 }
 
 /* pending action across GitHub login ---------- */
@@ -1178,17 +1218,15 @@ function whoFor(it) {
   const has = (...xs) => xs.some((x) => topics.has(x));
   if (LANG === "zh") {
     if (has("llm", "ai-agent", "ai-agents", "machine-learning", "ai", "mcp")) tags.push("AI 应用开发");
-    if (has("self-hosted", "homelab", "docker")) tags.push("想自己部署的人");
+    if (has("self-hosted", "selfhosted")) tags.push("想自己部署的人");
     if (has("cli", "terminal", "command-line")) tags.push("命令行爱好者");
-    if (has("game", "games", "emulator")) tags.push("游戏开发");
-    if (has("developer-tools", "devtools", "productivity")) tags.push("想提效的开发者");
+    if (has("developer-tools", "devtools")) tags.push("开发者工具");
     /* v198 evidence only: no fabricated audience, no language dup */
   } else {
     if (has("llm", "ai-agent", "ai-agents", "machine-learning", "ai", "mcp")) tags.push("AI builders");
-    if (has("self-hosted", "homelab", "docker")) tags.push("Self-hosters");
+    if (has("self-hosted", "selfhosted")) tags.push("Self-hosters");
     if (has("cli", "terminal", "command-line")) tags.push("CLI lovers");
-    if (has("game", "games", "emulator")) tags.push("Game devs");
-    if (has("developer-tools", "devtools", "productivity")) tags.push("Developers who like leverage");
+    if (has("developer-tools", "devtools")) tags.push("Developer tools");
     /* v198 evidence only */
   }
   return tags.slice(0, 3);
@@ -1513,7 +1551,16 @@ function wireTranslate(textEl, original, onTranslated, prio = 3) {
 const trToggleHTML = () => !trSettings().auto ? "" :
   `<button class="tr-toggle" type="button" hidden aria-pressed="${trShowOriginal()}">${trShowOriginal() ? (LANG === "zh" ? "原文" : "Original") : (LANG === "zh" ? "已翻译" : "Translated")}</button>`;
 function revealTrToggle(el) {
-  const scope = el.closest(".card, .sheet, .detail-rail, .news-card") || document;
+  /* v200 scope-bound: one done segment must not light every
+     toggle on the page (pending/failed/offscreen included), and
+     a card toggle covering hook+summary lights only when BOTH
+     are done. No scope = no reveal (document fallback deleted). */
+  const scope = el.closest(".card, .sheet, .detail-rail, .news-card");
+  if (!scope) return;
+  const segs = scope.querySelectorAll("[data-tr-original]");
+  const allDone = [...segs].every((s) =>
+    s.dataset.trState === "done" && s.dataset.trTranslated);
+  if (!allDone) return;
   scope.querySelectorAll(".tr-toggle[hidden]").forEach((b) => { b.hidden = false; });
 }
 /* News is Chinese-only on card AND detail (松松定版): English */
@@ -1555,10 +1602,11 @@ function wireNewsZh(textEl, original, quiet, prio = 3) {
   if (!trSettings().auto) { trSetState(textEl, "done"); /* v192 same auto gate as wireTranslate */
     textEl.textContent = original; return; }
   if (!needsTranslate(original)) { trSetState(textEl, "done");
+    textEl.dataset.trTranslated = original; /* v200 no-op segment */
     textEl.textContent = original; return; }
   const hit = trCacheGet(trCacheKey(textLang(original) || "", trTargetCode(), original));
   if (hit) { textEl.dataset.trTranslated = decodeEnt(hit);
-    trSetState(textEl, "done");
+    trSetState(textEl, "done"); revealTrToggle(textEl); /* v200 news reveal */
     textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; return; }
   const gen = ++trGen; textEl.dataset.trGen = String(gen);
   textEl.dataset.trKey = trCacheKey(textLang(original) || "", trTargetCode(), original);
@@ -1571,6 +1619,7 @@ function wireNewsZh(textEl, original, quiet, prio = 3) {
       textEl.classList.remove("tr-pending", "tr-pending-quiet");
       trSetState(textEl, "done");
       textEl.dataset.trTranslated = decodeEnt(out);
+      revealTrToggle(textEl); /* v200 */
       textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; })
     .catch(() => { if (textEl.dataset.trGen !== String(gen)) return;
       if (n < 1 && prio <= 1) attempt(n + 1); /* v187 no retry storm */
@@ -1777,8 +1826,10 @@ function meaningfulTopic(t) {
   return true;
 }
 const SMART_TOPIC_DUP = {
-  selfhost: ["self-hosted", "selfhosted", "homelab", "docker", "home-server"],
-  beginner: ["beginner-friendly", "beginners", "tutorial", "learning", "education"],
+  /* v200 narrowed: docker/tutorial/education original topics are
+     facts, weak inference must not hide them */
+  selfhost: ["self-hosted", "selfhosted"],
+  beginner: ["beginner-friendly", "beginners"],
   opensource: ["mit", "apache-2.0", "gpl", "bsd", "mpl", "open-source", "opensource"],
   demo: ["demo", "live-demo", "playground"],
   deploy: ["one-click-deploy", "deploy"],
@@ -1817,10 +1868,15 @@ function smartTagEntries(it) {
   const tags = [];
   const topics = new Set((it.topics || []).map((t) => t.toLowerCase()));
   const has = (...xs) => xs.some((x) => topics.has(x));
-  if (has("self-hosted", "selfhosted", "homelab", "docker", "home-server")) tags.push({ label: T.tagSelfHost, key: "selfhost" });
+  /* v200 direct evidence only: docker/homelab alone is a toolchain
+     claim, not self-hostable (17/19 pool triggers were weak);
+     docker + compose/run install text corroborates */
+  if (has("self-hosted", "selfhosted") ||
+      (has("docker") && /docker\s+(compose|run)/i.test(it.install || "")))
+    tags.push({ label: T.tagSelfHost, key: "selfhost" });
   if ((it.deploy || []).length) tags.push({ label: T.tagDeploy, key: "deploy" });
-  else if (it.homepage && homepageLabel(it.homepage) === T.linkDemo) tags.push({ label: T.tagDemo, key: "demo" });
-  if (has("beginner-friendly", "beginners", "tutorial", "learning", "education")) tags.push({ label: T.tagBeginner, key: "beginner" });
+  if (it.homepage && homepageLabel(it.homepage) === T.linkDemo) tags.push({ label: T.tagDemo, key: "demo" });
+  if (has("beginner-friendly", "beginners")) tags.push({ label: T.tagBeginner, key: "beginner" });
   /* v197 no 开源免费 smart tag: it occupied the first chip on 72%
      of cards (302/420 pool replay) saying nothing in a GitHub feed,
      license already shows in detail meta, and AGPL/LGPL/CC0 repos
@@ -1969,8 +2025,8 @@ function cardHTML(it) {
       <p class="card-summary">${esc(cardSummary(it))}</p>
       <div class="stats">
         ${it.source_label ? `<span class="source-label">${esc({ mentioned: T.srcMentioned, following: T.srcFollowing, related: T.srcRelated, live_new: T.srcLiveNew }[it.source_label] || "")}</span>` : ""}
-        <span class="stat-star">${ICONS.star}${fmt(it.stars)}</span>
-        <span class="stat-fork">${ICONS.fork}${fmt(it.forks)}</span>
+        <span class="stat-star">${ICONS.star}<span data-star-count="${esc(it.full_name)}">${fmt(it.stars)}</span></span>
+        <span class="stat-fork">${ICONS.fork}<span data-fork-count="${esc(it.full_name)}">${fmt(it.forks)}</span></span>
         ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
         ${fresh ? `<span>${esc(fresh)}</span>` : ""}
         ${needsTranslate(shortHook(it) + " " + cardSummary(it)) ? trToggleHTML() : ""}
@@ -1987,8 +2043,8 @@ function cardHTML(it) {
   </div>
   <div class="rail-actions">
     ${railAuthorHTML(it)}
-    <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label rail-count">${fmt(it.stars)}</span></button>
-    <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle"><span class="rail-icon">${ICONS.fork}</span></span><span class="label rail-count">${fmt(it.forks)}</span></button>
+    <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label rail-count" data-star-count="${esc(it.full_name)}">${fmt(it.stars)}</span></button>
+    <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle"><span class="rail-icon">${ICONS.fork}</span></span><span class="label rail-count" data-fork-count="${esc(it.full_name)}">${fmt(it.forks)}</span></button>
     <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(commentKey(it))}">${T.comments}</span></button>
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
   </div>`;
@@ -2021,6 +2077,19 @@ function repaintStar(full) {
     btn.setAttribute("aria-pressed", String(on));
     const icon = btn.querySelector(".rail-icon");
     if (icon) icon.innerHTML = on ? ICONS.star : ICONS.starOutline;
+  });
+  /* v200 every surface, one source (itemByFull) */
+  const canon = itemByFull.get(full);
+  if (canon) document.querySelectorAll(
+      `[data-star-count="${CSS.escape(full)}"]`).forEach((el) => {
+    el.textContent = fmt(canon.stars);
+  });
+}
+function repaintFork(full) {
+  const canon = itemByFull.get(full);
+  if (canon) document.querySelectorAll(
+      `[data-fork-count="${CSS.escape(full)}"]`).forEach((el) => {
+    el.textContent = fmt(canon.forks);
   });
 }
 /* v117 content-density system: one score from real text volume */
@@ -2881,18 +2950,21 @@ function normalizeRepo(r, sourceChannel) {
     description: r.description || null,
     hook: r.description || null,
     media: null, media_list: [], install: null, summary: null, deploy: [],
-    stars: r.stargazers_count ?? r.stars ?? 0,
-    forks: r.forks_count ?? r.forks ?? 0,
+    stars: Number.isFinite(r.stargazers_count) ? r.stargazers_count
+      : Number.isFinite(r.stars) ? r.stars : null, /* v200 missing != 0 */
+    forks: Number.isFinite(r.forks_count) ? r.forks_count
+      : Number.isFinite(r.forks) ? r.forks : null,
     language: r.language || null,
     topics: r.topics || [],
     license: r.license?.spdx_id && r.license.spdx_id !== "NOASSERTION" ? r.license.spdx_id : null,
     created_at: r.created_at || null,
     pushed_at: r.pushed_at || null,
     default_branch: r.default_branch || "main",
-    url: r.html_url || `https://github.com/${r.full_name}`,
+    url: `https://github.com/${r.full_name}`,
     homepage: r.homepage || null,
     channels: sourceChannel ? [sourceChannel] : [],
-    score: 0,
+    score: Number.isFinite(r.score) ? r.score : 0,
+    rank_score: Number.isFinite(r.rank_score) ? r.rank_score : null, /* v200 */
   };
 }
 /* Borrow hook/media/install from the static pool when we have it. */
@@ -3244,7 +3316,7 @@ function orderLocal(items, chan, seed) {
   const freshScale = [0.3, 1, 1.8][recPrefs.fresh] ?? 1;
   const scored = items.map((it) => {
     /* jitter deliberately small (0.82-1.18): order is mostly the */
-    let w = (it.score || 50) * (0.82 + 0.36 * hashRand(`${seed}:${chan}:${it.full_name}`));
+    let w = (it.score || it.rank_score || 50) * (0.82 + 0.36 * hashRand(`${seed}:${chan}:${it.full_name}`)); /* v200 */
     if (chan === "today" && it.created_at) {
       const age = Math.max(1, (now - Date.parse(it.created_at)) / 86400000);
       w += Math.min(40, Math.log10(it.stars / age + 1) * 18);
@@ -3450,7 +3522,6 @@ async function loadFeed(reset, opts = {}) {
               });
               while (li < Math.min(live.length, 8)) merged.push(live[li++]);
               items = merged;
-              window.__liveCounts = data.counts || {};
             }
           }
         } catch { /* pool only */ }
@@ -3536,18 +3607,38 @@ async function toggleStar(it, card) {
     openLoginSheet(it, "star");
     return;
   }
-  await setStar(it, card, !auth.starred.has(full));
+  const state = starState(full);
+  if (state !== null) { await setStar(it, card, !state); return; }
+  /* v200 unknown: single-check, then toggle from truth */
+  let checked = null;
+  try {
+    const res = await fetchTimeout(
+      `/api/star?full_name=${encodeURIComponent(full)}`, { cache: "no-store" });
+    if (res.ok) { const d = await res.json().catch(() => null);
+      if (typeof d?.starred === "boolean") checked = d.starred; }
+  } catch { /* unresolved below */ }
+  if (checked === null) await setStar(it, card, true, 0); /* idempotent, no count guess */
+  else await setStar(it, card, !checked);
 }
-async function setStar(it, card, want) {
+async function setStar(it, card, want, delta = want ? 1 : -1) {
   const key = `star:${it.full_name}`;
   if (!beginMutation(key)) return;
-  try { await setStarOnce(it, card, want); }
+  try { await setStarOnce(it, card, want, delta); }
   finally { endMutation(key); }
 }
-async function setStarOnce(it, card, want) {
+async function setStarOnce(it, card, want, delta = want ? 1 : -1) {
   const full = it.full_name;
-  // optimistic
-  if (want) { auth.starred.add(full); it.stars += 1; } else { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
+  const applyDelta = (d) => {
+    if (Number.isFinite(it.stars)) it.stars = Math.max(0, it.stars + d);
+    const canon = itemByFull.get(full); /* v200 single source */
+    if (canon && canon !== it && Number.isFinite(canon.stars))
+      canon.stars = Math.max(0, canon.stars + d);
+    else if (canon && canon !== it && Number.isFinite(it.stars))
+      canon.stars = it.stars;
+  };
+  // optimistic (delta 0 when prior state was unknown)
+  if (want) auth.starred.add(full); else auth.starred.delete(full);
+  applyDelta(delta);
   repaintStar(full); /* v192 even with no feed card */
   if (card) {
     refreshStarBtn(card);
@@ -3563,8 +3654,8 @@ async function setStarOnce(it, card, want) {
       body: JSON.stringify({ full_name: full, starred: want }),
     });
     if (res.status === 401) {
-      if (want) { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
-      else { auth.starred.add(full); it.stars += 1; }
+      if (want) auth.starred.delete(full); else auth.starred.add(full);
+      applyDelta(-delta);
       repaintStar(full);
       sessionExpired(want ? it : null, want ? "star" : "me");
       return;
@@ -3573,8 +3664,8 @@ async function setStarOnce(it, card, want) {
     learnTaste(it, want ? 2 : -1);
     toast(want ? T.starred : T.unstarred);
   } catch {
-    if (want) { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
-    else { auth.starred.add(full); it.stars += 1; }
+    if (want) auth.starred.delete(full); else auth.starred.add(full);
+    applyDelta(-delta);
     repaintStar(full);
     toast(T.starFail);
   }
@@ -3642,6 +3733,10 @@ async function openForkSheet(it, opts = {}) {
       if (res.status === 401) { sessionExpired(it, "fork"); return; }
       if (!res.ok) throw new Error(data.error || "fork failed");
       learnTaste(it, 2.5);
+      if (Number.isFinite(it.forks)) it.forks += 1; /* v200 */
+      const canonF = itemByFull.get(it.full_name);
+      if (canonF && canonF !== it && Number.isFinite(canonF.forks)) canonF.forks += 1;
+      repaintFork(it.full_name);
       if (sheetGen === forkSheetGen) closeSheet(); /* v190 */
       toast(T.forked);
       if (sheetGen === forkSheetGen && safeHref(data.fork_url)) window.open(safeHref(data.fork_url), "_blank", "noopener");
@@ -3658,9 +3753,11 @@ function homepageLabel(url) {
   try { u = new URL(/^https?:\/\//i.test(url) ? url : "https://" + url); }
   catch { return T.linkHome; }
   const host = u.hostname.toLowerCase(), path = u.pathname.toLowerCase();
-  if (/(^|\.)(demo|play|app|sandbox|preview)\./.test(host) ||
+  /* v200 platform suffix / app. subdomain is hosting, not demo
+     evidence (landing/docs pages matched); HF Spaces stays */
+  if (/(^|\.)(demo|play|sandbox|preview)\./.test(host) ||
       /\/(demo|play|playground|sandbox)(\/|$)/.test(path) ||
-      /\.(vercel\.app|netlify\.app|pages\.dev|hf\.space)$/.test(host) ||
+      /\.hf\.space$/.test(host) ||
       host === "huggingface.co" && path.startsWith("/spaces/"))
     return T.linkDemo;
   if (/(^|\.)(docs|documentation|wiki|learn)\./.test(host) ||
@@ -3720,8 +3817,8 @@ function renderDetailRail(it) {
       ${authorRowHTML(d, "detail-rail-head")}
       <h2 class="detail-rail-title">${esc(d.owner)} / ${esc(d.name)}</h2>
       <p class="detail-rail-hook">${esc(shortHook(d))}</p>
-      <div class="stats"><span class="stat-star">${ICONS.star}${fmt(d.stars)}</span>
-        <span>${T.fork} ${fmt(d.forks)}</span>${d.language ? `<span><span class="lang-dot"></span>${esc(d.language)}</span>` : ""}
+      <div class="stats"><span class="stat-star">${ICONS.star}<span data-star-count="${esc(d.full_name)}">${fmt(d.stars)}</span></span>
+        <span>${T.fork} <span data-fork-count="${esc(d.full_name)}">${fmt(d.forks)}</span></span>${d.language ? `<span><span class="lang-dot"></span>${esc(d.language)}</span>` : ""}
         ${d.license ? `<span>${esc(d.license)}</span>` : ""}${freshness(d) ? `<span>${esc(freshness(d))}</span>` : ""}</div>
       <div class="detail-rail-actions">
         <button class="btn primary" id="drStar" data-full="${esc(d.full_name)}" aria-pressed="${isStarred(d.full_name)}">${isStarred(d.full_name) ? ICONS.star : ICONS.starOutline}${T.save}</button>
@@ -3760,7 +3857,7 @@ function renderDetailRail(it) {
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
     if (keepReadme) rail.querySelector("#drSummary").replaceWith(keepReadme);
     else {
-      wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), () => markReadmeTranslated(rail), 2);
+      wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), null, 2); /* v200 summary never drives README label */
       loadReadmeInto(rail.querySelector("#drSummary"), d); /* v145 desktop rail README full text, same as sheet */
     }
     if (prevFocusId) rail.querySelector(`#${CSS.escape(prevFocusId)}`)?.focus({ preventScroll: true });
@@ -3998,10 +4095,8 @@ function updateReadmeLabels(detail, st) {
     el.textContent = st ? readmeLabelText(st) : "";
   });
 }
-function markReadmeTranslated(scope) {
-  const el = scope?.querySelector('[data-readme-lang="original"]');
-  if (el) { el.hidden = false; el.dataset.readmeLang = "translated"; el.textContent = T.readmeTranslated; }
-}
+/* v200 summary-flip helper deleted: summary completion flipped
+   the README label to 已翻译 before the full text was translated */
 
 /* v137 GitHub README full-element renderer (safe GFM subset): */
 function readmeResolve(u, detail, raw=true) {
@@ -4417,7 +4512,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   const focusCap = replace ? captureFocus(sheetBodyEl) : null; /* v185 */
   openSheet(`
     <h2 class="detail-title" data-sheet-detail="${esc(detail.full_name)}">${esc(shortHook(detail))}</h2>
-    <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}${fmt(detail.stars)}</span><span>${T.fork} ${fmt(detail.forks)}</span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
+    <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}<span data-star-count="${esc(detail.full_name)}">${fmt(detail.stars)}</span></span><span>${T.fork} <span data-fork-count="${esc(detail.full_name)}">${fmt(detail.forks)}</span></span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
     ${authorRowHTML(detail, "author-card")}
     ${(() => { const slides = carouselSlides(detail).filter((x) => x.u); return `
     <p class="sheet-label gallery-label">${T.gallery}</p>
@@ -4466,7 +4561,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
   loadReadmeInto(sheetBodyEl.querySelector("#detailSummary"), detail);
   wireTranslate(sheetBodyEl.querySelector("#detailSummary"), readmeSummaryText(detail),
-    () => markReadmeTranslated(sheetBodyEl), 0);
+    null, 0); /* v200 README label only from loadReadmeInto */
   wireAuthorRow(sheetBodyEl);
   sheetBodyEl.querySelector("#detailStar").addEventListener("click", () => toggleStar(detail, card));
   sheetBodyEl.querySelector("#detailFork").addEventListener("click", () => openForkSheet(detail));
@@ -4483,10 +4578,10 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   if (focusCap) restoreFocus(sheetBodyEl, focusCap); /* v185 */
 }
 function markNotInterested(it, card) {
-  notInterested.add(it.full_name);
+  addCappedSet(notInterested, it.full_name, 500); /* v200 memory= disk cap */
   learnTaste(it, -1.5);
   closeSheet();
-  toast(T.notInterestedDone);
+  toast(flushPrefs() ? T.notInterestedDone : T.storeFail);
   /* v191 one removal system: re-anchor/refill/empty-state inside */
   removeFeedCardsWhere((ci) => ci?.full_name === it.full_name);
 }
@@ -5036,7 +5131,10 @@ function poolProfile(login) {
       html_url: `https://github.com/${login}` },
     works, liked: [], forks: [],
     is_self: !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase(),
-    is_following: followingSet.has(login.toLowerCase()), partial: true, /* v180 no fake unfollowed */
+    is_following: followingSet.has(login.toLowerCase()) ? true
+      : auth.followingUnknown ? null : false,
+    follow_unknown: !followingSet.has(login.toLowerCase()) && auth.followingUnknown,
+    partial: true, /* v180 no fake unfollowed */
   };
 }
 const profileInflight = new Map(); /* v198 single-flight per login */
@@ -5156,8 +5254,11 @@ async function openProfileOnce(login, push = true, tab = "works") {
   if (uR.status === "fulfilled") {
     const u = uR.value;
     data.user = { login: u.login, name: u.name || u.login, avatar: u.avatar_url,
-      bio: u.bio || "", followers: u.followers || 0, following: u.following || 0,
-      public_repos: u.public_repos || 0, html_url: u.html_url, created_at: u.created_at };
+      bio: u.bio || "",
+      followers: Number.isFinite(u.followers) ? u.followers : null,
+      following: Number.isFinite(u.following) ? u.following : null,
+      public_repos: Number.isFinite(u.public_repos) ? u.public_repos : null,
+      html_url: u.html_url, created_at: u.created_at };
   }
   if (reposR.status === "fulfilled") {
     const byStars = (a, b) => b.stars - a.stars || Date.parse(b.pushed_at || 0) - Date.parse(a.pushed_at || 0);
@@ -5168,11 +5269,18 @@ async function openProfileOnce(login, push = true, tab = "works") {
   data.is_self = !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase();
   /* v187 follow unknown (null) keeps prior/followingSet truth;
      a follow mutation during the flight wins over stale response */
-  if (mutationEpoch !== pMutationEpoch)
+  if (mutationEpoch !== pMutationEpoch) {
     data.is_following = followingSet.has(login.toLowerCase());
-  else if (proxyFollowing !== null) data.is_following = proxyFollowing;
-  else data.is_following = prev.is_following ??
-    followingSet.has(login.toLowerCase());
+    data.follow_unknown = false;
+  } else if (proxyFollowing !== null) {
+    data.is_following = proxyFollowing;
+    data.follow_unknown = false;
+  } else {
+    /* v200 unknown stays unknown unless local set proves true */
+    data.is_following = followingSet.has(login.toLowerCase()) ? true
+      : (prev.is_following ?? null);
+    data.follow_unknown = data.is_following === null;
+  }
   if (!profileCtx || profileCtx.login !== login || pgen !== profileGen) return;
   if (authEpoch !== pAuthEpoch) { /* account changed mid-flight */
     data.is_self = !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase();
@@ -5263,9 +5371,13 @@ function renderProfile() {
   /* rate-limit: silent degrade, never a toast (松松定版) */
   const u = data.user;
   const items = tab === "works" ? data.works : tab === "forks" ? (data.forks || []) : data.liked;
-  const worksPartial = !!(data.sections?.repos?.truncated || data.cacheTruncated);
+  const worksPartial = !!(data.sections?.repos?.truncated || data.cacheTruncated ||
+    (data.sections && data.sections.repos && !data.sections.repos.ok));
+  /* v200 获星 = works + forks (forks were split out and silently
+     excluded); any incompleteness = —, never a partial sum */
   const totalStars = (worksPartial || data.user.poolOnly || data.partial && !data.sections) ? null
-    : data.works.reduce((sum, it) => sum + (it.stars || 0), 0); /* v198 no partial sum as total */
+    : [...data.works, ...(data.forks || [])]
+        .reduce((sum, it) => sum + (Number.isFinite(it.stars) ? it.stars : 0), 0);
   const sec = data.sections || {};
   const tabSec = tab === "liked" ? sec.starred : sec.repos;
   const sectionNote = tabSec && !tabSec.ok
@@ -5348,10 +5460,20 @@ async function toggleFollowOnce(login) {
     openLoginSheet({ login }, "follow");
     return;
   }
-  const known = followingSet.has(String(login).toLowerCase()) ||
-    (profileCtx?.login?.toLowerCase() === String(login).toLowerCase() &&
-     profileCtx?.data?.is_following === true); /* v187 */
-  const want = !known;
+  /* v200 tri-state: unknown single-checks first; unresolved =
+     idempotent follow with zero follower delta */
+  let state = followState(login);
+  let deltaKnown = true;
+  if (state === null) {
+    try {
+      const r = await fetchTimeout(
+        `/api/follow?login=${encodeURIComponent(login)}`, { cache: "no-store" });
+      if (r.ok) { const d = await r.json().catch(() => null);
+        if (typeof d?.following === "boolean") state = d.following; }
+    } catch { /* unresolved */ }
+    if (state === null) { state = false; deltaKnown = false; }
+  }
+  const want = !state;
   try {
     const res = await fetchTimeout("/api/follow", {
       method: "POST",
@@ -5368,8 +5490,11 @@ async function toggleFollowOnce(login) {
     if (profileCtx?.data &&
         profileCtx.login.toLowerCase() === String(login).toLowerCase()) {
       profileCtx.data.is_following = want;
-      profileCtx.data.user.followers = Math.max(0,
-        (profileCtx.data.user.followers || 0) + (want ? 1 : -1));
+      profileCtx.data.follow_unknown = false;
+      /* v200 null followers stays null (—), never invents 1 */
+      if (deltaKnown && Number.isFinite(profileCtx.data.user.followers))
+        profileCtx.data.user.followers = Math.max(0,
+          profileCtx.data.user.followers + (want ? 1 : -1));
       renderProfile();
       $("#followBtn")?.classList.add("follow-pop");
     }
@@ -5950,7 +6075,9 @@ function commentKey(it) {
 function paintCommentCounts() {
   document.querySelectorAll("[data-comment-count]").forEach((el) => {
     const c = commentCountCache[el.dataset.commentCount];
-    el.textContent = c && c.n > 0 ? `${T.comments} ${fmt(c.n)}` : T.comments; /* v199 never bare count */
+    /* v200 stale (>5min) counts don't pose as current; never bare count */
+    const fresh = c && Date.now() - (c.ts || 0) < 5 * 60000;
+    el.textContent = fresh && c.n > 0 ? `${T.comments} ${fmt(c.n)}` : T.comments;
   });
 }
 let commentCountsBusy = false, commentCountsDirty = false;
@@ -5995,7 +6122,12 @@ function heldMineList() {
     typeof h.repo === "string" && typeof h.body === "string" &&
     Date.now() - (h.ts || 0) < 30 * 86400000).slice(0, 20);
 }
-function heldMineSave(list) { store.set("heldMine", list.slice(0, 20)); }
+function heldMineSave(list) {
+  /* v200 returns evicted count so the toast can receipt it */
+  const evicted = Math.max(0, list.length - 20);
+  store.set("heldMine", list.slice(0, 20));
+  return evicted;
+}
 function heldMineNode(h) {
   return `<div class="comment comment-held-mine">
     <div class="comment-main">
@@ -6056,7 +6188,8 @@ async function openComments(it, opts = {}) {
       const res = await fetchTimeout(`/api/comments?repo=${encodeURIComponent(commentKey(it))}`, { cache: "no-store" }, 9000);
       if (!res.ok) throw new Error("comments " + res.status);
       const data = await res.json();
-      commentCountCache[commentKey(it)] = { n: data.count || 0, ts: Date.now() };
+      if (Number.isFinite(data.count) && data.count >= 0)
+        commentCountCache[commentKey(it)] = { n: data.count, ts: Date.now() };
       persistCommentCounts();
       paintCommentCounts();
       if (gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
@@ -6155,10 +6288,11 @@ async function openComments(it, opts = {}) {
       if (it.kind !== "news") learnTaste(it, 1.5);
       if (data.held) {
         /* v184 keep the held id so the author can withdraw it */
+        let heldEvicted = 0;
         if (Number.isSafeInteger(data.id))
-          heldMineSave([{ id: data.id, repo: commentKey(it), body: text, ts: Date.now() },
+          heldEvicted = heldMineSave([{ id: data.id, repo: commentKey(it), body: text, ts: Date.now() },
             ...heldMineList().filter((h) => h.id !== data.id)]);
-        toast(T.commentHeld);
+        toast(heldEvicted ? T.heldEvicted : T.commentHeld); /* v200 */
         load();
       } else load();
     } catch { toast(T.commentFail); }
@@ -6206,6 +6340,9 @@ async function openTopicFeed(topic) { /* v179 topicGen token, declared with shee
         : `topic:${topic.toLowerCase().replace(/[^\w-]+/g, "-")} stars:>20`;
       const data = await ghDirect(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=30`);
       if (gen !== topicGen) return; /* late topic must not hijack the view */
+      if (data.incomplete_results ||
+          (Number.isFinite(data.total_count) && data.total_count > (data.items || []).length))
+        toast(data.incomplete_results ? T.searchIncomplete : T.searchMore); /* v200 */
       const seenNames = new Set(items.map((i) => i.full_name));
       items = items.concat((data.items || []).map((r) => borrowFromPool(normalizeRepo(r)))
         .filter((it) => !seenNames.has(it.full_name)));
@@ -6266,28 +6403,39 @@ async function runSearch(q) {
   try {
     await loadFeedPool().catch(() => null);
     let data;
+    /* v200 keep total_count/incomplete_results for honest
+       truncation notes (qualitative only, no page-size leak) */
     if (tab === "users") {
       const r = await ghDirect(`/search/users?q=${encodeURIComponent(q)}&per_page=30`);
-      data = { users: (r.items || []).map((u) => ({ login: u.login, avatar: u.avatar_url, type: u.type, url: u.html_url })) };
+      data = { users: (r.items || []).map((u) => ({ login: u.login, avatar: u.avatar_url, type: u.type, url: u.html_url })),
+        total: r.total_count, incomplete: !!r.incomplete_results };
     } else {
       const ghQ = tab === "topics" ? `topic:${q.toLowerCase().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "")}` : q;
       const r = await ghDirect(`/search/repositories?q=${encodeURIComponent(ghQ)}&sort=stars&order=desc&per_page=30`);
-      data = { items: (r.items || []).map((repo) => borrowFromPool(normalizeRepo(repo))) };
+      data = { items: (r.items || []).map((repo) => borrowFromPool(normalizeRepo(repo))),
+        total: r.total_count, incomplete: !!r.incomplete_results };
     }
+    const searchNote = (shown) => data.incomplete
+      ? `<p class="list-note">${T.searchIncomplete}</p>`
+      : Number.isFinite(data.total) && data.total > shown
+        ? `<p class="list-note">${T.searchMore}</p>` : "";
     if (token !== searchToken) return; /* stale search never overwrites newer */
     if (tab === "users") {
-      box.innerHTML = (data.users || []).map((u) => `
+      box.innerHTML = ((data.users || []).map((u) => `
         <button class="author-row" data-login="${esc(u.login)}">
           <img src="${esc(mediaSrc(u.avatar))}" alt="" loading="lazy" data-err="hide">
           <span class="author-main"><b>@${esc(u.login)}</b><small>${esc(u.type || "")}</small></span>
-        </button>`).join("") || emptyState(ICONS.search, T.searchEmpty);
+        </button>`).join("") || emptyState(ICONS.search, T.searchEmpty)) +
+        searchNote((data.users || []).length);
       box.querySelectorAll(".author-row").forEach((row) =>
         row.addEventListener("click", () => openProfile(row.dataset.login)));
     } else {
       const items = (data.items || []).filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
-      box.innerHTML = items.length
+      box.innerHTML = (items.length
         ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
-        : emptyState(ICONS.search, T.searchEmpty);
+        : emptyState(ICONS.search,
+            (data.items || []).length ? T.searchBlockedAll : T.searchEmpty)) +
+        searchNote((data.items || []).length);
       wireWorkTiles(box, items);
       box.querySelectorAll(".work-tile").forEach((tile) =>
         tile.addEventListener("click", () =>
@@ -6364,7 +6512,7 @@ async function renderLibrary(tab, backFn, shown = 30) {
   if (token !== libraryRenderToken) return;
   const items = resolved.filter(Boolean);
   box.innerHTML = items.length
-    ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>${list.length > shown ? `<button class="btn ghost library-more" id="libraryMore">${T.loadMore}</button>` : ""}`
+    ? `${tab === "history" ? `<p class="list-note">${T.historyNote}</p>` : ""}<div class="work-grid search-grid">${items.map(workTile).join("")}</div>${list.length > shown ? `<button class="btn ghost library-more" id="libraryMore">${T.loadMore}</button>` : ""}`
     : errorState(T.loadFail, "libraryRetry");
   $("#libraryMore")?.addEventListener("click", () => renderLibrary(tab, undefined, shown + 30));
   $("#libraryRetry")?.addEventListener("click", () => renderLibrary(tab));
@@ -6386,21 +6534,26 @@ function repaintLater(it) {
 }
 function toggleLater(it) {
   const i = laterList.findIndex((x) => x.full_name === it.full_name);
-  if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
+  let msg;
+  if (i >= 0) { laterList.splice(i, 1); msg = T.laterRemoved; }
   else { laterList.unshift({ full_name: it.full_name, ts: Date.now(),
       ...(it.kind === "news" ? { title: it.title, source: it.source, url: it.url,
         sig: it.sig || "", exp: it.exp || 0, /* v178 keep signed fetch working from later */
         summary: it.summary, image: it.image, published: it.published } : {}) });
-    if (it.kind === "news") tuneNewsRatio(0.02); else learnTaste(it, 1.2); toast(T.laterDone); }
+    if (it.kind === "news") tuneNewsRatio(0.02); else learnTaste(it, 1.2);
+    /* v200 eviction receipt, no internal cap number */
+    msg = laterList.length > 500 ? T.laterEvicted : T.laterDone; }
   if (laterList.length > 500) laterList.length = 500;
   persistPrefs();
+  toast(flushPrefs() ? msg : T.storeFail);
   repaintLater(it); /* v197 */
 }
 function blockAuthor(it, card) {
-  blockedAuthors.add(it.owner.toLowerCase());
+  const evicted = addCappedSet(blockedAuthors, it.owner.toLowerCase(), 500);
   persistPrefs();
   closeSheet();
-  toast(T.blockedDone);
+  toast(!flushPrefs() ? T.storeFail
+    : evicted.length ? T.blockedEvicted : T.blockedDone); /* v200 */
   /* v191 one removal system: re-anchor/refill/empty-state inside */
   removeFeedCardsWhere((ci) =>
     ci && String(ci.owner || "").toLowerCase() === it.owner.toLowerCase());
@@ -6425,7 +6578,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=199") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=200") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -6670,7 +6823,9 @@ async function resumePending(pending, execute) {
   refreshStarBtn(card);
   if (!execute) return;
   if (pending.type === "star") {
-    if (!auth.starred.has(it.full_name)) await setStar(it, card, true);
+    /* v200 unknown echo: delta 0, never guess-increment */
+    if (!auth.starred.has(it.full_name))
+      await setStar(it, card, true, auth.starredUnknown ? 0 : 1);
     else toast(T.starred);
   } else if (pending.type === "fork") {
     openForkSheet(it, { skipCardCheck: true }); /* v183 just restored */
@@ -6755,8 +6910,9 @@ function renderNotifList() {
        "assign", "mention", "team_mention"].includes(i.reason)); /* v198 GitHub participating */
   const emptyCopy = { all: T.notifEmpty, unread: T.notifEmptyUnread,
     mention: T.notifEmptyMention, participating: T.notifEmptyParticipating }[notifFilter];
-  list.innerHTML = (notifHasMore && items.length &&
-      (notifFilter === "all" || notifFilter === "unread")
+  /* v200 has_more declared under EVERY filter; empty state
+     downgrades to "none in this batch" instead of asserting none */
+  list.innerHTML = (notifHasMore
       ? `<p class="list-note">${esc(T.notifMore)}</p>` : "") +
     (items.length ? items.map((i) => `
     <button class="notif-row${i.unread ? " unread" : ""}" data-id="${esc(i.id)}" data-repo="${esc(i.repo)}">
@@ -6765,7 +6921,7 @@ function renderNotifList() {
       <small>${esc(i.repo)} · ${esc(reasonLabel(i.reason))}${relTime(i.updated_at) ? " · " + esc(relTime(i.updated_at)) : ""}</small></span>
       ${i.unread ? `<span class="notif-dot" aria-label="${T.notifUnread}"></span>` : ""}
     </button>`).join("")
-    : emptyState(ICONS.bell, emptyCopy));
+    : emptyState(ICONS.bell, notifHasMore ? T.notifEmptyBatch : emptyCopy));
   list.querySelectorAll(".notif-row").forEach((row) =>
     row.addEventListener("click", async () => {
       const tok = (renderNotifList._t = (renderNotifList._t || 0) + 1); /* v185 */

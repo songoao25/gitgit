@@ -27,7 +27,7 @@ export async function onRequestGet({ request, env }) {
   if (!sess) return json({ configured, user: null, starred: [], starred_ok: true });
   return coalescePrivate(`me:${await tokenSlot(sess)}`, 0,
     () => meResponse(env, sess, configured),
-    { uid: sess.uid, charges: [["read", 12]] /* v192 priced near 17-upstream worst case */ }); /* v191 per-uid bucket */
+    { uid: sess.uid, charges: [["read", 17]] /* v200 worst-case upstream: starred 10 + following 5+probe + renewal */ });
 }
 
 async function meResponse(env, sess, configured) {
@@ -37,7 +37,10 @@ async function meResponse(env, sess, configured) {
     renewalIdentity(sess, deadline),
     followingEcho(sess, deadline),
   ]);
-  if (starredPart.dead) {
+  if (starredPart.dead || renewal.dead || followingPart.dead) {
+    /* v200 ANY leg's 401 = dead token: clear, never re-seal. The
+       old renewal returned due:true on every /user failure, so a
+       token revoked between the parallel legs got 90 more days. */
     /* Token revoked/expired at GitHub: clear the dead session
        quietly; the next personal action routes through re-login. */
     return json({ configured, user: null, starred: [], starred_ok: false }, 200,
@@ -74,31 +77,34 @@ async function starredEcho(sess, deadline) {
 }
 
 /* Sliding renewal: past half-life, re-seal for another full term so
-   active users never hit expiry. v181 refreshes login/avatar
-   (rename-safe); uid is key. Tight deadline: skip the identity
-   refresh, still re-seal with the known identity. */
+   active users never hit expiry. v200: re-seal ONLY on a verified
+   identity (/user 200 + uid match). 401/id-mismatch = dead token;
+   transient failure keeps the old cookie unextended — renewal is
+   earned by proof, not granted by failure. */
 async function renewalIdentity(sess, deadline) {
   const now = Math.floor(Date.now() / 1000);
   if (sess.exp - now >= SESSION_MAX_AGE / 2) return { due: false };
   try {
     const r = await ghFetch(sess.token, "/user", { timeoutMs: 4000, deadline });
+    if (r.status === 401) return { due: false, dead: true };
     if (r.ok) {
       const me = await r.json().catch(() => null);
       if (me?.id === sess.uid && typeof me.login === "string")
         return { due: true, login: me.login, avatar: me.avatar_url || sess.avatar };
+      if (me && me.id !== sess.uid) return { due: false, dead: true };
     }
-  } catch { /* keep old identity */ }
-  return { due: true };
+  } catch { /* transient: keep old cookie, no extension */ }
+  return { due: false };
 }
 
 /* v186 following echo (cap 500, exactly-500 not truncation);
    v189 Link-parallel pages; v191 shared handler deadline. */
 async function followingEcho(sess, deadline) {
-  let following = [], followingOk = true, followingTruncated = false;
+  let following = [], followingOk = true, followingTruncated = false, followingDead = false;
   const fpage = async (n) => {
     const r = await ghFetch(sess.token,
       `/user/following?per_page=100&page=${n}`, { deadline });
-    if (!r.ok) throw new Error("following page");
+    if (!r.ok) throw Object.assign(new Error("following page"), { status: r.status });
     const batch = await r.json().catch(() => null);
     if (!Array.isArray(batch)) throw new Error("following shape");
     return { batch, link: r.headers.get("link") || "" };
@@ -115,7 +121,7 @@ async function followingEcho(sess, deadline) {
         for (const s of settled) {
           if (s.status === "fulfilled")
             for (const u of s.value.batch) if (u?.login) following.push(u.login);
-          else followingOk = false;
+          else { followingOk = false; if (s.reason?.status === 401) followingDead = true; }
         }
         followingTruncated = last > 5;
       } else {
@@ -126,12 +132,13 @@ async function followingEcho(sess, deadline) {
           if (n === 5) {
             const probe = await ghFetch(sess.token,
               "/user/following?per_page=1&page=501", { deadline });
+            if (probe.status === 401) followingDead = true;
             const b = probe.ok ? await probe.json().catch(() => null) : null;
             followingTruncated = Array.isArray(b) ? b.length > 0 : true;
           }
         }
       }
     }
-  } catch { followingOk = false; }
-  return { following, ok: followingOk, truncated: followingTruncated };
+  } catch (e) { followingOk = false; if (e?.status === 401) followingDead = true; }
+  return { following, ok: followingOk, truncated: followingTruncated, dead: followingDead };
 }

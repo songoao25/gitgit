@@ -72,6 +72,46 @@ _stop = os.path.join(os.environ.get("GITGIT_REPO_ROOT") or ROOT,
 if os.path.exists(_stop) and "--force-after-quota-review" not in sys.argv:
     print("QUOTA STOP: scripts/.quota-stop 存在，停高写入，报告松松审核。")
     sys.exit(3)
+# v200 direct push runs the SAME fail-closed checks as deploy
+# (staged push is exempt: deploy-serial already checked, and its
+# own "pushing" state must not self-block).
+if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1" and \
+        "--force-after-quota-review" not in sys.argv:
+    import datetime as _dt
+    _repo = os.environ.get("GITGIT_REPO_ROOT") or ROOT
+    if os.path.exists(os.path.join(_repo, "scripts", ".quota-unknown")):
+        print("QUOTA UNKNOWN: scripts/.quota-unknown 存在，先跑监控。")
+        sys.exit(3)
+    try:
+        _qs = json.load(open(os.path.join(
+            _repo, "scripts", ".cf-quota-state.json"), encoding="utf-8"))
+        _age = (_dt.datetime.now(_dt.timezone.utc) - _dt.datetime.strptime(
+            _qs["at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=_dt.timezone.utc)).total_seconds() / 3600
+        if _age > 2 or _qs.get("unknown"):
+            print(f"QUOTA STATE STALE/UNKNOWN age {_age:.1f}h，先跑监控。")
+            sys.exit(3)
+    except SystemExit:
+        raise
+    except Exception as _e:  # noqa: BLE001
+        print(f"QUOTA STATE UNREADABLE ({_e})，先跑监控。")
+        sys.exit(3)
+    _state_path = os.path.join(_repo, ".deploy-state.json")
+    try:
+        _st = json.load(open(_state_path, encoding="utf-8"))
+    except FileNotFoundError:
+        _st = None
+    except Exception as _e:  # noqa: BLE001
+        print(f"DEPLOY STATE UNREADABLE ({_e})，对账后删 .deploy-state.json。")
+        sys.exit(3)
+    if _st is not None and (not isinstance(_st, dict) or _st.get("phase") not in
+                            ("guards", "publishing", "deployed", "readback", "pushing")):
+        print(f"DEPLOY STATE INVALID {_st!r}，对账后删 .deploy-state.json。")
+        sys.exit(3)
+    if _st is not None and _st.get("phase") in (
+            "publishing", "deployed", "readback", "pushing"):
+        print(f"LEFTOVER DEPLOY STATE {_st}，先对账线上版本与仓 head。")
+        sys.exit(3)
 FILES = [
     "README.md", "README.zh-CN.md", "LICENSE", ".gitignore",
     "ALGORITHM.md", "ALGORITHM.zh-CN.md",
@@ -104,14 +144,14 @@ FILES = [
     "android/src/win/songsong/gitgit/MainActivity.java", "tests/guards.mjs",
     "shot-v23.mjs", "shot-v23b.mjs", "shot-v23c.mjs", "shot-v23d.mjs", "shot-v30.mjs", "shot-v33.mjs", "shot-v35-audit.mjs", "shot-v37.mjs", "shot-v38.mjs", "shot-v40.mjs", "shot-v40-profile.mjs", "shot-v40-topbar.mjs", "shot-v40-optical.mjs", "shot-v40-pages.mjs", "shot-v41.mjs", "shot-v42.mjs", "shot-v42-pages.mjs", "shot-v48.mjs", "shot-v49.mjs", "shot-v50.mjs", "shot-v51.mjs", "shot-v52.mjs", "shot-v53.mjs", "shot-v54.mjs", "shot-v54b.mjs", "shot-v55.mjs", "shot-v56.mjs", "shot-v57.mjs", "shot-v58.mjs", "shot-v59.mjs", "shot-v60.mjs", "shot-v61.mjs", "shot-v62.mjs", "shot-v63.mjs", "shot-v64.mjs", "shot-v65.mjs", "shot-v66.mjs", "shot-v67.mjs", "shot-v68.mjs", "shot-v69.mjs", "shot-v70.mjs", "shot-v71.mjs", "shot-v74.mjs", "shot-v76.mjs", "shot-v78.mjs", "shot-v82.mjs", "shot-v79.mjs", "shot-v83.mjs", "shot-v84.mjs", "shot-v85.mjs", "shot-v86.mjs", "shot-v87.mjs", "shot-v88.mjs", "shot-v89.mjs", "shot-v90.mjs", "shot-v91.mjs", "shot-v92.mjs", "shot-v93.mjs", "shot-v94.mjs", "shot-v95.mjs", "shot-v96.mjs", "shot-v97.mjs", "shot-v98.mjs", "shot-v99.mjs", "shot-v100.mjs", "shot-v101.mjs", "shot-v102.mjs", "shot-v103.mjs", "shot-v104.mjs", "shot-v105.mjs", "shot-v106.mjs", "shot-v107.mjs", "shot-v108.mjs", "shot-v109.mjs", "shot-v110.mjs", "shot-v111.mjs", "MOTION.md", "site/_headers", ".github/workflows/guards.yml", "site/wrangler.toml", "site/functions/_lib/stats.js", "site/functions/api/stats.js",
     "site/functions/api/notifications.js", "site/functions/api/comments.js", "site/functions/api/news.js",
-    "site/functions/_lib/moderation.js", "comments/schema.sql",
+    "site/functions/_lib/moderation.js",
     "site/404.html", "shot-v112.mjs", "shot-v113.mjs", "shot-v114.mjs", "shot-v115.mjs", "shot-v116.mjs", "shot-v117.mjs", "shot-v118.mjs",
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
     "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs", "shot-v130.mjs", "shot-v131.mjs", "shot-v132.mjs", "shot-v133.mjs", "shot-v134.mjs", "shot-v135.mjs",
     "tests/server-behavior.mjs", "scripts/feed-logic.mjs",
-    "tests/feed-logic.mjs", "shot-rotate-v196.mjs", "shot-rotate-v197.mjs", "shot-rotate-v198.mjs", "shot-rotate-v199.mjs",
+    "tests/feed-logic.mjs", "shot-rotate-v196.mjs", "shot-rotate-v197.mjs", "shot-rotate-v198.mjs", "shot-rotate-v199.mjs", "shot-rotate-v200.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)
@@ -227,6 +267,16 @@ s, parent_commit = call("GET", f"/repos/songoao25/gitgit/git/commits/{parent_sha
 if s != 200 or not parent_commit.get("tree", {}).get("sha"):
     sys.exit(f"PUSH ABORTED: parent commit fetch failed {s}; fail closed")
 remote_sha = fetch_tree_sha_map(parent_commit["tree"]["sha"], "remote")
+# v200 remote-extra reconciliation: base_tree preserves everything
+# not in FILES, so a locally deleted file without a tombstone
+# lived in the repo forever, unreported. Report extras loudly
+# (never auto-delete: feed.json is Actions-owned, others may be
+# deliberate); add a tombstone to DELETED to remove one.
+_remote_extra = sorted(set(remote_sha) - set(FILES) - set(DELETED)
+                       - {"site/feed.json"})
+if _remote_extra:
+    print(f"WARNING remote extra files not in FILES ({len(_remote_extra)}): "
+          f"{_remote_extra[:20]} — tombstone in DELETED to remove")
 tree = []
 skipped = 0
 local_sha = {}

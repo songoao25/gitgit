@@ -8,8 +8,16 @@
 import {
   getSession, readSessionCookie, sessionCookie, oauthCookie,
   legacySessionCookieClear, legacyOauthCookieClear, sameOrigin,
-  secretConfig, invalidatePrivate, chargeUid,
+  secretConfig, invalidatePrivate,
 } from "../../_lib/session.js";
+
+/* v200 revocation is exempt from the mutation bucket: a security
+   action must never be blocked because the user starred 30 repos
+   first. It is cookie-possession-proof and idempotent (204/404
+   both terminal); abuse is braked only AFTER a success — replaying
+   the same uid within 60s reports the terminal state without
+   another upstream DELETE. First revocation is never blocked. */
+const revokedAt = new Map(); /* uid -> ts of successful revoke */
 
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return new Response(JSON.stringify({ error: "cross-origin" }), { status: 403, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -19,11 +27,8 @@ export async function onRequestPost({ request, env }) {
   if (sess?.token) {
     if (!secretConfig(env).oauthConfigured) {
       revokeFailed = true; /* cannot authenticate the revoke call */
-    } else if (chargeUid(sess.uid, [["mutation", 1]]) !== null) {
-      revokeFailed = true; /* v197 rate-limited: do NOT revoke, report
-         honestly. chargeUid returns null=allowed, number=limited;
-         the old branch was inverted (normal logout never revoked,
-         replayed cookie past the bucket revoked every time). */
+    } else if (Date.now() - (revokedAt.get(sess.uid) || 0) < 60000) {
+      revoked = true; /* v200 terminal state already reached */
     } else {
       try {
         const basic = btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`);
@@ -42,6 +47,10 @@ export async function onRequestPost({ request, env }) {
            which is the same end state */
         revoked = res.status === 204 || res.status === 404;
         revokeFailed = !revoked;
+        if (revoked) {
+          if (revokedAt.size >= 2048) revokedAt.delete(revokedAt.keys().next().value);
+          revokedAt.set(sess.uid, Date.now());
+        }
       } catch { revokeFailed = true; }
     }
     invalidatePrivate(`live:${sess.uid}:`);

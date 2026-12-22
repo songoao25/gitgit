@@ -34,3 +34,7 @@
 - 查看：Cloudflare 后台 → Workers & Pages → Analytics Engine → gitgit_events，SQL：`SELECT blob1 AS event, SUM(_sample_interval) AS n FROM gitgit_events WHERE timestamp > NOW() - INTERVAL '7' DAY GROUP BY blob1`。
 - 注意：site/wrangler.toml 是部署配置正本（AE binding + GITHUB_CLIENT_ID vars）；wrangler deploy 会以 toml 覆盖 plain env vars，secret 保留。删 toml 前先把 vars 还原到后台，否则登录 configured=false。
 - v193 心跳与供应链：workflow actions 钉 SHA（Dependabot 周更）；patrol 池龄 >120 分钟 dispatch 后 exit 1 变红；feed 成功 ping 外部 dead-man（Actions secret `FEED_HEARTBEAT_URL`，建议 healthchecks.io period 1h+grace 1h，未配置时日志明示跳过——配置前 schedule 整体死亡仍只靠 Muse 每小时定时）；deploy phase 落 `.deploy-state.json`，publishing/deployed/pushing 残留拦截并要求对账（比对线上版本与仓 head 后删文件再跑）。部署仍单机（wrangler_run.py/surrogate 本机依赖）：迁 GitHub Actions 部署需 CF token 进 environment secret，待松松拍板；VM 丢失重建顺序=克隆仓→装 wrangler→重建 wrangler_run.py 凭据注入→先 --no-push 演练回读→恢复串行部署。
+
+## v200 ops
+- quota unknown（.quota-unknown）/状态缺失损坏过期 >2h：deploy 与直推 fail-closed，`--force-after-quota-review` 仅松松审核后。
+- deploy state 损坏/未知 phase 保留文件拒绝执行；FILES 完整性由 guards 对账（site/scripts/tests/comments/.github，显式排除 feed.json 与 quota 状态）。

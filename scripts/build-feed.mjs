@@ -13,7 +13,8 @@ import { parseReadme, cleanDescription, scoreRepo, channelTags, normalizeRepo, r
    keeps network + publish side effects only. */
 import { DAY, nameKey, dedupeByName, applyChannels, mergeFresh, slimPool,
   trimToBudget, QUOTA, selectPool, probeCandidates, probeStopStatus,
-  enrichCandidates, validatePool, publishDecision, POOL_SCHEMA_VERSION }
+  enrichCandidates, validatePool, publishDecision, POOL_SCHEMA_VERSION,
+  sanitizePrevItems, recountFeed }
   from "./feed-logic.mjs";
 
 const OUT = new URL("../site/feed.json", import.meta.url);
@@ -239,12 +240,18 @@ async function main() {
      patrol dispatched into the same wall hourly. */
   if (!prev || typeof prev !== "object" || Array.isArray(prev) ||
       !Array.isArray(prev.items)) prev = { items: [] };
-  prev.items = prev.items.filter((it) => it && typeof it === "object" &&
-    typeof it.full_name === "string");
+  /* v200 quarantine BEFORE fresh-skip: a fresh-but-poisoned prev
+     must not skip, and one poison item must not freeze the pool */
+  const rawPrevCount = prev.items.length;
+  const clean = sanitizePrevItems(prev.items, now);
+  prev.items = clean.items;
+  const prevUntrusted = rawPrevCount > 0 &&
+    clean.quarantined / rawPrevCount > 0.25;
   /* v181 fresh pool: duplicate dispatch/schedule must not re-run the
      full search+enrich burn; --force overrides for manual rebuilds */
   let prevAge = now - (Date.parse(prev.generated_at || "") || 0);
   if (prevAge < 0) prevAge = 24 * 3600000 + 1; /* v185 future stamp = frozen pool, escape */
+  if (prevUntrusted) prevAge = Math.max(prevAge, 6 * 3600000 + 1);
   if (!process.argv.includes("--force") && (prev.items || []).length >= 200 &&
       prevAge > 0 && prevAge < 50 * 60000) {
     console.log(`pool fresh (${Math.round(prevAge / 60000)}min); skipping rebuild`);
@@ -259,6 +266,8 @@ async function main() {
   const staleEscape = prevAge > 6 * 3600000 || !(prev.items || []).length;
   const minViable = prevAge > 24 * 3600000 ? 50 : 100;
   const warnings = [];
+  if (clean.quarantined)
+    warnings.push(`prev quarantine: ${clean.quarantined}/${rawPrevCount} dropped (${Object.entries(clean.reasons).map(([k, v]) => `${k}=${v}`).join(", ")})${prevUntrusted ? "; prev untrusted, best-effort rebuild" : ""}`);
   if (staleEscape && (prev.items || []).length)
     warnings.push(`prev pool ${Math.round(prevAge / 3600000)}h old: gates in best-effort mode`);
   /* v196 byName keyed by nameKey (lower): case-variant duplicates
@@ -478,9 +487,6 @@ async function main() {
     generated_at: new Date().toISOString(), /* v181 completion, not start */
     source: "github-actions",
     count: items.length,
-    enriched_count: items.filter((i) => i.summary || (i.media_list || []).length).length,
-    with_media: items.filter((i) => (i.media_list || []).length).length,
-    with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
     search_ok: searchOk,
     search_incomplete: searchIncomplete,
     search_evicted: searchEvicted,
@@ -494,6 +500,7 @@ async function main() {
     warnings,
     items,
   };
+  recountFeed(feed); /* v200 one counter */
   /* v198 publish decision single source (feed-logic): build and
      checker now reach the same verdict; hard schema invariants
      validatePool always block. */
@@ -506,10 +513,20 @@ async function main() {
       "; keeping previous feed.json");
     process.exit(1);
   }
-  /* v183 byte budget gate */
+  /* v200 trim, then RE-validate what will actually be written;
+     the 900k hard line is unconditional (same semantics as
+     checker — stale-escape writing over it froze the commit) */
   const { text: finalText, bytes } = trimToBudget(feed, POOL_SOFT_BYTES);
-  if (byteLen(finalText) > POOL_HARD_BYTES && prevItems.length >= 200 && !staleEscape) {
-    console.error(`pool ${byteLen(finalText)}B over hard budget ${POOL_HARD_BYTES}B; keeping previous feed.json`);
+  const postSchema = validatePool(feed, { now, bytes });
+  const postDecision = publishDecision(feed, prev, prevAge);
+  if (postSchema.fail.length || postDecision.block.length) {
+    console.error("post-trim gate: " +
+      [...postDecision.block, ...postSchema.fail].join("; ") +
+      "; keeping previous feed.json");
+    process.exit(1);
+  }
+  if (bytes > POOL_HARD_BYTES) {
+    console.error(`pool ${bytes}B over hard budget ${POOL_HARD_BYTES}B; keeping previous feed.json`);
     process.exit(1);
   }
   if (bytes > POOL_SOFT_BYTES) console.log(`WARNING pool ${bytes}B over soft budget ${POOL_SOFT_BYTES}B after trim`);
@@ -522,7 +539,9 @@ async function enrichOnly() {
   let prev = JSON.parse(await readFile(OUT, "utf8"));
   if (!prev || typeof prev !== "object" || !Array.isArray(prev.items))
     prev = { items: [] }; /* v185 shape guard */
-  const items = prev.items.filter((it) => it && typeof it.full_name === "string");
+  /* v200 same quarantine as main: enrich-only must not write
+     poison back under a fresh schema_version */
+  const items = sanitizePrevItems(prev.items).items;
   const queue = [...items];
   let done = 0;
   /* v183 intermediate checkpoints are atomic too, and serialized
@@ -540,10 +559,8 @@ async function enrichOnly() {
            feed.json on disk. */
         const snapItems = JSON.parse(JSON.stringify(items));
         slimPool(snapItems);
-        const snapshot = JSON.stringify({ ...prev, count: snapItems.length,
-          enriched_count: snapItems.filter((i) => i.summary || (i.media_list || []).length).length,
-          with_media: snapItems.filter((i) => (i.media_list || []).length).length,
-          items: snapItems });
+        const snapshot = JSON.stringify(recountFeed(
+          { ...prev, items: snapItems })); /* v200 incl. with_demo */
         checkpoint = checkpoint.then(() => writeAtomic(OUT, snapshot)).catch(() => {});
       }
     }
@@ -566,11 +583,14 @@ async function enrichOnly() {
     enrich_stopped: enrichStopped,
     enriched_only_at: new Date(now).toISOString(),
     count: items.length,
-    enriched_count: items.filter((i) => i.summary || (i.media_list || []).length).length,
-    with_media: items.filter((i) => (i.media_list || []).length).length,
-    with_demo: items.filter((i) => (i.media_list || []).some((x) => x.t !== "img")).length,
     items };
+  recountFeed(feed);
   const { text, bytes } = trimToBudget(feed, POOL_SOFT_BYTES);
+  const postSchema = validatePool(feed, { now, bytes }); /* v200 */
+  if (postSchema.fail.length) {
+    console.error("enrich-only post-trim gate: " + postSchema.fail.join("; "));
+    process.exit(1);
+  }
   if (bytes > POOL_HARD_BYTES) { /* v185 hard gate like main path */
     console.error(`enrich-only pool ${bytes}B over hard budget; keeping previous`);
     process.exit(1);

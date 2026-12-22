@@ -535,12 +535,20 @@ const privateSlots = new Map();
    are shared across endpoints so switching routes cannot dodge.
    Keyed by uid (sealed cookie, unforgeable), never tokenSlot, so
    re-login does not reset the allowance. */
+/* v200 shared upstream pool: read+mutation drew on SEPARATE
+   buckets while both spend GitHub core quota (5000/h), and read
+   refilled 2/s = 7200/h — over quota by construction, endpoint
+   switching stacked further. One core bucket refills 1.1/s
+   (~3960/h, headroom kept); search 0.33/s (~1188/h under the
+   1800/h search cap). Costs are worst-case upstream counts.
+   Isolate-local: colo count multiplies the ceiling (OPS note);
+   hard limit is a CF WAF rate rule. */
 const BUCKETS = {
-  read: { capacity: 240, refillPerSec: 2 }, /* v192 capacity up with v192 costs, burst preserved */
-  search: { capacity: 30, refillPerSec: 0.5 },
-  mutation: { capacity: 30, refillPerSec: 0.5 },
+  core: { capacity: 240, refillPerSec: 1.1 },
+  search: { capacity: 20, refillPerSec: 0.33 },
   fork: { capacity: 3, refillPerSec: 1 / 600 },
 };
+const BUCKET_ALIAS = { read: "core", mutation: "core" };
 const uidBuckets = new Map(); /* `${bucket}:${uid}` -> {tokens, at} */
 /* v192 overflow: hard cap + oldest-first batch eviction below. */
 export function chargeUid(uid, charges) {
@@ -549,7 +557,8 @@ export function chargeUid(uid, charges) {
      retry_after seconds. */
   const now = Date.now();
   const plan = [];
-  for (const [name, cost] of charges || []) {
+  for (const [rawName, cost] of charges || []) {
+    const name = BUCKET_ALIAS[rawName] || rawName;
     const spec = BUCKETS[name];
     if (!spec || !cost) continue;
     const key = `${name}:${uid}`;
@@ -577,6 +586,32 @@ export function chargeUid(uid, charges) {
     plan.push([b, tokens - cost]);
   }
   for (const [b, tokens] of plan) { b.tokens = tokens; b.at = now; }
+  return null;
+}
+/* v200 per-IP brake for PUBLIC reads (comments/news): canonical
+   keys stopped variant-minting, but distinct legal keys still
+   reached D1/RSS unbounded. Only cf-connecting-ip is trusted
+   (XFF is attacker-controlled); missing header shares one
+   conservative bucket instead of bypassing. Isolate-local brake,
+   not a hard boundary. Returns null=allowed, else retry_after. */
+const ipBuckets = new Map();
+export function chargeIp(request, cost = 1) {
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const CAP = 120, REFILL = 2; /* burst 120, sustained 2/s per IP */
+  const now = Date.now();
+  let b = ipBuckets.get(ip);
+  if (!b) {
+    if (ipBuckets.size >= 4096) {
+      let evict = 256;
+      for (const k of ipBuckets.keys()) { ipBuckets.delete(k); if (--evict <= 0) break; }
+    }
+    b = { tokens: CAP, at: now };
+    ipBuckets.set(ip, b);
+  }
+  const tokens = Math.min(CAP, b.tokens + ((now - b.at) / 1000) * REFILL);
+  if (tokens < cost) { b.tokens = tokens; b.at = now;
+    return Math.max(1, Math.ceil((cost - tokens) / REFILL)); }
+  b.tokens = tokens - cost; b.at = now;
   return null;
 }
 export function rateLimitedResponse(retryAfter) {

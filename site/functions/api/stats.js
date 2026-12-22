@@ -18,8 +18,10 @@ export async function onRequestPost(ctx) {
   }
   /* v182: once per IP per day (HMAC dedupe) — forged-Origin curl
      loops must not inflate visits or burn AE writes */
-  const ip = request.headers.get("cf-connecting-ip") ||
-    (request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  /* v200 cf-connecting-ip ONLY: XFF is attacker-controlled and
+     rotating it bypassed the per-IP dedupe; absent header fails
+     closed downstream (no key, no count) */
+  const ip = request.headers.get("cf-connecting-ip") || "";
   countEventOnce(env, "visit", ip, ctx);
   return json({ ok: true });
 }

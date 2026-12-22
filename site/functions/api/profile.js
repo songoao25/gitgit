@@ -12,35 +12,37 @@ import {
   githubError, githubFailure, isRateLimited, retryAfterSeconds,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
+import { safeHomepage, safeAvatar } from "../_lib/enrich.js"; /* v200 one URL gate */
 
 function slimUser(u) {
   if (!u || typeof u !== "object") return null;
   return {
     id: u.id ?? null, login: u.login, name: u.name ?? null,
-    avatar_url: u.avatar_url || "", bio: typeof u.bio === "string" ? u.bio.slice(0, 500) : null,
-    followers: u.followers || 0, following: u.following || 0,
-    public_repos: u.public_repos || 0, html_url: u.html_url || "",
+    avatar_url: safeAvatar(u.avatar_url, u.login), bio: typeof u.bio === "string" ? u.bio.slice(0, 500) : null,
+    followers: Number.isFinite(u.followers) ? u.followers : null,
+    following: Number.isFinite(u.following) ? u.following : null,
+    public_repos: Number.isFinite(u.public_repos) ? u.public_repos : null,
+    html_url: `https://github.com/${u.login}`,
     created_at: u.created_at || null, type: u.type || "User",
   };
 }
 function slimRepo(r) {
   if (!r?.full_name) return null;
-  const homepage = typeof r.homepage === "string" &&
-    /^https?:\/\//.test(r.homepage) && r.homepage.length <= 2048
-    ? r.homepage : null;
+  const ownerLogin = r.owner?.login || r.full_name.split("/")[0];
   return {
     id: r.id ?? null, full_name: r.full_name, name: r.name,
-    owner: { login: r.owner?.login || r.full_name.split("/")[0],
-      avatar_url: r.owner?.avatar_url || "" },
+    owner: { login: ownerLogin,
+      avatar_url: safeAvatar(r.owner?.avatar_url, ownerLogin) },
     description: typeof r.description === "string" ? r.description.slice(0, 500) : null,
-    stargazers_count: r.stargazers_count || 0, forks_count: r.forks_count || 0,
+    stargazers_count: Number.isFinite(r.stargazers_count) ? r.stargazers_count : null,
+    forks_count: Number.isFinite(r.forks_count) ? r.forks_count : null,
     language: r.language || null,
     topics: Array.isArray(r.topics) ? r.topics.filter((t) => typeof t === "string").slice(0, 20) : [],
     license: r.license?.spdx_id ? { spdx_id: r.license.spdx_id } : null,
     created_at: r.created_at || null, pushed_at: r.pushed_at || null,
     default_branch: r.default_branch || "main",
-    html_url: r.html_url || `https://github.com/${r.full_name}`,
-    homepage, fork: !!r.fork,
+    html_url: `https://github.com/${r.full_name}`,
+    homepage: safeHomepage(r.homepage), fork: !!r.fork,
   };
 }
 
@@ -53,7 +55,7 @@ export async function onRequestGet({ request, env }) {
   const login = q.get("login");
   return coalescePrivate(`profile:${await tokenSlot(gate.sess)}:${login.toLowerCase()}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => profile(gate.sess, login),
-    { uid: gate.sess.uid, charges: [["read", 8]] /* v192 */ }); /* v191 */
+    { uid: gate.sess.uid, charges: [["read", 10]] /* v200 worst-case upstream 10 */ });
 }
 
 async function profile(sess, login) {
@@ -144,6 +146,14 @@ async function profile(sess, login) {
   /* Failure evidence from every section, for the contract. */
   const failures = [];
   if (uR.status === "fulfilled" && !uR.value.ok) failures.push(uR.value);
+  /* v200 follow check joins the same contract: its 401 is a dead
+     token, its 429 is rate_limited, its failure is partial —
+     it used to vanish, leaving follow_state:null beside a fake
+     is_following:false and partial:false. 404 = not following. */
+  const followKnown = followR.status === "fulfilled" &&
+    [204, 404].includes(followR.value.status);
+  if (followR.status === "fulfilled" && !followKnown) failures.push(followR.value);
+  if (followR.status === "rejected" && followR.reason?.status) failures.push(followR.reason);
   for (const r of [reposR, starredR]) {
     if (r.status === "rejected" && r.reason?.status) failures.push(r.reason);
     if (r.status === "fulfilled" && r.value?.rateFailure) failures.push(r.value.rateFailure);
@@ -167,8 +177,8 @@ async function profile(sess, login) {
     user, repos: repos || [], starred: starred || [],
     user_ok: !!user, repos_ok: !!repos, starred_ok: !!starred,
     rate_limited: rateLimited, retry_after: retryAfter,
-    is_following: followR.status === "fulfilled" && followR.value.status === 204,
-    follow_unknown: !(followR.status === "fulfilled" && [204, 404].includes(followR.value.status)),
+    is_following: followKnown ? followR.value.status === 204 : null,
+    follow_unknown: !followKnown,
     /* v187 section contract: partial (failure) and truncated (cap)
        are different facts; the client must not conflate or drop
        them. follow_state is tri-state, unknown is never false. */
@@ -181,8 +191,10 @@ async function profile(sess, login) {
         total: user?.public_repos ?? null },
       starred: { ok: !!starred, partial: !!starredP?.partial,
         truncated: !!starredP?.truncated, shown: starred?.length || 0 },
+      follow: { ok: followKnown,
+        state: followKnown ? followR.value.status === 204 : null },
     },
     truncated: pagesTruncated,
-    partial: !user || !repos || !starred || pagesPartial,
+    partial: !user || !repos || !starred || pagesPartial || !followKnown,
   });
 }

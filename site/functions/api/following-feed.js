@@ -28,7 +28,7 @@ async function followingFeed(sess) {
   const following = rawFollowing
     .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
   if (!following.length) {
-    return json({ source: "live", generated_at: new Date().toISOString(), following: 0, items: [] });
+    return json({ source: "live", generated_at: new Date().toISOString(), items: [] });
   }
 
   const chunks = [];
@@ -64,7 +64,7 @@ async function followingFeed(sess) {
     .map((r) => {
       const it = normalizeRepo(r);
       it.hook = cleanDescription(it.description);
-      it.score = scoreRepo(it);
+      it.rank_score = scoreRepo(it); /* v200 internal rank */
       it.channels = channelTags(it);
       return it;
     });
@@ -79,7 +79,9 @@ async function followingFeed(sess) {
   const rate = failures.find(isRateLimited);
   return json({
     source: "live", generated_at: new Date().toISOString(),
-    following: following.length, items,
+    /* v200 following count removed: per_page=50 sample reported as
+       total; truncated is the true signal */
+    items,
     partial: incomplete || chunksOk < chunks.length, truncated: following.length > 30,
     rate_limited: !!rate,
     retry_after: rate ? retryAfterSeconds(rate.headers) : null,

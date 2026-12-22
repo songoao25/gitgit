@@ -5,8 +5,27 @@
 import {
   json, ghFetch, validFullName, boolField, readJsonBody, sameOrigin,
   sessionGate, githubError, invalidatePrivate,
-  chargeUid, rateLimitedResponse,
+  chargeUid, rateLimitedResponse, strictQuery, coalescePrivate, tokenSlot,
 } from "../_lib/session.js";
+
+/* v200 GET ?full_name= single star check (mirrors /api/follow):
+   when the starred echo is truncated/partial, absence from the
+   set means UNKNOWN — the client asks here before toggling, so
+   counts never increment on an already-starred repo. */
+export async function onRequestGet({ request, env }) {
+  const q = strictQuery(request, { full_name: "encode" });
+  if (!q || q.size !== 1 || !validFullName(q.get("full_name")))
+    return json({ error: "bad full_name" }, 400);
+  const gate = await sessionGate(env, request, { privateGet: true });
+  if (gate.response) return gate.response;
+  const sess = gate.sess;
+  const full = q.get("full_name");
+  return coalescePrivate(`star:${await tokenSlot(sess)}:${full.toLowerCase()}`, 0, async () => {
+    const res = await ghFetch(sess.token, `/user/starred/${full}`);
+    if (res.status !== 204 && res.status !== 404) return githubError(res);
+    return json({ starred: res.status === 204 });
+  }, { uid: sess.uid, charges: [["read", 1]] });
+}
 import { countEventOnce } from "../_lib/stats.js";
 
 export async function onRequestPost(ctx) {

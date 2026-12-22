@@ -353,3 +353,10 @@
 
 - v197 三路审计批：池致命修复 enrichCap 未定义（v196 抽 feed-logic 时抽丢，非 fresh 构建必 ReferenceError、池冻结；按 remainingMs 分档 60/180/360）；登出撤销分支反转修复（chargeUid null=允许，旧代码正常登出从不撤销 grant 还报 revoke_failed:false、重放过桶反而每次撤销）；部署/直推共享 gate（guards+feed-logic+server-behavior 三处同跑，禁行为回归先上线 CI 后红）。前端标签诚实：删「开源免费」smart 标签（72% 卡片首 chip 无信息、许可证详情 meta 已有、AGPL 等待遇不一致）；近义 topic 组去重（ai/ai-agents、awesome 系）、hacktoberfest 活动 junk 过滤、语言 topic 与统计行去重；「已翻译」开关渲染 hidden、翻译真完成才 reveal（禁没翻译说已翻译、资讯无条件挂开关）；发现频道顶栏临时 active chip 显示当前频道、横滑对非三频道橡皮筋不跳热门；长按 10px 阈值+松手 click 抑制；稍后看按钮显示已保存态+aria-pressed 回绘；topic-chip/rail-plus/follow-pill 命中区 ≥44px；引导文案写明手势区。截图轮换 shot-rotate-v197 每图不同真实卡。
 - v198 体系对齐批：池 checker/build 单源 publishDecision+validatePool（硬 schema 恒拦、质量相对 prev、stale-escape 同步降级 checker，禁绝对门废除防冻结；字节真字节；schema_version/build_kind；enrich 403/429 停队列+zh 回退分档+enrich-only 同纪律清陈旧观测；trim 阶梯 shed topics_all/description/条数）。coalesce 状态机（inflight→cached，ttl 自完成计，dead waiter 删条目，禁微任务死循环/慢 producer 重复）。图片门（intrinsic 尺寸门全表面、svg fragment/logo/追踪像素、safeMedia 主机门、客户端 extractor 对齐、预载只下一张首图）。通知（has_more≠未读溢出中性文案、participating 含 assign/mention、分筛选空态、subject-first 点击、标已读回滚、relTime）。发现口径（删池计数、近期热门改名、热门作者星数归仓库、active 同步）。内部计数清退（following/starred toast 删、历史 x/y、主页/评论截断定性、获星部分和隐藏、设置计数、里程碑变体、whoFor 证据制、媒体标签只留信息量种类）。单飞（profile/notifications/pool force/comment counts dirty）。截图轮换确定性目标+断言 shot-rotate-v198。
+
+## v200 P1 三方审计系统
+- 星标/关注三态：echo 截断/部分/失败 = unknown，单查确认，未决幂等写零计数增量；全表面 data-star-count/fork-count 单源重绘。
+- 标签直接证据：docker/homelab/tutorial 不再推断自托管/新手，原 topic 不被弱推断隐藏；demo 只认 demo/play/sandbox 路径与 HF Spaces。
+- 本地集合淘汰回执：稍后看/屏蔽/审核中撤回入口淘汰与存储失败都明说，不假承诺。
+- 服务端：homepage/avatar 单一 URL 门，评论线程 no-store、计数 s-maxage=5，公开端点 single-flight+per-IP，内部字段 sources/counts 不外露（rank_score）。
+- 池/ops：trim 全计数重算、900k 硬线、prev 隔离、schema/URL 合同、quota unknown 与 deploy state 损坏 fail-closed、FILES 完整性对账守卫。

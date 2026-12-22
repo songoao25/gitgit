@@ -44,17 +44,35 @@ def write_state(phase, ver=None):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"phase": phase, "ver": ver, "pid": os.getpid(),
                    "at": datetime.now(timezone.utc).isoformat()}, f)
+        f.flush()
+        os.fsync(f.fileno())  # v200 power loss must not leave empty state
     os.replace(tmp, STATE)
+    try:
+        dfd = os.open(ROOT, os.O_RDONLY)
+        os.fsync(dfd)
+        os.close(dfd)
+    except OSError:
+        pass
 
 
 def check_leftover_state():
+    """v200 strict: only FileNotFound and known pre-publish phase
+    pass. Corrupt/non-object/unknown-phase used to fail OPEN
+    (swallowed, then overwritten by the next write_state)."""
     try:
         with open(STATE, encoding="utf-8") as f:
             st = json.load(f)
     except FileNotFoundError:
         return
-    except Exception:
-        return
+    except Exception as e:  # noqa: BLE001
+        sys.exit(f"DEPLOY STATE UNREADABLE ({e}): {STATE} preserved. "
+                 "Reconcile live version vs repo head, then delete "
+                 ".deploy-state.json to proceed.")
+    if not isinstance(st, dict) or st.get("phase") not in (
+            "guards", "publishing", "deployed", "readback", "pushing"):
+        sys.exit(f"DEPLOY STATE INVALID {st!r}: preserved for reconcile. "
+                 "Check live version vs repo head, then delete "
+                 ".deploy-state.json to proceed.")
     if st.get("phase") in ("publishing", "deployed", "readback", "pushing"):
         sys.exit(f"LEFTOVER DEPLOY STATE {st}: previous deploy may have "
                  "published without pushing. Reconcile live version vs "
@@ -424,23 +442,30 @@ def main():
     if os.path.exists(os.path.join(ROOT, "scripts", ".quota-stop")) and \
             "--force-after-quota-review" not in args:
         sys.exit("QUOTA STOP: scripts/.quota-stop exists; deploy refused")
-    # v189 blind monitor must not read as healthy: stale/unknown quota
-    # state is loud in the deploy log (not a hard block — a dead
-    # monitor cron must not freeze emergency fixes forever)
-    try:
-        with open(os.path.join(ROOT, "scripts", ".cf-quota-state.json"),
-                  encoding="utf-8") as f:
-            _qs = json.load(f)
-        _age_h = (datetime.now(timezone.utc) - datetime.strptime(
-            _qs["at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(
-                tzinfo=timezone.utc)).total_seconds() / 3600
-        if _age_h > 2 or _qs.get("unknown"):
-            print(f"WARNING quota monitor state age {_age_h:.1f}h "
-                  f"unknown={_qs.get('unknown')}; quota picture may be stale",
-                  flush=True)
-    except Exception as e:  # noqa: BLE001
-        print(f"WARNING quota monitor state unreadable ({e}); "
-              "quota picture unknown", flush=True)
+    # v200 quota unknown fails CLOSED at the execution layer:
+    # unknown marker, missing/corrupt/stale (>2h) state, or unknown
+    # non-empty all refuse deploy. Escape is explicit and audited:
+    # run the monitor, or --force-after-quota-review after 松松 review.
+    if "--force-after-quota-review" not in args:
+        if os.path.exists(os.path.join(ROOT, "scripts", ".quota-unknown")):
+            sys.exit("QUOTA UNKNOWN: scripts/.quota-unknown exists; "
+                     "run cf-quota-monitor.py or deploy refused")
+        try:
+            with open(os.path.join(ROOT, "scripts", ".cf-quota-state.json"),
+                      encoding="utf-8") as f:
+                _qs = json.load(f)
+            _age_h = (datetime.now(timezone.utc) - datetime.strptime(
+                _qs["at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                    tzinfo=timezone.utc)).total_seconds() / 3600
+            if _age_h > 2 or _qs.get("unknown"):
+                sys.exit(f"QUOTA STATE STALE/UNKNOWN age {_age_h:.1f}h "
+                         f"unknown={_qs.get('unknown')}; run "
+                         "cf-quota-monitor.py or deploy refused")
+        except SystemExit:
+            raise
+        except Exception as e:  # noqa: BLE001
+            sys.exit(f"QUOTA STATE UNREADABLE ({e}); run "
+                     "cf-quota-monitor.py or deploy refused")
 
     index = open(os.path.join(ROOT, "site/index.html"), encoding="utf-8").read()
     m = re.search(r"styles\.css\?v=(\d+)", index)
@@ -516,9 +541,10 @@ def _deploy_staged(args, ver, staging, manifest):
     m = re.search(r"styles\.css\?v=(\d+)", index)
     if not m or m.group(1) != ver:
         sys.exit("STAGING SEAL FAILED: sealed version != approved version")
-    if os.path.exists(os.path.join(ROOT, "scripts", ".quota-stop")) and \
+    if (os.path.exists(os.path.join(ROOT, "scripts", ".quota-stop")) or
+            os.path.exists(os.path.join(ROOT, "scripts", ".quota-unknown"))) and \
             "--force-after-quota-review" not in args:
-        sys.exit("QUOTA STOP raised during guards; deploy refused pre-publish")
+        sys.exit("QUOTA STOP/UNKNOWN raised during guards; deploy refused pre-publish")
     scan_site(os.path.join(staging, "site"))
     # deploy from inside the sealed assembled dir, explicit branch
     write_state("publishing", ver)

@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { DAY, nameKey, dedupeByName, applyChannels, mergeFresh,
   slimPool, trimToBudget, selectPool, probeCandidates,
-  probeStopStatus, enrichCandidates, validatePool, publishDecision }
+  probeStopStatus, enrichCandidates, validatePool, publishDecision,
+  sanitizePrevItems, recountFeed }
   from "../scripts/feed-logic.mjs";
 
 const now = Date.parse("2026-12-23T00:00:00Z");
@@ -143,6 +144,65 @@ ok("v198 invalid stamps fail open in enrichCandidates", () => {
     zh_checked_at: "garbage", summary_zh: "x" };
   const { candidates } = enrichCandidates([it], now, 10);
   assert.equal(candidates.length, 1);
+});
+
+
+ok("v200 trim recounts all counters", () => {
+  const items = Array.from({length: 300}, (_, i) => ({
+    full_name: `o${i}/r${i}`, owner: `o${i}`, name: `r${i}`, stars: 100,
+    forks: 1, hook: "x".repeat(400), install: "y".repeat(400),
+    summary: "z".repeat(400), enriched_at: "2026-12-20T00:00:00Z",
+    media: "https://cdn.example.com/a.png",
+    media_list: [{ u: "https://cdn.example.com/a.png", k: "shot" }],
+    channels: ["ai"], last_seen: now }));
+  const feed = { generated_at: new Date(now).toISOString(), items,
+    count: 999, enriched_count: 999, with_media: 999, with_demo: 999 };
+  const out = trimToBudget(feed, 900000);
+  assert.ok(out.bytes <= 900000, "fat hook/install reaches hard line");
+  assert.equal(feed.count, feed.items.length);
+  assert.equal(feed.enriched_count, feed.items.length);
+  assert.equal(feed.with_media, feed.items.length);
+});
+ok("v200 validatePool schema + URL contract", () => {
+  const base = () => ({ generated_at: new Date(now).toISOString(),
+    schema_version: 1, errors: [], count: 60,
+    items: Array.from({ length: 60 }, (_, i) => ({
+      full_name: `o${i}/r${i}`, owner: `o${i}`, name: `r${i}`,
+      stars: 1, forks: 0, channels: ["ai"], last_seen: now })) });
+  assert.deepEqual(validatePool(base(), { now }).fail, []);
+  const badSchema = base(); badSchema.schema_version = 99;
+  assert.ok(validatePool(badSchema, { now }).fail.length);
+  const badHome = base(); badHome.items[0].homepage = "javascript:alert(1)";
+  assert.ok(validatePool(badHome, { now }).fail.length);
+  const badMedia = base(); badMedia.items[0].media = "https://127.0.0.1/x.png";
+  assert.ok(validatePool(badMedia, { now }).fail.length);
+  const legacy = base(); delete legacy.schema_version;
+  const lv = validatePool(legacy, { now });
+  assert.ok(!lv.fail.length && lv.warn.some((w) => w.includes("schema_version")));
+});
+ok("v200 sanitizePrevItems quarantines poison", () => {
+  const { items, quarantined } = sanitizePrevItems([
+    { full_name: "a/b", stars: 10, forks: 1, last_seen: now + 10 * DAY,
+      channels: "ai", media_list: "nope", homepage: "javascript:x" },
+    { full_name: "c/d", stars: "lots", forks: 1 },
+    { full_name: "e/f", id: 5, stars: 1, forks: 0 },
+    { full_name: "g/h", id: 5, stars: 1, forks: 0 },
+  ], now);
+  assert.equal(items.length, 2);
+  assert.ok(quarantined >= 2);
+  const ab = items.find((x) => x.full_name === "a/b");
+  assert.equal(ab.last_seen, undefined);
+  assert.equal(ab.channels, undefined);
+  assert.equal(ab.homepage, undefined);
+});
+ok("v200 recountFeed single counter", () => {
+  const feed = { items: [
+    { enriched_at: "x", media: "https://cdn.example.com/a.png",
+      media_list: [{ k: "demo", u: "https://cdn.example.com/v.mp4" }] },
+    {} ] };
+  recountFeed(feed);
+  assert.deepEqual([feed.count, feed.enriched_count, feed.with_media, feed.with_demo],
+    [2, 1, 1, 1]);
 });
 
 console.log(`feed-logic: ${n} PASS`);

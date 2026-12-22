@@ -21,6 +21,7 @@ from dynamic_credentials import add_surrogate_to_request, read_json_response  # 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STOP = os.path.join(ROOT, "scripts", ".quota-stop")
+UNKNOWN_STOP = os.path.join(ROOT, "scripts", ".quota-unknown")
 STATE = os.path.join(ROOT, "scripts", ".cf-quota-state.json")
 ACCOUNT = "e21f389344caa38ff8027ebd794865a0"
 THRESHOLDS = [10, 20, 30, 50, 70, 90]
@@ -240,8 +241,28 @@ def main():
     items, worst = assess(totals, hourly, sources, now, prev_state)
     report = {"at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
               "items": items, "unknown": unknown, "worst": worst}
-    with open(STATE, "w") as f:
+    # v200 unknown must not overwrite last-known usage with partial
+    # zeros, and must STOP high writes at the execution layer
+    # (deploy/push), not just print a warning. Recovery (a clean
+    # run) clears the unknown marker automatically; rapid/90%
+    # stop still needs 松松 review (--clear-stop).
+    if unknown and prev_state and not prev_state.get("unknown"):
+        report["last_known"] = {"at_utc": prev_state.get("at_utc"),
+                                "items": prev_state.get("items")}
+    elif prev_state and prev_state.get("last_known"):
+        report["last_known"] = prev_state["last_known"]
+    _tmp = STATE + ".tmp"
+    with open(_tmp, "w") as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(_tmp, STATE)
+    if unknown:
+        with open(UNKNOWN_STOP, "w") as f:
+            f.write(json.dumps({"at": report["at_utc"], "unknown": unknown},
+                               ensure_ascii=False))
+    elif os.path.exists(UNKNOWN_STOP):
+        os.remove(UNKNOWN_STOP)
     if worst >= 3:
         bad = [i for i in items if i["rapid"] or i["pct"] >= 90]
         with open(STOP, "w") as f:
@@ -265,10 +286,11 @@ def main():
         elif worst == 2:
             print("结论: 已达 10%+ 分级，报告松松知悉。")
         elif unknown:
-            print("结论: 监控查询失败，额度未知（不当正常）。")
+            print("结论: 监控查询失败，额度未知，已写 .quota-unknown 制止标记，"
+                  "停高写入；监控恢复自动清除。")
         else:
             print("结论: 全部 <10%，正常。")
-    return max(worst, 2) if unknown else worst  # v181 blind monitor != normal
+    return 3 if unknown else worst  # v200 blind monitor = stop, exit 3
 
 
 if __name__ == "__main__":

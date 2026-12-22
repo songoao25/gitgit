@@ -35,6 +35,7 @@ function resolveMedia(url, fullName, branch) {
         host === "localhost" || host.endsWith(".localhost") ||
         host.endsWith(".local") || host.endsWith(".internal") ||
         host === "metadata.google.internal" ||
+        host === "songsong.win" || host.endsWith(".songsong.win") || /* v200 own domains, same as news gate */
         /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":"))
       return null;
     return u.href;
@@ -375,13 +376,53 @@ export function channelTags(item) {
   return [...tags];
 }
 
+/* v200 ONE homepage/avatar/url gate for live, following, profile
+   and the static pool: upstream homepage is author-controlled and
+   used to pass through raw (javascript:/data:/credential URLs in
+   the API contract; only the client's safeHref stood in the way).
+   Bare domains get https; credentials/control chars/oversize and
+   non-http(s) schemes are null. */
+export function safeHomepage(raw) {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!s || s.length > 2048 || /[\u0000-\u0020\u007f]/.test(s)) return null;
+  const withScheme = /^https?:\/\//i.test(s) ? s
+    : /^[a-z][a-z0-9+.-]*:/i.test(s) || s.startsWith("//") ? null
+    : "https://" + s;
+  if (!withScheme) return null;
+  let u;
+  try { u = new URL(withScheme); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password ||
+      !host.includes(".") || host === "localhost" ||
+      host.endsWith(".localhost") || host.endsWith(".local") ||
+      host.endsWith(".internal") || host.includes(":") ||
+      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return null;
+  return u.href;
+}
+export function safeAvatar(raw, login) {
+  const fallback = `https://github.com/${login}.png?size=80`;
+  if (typeof raw !== "string" || raw.length > 2048) return fallback;
+  let u;
+  try { u = new URL(raw); } catch { return fallback; }
+  const host = u.hostname.toLowerCase();
+  if (u.protocol !== "https:" || u.username || u.password ||
+      (u.port && u.port !== "443") || !host.includes(".") ||
+      host === "localhost" || host.endsWith(".local") ||
+      host.endsWith(".internal") || host === "songsong.win" ||
+      host.endsWith(".songsong.win") || host.includes(":") ||
+      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return fallback;
+  return u.href;
+}
+
 export function normalizeRepo(r, sourceChannel) {
+  const owner = r.owner?.login || r.full_name.split("/")[0];
   return {
     id: r.id || null, /* v181 rename dedupe key */
     full_name: r.full_name,
     name: r.name,
-    owner: r.owner?.login || r.full_name.split("/")[0],
-    avatar: r.owner?.avatar_url || `https://github.com/${r.full_name.split("/")[0]}.png?size=80`,
+    owner,
+    avatar: safeAvatar(r.owner?.avatar_url, owner),
     description: r.description || null,
     stars: r.stargazers_count ?? r.stars ?? 0,
     forks: r.forks_count ?? r.forks ?? 0,
@@ -391,8 +432,8 @@ export function normalizeRepo(r, sourceChannel) {
     created_at: r.created_at || null,
     pushed_at: r.pushed_at || null,
     default_branch: r.default_branch || "main",
-    url: r.html_url || `https://github.com/${r.full_name}`,
-    homepage: r.homepage || null,
+    url: `https://github.com/${r.full_name}`, /* v200 derived, never upstream-supplied */
+    homepage: safeHomepage(r.homepage),
     channels: sourceChannel ? [sourceChannel] : [],
     hook: null, media: null, install: null, summary: null,
     enriched_at: null, score: 0,

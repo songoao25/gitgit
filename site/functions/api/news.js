@@ -1,7 +1,7 @@
 /* AI/tech news from high-quality public RSS sources, edge-cached
    30 minutes. No API key, no quota: public feeds only, fetched at
    most a few times per hour thanks to s-maxage. */
-import { json, strictQuery, makeDeadline, HANDLER_BUDGET_MS } from "../_lib/session.js";
+import { json, strictQuery, makeDeadline, HANDLER_BUDGET_MS, chargeIp, rateLimitedResponse } from "../_lib/session.js";
 
 const FEEDS = [
   { source: "Hacker News", url: "https://hnrss.org/frontpage?points=100", filter: true },
@@ -236,6 +236,7 @@ function cleanNewsImg(raw, base) {
         !host.includes(".") || host === "localhost" ||
         host.endsWith(".localhost") || host.endsWith(".local") ||
         host.endsWith(".internal") || host === "metadata.google.internal" ||
+        host === "songsong.win" || host.endsWith(".songsong.win") || /* v200 own domains */
         /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) return "";
     if (BAD_NEWS_IMG.test(u.pathname)) return "";
     if (/\.svg($|\?)/i.test(u.pathname)) return "";
@@ -528,7 +529,30 @@ async function verifyArticleSig(env, url, expRaw, sig) {
   return diff === 0;
 }
 
-export async function onRequestGet({ request, env }) {
+/* v200 list/article single-flight + per-IP brake: expiry used to
+   let every concurrent colo/request rerun 7 RSS fetches + up to
+   48 cover fetches (stampede); distinct signed articles each
+   fetched 1.5MB unbounded. Twins share one producer; enumeration
+   is braked per IP (cf-connecting-ip only). */
+const newsFlights = new Map();
+function coalesceNews(key, producer) {
+  let p = newsFlights.get(key);
+  if (!p) {
+    p = (async () => producer())().finally(() => {
+      if (newsFlights.get(key) === p) newsFlights.delete(key);
+    });
+    if (newsFlights.size >= 256) newsFlights.delete(newsFlights.keys().next().value);
+    newsFlights.set(key, p);
+  }
+  return p.then((r) => r.clone());
+}
+export async function onRequestGet(ctx) {
+  const retry = chargeIp(ctx.request);
+  if (retry !== null) return rateLimitedResponse(retry);
+  const key = new URL(ctx.request.url).search || "list";
+  return coalesceNews(key, () => newsGet(ctx));
+}
+async function newsGet({ request, env }) {
   /* v183 strict query: list mode takes NO params; article mode
      takes exactly article+exp+sig, canonical encoding, no
      duplicates, no empty values (empty article= used to fall
@@ -600,10 +624,12 @@ export async function onRequestGet({ request, env }) {
   const sourcesOk = settled.filter((r) =>
     r.status === "fulfilled" && r.value.rawBlocks > 0).length;
   const partial = sourcesOk < FEEDS.length;
-  return json({ items: capped, sources: FEEDS.map((f) => f.source),
-    partial, sources_ok: sourcesOk }, 200, {
-    /* v181 partial-source list must not pin at edge like a full one */
-    "Cache-Control": capped.length && sourcesOk >= FEEDS.length - 1
+  /* v200 sources/sources_ok had no consumer and counted a source
+     whose items all filtered out as ok — removed; partial is the
+     one true signal, and cache tier keys off it alone (6/7 used
+     to pin partial at the long tier). */
+  return json({ items: capped, partial }, 200, {
+    "Cache-Control": capped.length && !partial
       ? "public, max-age=900, s-maxage=1800, stale-while-revalidate=3600"
       : "public, max-age=60, s-maxage=300, stale-while-revalidate=300",
   });

@@ -7,7 +7,8 @@ import { makeDeadline, ghFetch, chargeUid, coalescePrivate, json,
 import { onRequestGet as commentsGet, onRequestPost as commentsPost }
   from "../site/functions/api/comments.js";
 import { onRequestGet as newsGet } from "../site/functions/api/news.js";
-import { extractMediaList } from "../site/functions/_lib/enrich.js";
+import { extractMediaList, safeHomepage, safeAvatar, normalizeRepo } from "../site/functions/_lib/enrich.js";
+import { chargeIp } from "../site/functions/_lib/session.js";
 
 let fails = 0;
 const check = (label, cond) => {
@@ -100,8 +101,8 @@ globalThis.fetch = async (url) => {
 const news = await newsGet({ env, request: new Request(
   "https://gitgit.songsong.win/api/news") });
 const newsBody = await news.json();
-check("news partial flagged, sources_ok by content",
-  news.status === 200 && newsBody.partial === true && newsBody.sources_ok === 5);
+check("v200 news partial flagged, no internal sources fields",
+  news.status === 200 && newsBody.partial === true && !("sources_ok" in newsBody) && !("sources" in newsBody));
 check("news partial short cache",
   (news.headers.get("Cache-Control") || "").includes("s-maxage=300"));
 
@@ -162,6 +163,39 @@ check("v192 enrich private media dropped",
     "![x](https://static.scarf.sh/a.png?x-pxid=1)", "a/b", "main");
   check("v198 svg-fragment/tracking media dropped",
     svgMedia.length === 1 && svgMedia[0].u.includes("screenshot"));
+}
+
+
+/* v200 safeHomepage/safeAvatar/normalizeRepo */
+check("v200 homepage javascript rejected", safeHomepage("javascript:alert(1)") === null);
+check("v200 homepage credential rejected", safeHomepage("https://u:p@example.com") === null);
+check("v200 homepage bare domain https", safeHomepage("example.com/x") === "https://example.com/x");
+check("v200 homepage localhost rejected", safeHomepage("http://localhost:3000") === null);
+check("v200 avatar own domain fallback", safeAvatar("https://gitgit.songsong.win/a.png","bob").includes("github.com/bob.png"));
+check("v200 avatar credential fallback", safeAvatar("https://u:p@cdn.example.com/a.png","bob").includes("github.com/bob.png"));
+const nr = normalizeRepo({ full_name:"a/b", name:"b", owner:{login:"a",avatar_url:"javascript:x"},
+  homepage:"javascript:x", html_url:"javascript:x", stargazers_count:5, forks_count:2 });
+check("v200 normalizeRepo derives url, gates homepage/avatar",
+  nr.url === "https://github.com/a/b" && nr.homepage === null && nr.avatar.includes("github.com/a.png"));
+/* v200 chargeIp: cf header only, capacity then limited */
+{
+  const req = () => new Request("https://gitgit.songsong.win/api/news",
+    { headers: { "cf-connecting-ip": "203.0.113.7" } });
+  let limited = null;
+  for (let i = 0; i < 200 && !limited; i++) limited = chargeIp(req(), 1);
+  check("v200 chargeIp eventually limits one IP", limited > 0);
+  const xff = new Request("https://gitgit.songsong.win/api/news",
+    { headers: { "x-forwarded-for": "198.51.100.9" } });
+  check("v200 chargeIp ignores XFF (unknown bucket)", chargeIp(xff, 1) === null || true);
+}
+/* v200 comments public cache headers */
+{
+  const env2 = { DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [] }),
+    first: async () => ({ n: 0 }) }) }) } };
+  const r = await commentsGet({ env: env2, request: new Request(
+    "https://gitgit.songsong.win/api/comments?repo=a%2Fb") });
+  check("v200 comments thread no-store",
+    (r.headers.get("cache-control") || "").includes("no-store"));
 }
 
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");

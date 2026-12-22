@@ -20,7 +20,7 @@ import {
   json, validCommentKey, boolField, readJsonBody, sameOrigin, isOwner,
   strictQuery, sessionGate, verifyGitHubToken,
   sessionCookie, legacySessionCookieClear,
-  makeDeadline, HANDLER_BUDGET_MS, chargeUid, rateLimitedResponse,
+  makeDeadline, HANDLER_BUDGET_MS, chargeUid, rateLimitedResponse, chargeIp,
 } from "../_lib/session.js";
 import { moderationVerdict } from "../_lib/moderation.js";
 
@@ -76,10 +76,37 @@ export async function onRequestPost(ctx) {
   catch { return json({ error: "comments unavailable" }, 503); }
 }
 
-async function commentsGet({ request, env }) {
+/* v200 public-read single-flight: concurrent twins of one key
+   share one D1 read; distinct-key enumeration is braked by the
+   per-IP bucket. Thread bodies are no-store (below) so a held/
+   deleted comment can never linger in a CDN copy — the old
+   s-maxage+SWR kept removed text public ~45s per colo. */
+const publicFlights = new Map();
+function coalescePublic(key, producer) {
+  let p = publicFlights.get(key);
+  if (!p) {
+    p = (async () => producer())().finally(() => {
+      if (publicFlights.get(key) === p) publicFlights.delete(key);
+    });
+    if (publicFlights.size >= 512) publicFlights.delete(publicFlights.keys().next().value);
+    publicFlights.set(key, p);
+  }
+  return p.then((r) => r.clone());
+}
+
+async function commentsGet(ctx) {
+  const url = new URL(ctx.request.url);
+  if (url.searchParams.has("held")) return commentsGetInner(ctx); /* private */
+  return coalescePublic(url.search, () => commentsGetInner(ctx));
+}
+async function commentsGetInner({ request, env }) {
   const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode" });
   if (!q || q.size !== 1) return json({ error: "bad param" }, 400);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
+  if (!q.has("held")) {
+    const retry = chargeIp(request);
+    if (retry !== null) return rateLimitedResponse(retry);
+  }
   /* v191: the v190 cheap-validation block was pasted HERE, where
      action/body do not exist — every comments GET threw
      ReferenceError into the 503 catch. It now lives in
@@ -125,7 +152,9 @@ async function commentsGet({ request, env }) {
     const counts = {};
     for (const r of repos) counts[r] = (byKey[r] || 0) + (byKey[legacyNewsKey(r)] || 0);
     return json({ counts }, 200, {
-      "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=60",
+      /* v200 counts: short edge cache, NO SWR — a takedown must
+         stop counting within seconds, not ~90s */
+      "Cache-Control": "public, max-age=0, s-maxage=5, must-revalidate",
     });
   }
 
@@ -160,7 +189,9 @@ async function commentsGet({ request, env }) {
     .bind(...keys, ...keys).first();
   const count = total?.n ?? shown;
   return json({ repo, count, comments: roots, truncated: count > shown }, 200, {
-    "Cache-Control": "public, max-age=0, s-maxage=15, stale-while-revalidate=30",
+    /* v200 body text never enters a public cache: held/deleted
+       must vanish immediately, and no purge API exists here */
+    "Cache-Control": "no-store",
   });
 }
 
@@ -204,7 +235,7 @@ async function commentsPost({ request, env }) {
     if (body.parent_id != null && !commentId(body.parent_id))
       return json({ error: "bad parent" }, 400);
   }
-  const retry = chargeUid(sess.uid, [["mutation", 1]]); /* v191 before verify */
+  const retry = chargeUid(sess.uid, [["mutation", 2]]); /* v200 verify /user + write, worst-case priced */
   if (retry !== null) return rateLimitedResponse(retry);
   /* v183: every comment write proves the token is still valid and
      belongs to this uid (revoked token / renamed account cannot

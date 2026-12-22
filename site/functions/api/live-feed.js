@@ -28,7 +28,7 @@ export async function onRequestGet({ request, env }) {
   if (gate.response) return gate.response;
   return coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => liveFeed(gate.sess),
-    { uid: gate.sess.uid, charges: [["read", 10], ["search", 4]] /* v192 */ }); /* v191 */
+    { uid: gate.sess.uid, charges: [["read", 11], ["search", 4]] /* v200 worst-case core 11 */ });
 }
 
 async function liveFeed(sess) {
@@ -121,13 +121,13 @@ async function liveFeed(sess) {
     .map(({ repo, source }) => {
       const it = normalizeRepo(repo);
       it.hook = cleanDescription(it.description);
-      it.score = scoreRepo(it);
+      it.rank_score = scoreRepo(it); /* v200 internal rank, no media yet — not pool score */
       it.channels = channelTags(it);
       it.source_label = source;
       return it;
     });
-  const counts = {};
-  for (const it of items) counts[it.source_label] = (counts[it.source_label] || 0) + 1;
+  /* v200 counts removed: post-truncation sample counts with no
+     consumer, precise-looking under partial */
   /* v183 dead token / total failure is an error, not empty feed.
      Notifications scope missing (403/404 on that one source) with
      other sources alive stays a silent partial, as before. */
@@ -138,7 +138,7 @@ async function liveFeed(sess) {
     return githubError(rate || failures[0]);
   }
   const rate = failures.find(isRateLimited);
-  return json({ source: "live", generated_at: new Date().toISOString(), counts, items,
+  return json({ source: "live", generated_at: new Date().toISOString(), items,
     partial: failures.length > 0,
     rate_limited: !!rate,
     retry_after: rate ? retryAfterSeconds(rate.headers) : null });

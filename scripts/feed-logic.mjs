@@ -109,6 +109,7 @@ const byteLen = (s) => new TextEncoder().encode(s).length;
    serialized pool fits the soft budget. State fields are never
    trimmed (v176 lesson). */
 export function trimToBudget(feed, softBytes) {
+  recountFeed(feed); /* v200 counters true even when no trim needed */
   let text = JSON.stringify(feed);
   let bytes = byteLen(text);
   const steps = [
@@ -133,16 +134,45 @@ export function trimToBudget(feed, softBytes) {
       if (it.summary?.length > 120) it.summary = it.summary.slice(0, 120);
       if (it.summary_zh?.length > 120) it.summary_zh = it.summary_zh.slice(0, 120);
     } },
-    () => { feed.items = feed.items.slice(0, 360); feed.count = feed.items.length; },
-    () => { feed.items = feed.items.slice(0, 300); feed.count = feed.items.length; },
+    () => { feed.items = feed.items.slice(0, 360); },
+    () => { feed.items = feed.items.slice(0, 300); },
+    /* v200 ladder reaches the 900k hard line unconditionally:
+       hook/install were never shed and 300 fat items could stay
+       >2MB — build stale-escaped it out, checker then refused
+       the commit, pool froze. Shed text, then items to 60. */
+    () => { for (const it of feed.items) {
+      if (it.hook?.length > 120) it.hook = it.hook.slice(0, 120);
+      delete it.install;
+    } },
+    () => { for (const it of feed.items) { delete it.summary; delete it.summary_zh; } },
+    () => { feed.items = feed.items.slice(0, 240); },
+    () => { feed.items = feed.items.slice(0, 180); },
+    () => { feed.items = feed.items.slice(0, 120); },
+    () => { feed.items = feed.items.slice(0, 60); },
   ];
   for (const step of steps) {
     if (bytes <= softBytes) break;
     step();
+    recountFeed(feed); /* v200 counts follow every trim step */
     text = JSON.stringify(feed);
     bytes = byteLen(text);
   }
-  return { text, bytes };
+  recountFeed(feed);
+  text = JSON.stringify(feed);
+  return { text, bytes: byteLen(text) };
+}
+
+/* v200 ONE counter for build/checkpoint/enrich-only/trim: trim
+   used to update only count, leaving enriched/with_media/
+   with_demo stale — checker then rejected the candidate build
+   had just written, hourly, forever. */
+export function recountFeed(feed) {
+  const stats = poolStats(feed.items || []);
+  feed.count = (feed.items || []).length;
+  feed.enriched_count = stats.enriched;
+  feed.with_media = stats.media;
+  feed.with_demo = stats.demo;
+  return feed;
 }
 
 export const QUOTA = { today: 40, new: 30, ai: 40, selfhosted: 25, tools: 25, fun: 20,
@@ -242,6 +272,48 @@ export function enrichCandidates(items, now, cap, skipZh = false) {
    worse and not in stale-escape). */
 export const POOL_SCHEMA_VERSION = 1;
 const FULL_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;
+/* v200 pool URL contract, same host rules as client safeMedia /
+   server gates: checker used to pass javascript: homepage,
+   data: avatar, credential/IP media and @../ traversal — then
+   the client rejected the WHOLE pool for one bad media entry. */
+function badHost(host) {
+  return !host.includes(".") || host === "localhost" ||
+    host.endsWith(".localhost") || host.endsWith(".local") ||
+    host.endsWith(".internal") || host === "metadata.google.internal" ||
+    host === "songsong.win" || host.endsWith(".songsong.win") ||
+    host.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+}
+export function poolMediaUrlOk(u) {
+  if (typeof u !== "string" || !u || u.length > 2048 ||
+      /[\u0000-\u0020\u007f]/.test(u)) return false;
+  if (u.startsWith("@")) {
+    const rel = u.slice(1);
+    return !!rel && !rel.startsWith("/") &&
+      !rel.split("/").some((p) => p === ".." || p === ".");
+  }
+  let url;
+  try { url = new URL(u); } catch { return false; }
+  return url.protocol === "https:" && !url.username && !url.password &&
+    (!url.port || url.port === "443") &&
+    !badHost(url.hostname.toLowerCase().replace(/\.$/, ""));
+}
+export function poolHomepageOk(u) {
+  if (typeof u !== "string" || !u || u.length > 2048 ||
+      /[\u0000-\u0020\u007f]/.test(u)) return false;
+  const withScheme = /^https?:\/\//i.test(u) ? u
+    : /^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith("//") ? null
+    : "https://" + u; /* legacy bare domains in older pools */
+  if (!withScheme) return false;
+  let url;
+  try { url = new URL(withScheme); } catch { return false; }
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  return /^https?:$/.test(url.protocol) && !url.username && !url.password &&
+    host.includes(".") && host !== "localhost" &&
+    !host.endsWith(".localhost") && !host.endsWith(".local") &&
+    !host.endsWith(".internal") && !host.includes(":") &&
+    !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+}
+const DEPLOY_HOSTS = new Set(["vercel.com", "app.netlify.com", "deploy.workers.cloudflare.com"]);
 export function poolStats(items) {
   const chan = new Map(); let enriched = 0, media = 0, demo = 0, noId = 0;
   for (const it of items || []) {
@@ -263,6 +335,11 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
   if (!items) fail.push("items missing/not array");
   const list = items || [];
   if (feed.count !== list.length) fail.push(`count ${feed.count} != items ${list.length}`);
+  /* v200 schema_version: missing = legacy warn (first v198 pool
+     not yet landed when written), present-but-wrong = fail */
+  if (feed.schema_version == null) warn.push("schema_version missing (legacy pool)");
+  else if (feed.schema_version !== POOL_SCHEMA_VERSION)
+    fail.push(`schema_version ${feed.schema_version} != ${POOL_SCHEMA_VERSION}`);
   if (list.length < 50 || list.length > 420) fail.push(`pool size ${list.length} outside 50..420`);
   else if (list.length < 300) warn.push(`pool size ${list.length} below 300 (best-effort)`);
   const gen = Date.parse(feed.generated_at || "");
@@ -298,11 +375,30 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
       if (it[f] != null && (!Array.isArray(it[f]) ||
           it[f].some((x) => typeof x !== "string" || !x || x.length > 80)))
         fail.push(`bad ${f} ${fn}`);
+    if (it.homepage != null && !poolHomepageOk(it.homepage))
+      fail.push(`bad homepage ${fn}`);
+    if (it.avatar != null && !poolMediaUrlOk(it.avatar))
+      fail.push(`bad avatar ${fn}`);
+    if (it.media != null && !poolMediaUrlOk(it.media))
+      fail.push(`bad media ${fn}`);
+    if (it.url != null && it.url !== `https://github.com/${fn}`)
+      fail.push(`bad url ${fn}`);
+    if (it.deploy != null) {
+      if (!Array.isArray(it.deploy)) fail.push(`bad deploy ${fn}`);
+      else for (const d of it.deploy) {
+        let ok = d && typeof d === "object" && typeof d.label === "string" &&
+          typeof d.url === "string";
+        if (ok) { try { const du = new URL(d.url);
+          ok = du.protocol === "https:" && DEPLOY_HOSTS.has(du.hostname.toLowerCase());
+        } catch { ok = false; } }
+        if (!ok) fail.push(`bad deploy entry ${fn}`);
+      }
+    }
     if (it.media_list != null) {
       if (!Array.isArray(it.media_list)) fail.push(`bad media_list ${fn}`);
       else for (const m of it.media_list) {
         if (!m || typeof m !== "object" || !["img", "gif", "video"].includes(m.t) ||
-            typeof m.u !== "string" || !(/^(https:\/\/|@)/.test(m.u)) ||
+            !poolMediaUrlOk(m.u) ||
             (m.k != null && !["demo", "shot", "arch", "image", "og", "info"].includes(m.k)) ||
             (m.w != null && !(Number.isFinite(m.w) && m.w > 0)) ||
             (m.h != null && !(Number.isFinite(m.h) && m.h > 0)))
@@ -324,6 +420,56 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
       fail.push(`${field} ${feed[field]} != actual ${actual}`);
   if (stats.noId > 40) warn.push(`no-id items ${stats.noId} > 40 (identity blind spot)`);
   return { fail, warn, stats };
+}
+/* v200 prev quarantine: one poisoned stock item (future
+   last_seen never expires, owner mismatch, string stars, string
+   channels, media_list:"x" crashing slim) used to re-enter every
+   candidate and fail validatePool hourly — permanent freeze,
+   fresh-skip included. Deterministically repair what is
+   repairable, drop what is not, count both. */
+export function sanitizePrevItems(items, now = Date.now()) {
+  const out = [], seenIds = new Set();
+  let quarantined = 0;
+  const reasons = {};
+  const drop = (why) => { quarantined++; reasons[why] = (reasons[why] || 0) + 1; };
+  for (const raw of items || []) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
+        typeof raw.full_name !== "string" || !FULL_NAME.test(raw.full_name) ||
+        raw.full_name.includes("..")) { drop("bad full_name"); continue; }
+    const it = { ...raw };
+    const [owner, name] = it.full_name.split("/");
+    it.owner = owner; it.name = name; /* derived, always */
+    if (!Number.isFinite(it.stars) || it.stars < 0 ||
+        !Number.isFinite(it.forks) || it.forks < 0) { drop("bad stars/forks"); continue; }
+    if (it.id != null) {
+      if (!Number.isInteger(it.id) || it.id <= 0) delete it.id;
+      else if (seenIds.has(it.id)) { drop("duplicate id"); continue; }
+      else seenIds.add(it.id);
+    }
+    if (!Number.isFinite(it.last_seen) || it.last_seen <= 0 ||
+        it.last_seen > now + 5 * 60000) delete it.last_seen; /* build re-seeds */
+    for (const f of ["enriched_at", "verified_at", "zh_checked_at", "created_at", "pushed_at"])
+      if (it[f] != null) { const t = Date.parse(it[f]);
+        if (!Number.isFinite(t) || t > now + 5 * 60000) delete it[f]; }
+    for (const f of ["topics", "topics_all", "channels"])
+      if (it[f] != null && (!Array.isArray(it[f]) ||
+          it[f].some((x) => typeof x !== "string" || !x || x.length > 80)))
+        delete it[f];
+    if (it.media_list != null) {
+      if (!Array.isArray(it.media_list)) delete it.media_list;
+      else it.media_list = it.media_list.filter((m) => m &&
+        typeof m === "object" && ["img", "gif", "video"].includes(m.t) &&
+        poolMediaUrlOk(m.u));
+    }
+    if (it.homepage != null && !poolHomepageOk(it.homepage)) delete it.homepage;
+    if (it.avatar != null && !poolMediaUrlOk(it.avatar)) delete it.avatar;
+    if (it.media != null && !poolMediaUrlOk(it.media)) delete it.media;
+    if (it.url != null && it.url !== `https://github.com/${it.full_name}`) delete it.url;
+    if (it.deploy != null && !Array.isArray(it.deploy)) delete it.deploy;
+    if (it.archived || it.disabled || it.private || it.fork) { drop("dead state"); continue; }
+    out.push(it);
+  }
+  return { items: out, quarantined, reasons };
 }
 export function publishDecision(candidate, prev, prevAgeMs) {
   const items = candidate?.items || [], prevItems = prev?.items || [];
