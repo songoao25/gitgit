@@ -45,7 +45,21 @@ function decode(s) {
      almost no named entities, so RSS titles/summaries could leak
      raw "&#x2019;" / "&rsquo;", and decode order double-decoded
      "&amp;#39;" while leaving "&amp;lt;" half-decoded. */
-  let t = String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  /* v177 linear CDATA unwrap (lazy regex was quadratic on many
+     unclosed CDATA opens in attacker-controlled feeds/articles) */
+  let t = String(s || "");
+  if (t.includes("<![CDATA[")) {
+    let out = "", pos = 0;
+    while (pos < t.length) {
+      const a = t.indexOf("<![CDATA[", pos);
+      if (a < 0) { out += t.slice(pos); break; }
+      const b = t.indexOf("]]>", a + 9);
+      if (b < 0) { out += t.slice(pos); break; }
+      out += t.slice(pos, a) + t.slice(a + 9, b);
+      pos = b + 3;
+    }
+    t = out;
+  }
   for (let i = 0; i < 3; i++) {
     const next = t.replace(/&#x([0-9a-f]+);/gi, (_, h) => codePoint(parseInt(h, 16)))
       .replace(/&#(\d+);/g, (_, d) => codePoint(+d))
@@ -56,11 +70,78 @@ function decode(s) {
   return t;
 }
 function tag(block, name) {
-  const m = block.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, "i"));
-  return m ? decode(m[1]).trim() : "";
+  const b = extractBlocks(block, name, 1)[0];
+  return b ? decode(b.inner).trim() : "";
+}
+/* v177 linear HTML extraction system: article/feed HTML is
+   attacker-controlled (any HN submission URL), and lazy
+   [\s\S]*? block regexes are quadratic on unclosed tags —
+   144KB of unclosed <article> measured 1353ms CPU, repeatable
+   unauthenticated. Every block extraction below is an indexOf/
+   exec scan that only moves forward: first close wins (same
+   semantics as the old lazy regex), a missing close ends the
+   scan after one pass, never a rescan per open tag. */
+function extractBlocks(html, name, maxBlocks = 100) {
+  const openRe = new RegExp(`<${name}(?=[\\s>/])`, "gi");
+  const closeRe = new RegExp(`</${name}\\s*>`, "gi");
+  const blocks = [];
+  let m;
+  while (blocks.length < maxBlocks && (m = openRe.exec(html))) {
+    const start = m.index;
+    const gt = html.indexOf(">", start);
+    if (gt < 0) break;
+    if (html[gt - 1] === "/") { openRe.lastIndex = gt + 1; continue; }
+    closeRe.lastIndex = gt + 1;
+    const cm = closeRe.exec(html);
+    if (!cm) break; /* no close anywhere after here: one pass, done */
+    const end = cm.index + cm[0].length;
+    blocks.push({ start, end, open: html.slice(start, gt + 1),
+      inner: html.slice(gt + 1, cm.index), outer: html.slice(start, end) });
+    openRe.lastIndex = end;
+  }
+  return blocks;
+}
+function stripBlocks(html) {
+  const re = /<!--|<(script|style|nav|header|footer|aside|form|button|svg|noscript|iframe)(?=[\s>])/gi;
+  const failed = new Set(); /* one full close-scan per unclosed type */
+  let out = "", copied = 0, m;
+  while ((m = re.exec(html))) {
+    const isComment = m[0] === "<!--";
+    const name = isComment ? "!--" : m[1].toLowerCase();
+    if (failed.has(name)) continue;
+    const gt = isComment ? m.index + 3 : html.indexOf(">", m.index);
+    if (gt < 0) { failed.add(name); continue; }
+    let closeEnd = -1;
+    if (isComment) {
+      const c = html.indexOf("-->", gt);
+      if (c >= 0) closeEnd = c + 3;
+    } else {
+      const closeRe = new RegExp(`</${name}\\s*>`, "gi");
+      closeRe.lastIndex = gt + 1;
+      const cm = closeRe.exec(html);
+      if (cm) closeEnd = cm.index + cm[0].length;
+    }
+    if (closeEnd < 0) { failed.add(name); continue; }
+    out += html.slice(copied, m.index) + " ";
+    copied = closeEnd;
+    re.lastIndex = closeEnd;
+  }
+  return out + html.slice(copied);
+}
+function stripTags(s) {
+  let out = "", pos = 0;
+  while (pos < s.length) {
+    const lt = s.indexOf("<", pos);
+    if (lt < 0) { out += s.slice(pos); break; }
+    const gt = s.indexOf(">", lt);
+    if (gt < 0) { out += s.slice(pos); break; }
+    out += s.slice(pos, lt) + " ";
+    pos = gt + 1;
+  }
+  return out;
 }
 function stripHtml(s) {
-  return decode(s).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return stripTags(decode(s)).replace(/\s+/g, " ").trim();
 }
 /* v156 public-HTTPS fetch ONE system (SSRF): RSS item URLs are
    upstream/user-controlled (HN submissions), and a public URL can
@@ -137,7 +218,16 @@ function cleanNewsImg(raw, base) {
   } catch { return ""; }
 }
 function metaImage(html, base) {
-  const metas = html.match(/<meta[^>]+>/gi) || [];
+  /* v177 bounded forward scan, not /<meta[^>]+>/ over the whole doc */
+  const metas = [];
+  const metaRe = /<meta(?=[\s>])/gi;
+  let mm;
+  while (metas.length < 200 && (mm = metaRe.exec(html))) {
+    const gt = html.indexOf(">", mm.index);
+    if (gt < 0) break;
+    if (gt - mm.index <= 4096) metas.push(html.slice(mm.index, gt + 1));
+    metaRe.lastIndex = gt + 1;
+  }
   const want = ["og:image:secure_url", "og:image", "twitter:image", "twitter:image:src"];
   for (const key of want) {
     for (const tag of metas) {
@@ -179,8 +269,10 @@ async function fillArticleImages(items) {
 }
 function parseFeed(xml, source, filter) {
   const items = [];
-  const blocks = xml.match(/<(item|entry)[\s>][\s\S]*?<\/\1>/gi) || [];
-  for (const b of blocks.slice(0, 25)) {
+  const blocks = [...extractBlocks(xml, "item", 25),
+    ...extractBlocks(xml, "entry", 25)]
+    .sort((a, b) => a.start - b.start).slice(0, 25).map((b) => b.outer);
+  for (const b of blocks) {
     const title = stripHtml(tag(b, "title"));
     let link = stripHtml(tag(b, "link"));
     if (!link || !/^https?:/.test(link)) {
@@ -225,19 +317,14 @@ function parseFeed(xml, source, filter) {
 function decodeAll(s) { return decode(s); } /* v174: one decoder */
 const BOILER = /(subscribe|sign up|sign in|cookie|advertisement|read more|related (stories|articles)|all rights reserved|follow us|share this|newsletter|terms of (use|service)|privacy policy|skip to (content|main)|enable javascript|your browser)/i;
 function parasFromHtml(html) {
-  let scope = html;
-  const arts = [...html.matchAll(/<article[\s>][\s\S]*?<\/article>/gi)].map((m) => m[0]);
-  if (arts.length) scope = arts.sort((a, b) => b.length - a.length)[0];
-  else {
-    const main = html.match(/<main[\s>][\s\S]*?<\/main>/i);
-    if (main) scope = main[0];
-  }
-  scope = scope
-    .replace(/<(script|style|nav|header|footer|aside|form|button|svg|noscript|iframe)[\s>][\s\S]*?<\/\1>/gi, " ")
-    .replace(/<!--[\s\S]*?-->/g, " ");
+  const arts = extractBlocks(html, "article", 20);
+  let scope = arts.length
+    ? arts.sort((a, b) => b.outer.length - a.outer.length)[0].inner
+    : (extractBlocks(html, "main", 1)[0]?.inner ?? html);
+  scope = stripBlocks(scope);
   const seen = new Set(); const out = []; let total = 0;
-  for (const m of scope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)) {
-    const t = decodeAll(m[1].replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " "))
+  for (const b of extractBlocks(scope, "p", 1000)) {
+    const t = decodeAll(stripTags(b.inner.replace(/<br\s*\/?>/gi, " ")))
       .replace(/\s+/g, " ").trim();
     if (t.length < 40 || BOILER.test(t) || seen.has(t)) continue;
     seen.add(t); out.push(t); total += t.length;
@@ -247,14 +334,22 @@ function parasFromHtml(html) {
 }
 function articleImages(html, base, cover) {
   const out = cover ? [cover] : [];
-  const scope = (html.match(/<article[\s>][\s\S]*?<\/article>/i) || [html])[0];
-  for (const m of scope.matchAll(/<img[^>]+>/gi)) {
-    const srcset = m[0].match(/srcset="([^"]+)"/i)?.[1] || "";
+  const scope = extractBlocks(html, "article", 1)[0]?.inner ?? html;
+  /* v177 bounded forward img scan (was /<img[^>]+>/ over the doc) */
+  const imgRe = /<img(?=[\s>])/gi;
+  let m, scanned = 0;
+  while (out.length < 4 && scanned < 200 && (m = imgRe.exec(scope))) {
+    scanned++;
+    const gt = scope.indexOf(">", m.index);
+    if (gt < 0) break;
+    imgRe.lastIndex = gt + 1;
+    if (gt - m.index > 8192) continue;
+    const tagStr = scope.slice(m.index, gt + 1);
+    const srcset = tagStr.match(/srcset="([^"]+)"/i)?.[1] || "";
     const cands = srcset.split(",").map((x) => x.trim().split(/\s+/))
       .filter((x) => x[0]).sort((a, b) => (parseInt(b[1]) || 0) - (parseInt(a[1]) || 0));
-    const img = cleanNewsImg(cands[0]?.[0] || m[0].match(/(?:data-src|src)="([^"]+)"/i)?.[1] || "", base);
+    const img = cleanNewsImg(cands[0]?.[0] || tagStr.match(/(?:data-src|src)="([^"]+)"/i)?.[1] || "", base);
     if (img && !out.includes(img)) out.push(img);
-    if (out.length >= 4) break;
   }
   return out;
 }
@@ -271,7 +366,9 @@ async function fetchArticle(rawUrl) {
     if (!res.ok || !/text\/html/i.test(res.headers.get("content-type") || "")) return null;
     const html = await readBoundedText(res, 1500000);
     let paras = [];
-    for (const m of html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+    for (const blk of extractBlocks(html, "script", 200)
+      .filter((b) => /type\s*=\s*["']application\/ld\+json["']/i.test(b.open))) {
+      const m = [null, blk.inner];
       try {
         const walk = (x) => {
           if (!x || typeof x !== "object" || paras.length) return;
@@ -342,7 +439,12 @@ export async function onRequestGet({ request }) {
     return perSource[it.source] <= 8;
   }).slice(0, 48);
   await fillArticleImages(capped);
+  /* v177: all-sources-failed empty list gets the short negative
+     cache like the article endpoint — the old code pinned an empty
+     news list at the edge for 30 minutes on a transient outage. */
   return json({ items: capped, sources: FEEDS.map((f) => f.source) }, 200, {
-    "Cache-Control": "public, max-age=900, s-maxage=1800, stale-while-revalidate=3600", /* v166 */
+    "Cache-Control": capped.length
+      ? "public, max-age=900, s-maxage=1800, stale-while-revalidate=3600" /* v166 */
+      : "public, max-age=60, s-maxage=300, stale-while-revalidate=300",
   });
 }

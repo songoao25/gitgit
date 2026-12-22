@@ -466,7 +466,11 @@ async function loadAuth() {
         if (typeof data.configured !== "boolean") continue;
         auth.configured = data.configured;
         auth.user = data.user || null;
-        auth.starred = new Set(data.starred || []);
+        /* v177: a failed starred echo (starred_ok=false) must not
+           masquerade as zero stars — keep the previous echo instead
+           of wiping every star button to unstarred. */
+        if (data.starred_ok !== false || !auth.starred.size)
+          auth.starred = new Set(data.starred || []);
         auth.state = "ready";
         break;
       } catch { /* retry with backoff */ }
@@ -1322,6 +1326,14 @@ let feedMode = "home"; // home | author
 let page = 0;
 let hasMore = true;
 let loadingFeed = false;
+/* v177 feed generation system: every home-feed load captures the
+   generation + channel it started for. Entering an author/list feed
+   (or a newer reset) bumps the generation, so a slow in-flight
+   loadFeed that returns afterwards is discarded whole — it must
+   never append home cards into the author feed or overwrite
+   rendered/page/hasMore that the author feed now owns. */
+let feedGen = 0;
+function invalidateFeedLoad() { feedGen++; feedReloadQueued = false; }
 const rendered = new Set();
 const itemByFull = new Map();
 
@@ -2553,8 +2565,21 @@ function freshSeed() {
 let feedReloadQueued = false;
 async function loadFeed(reset, opts = {}) {
   const keepCards = !!(opts.keep && feedEl.querySelector(".card[data-full]"));
-  if (loadingFeed) { if (reset) feedReloadQueued = true; return; }
+  /* v177: a queued reset stales the in-flight load immediately, so
+     its late return cannot append the old channel's cards first. */
+  if (loadingFeed) { if (reset) { feedReloadQueued = true; feedGen++; } return; }
   loadingFeed = true;
+  const gen = reset ? ++feedGen : feedGen;
+  const chan = channel;
+  let queueConsumed = false;
+  const stale = () => gen !== feedGen || feedMode !== "home" || channel !== chan;
+  const bailIfStale = () => {
+    if (!stale()) return false;
+    /* items already shifted out of the local queue were never
+       rendered; force a rebuild so they are not lost for the session */
+    if (queueConsumed) { localQueue = []; localQueueKey = ""; }
+    return true;
+  };
   const loadingTimer = setTimeout(() => { if (loadingFeed && !reset) $("#loading").hidden = false; }, 700);
   $("#loadingText").textContent = T.loading;
   if (reset) {
@@ -2569,16 +2594,18 @@ async function loadFeed(reset, opts = {}) {
     feedEl.classList.add("feed-enter");
   }
   try {
-    if (channel === "following") await ensureAuth();
-    if (channel === "following" && !auth.user) {
+    if (chan === "following") await ensureAuth();
+    if (bailIfStale()) return;
+    if (chan === "following" && !auth.user) {
       savePending("following");
       openLoginSheet(null, "following");
       feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
       return;
     }
     let items;
-    if (channel === "news") {
+    if (chan === "news") {
       const all = await loadNews();
+      if (bailIfStale()) return;
       items = all.filter((it) => !rendered.has(it.full_name)).slice(0, 16);
       page = 1;
       hasMore = all.length > items.length;
@@ -2587,9 +2614,10 @@ async function loadFeed(reset, opts = {}) {
         feedEl.innerHTML = emptyState(ICONS.compass, T.newsEmpty);
         return;
       }
-    } else if (channel === "following") {
+    } else if (chan === "following") {
       const res = await fetchTimeout("/api/following-feed", {}, 9000);
       const data = await res.json();
+      if (bailIfStale()) return;
       if (!res.ok) throw new Error(data.error || "following failed");
       page = 1;
       hasMore = false;
@@ -2604,11 +2632,13 @@ async function loadFeed(reset, opts = {}) {
     } else {
       await loadFeedPool();
       if (auth.state !== "ready") await ensureAuth().catch(() => {});
-      items = nextLocalBatch(channel, 12);
+      if (bailIfStale()) return;
+      items = nextLocalBatch(chan, 12);
+      queueConsumed = true;
       // Signed-in realtime supplement on the user's own GitHub quota:
       // live items interleave 1:3 into the pool batch, source-labeled.
       // Any failure/rate-limit silently keeps the pure pool batch.
-      if (reset && auth.user && ["recommend", "today", "new"].includes(channel)) {
+      if (reset && auth.user && ["recommend", "today", "new"].includes(chan)) {
         try {
           const res = await fetchTimeout("/api/live-feed", {}, 6000);
           if (res.ok) {
@@ -2631,10 +2661,13 @@ async function loadFeed(reset, opts = {}) {
             }
           }
         } catch { /* pool only */ }
+        if (bailIfStale()) return;
       }
       /* small news share mixed into Hot, ratio adapts to dwell */
-      if (channel === "recommend") {
-        const news = (await loadNews()).filter((it) =>
+      if (chan === "recommend") {
+        const loadedNews = await loadNews();
+        if (bailIfStale()) return;
+        const news = loadedNews.filter((it) =>
           !rendered.has(it.full_name) && !items.some((x) => x.full_name === it.full_name));
         if (news.length) {
           const every = Math.max(3, Math.round(1 / newsRatio()));
@@ -2652,6 +2685,7 @@ async function loadFeed(reset, opts = {}) {
       hasMore = localQueue.length > 0;
       if (!items.length && reset) throw new Error("pool exhausted");
     }
+    if (bailIfStale()) return;
     feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
     if (keepCards) feedEl.innerHTML = "";
     for (const it of items) {
@@ -2659,16 +2693,22 @@ async function loadFeed(reset, opts = {}) {
       itemByFull.set(it.full_name, it);
       feedEl.appendChild(makeCard(it));
     }
-    if (page === 1 && channel === "recommend") renderRightRail(feedPool ? feedPool.items : items);
+    if (page === 1 && chan === "recommend") renderRightRail(feedPool ? feedPool.items : items);
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard());
   } catch {
-    feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-    if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(feedErrorCard());
+    if (!stale()) {
+      feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
+      if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(feedErrorCard());
+    }
   } finally {
     loadingFeed = false;
     clearTimeout(loadingTimer);
     $("#loading").hidden = true;
-    if (feedReloadQueued) { feedReloadQueued = false; loadFeed(true); }
+    /* v177: a queued home reset never fires into an author/list feed */
+    if (feedReloadQueued) {
+      feedReloadQueued = false;
+      if (feedMode === "home") loadFeed(true);
+    }
   }
 }
 
@@ -2831,8 +2871,15 @@ function shareRepo(it) { if (it.kind === "news") return openNewsSharePreview(it)
 const isDesktop = () => matchMedia("(min-width: 1024px)").matches;
 let detailRailToken = 0, detailRailFull = "";
 function settledItem() {
-  const card = feedEl.querySelector(".card.settled") ||
-    [...feedEl.querySelectorAll(".card[data-full]")][Math.round(feedEl.scrollTop / Math.max(1, feedEl.clientHeight))];
+  const cards = [...feedEl.querySelectorAll(".card[data-full]")];
+  /* v177: fallback index must subtract the virtualization spacer,
+     same as the depth wire — raw scrollTop/clientHeight overshoots
+     by the pruned-card count, so keyboard/resize picked a wrong
+     (or no) card after long swiping. */
+  const spacerH = feedEl.querySelector(".feed-spacer")?.offsetHeight || 0;
+  const idx = Math.min(cards.length - 1, Math.max(0,
+    Math.round((feedEl.scrollTop - spacerH) / Math.max(1, feedEl.clientHeight))));
+  const card = feedEl.querySelector(".card.settled") || cards[idx];
   return card ? itemByFull.get(card.dataset.full) : null;
 }
 function renderDetailRail(it) {
@@ -3497,21 +3544,25 @@ function renderDetail(detail, keepScroll = false) {
       </div>
       <button class="btn danger-ghost detail-not-interested" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
     </div>`, "", () => renderDetail(detail, true));
-  document.querySelectorAll(".gallery-item img").forEach((img) =>
+  /* v177: wire ONLY inside this sheet. Document-scope binding
+     stacked another click listener on every persistent
+     [data-topic]/gallery node (rail, discover, cards) each time a
+     detail opened — topic clicks then fired openTopicFeed N times. */
+  sheetBodyEl.querySelectorAll(".gallery-item img").forEach((img) =>
     img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
-  loadReadmeInto($("#detailSummary"), detail);
-  wireTranslate($("#detailSummary"), readmeSummaryText(detail),
+  loadReadmeInto(sheetBodyEl.querySelector("#detailSummary"), detail);
+  wireTranslate(sheetBodyEl.querySelector("#detailSummary"), readmeSummaryText(detail),
     () => markReadmeTranslated(sheetBodyEl));
   wireAuthorRow(sheetBodyEl);
-  $("#detailStar").addEventListener("click", () => toggleStar(detail, card));
-  $("#detailFork").addEventListener("click", () => openForkSheet(detail));
-  $("#detailShare").addEventListener("click", () => shareRepo(detail));
-  $("#detailLater").addEventListener("click", () => toggleLater(detail));
-  document.querySelectorAll("[data-topic]").forEach((b) =>
+  sheetBodyEl.querySelector("#detailStar").addEventListener("click", () => toggleStar(detail, card));
+  sheetBodyEl.querySelector("#detailFork").addEventListener("click", () => openForkSheet(detail));
+  sheetBodyEl.querySelector("#detailShare").addEventListener("click", () => shareRepo(detail));
+  sheetBodyEl.querySelector("#detailLater").addEventListener("click", () => toggleLater(detail));
+  sheetBodyEl.querySelectorAll("[data-topic]").forEach((b) =>
     b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
-  $("#detailNotInterested").addEventListener("click", () => markNotInterested(detail, card));
-  const copyBtn = $("#copyInstall");
+  sheetBodyEl.querySelector("#detailNotInterested").addEventListener("click", () => markNotInterested(detail, card));
+  const copyBtn = sheetBodyEl.querySelector("#copyInstall");
   if (copyBtn) copyBtn.addEventListener("click", async () => {
     copyText(detail.install);
   });
@@ -4210,6 +4261,7 @@ async function toggleFollowOnce(login) {
 }
 
 function openAuthorFeed(login, items, startFull, tab, push = true) {
+  invalidateFeedLoad(); /* v177 in-flight home load must not land here */
   listBack = null;
   profileCtx.scrollTop = profileEl.scrollTop;
   authorCtx = { login, tab };
@@ -4830,6 +4882,7 @@ async function openComments(it) {
 /* search / topic / library / poster ---------- */
 let listBack = null; // {label, fn}
 function openListFeed(items, startFull, backLabel, backFn) {
+  invalidateFeedLoad(); /* v177 in-flight home load must not land here */
   authorCtx = null;
   listBack = { label: backLabel, fn: backFn };
   feedMode = "author";
@@ -5070,7 +5123,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=176") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=177") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

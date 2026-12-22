@@ -193,8 +193,14 @@ export async function ghFetch(token, path, init = {}) {
 /* User's starred repo names + language/topic weights. Once per page
    load from /api/auth/me; no KV, no server cache. */
 export async function getStarred(env, sess) {
-  /* v137 starred beyond 300: page 1 first (most users stop there),
-     then parallel pages up to 1000 names for star-state echo. */
+  /* v137 starred beyond 300, up to 1000 names for star-state echo.
+     v177 paging system: page 1's Link header says how many pages
+     exist, so only those are fetched (the old code fired pages
+     2-10 unconditionally — a 150-star user burned 8 empty requests
+     of their own GitHub quota on every page load). A later page
+     failing keeps the pages already eaten and reports partial,
+     instead of discarding everything; a non-array body is a
+     failure, never an empty page masquerading as zero stars. */
   const names = [], langs = {}, topics = {};
   const eat = (batch) => { for (const r of batch) {
     if (!r?.full_name) continue; /* v159 shape guard */
@@ -207,14 +213,43 @@ export async function getStarred(env, sess) {
       `/user/starred?per_page=100&page=${n}&sort=created&direction=desc`);
     if (!res.ok) { const e = new Error(`github ${res.status}`); e.status = res.status; throw e; }
     const batch = await res.json().catch(() => null); /* v159 shape guard */
-    return Array.isArray(batch) ? batch : []; /* v158 shape guard */
+    if (!Array.isArray(batch)) {
+      const e = new Error("github shape"); e.status = 502; throw e;
+    }
+    return { batch, link: res.headers.get("link") || "" };
   };
-  const first = await page(1); eat(first);
-  if (first.length === 100) {
-    const rest = await Promise.all([2,3,4,5,6,7,8,9,10].map(page));
-    for (const batch of rest) { eat(batch); if (batch.length < 100) break; }
+  const first = await page(1); eat(first.batch);
+  let partial = false;
+  if (first.batch.length === 100) {
+    const last = Number((first.link.match(/[?&]page=(\d+)>;\s*rel="last"/) || [])[1] || 0);
+    const want = [];
+    if (last > 1) {
+      for (let n = 2; n <= Math.min(last, 10); n++) want.push(n);
+    } else {
+      /* no Link header to trust: probe sequentially, stop at the
+         first short page instead of firing all nine blind */
+      for (let n = 2; n <= 10; n++) {
+        try {
+          const { batch } = await page(n);
+          eat(batch);
+          if (batch.length < 100) break;
+        } catch (e) {
+          if (e?.status === 401) throw e; /* dead token: caller clears session */
+          partial = true; break;
+        }
+      }
+    }
+    if (want.length) {
+      const settled = await Promise.allSettled(want.map(page));
+      for (const r of settled) {
+        if (r.status === "fulfilled") eat(r.value.batch);
+        else if (r.reason?.status === 401) throw r.reason;
+        else partial = true;
+      }
+    }
   }
-  return { names, langs, topics, truncated: names.length >= 1000 };
+  return { names, langs, topics, partial,
+    truncated: names.length >= 1000 };
 }
 
 /* v158 mutation origin system: cookie-authenticated POST/PATCH must be

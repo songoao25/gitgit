@@ -5,11 +5,14 @@ import { json, getSession, getStarred, makeSessionCookie, sessionCookie, legacyS
 export async function onRequestGet({ request, env }) {
   const configured = !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
   const sess = await getSession(env, request);
-  if (!sess) return json({ configured, user: null, starred: [] });
-  let starred = [];
+  if (!sess) return json({ configured, user: null, starred: [], starred_ok: true });
+  let starred = [], starredOk = true, starredPartial = false;
   try {
-    starred = (await getStarred(env, sess)).names;
+    const got = await getStarred(env, sess);
+    starred = got.names;
+    starredPartial = !!got.partial; /* v177 partial echo, not zero stars */
   } catch (e) {
+    starredOk = false; /* v177 failure is explicit, never zero-star masquerade */
     /* Token revoked/expired at GitHub: clear the dead session quietly;
        the next personal action routes through unified re-login.
        Transient failures keep the session (best-effort echo). */
@@ -26,5 +29,5 @@ export async function onRequestGet({ request, env }) {
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
     headers.push(["Set-Cookie", legacySessionCookieClear()]); /* v162 migration */
   }
-  return json({ configured, user: { id: sess.uid, login: sess.login, avatar: sess.avatar } /* v163 uid for identity checks */, starred }, 200, headers);
+  return json({ configured, user: { id: sess.uid, login: sess.login, avatar: sess.avatar } /* v163 uid for identity checks */, starred, starred_ok: starredOk, starred_partial: starredPartial }, 200, headers);
 }

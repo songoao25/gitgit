@@ -4772,3 +4772,8 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v176 audit batch: pool state fields kept (enriched_at/last_seen),
    prune spacer single compensation, SW shell write-back + feed.json
    out of shell cache, contain-intrinsic-size 100svh (no visual change) */
+
+/* v177 audit batch: feed generation token, detail wiring scoped to
+   sheet, settledItem spacer-aware, news linear extraction + short
+   negative list cache, starred paging by Link header + partial echo
+   (logic only, no visual change) */
