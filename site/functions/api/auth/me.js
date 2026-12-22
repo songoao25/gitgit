@@ -59,28 +59,47 @@ async function meResponse(env, sess, configured) {
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
     headers.push(["Set-Cookie", legacySessionCookieClear()]); /* v162 migration */
   }
-  /* v186 following echo (cap 500) so follow state survives devices */
+  /* v186 following echo (cap 500, exactly-500 not truncation);
+     v189 Link-parallel pages +
+     shared 6s budget (serial 5 pages could burn ~20s past the
+     client timeout, quota spent on a result nobody receives) */
   let following = [], followingOk = true, followingTruncated = false;
+  const deadline = Date.now() + 6000;
+  const budget = () => Math.max(500, Math.min(4000, deadline - Date.now()));
+  const fpage = async (n) => {
+    const r = await ghFetch(sess.token,
+      `/user/following?per_page=100&page=${n}`, { timeoutMs: budget() });
+    if (!r.ok) throw new Error("following page");
+    const batch = await r.json().catch(() => null);
+    if (!Array.isArray(batch)) throw new Error("following shape");
+    return { batch, link: r.headers.get("link") || "" };
+  };
   try {
-    for (let n = 1; n <= 5; n++) {
-      const r = await ghFetch(sess.token, `/user/following?per_page=100&page=${n}`, { timeoutMs: 4000 });
-      if (!r.ok) { followingOk = false; break; }
-      const batch = await r.json().catch(() => null);
-      if (!Array.isArray(batch)) { followingOk = false; break; }
-      for (const u of batch) if (u?.login) following.push(u.login);
-      if (batch.length < 100) break;
-      if (n === 5) {
-        /* v187 exactly-500 is not truncation: Link rel=last decides,
-           else one 1-item probe. Misreporting made the client
-           distrust a complete echo. */
-        const last = Number((r.headers.get("link") || "")
-          .match(/[?&]page=(\d+)>;\s*rel="last"/)?.[1] || 0);
-        if (last > 5) followingTruncated = true;
-        else if (!last) {
-          const probe = await ghFetch(sess.token,
-            "/user/following?per_page=1&page=501", { timeoutMs: 4000 });
-          const b = probe.ok ? await probe.json().catch(() => null) : null;
-          followingTruncated = Array.isArray(b) ? b.length > 0 : true;
+    const first = await fpage(1);
+    for (const u of first.batch) if (u?.login) following.push(u.login);
+    if (first.batch.length === 100) {
+      const last = Number((first.link.match(/[?&]page=(\d+)>;\s*rel="last"/) || [])[1] || 0);
+      if (last > 1) {
+        const want = [];
+        for (let n = 2; n <= Math.min(last, 5); n++) want.push(n);
+        const settled = await Promise.allSettled(want.map(fpage));
+        for (const s of settled) {
+          if (s.status === "fulfilled")
+            for (const u of s.value.batch) if (u?.login) following.push(u.login);
+          else followingOk = false;
+        }
+        followingTruncated = last > 5;
+      } else {
+        for (let n = 2; n <= 5; n++) {
+          const { batch } = await fpage(n);
+          for (const u of batch) if (u?.login) following.push(u.login);
+          if (batch.length < 100) break;
+          if (n === 5) {
+            const probe = await ghFetch(sess.token,
+              "/user/following?per_page=1&page=501", { timeoutMs: budget() });
+            const b = probe.ok ? await probe.json().catch(() => null) : null;
+            followingTruncated = Array.isArray(b) ? b.length > 0 : true;
+          }
         }
       }
     }

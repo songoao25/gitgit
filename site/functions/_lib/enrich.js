@@ -333,7 +333,8 @@ const TOOL_TOPICS = new Set(["developer-tools", "devtools", "cli", "command-line
 const FUN_TOPICS = new Set(["game", "games", "gaming", "fun", "creative-coding", "generative-art", "music", "retro", "emulator", "minecraft", "animation", "visualization"]);
 
 export function channelTags(item) {
-  const topics = new Set((item.topics_all || item.topics || []).map((t) => t.toLowerCase())); /* v181 slim topics are display, not state */
+  const topics = new Set((Array.isArray(item.topics_all) ? item.topics_all : Array.isArray(item.topics) ? item.topics : [])
+    .filter((t) => typeof t === "string").map((t) => t.toLowerCase())); /* v181+v189 shape */
   /* v179: tags are RECOMPUTED, not accumulated. Seeding from the old
      channel list made today/new/language/topic tags sticky forever —
      a repo tagged today stayed "today" for its whole pool life.

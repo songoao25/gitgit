@@ -44,6 +44,7 @@ export async function onRequestPost({ request, env }) {
     invalidatePrivate(`profile:${sess.uid}:`);
     invalidatePrivate(`notifications:${sess.uid}:`);
     invalidatePrivate(`me:${sess.uid}:`);
+    invalidatePrivate(`follow:${sess.uid}:`); /* v189 */
   } else if (readSessionCookie(request)) {
     /* A session cookie existed but could not be read (half-broken
        secret / corruption): its token was never revoked. */

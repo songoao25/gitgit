@@ -91,7 +91,10 @@ async function commentsGet({ request, env }) {
     if (!proof.ok) return proof.response;
     const { results } = await env.DB.prepare(
       "SELECT * FROM comments WHERE status='held' ORDER BY created_at ASC, id ASC LIMIT 100").all();
-    return json({ held: results.map((r) => ({ ...rowOut(r), repo: r.repo, reports: r.reports })) });
+    const total = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM comments WHERE status='held'").first();
+    return json({ held: results.map((r) => ({ ...rowOut(r), repo: r.repo, reports: r.reports })),
+      held_total: total?.n ?? results.length }); /* v189 queue never silently capped */
   }
 
   if (q.has("counts")) {
@@ -212,7 +215,7 @@ async function commentsPost({ request, env }) {
         `INSERT OR IGNORE INTO comment_reports (comment_id, uid, created_at)
          SELECT ?,?,?
          WHERE EXISTS (SELECT 1 FROM comments
-                 WHERE id=? AND status='visible' AND uid<>?)
+                 WHERE id=? AND status='visible' AND uid<>? AND reports>=0)
            AND (SELECT COUNT(*) FROM comment_reports
                   WHERE uid=? AND created_at > ?) < 10
            AND (SELECT COUNT(*) FROM comment_reports
@@ -269,20 +272,23 @@ async function commentsPost({ request, env }) {
     if (!id) return json({ error: "bad id" }, 400);
     const approve = boolField(body, "approve");
     if (approve === null) return json({ error: "bad approve" }, 400);
-    /* Reject purges body/avatar like author delete (the old reject
-       kept the held text in D1 forever). Report rows are cleared
-       only in the same batch as the flip that disposed of them. */
+    /* Reject purges body/avatar like author delete. v189 approve
+       keeps report rows + reports=-1 owner-approved sentinel: the
+       same 3 reporters used to re-held an approved comment forever
+       (rows were cleared on approve). Approved = final; report
+       INSERT requires reports>=0. Reject clears rows with flip. */
     const [res] = await env.DB.batch([
       env.DB.prepare(
-        `UPDATE comments SET status=?, reports=0,
+        `UPDATE comments SET status=?, reports=?,
            body = CASE WHEN ? THEN body ELSE '' END,
            avatar = CASE WHEN ? THEN avatar ELSE '' END
          WHERE id=? AND status='held'`)
-        .bind(approve ? "visible" : "deleted", approve ? 1 : 0, approve ? 1 : 0, id),
+        .bind(approve ? "visible" : "deleted", approve ? -1 : 0,
+          approve ? 1 : 0, approve ? 1 : 0, id),
       env.DB.prepare(
         `DELETE FROM comment_reports WHERE comment_id=? AND EXISTS
          (SELECT 1 FROM comments WHERE id=? AND reports=0
-            AND status IN ('visible','deleted'))`).bind(id, id),
+            AND status='deleted')`).bind(id, id),
     ]);
     return json({ ok: !!res.meta.changes });
   }

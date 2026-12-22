@@ -408,8 +408,35 @@ async function main() {
      ~97 items that build). Probe those, oldest last_seen first,
      still bounded 80/build, still 3d per-item verified_at gate so
      a repeatedly-unseen survivor is not re-probed hourly. */
+  /* v189 select first, probe retained: probing all unseen stock
+     spent the 80 budget mostly on items score/quota truncation was
+     about to drop anyway (their verified_at vanished with them),
+     while retained dead cards outside the budget kept serving.
+     Provisional selection -> probe retained unseen -> evict ->
+     re-select backfills from the remaining stock. */
+  const QUOTA = { today: 40, new: 30, ai: 40, selfhosted: 25, tools: 25, fun: 20,
+    python: 20, typescript: 20, rust: 15, go: 15 };
+  const selectPool = () => {
+    const all = [...byName.values()].filter((it) => now - (it.last_seen || now) < 14 * DAY);
+    for (const it of all) { it.score = scoreRepo(it, now); it.channels = channelTags(it); }
+    all.sort((a, b) => b.score - a.score);
+    const picked = new Set();
+    for (const [chan, quota] of Object.entries(QUOTA)) {
+      let n = 0;
+      for (const it of all) {
+        if (n >= quota) break;
+        if ((it.channels || []).includes(chan)) { picked.add(it); n++; }
+      }
+    }
+    for (const it of all) {
+      if (picked.size >= 420) break;
+      picked.add(it);
+    }
+    return [...picked].sort((a, b) => b.score - a.score).slice(0, 420);
+  };
+  const provisional = new Set(selectPool());
   const probeBudget = remainingMs() < 180000 ? 0 : remainingMs() < 360000 ? 30 : 80;
-  const probe = [...byName.values()]
+  const probe = [...provisional]
     .filter((it) => (it.last_seen || now) < now &&
       now - (Date.parse(it.verified_at || "") || 0) > 3 * DAY)
     .sort((a, b) =>
@@ -457,27 +484,7 @@ async function main() {
   }));
   if (probe.length) console.log(`stock verify: probed ${probe.length}, evicted ${verifiedRemoved}`);
 
-  let items = [...byName.values()].filter((it) => now - (it.last_seen || now) < 14 * DAY);
-  for (const it of items) { it.score = scoreRepo(it, now); it.channels = channelTags(it); }
-  items.sort((a, b) => b.score - a.score);
-  /* v179 small-channel quota: pure global score truncation starved
-     low-star channels (new/fun) out of the pool entirely. Reserve
-     seats per Discover channel first, then fill by score. */
-  const QUOTA = { today: 40, new: 30, ai: 40, selfhosted: 25, tools: 25, fun: 20,
-    python: 20, typescript: 20, rust: 15, go: 15 };
-  const picked = new Set();
-  for (const [chan, quota] of Object.entries(QUOTA)) {
-    let n = 0;
-    for (const it of items) {
-      if (n >= quota) break;
-      if ((it.channels || []).includes(chan)) { picked.add(it); n++; }
-    }
-  }
-  for (const it of items) {
-    if (picked.size >= 420) break;
-    picked.add(it);
-  }
-  items = [...picked].sort((a, b) => b.score - a.score).slice(0, 420);
+  let items = selectPool(); /* v189 re-select backfills probe evictions */
   /* v183 small-channel quota warning: quota seats are a floor the
      pool is supposed to meet; when a channel cannot fill even half
      its quota (query rot, topic drift), say so loudly in log+feed
@@ -549,6 +556,8 @@ async function main() {
     search_incomplete: searchIncomplete,
     search_evicted: searchEvicted,
     verified_probed: probe.length, /* v188 observability: 0 = gate never fired */
+    verified_retained: items.filter((i) =>
+      now - (Date.parse(i.verified_at || "") || 0) <= 3 * DAY).length, /* v189 retained coverage */
     verified_removed: verifiedRemoved,
     errors,
     warnings,

@@ -160,23 +160,40 @@ def collect():
     return totals, hourly, sources, unknown, now
 
 
-def assess(totals, hourly, sources, now):
+def assess(totals, hourly, sources, now, prev_state=None):
     items, worst = [], 0
     cur_hour = now.replace(minute=0, second=0, microsecond=0)
     for key, limit in LIMITS.items():
         used = totals[key]
         pct = used / limit * 100 if limit else 0
         level = max([t for t in THRESHOLDS if pct >= t], default=0)
-        # 快速消耗：最近完整/当前小时 vs 此前小时中位数
+        # v189 rolling 60min: current bucket + previous bucket weighted
+        # by the minutes of it still inside the window. The old max()
+        # missed cross-bucket bursts (90+90 across the hour = 18% of
+        # a 1000 limit read as 90) and kept flagging a finished hour.
         buckets = hourly[key]
-        last = 0
+        parsed = {}
         for h, n in buckets.items():
             try:
-                ht = datetime.fromisoformat(h.replace("Z", "+00:00"))
+                parsed[datetime.fromisoformat(h.replace("Z", "+00:00"))] = n
             except ValueError:
                 continue
-            if ht >= cur_hour - timedelta(hours=1):
-                last = max(last, n)
+        frac_prev = (60 - now.minute) / 60
+        last = parsed.get(cur_hour, 0) + \
+            parsed.get(cur_hour - timedelta(hours=1), 0) * frac_prev
+        if not parsed and prev_state:
+            # AE has no hourly buckets: diff consecutive state totals
+            try:
+                prev_at = datetime.strptime(
+                    prev_state["at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                        tzinfo=now.tzinfo)
+                mins = (now - prev_at).total_seconds() / 60
+                prev_used = next(i["used"] for i in prev_state["items"]
+                                 if i["key"] == key)
+                if 5 <= mins <= 180 and used >= prev_used:
+                    last = (used - prev_used) * 60 / mins
+            except Exception:
+                pass
         prev = [n for h, n in buckets.items()
                 if h < (cur_hour - timedelta(hours=1)).strftime("%Y-%m-%dT%H:00:00Z")]
         median = statistics.median(prev) if prev else 0
@@ -203,7 +220,13 @@ def main():
             print("无制止标记")
         return 0
     totals, hourly, sources, unknown, now = collect()
-    items, worst = assess(totals, hourly, sources, now)
+    prev_state = None
+    try:
+        with open(STATE) as f:
+            prev_state = json.load(f)
+    except Exception:
+        pass
+    items, worst = assess(totals, hourly, sources, now, prev_state)
     report = {"at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
               "items": items, "unknown": unknown, "worst": worst}
     with open(STATE, "w") as f:

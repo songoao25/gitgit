@@ -135,16 +135,30 @@ def site_snapshot():
                 continue
             with open(full, "rb") as f:
                 snap[rel] = sha256_bytes(f.read())
-    # v186 snapshot covers push payload too, not only site/
-    for extra in ("scripts", "tests", ".github/workflows"):
-        for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, extra)):
-            dirnames[:] = [d for d in dirnames if d != "__pycache__"]
-            for name in filenames:
-                full = os.path.join(dirpath, name)
-                with open(full, "rb") as f:
-                    snap[os.path.relpath(full, ROOT)] = sha256_bytes(f.read())
-    with open(os.path.join(ROOT, "push_repo.py"), "rb") as f:
-        snap["push_repo.py"] = sha256_bytes(f.read())
+    # v186 snapshot covers push payload too, not only site/ (v189:
+    # snapshot = FILES push payload, parsed via ast — push_repo
+    # executes on import) ∪ site upload set − feed.json. The old
+    # scripts/tests walk included .cf-quota-state.json (hourly quota
+    # monitor writes it -> false STALE BASELINE, possibly after
+    # readback = deployed-not-pushed) and missed 132/174 FILES.
+    import ast
+    with open(os.path.join(ROOT, "push_repo.py"), encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    files = []
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "FILES" for t in node.targets) \
+                and isinstance(node.value, ast.List):
+            files = [e.value for e in node.value.elts
+                     if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+            break
+    for rel in files:
+        full = os.path.join(ROOT, rel)
+        if os.path.isfile(full):
+            with open(full, "rb") as f:
+                snap[rel] = sha256_bytes(f.read())
+        else:
+            snap[rel] = "MISSING"
     return snap
 
 
@@ -224,20 +238,29 @@ def refresh_feed():
         if remote is None:
             print("WARNING feed refresh failed/invalid; keeping local fallback"
                   + ("" if local else " (local fallback ALSO invalid)"), flush=True)
-            return
-        age_h = (datetime.now(timezone.utc) - remote[0]).total_seconds() / 3600
-        if age_h < -0.1 or age_h > 24:
-            print(f"WARNING remote feed age {age_h:.1f}h implausible; keeping local", flush=True)
-            return
-        if local and remote[0] <= local[0]:
-            print(f"feed fallback already current ({local[0].isoformat()}); not rolling back")
-            return
-        os.replace(tmp, local_path)  # atomic, same filesystem
-        tmp = None
-        print(f"feed fallback refreshed: {remote[1]} items, generated {remote[0].isoformat()}")
+        else:
+            age_h = (datetime.now(timezone.utc) - remote[0]).total_seconds() / 3600
+            if age_h < -0.1 or age_h > 24:
+                print(f"WARNING remote feed age {age_h:.1f}h implausible; keeping local", flush=True)
+            elif local and remote[0] <= local[0]:
+                print(f"feed fallback already current ({local[0].isoformat()}); not rolling back")
+            else:
+                os.replace(tmp, local_path)  # atomic, same filesystem
+                tmp = None
+                print(f"feed fallback refreshed: {remote[1]} items, generated {remote[0].isoformat()}")
     finally:
         if tmp and os.path.exists(tmp):
             os.unlink(tmp)
+    # v189 preflight same bar as readback: a known-bad fallback used
+    # to deploy first, fail readback, and never push (divergence).
+    final = pool_info(local_path)
+    if not final:
+        sys.exit("FEED PREFLIGHT FAILED: local fallback pool invalid; "
+                 "refusing to deploy a known-bad pool")
+    age_h = (datetime.now(timezone.utc) - final[0]).total_seconds() / 3600
+    if age_h < -0.1 or age_h > 24:
+        sys.exit(f"FEED PREFLIGHT FAILED: fallback pool age {age_h:.1f}h; "
+                 "fix the pool before deploying")
 
 
 def acquire_lock():
@@ -283,6 +306,23 @@ def main():
     if os.path.exists(os.path.join(ROOT, "scripts", ".quota-stop")) and \
             "--force-after-quota-review" not in args:
         sys.exit("QUOTA STOP: scripts/.quota-stop exists; deploy refused")
+    # v189 blind monitor must not read as healthy: stale/unknown quota
+    # state is loud in the deploy log (not a hard block — a dead
+    # monitor cron must not freeze emergency fixes forever)
+    try:
+        with open(os.path.join(ROOT, "scripts", ".cf-quota-state.json"),
+                  encoding="utf-8") as f:
+            _qs = json.load(f)
+        _age_h = (datetime.now(timezone.utc) - datetime.strptime(
+            _qs["at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=timezone.utc)).total_seconds() / 3600
+        if _age_h > 2 or _qs.get("unknown"):
+            print(f"WARNING quota monitor state age {_age_h:.1f}h "
+                  f"unknown={_qs.get('unknown')}; quota picture may be stale",
+                  flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"WARNING quota monitor state unreadable ({e}); "
+              "quota picture unknown", flush=True)
 
     index = open(os.path.join(ROOT, "site/index.html"), encoding="utf-8").read()
     m = re.search(r"styles\.css\?v=(\d+)", index)

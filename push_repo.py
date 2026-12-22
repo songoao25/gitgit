@@ -74,7 +74,7 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs", "shot-v130.mjs", "shot-v131.mjs", "shot-v132.mjs",
+    "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs", "shot-v130.mjs", "shot-v131.mjs", "shot-v132.mjs", "shot-v133.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)
@@ -138,6 +138,10 @@ if status == 404:
         "auto_init": False,
     })
     print("create repo:", status)
+    if status == 422:
+        # v189 non-idempotent reconcile: a lost response retried into
+        # "name exists" means OUR create landed — verify, don't abort
+        status, repo = call("GET", "/repos/songoao25/gitgit")
     if status not in (200, 201):
         sys.exit(f"PUSH ABORTED: create repo failed {status}: {repo}")
 elif status == 200:
@@ -231,12 +235,19 @@ if no_change:
 # Re-read head and rebuild tree/commit on the fresh parent (blobs are
 # already uploaded and reusable); any final non-200 exits non-zero.
 pushed_commit = None
+own_commits = set()  # v189 reconcile lost PATCH responses
 base_feed_sha = remote_sha.get("site/feed.json")
 for attempt in range(5 if not no_change else 0):
     s, head = call("GET", "/repos/songoao25/gitgit/git/refs/heads/main")
     if s != 200 or not head.get("object", {}).get("sha"):
         sys.exit(f"PUSH ABORTED: head re-check failed {s}; fail closed")
     parent_sha = head["object"]["sha"]
+    if parent_sha in own_commits:
+        # v189 our earlier PATCH landed, its response was lost and the
+        # retry 422'd — that is success, not a concurrent source commit
+        pushed_commit = parent_sha
+        print("ref already at our commit (lost PATCH response reconciled)")
+        break
     # v179: if head moved beyond feed.json, a concurrent SOURCE commit
     # landed during upload — rebuilding our full tree on it would
     # silently roll that commit back. Only feed-bot moves auto-retry.
@@ -270,12 +281,19 @@ for attempt in range(5 if not no_change else 0):
     })
     if s != 201 or not commit.get("sha"):
         sys.exit(f"PUSH ABORTED: commit create failed {s}: {commit}; fail closed")
+    own_commits.add(commit["sha"])
     s, ref = call("PATCH", "/repos/songoao25/gitgit/git/refs/heads/main",
                   {"sha": commit["sha"], "force": False})
     print("ref:", s, "attempt", attempt + 1)
     if s == 200:
         pushed_commit = commit["sha"]
         break
+    if s == 422:
+        s2, head2 = call("GET", "/repos/songoao25/gitgit/git/refs/heads/main")
+        if s2 == 200 and head2.get("object", {}).get("sha") == commit["sha"]:
+            pushed_commit = commit["sha"]  # v189 lost-response success
+            print("ref reconciled: head already at our commit")
+            break
     if s != 422:
         sys.exit(f"PUSH FAILED ref update {s}: {ref}")
     print("head moved during push (feed bot?); rebuilding on fresh parent")

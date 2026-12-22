@@ -25,7 +25,7 @@ async function listNotifications(sess, all) {
   if (!res.ok) return githubError(res);
   const raw = await res.json().catch(() => null);
   if (!Array.isArray(raw)) return json({ error: "github shape" }, 502);
-  const items = raw.map((n) => ({
+  const items = raw.filter((n) => n && typeof n === "object").map((n) => ({ /* v189 shape */
     id: n.id, unread: n.unread, reason: n.reason,
     updated_at: n.updated_at,
     title: typeof n.subject?.title === "string" ? n.subject.title.slice(0, 300) : "",

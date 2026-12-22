@@ -30,6 +30,8 @@ export async function onRequestPost({ request, env }) {
   invalidatePrivate(`profile:${sess.uid}:`);
   invalidatePrivate(`following:${sess.uid}:`);
   invalidatePrivate(`live:${sess.uid}:`);
+  invalidatePrivate(`follow:${sess.uid}:`); /* v189 */
+  invalidatePrivate(`me:${sess.uid}:`); /* v189 following echo */
   return json({ ok: true, login: body.login, following: want });
 }
 

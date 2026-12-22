@@ -4863,3 +4863,4 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 
 /* v187 audit batch: profile section note reuses .list-note; no new visual surface. */
 /* v188 audit batch: pool stock-verify gate fix; no new visual surface. */
+/* v189 audit batch: multi-touch/queue/persist/observer + session cap/review sentinel/me budget + snapshot/preflight/probe-retained/push reconcile; no new visual surface. */

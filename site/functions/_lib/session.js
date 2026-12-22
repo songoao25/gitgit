@@ -20,6 +20,7 @@ export const GH_HEADERS = {
 export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
 export const OAUTH_SCOPE = "public_repo read:user user:follow notifications";
 export const SESSION_MAX_AGE = 90 * 86400; /* sliding: renewed on use, see auth/me */
+export const SESSION_ABSOLUTE_MAX = 180 * 86400; /* v189 orig_iat cap: stolen cookie cannot renew forever */
 
 /* v163 identity-by-uid system: GitHub logins are renameable and a freed
    login can be re-registered by someone else, so authority (owner review
@@ -140,12 +141,14 @@ export async function pkceChallenge(verifier) {
 }
 
 /* ---------- session ---------- */
-export async function makeSessionCookie(env, { token, login, avatar, uid }) {
+export async function makeSessionCookie(env, { token, login, avatar, uid, orig_iat }) {
   const now = Math.floor(Date.now() / 1000);
+  const orig = Number.isSafeInteger(orig_iat) && orig_iat <= now ? orig_iat : now;
+  const exp = Math.min(now + SESSION_MAX_AGE, orig + SESSION_ABSOLUTE_MAX);
   const sealed = await sealJSON(env, "gitgit-session-v1", {
-    token, login, avatar, uid, iat: now, exp: now + SESSION_MAX_AGE,
+    token, login, avatar, uid, iat: now, orig_iat: orig, exp,
   });
-  return sessionCookie(sealed, SESSION_MAX_AGE);
+  return sessionCookie(sealed, Math.max(0, exp - now));
 }
 
 export async function getSession(env, request) {
@@ -164,7 +167,10 @@ export async function getSession(env, request) {
   if (!Number.isSafeInteger(sess.exp) || sess.exp <= now) return null;
   if (!Number.isSafeInteger(sess.iat) || sess.iat > now + 300 ||
       sess.exp - sess.iat > SESSION_MAX_AGE + 300) return null;
-  return { ...sess, avatar: typeof sess.avatar === "string" ? sess.avatar : "" };
+  /* v189 absolute cap from first login (old cookies: iat is origin) */
+  const orig = Number.isSafeInteger(sess.orig_iat) ? sess.orig_iat : sess.iat;
+  if (orig > now + 300 || now - orig > SESSION_ABSOLUTE_MAX) return null;
+  return { ...sess, orig_iat: orig, avatar: typeof sess.avatar === "string" ? sess.avatar : "" };
 }
 
 /* v161 upstream-failure system: ghFetch NEVER throws. A GitHub
@@ -491,12 +497,20 @@ export async function verifyGitHubToken(sess) {
    never replayed past the in-flight window. Bounded map. */
 const privateSlots = new Map();
 export async function coalescePrivate(key, ttlMs, producer) {
+  /* v189 invalidation generation: an invalidated in-flight entry is
+     never joined by new callers (they wait it out, then rerun) and
+     producer throws become the unified 502 JSON contract, never a
+     bare 500 HTML page breaking client JSON parsing. */
+  for (;;) {
   const now = Date.now();
   let entry = privateSlots.get(key);
   if (entry && entry.exp <= now) { privateSlots.delete(key); entry = null; }
+  if (entry?.dead) { await entry.promise.catch(() => {}); continue; }
   if (!entry) {
     const promise = (async () => {
-      const res = await producer();
+      let res;
+      try { res = await producer(); }
+      catch { res = json({ error: "github_unavailable" }, 502); }
       const headers = [...res.headers.entries()]
         .filter(([k]) => k.toLowerCase() !== "set-cookie");
       const cookies = typeof res.headers.getSetCookie === "function"
@@ -518,10 +532,11 @@ export async function coalescePrivate(key, ttlMs, producer) {
   }
   const r = await entry.promise;
   return new Response(r.text, { status: r.status, headers: r.headers });
+  }
 }
 export function invalidatePrivate(prefix) {
-  for (const k of privateSlots.keys())
-    if (k.startsWith(prefix)) privateSlots.delete(k);
+  for (const [k, v] of privateSlots)
+    if (k.startsWith(prefix)) { v.dead = true; /* v189 wait-out, no join */ }
 }
 /* Cache-slot identity: uid + a fingerprint of the current token.
    Keying by uid alone would replay private data for the cache TTL

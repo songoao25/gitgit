@@ -418,7 +418,12 @@ const blockedAuthors = cleanStringSet("blockedAuthors", 500, true);
 const followingSet = cleanStringSet("following", 500, true);
 let laterList = cleanEntryList("later", 500); // [{full_name, ts}]
 let historyList = cleanEntryList("history", 120); // [{full_name, ts}] newest first
-function persistPrefs() {
+/* v189 persist system: settle fires per card; writing 10 keys
+   (thousands of strings) synchronously on the snap frame janked
+   fast swiping. Mark dirty, coalesce 500ms, flush on hide. */
+let persistTimer = 0, persistDirty = false;
+function writePrefs() {
+  persistDirty = false;
   store.set("blockedAuthors", [...blockedAuthors].slice(-500));
   store.set("later", laterList.slice(0, 500));
   store.set("history", historyList.slice(0, 120));
@@ -430,6 +435,14 @@ function persistPrefs() {
   store.set("authorPref", authorPref);
   store.set("following", [...followingSet].slice(-500));
 }
+function persistPrefs() {
+  persistDirty = true;
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => { persistTimer = 0; if (persistDirty) writePrefs(); }, 500);
+}
+function flushPrefs() { if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; } if (persistDirty) writePrefs(); }
+addEventListener("pagehide", flushPrefs);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushPrefs(); });
 /* Local taste learning (v48, see ALGORITHM.md): behaviour weights */
 function trimTasteMap(map, cap) {
   const keys = Object.keys(map);
@@ -1607,7 +1620,7 @@ let loadingFeed = false;
    never append home cards into the author feed or overwrite
    rendered/page/hasMore that the author feed now owns. */
 let feedGen = 0;
-function invalidateFeedLoad() { feedGen++; feedReloadQueued = false; }
+function invalidateFeedLoad() { feedGen++; if (feedReloadQueued) { feedReloadQueued.resolve(); feedReloadQueued = null; } }
 const rendered = new Set();
 const itemByFull = new Map();
 
@@ -2032,13 +2045,15 @@ function wireCarousel(card, it) {
   /* v127 manual carousel drag (松松: 图片滑不动): native h-scroll was */
   let drag = null;
   track.addEventListener("touchstart", (e) => {
+    if (drag) return; /* v189 second finger never hijacks */
     pauseUntil = Date.now() + 7000;
     const t = e.touches[0];
-    drag = { x: t.clientX, y: t.clientY, sl: track.scrollLeft, horiz: false, t0: performance.now(), lx: t.clientX, vel: 0 };
+    drag = { id: t.identifier, x: t.clientX, y: t.clientY, sl: track.scrollLeft, horiz: false, t0: performance.now(), lx: t.clientX, vel: 0 };
   }, { passive: true });
   track.addEventListener("touchmove", (e) => {
     if (!drag) return;
-    const t = e.touches[0]; let dx = t.clientX - drag.x; const dy = t.clientY - drag.y;
+    const t = [...e.touches].find((x) => x.identifier === drag.id); if (!t) return;
+    let dx = t.clientX - drag.x; const dy = t.clientY - drag.y;
     if (!drag.horiz) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
       if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
@@ -2056,8 +2071,9 @@ function wireCarousel(card, it) {
     track.scrollLeft = target;
     media.dataset.swipedAt = String(Date.now());
   }, { passive: false });
-  const endDrag = () => {
+  const endDrag = (e) => {
     if (!drag) return;
+    if (e && ![...e.changedTouches].some((x) => x.identifier === drag.id)) return; /* v189 */
     /* v179: held still then released must not fling on stale velocity */
     const was = drag.horiz, vel = performance.now() - drag.t0 > 80 ? 0 : drag.vel; drag = null;
     track.classList.remove("dragging");
@@ -2317,6 +2333,13 @@ function syncFeedSpacer() {
   spacer.style.height = n ? `calc(${n} * 100svh)` : "0px";
   if (!n) spacer.remove();
 }
+/* v189 unified card removal: observer only ever observed, so every
+   reset/channel switch leaked detached cards + closures forever. */
+function removeFeedCard(c) { try { observer.unobserve(c); } catch { /* not yet */ } pauseVideosIn(c); c.remove(); }
+function clearFeedCards() {
+  feedEl.querySelectorAll(".card").forEach(removeFeedCard);
+  feedEl.innerHTML = "";
+}
 function resetFeedWindow() {
   prunedFeedItems = [];
   feedTailItems = []; /* v184 tail belongs to the old author/list feed */
@@ -2334,7 +2357,7 @@ function openWindowedFeed(items, startFull) {
   const to = Math.min(list.length, startIdx + 21);
   prunedFeedItems = list.slice(0, from);
   feedTailItems = list.slice(to);
-  feedEl.innerHTML = "";
+  clearFeedCards(); /* v189 */
   if (prunedFeedItems.length) { feedSpacer(); syncFeedSpacer(); }
   for (const it of list.slice(from, to)) feedEl.appendChild(makeCard(it));
   return feedEl.querySelector(`.card[data-full="${CSS.escape(list[startIdx]?.full_name || "")}"]`);
@@ -2519,7 +2542,7 @@ const observer = new IntersectionObserver((entries) => {
   ind.innerHTML = `<span class="spinner"></span>`;
   document.body.appendChild(ind);
   const spin = ind.querySelector(".spinner");
-  let startY = 0, pull = 0, active = false, refreshing = false, armed = false;
+  let startY = 0, pull = 0, active = false, refreshing = false, armed = false, ptrId = null; /* v189 */
   const setPull = (px) => {
     const prog = Math.min(1, px / 64);
     ind.classList.toggle("visible", px > 0);
@@ -2547,6 +2570,7 @@ const observer = new IntersectionObserver((entries) => {
     if (e.target.closest(".rail-actions,button,.topic-row,a")) return; /* v135 PTR zone map */
     if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home" && feedMode === "home" /* v134 PTR never replaces author/topic/list feed */
         && GestureArbiter.claim("ptr", e.touches[0].identifier)) {
+      ptrId = e.touches[0].identifier;
       startY = e.touches[0].clientY; pull = 0; active = true;
       ind.classList.remove("settling");
     }
@@ -2554,15 +2578,17 @@ const observer = new IntersectionObserver((entries) => {
   feedEl.addEventListener("touchmove", (e) => {
     if (!active) return;
     if (!GestureArbiter.heldBy("ptr")) { active = false; pull = 0; hide(); return; }
-    const dy = e.touches[0].clientY - startY;
+    const t = [...e.touches].find((x) => x.identifier === ptrId); if (!t) return; /* v189 */
+    const dy = t.clientY - startY;
     if (dy <= 0 || feedEl.scrollTop > 0) { pull = 0; setPull(0); return; }
     pull = Math.min(110, dy * 0.45); /* rubber band */
     setPull(pull);
   }, { passive: true });
-  const finish = async (cancelled) => {
+  const finish = async (cancelled, e) => {
     if (!active) return;
+    if (e && ![...e.changedTouches].some((x) => x.identifier === ptrId)) return; /* v189 */
     active = false;
-    GestureArbiter.release("ptr");
+    GestureArbiter.release("ptr", ptrId); ptrId = null;
     if (!cancelled && pull >= 64 && !refreshing) {
       refreshing = true;
       ind.classList.add("refreshing", "visible");
@@ -2582,8 +2608,8 @@ const observer = new IntersectionObserver((entries) => {
     pull = 0;
     hide();
   };
-  feedEl.addEventListener("touchend", () => finish(false), { passive: true });
-  feedEl.addEventListener("touchcancel", () => finish(true), { passive: true });
+  feedEl.addEventListener("touchend", (e) => finish(false, e), { passive: true });
+  feedEl.addEventListener("touchcancel", (e) => finish(true, e), { passive: true });
 })();
 
 /* GitHub direct (browser -> api.github.com) ---------- */
@@ -3069,12 +3095,23 @@ let sessionSeed = Math.random().toString(36).slice(2, 10) + Date.now().toString(
 function freshSeed() {
   sessionSeed = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
-let feedReloadQueued = false;
+let feedReloadQueued = null; /* v189 {opts,promise,resolve} */
 async function loadFeed(reset, opts = {}) {
   const keepCards = !!(opts.keep && feedEl.querySelector(".card[data-full]"));
   /* v177: a queued reset stales the in-flight load immediately, so
-     its late return cannot append the old channel's cards first. */
-  if (loadingFeed) { if (reset) { feedReloadQueued = true; feedGen++; } return; }
+     its late return cannot append the old channel's cards first.
+     v189: queue keeps opts (keep!) and the caller promise resolves
+     only when the queued reset actually ran — PTR used to finish
+     instantly and the rerun cleared cards it meant to keep. */
+  if (loadingFeed) {
+    if (!reset) return;
+    feedGen++;
+    if (!feedReloadQueued) {
+      let resolve; const promise = new Promise((r) => { resolve = r; });
+      feedReloadQueued = { opts: { ...opts }, promise, resolve };
+    } else if (opts.keep) feedReloadQueued.opts.keep = true;
+    return feedReloadQueued.promise;
+  }
   loadingFeed = true;
   const gen = reset ? ++feedGen : feedGen;
   const chan = channel;
@@ -3094,7 +3131,7 @@ async function loadFeed(reset, opts = {}) {
     localQueue = []; localQueueKey = "";
     if (!keepCards) {
       resetFeedWindow(); /* v183 */
-      feedEl.innerHTML = "";
+      clearFeedCards(); /* v189 */
       feedEl.appendChild(skeletonCard());
     }
     feedEl.scrollTop = 0;
@@ -3120,7 +3157,7 @@ async function loadFeed(reset, opts = {}) {
       hasMore = remaining.length > items.length; /* v180 was all>page: never false */
       if (!items.length && reset) {
         feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-        feedEl.innerHTML = emptyState(ICONS.compass, T.newsEmpty);
+        clearFeedCards(); feedEl.innerHTML = emptyState(ICONS.compass, T.newsEmpty);
         return;
       }
     } else if (chan === "following") {
@@ -3138,7 +3175,7 @@ async function loadFeed(reset, opts = {}) {
         !blockedAuthors.has(it.owner.toLowerCase()));
       if (!items.length && reset) {
         feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-        feedEl.innerHTML = emptyState(ICONS.person, T.followingEmpty);
+        clearFeedCards(); feedEl.innerHTML = emptyState(ICONS.person, T.followingEmpty);
         return;
       }
     } else {
@@ -3199,7 +3236,7 @@ async function loadFeed(reset, opts = {}) {
     }
     if (bailIfStale()) return;
     feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-    if (keepCards) { resetFeedWindow(); feedEl.innerHTML = ""; } /* v183 */
+    if (keepCards) { resetFeedWindow(); clearFeedCards(); } /* v183+v189 */
     for (const it of items) {
       rendered.add(it.full_name);
       itemByFull.set(it.full_name, it);
@@ -3222,8 +3259,9 @@ async function loadFeed(reset, opts = {}) {
     $("#loading").hidden = true;
     /* v177: a queued home reset never fires into an author/list feed */
     if (feedReloadQueued) {
-      feedReloadQueued = false;
-      if (feedMode === "home") loadFeed(true);
+      const q = feedReloadQueued; feedReloadQueued = null;
+      if (feedMode === "home") loadFeed(true, q.opts).then(q.resolve, q.resolve);
+      else q.resolve();
     }
   }
 }
@@ -3588,9 +3626,12 @@ function renderDeskNav() {
 /* v185 arbiter leak guard: any pointer end anywhere releases a
    claim whose feed node was detached by a reset mid-touch. */
 for (const ev of ["pointerup", "pointercancel", "touchend", "touchcancel"])
-  addEventListener(ev, () => {
+  addEventListener(ev, (e) => {
+    /* v189 pointerId isolation: a second finger lifting must not
+       release the first finger's claim (early PTR/channel/carousel) */
+    const id = e.pointerId ?? e.changedTouches?.[0]?.identifier;
     if (GestureArbiter.owner && GestureArbiter.owner !== "sheet")
-      GestureArbiter.release(GestureArbiter.owner);
+      GestureArbiter.release(GestureArbiter.owner, id);
   }, { passive: true, capture: true });
 /* Channel tabs (v42 text tabs + sliding underline, free scroll; */
 function chanHint() { /* v127: no arrow, no fade mask — tabs plain */ }
@@ -4201,7 +4242,7 @@ function markNotInterested(it, card) {
   closeSheet();
   toast(T.notInterestedDone);
   rendered.delete(it.full_name); /* v180 all copies leave, rail clears */
-  feedEl.querySelectorAll(`.card[data-full="${CSS.escape(it.full_name)}"]`).forEach((c) => c.remove());
+  feedEl.querySelectorAll(`.card[data-full="${CSS.escape(it.full_name)}"]`).forEach(removeFeedCard); /* v189 */
   if (detailRailFull === it.full_name) { detailRailFull = ""; const r = $("#detailRail"); if (r) { r.innerHTML = ""; r.dataset.enriched = ""; } }
   if (card) {
     if (hasMore && !loadingFeed) loadFeed(false);
@@ -4236,11 +4277,16 @@ function wireCard(card, it) {
   const media = card.querySelector(".media");
   let lastTap = 0;
   let clickTimer = null;
-  let pressTimer = null;
-  media.addEventListener("pointerdown", () => {
-    pressTimer = setTimeout(() => openCardMenu(it, card), 650);
+  let pressTimer = null, pressId = null; /* v189 single-pointer long press */
+  media.addEventListener("pointerdown", (e) => {
+    if (pressId !== null) return;
+    pressId = e.pointerId;
+    pressTimer = setTimeout(() => { pressId = null; openCardMenu(it, card); }, 650);
   });
-  const cancelPress = () => clearTimeout(pressTimer);
+  const cancelPress = (e) => {
+    if (e && pressId !== null && e.pointerId !== pressId) return;
+    clearTimeout(pressTimer); pressId = null;
+  };
   media.addEventListener("pointerup", cancelPress);
   media.addEventListener("pointermove", cancelPress);
   media.addEventListener("pointercancel", cancelPress);
@@ -4369,7 +4415,7 @@ function renderChannels() {
 /* Horizontal swipe switches 热门/关注/资讯. Direction-locked so it */
 (function wireChannelSwipe() {
   /* Zones: media carousel = swipe images; info area + screen edges */
-  let sx = 0, sy = 0, dx = 0, base = 0, tracking = false, horizontal = false, lastX = 0, lastT = 0, vel = 0;
+  let sx = 0, sy = 0, dx = 0, base = 0, tracking = false, horizontal = false, lastX = 0, lastT = 0, vel = 0, chanId = null; /* v189 */
   const curOffset = () => {
     const m = /translateX\(([\-\d.]+)px\)/.exec(feedEl.style.transform || "");
     return m ? parseFloat(m[1]) : 0;
@@ -4381,14 +4427,17 @@ function renderChannels() {
     if (e.target.closest(".carousel")) { GestureArbiter.claim("carousel", e.touches[0].identifier); return; }
     if (e.target.closest(".topic-row, .rail-actions, button, a, input")) return;
     if (!edge && e.target.closest(".media")) return;
+    if (tracking) return; /* v189 second finger */
     if (GestureArbiter.owner && GestureArbiter.owner !== "ptr") return;
+    chanId = e.touches[0].identifier;
     sx = x; sy = e.touches[0].clientY; lastX = x; lastT = performance.now(); vel = 0;
     dx = 0; base = curOffset(); tracking = true; horizontal = false;
     feedEl.style.transition = "none"; /* grab mid-animation: interruptible */
   }, { passive: true });
   feedEl.addEventListener("touchmove", (e) => {
     if (!tracking) return;
-    const x = e.touches[0].clientX, mx = x - sx, my = e.touches[0].clientY - sy;
+    const t = [...e.touches].find((v) => v.identifier === chanId); if (!t) return; /* v189 */
+    const x = t.clientX, mx = x - sx, my = t.clientY - sy;
     const now = performance.now();
     if (now > lastT) vel = (x - lastX) / (now - lastT);
     lastX = x; lastT = now;
@@ -4396,7 +4445,7 @@ function renderChannels() {
       const lock = GestureArbiter.lock(mx, my);
       if (lock === "y" && Math.abs(my) > 24) { tracking = false; feedEl.style.transform = ""; return; }
       if (lock === "x" && Math.abs(mx) > 16) {
-        if (!GestureArbiter.steal("channel", e.touches[0].identifier)) {
+        if (!GestureArbiter.steal("channel", chanId)) {
           tracking = false; return;
         }
         horizontal = true;
@@ -4407,10 +4456,11 @@ function renderChannels() {
     const atEdge = (dx > 0 && idx <= 0) || (dx < 0 && idx >= CHANNEL_IDS.length - 1);
     feedEl.style.transform = `translateX(${base + dx * (atEdge ? 0.25 : 0.92)}px)`;
   }, { passive: true });
-  const end = (cancelled) => {
+  const end = (cancelled, e) => {
     if (!tracking) return;
+    if (e && ![...e.changedTouches].some((v) => v.identifier === chanId)) return; /* v189 */
     tracking = false;
-    GestureArbiter.release("channel");
+    GestureArbiter.release("channel", chanId); chanId = null;
     feedEl.style.transition = "transform 300ms var(--ease-smooth)";
     feedEl.style.transform = "";
     setTimeout(() => { if (!tracking) feedEl.style.transition = ""; }, 320);
@@ -4422,8 +4472,8 @@ function renderChannels() {
     const next = CHANNEL_IDS[idx + dir];
     if (next) document.querySelector(`#channels .chip[data-channel="${next}"]`)?.click();
   };
-  feedEl.addEventListener("touchend", () => { GestureArbiter.release("carousel"); end(false); }, { passive: true });
-  feedEl.addEventListener("touchcancel", () => { GestureArbiter.release("carousel"); end(true); }, { passive: true });
+  feedEl.addEventListener("touchend", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(false, e); }, { passive: true });
+  feedEl.addEventListener("touchcancel", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(true, e); }, { passive: true });
 })();
 $("#searchBtn")?.addEventListener("click", () => openSearch());
 $("#infoBtn").addEventListener("click", async () => {
@@ -4501,6 +4551,16 @@ document.addEventListener("keydown", (e) => {
   const ae = document.activeElement;
   if (ae?.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(ae?.tagName || "")) return;
   if (e.key === " " && ae && /BUTTON|A/.test(ae.tagName || "")) return; /* v180 space activates focused control */
+  /* v189 role=button cover/title: Space activates like Enter,
+     never falls through to next-card scroll */
+  if ((e.key === " " || e.key === "Enter") && ae?.getAttribute?.("role") === "button" &&
+      ae.closest?.(".card[data-full]") && sheetEl.hidden) {
+    e.preventDefault();
+    const full = ae.closest(".card[data-full]").dataset.full;
+    const item = itemByFull.get(full);
+    if (item) { if (item.kind === "news") openNewsPost(item); else openDetail(item); }
+    return;
+  }
   if (!sheetEl.hidden && e.key === "Escape") { closeSheet(); return; }
   if (currentView !== "home" || !sheetEl.hidden) return;
   const it = settledItem();
@@ -5260,12 +5320,14 @@ function renderSettings() {
     try {
       const res = await fetchTimeout("/api/comments?held=1", {}, 9000);
       const data = await res.json();
-      card.innerHTML = data.held?.length ? data.held.map((c) => `
+      card.innerHTML = (data.held_total > (data.held?.length || 0)
+        ? `<div class="settings-row"><span>${data.held.length} / ${data.held_total}</span></div>` : "") +
+        (data.held?.length ? data.held.map((c) => `
         <div class="settings-row"><span>@${esc(c.login)} · ${esc(c.repo)}<br>${esc(c.body)}</span></div>
         <div class="segmented">
           <button data-review="${c.id}:1" data-review-repo="${esc(c.repo)}">${T.reviewApprove}</button>
           <button data-review="${c.id}:0" data-review-repo="${esc(c.repo)}">${T.commentDelete}</button>
-        </div>`).join("") : `<div class="settings-row"><span>✓</span></div>`;
+        </div>`).join("") : `<div class="settings-row"><span>✓</span></div>`);
       card.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", async () => {
         const [id, approve] = b.dataset.review.split(":");
         await fetchTimeout("/api/comments", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -5977,7 +6039,7 @@ function blockAuthor(it, card) {
   /* v180 every card by this author leaves now, not next queue */
   feedEl.querySelectorAll(".card[data-full]").forEach((c) => {
     const ci = itemByFull.get(c.dataset.full);
-    if (ci && ci.owner.toLowerCase() === it.owner.toLowerCase()) { rendered.delete(ci.full_name); c.remove(); }
+    if (ci && ci.owner.toLowerCase() === it.owner.toLowerCase()) { rendered.delete(ci.full_name); removeFeedCard(c); } /* v189 */
   });
   if (detailRailFull && itemByFull.get(detailRailFull)?.owner.toLowerCase() === it.owner.toLowerCase()) {
     detailRailFull = ""; const r = $("#detailRail"); if (r) { r.innerHTML = ""; r.dataset.enriched = ""; } }
@@ -6002,7 +6064,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=188") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=189") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
