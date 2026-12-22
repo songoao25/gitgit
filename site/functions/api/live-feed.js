@@ -8,7 +8,7 @@
    - live_new: brand-new high-star projects from GitHub Search
    Any source failing or rate-limited is skipped silently; the client
    falls back to the static pool. */
-import { json, getSession, ghFetch, GH_HEADERS } from "../_lib/session.js";
+import { json, getSession, ghFetch } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
 
 const PRIORITY = { mentioned: 0, following: 1, related: 2, live_new: 3 };
@@ -16,11 +16,10 @@ const PRIORITY = { mentioned: 0, following: 1, related: 2, live_new: 3 };
 export async function onRequestGet({ request, env }) {
   const sess = await getSession(env, request);
   if (!sess) return json({ error: "unauthorized" }, 401);
-  const headers = { ...GH_HEADERS, Authorization: `Bearer ${sess.token}` };
   const search = async (q, sort = "updated", per = 20) => {
     const params = new URLSearchParams({ q, sort, order: "desc", per_page: String(per) });
-    const res = await fetch(`https://api.github.com/search/repositories?${params}`,
-      { headers, signal: AbortSignal.timeout(8000) });
+    /* v161: one upstream system — ghFetch never throws (502 branch) */
+    const res = await ghFetch(sess.token, `/search/repositories?${params}`);
     if (!res.ok) return [];
     const data = await res.json().catch(() => null); /* v159 shape guard */
     return Array.isArray(data?.items) ? data.items : [];

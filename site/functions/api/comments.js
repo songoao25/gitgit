@@ -27,7 +27,19 @@ function rowOut(r) {
   };
 }
 
-export async function onRequestGet({ request, env }) {
+/* v161: D1 failure is a clean 503 JSON, never an unhandled 500 HTML
+   page the client's res.json() chokes on (same upstream-failure
+   system as ghFetch). */
+export async function onRequestGet(ctx) {
+  try { return await commentsGet(ctx); }
+  catch { return json({ error: "comments unavailable" }, 503); }
+}
+export async function onRequestPost(ctx) {
+  try { return await commentsPost(ctx); }
+  catch { return json({ error: "comments unavailable" }, 503); }
+}
+
+async function commentsGet({ request, env }) {
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
   const url = new URL(request.url);
 
@@ -79,7 +91,7 @@ export async function onRequestGet({ request, env }) {
   });
 }
 
-export async function onRequestPost({ request, env }) {
+async function commentsPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: "cross-origin" }, 403);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
   const sess = await getSession(env, request);

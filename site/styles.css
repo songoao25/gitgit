@@ -4665,3 +4665,8 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v160 audit batch: mutation single-flight (star/follow/fork/comment/
    report/delete) + stats same-origin + follow-state truth + quoted
    topic language qualifier (logic; no visual delta) */
+
+/* v161 audit batch: upstream-failure system — ghFetch never throws
+   (network/timeout = synthetic 502), search unified through ghFetch,
+   comments D1 failure = clean 503, news fetch failure = source skip
+   (logic; no visual delta) */

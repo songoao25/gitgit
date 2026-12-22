@@ -53,7 +53,11 @@ async function fetchPublicHttps(raw, init = {}, maxRedirects = 4) {
   let u = safePublicHttpsUrl(raw);
   if (!u) return null;
   for (let hop = 0; hop <= maxRedirects; hop++) {
-    const res = await fetch(u.href, { ...init, redirect: "manual" });
+    /* v161: network/timeout failure is null (source skipped), never
+       a throw — same upstream-failure system as ghFetch */
+    let res;
+    try { res = await fetch(u.href, { ...init, redirect: "manual" }); }
+    catch { return null; }
     if (![301, 302, 303, 307, 308].includes(res.status))
       return { res, url: u.href };
     const loc = res.headers.get("location");

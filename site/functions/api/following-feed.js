@@ -1,6 +1,6 @@
 /* GET /api/following-feed — latest works from authors the signed-in user
    follows on GitHub, queried live (following list + repository search). */
-import { json, getSession, ghFetch, GH_HEADERS } from "../_lib/session.js";
+import { json, getSession, ghFetch } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
 
 export async function onRequestGet({ request, env }) {
@@ -17,7 +17,6 @@ export async function onRequestGet({ request, env }) {
     return json({ source: "live", generated_at: new Date().toISOString(), following: 0, items: [] });
   }
 
-  const headers = { ...GH_HEADERS, Authorization: `Bearer ${sess.token}` };
   const chunks = [];
   for (let i = 0; i < Math.min(following.length, 30); i += 10) {
     chunks.push(following.slice(i, i + 10));
@@ -26,14 +25,14 @@ export async function onRequestGet({ request, env }) {
   for (const chunk of chunks) {
     const q = chunk.map((login) => `user:${login}`).join(" OR ");
     const params = new URLSearchParams({ q, sort: "updated", order: "desc", per_page: "30" });
-    try {
-      const res = await fetch(`https://api.github.com/search/repositories?${params}`, { headers, signal: AbortSignal.timeout(8000) });
-      if (!res.ok) continue;
-      const data = await res.json().catch(() => null); /* v159 shape guard */
-      for (const r of Array.isArray(data?.items) ? data.items : []) {
-        if (r?.full_name && !byName.has(r.full_name)) byName.set(r.full_name, r);
-      }
-    } catch { /* partial is fine */ }
+    /* v161: search goes through ghFetch too — one upstream system,
+       network failure is a 502 branch, never a throw */
+    const res = await ghFetch(sess.token, `/search/repositories?${params}`);
+    if (!res.ok) continue;
+    const data = await res.json().catch(() => null); /* v159 shape guard */
+    for (const r of Array.isArray(data?.items) ? data.items : []) {
+      if (r?.full_name && !byName.has(r.full_name)) byName.set(r.full_name, r);
+    }
   }
 
   /* Client borrows demo media/hooks from the static feed pool. */

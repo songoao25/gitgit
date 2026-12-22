@@ -109,16 +109,31 @@ export async function getSession(env, request) {
   return null;
 }
 
+/* v161 upstream-failure system: ghFetch NEVER throws. A GitHub
+   timeout / DNS / connection reset used to propagate out of
+   star/fork/follow/notifications/following-feed handlers as an
+   unhandled 500 HTML page (frontend JSON parse then failed too).
+   Network failure is now a synthetic 502 Response, so every caller
+   takes its existing !ok / status branch: mutations report a clean
+   github error, profile degrades partial, auth/me keeps the session
+   (502 is not 401), live sources skip silently. */
 export async function ghFetch(token, path, init = {}) {
-  return fetch(`https://api.github.com${path}`, {
-    signal: AbortSignal.timeout(8000),
-    ...init,
-    headers: {
-      ...GH_HEADERS,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init.headers || {}),
-    },
-  });
+  try {
+    return await fetch(`https://api.github.com${path}`, {
+      signal: AbortSignal.timeout(8000),
+      ...init,
+      headers: {
+        ...GH_HEADERS,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init.headers || {}),
+      },
+    });
+  } catch {
+    return new Response(JSON.stringify({ error: "github_unreachable" }), {
+      status: 502,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  }
 }
 
 /* User's starred repo names + language/topic weights. Once per page
