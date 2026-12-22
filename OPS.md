@@ -15,7 +15,7 @@
 - 所有服务端 GitHub 请求 8 秒超时；浏览器公开读 9 秒、feed 池 5 秒超时；失败降级：池子→站内副本→错误卡重试；主页缓存→池数据→限流提示，永不白屏。
 - feed.json 前端校验（≥20 条且字段齐全）才采用，坏池自动切下一来源。
 - Service Worker：导航 network-first、离线兜底页；JS/CSS network-first（部署即生效）、缓存仅离线兜底；`/api/` 永不缓存。发版时 bump `index.html` 资源 `?v=` 与 SW `CACHE` 版本。
-- 部署：`cd site && wrangler pages deploy . --project-name gitgit --branch main`（必须在组装目录内、必须显式 --branch，防 functions 丢失），部署后回读首页/feed.json/auth。
+- 部署（v143 串行定版）：唯一入口 `python3 scripts/deploy-serial.py`——flock 独占锁覆盖守卫→部署（组装目录内、显式 --branch main，防 functions 丢失）→回读验 styles 内容版本标记+auth→同批推送，第二路排队。禁并行部署、禁绕过脚本直接 wrangler（v142 竞态毒缓存事故）。
 
 ## 已知硬限制
 - GitHub 无推荐/Trending 官方 API：推荐为每小时快照池+本地个性化，非实时。

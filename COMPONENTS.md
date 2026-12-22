@@ -1,5 +1,11 @@
 # gitgit 组件库正本
 
+> **现行正本（v143 清理）**：v111 起的条目 + MOTION.md 为现行规范；
+> v20–v56 条目凡标 `superseded` 者只作事故/演进记录，**不得按其施工**
+> （液态玻璃、顶栏渐隐/箭头、状态标签描边、收藏/喜欢文案、深色-only、
+> 侧轨圆圈底等均已被后文推翻）。未标 superseded 的旧条目（硬约束、
+> 提示体系）仍有效。新旧冲突以后文为准。
+
 新页面只用库内控件/组件；偏离须在本文件「偏离登记」写理由。
 令牌单源：`site/styles.css` 的 CSS 变量（颜色深浅两套、圆角、动效），
 组件不写死颜色/半径/缓动。设计原则见 DESIGN.md。
@@ -9,7 +15,7 @@
 | 类 | 令牌 | 说明 |
 |---|---|---|
 | 颜色 | `--bg --bg-deep --card --card-2 --border --text --muted --accent --glass --glass-border --shadow` | Primer 深浅两套，`html[data-theme]` 切换 |
-| 圆角 | `--r-xs 8 / --r-sm 12 / --r-md 16 / --r-lg 20 / --r-xl 24 / --r-sheet 28 / --r-pill 999` | 同心：外 = 内 + 间距 |
+| 圆角 | 阶梯 10/14/18/24/28/32/pill（v27 起现行；旧 8/12/16/20/24/28 表 superseded） | 同心：外 = 内 + 间距 |
 | 曲率 | 连续曲率 squircle | 非胶囊非圆形全站适用：`corner-shape: squircle` 优先，JS 超椭圆 clip-path 兜底；胶囊/头像本身连续，不套 |
 | 动效 | `--ease-smooth --ease-snappy`（+JS bouncy） | apple-motion 三弹簧，只动 transform/opacity |
 | 安全区 | `--safe-top --safe-bottom` | 全屏页必加 |
@@ -20,14 +26,14 @@
 |---|---|---|
 | 主按钮 | `.btn.primary` | 一屏至多一个突出主动作；高 ≥48 |
 | 次按钮 | `.btn` | 次级动作；危险 `.danger-ghost` |
-| 频道胶囊 | `.chip` + `.chip-indicator` | 指示器仅增强，未定位不可见、选中自带底色；同步定位+字体/resize 重测 |
-| 标签胶囊 | `.topic-chip` / `.topic-link` | 可点进话题流 |
-| 玻璃钮 | `.glass-btn`（`.icon-only`） | 顶栏头像/登录/信息，触控 ≥40 |
+| 频道文字标签 | 热门/关注/资讯 + 下划线（胶囊频道 superseded，v42 起） | 顶栏无渐隐遮罩、无箭头（v128 删）；桌面左栏列表行 |
+| 标签胶囊 | `.topic-chip` / `.topic-link` | 自有标签与 GitHub topics 同一套 Primer 风格（v132） |
+| 圆形钮 | 登录/info/关闭 44×44 真圆（玻璃钮 superseded，液态玻璃已抛弃） | 光学直径统一（v118/v120），禁 squircle |
 | 输入框 | `.search-box input` | 16px 防 iOS 缩放，focus accent 环 |
 | 分段控件 | `.segmented` + `.seg-thumb` | 外 12 内 9 同心，滑块 FLIP |
 | 页签 | `.profile-tabs` + `.tab-ink` | 下划线滑块 |
 | Sheet | `#sheet` + 把手头 | 把手固定、下拉跟手、弹簧开合；详情只留轨外动作 |
-| 侧边轨 | `.rail-actions .rail-btn .circle` | 收藏/分享/GitHub，图标 25、触控 ≥44、与文案不重叠 |
+| 侧边轨 | `.rail-actions .rail-btn`（无圈底，`.circle` superseded） | 头像+关注/星标/复刻/评论/分享，图标+数字直接浮，深浅同体系无遮罩（v136） |
 | 图标 | `ICONS`（app.js） | GitHub Octicons 16 网格官方路径（v107 全量审计） |
 | Toast | `#toast` | 一句话人话结果 |
 | 骨架 | `.skeleton .sk-*` | 与真实版式同形，呼吸动画 |
@@ -54,7 +60,7 @@
 | 中文 | English | 注 |
 |---|---|---|
 | 热门 / 今日精选 / 新项目 / 关注 | Hot / Today / New / Following | 频道名 |
-| 收藏 | Save | = 真 Star，文案可说 Star |
+| 星标 | Star | 禁「收藏/喜欢」（superseded，v21b/v42 术语定版） |
 | 分享海报 / 保存图片 / 复制链接 | Share poster / Save image / Copy link | 先预览再分享 |
 | 项目官网 | Official site | homepage 根域名 |
 | 在线演示 | Live demo | demo/play/app 子域、vercel/netlify/pages 部署、HF Spaces |
@@ -63,7 +69,7 @@
 | 项目主页 | Project homepage | 拿不准的中性标注，不冒充官网/演示 |
 | 中文 README / 原文 README（暂无中文版） | README / Original README | 按系统语言选版，无则标注 |
 | 稍后看 / 不感兴趣 | Watch later / Not interested | 与 Star 区分 |
-| 获赞 / 作品 / 喜欢 | Stars / Works / Liked | 获赞=作品 star 总和 |
+| 获星 / 作品 / 星标 | Stars / Works / Starred | 获星=作品 star 总和；主页页签 作品/星标/复刻 |
 
 禁用：把官网写成演示或反之；「实时推荐」（实际每小时池+本地排序）；
 界面 AI 废话；示例数据用真实个人信息。
@@ -79,18 +85,18 @@
 - 每次更新部署上线，同批推送 GitHub 备份（见 OPS.md「备份推送」），失败明说。
 - 新控件/组件/文案/圆角先登记本库再用；偏离登记理由。
 
-## v20 智能媒体（2026-12-21）
+## v20 智能媒体（2026-12-21）— superseded（媒体/标签见 v111/v115/v132/v136）
 - 媒体轮播组件：封面 2:1 连续曲率内横滑 scroll-snap，README 演示视频/GIF/截图优先、OG 卡片兜底末位；圆点指示+类型徽章（演示/视频/动图/截图/架构图/项目卡片）；视频静音自动播仅当前卡；横滑与竖刷方向锁定，滑动抑制点按详情。
 - 详情媒体画廊：全部媒体横滑大图+类型标注，点图看原图。
 - 智能标签：可自托管/一键部署/有在线演示/新手友好/开源免费，只凭 topics/deploy/homepage/license 真实依据生成（活跃在 freshness meta 不重复），置于话题胶囊前。
 - 媒体挖掘正本 site/functions/_lib/enrich.js extractMediaList（浏览器孪生 extractMediaClient）：过滤徽章/logo/赞助/头像/小图标，排序 演示视频>演示 GIF>大截图>架构图。
 
-## v21 真实用户反馈（2026-12-21）
+## v21 真实用户反馈（2026-12-21）— superseded（翻译见 v114/v141，收藏文案已废）
 - 翻译切换钮 `.tr-btn`：卡片钩子行与详情摘要旁的胶囊钮（译/原文/译文/翻译中），仅当文本语言与系统语言不一致时出现。零额度链：本地缓存 → 浏览器内置 Translator API（端侧免费）→ MyMemory 免费接口（访客自己 IP 额度，只送公开简介文本）；译一次记住自动翻译，点原文关闭。失败人话提示可重试。
 - 安装说明 sheet：`beforeinstallprompt` 被捕获抑制，绝不自动弹；入口常驻信息层与设置「添加到主屏幕」。文案定版：gitgit 网页加主屏幕即 App（优先），另有官方安卓 APK（win.songsong.gitgit，GitHub Release 直链）；同页附 GitHub 官方安卓 App（包名 com.github.android）镜像链接 Uptodown/APKMirror/APKPure/AndroidPot 多链接防挂，标注第三方非官方托管、XAPK 需安装器、核对包名签名自担。
 - 新手引导 sheet：首次访问一屏（是什么/怎么刷/收藏即 Star/点头像/小词典），可跳过，只出现一次；信息层与设置可重看。术语人话注：仓库＝开源项目、Star＝收藏点赞、Fork＝复制到自己账号。
 
-## v21b 定版修正（2026-12-21，覆盖 v21 翻译按钮方案）
+## v21b 定版修正（2026-12-21）— 部分 superseded（翻译零痕迹/限流 toast/频道层级已废；液态玻璃抛弃、星标/复刻术语仍现行）
 - 翻译：不要翻译按钮。系统中文默认自动把英文简介/钩子/详情摘要译成中文展示；设置「自动翻译」开关+目标语言（跟随系统/中文/English）；译文旁小字「译文 · 原文」可切回，失败静默回退原文。零额度链不变（缓存→浏览器 Translator API→MyMemory 访客额度）。
 - 用语图标 GitHub 化：爱心下线，收藏改「星标」，Fork 叫「复刻」；star/starOutline/fork/share 直接用 GitHub Octicons（primer/octicons，MIT）官方路径，星标选中金色填充。术语表：仓库＝开源项目、星标 Star＝收藏点赞、复刻 Fork＝复制到自己账号。
 - 新手引导：苹果/GitHub 干净排版（居中字标+细线行+Octicons 圆钮），讲清刷/星标/复刻/点头像，可跳过只首次。
@@ -99,7 +105,7 @@
 - 状态提示统一 toast 规范：一次性轻 toast、自动消失、不常驻、不占版面；限流等状态提示一律 toast，禁止常驻横幅占版面。
 - 安卓：gitgit 官方 APK win.songsong.gitgit（android/ 源码入仓，keystore 不入仓），站内 /download/ 直链+GitHub Release 说明；GitHub 官方 App 多镜像+XAPK 教程同页。
 
-## v22b/v50/v51 guards (2026-12-21)
+## v22b/v50/v51 guards (2026-12-21) — superseded（封面定死尺寸/守卫条数已演进，现行见 v115+ 与 tests/guards.mjs）
 - Cover spec fixed: near-full-width 2:1 (390px viewport => 354x177, top 132px under channels), demo fills, OG complete contain, rail room only on card-info (76px), never shrink media.
 - Alignment: all buttons/list rows inline-flex center; measured icon/text center delta 0px (settings).
 - Empty states: emptyState(icon,text,action) everywhere; bare dash forbidden.
@@ -107,7 +113,7 @@
 - Translation chain: cache -> browser Translator -> Microsoft Edge free -> Google free -> MyMemory, all visitor-IP, failure falls back to original with small 译 entry.
 - Guards: `node tests/guards.mjs` (15 assertions) must pass before deploy.
 
-## v23 圆角轮廓单源 + 光源规范（写死）
+## v23 圆角轮廓单源 + 光源规范 — 部分 superseded（玻璃透镜/iOS27 液态玻璃/顶栏遮罩已废；单轮廓原则仍现行）
 - 一个控件只有一个轮廓：宿主 border-radius + corner-shape(squircle) 是唯一剪影；边框、clip-path、玻璃 surface、透镜高光边全部继承同一剪影，禁止内层再画一圈框（双层描边事故）。
 - 玻璃 surface 覆盖宿主完整 border box（inset:-1px）、border-radius/corner-shape: inherit、承载唯一边框；宿主边框/背景透明。透镜 radius 必须读宿主实际圆角，禁止引擎默认值。透明 ghost 按钮不上透镜。
 - 光源全局左上：玻璃 lightAngle -120；CSS 高光只用 --edge-hl 令牌（上边最亮、左边次之、下边微影），投影正下方 --drop。深浅两色令牌在 styles.css v23 块，禁止各组件自创高光方向。
@@ -120,7 +126,7 @@
 - 竖刷顶栏遮罩：渐变+模糊+mask，上一卡文字在顶栏下自然淡出；卡片吸附节奏与封面位置统一。
 - iOS27 令牌正本见 DESIGN.md「iOS 27 液态玻璃体系」；新组件先查令牌表，偏离登记。
 
-## v24 feed 协调定版（2026-12-21 松松批 v23 丑）
+## v24 feed 协调定版（2026-12-21）— superseded（频道胶囊轨道/侧轨圆/徽章玻璃已废）
 - 频道轨道纤细：高 38（胶囊 34＋2 内距），轨道底 card-2 42% 透明，内阴影只 1px 2px；轨道/滑块/胶囊同为 999 胶囊＋corner-shape squircle 连续曲率，无 mask 伪影。
 - 垂直节奏回第一版：顶栏区 118，封面再下偏 clamp(20px,7svh,68px)（390×844 封面顶 ≈177），信息块与侧轨共享下半屏，底部无大空档；侧轨右 14、底 30、圆 52、间距 17，与文案块对齐。
 - 背景混色克制：取色向主题底混 70%（浅色 84%），三层光晕 alpha 58/46/34%，只做氛围不做色块。
@@ -131,27 +137,27 @@
 强制：①圆角/间距/颜色只许令牌变量，字面量只许出现在自定义属性定义区；②页面模板只许库里已定义的类名（act-* 为 JS 钩子例外登记）；③tests/guards.mjs 扫描违规，红灯禁止部署。现存违规已机械令牌化清零（值不变、只换 var），新增令牌先登记再使用。字号/宽高走字阶与尺寸体系，不在本条扫描内。
 
 
-## v26 定版
+## v26 定版 — superseded（深色-only 被 v28 推翻，玻璃透镜已废；轮播停留见 v128）
 - 只深色模式，无浅色/跟随系统；首帧深底，theme-color/color-scheme/PWA 均深色。
 - 频道滑块无玻璃透镜（防月牙伪影），胶囊同形裁切。
 - sheet 顶角/分组卡/关闭钮圆角令牌统一，玻璃表面继承宿主轮廓。
 - 智能自动轮播：图片 3.5s、GIF 约一遍 4.5s、视频播完切；手滑暂停一轮，滑走停。无 README 图时排版封面+卖点+安装命令+数据亮点轮播。
 
-- v27 圆角阶梯：10/14/18/24/28/32/pill，分组卡 24、sheet 32、按钮 18、分段/胶囊 pill，连续曲率统一。设置无外观选项，深色-only。
+- v27 圆角阶梯：10/14/18/24/28/32/pill，分组卡 24、sheet 32、按钮 18、分段/胶囊 pill，连续曲率统一。（设置无外观/深色-only superseded，见 v28）
 
 - v28 更正：深浅色都做，iOS27 规范（深提亮/浅阴影），外观跟随系统/浅/深，首帧无闪。
 
-- v29 topbar: one floating liquid-glass shell (56px pill, squircle) = brand + scrolling channels (both-edge fade, no track/groove) + avatar/info; selected chip = single clipped pill indicator, no crescent. Directions weighed: Douyin text tabs / iOS27 integrated glass bar (chosen) / Primer header+segmented.
+- v29 topbar (superseded，液态玻璃已抛弃、顶栏现行文字标签无遮罩): one floating liquid-glass shell (56px pill, squircle) = brand + scrolling channels (both-edge fade, no track/groove) + avatar/info; selected chip = single clipped pill indicator, no crescent. Directions weighed: Douyin text tabs / iOS27 integrated glass bar (chosen) / Primer header+segmented.
 - v29 glass highlight: ONE top rim only (--edge-hl single inset, specular 0.16/1px); surface inherits host radius+corner-shape+clip.
 - v29 icons: all GitHub Octicons 16 grid (github mark excepted), ladder 15/18/20/22, grid optical centering, currentColor dark/light.
 - Feed patrol: .github/workflows/feed-patrol.yml every 30min, pool >70min stale re-triggers feed build.
 
-## v39 媒体兜底 + 数据行（2026-12-21 截图自审计修复）
+## v39 媒体兜底 + 数据行（2026-12-21）— 部分 superseded（手机隐藏复刻数已废，侧轨现行见 v136）
 - 媒体兜底 `.slide-fallback`（`.fb-owner/.fb-name/.fb-hook/.fb-lang`）：每张轮播 slide 自带排版兜底组（作者/项目名/钩子/语言居中成组），位于媒体之下。加载中与失败态显示兜底，绝不空渐变；媒体加载成功淡入覆盖且兜底隐藏（contain 留边不露字）；单张失败保留槽位显示兜底，圆点/索引不变。视频以 loadeddata 为加载门。旧卡级 `.media-fallback` 已移除（曾被轮播不透明渐变盖住）；作品卡 `.work-fallback` 不变。
 - 数据行 `.stats > span` / `.stat-star` / `.stat-fork`：图标+数字同为 inline-flex 单元、nowrap 不折行、整行 align-items center 同基线；手机 ≤520 仍隐藏复刻数保一行。
 - 守卫：tests/guards.mjs v39 十三条（兜底嵌入位置/隐藏/破图保槽且末规则胜出/加载后出错兜底回来/视频门无死 poster/缓存结算/长名截断/手机隐藏复刻/数据行不折），独立审计变异负向测试逐个验红。
 
-## v40 侧轨/媒体距离控制（2026-12-21 松松截图重叠）
+## v40 侧轨/媒体距离控制（2026-12-21）— 部分 superseded（顶栏箭头占位/渐隐/分页模型已删 v128；限流代理仍现行）
 - 手机侧轨绝对定位底锚（4×64＋3×10＝286），媒体舞台 flex 下探到信息栈；信息栈短（标题/钩子一行、无摘要、标签一行）时星标钮爬上媒体底边重叠。
 - 结构修复：手机 `.card-info` min-height 298（侧轨 286＋12），舞台让位；媒体底→侧轨顶间距恒 30px（≥12），与文案长短无关。侧轨钮定高 64。
 - 横屏手机：标签隐藏、圆钮 40、侧轨 178，信息栈预留 190，间距 24。平板侧轨为信息下静态行、桌面侧轨隐藏，均无重叠面。
@@ -173,7 +179,7 @@
 - Sheet：需要决策时（登录、复刻确认、分享预览），不做纯提示。
 - 禁止：限流提示、重复关闭、蓝色描边强调、半透明玻璃 toast。
 
-## v47 顶栏不覆盖体系（2026-12-22 松松截图定版）
+## v47 顶栏不覆盖体系（2026-12-22）— 部分 superseded（渐隐材质/状态标签描边已废 v128/v132；分区不叠层仍现行）
 - 事故：品牌首字母 g 左下被切、热门下划线左端尖角、今日精选被渐隐裁。共同根源＝遮罩/裁切层盖在活控件上面。
 - 规矩一 分区不叠层：手机/平板顶栏四列 grid（brand｜channels｜more｜actions），每控件只占自己列；禁负边距、禁跨区绝对定位。控件之间物理上不可能互相覆盖。
 - 规矩二（v48 修订，松松修正：渐隐材质本身是对的）：右缘恢复线性渐隐模糊材质（linear-gradient + backdrop blur + 线性 mask，无圆角/椭圆轮廓、无硬截断），只在频道列内、pointer-events none；左缘永无遮罩，下划线圆头不被渐隐成尖角。选中标签+下划线停靠安全区（右内缩 60px）避开渐隐，用户把选中项滚进渐隐区时材质先自行淡出，永不吃选中字。
@@ -182,7 +188,7 @@
 - 守卫：tests/guards.mjs v47+v48 条（grid 分区/频道条本体无 mask/右缘线性渐隐无圆角/选中避让/品牌呼吸边/外壳不裁/下划线胶囊无 clip/禁负边距/安全区/滚动内缩），红灯禁部署。以后任何顶栏改动先过这些条；新控件进顶栏必须先分到列，拿不到列就先改分区，不许叠。
 - 项目标签（v48，GitHub topic 规范）：topic=蓝色填充胶囊无描边无 # 前缀，hover 反转为 accent 实底白字；对比度深色 #79c0ff/#0b1c35=8.77:1、浅色 #0550ae/#ddf4ff=6.68:1（WCAG AA 小字）。状态标签（活跃更新/开源免费等）≠topic：中性 card-2 面+描边+状态圆点+text 字色，一眼区分。详情受众标签与外链 chip 同中性系。
 
-## v52 资讯配图 / 媒体标注 / 评论半屏 / 图标文案 / 历史路径 / 加载
+## v52 资讯配图 / 媒体标注 / 评论半屏 / 图标文案 / 历史路径 / 加载 — 部分 superseded（资讯卡阅读原文已废、侧轨投影已删；评论半屏/历史单路径仍现行）
 - 资讯配图：RSS 内嵌图优先（media/enclosure/content img 最大 srcset），缺图抓原文页 og:image/twitter:image（限并发 6、6s 超时、只读 head 256KB、边缘缓存 1 天、过滤 logo/favicon/追踪图/svg）；资讯卡与项目卡同骨架（媒体舞台+来源行+标题 2 行+摘要 3 行+阅读原文），不重复芯片。
 - 媒体标注诚实：演示/截图/架构图只凭 alt/URL 强证据，其余一律「配图」，信息页标「介绍」不标演示；旧池前端按 URL 重分类（旧默认截图不采信，alt 证据的演示/架构保留）。图库题「项目图片」。
 - 评论半屏：抖音式 64dvh sheet 永不全屏（上滑不展开），标题只「评论」+数量，列表内滚、输入栏钉底，空态一行紧凑文案不占满。
@@ -195,7 +201,7 @@
 
 - 标题文案（v56）：历史（非观看历史）/稍后看/个人主页/发现/通知/设置/新手引导，全站菜单与页题同名；状态标签改纯文本 meta 进数据行，topic 小号 Primer 一行封顶，禁胶囊堆叠。
 
-## v111 智能混色 + 图片尺寸体系（2026-12-22）
+## v111 智能混色 + 图片尺寸体系（2026-12-22）— 部分 superseded（舞台尺寸见 v115/v141，混色见 v119/v131 边界）
 - 取色：48px 中心裁剪采样，饱和/中心/明度加权，近白近黑降权（白底 OG 不再洗出脏灰）；色相分桶，三色强制色相距 ≥30°，不足类比色补；中性图走干净蓝灰中性色板。
 - 调色：HSL 明度/饱和按主题与角色钳制（深 L .21/.165/.125，浅 L .895/.925/.95），禁止 RGB 向黑白混（发脏根源）。
 - 混色：整页三层光晕（左上主/右上次/底部深）+ 顶部渐变，舞台阴影带主题色，letterbox 模糊图深浅分开（浅色提亮降饱和，不再暗带）+ 色板面纱。
@@ -252,3 +258,7 @@
 - 翻译切换标签=当前状态：显示译文时写「已翻译/Translated」，点还原原文后写「原文/Original」，再点切回。禁写动作词「译文」。
 - 发现页频道/话题/语言芯片统一 pill 圆角。
 - v142 缓存解毒：并行部署竞态下 CDN 把旧 styles 以 immutable 缓存到 ?v=141 URL，升资源版本换 URL；发版回读必须验 styles 内容含新标记，不只验 index 版本号。
+
+## v143 文档清理 + 部署串行（2026-12-22）
+- COMPONENTS 旧条目清理：v20–v56 过时条目标 superseded 并指向现行条目，顶部加现行正本声明；控件/文案表同步现行（文字标签频道、44 真圆、无圈侧轨、星标/获星）。
+- 部署串行防竞态：唯一入口 `python3 scripts/deploy-serial.py`，flock 独占锁覆盖守卫→部署→回读（验 styles 内容标记）→推送全程，第二路排队不并行；`push_repo.py` 直跑取同一把锁。禁绕过脚本直接 wrangler deploy / 并行部署。版本号与 styles 标记同批升，脚本断言一致才部署。

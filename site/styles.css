@@ -4536,3 +4536,9 @@ body:not([data-view="home"]) .topbar-shell { justify-content: flex-start !import
 body[data-view="discover"] .discover-chip[data-topic] {
   color: var(--topic-fg); background: var(--topic-bg);
 }
+
+/* v143 docs superseded cleanup + serial deploy (no visual change) */
+
+/* v144 auth avatar single display: real avatar only, initial fallback
+   shows only if the image fails (data-err removes it) */
+#authBtn:has(img) .avatar-fallback { display: none; }
