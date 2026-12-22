@@ -47,10 +47,11 @@ export async function onRequestGet({ request, env }) {
       const rawFollowing = await res.json().catch(() => null); /* v159 shape guard */
       const logins = (Array.isArray(rawFollowing) ? rawFollowing : [])
         .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
-      for (let i = 0; i < logins.length; i += 10) {
-        const q = logins.slice(i, i + 10).map((l) => `user:${l}`).join(" OR ");
-        add(await search(q, "updated", 20), "following");
-      }
+      /* v179 parallel chunks, same deadline system as following-feed */
+      const chunks = [];
+      for (let i = 0; i < logins.length; i += 10) chunks.push(logins.slice(i, i + 10));
+      await Promise.all(chunks.map(async (c) =>
+        add(await search(c.map((l) => `user:${l}`).join(" OR "), "updated", 20), "following")));
     })().catch(() => {}),
     // starred-related: top language/topic from recent stars
     (async () => {

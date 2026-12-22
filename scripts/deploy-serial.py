@@ -52,6 +52,13 @@ def main():
     lock_f.flush()
     print("lock held; whole sequence is serial from here", flush=True)
 
+    # v179: quota-stop must gate the DEPLOY, not just the push after
+    # it — the old order deployed to Pages first, then push refused,
+    # leaving deployed-but-unpushed divergence under a stop marker.
+    if os.path.exists(os.path.join(ROOT, "scripts", ".quota-stop")) and \
+            "--force-after-quota-review" not in sys.argv:
+        sys.exit("QUOTA STOP: scripts/.quota-stop exists; deploy refused")
+
     index = open(os.path.join(ROOT, "site/index.html"), encoding="utf-8").read()
     m = re.search(r"styles\.css\?v=(\d+)", index)
     assert m, "no styles version in index.html"
@@ -77,11 +84,20 @@ def main():
             s4, live_js = fetch(f"{SITE}/app.js?v={ver}")
             s5, live_sw = fetch(SITE + "/sw.js")
             s3, auth = fetch(SITE + "/api/auth/me")
-            if s == 200 and f"?v={ver}" in html and f"v{ver}" in live_css \
-                    and f"v{ver}" in live_js \
+            # v179: verify ALL statuses and exact content hashes of
+            # app/css vs local files — a version substring also matches
+            # a mixed/stale build of the same version.
+            import hashlib
+            def sha(text):
+                return hashlib.sha256(text.encode()).hexdigest()
+            local_css = open(os.path.join(ROOT, "site/styles.css"), encoding="utf-8").read()
+            local_js = open(os.path.join(ROOT, "site/app.js"), encoding="utf-8").read()
+            if s == s2 == s4 == s5 == s3 == 200 and f"?v={ver}" in html \
+                    and sha(live_css) == sha(local_css) \
+                    and sha(live_js) == sha(local_js) \
                     and f"gitgit-shell-v{ver}" in live_sw \
                     and '"configured":true' in auth.replace(" ", ""):
-                print(f"readback OK: index v{ver}, styles+app content v{ver}, sw shell v{ver}, auth configured")
+                print(f"readback OK: index v{ver}, styles+app sha256 match local, sw shell v{ver}, auth configured")
                 break
         except Exception as e:  # noqa: BLE001 - retry propagation
             print("readback retry:", e)

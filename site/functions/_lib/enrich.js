@@ -272,16 +272,25 @@ const FUN_TOPICS = new Set(["game", "games", "gaming", "fun", "creative-coding",
 
 export function channelTags(item) {
   const topics = new Set((item.topics || []).map((t) => t.toLowerCase()));
-  const tags = new Set(item.channels || []);
+  /* v179: tags are RECOMPUTED, not accumulated. Seeding from the old
+     channel list made today/new/language/topic tags sticky forever —
+     a repo tagged today stayed "today" for its whole pool life.
+     Only recommend is seeded; everything else derives from current
+     topics/language/dates, so expiry happens by construction. */
+  const tags = new Set(["recommend"]);
   const has = (set) => [...topics].some((t) => set.has(t));
   if (has(AI_TOPICS)) tags.add("ai");
   if (has(SELFHOST_TOPICS)) tags.add("selfhosted");
   if (has(TOOL_TOPICS)) tags.add("tools");
   if (has(FUN_TOPICS)) tags.add("fun");
-  const ageDays = (Date.now() - Date.parse(item.created_at || Date.now())) / 86400000;
+  const now = Date.now();
+  const ageDays = (now - Date.parse(item.created_at || now)) / 86400000;
+  const pushedDays = (now - Date.parse(item.pushed_at || item.created_at || now)) / 86400000;
   if (ageDays <= 30) tags.add("new");
+  /* today = the two build queries' eligibility, recomputed per build */
+  if ((pushedDays <= 7 && (item.stars || 0) > 200 && ageDays <= 365) ||
+      (ageDays <= 30 && (item.stars || 0) > 50)) tags.add("today");
   if (item.language) tags.add(item.language.toLowerCase());
-  tags.add("recommend");
   return [...tags];
 }
 

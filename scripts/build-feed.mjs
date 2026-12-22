@@ -49,7 +49,10 @@ function queries() {
 async function searchRepos(q, sort) {
   const params = new URLSearchParams({ q, per_page: "50", sort, order: "desc" });
   for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(`https://api.github.com/search/repositories?${params}`, { headers: HEADERS });
+    /* v179: a hung search must not stall the whole build to the
+       15-min workflow timeout and block the concurrency queue */
+    const res = await fetch(`https://api.github.com/search/repositories?${params}`,
+      { headers: HEADERS, signal: AbortSignal.timeout(20000) });
     if (res.ok) return (await res.json()).items || [];
     if ((res.status === 403 || res.status === 429) && attempt < 2) {
       const reset = Number(res.headers.get("x-ratelimit-reset") || 0) * 1000;
@@ -65,8 +68,15 @@ async function searchRepos(q, sort) {
 
 async function enrichOne(item) {
   const url = `https://raw.githubusercontent.com/${item.full_name}/${item.default_branch}/README.md`;
+  /* v179: stamp only on a definitive answer. A transient failure
+     (network/timeout/5xx) used to stamp enriched_at anyway, locking
+     stale/no media in for 7 days; now it back-dates the stamp so
+     the item goes stale again in ~6h instead. 404 is definitive
+     for README.md and stamps normally. */
+  let definitive = false;
   try {
     const res = await fetch(url, { headers: { "User-Agent": HEADERS["User-Agent"] }, signal: AbortSignal.timeout(10000) });
+    if (res.ok || res.status === 404) definitive = true;
     if (res.ok) {
       const md = (await res.text()).slice(0, 300000);
       const parsed = parseReadme(md, item.full_name, item.default_branch, item.description);
@@ -85,9 +95,14 @@ async function enrichOne(item) {
       item.deploy = deploy;
     }
   } catch { /* metadata-only fallback */ }
-  /* Chinese README variant for zh-system detail sheets (parallel probe,
-     skipped when already known — sequential probing dominated build time). */
-  if (!item.summary_zh && !process.env.SKIP_ZH) {
+  /* Chinese README variant for zh-system detail sheets (parallel probe).
+     v179 negative cache: repos with no zh README were re-probed with
+     6 doomed 404s every refresh cycle (~2124 requests/cycle); probe
+     at most monthly when absent, weekly refresh when present (the
+     old code froze summary_zh forever once found). */
+  const zhAge = Date.now() - Date.parse(item.zh_checked_at || 0);
+  const zhDue = !item.summary_zh ? zhAge > 30 * DAY : zhAge > 7 * DAY;
+  if (zhDue && !process.env.SKIP_ZH) {
     const names = ["README.zh-CN.md", "README_CN.md", "README-zh-CN.md",
                    "README.zh.md", "README_zh-CN.md", "README-zh.md"];
     const texts = await Promise.all(names.map(async (name) => {
@@ -103,9 +118,11 @@ async function enrichOne(item) {
       const parsed = parseReadme(text, item.full_name, item.default_branch, item.description);
       if (parsed.summary) { item.summary_zh = parsed.summary; break; }
     }
+    item.zh_checked_at = new Date().toISOString();
   }
   if (!item.hook) item.hook = cleanDescription(item.description);
-  item.enriched_at = new Date().toISOString();
+  item.enriched_at = new Date(definitive ? Date.now()
+    : Date.now() - 7 * DAY + 6 * 3600000).toISOString();
 }
 
 /* v125 pool slimming: 762KB -> target <520KB raw. Summary is the
@@ -169,6 +186,7 @@ async function main() {
           const keep = {
             hook: old.hook, media: old.media, media_list: old.media_list, install: old.install,
             summary: old.summary, summary_zh: old.summary_zh, deploy: old.deploy, enriched_at: old.enriched_at,
+            zh_checked_at: old.zh_checked_at, /* v179 zh negative cache survives rebuilds */
           };
           /* v178: fresh.channels=[channel] would overwrite old.channels
              in the assign, making the union below dead code — the
@@ -195,9 +213,26 @@ async function main() {
   }
 
   let items = [...byName.values()].filter((it) => now - (it.last_seen || now) < 14 * DAY);
-  for (const it of items) it.score = scoreRepo(it, now);
+  for (const it of items) { it.score = scoreRepo(it, now); it.channels = channelTags(it); }
   items.sort((a, b) => b.score - a.score);
-  items = items.slice(0, 420);
+  /* v179 small-channel quota: pure global score truncation starved
+     low-star channels (new/fun) out of the pool entirely. Reserve
+     seats per Discover channel first, then fill by score. */
+  const QUOTA = { today: 40, new: 30, ai: 40, selfhosted: 25, tools: 25, fun: 20,
+    python: 20, typescript: 20, rust: 15, go: 15 };
+  const picked = new Set();
+  for (const [chan, quota] of Object.entries(QUOTA)) {
+    let n = 0;
+    for (const it of items) {
+      if (n >= quota) break;
+      if ((it.channels || []).includes(chan)) { picked.add(it); n++; }
+    }
+  }
+  for (const it of items) {
+    if (picked.size >= 420) break;
+    picked.add(it);
+  }
+  items = [...picked].sort((a, b) => b.score - a.score).slice(0, 420);
 
   /* v176 gates before enrich: a doomed build must not burn up to 360
      README fetches before discovering it will keep the previous feed. */
@@ -240,6 +275,20 @@ async function main() {
     errors,
     items,
   };
+  /* v179 publish quality gate: a fresh-but-degraded pool (enrich
+     outage, whole channels missing) used to overwrite a good pool
+     and serve silently for an hour — patrol only checks age and
+     guards never read feed.json. Keep the previous pool instead. */
+  const chanCount = (c) => items.filter((i) => (i.channels || []).includes(c)).length;
+  const qualityBad =
+    feed.enriched_count < items.length * 0.7 ||
+    feed.with_media < items.length * 0.35 ||
+    ["today", "new", "ai", "fun"].some((c) => chanCount(c) < 5);
+  if (qualityBad && (prev.items || []).length >= 200) {
+    console.error(`quality gate: enriched=${feed.enriched_count} media=${feed.with_media} ` +
+      `today=${chanCount("today")} new=${chanCount("new")} fun=${chanCount("fun")}; keeping previous feed.json`);
+    process.exit(1);
+  }
   await writeFile(OUT, JSON.stringify(feed));
   console.log(`feed.json: ${feed.count} repos, ${feed.enriched_count} enriched, ${feed.with_media} with media, search_ok=${searchOk}`);
   if (feed.count < 300) console.log("WARNING: pool below 300");

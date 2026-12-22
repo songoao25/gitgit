@@ -62,7 +62,7 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs",
+    "push_repo.py", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs",
 ]
 
 
@@ -115,16 +115,33 @@ if s != 200:
     s, head = call("GET", "/repos/songoao25/gitgit/git/refs/heads/main")
 parent_sha = head["object"]["sha"]
 print("parent:", parent_sha[:8])
+initial_parent = parent_sha
 
+# v179: skip unchanged blobs (local git blob sha vs remote tree) —
+# re-uploading all ~167 files every push stretched the race window
+# to minutes; dedupe FILES too (site/_redirects appeared twice).
+import hashlib
+s, parent_commit = call("GET", f"/repos/songoao25/gitgit/git/commits/{parent_sha}")
+assert s == 200, (s, parent_commit)
+s, remote_tree = call(
+    "GET", f"/repos/songoao25/gitgit/git/trees/{parent_commit['tree']['sha']}?recursive=1")
+remote_sha = {e["path"]: e["sha"] for e in remote_tree.get("tree", [])} if s == 200 else {}
 tree = []
-for rel in FILES:
+skipped = 0
+for rel in dict.fromkeys(FILES):
     with open(os.path.join(ROOT, rel), "rb") as f:
-        content = base64.b64encode(f.read()).decode()
-    s, blob = call("POST", "/repos/songoao25/gitgit/git/blobs",
-                   {"content": content, "encoding": "base64"})
-    assert s == 201, (rel, s, blob)
-    tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": blob["sha"]})
-    print("blob", rel, "ok")
+        raw = f.read()
+    blob_sha = hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
+    if remote_sha.get(rel) == blob_sha:
+        skipped += 1
+    else:
+        s, blob = call("POST", "/repos/songoao25/gitgit/git/blobs",
+                       {"content": base64.b64encode(raw).decode(), "encoding": "base64"})
+        assert s == 201, (rel, s, blob)
+        blob_sha = blob["sha"]
+        print("blob", rel, "ok")
+    tree.append({"path": rel, "mode": "100644", "type": "blob", "sha": blob_sha})
+print(f"blobs: {len(tree) - skipped} uploaded, {skipped} unchanged skipped")
 
 # base_tree = parent's tree, so files not in FILES (above all the
 # Actions-owned site/feed.json) are preserved instead of being dropped
@@ -139,6 +156,17 @@ for attempt in range(5):
     s, head = call("GET", "/repos/songoao25/gitgit/git/refs/heads/main")
     assert s == 200, (s, head)
     parent_sha = head["object"]["sha"]
+    # v179: if head moved beyond feed.json, a concurrent SOURCE commit
+    # landed during upload — rebuilding our full tree on it would
+    # silently roll that commit back. Only feed-bot moves auto-retry.
+    if parent_sha != initial_parent:
+        s, cmp_ = call("GET", f"/repos/songoao25/gitgit/compare/{initial_parent}...{parent_sha}")
+        changed = {f["filename"] for f in cmp_.get("files", [])} if s == 200 else {"?"}
+        clash = changed & set(FILES)
+        if clash:
+            sys.exit(f"PUSH ABORTED: concurrent source commit touched {sorted(clash)}; "
+                     "re-sync local files before pushing")
+        print("head moved only outside FILES (feed bot); safe to rebuild")
     s, parent_commit = call("GET", f"/repos/songoao25/gitgit/git/commits/{parent_sha}")
     assert s == 200, (s, parent_commit)
     base_tree = parent_commit["tree"]["sha"]

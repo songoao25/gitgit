@@ -22,18 +22,21 @@ export async function onRequestGet({ request, env }) {
     chunks.push(following.slice(i, i + 10));
   }
   const byName = new Map();
-  for (const chunk of chunks) {
+  /* v179: chunks in parallel — serial 1+3 upstream calls could take
+     ~32s worst case, past the client's 9s timeout, burning search
+     quota on results nobody receives. */
+  await Promise.all(chunks.map(async (chunk) => {
     const q = chunk.map((login) => `user:${login}`).join(" OR ");
     const params = new URLSearchParams({ q, sort: "updated", order: "desc", per_page: "30" });
     /* v161: search goes through ghFetch too — one upstream system,
        network failure is a 502 branch, never a throw */
     const res = await ghFetch(sess.token, `/search/repositories?${params}`);
-    if (!res.ok) continue;
+    if (!res.ok) return;
     const data = await res.json().catch(() => null); /* v159 shape guard */
     for (const r of Array.isArray(data?.items) ? data.items : []) {
       if (r?.full_name && !byName.has(r.full_name)) byName.set(r.full_name, r);
     }
-  }
+  }));
 
   /* Client borrows demo media/hooks from the static feed pool. */
   const items = [...byName.values()]

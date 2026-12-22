@@ -15,16 +15,26 @@ export async function onRequestGet({ request, env }) {
   /* v137 profile calibre: repos/starred paginate to 300, counts in UI
      use public_repos, not loaded-page length. */
   const pages = async (path) => {
-    const out = [];
-    for (let n = 1; n <= 3; n++) {
-      const r = await ghFetch(sess.token, `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${n}`);
-      if (!r.ok) { if (n === 1) throw Object.assign(new Error(`github ${r.status}`), { status: r.status }); break; }
-      const batch = await r.json().catch(() => null);
-      if (!Array.isArray(batch)) { if (n === 1) throw Object.assign(new Error("github shape"), { status: 502 }); break; }
-      out.push(...batch);
-      if (batch.length < 100) break;
-    }
-    return out;
+    const url = (n) => `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${n}`;
+    const first = await ghFetch(sess.token, url(1));
+    if (!first.ok) throw Object.assign(new Error(`github ${first.status}`), { status: first.status });
+    const batch1 = await first.json().catch(() => null);
+    if (!Array.isArray(batch1)) throw Object.assign(new Error("github shape"), { status: 502 });
+    if (batch1.length < 100) return batch1;
+    /* v179: page count from the Link header (getStarred v177 system),
+       remaining pages in parallel — serial 3-page chains could run
+       ~24s past the client timeout and burn quota on dead results.
+       A failed later page keeps earlier pages (partial), never []. */
+    const last = Number(/<[^>]*[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(
+      first.headers.get("link") || "")?.[1] || 1);
+    const rest = await Promise.all(
+      Array.from({ length: Math.min(last, 3) - 1 }, (_, i) => i + 2).map(async (n) => {
+        const r = await ghFetch(sess.token, url(n));
+        if (!r.ok) return [];
+        const b = await r.json().catch(() => null);
+        return Array.isArray(b) ? b : [];
+      }));
+    return batch1.concat(...rest);
   };
   const [uR, reposR, starredR, followR] = await Promise.allSettled([
     ghFetch(sess.token, `/users/${login}`),

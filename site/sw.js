@@ -3,8 +3,8 @@
    the shell sat at v158 while the page moved to v161, so an offline
    load could pair a current index with three-versions-old JS/CSS.
    API requests always go to network; feed.json is network-first below. */
-const CACHE = "gitgit-shell-v178";
-const SHELL = ["/", "/styles.css?v=178", "/app.js?v=178", "/manifest.webmanifest", "/favicon.svg"];
+const CACHE = "gitgit-shell-v179";
+const SHELL = ["/", "/styles.css?v=179", "/app.js?v=179", "/manifest.webmanifest", "/favicon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -26,10 +26,16 @@ self.addEventListener("fetch", (e) => {
          index freezes at SW-install time and any index-only change
          (meta/inline theme script) pairs old index with old ?v= assets
          offline, the v162 mismatch through another door. */
-      fetch(e.request).then((res) => {
+      fetch(e.request).then(async (res) => {
         if (res.status === 200 && res.type === "basic") {
+          /* v179: only write back an index whose ?v= matches THIS
+             shell — a newer index in an older cache pairs v179 HTML
+             with v178 assets offline (the v162 mismatch again). */
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("/", copy)).catch(() => {});
+          const html = await res.clone().text().catch(() => "");
+          const ver = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+          if (ver && CACHE.endsWith("-v" + ver))
+            caches.open(CACHE).then((c) => c.put("/", copy)).catch(() => {});
         }
         return res;
       }).catch(() =>
@@ -62,7 +68,9 @@ self.addEventListener("fetch", (e) => {
       }
       return res;
     }).catch(() => cacheable
-      ? caches.match(e.request, { ignoreSearch: true })
+      /* v179 exact-version match only: ignoreSearch fed old-version
+         app/css to a new index offline */
+      ? caches.match(e.request)
       : Response.error())
   );
 });

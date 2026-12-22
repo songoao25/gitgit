@@ -206,6 +206,15 @@ function cleanNewsImg(raw, base) {
   try {
     const u = new URL(decode(raw).trim(), base);
     if (!/^https?:$/.test(u.protocol)) return "";
+    /* v179: same host rules as the fetch SSRF gate — an og:image
+       pointing at 127.0.0.1/metadata/credential URLs must never be
+       handed to every visitor's browser to load. */
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    if (u.username || u.password || (u.port && !["80", "443"].includes(u.port)) ||
+        !host.includes(".") || host === "localhost" ||
+        host.endsWith(".localhost") || host.endsWith(".local") ||
+        host.endsWith(".internal") || host === "metadata.google.internal" ||
+        /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) return "";
     if (BAD_NEWS_IMG.test(u.pathname)) return "";
     if (/\.svg($|\?)/i.test(u.pathname)) return "";
     /* quality gate: explicit tiny dimensions in path/query are
@@ -431,7 +440,10 @@ async function articleSig(secret, url, exp) {
 }
 async function signNewsItems(env, items) {
   const secret = env?.GITHUB_CLIENT_SECRET || "";
-  const exp = Math.floor(Date.now() / 1000) + ARTICLE_SIG_TTL;
+  /* v179: exp bucketed to the UTC day — second-precision exp made
+     every 30-min list regeneration change all article URLs and
+     bypass the 6h article edge cache wholesale. */
+  const exp = Math.floor(Date.now() / 86400000) * 86400 + ARTICLE_SIG_TTL;
   if (secret.length < 16) return items; /* no key: article fetch stays closed below */
   for (const it of items) {
     it.exp = exp;

@@ -630,6 +630,8 @@ const GestureArbiter = {
   velocity(samples) {
     if (!samples || samples.length < 2) return 0;
     const a = samples[0], b = samples[samples.length - 1];
+    /* v179: held-still release is not a fling — stale velocity decays */
+    if (performance.now() - b.t > 80) return 0;
     return (b.y - a.y) / Math.max(1, b.t - a.t) * 1000;
   },
 };
@@ -639,6 +641,7 @@ const backdropEl = $("#sheetBackdrop");
 const sheetBodyEl = $("#sheetBody");
 /* Apple sheet: sticky handle head, independent content scroll, 1:1 drag */
 let sheetY = 0, sheetAnim = 0, sheetOpen = false, sheetFull = false;
+let topicGen = 0; /* v179 topic-feed generation token */
 let sheetState = "closed";
 function sheetHeight() { return sheetEl.offsetHeight || innerHeight * 0.6; }
 function applySheetY(y) {
@@ -1724,11 +1727,12 @@ function wireCarousel(card, it) {
   }, { passive: true });
   track.addEventListener("touchmove", (e) => {
     if (!drag) return;
-    const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+    const t = e.touches[0]; let dx = t.clientX - drag.x; const dy = t.clientY - drag.y;
     if (!drag.horiz) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
       if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
       drag.horiz = true; drag.x = t.clientX; drag.sl = track.scrollLeft; /* v136 lock compensation: no jump */
+      dx = 0; /* v179: dx was pre-reset — lock frame jumped a full dx then back */
       track.classList.add("dragging");
     }
     e.preventDefault();
@@ -1743,7 +1747,8 @@ function wireCarousel(card, it) {
   }, { passive: false });
   const endDrag = () => {
     if (!drag) return;
-    const was = drag.horiz, vel = drag.vel; drag = null;
+    /* v179: held still then released must not fling on stale velocity */
+    const was = drag.horiz, vel = performance.now() - drag.t0 > 80 ? 0 : drag.vel; drag = null;
     track.classList.remove("dragging");
     if (!was) return;
     media.dataset.swipedAt = String(Date.now());
@@ -2897,9 +2902,10 @@ function renderDetailRail(it) {
   if (detailRailFull === it.full_name && rail.dataset.enriched) return;
   detailRailFull = it.full_name;
   const token = ++detailRailToken;
-  const paint = (d) => {
+  const paint = (d, keepScroll = false) => {
     if (token !== detailRailToken) return;
     const railSwap = rail.dataset.paintedFull !== d.full_name; /* v133 no hard cut */
+    const prevScroll = keepScroll && !railSwap ? rail.scrollTop : 0;
     rail.dataset.paintedFull = d.full_name;
     const slides = carouselSlides(d).filter((x) => x.u);
     rail.innerHTML = `<div class="detail-rail${railSwap ? " rail-enter" : ""}">
@@ -2935,7 +2941,7 @@ function renderDetailRail(it) {
         <span><kbd>S</kbd>${T.save}</span><span><kbd>F</kbd>${T.fork}</span>
         <span><kbd>L</kbd>${T.later}</span><span><kbd>/</kbd>${T.search}</span></div>
     </div>`;
-    rail.scrollTop = 0;
+    rail.scrollTop = prevScroll; /* v179 enriched repaint must not yank scroll */
     const card = feedEl.querySelector(`.card[data-full="${CSS.escape(d.full_name)}"]`);
     wireAuthorRow(rail);
     rail.querySelector("#drStar").addEventListener("click", () => toggleStar(d, card));
@@ -2953,7 +2959,13 @@ function renderDetailRail(it) {
   fetchRepoDetail(it.full_name).then((en) => {
     if (token !== detailRailToken) return;
     rail.dataset.enriched = "1";
-    paint({ ...it, ...en });
+    /* v179: identical enriched data must not rebuild the rail
+       (scroll/focus/selection loss + README refetch); mobile sheet
+       already had this guard, desktop did not. */
+    const sig = (x) => JSON.stringify([x.stars, x.forks, x.language, x.license,
+      x.hook, x.summary, x.install, (x.topics || []).join(","),
+      (x.media_list || []).map((m) => m.u).join(",")]);
+    if (sig(en) !== sig(it)) paint({ ...it, ...en }, true);
   }).catch(() => { if (token === detailRailToken) rail.dataset.enriched = "1"; });
 }
 function renderNewsRail(it, rail) {
@@ -3486,15 +3498,18 @@ async function loadReadmeInto(el, detail) {
       const md = (await res.text()).slice(0, 300000);
       if (!readmeMeaningful(md)) continue;
       const fileLang = readmeContentLang(md);
-      if (localized.has(name) && contentLang && contentLang !== pref) continue;
+      /* v179: contentLang is a FUNCTION — comparing it to pref was
+         always true, so localized READMEs were always skipped and
+         every README was misjudged as a language mismatch. */
+      if (localized.has(name) && fileLang && fileLang !== pref) continue;
       if (el.dataset.readmeGen !== gen) return;
       detail.readmeFile = name;
-      detail.readmeContentLang = contentLang;
+      detail.readmeContentLang = fileLang;
       const originalHtml = renderMarkdown(md, detail);
       el.innerHTML = originalHtml;
       el.classList.add("md-body");
       el.dataset.readmeLoaded = detail.full_name;
-      const mismatch = !!contentLang && contentLang !== pref;
+      const mismatch = !!fileLang && fileLang !== pref;
       updateReadmeLabels(detail, localized.has(name) ? "localized"
         : mismatch ? "original" : (pref === "zh" ? "original" : null));
       if (mismatch && trSettings().auto) {
@@ -3784,6 +3799,7 @@ function renderChannels() {
     feedEl.style.transform = "";
     setTimeout(() => { if (!tracking) feedEl.style.transition = ""; }, 320);
     if (cancelled || !horizontal) return;
+    if (performance.now() - lastT > 80) vel = 0; /* v179 stale-velocity decay */
     if (Math.abs(dx) < 72 && Math.abs(vel) < 0.45) return; /* from where it came, back it goes */
     const dir = Math.abs(dx) >= 72 ? (dx < 0 ? 1 : -1) : (vel < 0 ? 1 : -1);
     const idx = CHANNEL_IDS.indexOf(channel);
@@ -3903,6 +3919,7 @@ let profileCtx = null; // {login, data, tab, scrollTop}
 let authorCtx = null;  // {login, tab}
 
 function showView(name) {
+  if (name !== currentView) topicGen++; /* v179 late topic load loses to navigation */
   if (currentView === "profile" && name !== "profile" && profileCtx)
     profileCtx.scrollTop = profileEl.scrollTop;
   const changed = name !== currentView;
@@ -4651,11 +4668,13 @@ function openNewsPost(it) {
   wireNewsZh($("#newsTitle"), it.title);
   if (it.summary) wireNewsZh($("#newsBody p"), it.summary);
   /* Full text in-site: RSS only carries an excerpt ending in [...]; */
-  const newsToken = (openNewsDetail._t = (openNewsDetail._t || 0) + 1);
+  /* v179: was an undefined identifier — mobile news detail threw
+     after the sheet opened, killing body fetch + button wiring. */
+  const newsToken = (openNewsPost._t = (openNewsPost._t || 0) + 1);
   fetchTimeout(newsArticleUrl(it), {}, 10000)
     .then((r) => r.json())
     .then((art) => {
-      if (newsToken !== openNewsDetail._t) return;
+      if (newsToken !== openNewsPost._t) return;
       const bodyEl = $("#newsBody");
       if (!bodyEl) return;
       const paras = art.paragraphs || [];
@@ -4919,11 +4938,13 @@ function openListFeed(items, startFull, backLabel, backFn) {
   const start = feedEl.querySelector(`.card[data-full="${CSS.escape(startFull)}"]`);
   feedEl.scrollTop = start ? start.offsetTop : 0;
 }
-async function openTopicFeed(topic) {
-  closeSheet();
+async function openTopicFeed(topic) { /* v179 topicGen token, declared with sheet state */
+  const gen = ++topicGen;
+  sheetStack.length = 0; closeSheet(); /* close ALL layers, not one */
   toast(`#${topic.replace(/^lang:/, "")}`);
   try {
     await loadFeedPool().catch(() => null);
+    if (gen !== topicGen) return;
     let poolItems = [];
     if (feedPool) {
       poolItems = topic.startsWith("lang:")
@@ -4938,6 +4959,7 @@ async function openTopicFeed(topic) {
         ? `language:"${topic.slice(5).replace(/"/g, "")}" stars:>50`
         : `topic:${topic.toLowerCase().replace(/[^\w-]+/g, "-")} stars:>20`;
       const data = await ghDirect(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=30`);
+      if (gen !== topicGen) return; /* late topic must not hijack the view */
       const seenNames = new Set(items.map((i) => i.full_name));
       items = items.concat((data.items || []).map((r) => borrowFromPool(normalizeRepo(r)))
         .filter((it) => !seenNames.has(it.full_name)));
@@ -5146,7 +5168,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=178") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=179") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -5380,7 +5402,7 @@ if ("serviceWorker" in navigator) {
 }
 
 /* notifications center (GitHub notifications scope) ---------- */
-let notifFilter = "all", notifItems = [];
+let notifFilter = "all", notifItems = [], notifGen = 0, notifMarkedAll = false;
 function reasonLabel(r) {
   return { mention: T.reasonMention, team_mention: T.reasonMention,
     participating: T.reasonParticipating, subscribed: T.reasonSubscribed,
@@ -5389,7 +5411,9 @@ function reasonLabel(r) {
     assign: T.reasonAssign, security_alert: LANG === "zh" ? "安全提醒" : "Security alert", state_change: LANG === "zh" ? "状态变更" : "State change" }[r] || (LANG === "zh" ? "通知" : "Notification");
 }
 async function openNotifications(push = true) {
+  const gen = ++notifGen; notifMarkedAll = false; /* v179 generation token */
   await ensureAuth();
+  if (gen !== notifGen) return;
   if (!auth.user) { savePending("notifications"); openLoginSheet(null, "notifications"); return; }
   showView("notifications");
   if (push) history.pushState(null, "", "/notifications");
@@ -5411,6 +5435,7 @@ async function openNotifications(push = true) {
     const r = await fetchTimeout("/api/notifications", { method: "PATCH",
       headers: { "Content-Type": "application/json" }, body: "{}" }, 9000).catch(() => null);
     if (!r || !r.ok) { toast(T.loadFail); return; }
+    notifMarkedAll = true; /* v179 in-flight GET must not resurrect unread */
     notifItems.forEach((i) => { i.unread = false; });
     renderNotifList();
   });
@@ -5418,11 +5443,15 @@ async function openNotifications(push = true) {
     const res = await fetchTimeout("/api/notifications?all=1", { cache: "no-store" }, 9000);
     if (res.status === 401) { sessionExpired(null, "me"); return; }
     if (!res.ok) throw new Error("notifications " + res.status);
+    if (gen !== notifGen) return;
     notifItems = (await res.json()).items || [];
+    if (notifMarkedAll) notifItems.forEach((i) => { i.unread = false; });
   } catch {
+    if (gen !== notifGen) return;
     const l = $("#notifList");
     if (l) { l.innerHTML = errorState(T.loadFail, "notifRetry");
-      $("#notifRetry")?.addEventListener("click", () => openNotifications()); }
+      /* v179 retry must not push another /notifications history entry */
+      $("#notifRetry")?.addEventListener("click", () => openNotifications(false)); }
     return;
   }
   renderNotifList();
@@ -5570,12 +5599,23 @@ function renderNotifList() {
       pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",") + ")";
   };
   const ro = new ResizeObserver((es) => es.forEach((e) => apply(e.target)));
+  /* v179: apply only to NEW elements (RO handles resizes), and
+     unobserve removed subtrees — RO strong-refs observed nodes, so
+     pruned feed cards (with media) were pinned forever and every
+     DOM batch re-measured hundreds of already-seen elements. */
   const scan = (root) => {
-    const els = root.matches?.(SEL) ? [root] : [...(root.querySelectorAll?.(SEL) || [])];
-    els.forEach((el) => { if (!seen.has(el)) { seen.add(el); ro.observe(el); } apply(el); });
+    const els = root.matches?.(SEL) ? [root, ...(root.querySelectorAll?.(SEL) || [])]
+      : [...(root.querySelectorAll?.(SEL) || [])];
+    els.forEach((el) => { if (!seen.has(el)) { seen.add(el); ro.observe(el); apply(el); } });
+  };
+  const unscan = (root) => {
+    const els = root.matches?.(SEL) ? [root, ...(root.querySelectorAll?.(SEL) || [])]
+      : [...(root.querySelectorAll?.(SEL) || [])];
+    els.forEach((el) => ro.unobserve(el));
   };
   scan(document);
-  new MutationObserver((ms) => ms.forEach((m) =>
-    m.addedNodes.forEach((n) => { if (n.nodeType === 1) scan(n); })))
-    .observe(document.body, { childList: true, subtree: true });
+  new MutationObserver((ms) => ms.forEach((m) => {
+    m.addedNodes.forEach((n) => { if (n.nodeType === 1) scan(n); });
+    m.removedNodes.forEach((n) => { if (n.nodeType === 1) unscan(n); });
+  })).observe(document.body, { childList: true, subtree: true });
 })();

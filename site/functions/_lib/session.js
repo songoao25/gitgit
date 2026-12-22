@@ -77,13 +77,17 @@ export function oauthCookie(value, maxAge) {
 export function legacyOauthCookieClear() {
   return "gg_oauth=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
 }
+/* v179: legacy names are NO LONGER READ. The fallback defeated the
+   __Host- anti-tossing design: any sibling subdomain could plant
+   gg_session=<attacker's sealed value> with Domain=songsong.win and
+   a logged-out victim would be session-fixed as the attacker.
+   Migration window (v162) has passed; legacy cookies are only
+   cleared on write. */
 export function readSessionCookie(request) {
-  const c = parseCookies(request);
-  return c["__Host-gg_session"] || c.gg_session || "";
+  return parseCookies(request)["__Host-gg_session"] || "";
 }
 export function readOauthCookie(request) {
-  const c = parseCookies(request);
-  return c["__Host-gg_oauth"] || c.gg_oauth || "";
+  return parseCookies(request)["__Host-gg_oauth"] || "";
 }
 
 /* ---------- crypto helpers ---------- */

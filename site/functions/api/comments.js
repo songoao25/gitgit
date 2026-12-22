@@ -119,14 +119,22 @@ async function commentsPost({ request, env }) {
       "SELECT uid FROM comments WHERE id=? AND status='visible'").bind(id).first();
     if (!target) return json({ error: "not found" }, 404);
     if (target.uid === sess.uid) return json({ error: "own comment" }, 400);
+    /* v179: report is rate-limited like create (atomic conditional
+       insert: 10/min, 60/hour) — unbounded report/delete loops could
+       burn the D1 daily write quota and kill comments for everyone. */
     const ins = await env.DB.prepare(
-      "INSERT OR IGNORE INTO comment_reports (comment_id, uid, created_at) VALUES (?,?,?)")
-      .bind(id, sess.uid, now).run();
+      `INSERT OR IGNORE INTO comment_reports (comment_id, uid, created_at)
+       SELECT ?,?,?
+       WHERE (SELECT COUNT(*) FROM comment_reports WHERE uid=? AND created_at > ?) < 10
+         AND (SELECT COUNT(*) FROM comment_reports WHERE uid=? AND created_at > ?) < 60`)
+      .bind(id, sess.uid, now, sess.uid, now - 60000, sess.uid, now - 3600000).run();
     if (ins.meta.changes) {
+      /* v179 status guard: never resurrect a comment deleted/held
+         between the visible check and this update */
       await env.DB.prepare(
         `UPDATE comments SET reports = reports + 1,
            status = CASE WHEN reports + 1 >= 3 THEN 'held' ELSE status END
-         WHERE id = ?`).bind(id).run();
+         WHERE id = ? AND status='visible'`).bind(id).run();
     }
     return json({ ok: true });
   }
@@ -134,8 +142,11 @@ async function commentsPost({ request, env }) {
   if (body.action === "delete") {
     const id = commentId(body.id);
     if (!id) return json({ error: "bad id" }, 400);
+    /* v179: already-deleted rows must match zero rows (zero D1 row
+       writes) — the old WHERE matched forever, so looping delete on
+       one own comment burned a write per request indefinitely. */
     const res = await env.DB.prepare(
-      "UPDATE comments SET status='deleted' WHERE id=? AND uid=?")
+      "UPDATE comments SET status='deleted' WHERE id=? AND uid=? AND status<>'deleted'")
       .bind(id, sess.uid).run();
     return json({ ok: !!res.meta.changes });
   }
@@ -146,13 +157,15 @@ async function commentsPost({ request, env }) {
     if (!id) return json({ error: "bad id" }, 400);
     const approve = boolField(body, "approve"); /* v167: "false" string must never approve */
     if (approve === null) return json({ error: "bad approve" }, 400);
-    const res = await env.DB.prepare(
+    /* v179: status flip + report-row cleanup in ONE D1 batch — the
+       two-step version let a fresh report land between them and be
+       deleted while its count stayed, enabling repeat counting. */
+    const stmts = [env.DB.prepare(
       "UPDATE comments SET status=?, reports=0 WHERE id=? AND status='held'")
-      .bind(approve ? "visible" : "deleted", id).run();
-    if (approve) {
-      await env.DB.prepare("DELETE FROM comment_reports WHERE comment_id=?")
-        .bind(id).run();
-    }
+      .bind(approve ? "visible" : "deleted", id)];
+    if (approve) stmts.push(env.DB.prepare(
+      "DELETE FROM comment_reports WHERE comment_id=?").bind(id));
+    const [res] = await env.DB.batch(stmts);
     return json({ ok: !!res.meta.changes });
   }
 
