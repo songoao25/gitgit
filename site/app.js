@@ -45,7 +45,7 @@ const STR = {
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "搜得太快被 GitHub 限流了，等一分钟再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库",
     backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译（机器翻译）", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "语言跟随浏览器", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", tagOpenSource: "开源免费", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `星标 ${s}`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
@@ -108,7 +108,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — wait a minute and retry",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet",
     backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeTranslated: "Machine translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Language follows your browser", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", tagOpenSource: "Free & open source", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -1415,8 +1415,17 @@ function wireCarousel(card, it) {
     if (!card.classList.contains("settled") || document.hidden || Date.now() < pauseUntil) { schedule(); return; }
     const idx = curIdx(), x = slides[idx];
     const vid = track.children[idx]?.querySelector("video");
+    /* v127 dwell system: stay by content, not one fixed beat —
+       video plays out (cap 20s), GIF ~one loop, info/typographic
+       slides get reading time by text volume, OG card shortest,
+       screenshots/diagrams longer to actually look. Manual swipe
+       pauses 7s then auto resumes; off-card/hidden stops. */
+    const chars = (track.children[idx]?.textContent || "").trim().length;
     const wait = x.t === "video" ? Math.min(20000, Math.max(3500, (vid?.duration || 6) * 1000))
-      : x.t === "gif" ? 4500 : 3500;
+      : x.t === "gif" ? 4500
+      : x.t === "info" ? Math.min(9000, 3000 + chars * 28)
+      : x.t === "og" ? 2800
+      : x.t === "arch" ? 5200 : 3800;
     timer = setTimeout(() => {
       if (!card.classList.contains("settled") || Date.now() < pauseUntil) { schedule(); return; }
       const next = (curIdx() + 1) % slides.length;
@@ -1424,7 +1433,45 @@ function wireCarousel(card, it) {
       schedule();
     }, wait);
   };
-  track.addEventListener("touchstart", () => { pauseUntil = Date.now() + 7000; }, { passive: true });
+  /* v127 manual carousel drag (松松: 图片滑不动): native h-scroll was
+     killed by ancestor #feed touch-action:pan-y intersection on iOS.
+     touch-action:pan-y hands horizontal moves to JS; we drive
+     scrollLeft 1:1 with finger, direction-locked, snap on release.
+     Channel swipe never sees carousel touches (zone map claims it). */
+  let drag = null;
+  track.addEventListener("touchstart", (e) => {
+    pauseUntil = Date.now() + 7000;
+    const t = e.touches[0];
+    drag = { x: t.clientX, y: t.clientY, sl: track.scrollLeft, horiz: false, t0: performance.now(), lx: t.clientX, vel: 0 };
+  }, { passive: true });
+  track.addEventListener("touchmove", (e) => {
+    if (!drag) return;
+    const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+    if (!drag.horiz) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      drag.horiz = true; track.classList.add("dragging");
+    }
+    e.preventDefault();
+    const now = performance.now();
+    if (now > drag.t0) drag.vel = (t.clientX - drag.lx) / Math.max(1, now - drag.t0);
+    drag.lx = t.clientX; drag.t0 = now;
+    track.scrollLeft = drag.sl - dx;
+    media.dataset.swipedAt = String(Date.now());
+  }, { passive: false });
+  const endDrag = () => {
+    if (!drag) return;
+    const was = drag.horiz, vel = drag.vel; drag = null;
+    track.classList.remove("dragging");
+    if (!was) return;
+    media.dataset.swipedAt = String(Date.now());
+    let idx = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (Math.abs(vel) > 0.45) idx += vel < 0 ? 1 : -1;
+    idx = Math.max(0, Math.min(slides.length - 1, idx));
+    track.scrollTo({ left: idx * track.clientWidth, behavior: "smooth" });
+  };
+  track.addEventListener("touchend", endDrag, { passive: true });
+  track.addEventListener("touchcancel", endDrag, { passive: true });
   track.addEventListener("wheel", () => { pauseUntil = Date.now() + 7000; }, { passive: true });
   schedule();
 }
@@ -2563,36 +2610,12 @@ function renderDeskNav() {
    head is never faded to a point. The material must never eat
    the selected label/underline: active rests clear of it (60px
    safe zone) and if scrolled into the fade zone it fades out. */
-function chanHint() {
-  const nav = $("#channels"), more = $("#chanMore");
-  if (!nav || !more) return;
-  const wrap = nav.closest(".channels-wrap");
-  if (isDesktop()) { more.hidden = true; wrap?.classList.remove("fade-on", "fade-on-l"); return; }
-  const max = nav.scrollWidth - nav.clientWidth, sl = nav.scrollLeft;
-  more.hidden = max <= 4;
-  more.textContent = sl >= max - 4 ? "\u2039" : "\u203a";
-  const active = nav.querySelector(".chip.active");
-  const navR = nav.getBoundingClientRect();
-  const actR = active?.getBoundingClientRect();
-  const activeInFade = !!actR && actR.right > navR.right - 56 && actR.left < navR.right;
-  const activeInFadeL = !!actR && actR.left < navR.left + 56 && actR.right > navR.left;
-  const userScrolled = nav.dataset.userScrolled === "1";
-  wrap?.classList.toggle("fade-on", userScrolled && max > 4 && sl > 4 && sl < max - 4 && !activeInFade);
-  /* symmetric left fade: only once scrolled, yields to active tab
-     exactly like the right side so the underline head is never eaten */
-  wrap?.classList.toggle("fade-on-l", userScrolled && max > 4 && sl > 4 && !activeInFadeL);
-}
+function chanHint() { /* v127: no arrow, no fade mask — tabs plain */ }
 function fitChannels() {
   const nav = $("#channels");
   if (nav) nav.style.width = "";
   chanHint();
 }
-$("#chanMore")?.addEventListener("click", () => {
-  const nav = $("#channels");
-  const atEnd = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4;
-  nav.scrollBy({ left: (atEnd ? -1 : 1) * nav.clientWidth * 0.8,
-    behavior: reducedMotion ? "auto" : "smooth" });
-});
 $("#channels")?.addEventListener("scroll", chanHint, { passive: true });
 /* v122 fade semantics: initial position shows tabs complete, no
    fade eating 热门; fade appears only after user actually scrolls

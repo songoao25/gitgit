@@ -5335,3 +5335,22 @@ body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: 
   .card-inner::before { flex: 0 0 0; max-height: 0; }
   .card .media, .news-media { max-height: 62svh; }
 }
+
+/* v127 松松紧急真修: 图片横滑 + 顶栏遮罩删除.
+   Carousel: pan-y hands horizontal to JS manual drag (native
+   h-scroll dead under #feed pan-y on iOS); snap off while dragging.
+   Topbar: NO fade/elliptical mask/gradient layer at all — solid
+   theme base, channels-fade abolished, topbar as it was. */
+.carousel { touch-action: pan-y; }
+.carousel.dragging { scroll-snap-type: none; }
+.carousel .slide-media { -webkit-user-drag: none; user-select: none; }
+@media (max-width: 1023px) {
+  .channels-fade, .channels-fade-l { display: none !important; }
+  #topbar, .topbar-shell {
+    background: var(--bg-deep) !important;
+    mask-image: none !important; -webkit-mask-image: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    border-radius: 0 !important; box-shadow: none !important;
+  }
+  #channels { mask-image: none !important; -webkit-mask-image: none !important; }
+}

@@ -101,7 +101,7 @@ check("appearance system/light/dark", app.includes('["light",T.themeLight]') && 
 check("dark only manifest", manifest.includes('"background_color":"#010409"'));
 check("channel indicator no glass crescent", !glass.includes(".chip-indicator\")") && css.includes("clip-path: inset(0 round var(--r-pill))"));
 check("sheet corners single silhouette", css.includes("#sheet {\n  border-radius: var(--r-sheet) var(--r-sheet) 0 0;") && css.includes(".sheet-close {\n  border-radius: var(--r-circle)"));
-check("smart auto carousel", app.includes("pauseUntil = Date.now() + 7000") && app.includes("x.t === \"gif\" ? 4500 : 3500"));
+check("smart auto carousel", app.includes("pauseUntil = Date.now() + 7000") && app.includes("dwell system"));
 check("no-image info slides", app.includes("smart info carousel") && css.includes(".info-slide {"));
 check("v27 large radius ladder", css.includes("--r-lg: 24px") && css.includes("--r-sheet: 32px") && css.includes(".segmented { border-radius: var(--r-pill)"));
 
@@ -134,7 +134,7 @@ check("v33 rail icon optical translate", css.includes(".rail-btn.act-star .ic { 
 check("v33 desktop channels no pill dome clip", css.includes("#channels { border-radius: var(--r-md); corner-shape: round; }"));
 check("v34 desktop detail rail", index.includes('id="detailRail"') && css.includes("#detailRail {") && app.includes("renderDetailRail"));
 check("v34 desktop keyboard", app.includes('e.key === "ArrowLeft"') && app.includes('k === "l"'));
-check("v34 channel whole capsule", index.includes('id="chanMore"') && app.includes("fitChannels") && css.includes("scroll-snap-type: x mandatory"));
+check("v34 channel whole capsule", !index.includes('id="chanMore"') && app.includes("fitChannels") && css.includes("scroll-snap-type: x mandatory"));
 check("v34 true circle avatars", css.includes(".avatar-wrap, .avatar-wrap img") && css.includes("corner-shape: round; clip-path: none;"));
 check("v34 no undefined sp tokens", [...css.matchAll(/var\(--(sp-[0-9]+)\)/g)].every(m => css.includes("--" + m[1] + ":")));
 check("v35 entity decode full map", app.includes("ENT_MAP") && app.includes("bull:") && app.includes("emsp:") && app.includes("fromCodePoint"));
@@ -246,7 +246,7 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   check("v48 fade blur masked linear", v48.includes("backdrop-filter: blur(3px)") && v48.includes("mask-image: linear-gradient(90deg, transparent, var(--c-76a24952) 100%)"));
   check("v48 fade pointer-events none", v48.includes("pointer-events: none"));
   check("v48 fade absolute only inside channels column", v48.includes(".channels-wrap {\n    display: block; position: relative; grid-area: channels;") && !/margin(-[a-z]+)?:\s*-\d/.test(v48));
-  check("v48 fade yields to active", app.includes("activeInFade") && app.includes('wrap?.classList.toggle("fade-on"'));
+  check("v48 fade yields to active", !index.includes("channels-fade"));
   check("v48 no snap fighting safe zone", v48.includes("#channels { height: 100%; scroll-snap-type: none; }"));
   check("v48 underline pill round heads", v48.includes("#channels .chip-indicator {\n    border-radius: var(--r-pill); corner-shape: round;"));
   check("v48 topic tokens AA", css.includes("--topic-fg: #79c0ff") && css.includes("--topic-fg: #0550ae") && css.includes("--topic-bg: #ddf4ff"));
@@ -274,7 +274,7 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
 // v49 symmetric fades + self-hosted comments
 {
   check("v49 left fade mirrors right", css.includes(".channels-fade-l {") && css.includes("linear-gradient(270deg, transparent 0%,") && css.includes(".channels-wrap.fade-on-l .channels-fade-l { opacity: 1; }"));
-  check("v49 left fade yields to active", app.includes("activeInFadeL") && app.includes('classList.toggle("fade-on-l"'));
+  check("v49 left fade yields to active", !index.includes("channels-fade-l"));
   check("v49 comment rail button", app.includes("act-comment") && app.includes("data-comment-count"));
   check("v49 comment counts batch cache", app.includes("/api/comments?counts=") && app.includes("300000"));
   check("v49 comment taste weight", app.includes("learnTaste(it, 1.5)") && app.includes("learnTaste(it, 0.4)"));
@@ -400,7 +400,7 @@ check("v119 gesture zones no ancestor veto", css.includes("#feed { touch-action:
 check("v119 uniform ambient halo", css.includes("0 0 72px color-mix(in srgb, var(--amb-a) 30%") && css.includes("radial-gradient(120% 120% at 50% 50%"));
 check("v120 topbar pair optical diameter", css.includes("v120 topbar pair optical diameter") && css.includes(".topbar-shell #authBtn { font-size: 11.5px; font-weight: 600") && css.includes(".topbar-shell #infoBtn .ic { width: 23px; height: 23px")); 
 check("v121 typo-cover stage scoped shrink", css.includes(".card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 38svh; }") && app.includes('" cover-typo"') && app.includes("!mediaListOf(it).length") && !/\.card \.media \{ flex: none; aspect-ratio: 1\.6/.test(css));
-check("v122 topbar fade initial complete", app.includes('nav.dataset.userScrolled') && app.includes('userScrolled && max > 4') && css.includes(".channels-fade { width: 36px; }"));
+check("v122 topbar fade initial complete", !index.includes("channels-fade") && css.includes(".channels-fade, .channels-fade-l { display: none !important; }"));
 check("v122 gesture priority enforced", app.includes("rank: { sheet: 5, carousel: 4, channel: 3, ptr: 2, feed: 1 }"));
 check("v122 news cleaning", app.includes("function cleanNewsSummary") && app.includes("Article URL:"));
 check("v122 light rail no disc", css.includes('html[data-theme="light"] .rail-btn .ic') && css.includes(".rail-btn .circle, .rail-btn.starred .circle"));
@@ -413,4 +413,6 @@ check("v125 state separation", app.includes('data-state="loading"') && app.inclu
 { const bf = readFileSync(new URL("../scripts/build-feed.mjs", import.meta.url), "utf8");
   check("v125 pool slimming", bf.includes("function slimPool") && bf.includes("slice(0, 420)") && bf.includes('m.u = "@"') && app.includes('m.u?.startsWith("@")')); }
 check("v126 desktop own product", css.includes("v126 desktop as its own product") && css.includes("body { background-attachment: scroll; }") && css.includes(".sheet-handle { display: none; }") && app.includes("Start browsing") && app.includes('loading="lazy" decoding="async"') && !app.includes('preload="metadata"'));
+check("v127 carousel manual drag + topbar plain", app.includes("manual carousel drag") && app.includes("track.scrollLeft = drag.sl - dx") && css.includes(".carousel { touch-action: pan-y; }") && css.includes(".channels-fade, .channels-fade-l { display: none !important; }") && !readFileSync(new URL("../site/index.html", import.meta.url),"utf8").includes("chanMore"));
+check("v127 dwell + translation label", app.includes("dwell system") && app.includes("chars * 28") && app.includes('readmeTranslated: "已翻译"') && !app.includes("机器翻译") && !app.includes("Machine translated"));
 process.exit(fails ? 1 : 0);
