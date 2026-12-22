@@ -15,7 +15,7 @@ const STR = {
     loading: "正在为你挑仓库…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
-    loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。只申请四项最小权限：公开仓库的星标/复刻、读取你的公开资料、关注作者、读取通知把与你相关的项目补进信息流；不碰私有仓库。凭证加密存在服务端，你随时可以在 GitHub 设置里撤销。",
+    loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。申请的权限用于星标/复刻公开仓库、关注作者和处理你的 GitHub 通知；不申请私有仓库权限。登录凭证加密保存在你浏览器里，你随时可以在 GitHub 设置里撤销授权。",
     pendingStar: (n) => `登录回来会自动帮你星标 ${n}，不用再点一次。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
     loginBtn: "用 GitHub 登录", loginLater: "以后再说",
@@ -34,7 +34,7 @@ const STR = {
     logout: "退出登录", myStars: "我的 GitHub 星标", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和项目图片告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
     aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同项目图片和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
-    statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数（同日去重防刷）；去重只存一天内过期的不可逆哈希，不存个人信息、账号、仓库或 IP。",
+    statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数（同日去重防刷）；去重只存短期过期的不可逆哈希，不保存原始 IP、个人信息、账号或仓库。",
     disclaimer: "gitgit 是独立小工具，和 GitHub 官方没关系。",
     disclaimerEn: "gitgit is a small independent tool, not affiliated with GitHub.",
     close: "关闭", back: "返回", menu: "菜单", channelsLabel: "频道", detailLabel: "详情", desktopNav: "桌面导航", skipToFeed: "跳到信息流", footnote: (n) => `脚注 ${n}`, taskDone: "已完成", taskTodo: "待办",
@@ -44,13 +44,13 @@ const STR = {
     pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "GitHub 限流中，先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "GitHub 限流了，过一会儿再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库", profileSectionFail: "这一栏没刷出来，先看其他的", profileTruncated: ()=>"还有更多，去 GitHub 看全部",
-    backToProfile: "主页", hotAuthors: "热门作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", darkOnly: "深色模式（gitgit 只做深色）", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README（暂无中文版）", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", topicRank: "话题榜", langRank: "语言榜", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注", feedEmpty: "这里刷完了，刷新看看新的",
+    backToProfile: "主页", hotAuthors: "高星作者", browseChannels: "刷频道",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "中文 README", readmeTranslated: "已翻译", readmeOrig: "原文 README", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", topicRank: "常见话题", langRank: "常见语言", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注", feedEmpty: "这里刷完了，刷新看看新的",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `星标 ${s}`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，只有你能看到", newsNoArticle: "全文没抓到，先看摘要或阅读原文", commentsTruncated: () => "更早的评论还没显示", followingPartial: "部分关注作者没刷出来，先看这些", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，通过后公开显示", newsNoArticle: "全文没抓到，先看摘要或阅读原文", commentsTruncated: () => "更早的评论还没显示", followingPartial: "部分关注作者没刷出来，先看这些", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -78,7 +78,7 @@ const STR = {
     loading: "Picking repos for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
-    loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Only four minimal scopes: star/fork public repos, read your public profile, follow authors, read notifications to blend repos related to you into your feed. No private repos. Your token is stored encrypted server-side; revoke anytime in GitHub settings.",
+    loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Scopes are used to star/fork public repos, follow authors, and handle your GitHub notifications. No private-repo scope. Your credential is stored encrypted in your browser; revoke anytime in GitHub settings.",
     pendingStar: (n) => `When you come back, we'll star ${n} for you automatically — no second tap.`,
     pendingFork: (n) => `When you come back, you'll land on this card to confirm forking ${n}.`,
     loginBtn: "Sign in with GitHub", loginLater: "Later",
@@ -107,13 +107,13 @@ const STR = {
     pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "GitHub is rate-limiting — showing what we have for now", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — try again in a bit",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet", profileSectionFail: "This tab did not load — showing what we have", profileTruncated: ()=>"More on GitHub",
-    backToProfile: "Profile", hotAuthors: "Hot authors", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", darkOnly: "Dark mode (gitgit is dark only)", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", topicRank: "Hot topics", langRank: "Languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author", feedEmpty: "Nothing left here — refresh for more",
+    backToProfile: "Profile", hotAuthors: "Top-starred authors", browseChannels: "Browse channels",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "English README", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", topicRank: "Common topics", langRank: "Common languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author", feedEmpty: "Nothing left here — refresh for more",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — only you can see this", newsNoArticle: "Full text unavailable — read the summary or the original", commentsTruncated: () => "Earlier comments aren't shown yet", followingPartial: "Some followed authors failed to load", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — public after approval", newsNoArticle: "Full text unavailable — read the summary or the original", commentsTruncated: () => "Earlier comments aren't shown yet", followingPartial: "Some followed authors failed to load", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -284,7 +284,7 @@ function validFullName(s) {
   return validLogin(s.slice(0, slash)) &&
     /^[A-Za-z0-9._-]{1,100}$/.test(repo) && repo !== "." && repo !== "..";
 }
-const fmt = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n || 0);
+const fmt = (n) => { if (n == null || !Number.isFinite(Number(n))) return "—"; n = Number(n); if (n >= 999950) return (n/1e6).toFixed(1).replace(/\.0$/,"") + "M"; return n >= 1000 ? (n/1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/,"") + "k" : String(n); }; /* v199 missing is not zero */
 /* v172 copy/share system: one path for every copy/share button.
    Clipboard API is absent in insecure contexts and rejects without
    permission/focus — the old per-button try/catch swallowed that, so
@@ -3315,7 +3315,7 @@ function nextLocalBatch(chan, count) {
     localQueueKey = key;
     let items = feedPool.items.filter((it) =>
       chan === "recommend" || (it.channels || []).includes(chan));
-    if (items.length < 12) items = feedPool.items;
+    /* v199 channel label follows content: never whole-pool fallback */
     items = items.filter((it) =>
       !notInterested.has(it.full_name) &&
       !blockedAuthors.has(it.owner.toLowerCase()) &&
@@ -5032,7 +5032,7 @@ function poolProfile(login) {
     .sort((a, b) => b.stars - a.stars);
   return {
     user: { login, name: login, avatar: `https://github.com/${login}.png?size=160`,
-      bio: "", followers: 0, following: 0, public_repos: works.length,
+      bio: "", followers: null, following: null, public_repos: null, poolOnly: true,
       html_url: `https://github.com/${login}` },
     works, liked: [], forks: [],
     is_self: !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase(),
@@ -5253,7 +5253,7 @@ function starredGroups(items) {
     groups.get(k).push(it);
   }
   return [...groups.entries()].sort((a, b) => b[1].length - a[1].length)
-    .map(([lang, list]) => `<h3 class="star-group-title"><span class="lang-dot" style="--lang:${LANG_COLORS[lang] || "#8b949e"}"></span>${esc(lang)} · ${list.length}</h3>
+    .map(([lang, list]) => `<h3 class="star-group-title"><span class="lang-dot" style="--lang:${LANG_COLORS[lang] || "#8b949e"}"></span>${esc(lang === "—" ? (LANG === "zh" ? "未标注语言" : "No language") : lang)}</h3>
       <div class="work-grid">${list.map(workTile).join("")}</div>`).join("");
 }
 function renderProfile() {
@@ -5264,7 +5264,7 @@ function renderProfile() {
   const u = data.user;
   const items = tab === "works" ? data.works : tab === "forks" ? (data.forks || []) : data.liked;
   const worksPartial = !!(data.sections?.repos?.truncated || data.cacheTruncated);
-  const totalStars = worksPartial ? null
+  const totalStars = (worksPartial || data.user.poolOnly || data.partial && !data.sections) ? null
     : data.works.reduce((sum, it) => sum + (it.stars || 0), 0); /* v198 no partial sum as total */
   const sec = data.sections || {};
   const tabSec = tab === "liked" ? sec.starred : sec.repos;
@@ -5286,7 +5286,7 @@ function renderProfile() {
         <span><b>${totalStars == null ? "—" : fmt(totalStars)}</b><small>${T.likesCount}</small></span>
         <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.following)}</b><small>${T.followingCount}</small></span>
         <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.followers)}</b><small>${T.followers}</small></span>
-        <span><b>${fmt(u.public_repos ?? data.works.length)}</b><small>${T.works}</small></span>
+        <span><b>${u.public_repos == null ? "—" : fmt(u.public_repos)}</b><small>${T.works}</small></span>
       </div>
     </div>
     <div class="profile-name">${esc(u.name)}</div>
@@ -5303,12 +5303,11 @@ function renderProfile() {
     <button data-tab="liked" class="${tab === "liked" ? "active" : ""}" aria-pressed="${tab === "liked"}">${T.liked}</button>
     <button data-tab="forks" class="${tab === "forks" ? "active" : ""}" aria-pressed="${tab === "forks"}">${T.forksTab}</button>
   </div>
-  ${sectionNote}
+  ${data.partial ? `<p class="list-note">${T.profilePartial}</p>` : ""}${sectionNote}
   ${items.length
     ? (tab === "liked" ? starredGroups(items) : `<div class="work-grid">${items.map(workTile).join("")}</div>`)
     : emptyState(tab === "works" ? ICONS.image : ICONS.starOutline,
-        tabSec && !tabSec.ok ? T.profileSectionFail
-          : (tab === "works" ? T.emptyWorks : tab === "forks" ? T.emptyForks : T.emptyLiked))}`;
+        !data.sections ? T.profilePartial : tabSec && !tabSec.ok ? T.profileSectionFail : (tab === "works" ? T.emptyWorks : tab === "forks" ? T.emptyForks : T.emptyLiked))}`;
   profileEl.querySelectorAll(".profile-tabs button").forEach((b) => {
     b.addEventListener("click", () => { profileCtx.tab = b.dataset.tab; renderProfile(); });
   });
@@ -5951,7 +5950,7 @@ function commentKey(it) {
 function paintCommentCounts() {
   document.querySelectorAll("[data-comment-count]").forEach((el) => {
     const c = commentCountCache[el.dataset.commentCount];
-    el.textContent = c && c.n > 0 ? fmt(c.n) : T.comments;
+    el.textContent = c && c.n > 0 ? `${T.comments} ${fmt(c.n)}` : T.comments; /* v199 never bare count */
   });
 }
 let commentCountsBusy = false, commentCountsDirty = false;
@@ -6426,7 +6425,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=198") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=199") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -6920,7 +6919,7 @@ function renderNotifList() {
     } catch { /* ignore deep link failure */ }
   }
   if (!authParam && !repoParam && !pending && homePath) maybeShowGuide();
-  if (authParam === "ok" && !pending) toast(T.authOk);
+  if (authParam === "ok" && !pending && auth.user) toast(T.authOk); /* v199 URL alone is not proof */
   else if (authParam === "soon") toast(T.authSoon);
   else if (authParam === "error") {
     toast(T.authReason[authReason] || T.authErr);

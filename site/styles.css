@@ -4945,3 +4945,5 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 /* v196 audit batch: pool logic module/probe-stop/lower-dedupe (superseded marker kept for guard). */
 
 /* v198 audit batch: checker/enrich/coalesce/image-gate/notification/discover/internal-count alignment (marker for guard). */
+
+/* v199 audit batch: honest counts */
