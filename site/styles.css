@@ -4862,3 +4862,4 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 @media (min-width: 1024px) { #sheet { bottom: 0; } }
 
 /* v187 audit batch: profile section note reuses .list-note; no new visual surface. */
+/* v188 audit batch: pool stock-verify gate fix; no new visual surface. */

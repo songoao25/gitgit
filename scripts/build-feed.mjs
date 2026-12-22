@@ -397,13 +397,20 @@ async function main() {
      touching last_seen (14-day unseen eviction still applies);
      transient failure retries in ~1 day, never evicts. */
   let verifiedRemoved = 0;
-  /* v183 trigger: unseen >1d (was 2d) and not verified in >3d (was
-     7d) — worst-case dead-card ride drops from ~9d to ~4d, still
-     bounded 80/build and shrunk by the deadline budget. Never-
-     verified stock goes first, then oldest last_seen. */
+  /* v188 trigger fix — why verified_at stayed 0/420: the old gate
+     (unseen >1d, v182/v183) was unreachable. Search hits stamp
+     last_seen=now every build, and stock search stops returning
+     is truncated out of the 420 pool within a build or two, so no
+     pool member ever survives unseen for a day (measured on the
+     2026-12-23 05:22 pool: oldest last_seen 2.1h, 0 items >1d).
+     The stock actually at risk is what THIS build's search did not
+     return yet still sits in byName (last_seen < build start;
+     ~97 items that build). Probe those, oldest last_seen first,
+     still bounded 80/build, still 3d per-item verified_at gate so
+     a repeatedly-unseen survivor is not re-probed hourly. */
   const probeBudget = remainingMs() < 180000 ? 0 : remainingMs() < 360000 ? 30 : 80;
   const probe = [...byName.values()]
-    .filter((it) => now - (it.last_seen || now) > DAY &&
+    .filter((it) => (it.last_seen || now) < now &&
       now - (Date.parse(it.verified_at || "") || 0) > 3 * DAY)
     .sort((a, b) =>
       (Date.parse(a.verified_at || "") || 0) - (Date.parse(b.verified_at || "") || 0) ||
@@ -541,6 +548,7 @@ async function main() {
     search_ok: searchOk,
     search_incomplete: searchIncomplete,
     search_evicted: searchEvicted,
+    verified_probed: probe.length, /* v188 observability: 0 = gate never fired */
     verified_removed: verifiedRemoved,
     errors,
     warnings,
