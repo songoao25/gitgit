@@ -2795,6 +2795,106 @@ function markReadmeTranslated(scope) {
   const el = scope?.querySelector('[data-readme-lang="original"]');
   if (el) { el.dataset.readmeLang = "translated"; el.textContent = T.readmeTranslated; }
 }
+
+/* v137 GitHub README full-element renderer (safe GFM subset):
+   badges, linked images, picture dark/light, tables, task lists,
+   code fences, alerts, details, kbd/sub/sup, relative URLs. All text
+   escaped first; only whitelisted tags/attrs are emitted. */
+function readmeResolve(u, detail, raw=true) {
+  if (!u) return "";
+  u = u.trim().replace(/^<|>$/g, "");
+  if (/^(https?:|mailto:|#)/i.test(u)) return u;
+  if (/^(javascript:|data:text)/i.test(u)) return "";
+  const branch = detail.default_branch || "main";
+  const clean = u.replace(/^\.\//, "").replace(/^\//, "");
+  return raw ? `https://raw.githubusercontent.com/${detail.full_name}/${branch}/${clean}`
+             : `https://github.com/${detail.full_name}/blob/${branch}/${clean}`;
+}
+function mdInline(t, detail) {
+  let out = esc(t);
+  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+  out = out.replace(/\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)\]\(([^)\s]+)\)/g,
+    (m, alt, src, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(readmeResolve(src, detail))}" alt="${alt}" loading="lazy" onerror="this.remove()"></a>`);
+  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
+    (m, alt, src) => `<img class="md-img" src="${esc(readmeResolve(src, detail))}" alt="${alt}" loading="lazy" onerror="this.remove()">`);
+  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
+    (m, txt, href) => `<a href="${esc(readmeResolve(href, detail, false))}" target="_blank" rel="noopener">${txt}</a>`);
+  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+           .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+           .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+           .replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  out = out.replace(/&lt;(kbd|sub|sup)&gt;([\s\S]*?)&lt;\/\1&gt;/g, "<$1>$2</$1>");
+  out = out.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  return out;
+}
+function renderMarkdown(md, detail) {
+  md = md.replace(/<!--[\s\S]*?-->/g, "").slice(0, 120000);
+  const lines = md.split(/\r?\n/); const html = []; let i = 0;
+  const isBadgeLine = (l) => /^\s*(\[!\[[^\]]*\]\([^)]+\)\]\([^)]+\)|!\[[^\]]*\]\([^)]+\)|\s)+$/.test(l);
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^```/.test(line)) { const buf=[]; i++;
+      while (i<lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]); i++;
+      html.push(`<pre class="md-code"><code>${esc(buf.join("\n"))}</code></pre>`); continue; }
+    if (/^\s*$/.test(line)) { i++; continue; }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { html.push("<hr>"); i++; continue; }
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) { html.push(`<h${h[1].length}>${mdInline(h[2], detail)}</h${h[1].length}>`); i++; continue; }
+    if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1]||"")) {
+      const cells=(l)=>l.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
+      const head=cells(line); i+=2; const rows=[];
+      while (i<lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
+      html.push(`<div class="md-table-wrap"><table><thead><tr>${head.map(c=>`<th>${mdInline(c,detail)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${mdInline(c,detail)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`); continue; }
+    if (/^\s*>\s?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i.test(line)) {
+      const kind=line.match(/\[!(\w+)\]/i)[1].toLowerCase(); const buf=[]; i++;
+      while (i<lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/,""));
+      html.push(`<div class="md-alert" data-kind="${kind}"><b>${kind.toUpperCase()}</b><p>${mdInline(buf.join(" "),detail)}</p></div>`); continue; }
+    if (/^\s*>/.test(line)) { const buf=[];
+      while (i<lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/,""));
+      html.push(`<blockquote>${buf.map(l=>`<p>${mdInline(l,detail)}</p>`).join("")}</blockquote>`); continue; }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) { const ordered=/^\s*\d/.test(line); const items=[];
+      while (i<lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) {
+        let t=lines[i++].replace(/^\s*([-*+]|\d+[.)])\s+/,"");
+        const task=t.match(/^\[([ xX])\]\s+(.*)$/);
+        items.push(task?`<li class="md-task"><input type="checkbox" disabled ${task[1].toLowerCase()==="x"?"checked":""}> ${mdInline(task[2],detail)}</li>`:`<li>${mdInline(t,detail)}</li>`); }
+      html.push(`<${ordered?"ol":"ul"}>${items.join("")}</${ordered?"ol":"ul"}>`); continue; }
+    if (/<details/i.test(line)) { const buf=[];
+      while (i<lines.length && !/<\/details>/i.test(lines[i])) buf.push(lines[i++]); i++;
+      const sum=(buf.join("\n").match(/<summary>([\s\S]*?)<\/summary>/i)||[])[1]||"Details";
+      const body=buf.join("\n").replace(/<\/?details[^>]*>/gi,"").replace(/<summary>[\s\S]*?<\/summary>/i,"");
+      html.push(`<details><summary>${esc(sum.replace(/<[^>]+>/g,""))}</summary>${renderMarkdown(body,detail)}</details>`); continue; }
+    if (/<picture/i.test(line)) { const buf=[];
+      while (i<lines.length && !/<\/picture>/i.test(lines[i])) buf.push(lines[i++]); i++;
+      const src=(buf.join(" ").match(/<img[^>]+src=["']([^"']+)["']/i)||[])[1]||"";
+      if (src) html.push(`<img class="md-img" src="${esc(readmeResolve(src,detail))}" alt="" loading="lazy" onerror="this.remove()">`);
+      continue; }
+    const imgTag=line.match(/<img[^>]+src=["']([^"']+)["'][^>]*>/i);
+    if (imgTag && line.replace(/<[^>]+>/g,"").trim()==="") {
+      const badge=/shields\.io|badge/i.test(imgTag[1]);
+      html.push(`<p class="${badge?"md-badges":""}"><img class="${badge?"md-badge":"md-img"}" src="${esc(readmeResolve(imgTag[1],detail))}" alt="" loading="lazy" onerror="this.remove()"></p>`); i++; continue; }
+    if (isBadgeLine(line)) { html.push(`<p class="md-badges">${mdInline(line.trim(),detail)}</p>`); i++; continue; }
+    const buf=[line.trim()]; i++;
+    while (i<lines.length && lines[i].trim() && !/^(#{1,6}\s|```|\s*>|\s*([-*+]|\d+[.)])\s)/.test(lines[i])) buf.push(lines[i++].trim());
+    const text=buf.join(" ").replace(/<\/?(p|div|span|center)[^>]*>/gi,"").replace(/<br\s*\/?>/gi," ");
+    if (text.trim()) html.push(`<p>${mdInline(text,detail)}</p>`);
+  }
+  return html.join("");
+}
+async function loadReadmeInto(el, detail) {
+  if (!el) return;
+  for (const name of readmeCandidates()) {
+    try {
+      const res = await fetch(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`);
+      if (!res.ok) continue;
+      const md = await res.text();
+      if (md.trim().length < 20) continue;
+      el.innerHTML = renderMarkdown(md, detail);
+      el.classList.add("md-body");
+      return;
+    } catch { /* try next */ }
+  }
+}
+
 function renderDetail(detail, keepScroll = false) {
   const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
   openSheet(`
@@ -2811,7 +2911,7 @@ function renderDetail(detail, keepScroll = false) {
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
     <p class="sheet-label">README ${readmeLabelHtml(detail)}</p>
-    <p id="detailSummary">${esc(cleanSummary((LANG === "zh" && detail.summary_zh) || detail.summary || detail.description || T.noSummary))}</p>
+    <div id="detailSummary" class="readme-summary">${esc(cleanSummary((LANG === "zh" && detail.summary_zh) || detail.summary || detail.description || T.noSummary))}</div>
     <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${(detail.topics || []).length ? `<div class="who-tags">${detail.topics.slice(0, 8).map((t) =>
@@ -2836,6 +2936,7 @@ function renderDetail(detail, keepScroll = false) {
   document.querySelectorAll(".gallery-item img").forEach((img) =>
     img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
+  loadReadmeInto($("#detailSummary"), detail);
   wireTranslate($("#detailSummary"),
     cleanSummary(detail.summary || detail.description || ""),
     () => markReadmeTranslated(sheetBodyEl));

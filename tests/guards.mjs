@@ -432,4 +432,5 @@ check("v137 profile calibre", app.includes("u.public_repos ?? data.works.length"
 check("v137 manual language", app.includes("gitgit:langPref") && app.includes("data-uilang"));
 check("v137 discover refresh", app.includes("renderDiscover(force") && app.includes("discoverRefresh") && app.includes("loadFeedPool(force)"));
 check("v137 feed virtualization", app.includes("function pruneFeedWindow") && app.includes("feed-spacer") && css.includes(".feed-spacer"));
+check("v137 README elements", app.includes("function renderMarkdown") && app.includes("md-badge") && app.includes("md-alert") && app.includes("md-task") && app.includes("loadReadmeInto") && css.includes(".md-body"));
 process.exit(fails ? 1 : 0);

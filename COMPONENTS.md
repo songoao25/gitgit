@@ -234,3 +234,4 @@
 - 星标回显分页至 1000（>300 不丢）；主页 repos/starred 分页至 300，作品数用 public_repos 口径。
 - 历史/稍后看分页 30/页 + 清除；界面语言 system/中文/English 手动切换持久化。
 - 发现页刷新按钮+10 分钟 TTL+强制刷池；feed 虚拟化窗口 28 卡、远卡折叠 spacer 保滚动。
+- README 全元素：安全 GFM 渲染（徽章/链接图/picture/表格/任务列表/alerts/details/kbd/相对链接），详情异步加载原文，摘要兜底。

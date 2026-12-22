@@ -5670,3 +5670,22 @@ body:not([data-view="home"]) .settings-wrap {
 /* v137 virtualization + library pagination */
 .feed-spacer{flex:none;width:100%;scroll-snap-align:none}
 .library-more{display:block;margin:var(--sp-16) auto}
+/* v137 README markdown body (GitHub elements) */
+.md-body{line-height:1.65;overflow-wrap:anywhere}
+.md-body h1,.md-body h2{border-bottom:1px solid var(--border);padding-bottom:var(--sp-6)}
+.md-body img.md-img{max-width:100%;height:auto;border-radius:var(--r-md)}
+.md-body .md-badges{display:flex;flex-wrap:wrap;gap:var(--sp-6);align-items:center}
+.md-body img.md-badge{height:var(--sp-20);width:auto}
+.md-body .md-code{overflow-x:auto;background:var(--card-2);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-12)}
+.md-body code{background:var(--card-2);border-radius:var(--r-sm);padding:0 var(--sp-4)}
+.md-body .md-code code{background:transparent;padding:0}
+.md-body blockquote{border-left:var(--sp-4) solid var(--border);margin:0;padding-left:var(--sp-12);color:var(--muted)}
+.md-body .md-table-wrap{overflow-x:auto}
+.md-body table{border-collapse:collapse}
+.md-body th,.md-body td{border:1px solid var(--border);padding:var(--sp-6) var(--sp-10)}
+.md-body .md-alert{border-left:var(--sp-4) solid var(--accent);padding-left:var(--sp-12)}
+.md-body .md-task{list-style:none}
+.md-body details{border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-10) var(--sp-12)}
+.md-body kbd{border:1px solid var(--border);border-bottom-width:var(--sp-2);border-radius:var(--r-sm);padding:0 var(--sp-4)}
+.readme-summary{line-height:1.65}
+.md-alert-note,.md-alert-tip,.md-alert-important,.md-alert-warning,.md-alert-caution{margin:var(--sp-10) 0}
