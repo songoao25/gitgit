@@ -5103,3 +5103,17 @@ html[data-theme="light"] .card .media, html[data-theme="light"] .news-media {
     0 0 28px color-mix(in srgb, var(--amb-b) 22%, transparent),
     0 0 10px color-mix(in srgb, var(--amb-c) 16%, transparent);
 }
+
+/* v120 topbar pair optical diameter (松松: 右上两按钮视觉大小不一):
+   measured outer boxes were both 44x44 — the mismatch was optical:
+   登录 glyphs filled the circle edge-to-edge (heavy, reads larger)
+   while the info ring sat small inside (reads smaller). One surface
+   spec for both (same bg/border/shadow/box-sizing), glyph optical
+   size matched: auth text 11.5px/600, info icon 23px. */
+.topbar-shell #authBtn, .topbar-shell #infoBtn {
+  box-sizing: border-box;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  box-shadow: var(--edge-hl), var(--drop); color: var(--text);
+}
+.topbar-shell #authBtn { font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; }
+.topbar-shell #infoBtn .ic { width: 23px; height: 23px; display: block; }
