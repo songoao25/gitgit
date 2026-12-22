@@ -14,12 +14,14 @@ const FEEDS = [
 ];
 const TECH_RE = /\b(ai|llm|gpt|claude|gemini|model|agent|openai|anthropic|google|meta|microsoft|apple|nvidia|chip|gpu|robot|software|developer|programming|open.?source|github|startup|tech|computer|data|security|cloud|app)\b/i;
 
+const codePoint = (n) =>
+  Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "";
 function decode(s) {
   return String(s || "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n));
+    .replace(/&#(\d+);/g, (_, n) => codePoint(+n));
 }
 function tag(block, name) {
   const m = block.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, "i"));
@@ -27,6 +29,53 @@ function tag(block, name) {
 }
 function stripHtml(s) {
   return decode(s).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+/* v156 public-HTTPS fetch ONE system (SSRF): RSS item URLs are
+   upstream/user-controlled (HN submissions), and a public URL can
+   redirect inward — so EVERY hop is validated, not just the first.
+   Only https, no credentials, port 443 only, no IP literals, no
+   localhost/.local/.internal/metadata hosts, max 4 redirects.
+   DNS-rebinding to a public name cannot be fully excluded from a
+   Worker; this closes literal/redirect/credential/port routes. */
+function safePublicHttpsUrl(raw, base) {
+  let u;
+  try { u = new URL(raw, base); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (u.protocol !== "https:" || u.username || u.password ||
+      (u.port && u.port !== "443") || !host.includes(".") ||
+      host === "localhost" || host.endsWith(".localhost") ||
+      host.endsWith(".local") || host.endsWith(".internal") ||
+      host === "metadata.google.internal" ||
+      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) return null;
+  return u;
+}
+async function fetchPublicHttps(raw, init = {}, maxRedirects = 4) {
+  let u = safePublicHttpsUrl(raw);
+  if (!u) return null;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const res = await fetch(u.href, { ...init, redirect: "manual" });
+    if (![301, 302, 303, 307, 308].includes(res.status))
+      return { res, url: u.href };
+    const loc = res.headers.get("location");
+    try { await res.body?.cancel(); } catch { /* already closed */ }
+    if (!loc || hop === maxRedirects) return null;
+    u = safePublicHttpsUrl(loc, u.href);
+    if (!u) return null;
+  }
+  return null;
+}
+async function readBoundedText(res, maxChars) {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let text = "";
+  while (text.length < maxChars) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += dec.decode(value, { stream: true });
+  }
+  try { await reader.cancel(); } catch { /* done */ }
+  return text.slice(0, maxChars);
 }
 /* Original-article cover: many RSS items carry no image at all
    (HN/OpenAI/TechCrunch/HF measured 9/48 with one). For those, fetch
@@ -67,26 +116,18 @@ function metaImage(html, base) {
 }
 async function fetchArticleImage(url) {
   try {
-    const res = await fetch(url, {
+    const got = await fetchPublicHttps(url, {
       signal: AbortSignal.timeout(6000),
-      redirect: "follow",
       headers: { "User-Agent": "Mozilla/5.0 (compatible; gitgit/1.0; +https://gitgit.songsong.win)",
         Accept: "text/html" },
       cf: { cacheTtl: 86400, cacheEverything: true },
     });
+    if (!got) return "";
+    const { res, url: finalUrl } = got;
     if (!res.ok || !/text\/html/i.test(res.headers.get("content-type") || "")) return "";
     /* og tags live in <head>; read a bounded prefix only */
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let html = "";
-    while (html.length < 262144) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      html += dec.decode(value, { stream: true });
-      if (/<\/head>/i.test(html)) break;
-    }
-    reader.cancel().catch(() => {});
-    return metaImage(html, res.url || url);
+    const html = await readBoundedText(res, 262144);
+    return metaImage(html, finalUrl);
   } catch { return ""; }
 }
 async function fillArticleImages(items) {
@@ -150,7 +191,7 @@ function decodeAll(s) {
     .replace(/&nbsp;/gi, " ").replace(/&rsquo;|&lsquo;/gi, "'")
     .replace(/&rdquo;|&ldquo;/gi, '"').replace(/&mdash;/gi, "—")
     .replace(/&ndash;/gi, "–").replace(/&hellip;/gi, "…")
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => codePoint(parseInt(n, 16)));
 }
 const BOILER = /(subscribe|sign up|sign in|cookie|advertisement|read more|related (stories|articles)|all rights reserved|follow us|share this|newsletter|terms of (use|service)|privacy policy|skip to (content|main)|enable javascript|your browser)/i;
 function parasFromHtml(html) {
@@ -188,30 +229,17 @@ function articleImages(html, base, cover) {
   return out;
 }
 async function fetchArticle(rawUrl) {
-  let u;
-  try { u = new URL(rawUrl); } catch { return null; }
-  const host = u.hostname.toLowerCase();
-  if (u.protocol !== "https:" || u.username || u.password ||
-      (u.port && u.port !== "443") || !host.includes(".") ||
-      host === "localhost" || host.endsWith(".local") ||
-      /^[\d.]+$/.test(host) || host.includes(":")) return null;
   try {
-    const res = await fetch(u.href, {
-      signal: AbortSignal.timeout(10000), redirect: "follow",
+    const got = await fetchPublicHttps(rawUrl, {
+      signal: AbortSignal.timeout(10000),
       headers: { "User-Agent": "Mozilla/5.0 (compatible; gitgit/1.0; +https://gitgit.songsong.win)",
         Accept: "text/html" },
       cf: { cacheTtl: 21600, cacheEverything: true },
     });
+    if (!got) return null;
+    const { res, url: base } = got;
     if (!res.ok || !/text\/html/i.test(res.headers.get("content-type") || "")) return null;
-    const reader = res.body.getReader(); const dec = new TextDecoder();
-    let html = "";
-    while (html.length < 1500000) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      html += dec.decode(value, { stream: true });
-    }
-    reader.cancel().catch(() => {});
-    const base = res.url || u.href;
+    const html = await readBoundedText(res, 1500000);
     let paras = [];
     for (const m of html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
       try {
@@ -260,13 +288,13 @@ export async function onRequestGet({ request }) {
     return json(art, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600" });
   }
   const settled = await Promise.allSettled(FEEDS.map(async (f) => {
-    const res = await fetch(f.url, {
+    const got = await fetchPublicHttps(f.url, {
       signal: AbortSignal.timeout(8000),
       headers: { "User-Agent": "gitgit (gitgit.songsong.win)", Accept: "application/rss+xml, application/atom+xml, text/xml" },
       cf: { cacheTtl: 1800, cacheEverything: true },
     });
-    if (!res.ok) throw new Error(String(res.status));
-    return parseFeed(await res.text(), f.source, f.filter);
+    if (!got || !got.res.ok) throw new Error(String(got?.res.status || "blocked"));
+    return parseFeed(await readBoundedText(got.res, 2000000), f.source, f.filter);
   }));
   const seen = new Set();
   const items = settled

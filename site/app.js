@@ -240,35 +240,107 @@ function springAnimate(el, from, to, springName, apply) {
 }
 
 /* local prefs ---------- */
+/* v156 local-state self-healing: old/corrupt localStorage shapes must
+   never crash boot (e.g. following stored as an object has no .map).
+   Every persisted value is type-checked, sanitized and capped on read;
+   caches are pruned so they cannot grow until quota silently eats
+   newer prefs. */
 const store = {
   get(key, fallback) { try { return JSON.parse(localStorage.getItem("gitgit:" + key)) ?? fallback; } catch { return fallback; } },
-  set(key, val) { try { localStorage.setItem("gitgit:" + key, JSON.stringify(val)); } catch { /* private mode */ } },
+  set(key, val) { try { localStorage.setItem("gitgit:" + key, JSON.stringify(val)); } catch { /* private mode / quota */ } },
+  getArray(key) { const v = store.get(key, []); return Array.isArray(v) ? v : []; },
+  getObject(key) { const v = store.get(key, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; },
 };
-const localSaved = new Set(store.get("saved", []));
-const notInterested = new Set(store.get("notInterested", []));
-const seen = new Set(store.get("seen", []));
-const langPref = store.get("langPref", {});
-const topicPref = store.get("topicPref", {});
-const authorPref = store.get("authorPref", {});
+const cleanStringSet = (key, cap, lower = false) => new Set(
+  store.getArray(key)
+    .filter((x) => typeof x === "string" && x.length <= 200)
+    .map((x) => lower ? x.toLowerCase() : x)
+    .slice(-cap));
+const cleanTasteValue = (raw, cap) => {
+  const out = {};
+  const entries = Object.entries(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {})
+    .filter(([k, v]) => k.length <= 120 && Number.isFinite(v))
+    .map(([k, v]) => [k.toLowerCase(), Math.max(-5, Math.min(8, v))])
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+    .slice(0, cap);
+  for (const [k, v] of entries) out[k] = v;
+  return out;
+};
+const cleanTasteMap = (key, cap) => cleanTasteValue(store.getObject(key), cap);
+const cleanEntryList = (key, cap) => {
+  const seenNames = new Set(); const out = [];
+  for (const e of store.getArray(key)) {
+    if (!e || typeof e !== "object" || typeof e.full_name !== "string") continue;
+    if (!/^[\w.-]+\/[\w.-]+$/.test(e.full_name) && !e.full_name.startsWith("news/")) continue;
+    if (seenNames.has(e.full_name)) continue;
+    seenNames.add(e.full_name);
+    out.push({ ...e, ts: Number.isFinite(e.ts) ? e.ts : 0 });
+    if (out.length >= cap) break;
+  }
+  return out;
+};
+function pruneTimedCache(cache, cap, maxAgeMs) {
+  const now = Date.now();
+  const entries = Object.entries(cache || {})
+    .filter(([, v]) => v && typeof v === "object" && Number.isFinite(v.ts) &&
+      (!maxAgeMs || now - v.ts < maxAgeMs))
+    .sort((a, b) => b[1].ts - a[1].ts)
+    .slice(0, cap);
+  const out = {};
+  for (const [k, v] of entries) out[k] = v;
+  return out;
+}
+const localSaved = cleanStringSet("saved", 500);
+const notInterested = cleanStringSet("notInterested", 500);
+const seen = cleanStringSet("seen", 800);
+/* Language taste used to share gitgit:langPref with the UI-language
+   setting, so persistPrefs overwrote the chosen interface language.
+   Taste now lives under langTaste; a legacy object under langPref is
+   migrated once and the UI key is freed. */
+const langPref = (() => {
+  const cur = cleanTasteMap("langTaste", 80);
+  if (Object.keys(cur).length) return cur;
+  const legacy = cleanTasteValue(store.getObject("langPref"), 80);
+  if (Object.keys(legacy).length) {
+    try { localStorage.removeItem("gitgit:langPref"); } catch { /* private mode */ }
+    store.set("langTaste", legacy);
+    return legacy;
+  }
+  return cur;
+})();
+const topicPref = cleanTasteMap("topicPref", 300);
+const authorPref = cleanTasteMap("authorPref", 300);
 /* Recommendation panel prefs: 0 less / 1 standard / 2 more. */
-const recPrefs = { explore: 1, fresh: 1, personal: 1, ...store.get("recPrefs", {}) };
-const blockedAuthors = new Set(store.get("blockedAuthors", []));
-const followingSet = new Set(store.get("following", []).map((x) => String(x).toLowerCase()));
-const laterList = store.get("later", []); // [{full_name, ts}]
-let historyList = store.get("history", []); // [{full_name, ts}] newest first
+const recPrefs = (() => {
+  const raw = store.get("recPrefs", {});
+  const out = { explore: 1, fresh: 1, personal: 1 };
+  if (raw && typeof raw === "object" && !Array.isArray(raw))
+    for (const k of Object.keys(out)) if ([0, 1, 2].includes(raw[k])) out[k] = raw[k];
+  return out;
+})();
+const blockedAuthors = cleanStringSet("blockedAuthors", 500, true);
+const followingSet = cleanStringSet("following", 500, true);
+let laterList = cleanEntryList("later", 500); // [{full_name, ts}]
+let historyList = cleanEntryList("history", 120); // [{full_name, ts}] newest first
 function persistPrefs() {
-  store.set("blockedAuthors", [...blockedAuthors]);
-  store.set("later", laterList);
+  store.set("blockedAuthors", [...blockedAuthors].slice(-500));
+  store.set("later", laterList.slice(0, 500));
   store.set("history", historyList.slice(0, 120));
   store.set("saved", [...localSaved].slice(-500));
   store.set("notInterested", [...notInterested].slice(-500));
   store.set("seen", [...seen].slice(-800));
-  store.set("langPref", langPref);
+  store.set("langTaste", langPref);
   store.set("topicPref", topicPref);
   store.set("authorPref", authorPref);
   store.set("following", [...followingSet].slice(-500));
 }
 /* Local taste learning (v48, see ALGORITHM.md): behaviour weights */
+function trimTasteMap(map, cap) {
+  const keys = Object.keys(map);
+  if (keys.length <= cap) return;
+  keys.sort((a, b) => Math.abs(map[a]) - Math.abs(map[b]));
+  for (const k of keys.slice(0, keys.length - cap)) delete map[k];
+}
 function learnTaste(it, weight) {
   if (!it || !weight) return;
   const clamp = (v) => Math.max(-5, Math.min(8, v));
@@ -284,6 +356,7 @@ function learnTaste(it, weight) {
     const k = it.owner.toLowerCase();
     authorPref[k] = clamp((authorPref[k] || 0) + weight * 0.8);
   }
+  trimTasteMap(langPref, 80); trimTasteMap(topicPref, 300); trimTasteMap(authorPref, 300);
   persistPrefs();
 }
 
@@ -651,11 +724,13 @@ const ENT_MAP = { nbsp: " ", ensp: " ", emsp: " ", thinsp: " ", bull: "•", mid
   rarr: "→", larr: "←", hellip: "…", mdash: "—", ndash: "–", copy: "©", reg: "®",
   trade: "™", deg: "°", plusmn: "±", times: "×", divide: "÷", check: "✓", cross: "✗",
   star: "★", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", laquo: "«", raquo: "»" };
+const safeCodePoint = (n) =>
+  Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "";
 function decodeEnt(t) {
   let s = String(t || "");
   for (let i = 0; i < 3; i++) { // double-encoded (&amp;nbsp;) too
-    const next = s.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-      .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+    const next = s.replace(/&#x([0-9a-f]+);/gi, (_, h) => safeCodePoint(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (_, d) => safeCodePoint(+d))
       .replace(/&([a-z]+);/gi, (m, n) => ENT_MAP[n.toLowerCase()] ?? m);
     if (next === s) break;
     s = next;
@@ -772,8 +847,12 @@ const ICONS = {
 
 /* translation (zero-quota) ---------- */
 function trSettings() {
-  const d = { auto: true, target: "system" };
-  return { ...d, ...(store.get("trSettings", {}) || {}) };
+  const raw = store.getObject("trSettings");
+  const targets = ["system", "zh", "en", "ja", "ko", "es", "fr", "de", "ru"];
+  return {
+    auto: typeof raw.auto === "boolean" ? raw.auto : true,
+    target: targets.includes(raw.target) ? raw.target : "system",
+  };
 }
 function trTargetBase() {
   const t = trSettings().target;
@@ -797,14 +876,20 @@ function needsTranslate(text) {
   return !!src && src !== trTargetBase();
 }
 function trCacheGet(key) {
-  const cache = store.get("trCache", {});
-  return cache[key] || null;
+  const cache = store.getObject("trCache");
+  return typeof cache[key] === "string" ? cache[key] : null;
 }
 function trCacheSet(key, val) {
-  const cache = store.get("trCache", {});
-  cache[key] = val;
-  const keys = Object.keys(cache);
-  if (keys.length > 240) for (const k of keys.slice(0, keys.length - 240)) delete cache[k];
+  if (typeof val !== "string" || val.length > 24000) return;
+  const cache = store.getObject("trCache");
+  for (const [k, v] of Object.entries(cache))
+    if (typeof v !== "string" || v.length > 24000) delete cache[k];
+  delete cache[key]; cache[key] = val; /* refresh insertion order */
+  let keys = Object.keys(cache);
+  let chars = keys.reduce((s, k) => s + k.length + cache[k].length, 0);
+  while (keys.length > 240 || chars > 360000) {
+    const k = keys.shift(); chars -= k.length + cache[k].length; delete cache[k];
+  }
   store.set("trCache", cache);
 }
 const trHash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
@@ -932,7 +1017,7 @@ function wireTranslate(textEl, original, onTranslated) {
 const trToggleHTML = () =>
   `<button class="tr-toggle" type="button" aria-pressed="${trShowOriginal()}">${trShowOriginal() ? (LANG === "zh" ? "原文" : "Original") : (LANG === "zh" ? "已翻译" : "Translated")}</button>`;
 /* News is Chinese-only on card AND detail (松松定版): English */
-const trShowOriginal = () => store.get("trShowOriginal", false);
+const trShowOriginal = () => store.get("trShowOriginal", false) === true;
 function applyTrToggle(scope) {
   const orig = trShowOriginal();
   (scope || document).querySelectorAll("[data-tr-original]").forEach((el) => {
@@ -1076,7 +1161,7 @@ function openGuide() {
   $("#guideSkip").addEventListener("click", done);
 }
 function maybeShowGuide() {
-  if (store.get("guideSeen", false)) return;
+  if (store.get("guideSeen", false) === true) return;
   if (location.pathname !== "/" || sheetOpen) return;
   setTimeout(() => { if (!sheetOpen) openGuide(); }, 700);
 }
@@ -2069,9 +2154,9 @@ function detailCacheGet(full) {
   const key = detailCacheKey(full);
   const hit = detailCache.get(key);
   if (hit && Date.now() - hit.ts < 3600000) return hit.item;
-  const stored = store.get("detailCache", {});
+  const stored = pruneTimedCache(store.getObject("detailCache"), 24, 3600000);
   const rec = stored[key];
-  if (rec && Date.now() - rec.ts < 3600000) {
+  if (rec?.item && typeof rec.item === "object") {
     detailCache.set(key, rec);
     return rec.item;
   }
@@ -2081,10 +2166,11 @@ function detailCacheSet(full, item) {
   const key = detailCacheKey(full);
   const rec = { ts: Date.now(), item };
   detailCache.set(key, rec);
-  const stored = store.get("detailCache", {});
+  if (detailCache.size > 24)
+    for (const k of [...detailCache.keys()].slice(0, detailCache.size - 24))
+      detailCache.delete(k);
+  const stored = pruneTimedCache(store.getObject("detailCache"), 23, 3600000);
   stored[key] = rec;
-  const keys = Object.keys(stored);
-  if (keys.length > 40) for (const k of keys.slice(0, keys.length - 40)) delete stored[k];
   store.set("detailCache", stored);
 }
 async function fetchRepoDetail(full) {
@@ -2745,6 +2831,7 @@ function plainMdText(t) {
       .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
       .replace(/^\s*#{1,6}\s+/, ""))
     .join("\n")
+    .replace(/(^|\s)(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+/g, "$1")
     .replace(/^[ \t]{0,3}\[[^\]]+\]:.*$/gm, "")
     .replace(/^(?:=+|-{3,})[ \t]*$/gm, "")
     .replace(/!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/g, "")
@@ -3598,8 +3685,35 @@ function readProfileCache(login) {
     const raw = localStorage.getItem(profileCacheKey(login));
     if (!raw) return null;
     const hit = JSON.parse(raw);
-    return hit && hit.data ? hit : null;
+    const d = hit?.data;
+    const valid = hit && Number.isFinite(hit.ts) && d && typeof d === "object" &&
+      d.user && typeof d.user.login === "string" &&
+      Array.isArray(d.works) && Array.isArray(d.liked) && Array.isArray(d.forks);
+    if (!valid) { localStorage.removeItem(profileCacheKey(login)); return null; }
+    return hit;
   } catch { return null; }
+}
+function writeProfileCache(login, data) {
+  try {
+    const prefix = "gitgit:profile:";
+    const now = Date.now();
+    const entries = [];
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    for (const k of keys) {
+      if (!k?.startsWith(prefix) || k === profileCacheKey(login)) continue;
+      let ts = 0;
+      try { ts = JSON.parse(localStorage.getItem(k))?.ts || 0; } catch { /* prune below */ }
+      if (!Number.isFinite(ts) || now - ts > 7 * 86400000) localStorage.removeItem(k);
+      else entries.push([k, ts]);
+    }
+    entries.sort((a, b) => b[1] - a[1]);
+    for (const [k] of entries.slice(11)) localStorage.removeItem(k);
+    localStorage.setItem(profileCacheKey(login), JSON.stringify({
+      ts: now,
+      data: { ...data, works: data.works.slice(0, 60),
+        liked: data.liked.slice(0, 60), forks: (data.forks || []).slice(0, 60) },
+    }));
+  } catch { /* storage full: profile still works */ }
 }
 function poolProfile(login) {
   const works = (feedPool?.items || [])
@@ -3711,12 +3825,8 @@ async function openProfile(login, push = true, tab = "works") {
   profileCtx.data = data;
   renderProfile();
   profileEl.scrollTop = keepScroll;
-  if (uR.status === "fulfilled" && reposR.status === "fulfilled") {
-    try {
-      localStorage.setItem(profileCacheKey(login),
-        JSON.stringify({ ts: Date.now(), data: { ...data, works: data.works.slice(0, 60), liked: data.liked.slice(0, 60), forks: (data.forks || []).slice(0, 60) } }));
-    } catch { /* storage full: profile still works */ }
-  }
+  if (uR.status === "fulfilled" && reposR.status === "fulfilled")
+    writeProfileCache(login, data);
 }
 
 function wireWorkTiles(root, items) {
@@ -4167,7 +4277,7 @@ function renderSettings() {
 let newsCache = null, newsCacheAt = 0;
 const newsRatio = () => {
   const r = store.get("newsRatio", 0.12);
-  return Math.max(0.03, Math.min(0.3, r));
+  return Number.isFinite(r) ? Math.max(0.03, Math.min(0.3, r)) : 0.12;
 };
 function tuneNewsRatio(delta) {
   store.set("newsRatio", Math.max(0.03, Math.min(0.3, newsRatio() + delta)));
@@ -4329,7 +4439,16 @@ function wireNewsCard(card, it) {
 }
 
 /* comments (self-hosted, D1) ---------- */
-const commentCountCache = store.get("commentCounts", {});
+const commentCountCache = pruneTimedCache(
+  Object.fromEntries(Object.entries(store.getObject("commentCounts"))
+    .filter(([, v]) => v && Number.isFinite(v.n) && v.n >= 0)),
+  300, 86400000);
+function persistCommentCounts() {
+  const pruned = pruneTimedCache(commentCountCache, 300, 86400000);
+  for (const k of Object.keys(commentCountCache)) delete commentCountCache[k];
+  Object.assign(commentCountCache, pruned);
+  store.set("commentCounts", commentCountCache);
+}
 function paintCommentCounts() {
   document.querySelectorAll("[data-comment-count]").forEach((el) => {
     const c = commentCountCache[el.dataset.commentCount];
@@ -4352,8 +4471,8 @@ async function refreshCommentCounts() {
     if (res.ok) {
       const { counts } = await res.json();
       for (const [repo, n] of Object.entries(counts || {}))
-        commentCountCache[repo] = { n, ts: now };
-      store.set("commentCounts", commentCountCache);
+        if (Number.isFinite(n) && n >= 0) commentCountCache[repo] = { n, ts: now };
+      persistCommentCounts();
       paintCommentCounts();
     }
   } catch { /* counts are decoration; stay silent */ }
@@ -4407,7 +4526,7 @@ async function openComments(it) {
       if (!res.ok) throw new Error("comments " + res.status);
       const data = await res.json();
       commentCountCache[it.full_name] = { n: data.count || 0, ts: Date.now() };
-      store.set("commentCounts", commentCountCache);
+      persistCommentCounts();
       paintCommentCounts();
       const titleEl = $("#commentsTitle");
       if (titleEl) titleEl.textContent = data.count
@@ -4602,7 +4721,9 @@ async function runSearch(q) {
 
 /* One canonical path to history/later: menu (or desktop nav) -> */
 let libraryBackFn = null;
+let libraryRenderToken = 0;
 async function renderLibrary(tab, backFn, shown = 30) {
+  const token = ++libraryRenderToken;
   if (backFn !== undefined) libraryBackFn = backFn;
   showView("library");
   if (location.pathname !== "/library") history.pushState(null, "", "/library");
@@ -4624,6 +4745,13 @@ async function renderLibrary(tab, backFn, shown = 30) {
   });
   libraryEl.querySelectorAll("[data-ltab]").forEach((b) =>
     b.addEventListener("click", () => renderLibrary(b.dataset.ltab)));
+  /* v156 clear is wired immediately (not after async item loading),
+     and laterList is reassignable — clearing watch-later used to
+     throw on a const assignment. */
+  $("#libraryClear")?.addEventListener("click", () => {
+    if (tab === "later") laterList = []; else historyList = [];
+    persistPrefs(); toast(T.cleared); renderLibrary(tab);
+  });
   const box = $("#libraryList");
   if (!list.length) {
     box.innerHTML = emptyState(tab === "later" ? ICONS.bookmark : ICONS.clock,
@@ -4631,30 +4759,30 @@ async function renderLibrary(tab, backFn, shown = 30) {
     return;
   }
   await loadFeedPool().catch(() => null);
-  const items = [];
-  for (const entry of list.slice(0, shown)) {
+  if (token !== libraryRenderToken) return;
+  /* Parallel resolve (order preserved): out-of-pool entries used to
+     fetch one-by-one, so a 30-item history page could take 30 RTTs. */
+  const resolved = await Promise.all(list.slice(0, shown).map(async (entry) => {
     if (String(entry.full_name).startsWith("news/")) {
       const ne = entry.title ? entry : (entry.news || {});
-      if (ne.title) items.push({ kind: "news", full_name: entry.full_name,
+      return ne.title ? { kind: "news", full_name: entry.full_name,
         owner: ne.source || "", name: ne.title, title: ne.title,
         source: ne.source || "", url: ne.url || "", summary: ne.summary || "",
-        image: ne.image || "", published: ne.published || 0, stars: 0, forks: 0, topics: [] });
-      continue;
+        image: ne.image || "", published: ne.published || 0, stars: 0, forks: 0, topics: [] } : null;
     }
     let it = itemByFull.get(entry.full_name) || feedPool?.byName.get(entry.full_name);
     if (!it) {
       try { it = await fetchRepoDetail(entry.full_name); } catch { it = null; }
     }
-    if (it) { items.push(it); itemByFull.set(it.full_name, it); }
-  }
+    if (it) itemByFull.set(it.full_name, it);
+    return it || null;
+  }));
+  if (token !== libraryRenderToken) return;
+  const items = resolved.filter(Boolean);
   box.innerHTML = items.length
     ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>${list.length > shown ? `<button class="btn ghost library-more" id="libraryMore">${T.loadMore} · ${shown}/${list.length}</button>` : ""}`
     : errorState(T.loadFail, "libraryRetry");
   $("#libraryMore")?.addEventListener("click", () => renderLibrary(tab, undefined, shown + 30));
-  $("#libraryClear")?.addEventListener("click", () => {
-    if (tab === "later") laterList = []; else historyList = [];
-    persistPrefs(); toast(T.cleared); renderLibrary(tab);
-  });
   $("#libraryRetry")?.addEventListener("click", () => renderLibrary(tab));
   wireWorkTiles(box, items);
   box.querySelectorAll(".work-tile").forEach((tile) =>
@@ -4670,6 +4798,7 @@ function toggleLater(it) {
       ...(it.kind === "news" ? { title: it.title, source: it.source, url: it.url,
         summary: it.summary, image: it.image, published: it.published } : {}) });
     if (it.kind === "news") tuneNewsRatio(0.02); else learnTaste(it, 1.2); toast(T.laterDone); }
+  if (laterList.length > 500) laterList.length = 500;
   persistPrefs();
 }
 function blockAuthor(it, card) {

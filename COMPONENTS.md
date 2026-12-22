@@ -283,3 +283,5 @@
 - v154 README GitHub 余项：@提及/@组织团队、#issue 与 owner/repo#issue、40 位 commit SHA、emoji 短码、行内/块级数学公式、转义标点、HTML img width/height/align、picture 深浅色 source 按主题切换、HTML/裸链视频、alert 同行文字、有序列表 start、缩进代码块、硬换行、代码围栏语言标；纯文本摘要同步剥公式/转义且不误伤 snake_case。
 
 - v155 README 语言体系：选版跟手动界面语言/翻译目标，不跟系统语言（系统中文+英文界面禁选 README.zh-CN.md）；本地化变体（en/zh/ja 等）优先、默认 README 兜底、内容语言实测不符则整篇 README 翻译（代码/链接/表格结构封口保护），标签 localized/translated/original 三态准确，原文/译文切换整篇生效；详情缓存按语言隔离，docs/ 下本地化 README 相对链接按其目录解析。
+
+- v156 本地状态自愈 + 资讯抓取安全：localStorage 全部读路径类型校验/清洗/封顶（字符串集合、口味表、历史/稍后看条目、推荐/翻译设置、资讯比例、布尔偏好），坏形状永不崩启动；翻译缓存（240 条/360k 字符）、详情缓存（24 条/1h）、评论计数（300 条/1d）、主页缓存（12 个/7d）全封顶修剪，禁缓存涨满配额吃掉新偏好。稍后看清空接线立即生效（laterList 可重赋值，旧 const 赋值会崩），历史/稍后看渲染 token 防竞态、条目并行解析保序。语言口味与界面语言拆键（langTaste vs langPref，旧对象值一次性迁移），禁口味持久化覆盖界面语言。资讯服务端抓取单体系 fetchPublicHttps：只放公网 https、无凭证、443 端口、无 IP 字面/localhost/.local/.internal/metadata，跳转逐跳校验（max 4），RSS/文章图/全文同门，响应体有界读取，实体解码越界码点不抛错。

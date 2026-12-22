@@ -20,7 +20,7 @@ check("Octicons star path", app.includes("M8 .25a.75.75 0 0 1 .673.418"));
 check("no bare dash empty state", !app.includes('page-msg">—'));
 check("emptyState component used >=6", (app.match(/emptyState\(/g) || []).length >= 6);
 check("rate limit silent no toast no banner", !app.includes("toast(T.profilePartial)") && !app.includes('class="profile-partial"'));
-check("auto-translate default on", app.includes("auto: true"));
+check("auto-translate default on", app.includes('auto: typeof raw.auto === "boolean" ? raw.auto : true'));
 check("install prompt suppressed", app.includes('addEventListener("beforeinstallprompt"'));
 check("alignment flex rows", /\.settings-row-btn[^{]*\{[^}]*align-items: center/.test(css) || css.includes(".settings-row-btn, .btn"));
 check("cover 2:1 full width", css.includes(".card .media { width: 100%; aspect-ratio: 2 / 1;"));
@@ -263,7 +263,7 @@ check("v46 swipe perf containment", css.includes("content-visibility: auto"));
   check("v48 rail gaps unified", v48.includes(".rail-actions { gap: var(--sp-10); }") && v48.includes(".rail-btn { gap: var(--sp-4); }"));
   check("v48 behaviour weights", app.includes("learnTaste(it, 2.5)") && app.includes("learnTaste(it, want ? 2 : -1)") && app.includes("learnTaste(it, 1.2)") && app.includes("learnTaste(it, -1.5)"));
   check("v48 dwell signal", app.includes("dwell >= 6") && app.includes("dwell < 1.2"));
-  check("v48 taste tables local", app.includes('store.get("topicPref"') && app.includes('store.get("authorPref"'));
+  check("v48 taste tables local", app.includes('cleanTasteMap("topicPref"') && app.includes('cleanTasteMap("authorPref"'));
   check("v48 reduced jitter", app.includes("0.82 + 0.36 * hashRand") && !app.includes("0.55 + 0.9 * hashRand"));
   check("v48 MMR diversity", app.includes("MMR re-ranking") && app.includes("penalty *= 0.86"));
   check("v48 exploration slot bounded", app.includes("exploreEvery") && app.includes("cand.w >= topW * 0.55"));
@@ -461,5 +461,7 @@ check("v152 readme reference links + autolink seal", app.includes("_mdRefs") && 
 check("v153 readme GFM completeness", app.includes("v153 GFM completeness") && app.includes("_mdFootnotes") && app.includes("md-footnotes") && app.includes("function mdSlug") && app.includes('href="#md-h-') && app.includes("md-align-") && app.includes("safe inline HTML") && app.includes("www\\.") && app.includes("mailto:") && css.includes("v153 audit batch") && css.includes(".md-body .md-align-right"));
 check("v154 readme github remainder", app.includes("v154 GitHub README remainder") && app.includes("MD_EMOJI") && app.includes("md-math-block") && app.includes("md-pic-dark") && app.includes("mdImgAttrs") && app.includes("sameLine") && app.includes("startNum") && css.includes("v154 audit batch") && css.includes(".md-body .md-video"));
 check("v155 readme language follows UI not OS", app.includes("v155 README language system") && app.includes("function readmePreferredLang") && app.includes("readmeLocalizedCandidates(pref)") && app.includes('"README.md", "README.markdown"') && app.includes("function translateMarkdown") && app.includes("readmeTrState") && app.includes("detailCacheKey") && !app.includes('const lang = (navigator.language || "en").toLowerCase();\n  const base = lang.split("-")[0];') && css.includes("v155 audit batch"));
+check("v156 local state self-healing", app.includes("v156 local-state self-healing") && app.includes("getArray(key)") && app.includes("getObject(key)") && app.includes("const cleanEntryList") && app.includes("function pruneTimedCache") && app.includes("let laterList = cleanEntryList") && !app.includes("const laterList") && app.includes("libraryRenderToken") && app.includes("Parallel resolve (order preserved)") && app.includes("function writeProfileCache") && app.includes('store.set("langTaste", langPref)') && !app.includes('store.set("langPref", langPref)') && css.includes("v156 audit batch") && css.includes(".page-shell-head .profile-top-actions .btn { white-space: nowrap;"));
+check("v156 news public https fetch", (() => { const n = readFileSync(new URL("../site/functions/api/news.js", import.meta.url), "utf8"); return n.includes("function safePublicHttpsUrl") && n.includes("async function fetchPublicHttps") && n.includes('redirect: "manual"') && n.includes("metadata.google.internal") && n.includes("readBoundedText(got.res, 2000000)") && n.includes("fetchPublicHttps(url") && n.includes("fetchPublicHttps(rawUrl") && n.includes("fetchPublicHttps(f.url") && !n.includes('redirect: "follow"') && n.includes("0x10ffff"); })());
 process.exit(fails ? 1 : 0);
 
