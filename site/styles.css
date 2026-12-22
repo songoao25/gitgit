@@ -4700,3 +4700,50 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    no longer retarget GitHub paths), ?work= deep links consumed,
    browser Back closes sheet levels before routing, branded 404
    (logic; no visual delta) */
+
+/* v169 audit batch: back affordance lives in navigation chrome, never
+   floats over the card (松松: 作者流「主页」胶囊浮压卡片边角). The pill
+   is in the topbar DOM: phone/tablet it takes the channels grid cell
+   (channels are hidden in author/list feed, so zero layout shift),
+   desktop it is a left-nav row under the brand. One system, all sizes,
+   dark/light same tokens; entrance is a snappy fade/slide, no hard cut. */
+#backPill[hidden] { display: none !important; }
+#backPill {
+  position: relative; z-index: 1; top: auto; left: auto; /* clear legacy fixed offsets */
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  min-height: var(--sp-44); height: var(--sp-44);
+  padding: 0 var(--sp-14) 0 var(--sp-10);
+  background: var(--card-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--r-pill);
+  corner-shape: round; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  font-size: 14.5px; font-weight: 650; line-height: 1;
+  white-space: nowrap; cursor: pointer;
+  animation: back-pill-in 240ms var(--ease-smooth) both;
+}
+#backPill .ic { width: 18px; height: 18px; flex: none; margin-left: calc(-1 * var(--sp-2)); }
+#backPill span { overflow: hidden; text-overflow: ellipsis; max-width: 36vw; }
+#backPill:hover { background: var(--card); }
+@keyframes back-pill-in {
+  from { opacity: 0; transform: translateX(calc(-1 * var(--sp-6))); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #backPill { animation-duration: 1ms; }
+}
+@media (max-width: 1023px) {
+  #backPill { grid-area: channels; justify-self: start; align-self: center; }
+  /* same grid cell: the hidden channels wrap must not intercept taps */
+  body[data-feed-mode="author"] .channels-wrap { visibility: hidden; pointer-events: none; }
+}
+@media (min-width: 1024px) {
+  #backPill {
+    align-self: stretch; justify-content: flex-start;
+    height: var(--sp-40); min-height: var(--sp-40);
+    margin: calc(-1 * var(--sp-8)) 0 var(--sp-12);
+    padding: 0 var(--sp-12);
+    border-radius: var(--r-md); corner-shape: squircle;
+    font-size: 14.5px;
+  }
+  #backPill span { max-width: none; }
+}
