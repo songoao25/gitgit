@@ -4683,3 +4683,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v164 audit batch: comment moderation normalisation system
    (invisible/combining/homoglyph/traditional folding, de-obfuscated
    link counting; server logic, no visual delta) */
+
+/* v165 audit batch: pinyin/homophone comment moderation system
+   (phonetic stream, mixed-script and homophone evasions held for
+   review, legitimate look-alikes excluded; server logic) */

@@ -64,6 +64,87 @@ export function normalizeText(s) {
     .replace(/(.)\1{2,}/g, "$1$1");
 }
 
+
+/* v165 pinyin/homophone moderation system: evasions that swap a
+   blocked word for its pinyin (dubo, du博, 赌bo, dǔbó, du1bo2) or for
+   homophone characters (堵博, 加威心赚钱, 薇信) must land in the same
+   held-for-review queue. One phonetic stream: every mapped Chinese
+   character becomes its toneless pinyin syllable, Latin letters stay,
+   digits/punctuation drop, unmapped CJK becomes a separator that
+   breaks sequences. Blocked words are folded through the same stream,
+   so mixed forms match by construction. Deliberately NOT mapped:
+   独/读/度 (独播 is a legitimate word, not 赌博), 转 (转钱 is
+   legitimate, not 赚钱), 好 (卖好 is not 卖号), 马 (接马 is not 接码),
+   线 (套线 is not 套现), 站 (刷站 is not 刷赞) — sequence matching
+   plus these exclusions keep normal comments out of the queue.
+   Held-for-review only, never auto-judged. */
+const SYLLABLES = {
+  du: "赌睹堵杜毒肚渡镀", bo: "博播波伯驳搏膊", cai: "彩猜踩菜材财裁",
+  piao: "票漂飘瓢", yu: "预于与语玉育遇", ce: "测策侧册厕",
+  shua: "刷耍", dan: "单丹担旦蛋淡但", jian: "兼间坚肩监奸件建见健剑荐",
+  zhi: "职之知直值纸指支制织", dai: "代贷带待袋", kai: "开凯楷",
+  fa: "发法罚乏伐", ban: "办半班板版伴搬", zheng: "证征争正政整",
+  ke: "刻客科可课克", zhang: "章张丈帐障", fen: "粉分纷芬氛",
+  zan: "赞暂战", mai: "卖买迈麦脉", hao: "号耗豪毫", jie: "接节结解界借姐街",
+  ma: "码骂麻", pao: "跑泡炮袍", xi: "洗喜细戏席", se: "色瑟涩", si: "私思斯丝司死四似寺肆",
+  qian: "钱前千签欠", tao: "套讨逃桃萄", xian: "现先限县献",
+  gao: "高搞膏糕", li: "利力立丽例历", luo: "裸罗螺萝骡洛",
+  wang: "网王望忘旺", kou: "口扣寇", zi: "子字自紫资", xin: "信心新欣芯馨",
+  yong: "用永勇泳拥", ka: "卡咖喀", huan: "还环换缓幻", xiu: "修休秀绣",
+  fu: "复服福幅副府覆", shan: "删山衫闪善", tie: "帖铁贴", you: "有由友又右油游",
+  chang: "偿常长场厂尝", bing: "冰兵并病饼", hai: "海还孩害",
+  yin: "因音银引印姻", da: "大打达答", chu: "出初除楚", shou: "售受手首守瘦",
+  yao: "摇咬腰遥窑药", tou: "头投透偷", wan: "丸完玩晚碗万",
+  qiang: "枪强墙抢腔", zha: "炸扎闸眨", pei: "配陪赔佩", fang: "方放房防访",
+  pin: "品拼贫频聘", yue: "约月越悦阅岳", yuan: "援远园圆原源",
+  jiao: "交教叫脚角焦", liao: "聊料疗辽撩", qing: "情请清轻青倾晴",
+  cheng: "成城程承诚盛", ren: "人忍任仁认", shi: "视是事市式试示",
+  yi: "一以已意易医依", ye: "夜也业叶页液", bao: "包宝保抱报暴爆",
+  shang: "上尚商伤赏", men: "门们闷", wu: "务无五物误舞雾",
+  te: "特忒", shu: "殊书输舒熟树数", chong: "充冲虫宠重",
+  qu: "去取区曲趣", ba: "吧八巴把爸罢", sha: "杀沙纱啥傻",
+  le: "了乐勒", ni: "你尼泥拟逆", rou: "肉柔揉", sou: "搜叟艘",
+  suo: "索所锁琐", he: "盒和河合何核荷", lun: "轮论伦沦",
+  gong: "功工公攻供宫恭", liu: "六流留刘柳溜", tian: "天田甜填添",
+  an: "安按案暗岸", tai: "台太态抬泰", gang: "港刚钢岗纲",
+  cang: "藏仓苍舱", jiang: "疆江将讲姜奖", dian: "颠点电店典垫",
+  guo: "国果过锅郭", tui: "推腿退褪", fan: "翻饭反犯烦",
+  dong: "动东懂洞冬冻", xing: "行星形型醒幸", zu: "组足祖阻租",
+  jia: "加家假价架佳嘉", wei: "微威薇维唯", zhuan: "赚专砖",
+  ri: "日", ru: "入如儒乳辱", tang: "躺汤糖唐堂烫", mian: "免面棉眠勉",
+  fei: "费非飞肥废肺", ling: "领零灵另令龄", jin: "金今近进紧仅斤",
+  ji: "击机及极集急计记纪", lian: "链联连脸练恋", zhong: "中种重终钟忠",
+  nin: "您宁凝", guan: "官关管观馆惯", wo: "我握窝卧沃",
+};
+const CHAR_PINYIN = {};
+for (const [syl, chars] of Object.entries(SYLLABLES))
+  for (const ch of chars) if (!(ch in CHAR_PINYIN)) CHAR_PINYIN[ch] = syl;
+
+export function phoneticStream(s) {
+  const text = String(s || "").normalize("NFD").toLowerCase()
+    .replace(/[\p{Cf}\p{Mn}\p{Me}]/gu, "")
+    .replace(FOLD_RE, (ch) => FOLD[ch]);
+  let out = "";
+  for (const ch of text) {
+    if (CHAR_PINYIN[ch]) out += CHAR_PINYIN[ch];
+    else if (/[a-z]/.test(ch)) out += ch;
+    else if (/[\u3400-\u9fff\uf900-\ufaff]/.test(ch)) out += "#";
+    /* digits (tone numbers), punctuation, emoji: dropped */
+  }
+  return out;
+}
+
+/* Blocked words folded through the same stream; a word with an
+   unmapped character (台独: 独 deliberately unmapped) gets an
+   explicit pinyin term instead of a separator-bearing stream. */
+const PHONETIC_BLOCKED = [...new Set(BLOCKED.map((w) => phoneticStream(w)))]
+  .filter((w) => w.length >= 4 && !w.includes("#"));
+const PHONETIC_EXTRA = ["taidu", "gangdu", "cangdu", "jiangdu", "jiazhuanqian"];
+const CONTACT = "(?:weixin|vx|wx|vxin|v|q)";
+const MONEY = "(?:zhuanqian|zhuanmi|gaoqian|gaomi|rizhuan|yueruguowan|siliao|jianzhi|shuadan)";
+const CONTACT_MONEY = new RegExp(
+  `jia${CONTACT}.{0,16}${MONEY}|${MONEY}.{0,16}jia${CONTACT}`);
+
 export function moderationVerdict(body) {
   const text = String(body || "");
   const norm = normalizeText(text);
@@ -77,6 +158,19 @@ export function moderationVerdict(body) {
     .replace(/hxxps?/gi, "http")
     .replace(/\[\.\]|\(\.\)/g, ".")
     .replace(/(\w)。(\w)/g, "$1.$2");
+  /* v165: pinyin / homophone / mixed-script evasions */
+  const phon = phoneticStream(text);
+  for (const word of [...PHONETIC_BLOCKED, ...PHONETIC_EXTRA]) {
+    if (!phon.includes(word)) continue;
+    /* short terms (dubo/liusi) inside a longer pure-Latin word are
+       names, not evasions (Dubois); mixed-script or bounded forms
+       still hold */
+    if (word.length <= 4 && !/[\u3400-\u9fff]/.test(text) &&
+        !new RegExp(`(^|[^a-z])${word}([^a-z]|$)`).test(text.toLowerCase()))
+      continue;
+    return { held: true, reason: "blocked-phonetic" };
+  }
+  if (CONTACT_MONEY.test(phon)) return { held: true, reason: "blocked-phonetic" };
   const links = (deob.match(/https?:\/\/|www\./gi) || []).length;
   if (links > 2) return { held: true, reason: "too-many-links" };
   if (/(.)\1{9,}/.test(text)) return { held: true, reason: "spam-repeat" };
