@@ -4,21 +4,22 @@
    stateless session cookie. Failures carry a distinguishable reason;
    only GitHub's error field is logged — never code/token/secret values. */
 import {
-  ghFetch, parseCookies, unsealJSON, makeSessionCookie,
-  oauthCookie, REDIRECT_URI,
+  ghFetch, readOauthCookie, unsealJSON, makeSessionCookie,
+  oauthCookie, legacyOauthCookieClear, legacySessionCookieClear, REDIRECT_URI,
 } from "../../_lib/session.js";
 import { countEvent } from "../../_lib/stats.js";
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
-  const fail = (reason) => new Response(null, {
-    status: 302,
-    headers: {
+  const fail = (reason) => {
+    const headers = new Headers({
       Location: `https://gitgit.songsong.win/?auth=error&reason=${reason}`,
-      "Set-Cookie": oauthCookie("", 0),
       "Cache-Control": "no-store",
-    },
-  });
+    });
+    headers.append("Set-Cookie", oauthCookie("", 0));
+    headers.append("Set-Cookie", legacyOauthCookieClear()); /* v162 migration */
+    return new Response(null, { status: 302, headers });
+  };
   if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return fail("soon");
 
   if (url.searchParams.get("error")) {
@@ -29,10 +30,11 @@ export async function onRequestGet({ request, env }) {
   const state = url.searchParams.get("state");
   if (!code || !state) return fail("state");
 
-  const sealed = parseCookies(request).gg_oauth;
+  const sealed = readOauthCookie(request);
   const pending = sealed ? await unsealJSON(env, "gitgit-oauth-v1", sealed) : null;
-  if (!pending || pending.state !== state ||
-      !pending.exp || pending.exp < Math.floor(Date.now() / 1000)) {
+  if (!pending || typeof pending.state !== "string" || pending.state !== state ||
+      typeof pending.verifier !== "string" || pending.verifier.length < 43 ||
+      !Number.isSafeInteger(pending.exp) || pending.exp < Math.floor(Date.now() / 1000)) {
     console.log("oauth state verification failed");
     return fail("state");
   }
@@ -58,7 +60,8 @@ export async function onRequestGet({ request, env }) {
       signal: AbortSignal.timeout(8000),
     });
     tokenData = await tokenRes.json().catch(() => ({}));
-    if (!tokenRes.ok || !tokenData.access_token) {
+    if (!tokenData || typeof tokenData !== "object") tokenData = {};
+    if (!tokenRes.ok || typeof tokenData.access_token !== "string" || !tokenData.access_token) {
       console.log("oauth token exchange failed:", tokenData.error || tokenRes.status);
       return fail(tokenData.error === "incorrect_client_credentials" ? "secret" : "token");
     }
@@ -75,7 +78,9 @@ export async function onRequestGet({ request, env }) {
     return fail("user");
   }
   const me = await meRes.json().catch(() => null); /* v159 shape guard */
-  if (!me?.login || !me?.id) return fail("user");
+  if (typeof me?.login !== "string" ||
+      !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(me.login) ||
+      !Number.isSafeInteger(me.id) || me.id <= 0) return fail("user");
 
   countEvent(env, "login");
   const headers = new Headers({
@@ -85,9 +90,11 @@ export async function onRequestGet({ request, env }) {
   headers.append("Set-Cookie", await makeSessionCookie(env, {
     token: tokenData.access_token,
     login: me.login,
-    avatar: me.avatar_url,
+    avatar: typeof me.avatar_url === "string" ? me.avatar_url : "",
     uid: me.id,
   }));
+  headers.append("Set-Cookie", legacySessionCookieClear()); /* v162 migration */
   headers.append("Set-Cookie", oauthCookie("", 0));
+  headers.append("Set-Cookie", legacyOauthCookieClear());
   return new Response(null, { status: 302, headers });
 }

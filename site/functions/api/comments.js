@@ -157,22 +157,19 @@ async function commentsPost({ request, env }) {
       .bind(parentId, repo).first();
     if (!parent) return json({ error: "bad parent" }, 400);
   }
-  /* rate limit: 3/min, 20/hour per account */
-  const recent = await env.DB.prepare(
-    `SELECT
-       SUM(created_at > ?) AS per_min,
-       SUM(created_at > ?) AS per_hour
-     FROM comments WHERE uid = ?`)
-    .bind(now - 60000, now - 3600000, sess.uid).first();
-  if ((recent.per_min || 0) >= 3 || (recent.per_hour || 0) >= 20) {
-    return json({ error: "rate_limited" }, 429);
-  }
   const verdict = moderationVerdict(text);
   const status = verdict.held ? "held" : "visible";
+  /* v162 atomic rate limit: 3/min, 20/hour per account enforced inside
+     the INSERT itself. The old count-then-insert let parallel requests
+     all pass the count check before any of them inserted. */
   const ins = await env.DB.prepare(
     `INSERT INTO comments (repo, parent_id, uid, login, avatar, body, status, created_at)
-     VALUES (?,?,?,?,?,?,?,?)`)
-    .bind(repo, parentId, sess.uid, sess.login, sess.avatar || "", text, status, now).run();
+     SELECT ?,?,?,?,?,?,?,?
+     WHERE (SELECT COUNT(*) FROM comments WHERE uid=? AND created_at > ?) < 3
+       AND (SELECT COUNT(*) FROM comments WHERE uid=? AND created_at > ?) < 20`)
+    .bind(repo, parentId, sess.uid, sess.login, sess.avatar || "", text, status, now,
+      sess.uid, now - 60000, sess.uid, now - 3600000).run();
+  if (!ins.meta.changes) return json({ error: "rate_limited" }, 429);
   return json({
     ok: true, held: verdict.held,
     comment: verdict.held ? null : {

@@ -1,7 +1,10 @@
 /* gitgit service worker: app-shell cache + offline fallback.
+   v162: SHELL asset versions MUST equal index.html ?v= (guard-locked);
+   the shell sat at v158 while the page moved to v161, so an offline
+   load could pair a current index with three-versions-old JS/CSS.
    API requests always go to network; feed.json is network-first below. */
-const CACHE = "gitgit-shell-v161";
-const SHELL = ["/", "/styles.css?v=158", "/app.js?v=158", "/manifest.webmanifest", "/favicon.svg"];
+const CACHE = "gitgit-shell-v162";
+const SHELL = ["/", "/styles.css?v=162", "/app.js?v=162", "/manifest.webmanifest", "/favicon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -22,10 +22,14 @@ export const OAUTH_SCOPE = "public_repo read:user user:follow notifications";
 export const SESSION_MAX_AGE = 90 * 86400; /* sliding: renewed on use, see auth/me */
 
 export function json(data, status = 200, extraHeaders = {}) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extraHeaders },
+  /* v162: extraHeaders may be [name, value] pairs so a response can
+     carry several Set-Cookie headers (new __Host- name + legacy clear) */
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
   });
+  const pairs = Array.isArray(extraHeaders) ? extraHeaders : Object.entries(extraHeaders);
+  for (const [k, v] of pairs) headers.append(k, v);
+  return new Response(JSON.stringify(data), { status, headers });
 }
 
 export function parseCookies(request) {
@@ -40,11 +44,30 @@ export function parseCookies(request) {
   return out;
 }
 
+/* v162 cookie system: __Host- prefix (Secure + Path=/ + no Domain is
+   enforced by the browser), so a sibling subdomain can never plant a
+   gg_session/gg_oauth cookie for this host (cookie tossing). Legacy
+   names are still READ once for migration and cleared on every write;
+   they are never written again. */
 export function sessionCookie(value, maxAge) {
-  return `gg_session=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+  return `__Host-gg_session=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+export function legacySessionCookieClear() {
+  return "gg_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
 }
 export function oauthCookie(value, maxAge) {
-  return `gg_oauth=${encodeURIComponent(value)}; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+  return `__Host-gg_oauth=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+export function legacyOauthCookieClear() {
+  return "gg_oauth=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+}
+export function readSessionCookie(request) {
+  const c = parseCookies(request);
+  return c["__Host-gg_session"] || c.gg_session || "";
+}
+export function readOauthCookie(request) {
+  const c = parseCookies(request);
+  return c["__Host-gg_oauth"] || c.gg_oauth || "";
 }
 
 /* ---------- crypto helpers ---------- */
@@ -62,6 +85,13 @@ function unb64url(s) {
 }
 async function deriveKey(env, label) {
   const material = env.SESSION_SECRET || env.GITHUB_CLIENT_SECRET || "";
+  /* v162 fail-closed: with no secret configured the old code derived a
+     key from the empty string — a publicly computable key anyone could
+     seal a forged session with (spoofed login/uid for comments/owner
+     checks). No material = no seal, no unseal, no session. */
+  if (typeof material !== "string" || material.length < 16) {
+    throw new Error("session secret not configured");
+  }
   const digest = await crypto.subtle.digest("SHA-256", enc.encode(`${label}:${material}`));
   return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
@@ -99,14 +129,22 @@ export async function makeSessionCookie(env, { token, login, avatar, uid }) {
 }
 
 export async function getSession(env, request) {
-  const value = parseCookies(request).gg_session;
+  const value = readSessionCookie(request);
   if (!value) return null;
   const sess = await unsealJSON(env, "gitgit-session-v1", value);
-  if (sess?.token && sess?.login) {
-    if (sess.exp && sess.exp < Math.floor(Date.now() / 1000)) return null;
-    return sess;
-  }
-  return null;
+  /* v162 session shape: every field validated, expiry mandatory.
+     The old check accepted a missing exp (never expires) and any
+     truthy token/login/uid shapes. */
+  const now = Math.floor(Date.now() / 1000);
+  if (!sess || typeof sess !== "object") return null;
+  if (typeof sess.token !== "string" || sess.token.length < 10 || sess.token.length > 512) return null;
+  if (typeof sess.login !== "string" ||
+      !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(sess.login)) return null;
+  if (!Number.isSafeInteger(sess.uid) || sess.uid <= 0) return null;
+  if (!Number.isSafeInteger(sess.exp) || sess.exp <= now) return null;
+  if (!Number.isSafeInteger(sess.iat) || sess.iat > now + 300 ||
+      sess.exp - sess.iat > SESSION_MAX_AGE + 300) return null;
+  return { ...sess, avatar: typeof sess.avatar === "string" ? sess.avatar : "" };
 }
 
 /* v161 upstream-failure system: ghFetch NEVER throws. A GitHub

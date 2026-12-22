@@ -291,3 +291,5 @@
 - v159 上游形状守卫：live-feed/following-feed/auth callback/getStarred 全部 GitHub JSON 先验形状（非数组/坏 JSON 降级空，不 500）；following login 过滤合法字符集才拼搜索查询；related 语言限定词加引号（`language:"C++"`，裸 `language:C++`/`C#` 查询失效），topic 限合法字符集。
 - v160 变更单飞体系：同一目标同时只允许一个在途变更（mutationInFlight/beginMutation/endMutation），星标/关注/复刻/评论发送/举报/删除全入口同门；连点/回车重入一律 no-op，禁乐观更新与乱序请求打架（UI 与 GitHub 相反、粉丝数漂移、评论重复发）。统计接口 /api/stats 同源且须有 Origin/Sec-Fetch-Site 实证，禁跨站 beacon 灌计数烧 AE 写额度。follow 状态查询 204/404 才下结论，401/限流/5xx 如实报错禁误报未关注；profile login 与 follow 同一 GitHub 字符集。话题页语言限定词加引号（language:"C++"）。
 - v161 上游失败体系：ghFetch 永不抛错（GitHub 超时/断网 = 合成 502 Response，调用方走既有 !ok/status 分支：变更干净报错、profile partial、auth/me 保会话、live 源静默跳过），禁未捕获 500 HTML；live/following 搜索统一走 ghFetch 禁直连 fetch api.github.com；评论 D1 故障 = 干净 503 JSON；资讯 fetchPublicHttps 网络失败 = null 跳源。
+
+- v162 会话/Cookie/SW/限流体系：密钥缺失 fail-closed（禁空字符串派生可公开计算的封印密钥伪造会话）；会话形状全验（token/login/uid/iat/exp，exp 必填且时长不超 90 天）；cookie 改 __Host- 前缀（浏览器强制 Secure+Path=/+无 Domain，子域不能投毒 gg_session/gg_oauth），旧名只读迁移、每次写入清旧名，json() 支持多 Set-Cookie；SW SHELL 资源版本必须与 index ?v= 同步（守卫锁死，禁离线旧壳配新页面）；评论限流 3/min+20/h 改单语句条件 INSERT 原子执行，禁 count-then-insert 并行绕过。

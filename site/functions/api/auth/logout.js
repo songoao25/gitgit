@@ -1,6 +1,6 @@
 /* POST /api/auth/logout — clear the session cookie and best-effort revoke
    the GitHub grant so the token stops working everywhere. */
-import { getSession, sessionCookie, oauthCookie, sameOrigin } from "../../_lib/session.js";
+import { getSession, sessionCookie, oauthCookie, legacySessionCookieClear, legacyOauthCookieClear, sameOrigin } from "../../_lib/session.js";
 
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return new Response(JSON.stringify({ error: "cross-origin" }), { status: 403, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -26,6 +26,8 @@ export async function onRequestPost({ request, env }) {
     "Cache-Control": "no-store",
   });
   headers.append("Set-Cookie", sessionCookie("", 0));
+  headers.append("Set-Cookie", legacySessionCookieClear());
   headers.append("Set-Cookie", oauthCookie("", 0));
+  headers.append("Set-Cookie", legacyOauthCookieClear());
   return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
 }
