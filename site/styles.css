@@ -4871,3 +4871,11 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    focus on view change; no full-screen outline (next Tab lands on
    the first real control, whose :focus-visible ring shows). */
 #feed:focus, section[tabindex="-1"]:focus { outline: none; }
+
+/* v192 unified secondary-page scroll system: every VIEW_ELS page
+   gets the same height/overflow contract. #notifications lacked
+   height, so >1 screen of notifications was unreachable (body
+   overflow hidden). Selector list must mirror VIEW_ELS. */
+#profile, #discover, #settings, #search, #library, #notifications {
+  height: 100svh; overflow-y: auto; scrollbar-width: none; touch-action: pan-y;
+}

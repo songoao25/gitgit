@@ -20,6 +20,15 @@
 /icon-512.png
   Cache-Control: public, max-age=86400
 
+/icon-180.png
+  Cache-Control: public, max-age=86400
+
+/icon-maskable-512.png
+  Cache-Control: public, max-age=86400
+
+/favicon.ico
+  Cache-Control: public, max-age=86400
+
 /qr.js
   Cache-Control: public, max-age=31536000, immutable
 

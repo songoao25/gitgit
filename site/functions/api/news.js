@@ -159,6 +159,7 @@ function safePublicHttpsUrl(raw, base) {
       host === "localhost" || host.endsWith(".localhost") ||
       host.endsWith(".local") || host.endsWith(".internal") ||
       host === "metadata.google.internal" ||
+      host === "songsong.win" || host.endsWith(".songsong.win") || /* v192 own domains never, every hop */
       /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) return null;
   return u;
 }
@@ -178,6 +179,7 @@ function safePublicHttpUrl(raw) {
       !host.includes(".") || host === "localhost" ||
       host.endsWith(".localhost") || host.endsWith(".local") ||
       host.endsWith(".internal") || host === "metadata.google.internal" ||
+      host === "songsong.win" || host.endsWith(".songsong.win") ||
       /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) return null;
   return u;
 }
@@ -505,7 +507,7 @@ async function signNewsItems(env, items) {
   const exp = Math.floor(Date.now() / 86400000) * 86400 + ARTICLE_SIG_TTL;
   for (const it of items) {
     /* only https items can pass the article fetch gate */
-    it.article_ok = !!secret && it.url.startsWith("https://");
+    it.article_ok = !!secret && !!safePublicHttpsUrl(it.url); /* v192 own-domain excluded too */
     if (it.article_ok) {
       it.exp = exp;
       it.sig = await articleSig(secret, it.url, exp);
@@ -535,6 +537,14 @@ export async function onRequestGet({ request, env }) {
   if (!q || (q.size !== 0 && q.size !== 3))
     return json({ error: "bad param" }, 400);
   if (q.size === 3) {
+    /* v192 canonical cache key: parameter order + exp spelling are
+       part of the edge cache key; 18 variants of one signed URL
+       each re-fetched the article. Only article,exp,sig order and
+       no-leading-zero exp are accepted. */
+    const rawQuery = new URL(request.url).search.slice(1);
+    if (!/^article=[^&]+&exp=\d+&sig=[0-9a-f]{64}$/.test(rawQuery) ||
+        q.get("exp") !== String(Number(q.get("exp"))))
+      return json({ error: "bad param" }, 400);
     const articleUrl = q.get("article");
     if (articleUrl.length > 2048 || !/^\d{1,12}$/.test(q.get("exp")) ||
         !/^[0-9a-f]{64}$/.test(q.get("sig")) || !safePublicHttpsUrl(articleUrl))

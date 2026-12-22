@@ -23,3 +23,4 @@ CREATE INDEX IF NOT EXISTS idx_comments_uid ON comments(uid, created_at);
 CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id);
 CREATE INDEX IF NOT EXISTS idx_reports_uid ON comment_reports(uid, created_at);
 CREATE INDEX IF NOT EXISTS idx_comments_status ON comments(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_comments_lower_repo ON comments(lower(repo), status, created_at);

@@ -76,6 +76,8 @@ FILES = [
     "site/index.html", "site/styles.css", "site/app.js",
     "site/robots.txt", "site/favicon.svg", "site/manifest.webmanifest",
     "site/sw.js", "site/qr.js", "site/icon-192.png", "site/icon-512.png",
+    "site/icon-180.png", "site/icon-maskable-512.png", "site/favicon.ico",
+    "ICON.md", "scripts/make-icons.py", "shot-v136.mjs", "comments/schema.sql",
     "site/functions/_lib/enrich.js", "site/functions/_lib/session.js",
     "site/functions/api/star.js", "site/functions/api/fork.js",
     "site/functions/api/follow.js", "site/_redirects",

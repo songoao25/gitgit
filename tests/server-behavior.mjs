@@ -7,6 +7,7 @@ import { makeDeadline, ghFetch, chargeUid, coalescePrivate, json,
 import { onRequestGet as commentsGet, onRequestPost as commentsPost }
   from "../site/functions/api/comments.js";
 import { onRequestGet as newsGet } from "../site/functions/api/news.js";
+import { extractMediaList } from "../site/functions/_lib/enrich.js";
 
 let fails = 0;
 const check = (label, cond) => {
@@ -103,6 +104,37 @@ check("news partial flagged, sources_ok by content",
   news.status === 200 && newsBody.partial === true && newsBody.sources_ok === 5);
 check("news partial short cache",
   (news.headers.get("Cache-Control") || "").includes("s-maxage=300"));
+
+
+/* v192 overflow bucket: 2100 fresh uids, none 429s on first charge */
+let overflowRejected = 0;
+for (let i = 0; i < 2100; i++)
+  if (chargeUid(700000000 + i, [["read", 12]]) !== null) overflowRejected++;
+check("v192 overflow eviction no false 429", overflowRejected === 0);
+
+/* v192 coalesce: in-flight entry survives >512 pressure */
+let slowProduced = 0;
+const slow = async () => { slowProduced++;
+  await new Promise((r) => setTimeout(r, 60)); return json({ ok: true }); };
+const flights = [coalescePrivate("v192:k0", 0, slow)];
+for (let i = 1; i < 520; i++)
+  flights.push(coalescePrivate("v192:k" + i, 0, async () => json({ ok: true })));
+flights.push(coalescePrivate("v192:k0", 0, slow));
+await Promise.all(flights);
+check("v192 coalesce in-flight not evicted", slowProduced === 1);
+
+/* v192 news canonical cache key: reordered params 400, zero fetch */
+fetchCalls = [];
+const variant = await newsGet({ env, request: new Request(
+  "https://gitgit.songsong.win/api/news?exp=9999999999&article=https%3A%2F%2Fexample.com%2Fa&sig=" + "a".repeat(64)) });
+check("v192 news variant order 400", variant.status === 400);
+
+/* v192 enrich media host gate: private/credential media dropped */
+const media = extractMediaList(
+  "![demo](https://127.0.0.1:8443/demo.png) ![shot](https://192.168.1.1/screenshot.png) " +
+  "![ok](https://cdn.example.com/big-screenshot.png)", "a/b", "main");
+check("v192 enrich private media dropped",
+  media.length === 1 && media[0].u.includes("cdn.example.com"));
 
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
 process.exit(fails ? 1 : 0);

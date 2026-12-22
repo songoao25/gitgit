@@ -422,18 +422,30 @@ let historyList = cleanEntryList("history", 120); // [{full_name, ts}] newest fi
    (thousands of strings) synchronously on the snap frame janked
    fast swiping. Mark dirty, coalesce 500ms, flush on hide. */
 let persistTimer = 0, persistDirty = false;
+/* v192 cross-tab: write only keys whose value changed since this
+   tab last wrote/loaded them. Whole-snapshot writeback let a stale
+   tab silently roll back another tab's block/later/unfollow. */
+const prefSnapshot = new Map();
 function writePrefs() {
   persistDirty = false;
-  store.set("blockedAuthors", [...blockedAuthors].slice(-500));
-  store.set("later", laterList.slice(0, 500));
-  store.set("history", historyList.slice(0, 120));
-  store.set("saved", [...localSaved].slice(-500));
-  store.set("notInterested", [...notInterested].slice(-500));
-  store.set("seen", [...seen].slice(-800));
-  store.set("langTaste", langPref);
-  store.set("topicPref", topicPref);
-  store.set("authorPref", authorPref);
-  store.set("following", [...followingSet].slice(-500));
+  const entries = [
+    ["blockedAuthors", [...blockedAuthors].slice(-500)],
+    ["later", laterList.slice(0, 500)],
+    ["history", historyList.slice(0, 120)],
+    ["saved", [...localSaved].slice(-500)],
+    ["notInterested", [...notInterested].slice(-500)],
+    ["seen", [...seen].slice(-800)],
+    ["langTaste", langPref],
+    ["topicPref", topicPref],
+    ["authorPref", authorPref],
+    ["following", [...followingSet].slice(-500)],
+  ];
+  for (const [k, v] of entries) {
+    const text = JSON.stringify(v);
+    if (prefSnapshot.get(k) === text) continue;
+    prefSnapshot.set(k, text);
+    store.set(k, v);
+  }
 }
 function persistPrefs() {
   persistDirty = true;
@@ -1473,7 +1485,7 @@ function wireTranslate(textEl, original, onTranslated, prio = 3) {
 /* ONE translation toggle component site-wide: same quiet text button, */
 /* v141 label = current state （松松定版）: showing translation reads
    已翻译， tap restores 原文； showing original reads 原文， tap back. */
-const trToggleHTML = () =>
+const trToggleHTML = () => !trSettings().auto ? "" : /* v192 auto off: no lying toggle */
   `<button class="tr-toggle" type="button" aria-pressed="${trShowOriginal()}">${trShowOriginal() ? (LANG === "zh" ? "原文" : "Original") : (LANG === "zh" ? "已翻译" : "Translated")}</button>`;
 /* News is Chinese-only on card AND detail (松松定版): English */
 const trShowOriginal = () => store.get("trShowOriginal", false) === true;
@@ -1511,6 +1523,8 @@ function wireNewsZh(textEl, original, quiet, prio = 3) {
   original = decodeEnt(original || "");
   if (!textEl || !original) return;
   textEl.dataset.trOriginal = original;
+  if (!trSettings().auto) { trSetState(textEl, "done"); /* v192 same auto gate as wireTranslate */
+    textEl.textContent = original; return; }
   if (!needsTranslate(original)) { trSetState(textEl, "done");
     textEl.textContent = original; return; }
   const hit = trCacheGet(trCacheKey(textLang(original) || "", trTargetCode(), original));
@@ -1897,10 +1911,23 @@ function refreshStarBtn(card) {
   const it = itemByFull.get(full);
   const cnt = btn.querySelector(".rail-count");
   if (cnt && it) cnt.textContent = fmt(it.stars); /* v180 optimistic count visible */
+  repaintStar(full);
+}
+/* v192 detail/rail star repaint independent of a feed card: from
+   search/profile/history the repo may not be in the feed, and the
+   button used to keep showing the opposite state. */
+function repaintStar(full) {
+  const on = isStarred(full);
   document.querySelectorAll("#drStar, #detailStar").forEach((b) => {
     if (b.dataset.full && b.dataset.full !== full) return;
     b.innerHTML = `${on ? ICONS.star : ICONS.starOutline}${T.save}`;
     b.setAttribute("aria-pressed", String(on));
+  });
+  document.querySelectorAll(`.card[data-full="${CSS.escape(full)}"] .act-star`).forEach((btn) => {
+    btn.classList.toggle("starred", on);
+    btn.setAttribute("aria-pressed", String(on));
+    const icon = btn.querySelector(".rail-icon");
+    if (icon) icon.innerHTML = on ? ICONS.star : ICONS.starOutline;
   });
 }
 /* v117 content-density system: one score from real text volume */
@@ -3403,6 +3430,7 @@ async function setStarOnce(it, card, want) {
   const full = it.full_name;
   // optimistic
   if (want) { auth.starred.add(full); it.stars += 1; } else { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
+  repaintStar(full); /* v192 even with no feed card */
   if (card) {
     refreshStarBtn(card);
     if (want) {
@@ -3419,7 +3447,7 @@ async function setStarOnce(it, card, want) {
     if (res.status === 401) {
       if (want) { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
       else { auth.starred.add(full); it.stars += 1; }
-      if (card) refreshStarBtn(card);
+      repaintStar(full);
       sessionExpired(want ? it : null, want ? "star" : "me");
       return;
     }
@@ -3429,7 +3457,7 @@ async function setStarOnce(it, card, want) {
   } catch {
     if (want) { auth.starred.delete(full); it.stars = Math.max(0, it.stars - 1); }
     else { auth.starred.add(full); it.stars += 1; }
-    if (card) refreshStarBtn(card);
+    repaintStar(full);
     toast(T.starFail);
   }
 }
@@ -3715,7 +3743,7 @@ function renderDeskNav() {
   nav.querySelectorAll("[data-desk]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.desk;
     if (id === "search") openSearch();
-    else if (id === "discover") { showView("discover"); history.pushState(null, "", "/discover"); renderDiscover(); }
+    else if (id === "discover") { showView("discover"); pushRoute("/discover"); renderDiscover(); }
     else if (id === "library") renderLibrary("history", null);
     else if (id === "later") renderLibrary("later", null);
     else if (id === "notifications") openNotifications();
@@ -3766,7 +3794,7 @@ lastFeedH = feedEl.clientHeight;
 let detailToken = 0;
 async function openDetail(it) {
   if (it.kind === "news") return openNewsPost(it);
-  if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; }
+  if (isDesktop() && currentView === "home") { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; } /* v192 rail hidden off-home: sheet instead */
   learnTaste(it, 0.6);
   const token = ++detailToken;
   const t0 = performance.now();
@@ -4492,7 +4520,7 @@ function renderChannels() {
       bumpAuthIntent(); /* v183 */
       freshSeed();
       showView("home");
-      history.pushState(null, "", "/");
+      pushRoute("/");
       nav.querySelectorAll(".chip").forEach((c) => {
         const on = c.dataset.channel === channel;
         c.classList.toggle("active", on);
@@ -4601,7 +4629,7 @@ $("#infoBtn").addEventListener("click", async () => {
   $("#sheetLater")?.addEventListener("click", closeSheet);
   $("#infoSearch").addEventListener("click", () => { closeSheet(); openSearch(); });
   $("#infoDiscover").addEventListener("click", () => {
-    closeSheet(); showView("discover"); history.pushState(null, "", "/discover"); renderDiscover();
+    closeSheet(); showView("discover"); pushRoute("/discover"); renderDiscover();
   });
   $("#infoMe").addEventListener("click", () => {
     closeSheet();
@@ -4699,6 +4727,27 @@ if (window.visualViewport) {
   syncKb();
 }
 renderDeskNav();
+/* v192 breakpoint crossing: channels visibility was computed only
+   in showView, so resizing across 1024 left it blank/stale and
+   focus stranded in now-hidden desk chrome. */
+matchMedia("(min-width: 1024px)").addEventListener?.("change", () => {
+  const ch = $("#channels");
+  if (ch) ch.style.visibility =
+    (currentView === "home" && feedMode === "home") || isDesktop() ? "visible" : "hidden";
+  const ae = document.activeElement;
+  if (ae && ae !== document.body && ae.offsetParent === null && !sheetOpen)
+    VIEW_ELS[currentView]?.focus({ preventScroll: true });
+  if (isDesktop() && currentView === "home") renderDetailRail(settledItem());
+});
+
+/* v192 one navigation entry: same-path pushes stacked duplicate
+   history entries (Back needed N presses). Route pushes dedupe;
+   sheet marker entries keep their own pushState. */
+function pushRoute(path) {
+  const url = new URL(path, location.href);
+  if (location.pathname + location.search === url.pathname + url.search) return;
+  history.pushState(null, "", path);
+}
 
 /* boot ---------- */
 
@@ -4868,13 +4917,13 @@ async function openProfile(login, push = true, tab = "works") {
     renderProfile();
     showView("profile");
     profileEl.scrollTop = profileCtx.scrollTop || 0;
-    if (push) history.pushState(null, "", `/@${login}`);
+    if (push) pushRoute(`/@${login}`);
     return;
   }
   const pgen = ++profileGen;
   const pAuthEpoch = authEpoch, pMutationEpoch = mutationEpoch; /* v187 */
   profileCtx = { login, data: null, tab, scrollTop: 0, fetchedAt: 0, authEpoch };
-  if (push) history.pushState(null, "", `/@${login}`);
+  if (push) pushRoute(`/@${login}`);
   /* Instant paint: cache first, pool second — never a spinner-only page */
   const cached = readProfileCache(login);
   if (cached) {
@@ -4953,7 +5002,7 @@ async function openProfile(login, push = true, tab = "works") {
     profileEl.innerHTML = pageShell({ title: "@" + login, backId: "profileErrBack",
       body: errorState(T.profileError, "profileRetry") });
     $("#profileErrBack")?.addEventListener("click", () => {
-      feedMode = "home"; showView("home"); history.pushState(null, "", "/");
+      feedMode = "home"; showView("home"); pushRoute("/");
     });
     $("#profileRetry")?.addEventListener("click", () => openProfile(login, false, tab));
     return;
@@ -5132,7 +5181,7 @@ function renderProfile() {
   $("#profileHistory")?.addEventListener("click", () => renderLibrary("history"));
   $("#profileLater")?.addEventListener("click", () => renderLibrary("later"));
   $("#profileBack")?.addEventListener("click", () => {
-    feedMode = "home"; showView("home"); history.pushState(null, "", "/");
+    feedMode = "home"; showView("home"); pushRoute("/");
   });
   $("#profileShare")?.addEventListener("click", async () => {
     const url = `${location.origin}/@${u.login}`;
@@ -5201,7 +5250,7 @@ function openAuthorFeed(login, items, startFull, tab, push = true) {
   showView("home");
   backPill.hidden = false;
   feedEl.scrollTop = start ? start.offsetTop : 0;
-  if (push) history.pushState(null, "", `/@${login}?work=${encodeURIComponent(startFull.split("/")[1] || "")}`);
+  if (push) pushRoute(`/@${login}?work=${encodeURIComponent(startFull.split("/")[1] || "")}`);
 }
 
 let discoverLoaded = false, discoverAt = 0, discoverGen = 0; /* v180 */
@@ -5220,7 +5269,7 @@ async function renderDiscover(force = false) {
     <h2 class="discover-title">${T.hotAuthors}</h2>
     <div id="hotAuthors">${loadingState()}</div>
     <button class="about-link" id="aboutLink">gitgit · ${T.settings}</button>` });
-  $("#discoverBack")?.addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
+  $("#discoverBack")?.addEventListener("click", () => { showView("home"); pushRoute("/"); });
   $("#discoverRefresh")?.addEventListener("click", () => renderDiscover(true));
   $("#aboutLink")?.addEventListener("click", () => openSettings());
   discoverEl.querySelectorAll(".discover-chip").forEach((chip) => {
@@ -5230,7 +5279,7 @@ async function renderDiscover(force = false) {
       freshSeed();
       freshSeed();
       showView("home");
-      history.pushState(null, "", "/");
+      pushRoute("/");
       renderChannels();
       loadFeed(true);
     });
@@ -5324,6 +5373,31 @@ addEventListener("storage", (e) => {
     location.reload();
   } else if (e.key === "gitgit:trSettings") {
     location.reload(); /* v173 content language changed in another tab */
+  } else if (e.key?.startsWith("gitgit:")) {
+    /* v192 merge other-tab pref changes into memory (dirty-key
+       writes stop rollback; this stops stale reads). */
+    const k = e.key.slice(7);
+    const reloadSet = (set, cap, lower) => {
+      const fresh = cleanStringSet(k, cap, lower);
+      set.clear(); for (const v of fresh) set.add(v);
+      prefSnapshot.set(k, JSON.stringify([...set].slice(-cap)));
+    };
+    if (k === "blockedAuthors") reloadSet(blockedAuthors, 500, true);
+    else if (k === "following") { reloadSet(followingSet, 500, true); repaintAuthControls?.(); }
+    else if (k === "saved") reloadSet(localSaved, 500, false);
+    else if (k === "notInterested") reloadSet(notInterested, 500, false);
+    else if (k === "seen") reloadSet(seen, 800, false);
+    else if (k === "later") { laterList = cleanEntryList("later", 500);
+      prefSnapshot.set(k, JSON.stringify(laterList.slice(0, 500))); }
+    else if (k === "history") { historyList = cleanEntryList("history", 120);
+      prefSnapshot.set(k, JSON.stringify(historyList.slice(0, 120))); }
+    else if (k === "topicPref" || k === "authorPref" || k === "langTaste") {
+      const target = k === "topicPref" ? topicPref : k === "authorPref" ? authorPref : langPref;
+      const fresh = cleanTasteMap(k, 300);
+      for (const key of Object.keys(target)) delete target[key];
+      Object.assign(target, fresh);
+      prefSnapshot.set(k, JSON.stringify(target));
+    }
   }
 });
 let feedDirty = false; /* v180 settings prefs apply on return home, not under settings */
@@ -5333,7 +5407,7 @@ function markFeedDirty() { if (feedMode === "home") feedDirty = true; }
 function openSettings() {
   renderSettings();
   showView("settings");
-  history.pushState(null, "", "/settings");
+  pushRoute("/settings");
   settingsEl.scrollTop = 0;
 }
 function renderSettings() {
@@ -5406,7 +5480,7 @@ function renderSettings() {
   settingsEl.querySelectorAll("[data-uilang]").forEach((b)=>b.addEventListener("click",()=>{try{localStorage.setItem("gitgit:langPref",b.dataset.uilang)}catch{} location.reload();}));
   settingsEl.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => { applyTheme(b.dataset.theme); renderSettings(); }));
   $("#settingsBack")?.addEventListener("click", () => {
-    showView("home"); history.pushState(null, "", "/");
+    showView("home"); pushRoute("/");
   });
   $("#settingsLogin")?.addEventListener("click", () => { savePending("settings"); openLoginSheet(null, "settings"); });
   $("#trAutoSwitch")?.addEventListener("click", () => {
@@ -5586,7 +5660,7 @@ function newsCardHTML(it) {
 }
 function openNewsPost(it) {
   tuneNewsRatio(0.01);
-  if (isDesktop()) { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; }
+  if (isDesktop() && currentView === "home") { /* v192 rail hidden off-home */ detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; }
   const imgLabel = T.newsImage;
   const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label gallery-label">${imgLabel}</p>
     <div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item">
@@ -5904,7 +5978,10 @@ async function openComments(it, opts = {}) {
     replyTo = null; e.currentTarget.hidden = true;
   });
   const send = async () => {
-    const input = $("#commentInput");
+    /* v192 capture THIS sheet's nodes + reply target: a slow send
+       must not clear the next draft or another sheet's input. */
+    const input = $("#commentInput"), tag = $("#commentReplyTag");
+    const sentReplyTo = replyTo, gen = sheetGen;
     const text = input.value.trim();
     if (!text) return;
     /* v160: Enter bypassed the disabled button and double-posted */
@@ -5915,13 +5992,13 @@ async function openComments(it, opts = {}) {
     try {
       const res = await fetchTimeout("/api/comments", { method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repo: commentKey(it), body: text, parent_id: replyTo }) }, 10000);
+        body: JSON.stringify({ repo: commentKey(it), body: text, parent_id: sentReplyTo }) }, 10000);
       const data = await res.json();
       if (res.status === 429) { toast(T.commentRate); return; }
       if (res.status === 401) { sessionExpired(it, null); return; }
       if (!res.ok) throw new Error(data.error || "failed");
-      input.value = ""; replyTo = null;
-      $("#commentReplyTag").hidden = true;
+      if (input.value.trim() === text) input.value = "";
+      if (replyTo === sentReplyTo) { replyTo = null; if (tag) tag.hidden = true; }
       if (it.kind !== "news") learnTaste(it, 1.5);
       if (data.held) {
         /* v184 keep the held id so the author can withdraw it */
@@ -5932,7 +6009,7 @@ async function openComments(it, opts = {}) {
         load();
       } else load();
     } catch { toast(T.commentFail); }
-    finally { btn.disabled = false; endMutation(key); }
+    finally { if (gen === sheetGen) btn.disabled = false; endMutation(key); }
   };
   $("#commentSend")?.addEventListener("click", send);
   $("#commentInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) send(); });
@@ -5992,7 +6069,7 @@ let searchTab = "repos", searchQuery = "";
 function openSearch() {
   renderSearch();
   showView("search");
-  history.pushState(null, "", "/search");
+  pushRoute("/search");
   /* v191 quick return must not yank focus into hidden search */
   setTimeout(() => { if (currentView === "search") $("#searchInput")?.focus(); }, 60);
 }
@@ -6011,7 +6088,7 @@ function renderSearch() {
     <div id="searchResults">${emptyState(ICONS.search, T.searchHint)}</div>
   </div>`;
   wireSegmented(searchEl, "search");
-  $("#searchBack").addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
+  $("#searchBack").addEventListener("click", () => { showView("home"); pushRoute("/"); });
   searchEl.querySelectorAll("[data-stab]").forEach((b) =>
     b.addEventListener("click", () => { searchTab = b.dataset.stab; renderSearch();
       $("#searchInput")?.focus(); if (searchQuery.trim()) runSearch(searchQuery.trim()); }));
@@ -6079,7 +6156,7 @@ async function renderLibrary(tab, backFn, shown = 30) {
   const token = ++libraryRenderToken;
   if (backFn !== undefined) libraryBackFn = backFn;
   showView("library");
-  if (location.pathname !== "/library") history.pushState(null, "", "/library");
+  if (location.pathname !== "/library") pushRoute("/library");
   const list = (tab === "later" ? laterList : historyList)
     .filter((h) => tab === "later" || !String(h.full_name || "").startsWith("news/"));
   libraryEl.innerHTML = `
@@ -6094,7 +6171,7 @@ async function renderLibrary(tab, backFn, shown = 30) {
   wireSegmented(libraryEl, "library");
   $("#libraryBack").addEventListener("click", () => {
     if (libraryBackFn) { const fn = libraryBackFn; libraryBackFn = null; fn(); }
-    else { showView("home"); history.pushState(null, "", "/"); }
+    else { showView("home"); pushRoute("/"); }
   });
   libraryEl.querySelectorAll("[data-ltab]").forEach((b) =>
     b.addEventListener("click", () => renderLibrary(b.dataset.ltab)));
@@ -6186,7 +6263,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=191") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=192") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -6458,14 +6535,14 @@ async function openNotifications(push = true) {
   if (gen !== notifGen || !authIntentCurrent(intent)) return;
   if (!auth.user) { savePending("notifications"); openLoginSheet(null, "notifications"); return; }
   showView("notifications");
-  if (push) history.pushState(null, "", "/notifications");
+  if (push) pushRoute("/notifications");
   notifEl.innerHTML = pageShell({ title: T.notifications, backId: "notifBack",
     actions: `<button class="btn ghost" id="notifMarkAll">${T.notifMarkAll}</button>`, body: `
     <div class="segmented notif-seg">${[["all", T.notifAll], ["unread", T.notifUnread],
       ["mention", T.notifMention], ["participating", T.notifParticipating]]
       .map(([k, label]) => `<button data-f="${k}" class="${k === notifFilter ? "active" : ""}" aria-pressed="${k === notifFilter}">${label}</button>`).join("")}</div>
     <div id="notifList">${loadingState()}</div>` });
-  $("#notifBack")?.addEventListener("click", () => { showView("home"); history.pushState(null, "", "/"); });
+  $("#notifBack")?.addEventListener("click", () => { showView("home"); pushRoute("/"); });
   notifEl.querySelectorAll(".notif-seg button").forEach((btn) =>
     btn.addEventListener("click", () => {
       notifFilter = btn.dataset.f;

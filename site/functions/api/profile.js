@@ -53,7 +53,7 @@ export async function onRequestGet({ request, env }) {
   const login = q.get("login");
   return coalescePrivate(`profile:${await tokenSlot(gate.sess)}:${login.toLowerCase()}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => profile(gate.sess, login),
-    { uid: gate.sess.uid, charges: [["read", 6]] }); /* v191 */
+    { uid: gate.sess.uid, charges: [["read", 8]] /* v192 */ }); /* v191 */
 }
 
 async function profile(sess, login) {

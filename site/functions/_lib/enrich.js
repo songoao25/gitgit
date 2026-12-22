@@ -19,8 +19,23 @@ function resolveMedia(url, fullName, branch) {
   if (!url) return null;
   url = url.trim().replace(/^<|>$/g, "").split(/\s+/)[0];
   if (!url || url.startsWith("data:")) return null;
-  if (/^https?:\/\//i.test(url)) return url;
-  if (url.startsWith("//")) return "https:" + url;
+  if (/^https?:\/\//i.test(url) || url.startsWith("//")) {
+    /* v192 same host gate as news cleanNewsImg: README media is
+       handed to every visitor's browser; private/credential/
+       odd-port/IP-literal hosts are dropped, not rendered. */
+    let u;
+    try { u = new URL(url.startsWith("//") ? "https:" + url : url); }
+    catch { return null; }
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    if (u.protocol !== "https:" || u.username || u.password ||
+        (u.port && u.port !== "443") || !host.includes(".") ||
+        host === "localhost" || host.endsWith(".localhost") ||
+        host.endsWith(".local") || host.endsWith(".internal") ||
+        host === "metadata.google.internal" ||
+        /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":"))
+      return null;
+    return u.href;
+  }
   // relative to repo root README
   const clean = url.replace(/^\.\//, "").replace(/^\//, "");
   const parts = [];

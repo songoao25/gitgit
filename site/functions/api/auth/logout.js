@@ -8,7 +8,7 @@
 import {
   getSession, readSessionCookie, sessionCookie, oauthCookie,
   legacySessionCookieClear, legacyOauthCookieClear, sameOrigin,
-  secretConfig, invalidatePrivate,
+  secretConfig, invalidatePrivate, chargeUid,
 } from "../../_lib/session.js";
 
 export async function onRequestPost({ request, env }) {
@@ -19,7 +19,9 @@ export async function onRequestPost({ request, env }) {
   if (sess?.token) {
     if (!secretConfig(env).oauthConfigured) {
       revokeFailed = true; /* cannot authenticate the revoke call */
-    } else {
+    } else if (chargeUid(sess.uid, [["mutation", 1]]) !== null) {
+      revokeFailed = true; /* v192 replayed cookie must not loop
+         basic-auth grant deletes; local cookie still cleared */
       try {
         const basic = btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`);
         const res = await fetch(`https://api.github.com/applications/${env.GITHUB_CLIENT_ID}/grant`, {

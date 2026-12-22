@@ -28,7 +28,7 @@ export async function onRequestGet({ request, env }) {
   if (gate.response) return gate.response;
   return coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => liveFeed(gate.sess),
-    { uid: gate.sess.uid, charges: [["read", 8], ["search", 4]] }); /* v191 */
+    { uid: gate.sess.uid, charges: [["read", 10], ["search", 4]] /* v192 */ }); /* v191 */
 }
 
 async function liveFeed(sess) {

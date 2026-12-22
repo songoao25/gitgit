@@ -27,7 +27,7 @@ export async function onRequestGet({ request, env }) {
   if (!sess) return json({ configured, user: null, starred: [], starred_ok: true });
   return coalescePrivate(`me:${await tokenSlot(sess)}`, 0,
     () => meResponse(env, sess, configured),
-    { uid: sess.uid, charges: [["read", 8]] }); /* v191 per-uid bucket */
+    { uid: sess.uid, charges: [["read", 12]] /* v192 priced near 17-upstream worst case */ }); /* v191 per-uid bucket */
 }
 
 async function meResponse(env, sess, configured) {

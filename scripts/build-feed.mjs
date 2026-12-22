@@ -129,7 +129,7 @@ async function readCapped(res, cap = 300000) { /* v181 bounded download */
   try { await reader.cancel(); } catch {}
   return out.slice(0, cap);
 }
-async function enrichOne(item) {
+async function enrichOne(item, zhOnly = false) {
   /* v179: stamp only on a definitive answer. A transient failure
      (network/timeout/5xx) used to stamp enriched_at anyway, locking
      stale/no media in for 7 days; now it back-dates the stamp so
@@ -142,7 +142,7 @@ async function enrichOne(item) {
   let definitive = false;
   const readmeNames = ["README.md", "README.markdown", "README.rst", "README", "readme.md"];
   let sawTransient = false, found = false;
-  for (const name of readmeNames) {
+  for (const name of zhOnly ? [] : readmeNames) { /* v192 zh-only: no main README refetch */
     if (found) break;
     try {
       const res = await fetch(rawRepoUrl(item.full_name, item.default_branch, name),
@@ -168,7 +168,7 @@ async function enrichOne(item) {
       definitive = true; /* only after read+parse succeeded */
     } catch { sawTransient = true; /* try next candidate / retry cycle */ }
   }
-  if (!found && !sawTransient) { /* every candidate 404: README gone */
+  if (!zhOnly && !found && !sawTransient) { /* every candidate 404: README gone */
     definitive = true;
     item.summary = null; item.media = null; item.media_list = [];
     item.install = null; item.deploy = []; item.hook = cleanDescription(item.description);
@@ -206,7 +206,9 @@ async function enrichOne(item) {
       : Date.now() - 29 * DAY).toISOString(); /* transient: retry in ~1d, not 30 */
   }
   if (!item.hook) item.hook = cleanDescription(item.description);
-  item.enriched_at = new Date(definitive ? Date.now()
+  /* v192: zh-only probe must not restamp enriched_at (393 missing
+     zh stamps would synchronise the whole pool's 7d expiry). */
+  if (!zhOnly) item.enriched_at = new Date(definitive ? Date.now()
     : Date.now() - 7 * DAY + 6 * 3600000).toISOString();
 }
 
@@ -535,7 +537,13 @@ async function main() {
     const age = it.zh_checked_at ? now - Date.parse(it.zh_checked_at) : Infinity;
     return !it.summary_zh ? age > 30 * DAY : age > 7 * DAY;
   };
-  const candidates = items.filter((it) => stale(it) || zhDueItem(it)).slice(0, enrichCap);
+  /* v192 zh stampede guard: 393/420 legacy items lack zh_checked_at,
+     so zhDue alone flooded the 360 cap and starved stale enrich.
+     Stale first; zh-only capped 60/build (~7 builds to clear). */
+  const staleItems = items.filter(stale);
+  const zhOnlyItems = items.filter((it) => !stale(it) && zhDueItem(it)).slice(0, 60);
+  const candidates = [...staleItems, ...zhOnlyItems].slice(0, enrichCap);
+  const zhOnlySet = new Set(zhOnlyItems);
   if (enrichCap < 360) console.log(`enrich budget shrunk to ${enrichCap} candidates (deadline)`);
   let done = 0;
   const queue = [...candidates];
@@ -543,7 +551,7 @@ async function main() {
     while (queue.length) {
       if (remainingMs() < 45000) break; /* publish what we have */
       const it = queue.shift();
-      await enrichOne(it);
+      await enrichOne(it, zhOnlySet.has(it));
       if (++done % 60 === 0) console.log("enriched", done, "/", candidates.length);
     }
   }));

@@ -536,12 +536,13 @@ const privateSlots = new Map();
    Keyed by uid (sealed cookie, unforgeable), never tokenSlot, so
    re-login does not reset the allowance. */
 const BUCKETS = {
-  read: { capacity: 180, refillPerSec: 2 },
+  read: { capacity: 240, refillPerSec: 2 }, /* v192 capacity up with v192 costs, burst preserved */
   search: { capacity: 30, refillPerSec: 0.5 },
   mutation: { capacity: 30, refillPerSec: 0.5 },
   fork: { capacity: 3, refillPerSec: 1 / 600 },
 };
 const uidBuckets = new Map(); /* `${bucket}:${uid}` -> {tokens, at} */
+/* v192 overflow: hard cap + oldest-first batch eviction below. */
 export function chargeUid(uid, charges) {
   /* charges: [[bucket, cost], ...] — all-or-nothing: a rejected
      charge deducts nothing. Returns null when allowed, else
@@ -555,18 +556,18 @@ export function chargeUid(uid, charges) {
     let b = uidBuckets.get(key);
     if (!b) {
       if (uidBuckets.size >= 2048) {
-        /* only evict refilled buckets: evicting a drained one hands
-           the abuser a reset. If none can go, the new uid shares a
-           conservative overflow bucket instead of passing free. */
-        for (const [k, v] of uidBuckets) {
-          const s = BUCKETS[k.split(":")[0]];
-          if (v.tokens + ((now - v.at) / 1000) * s.refillPerSec >= s.capacity)
-            uidBuckets.delete(k);
-          if (uidBuckets.size < 2048) break;
+        /* v192 hard cap with oldest-first eviction in one batch:
+           refilled-only eviction + per-uid overflow entries grew
+           the map unbounded and 429'd legitimate new users.
+           Evicting a drained bucket resets its allowance — accepted
+           tradeoff, uid is a real GitHub account, not free to mint. */
+        let evict = 128;
+        for (const k of uidBuckets.keys()) {
+          uidBuckets.delete(k);
+          if (--evict <= 0) break;
         }
       }
-      b = uidBuckets.get(key) ||
-        { tokens: uidBuckets.size >= 2048 ? Math.min(10, spec.capacity) : spec.capacity, at: now };
+      b = { tokens: spec.capacity, at: now };
       uidBuckets.set(key, b);
     }
     const tokens = Math.min(spec.capacity,
@@ -619,9 +620,12 @@ export async function coalescePrivate(key, ttlMs, producer, charge = null) {
     };
     promise.then((r) => { if (ttlMs <= 0 || r.status >= 400) drop(); }, drop);
     if (privateSlots.size > 512) {
-      for (const [k, v] of privateSlots) if (v.exp <= now) privateSlots.delete(k);
-      while (privateSlots.size > 512)
-        privateSlots.delete(privateSlots.keys().next().value);
+      /* v192 evict only completed+expired entries: deleting an
+         in-flight/dead entry breaks single-flight + wait-out
+         (joiner reruns producer, old result can land late).
+         Over-limit flights stay; map shrinks as they settle. */
+      for (const [k, v] of privateSlots)
+        if (k !== key && !v.dead && v.exp <= now) privateSlots.delete(k);
     }
   }
   const r = await entry.promise;
