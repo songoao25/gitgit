@@ -423,4 +423,6 @@ check("v132 news/project kind split", app.includes("function renderNewsRail") &&
 check("v133 audit batch routes+states", readFileSync(new URL("../site/_redirects", import.meta.url),"utf8").includes("/notifications / 200") && app.includes('location.pathname === "/notifications"') && app.includes("toggleLater(it)") && app.includes("entry.news") && app.includes("searchToken") && app.includes("e.isComposing") && app.includes('cache: "no-store"') && css.includes('body:not([data-view="home"]) #detailRail'));
 check("v133 motion no hard cut", css.includes("@keyframes rail-in") && css.includes("rail-enter") && app.includes("paintedFull") && css.includes("prefers-reduced-motion"));
 check("v134 ptr home feed only", app.includes('feedMode === "home" /* v134 PTR'));
+check("v135 audit batch2", app.includes("v135 carousel pauses") && app.includes("x.k === \"og\"") && app.includes("no rewind replay") && app.includes("only current slide plays") && app.includes("PTR zone map") && css.includes("v135 audit batch 2") && css.includes("initial-value: #10151d"));
+check("v136 swipe+smart+rail", app.includes("lock compensation") && app.includes("spring snap") && app.includes("no repeated hook") && app.includes("whole tags within width budget") && css.includes(".carousel.dragging, .carousel.snapping") && css.includes("NO disc, NO mask"));
 process.exit(fails ? 1 : 0);

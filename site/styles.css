@@ -2463,9 +2463,9 @@ body.squircle-fallback .settings-card, body.squircle-fallback .author-row {
    zero-trace translation ----------
    Apple Music wash: --amb-a/b/c sampled from current media, mixed
    toward theme base in JS; @property makes the retint cross-fade. */
-@property --amb-a { syntax: "<color>"; inherits: true; initial-value: var(--c-9909c903); }
-@property --amb-b { syntax: "<color>"; inherits: true; initial-value: var(--c-6167b6b9); }
-@property --amb-c { syntax: "<color>"; inherits: true; initial-value: var(--c-ec4701a3); }
+@property --amb-a { syntax: "<color>"; inherits: true; initial-value: #10151d; }
+@property --amb-b { syntax: "<color>"; inherits: true; initial-value: #0d1117; }
+@property --amb-c { syntax: "<color>"; inherits: true; initial-value: #0a0e14; }
 html[data-theme="light"] {
   --amb-a: #eef2f7; --amb-b: #f6f8fa; --amb-c: #e8edf3;
 }
@@ -5632,3 +5632,37 @@ body:not([data-view="home"]) .settings-wrap {
 .settings-card .segmented:has(> button:nth-of-type(5)) button.active {
   background: var(--text); color: var(--bg);
 }
+
+/* v135 audit batch 2: desktop left nav survives secondary views;
+   news body readable/selectable in rail; news image contain;
+   left/right safe areas; short-screen rail compact. */
+@media (min-width: 1024px) {
+  body[data-view="profile"] #topbar { display: flex !important; }
+  body:not([data-view="home"]) #channels { display: flex !important; }
+  body:not([data-view="home"]) .topbar-shell { justify-content: flex-start !important; }
+}
+.news-body p { margin: 0 0 14px; user-select: text; -webkit-user-select: text; }
+.news-img { object-fit: contain !important; }
+:root { --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px); }
+.topbar-shell { padding-left: calc(var(--sp-16) + var(--safe-left)); padding-right: calc(var(--sp-16) + var(--safe-right)); }
+@media (max-height: 700px) {
+  .rail-actions { gap: 6px !important; }
+  .rail-btn { height: 48px !important; }
+}
+.news-smart-cover { border-radius: var(--r-xl); }
+
+/* v136 swipe smoothness + smart card + rail no mask.
+   scroll-snap suspended while finger/spring owns the track. */
+.carousel.dragging, .carousel.snapping { scroll-snap-type: none !important; }
+.carousel { will-change: scroll-position; }
+.topic-row { flex-wrap: nowrap; overflow: hidden; }
+.topic-row .topic-chip, .topic-row .smart-chip { flex: none; white-space: nowrap; }
+/* side rail: NO disc, NO mask, NO backing — icon+label only */
+.rail-btn .circle, .rail-btn.starred .circle, .rail-btn:active .circle {
+  background: transparent !important; border: 0 !important;
+  box-shadow: none !important; backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.rail-actions { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.info-stats { gap: var(--sp-22); }
+.info-hook p { font-size: 17px; line-height: 1.55; }

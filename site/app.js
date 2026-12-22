@@ -1123,7 +1123,7 @@ function carouselSlides(it) {
     return [...list.slice(0, 4), ...info, og].slice(0, 7);
   }
   /* no README visuals: smart info carousel, never an empty cover */
-  const info = [{ t: "info", k: "hook", text: shortHook(it) }];
+  const info = [{ t: "info", k: "hook", text: cardSummary(it) || shortHook(it) }]; /* v136 no repeated hook */
   if (it.install) info.push({ t: "info", k: "install", text: it.install });
   info.push({ t: "info", k: "stats", text: `${fmt(it.stars)} ★ · ${fmt(it.forks)} ⑂${it.language ? " · " + it.language : ""}` });
   return [og, ...info];
@@ -1174,21 +1174,20 @@ function slideFallbackHTML(it) {
 }
 function infoSlideHTML(x, it) {
   if (x.k === "stats") return `<div class="info-slide info-stats">
-    <span class="info-label">${ICONS.star}${esc(it.owner)} / ${esc(it.name)}</span>
-    <p class="info-hookline">${esc(shortHook(it))}</p>
+    <span class="info-label">${ICONS.star}${LANG === "zh" ? "项目数据" : "Project data"}</span>
     <div class="info-stat-grid">
       <span><b>${fmt(it.stars)}</b><small>${T.save}</small></span>
       <span><b>${fmt(it.forks)}</b><small>${T.fork}</small></span>
       ${it.language ? `<span class="info-stat-text"><b>${esc(it.language)}</b><small>${LANG === "zh" ? "语言" : "Language"}</small></span>` : ""}
     </div>
     ${(it.license || freshness(it)) ? `<div class="info-meta-row">${it.license ? `<span>${esc(it.license)} License</span>` : ""}${freshness(it) ? `<span>${esc(freshness(it))}</span>` : ""}</div>` : ""}
-    ${(it.topics||[]).length ? `<div class="info-topics">${it.topics.slice(0,6).map(t=>`<span class="topic-chip">${esc(t)}</span>`).join("")}</div>` : ""}
+    ${whoFor(it).length ? `<div class="info-topics">${whoFor(it).slice(0,3).map(t=>`<span class="topic-chip">${esc(t)}</span>`).join("")}</div>` : ""}
     </div>`;
   if (x.k === "install") return `<div class="info-slide info-install">
     <span class="info-label">${ICONS.code}${T.install}</span>
     <code>${esc(x.text || "")}</code></div>`;
   return `<div class="info-slide info-hook">
-    <span class="info-label">${ICONS.compass}${esc(it.owner)} / ${esc(it.name)}</span>
+    <span class="info-label">${ICONS.compass}${LANG === "zh" ? "它能做什么" : "What it does"}</span>
     <p>${esc(x.text || "")}</p></div>`;
 }
 function slideHTML(x, first, it) {
@@ -1284,9 +1283,14 @@ function cardHTML(it) {
         ${fresh ? `<span>${esc(fresh)}</span>` : ""}
         ${needsTranslate(shortHook(it) + " " + cardSummary(it)) ? trToggleHTML() : ""}
       </div>
-      ${(smart.length || topics.length) ? `<div class="topic-row">${smart.slice(0, 1).map((t) =>
-        `<span class="smart-chip">${esc(t)}</span>`).join("")}${topics.filter((t)=>t.length<=22).slice(0, smart.length ? 2 : 3).map((t) =>
-        `<button class="topic-chip" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
+      ${(() => { /* v136 tags: whole tags within width budget, never clipped */
+        const all = [...smart.slice(0,1).map(t=>({t,smart:1})), ...topics.filter(t=>t.length<=20).map(t=>({t}))];
+        const picked = []; let budget = 34;
+        for (const x of all) { const w = x.t.length + 4; if (w > budget) continue; budget -= w; picked.push(x); if (picked.length >= 3) break; }
+        return picked.length ? `<div class="topic-row">${picked.map(x => x.smart
+          ? `<span class="smart-chip">${esc(x.t)}</span>`
+          : `<button class="topic-chip" data-topic="${esc(x.t)}">${esc(x.t)}</button>`).join("")}</div>` : "";
+      })()}
     </div>
   </div>
   <div class="rail-actions">
@@ -1418,7 +1422,7 @@ function wireCarousel(card, it) {
   };
   const step = () => {
     if (!card.isConnected) return;
-    if (!card.classList.contains("settled") || document.hidden || Date.now() < pauseUntil) { schedule(); return; }
+    if (!card.classList.contains("settled") || document.hidden || Date.now() < pauseUntil || currentView !== "home" || sheetOpen || reducedMotion) { schedule(); return; } /* v135 carousel pauses under sheet/other views */
     const idx = curIdx(), x = slides[idx];
     const vid = track.children[idx]?.querySelector("video");
     /* v127 dwell system: stay by content, not one fixed beat —
@@ -1430,12 +1434,13 @@ function wireCarousel(card, it) {
     const wait = x.t === "video" ? Math.min(20000, Math.max(3500, (vid?.duration || 6) * 1000))
       : x.t === "gif" ? 4500
       : x.t === "info" ? Math.min(9000, 3000 + chars * 28)
-      : x.t === "og" ? 2800
-      : x.t === "arch" ? 5200 : 3800;
+      : x.k === "og" ? 2800
+      : x.k === "arch" ? 5200 : 3800; /* v135 dwell reads k, not t */
     timer = setTimeout(() => {
       if (!card.classList.contains("settled") || Date.now() < pauseUntil) { schedule(); return; }
-      const next = (curIdx() + 1) % slides.length;
-      track.scrollTo({ left: next * track.clientWidth, behavior: "smooth" });
+      const cur = curIdx();
+      if (cur >= slides.length - 1) { track.scrollTo({ left: 0, behavior: "auto" }); } /* v135 no rewind replay */
+      else track.scrollTo({ left: (cur + 1) * track.clientWidth, behavior: "smooth" });
       schedule();
     }, wait);
   };
@@ -1455,14 +1460,18 @@ function wireCarousel(card, it) {
     const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
     if (!drag.horiz) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
-      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-      drag.horiz = true; track.classList.add("dragging");
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+      drag.horiz = true; drag.x = t.clientX; drag.sl = track.scrollLeft; /* v136 lock compensation: no jump */
+      track.classList.add("dragging");
     }
     e.preventDefault();
     const now = performance.now();
     if (now > drag.t0) drag.vel = (t.clientX - drag.lx) / Math.max(1, now - drag.t0);
     drag.lx = t.clientX; drag.t0 = now;
-    track.scrollLeft = drag.sl - dx;
+    let target = drag.sl - dx;
+    const max = (slides.length - 1) * track.clientWidth;
+    if (target < 0) target *= 0.35; else if (target > max) target = max + (target - max) * 0.35; /* rubber band */
+    track.scrollLeft = target;
     media.dataset.swipedAt = String(Date.now());
   }, { passive: false });
   const endDrag = () => {
@@ -1474,7 +1483,19 @@ function wireCarousel(card, it) {
     let idx = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
     if (Math.abs(vel) > 0.45) idx += vel < 0 ? 1 : -1;
     idx = Math.max(0, Math.min(slides.length - 1, idx));
-    track.scrollTo({ left: idx * track.clientWidth, behavior: "smooth" });
+    /* v136 spring snap (snappy): velocity-carrying, interruptible,
+       scroll-snap suspended until settled — no snap fighting. */
+    const from = track.scrollLeft, to = idx * track.clientWidth, t0 = performance.now();
+    track.classList.add("snapping");
+    const tick = (now) => {
+      if (drag) { track.classList.remove("snapping"); return; }
+      const k = Math.min(1, (now - t0) / 380);
+      const e = 1 - Math.pow(1 - k, 3);
+      track.scrollLeft = from + (to - from) * e;
+      if (k < 1) requestAnimationFrame(tick);
+      else { track.scrollLeft = to; track.classList.remove("snapping"); }
+    };
+    requestAnimationFrame(tick);
   };
   track.addEventListener("touchend", endDrag, { passive: true });
   track.addEventListener("touchcancel", endDrag, { passive: true });
@@ -1727,7 +1748,10 @@ const observer = new IntersectionObserver((entries) => {
     cards.forEach((c, ci) => {
       c.classList.toggle("settled", ci === idx);
       c.querySelectorAll(".carousel video").forEach((v) => {
-        if (ci === idx) v.play().catch(() => {}); else v.pause();
+        const tr = v.closest(".carousel");
+        const cur = tr ? Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) : 0;
+        const mine = [...tr.children].indexOf(v.closest(".slide"));
+        if (ci === idx && mine === cur) v.play().catch(() => {}); else v.pause(); /* v135 only current slide plays */
       });
     });
     ambFromCard(card);
@@ -1826,6 +1850,7 @@ const observer = new IntersectionObserver((entries) => {
     }, 320);
   };
   feedEl.addEventListener("touchstart", (e) => {
+    if (e.target.closest(".rail-actions,button,.topic-row,a")) return; /* v135 PTR zone map */
     if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home" && feedMode === "home" /* v134 PTR never replaces author/topic/list feed */
         && GestureArbiter.claim("ptr", e.touches[0].identifier)) {
       startY = e.touches[0].clientY; pull = 0; active = true;
@@ -2595,7 +2620,7 @@ function renderDetailRail(it) {
     if (token !== detailRailToken) return;
     rail.dataset.enriched = "1";
     paint({ ...it, ...en });
-  }).catch(() => {});
+  }).catch(() => { if (token === detailRailToken) rail.dataset.enriched = "1"; });
 }
 function renderNewsRail(it, rail) {
   if (detailRailFull === it.full_name && rail.dataset.enriched) return;
@@ -2694,7 +2719,7 @@ for (const ev of ["touchmove", "wheel", "pointerdown"])
     if (ev === "pointerdown" && e.pointerType === "mouse" && e.button !== 0) return;
     e.currentTarget.dataset.userScrolled = "1";
   }, { passive: true });
-addEventListener("resize", () => { fitChannels(); if (isDesktop()) renderDetailRail(settledItem()); });
+let railResizeT = 0; addEventListener("resize", () => { fitChannels(); clearTimeout(railResizeT); railResizeT = setTimeout(() => { if (isDesktop()) renderDetailRail(settledItem()); }, 180); }); /* v135 resize debounce */
 
 let detailToken = 0;
 async function openDetail(it) {
