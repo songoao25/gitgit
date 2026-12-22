@@ -71,10 +71,17 @@ def main():
         try:
             s, html = fetch(SITE + "/")
             s2, live_css = fetch(f"{SITE}/styles.css?v={ver}")
+            # v178: app.js is immutable-cached exactly like styles.css
+            # (v142 poisoned-cache class) and sw.js pins the shell —
+            # readback must verify both contents, not styles alone.
+            s4, live_js = fetch(f"{SITE}/app.js?v={ver}")
+            s5, live_sw = fetch(SITE + "/sw.js")
             s3, auth = fetch(SITE + "/api/auth/me")
             if s == 200 and f"?v={ver}" in html and f"v{ver}" in live_css \
+                    and f"v{ver}" in live_js \
+                    and f"gitgit-shell-v{ver}" in live_sw \
                     and '"configured":true' in auth.replace(" ", ""):
-                print(f"readback OK: index v{ver}, styles content v{ver}, auth configured")
+                print(f"readback OK: index v{ver}, styles+app content v{ver}, sw shell v{ver}, auth configured")
                 break
         except Exception as e:  # noqa: BLE001 - retry propagation
             print("readback retry:", e)

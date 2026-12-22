@@ -62,7 +62,7 @@ FILES = [
     # v175: push_repo.py itself must ship — tests/guards.mjs reads it
     # (serial-lock + pool-exclusion guards); absent from the repo, the
     # guards CI crashed ENOENT on every push while local runs passed.
-    "push_repo.py", "shot-v120.mjs", "shot-v121.mjs",
+    "push_repo.py", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs",
 ]
 
 
@@ -129,26 +129,41 @@ for rel in FILES:
 # base_tree = parent's tree, so files not in FILES (above all the
 # Actions-owned site/feed.json) are preserved instead of being dropped
 # or reverted to a stale local copy.
-s, parent_commit = call("GET", f"/repos/songoao25/gitgit/git/commits/{parent_sha}")
-assert s == 200, (s, parent_commit)
-base_tree = parent_commit["tree"]["sha"]
-s, tree_obj = call("POST", "/repos/songoao25/gitgit/git/trees",
-                   {"tree": tree, "base_tree": base_tree})
-assert s == 201, (s, tree_obj)
-s, commit = call("POST", "/repos/songoao25/gitgit/git/commits", {
-    "message": "gitgit update (system audit batch)",
-    "tree": tree_obj["sha"],
-    "parents": [parent_sha],
-})
-assert s == 201, (s, commit)
-s, ref = call("POST", "/repos/songoao25/gitgit/git/refs",
-              {"ref": "refs/heads/main", "sha": commit["sha"]})
-if s == 422:  # branch exists -> force update
+# v178: the hourly feed bot can land a feed.json commit during the
+# minutes-long blob upload above; the old code then PATCHed with a
+# stale parent, got 422 non-fast-forward, only printed it, and exited
+# 0 — deploy-serial announced success while the repo never updated.
+# Re-read head and rebuild tree/commit on the fresh parent (blobs are
+# already uploaded and reusable); any final non-200 exits non-zero.
+for attempt in range(5):
+    s, head = call("GET", "/repos/songoao25/gitgit/git/refs/heads/main")
+    assert s == 200, (s, head)
+    parent_sha = head["object"]["sha"]
+    s, parent_commit = call("GET", f"/repos/songoao25/gitgit/git/commits/{parent_sha}")
+    assert s == 200, (s, parent_commit)
+    base_tree = parent_commit["tree"]["sha"]
+    s, tree_obj = call("POST", "/repos/songoao25/gitgit/git/trees",
+                       {"tree": tree, "base_tree": base_tree})
+    assert s == 201, (s, tree_obj)
+    s, commit = call("POST", "/repos/songoao25/gitgit/git/commits", {
+        "message": "gitgit update (system audit batch)",
+        "tree": tree_obj["sha"],
+        "parents": [parent_sha],
+    })
+    assert s == 201, (s, commit)
     s, ref = call("PATCH", "/repos/songoao25/gitgit/git/refs/heads/main",
                   {"sha": commit["sha"], "force": False})
-print("ref:", s)
+    print("ref:", s, "attempt", attempt + 1)
+    if s == 200:
+        break
+    if s != 422:
+        sys.exit(f"PUSH FAILED ref update {s}: {ref}")
+    print("head moved during push (feed bot?); rebuilding on fresh parent")
+else:
+    sys.exit("PUSH FAILED: ref update kept returning 422 after 5 attempts")
 s, topics = call("PUT", "/repos/songoao25/gitgit/topics",
                  {"names": ["github", "feed", "swipe", "discovery", "cloudflare-pages",
                             "short-video", "open-source", "web"]})
 print("topics:", s, topics.get("names"))
+assert s == 200, (s, topics)
 print("done https://github.com/songoao25/gitgit")

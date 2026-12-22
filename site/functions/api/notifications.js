@@ -37,7 +37,10 @@ export async function onRequestPatch({ request, env }) {
   const threadId = typeof body.id === "string" || typeof body.id === "number" ? String(body.id) : "";
   if (hasId && !/^\d+$/.test(threadId)) return json({ error: "bad id" }, 400);
   const path = hasId ? `/notifications/threads/${threadId}` : "/notifications";
-  const res = await ghFetch(sess.token, path, { method: "PATCH" });
+  /* v178: GitHub mark-all-read is PUT /notifications; PATCH is only
+     for a single thread. The old shared PATCH made 全部已读 fail
+     with 502 every time. PUT may answer 202 (async) — res.ok covers. */
+  const res = await ghFetch(sess.token, path, { method: hasId ? "PATCH" : "PUT" });
   if (res.status === 401) return json({ error: "unauthorized" }, 401);
   if (!res.ok && res.status !== 205) return json({ error: "github" }, 502);
   return json({ ok: true });

@@ -679,6 +679,11 @@ let sheetMode = "";
 let sheetHist = false, sheetHistSuppress = false, sheetHistUrl = "";
 /* v125 sheet return stack: opening a sheet over another pushes the */
 const sheetStack = [];
+/* v178 poster blob URLs: live while any sheet (incl. return-stack
+   copies of its HTML) can still show them; revoked en masse when
+   the sheet finally closes. The old code never revoked — every
+   preview pinned a 1080x1440 PNG until page unload. */
+const posterUrls = new Set();
 let sheetReopen = null, sheetRestoring = false;
 window.__sheetStack = sheetStack;
 /* v139 sheet focus management: modal takes focus, Tab stays inside, */
@@ -768,6 +773,8 @@ function closeSheet(velocity = 0) {
     return;
   }
   sheetOpen = false;
+  for (const u of posterUrls) URL.revokeObjectURL(u); /* v178 final close only */
+  posterUrls.clear();
   if (sheetHist) {
     sheetHist = false;
     if (history.state?.ggSheet) { sheetHistSuppress = true; history.back(); }
@@ -2983,7 +2990,7 @@ function renderNewsRail(it, rail) {
   rail.querySelector("#nrComment").addEventListener("click", () => openComments(it));
   rail.querySelector("#nrShare").addEventListener("click", () => openNewsSharePreview(it));
   rail.querySelector("#nrLater").addEventListener("click", () => toggleLater(it));
-  fetch(`/api/news?article=${encodeURIComponent(it.url)}`, { signal: AbortSignal.timeout(8000) })
+  fetch(newsArticleUrl(it), { signal: AbortSignal.timeout(8000) })
     .then((r) => r.json())
     .then((art) => {
       if (token !== detailRailToken) return;
@@ -4565,6 +4572,9 @@ function cleanNewsSummary(t) {
     .replace(/\s*\[(?:\.\.\.|…)\]\s*$/, "")
     .replace(/\s+/g, " ").trim();
 }
+/* v178: article fetch carries the list-issued HMAC signature. */
+const newsArticleUrl = (it) =>
+  `/api/news?article=${encodeURIComponent(it.url)}&exp=${it.exp || 0}&sig=${it.sig || ""}`;
 async function loadNews() {
   if (newsCache && Date.now() - newsCacheAt < 900000) return newsCache;
   try {
@@ -4574,7 +4584,8 @@ async function loadNews() {
     newsCache = (data.items || []).map((n, i) => ({
       kind: "news", full_name: "news/" + hashNum(n.url).toString(36), /* comment key is news:<hash>, see commentKey */
       owner: n.source, name: cleanNewsSummary(n.title), title: cleanNewsSummary(n.title), source: n.source,
-      url: n.url, summary: cleanNewsSummary(n.summary), image: n.image, published: n.published,
+      url: n.url, sig: n.sig || "", exp: n.exp || 0, /* v178 signed article fetch */
+      summary: cleanNewsSummary(n.summary), image: n.image, published: n.published,
       stars: 0, forks: 0, topics: [], channels: ["news"],
     }));
     newsCacheAt = Date.now();
@@ -4641,7 +4652,7 @@ function openNewsPost(it) {
   if (it.summary) wireNewsZh($("#newsBody p"), it.summary);
   /* Full text in-site: RSS only carries an excerpt ending in [...]; */
   const newsToken = (openNewsDetail._t = (openNewsDetail._t || 0) + 1);
-  fetchTimeout(`/api/news?article=${encodeURIComponent(it.url)}`, {}, 10000)
+  fetchTimeout(newsArticleUrl(it), {}, 10000)
     .then((r) => r.json())
     .then((art) => {
       if (newsToken !== openNewsDetail._t) return;
@@ -4795,6 +4806,12 @@ async function openComments(it) {
     "comments", () => openComments(it));
   $("#commentLoginBtn")?.addEventListener("click", () => { savePending("comment", it); openLoginSheet(it, "comment"); });
   const listEl = $("#commentList");
+  const titleEl = $("#commentsTitle");
+  /* v178 generation token: a slow load for repo A used to rewrite
+     repo B's title (global $("#commentsTitle") after await) and
+     stack A's retry handler on B's button. Capture this sheet's
+     nodes and drop stale completions. */
+  const gen = (openComments._gen = (openComments._gen || 0) + 1);
   const load = async () => {
     try {
       const res = await fetchTimeout(`/api/comments?repo=${encodeURIComponent(commentKey(it))}`, { cache: "no-store" }, 9000);
@@ -4803,15 +4820,17 @@ async function openComments(it) {
       commentCountCache[commentKey(it)] = { n: data.count || 0, ts: Date.now() };
       persistCommentCounts();
       paintCommentCounts();
-      const titleEl = $("#commentsTitle");
+      if (gen !== openComments._gen || !listEl.isConnected) return;
       if (titleEl) titleEl.textContent = data.count
         ? `${T.comments} · ${fmt(data.count)}` : T.comments;
       listEl.innerHTML = data.comments?.length
         ? data.comments.map((c) => commentNode(c, 0)).join("")
         : `<p class="comment-empty">${esc(T.commentEmpty)}</p>`;
       wireCommentActions();
-    } catch { listEl.innerHTML = errorState(T.loadFail, "commentRetry");
-      $("#commentRetry")?.addEventListener("click", load); }
+    } catch {
+      if (gen !== openComments._gen || !listEl.isConnected) return;
+      listEl.innerHTML = errorState(T.loadFail, "commentRetry");
+      listEl.querySelector("#commentRetry")?.addEventListener("click", load); }
   };
   const wireCommentActions = () => {
     listEl.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
@@ -4960,7 +4979,9 @@ function renderSearch() {
   $("#searchInput").addEventListener("input", (e) => {
     clearTimeout(timer);
     const q = e.target.value.trim(); searchQuery = e.target.value;
-    if (!q) { $("#searchResults").innerHTML = emptyState(ICONS.search, T.searchHint); return; }
+    /* v178: clearing must stale the in-flight request too, or the
+       deleted query's results reappear under the empty input. */
+    if (!q) { searchToken++; $("#searchResults").innerHTML = emptyState(ICONS.search, T.searchHint); return; }
     timer = setTimeout(() => runSearch(q), 450);
   });
   $("#searchInput").addEventListener("keydown", (e) => {
@@ -5058,7 +5079,8 @@ async function renderLibrary(tab, backFn, shown = 30) {
       const ne = entry.title ? entry : (entry.news || {});
       return ne.title ? { kind: "news", full_name: entry.full_name,
         owner: ne.source || "", name: ne.title, title: ne.title,
-        source: ne.source || "", url: ne.url || "", summary: ne.summary || "",
+        source: ne.source || "", url: ne.url || "", sig: ne.sig || "", exp: ne.exp || 0,
+        summary: ne.summary || "",
         image: ne.image || "", published: ne.published || 0, stars: 0, forks: 0, topics: [] } : null;
     }
     let it = itemByFull.get(entry.full_name) || feedPool?.byName.get(entry.full_name);
@@ -5087,6 +5109,7 @@ function toggleLater(it) {
   if (i >= 0) { laterList.splice(i, 1); toast(T.laterRemoved); }
   else { laterList.unshift({ full_name: it.full_name, ts: Date.now(),
       ...(it.kind === "news" ? { title: it.title, source: it.source, url: it.url,
+        sig: it.sig || "", exp: it.exp || 0, /* v178 keep signed fetch working from later */
         summary: it.summary, image: it.image, published: it.published } : {}) });
     if (it.kind === "news") tuneNewsRatio(0.02); else learnTaste(it, 1.2); toast(T.laterDone); }
   if (laterList.length > 500) laterList.length = 500;
@@ -5123,7 +5146,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=177") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=178") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -5215,24 +5238,30 @@ async function openPosterPreview(it) {
       <button class="btn" id="posterSave" disabled>${ICONS.image}${T.saveImage}</button>
       <button class="btn" id="posterCopy">${ICONS.check}${T.copyLink}</button>
     </div>`);
+  /* v178 capture THIS sheet's nodes + generation token before the
+     await: global lookups after it let a slow poster A paint into
+     poster B's sheet and stack A's share handler on B's buttons. */
+  const box = $("#posterPreview"), shareBtn = $("#posterShare"),
+    saveBtn = $("#posterSave"), copyBtn = $("#posterCopy");
+  const gen = (openPosterPreview._gen = (openPosterPreview._gen || 0) + 1);
+  const current = () => gen === openPosterPreview._gen && box?.isConnected;
   let built = null, objUrl = null;
   const fail = () => {
-    const box = $("#posterPreview");
-    if (!box) return;
+    if (!current()) return;
     box.innerHTML = `<p class="poster-status">${T.posterFail}</p>
       <button class="btn" id="posterRetry">${T.retry}</button>`;
-    $("#posterRetry")?.addEventListener("click", () => openPosterPreview(it));
+    box.querySelector("#posterRetry")?.addEventListener("click", () => openPosterPreview(it));
   };
   try {
     built = await buildPosterBlob(it);
     objUrl = URL.createObjectURL(built.blob);
-    const box = $("#posterPreview");
-    if (!box) return;
+    if (!current()) { URL.revokeObjectURL(objUrl); return; }
+    posterUrls.add(objUrl);
     box.innerHTML = `<img class="poster-img" src="${objUrl}" alt="${esc(it.full_name)}">`;
-    $("#posterShare").disabled = false;
-    $("#posterSave").disabled = false;
+    shareBtn.disabled = false;
+    saveBtn.disabled = false;
   } catch { fail(); }
-  $("#posterShare")?.addEventListener("click", async () => {
+  shareBtn?.addEventListener("click", async () => {
     if (!built) return;
     const file = new File([built.blob], `gitgit-${it.name}.png`, { type: "image/png" });
     try {
@@ -5243,13 +5272,13 @@ async function openPosterPreview(it) {
       else throw new Error("no_share");
     } catch (e) { if (e?.name !== "AbortError") copyText(url, T.shareCopied); }
   });
-  $("#posterSave")?.addEventListener("click", () => {
+  saveBtn?.addEventListener("click", () => {
     if (!built || !objUrl) return;
     const a = document.createElement("a");
     a.href = objUrl; a.download = `gitgit-${it.name}.png`; a.click();
     toast(T.savedImage);
   });
-  $("#posterCopy")?.addEventListener("click", async () => {
+  copyBtn?.addEventListener("click", async () => {
     copyText(url, T.shareCopied);
   });
 }

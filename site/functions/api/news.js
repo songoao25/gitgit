@@ -240,10 +240,10 @@ function metaImage(html, base) {
   }
   return "";
 }
-async function fetchArticleImage(url) {
+async function fetchArticleImage(url, timeoutMs = 3000) {
   try {
     const got = await fetchPublicHttps(url, {
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(Math.max(250, timeoutMs)),
       headers: { "User-Agent": "Mozilla/5.0 (compatible; gitgit/1.0; +https://gitgit.songsong.win)",
         Accept: "text/html" },
       cf: { cacheTtl: 86400, cacheEverything: true },
@@ -256,13 +256,22 @@ async function fetchArticleImage(url) {
     return metaImage(html, finalUrl);
   } catch { return ""; }
 }
-async function fillArticleImages(items) {
+async function fillArticleImages(items, budgetMs = 3500) {
+  /* v178 total deadline: 48 missing covers at concurrency 6 with a
+     6s per-image timeout could block the list ~48s (client gives up
+     at 10s, work is wasted and never edge-cached). Covers are
+     decoration — after the budget, items return imageless and the
+     typographic cover renders; per-image timeout shrinks to the
+     remaining budget so no worker overruns the deadline. */
+  const deadline = Date.now() + budgetMs;
   const missing = items.filter((it) => !it.image);
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(6, missing.length) }, async () => {
     while (i < missing.length) {
+      const remain = deadline - Date.now();
+      if (remain <= 250) return;
       const it = missing[i++];
-      it.image = await fetchArticleImage(it.url);
+      it.image = await fetchArticleImage(it.url, Math.min(3000, remain));
     }
   }));
   return items;
@@ -405,9 +414,50 @@ async function fetchArticle(rawUrl) {
   } catch { return null; }
 }
 
-export async function onRequestGet({ request }) {
-  const articleUrl = new URL(request.url).searchParams.get("article");
+/* v178 signed article URLs: ?article= used to be an unauthenticated
+   arbitrary-URL fetch proxy (any public https page, random query to
+   bust every cache, no rate limit). The list now HMAC-signs each
+   item URL (14-day expiry, key = the OAuth client secret already in
+   env, never exposed); the article endpoint verifies before fetching.
+   A tampered/randomised URL fails the signature by construction. */
+const ARTICLE_SIG_TTL = 14 * 86400;
+async function articleSig(secret, url, exp) {
+  const key = await crypto.subtle.importKey("raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key,
+    new TextEncoder().encode(`gitgit-news-article\n${exp}\n${url}`));
+  return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function signNewsItems(env, items) {
+  const secret = env?.GITHUB_CLIENT_SECRET || "";
+  const exp = Math.floor(Date.now() / 1000) + ARTICLE_SIG_TTL;
+  if (secret.length < 16) return items; /* no key: article fetch stays closed below */
+  for (const it of items) {
+    it.exp = exp;
+    it.sig = await articleSig(secret, it.url, exp);
+  }
+  return items;
+}
+async function verifyArticleSig(env, url, expRaw, sig) {
+  const secret = env?.GITHUB_CLIENT_SECRET || "";
+  const exp = Number(expRaw);
+  if (secret.length < 16 || !Number.isSafeInteger(exp) ||
+      exp < Math.floor(Date.now() / 1000) ||
+      exp > Math.floor(Date.now() / 1000) + ARTICLE_SIG_TTL + 3600 ||
+      !/^[0-9a-f]{64}$/.test(sig || "")) return false;
+  const want = await articleSig(secret, url, exp);
+  let diff = 0;
+  for (let i = 0; i < 64; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  return diff === 0;
+}
+
+export async function onRequestGet({ request, env }) {
+  const params = new URL(request.url).searchParams;
+  const articleUrl = params.get("article");
   if (articleUrl) {
+    if (!(await verifyArticleSig(env, articleUrl, params.get("exp"), params.get("sig"))))
+      return json({ error: "bad signature" }, 403);
     const art = await fetchArticle(articleUrl);
     if (!art || !art.paragraphs.length)
       return json({ paragraphs: [], image: "", images: [] }, 200,
@@ -439,6 +489,7 @@ export async function onRequestGet({ request }) {
     return perSource[it.source] <= 8;
   }).slice(0, 48);
   await fillArticleImages(capped);
+  await signNewsItems(env, capped); /* v178 */
   /* v177: all-sources-failed empty list gets the short negative
      cache like the article endpoint — the old code pinned an empty
      news list at the edge for 30 minutes on a transient outage. */

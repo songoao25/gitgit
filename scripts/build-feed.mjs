@@ -170,8 +170,13 @@ async function main() {
             hook: old.hook, media: old.media, media_list: old.media_list, install: old.install,
             summary: old.summary, summary_zh: old.summary_zh, deploy: old.deploy, enriched_at: old.enriched_at,
           };
+          /* v178: fresh.channels=[channel] would overwrite old.channels
+             in the assign, making the union below dead code — the
+             `today` tag (not re-derivable by channelTags) was washed
+             out by every later query that also matched the repo. */
+          const prevChannels = old.channels || [];
           Object.assign(old, fresh, keep);
-          old.channels = [...new Set([...(old.channels || []), channel])];
+          old.channels = [...new Set([...prevChannels, channel])];
           old.last_seen = now;
         } else {
           fresh.last_seen = now;

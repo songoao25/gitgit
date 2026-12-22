@@ -4777,3 +4777,8 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    sheet, settledItem spacer-aware, news linear extraction + short
    negative list cache, starred paging by Link header + partial echo
    (logic only, no visual change) */
+
+/* v178 audit batch: comment/search/poster generation tokens, poster
+   blob-url revocation, notifications PUT mark-all, news cover budget
+   + signed article URLs, today channel tag, push ref retry,
+   readback verifies app.js+sw.js (logic only, no visual change) */
