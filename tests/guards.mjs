@@ -453,5 +453,6 @@ check("v144 auth avatar no duplicate initial", css.includes("#authBtn:has(img) .
 check("v145 readme task list no raw text", app.includes("function plainMdText") && app.includes("md-task") && app.includes('data-depth="${it.depth}"') && app.includes("renderMarkdown(buf.join") && css.includes(".md-body .md-task input") && readFileSync(new URL("../site/functions/_lib/enrich.js", import.meta.url),"utf8").includes("\\[[ xX]\\]"));
 check("v146 typo stage ratio + discover pill", css.includes("calc(38svh * 1.6)") && css.includes("calc(42svh * 1.6)") && css.includes(".discover-channels .chip {") && css.includes("corner-shape: round"));
 check("v147 server fetch timeouts + auth single avatar", readFileSync(new URL("../site/functions/api/auth/logout.js",import.meta.url),"utf8").includes("AbortSignal.timeout(5000)") && readFileSync(new URL("../site/functions/api/following-feed.js",import.meta.url),"utf8").includes("AbortSignal.timeout(8000)") && css.includes("#authBtn:has(img) .avatar-fallback { display: none !important; }") && css.includes(".page-shell-head .profile-top-actions .btn { corner-shape: round; }"));
+check("v148 single avatar system", css.includes(".avatar-wrap:has(> img) > .avatar-fallback") && css.includes(".rail-avatar-btn:has(> img) > .avatar-fallback"));
 process.exit(fails ? 1 : 0);
 

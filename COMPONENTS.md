@@ -268,3 +268,5 @@
 - v146 审计批：字标舞台全尺寸真 1.6 比例（宽由高上限推导、居中，禁拉伸空塔）；发现页频道/语言芯片统一 pill 真圆角，话题芯片保持 Primer 24px。
 
 - v147 审计批：服务端 logout/following-feed fetch 全加超时（弱网不挂起）；桌面账号行只显示真实头像（initial fallback 有图必隐藏，量测断言）；PageShell 动作胶囊 corner-shape round 真圆角。
+
+- v148 单头像体系：全站头像 initial fallback 只在无真图时显示（有 img 必隐藏，含侧轨/作者/主页/账号行），禁重复头像。

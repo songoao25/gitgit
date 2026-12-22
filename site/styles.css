@@ -4589,3 +4589,12 @@ body[data-view="discover"] .discover-chip[data-topic] {
   #topbar .topbar-shell #authBtn:has(img) { padding-left: var(--sp-6); gap: var(--sp-8); }
 }
 .page-shell-head .profile-top-actions .btn { corner-shape: round; }
+
+/* v148 audit batch: single-avatar system site-wide — initial fallback
+   shows ONLY when no real avatar image exists (error removes img);
+   never duplicate beside/under a real avatar (松松 screenshot) */
+.avatar-wrap:has(> img) > .avatar-fallback,
+.rail-avatar-btn:has(> img) > .avatar-fallback,
+#authBtn:has(img) .avatar-fallback { display: none !important; }
+.rail-avatar-btn { position: relative; }
+.rail-avatar-btn img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
