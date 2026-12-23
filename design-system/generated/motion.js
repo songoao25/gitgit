@@ -4,6 +4,7 @@
   root.GGDesign.motion = {
     version: "0.1.0",
     integrator: "a = -k * (x - target) - c * v",
+    cssEasings: {"spring":"cubic-bezier(0.34, 1.56, 0.64, 1)","smooth":"cubic-bezier(0.25, 1, 0.5, 1)","snappy":"cubic-bezier(0.34, 1.4, 0.64, 1)"},
     springs: {
       "smooth": { k: 157.9, c: 25.13 },
       "snappy": { k: 157.91, c: 21.36 },

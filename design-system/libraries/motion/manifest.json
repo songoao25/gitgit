@@ -49,5 +49,11 @@
   "reducedMotion": {
     "policy": "apply target immediately",
     "note": "springAnimate 在 reducedMotion 时 apply(to)"
-  }
+  },
+  "cssEasings": {
+    "spring": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+    "smooth": "cubic-bezier(0.25, 1, 0.5, 1)",
+    "snappy": "cubic-bezier(0.34, 1.4, 0.64, 1)"
+  },
+  "cssEasingsNote": "CSS 过渡近似：仅这些公开值可用于 CSS 过渡；JS 弹簧用 springs。"
 }

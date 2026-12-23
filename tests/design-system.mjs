@@ -92,7 +92,8 @@ check('P3a: exactly 3 spring items with unique runtime keys', motion.library ===
 check('P3a: spring k/c match live app.js and stated damping ratio (zeta = c / 2 sqrt(k))', motion.items.every((s) => springRows[s.runtimeKey] && springRows[s.runtimeKey].k === s.k && springRows[s.runtimeKey].c === s.c && Math.abs((s.c / (2 * Math.sqrt(s.k))) - s.dampingRatio) <= 0.01));
 const motionBuild = join(root, 'design-system/build-motion.mjs');
 let mres = spawnSync(node, [motionBuild, '--check'], { encoding: 'utf8' });
-check('P3a: build-motion --check passes (3 springs, parity, drift)', mres.status === 0 && /PASS design motion check: 3 springs/.test(mres.stdout), (mres.stderr || mres.stdout).slice(0, 200));
+check('P3a: build-motion --check passes (3 springs + CSS easings, parity, drift)', mres.status === 0 && /PASS design motion check: 3 springs/.test(mres.stdout), (mres.stderr || mres.stdout).slice(0, 200));
+check('P3c: cssEasings match live --spring/--ease-smooth/--ease-snappy values', motion.cssEasings && readFileSync(join(root, 'site/styles.css'), 'utf8').includes('--spring: ' + motion.cssEasings.spring + ';') && readFileSync(join(root, 'site/styles.css'), 'utf8').includes('--ease-smooth: ' + motion.cssEasings.smooth + ';') && readFileSync(join(root, 'site/styles.css'), 'utf8').includes('--ease-snappy: ' + motion.cssEasings.snappy + ';'));
 const mdir = mkdtempSync(join(tmpdir(), 'gg-ds-motion-'));
 try {
   const out = join(mdir, 'motion.js');
