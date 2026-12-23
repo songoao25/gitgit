@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:19:31+08:00",
+  "method": "ego-browser 2.3.1; live https://gitgit.songsong.win/ v257; called toast/openSheet via page.evaluate, pressed real Escape and Tab keys",
+  "checks": {
+    "toastRegion": {
+      "role": "status",
+      "hidden": true,
+      "text": ""
+    },
+    "toastAfter": {
+      "hidden": false,
+      "text": "design-system interaction probe",
+      "role": "status",
+      "live": null
+    },
+    "sheetOpen": {
+      "hidden": false,
+      "role": "dialog",
+      "modal": "true",
+      "hasProbe": true
+    },
+    "sheetAfterEscape": {
+      "hidden": true
+    },
+    "focusAfterTab": {
+      "tag": "DIV",
+      "id": null,
+      "cls": "media",
+      "focusVisible": true,
+      "outlineStyle": "solid",
+      "outlineWidth": "2px",
+      "outlineColor": "rgb(47, 129, 247)"
+    }
+  },
+  "notes": [
+    "toast uses role=status (implicit polite); no explicit aria-live attribute",
+    "openSheet exposes role=dialog aria-modal=true; Escape closes the layer",
+    "Tab lands on focusable media; :focus-visible matches with 2px solid accent outline rgb(47,129,247) = #2f81f7"
+  ]
+}
