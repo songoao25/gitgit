@@ -9,7 +9,7 @@
    survive, in the same shape it already consumes. */
 import {
   json, ghFetch, validLogin, strictQuery, sessionGate, coalescePrivate, tokenSlot,
-  githubError, githubFailure, isRateLimited, maxRetryAfter,
+  githubError, githubFailure, isRateLimited, maxRetryAfter, retryAfterSeconds,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 import { safeHomepage, safeAvatar } from "../_lib/enrich.js"; /* v200 one URL gate */
@@ -88,7 +88,7 @@ async function profile(sess, login) {
         if (!r.ok) {
           if (r.status === 401) throw githubFailure(r);
           partial = true;
-          if (isRateLimited(r)) rateFailure = r;
+          if (isRateLimited(r) && (!rateFailure || (retryAfterSeconds(r.headers) ?? 0) > (retryAfterSeconds(rateFailure.headers) ?? 0))) rateFailure = r; /* v211 max retry */
           return [];
         }
         const b = await r.json().catch(() => null);

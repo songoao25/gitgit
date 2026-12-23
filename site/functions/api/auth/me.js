@@ -97,8 +97,8 @@ async function renewalIdentity(sess, deadline) {
       retryAfter: retryAfterSeconds(r.headers) };
     if (r.ok) {
       const me = await r.json().catch(() => null);
-      if (me?.id === sess.uid && typeof me.login === "string")
-        return { due: true, login: me.login, avatar: me.avatar_url || sess.avatar };
+      if (me?.id === sess.uid && /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(me.login || ""))
+        return { due: true, login: me.login, avatar: (typeof me.avatar_url === "string" && me.avatar_url.length <= 512) ? me.avatar_url : sess.avatar }; /* v211 cap like callback */
       if (me && me.id !== sess.uid) return { due: false, dead: true };
     }
   } catch { /* transient: keep old cookie, no extension */ }

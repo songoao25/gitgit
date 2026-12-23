@@ -136,8 +136,10 @@ ok("v198 publishDecision stale-escape warns, fresh worse blocks", () => {
     summary: i < enriched ? "s" : null, media_list: i < enriched ? [{ t: "img", u: "https://x/y.png" }] : [] })) });
   const prev = mk(420, 400);
   const degraded = mk(150, 90); /* enriched .6, rust=0 */
-  const stale = publishDecision(degraded, prev, 7 * 3600000);
+  const stale = publishDecision(mk(250, 150), prev, 7 * 3600000);
   assert.equal(stale.block.length, 0); assert.ok(stale.warn.length);
+  /* v211 stale prev healthy items: 420->150 collapse still blocks */
+  assert.ok(publishDecision(degraded, prev, 7 * 3600000).block.length >= 1);
   const fresh = publishDecision(degraded, prev, 3600000);
   assert.ok(fresh.block.length >= 1);
   const notWorse = publishDecision(mk(420, 250), mk(420, 240), 3600000);
@@ -298,7 +300,7 @@ ok("audit P1-2 floor blocks zero-enrich prev<200/candidate<100/no-prev", () => {
   assert.ok(publishDecision(zero(420), { items: [] }, Infinity)
     .block.some((b) => b.includes("hard floor")));
   /* small but genuinely enriched stale pool still publishes */
-  const bestEffort = publishDecision(poolOf(60, 45), poolOf(150, 150),
+  const bestEffort = publishDecision(poolOf(60, 45), poolOf(110, 110),
     7 * 3600000);
   assert.equal(bestEffort.block.length, 0);
   assert.ok(bestEffort.warn.length);

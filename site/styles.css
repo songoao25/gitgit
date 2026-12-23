@@ -5141,3 +5141,5 @@ html.perf-lite body { background-image: none !important; }
 #sheet.sheet-detail:not(.full) { height: min(72dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); max-height: min(72dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); }
 @media (min-width: 1024px) { #sheet.sheet-detail:not(.full) { height: auto; max-height: calc(100dvh - var(--sp-64)); } }
 @media (min-width: 700px) { .rail-actions { width: auto; } .rail-btn { width: auto; min-width: 0; } }
+
+/* v211 audit batch: install gate, homepage gate, retry max, pool collapse */

@@ -260,7 +260,7 @@ const INSTALL_RE = /^(npm|pnpm|yarn|bun|deno|pip|pipx|uv|poetry|brew|cargo|go|do
    one-liner (curl|sh, wget|bash, incl. via sudo), a sudo command,
    or a template placeholder (<pkg>, YOUR_TOKEN, xxx, example.com)
    as the copy-paste install command — skip to the next candidate. */
-const UNSAFE_INSTALL = /(\|\s*(sudo\s+)?(ba|z|fi)?sh\b|\|\s*sudo\b|^\s*sudo\b|\bsudo\s+(apt|apt-get|pacman|dnf|yum|brew|npm|pip|docker|systemctl|rm|chmod|chown)\b)/i;
+const UNSAFE_INSTALL = /(\|\s*(sudo\s+)?(ba|z|fi)?sh\b|\|\s*(sudo|python3?|perl|ruby|node|php)\b|^\s*sudo\b|\bsudo\s+(apt|apt-get|pacman|dnf|yum|brew|npm|pip|docker|systemctl|rm|chmod|chown)\b|--privileged\b|-v\s+\/:\/)/i; /* v211 pipe-to-interpreter + privileged mount */
 const PLACEHOLDER_INSTALL = /(<[^>\s]+>|\byour[-_ ]|\bYOUR[_-]|XXX+|\btodo\b|example\.(com|org)|\.\.\.|placeholder|\$\{[A-Z_]+\}|\busername\b|\bowner\/repo\b)/i;
 export function isSafeInstall(line) {
   return !!line && !UNSAFE_INSTALL.test(line) && !PLACEHOLDER_INSTALL.test(line);
@@ -393,7 +393,9 @@ export function safeHomepage(raw) {
   let u;
   try { u = new URL(withScheme); } catch { return null; }
   const host = u.hostname.toLowerCase().replace(/\.$/, "");
-  if (!/^https?:$/.test(u.protocol) || u.username || u.password ||
+  if (u.protocol !== "https:" || u.username || u.password ||
+      (u.port && u.port !== "443") || host === "songsong.win" ||
+      host.endsWith(".songsong.win") || /* v211 align safeAvatar gate */
       !host.includes(".") || host === "localhost" ||
       host.endsWith(".localhost") || host.endsWith(".local") ||
       host.endsWith(".internal") || host.includes(":") ||

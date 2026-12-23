@@ -646,8 +646,8 @@ export function publishDecision(candidate, prev, prevAgeMs) {
   if (items.length < minViable && prevItems.length >= 200 && !staleEscape)
     block.push(`pool collapsed to ${items.length}`);
   /* v204 relative collapse: prev under 200 could still halve away */
-  if (!staleEscape && prevItems.length >= 100 &&
-      items.length < prevItems.length * 0.5)
+  if (prevItems.length >= 100 &&
+      items.length < prevItems.length * 0.5) /* v211 stale prev items still healthy: collapse gate stays */
     block.push(`pool collapsed ${prevItems.length} -> ${items.length}`);
   if (items.length < minViable && staleEscape && prevItems.length)
     warn.push(`pool shrank to ${items.length}, publishing best-effort (stale prev)`);
