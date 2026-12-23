@@ -90,6 +90,41 @@ export function readSessionCookie(request) {
 export function readOauthCookie(request) {
   return parseCookies(request)["__Host-gg_oauth"] || "";
 }
+/* v218 multi-slot OAuth: one sealed cookie held ONE state, so
+   starting login in a second tab (or a retry) overwrote the
+   first tab's state and its callback failed verification.
+   Slots are keyed by state, capped at 5, expired pruned on
+   every read/write; legacy single-slot payloads migrate. */
+export async function readOauthSlots(env, request) {
+  const sealed = readOauthCookie(request);
+  const data = sealed ? await unsealJSON(env, "gitgit-oauth-v1", sealed) : null;
+  const now = Math.floor(Date.now() / 1000);
+  const slots = {};
+  const eat = (state, verifier, exp) => {
+    if (typeof state === "string" && state.length >= 8 && /* sealed=authenticated */
+        typeof verifier === "string" && verifier.length >= 43 &&
+        Number.isSafeInteger(exp) && exp > now)
+      slots[state] = { verifier, exp };
+  };
+  if (data && typeof data === "object") {
+    if (data.slots && typeof data.slots === "object")
+      for (const [state, s] of Object.entries(data.slots))
+        eat(state, s?.verifier, s?.exp);
+    else eat(data.state, data.verifier, data.exp); /* legacy */
+  }
+  return slots;
+}
+export async function sealOauthSlots(env, slots) {
+  const now = Math.floor(Date.now() / 1000);
+  const live = Object.entries(slots)
+    .filter(([, s]) => s.exp > now)
+    .sort((a, b) => b[1].exp - a[1].exp).slice(0, 5);
+  if (!live.length) return null;
+  const sealed = await sealJSON(env, "gitgit-oauth-v1",
+    { slots: Object.fromEntries(live) });
+  return oauthCookie(sealed, Math.max(1,
+    Math.max(...live.map(([, s]) => s.exp)) - now));
+}
 
 /* ---------- crypto helpers ---------- */
 const enc = new TextEncoder();
@@ -141,12 +176,20 @@ export async function pkceChallenge(verifier) {
 }
 
 /* ---------- session ---------- */
-export async function makeSessionCookie(env, { token, login, avatar, uid, orig_iat }) {
+export async function makeSessionCookie(env,
+  { token, login, avatar, uid, orig_iat, refresh, token_exp }) {
   const now = Math.floor(Date.now() / 1000);
   const orig = Number.isSafeInteger(orig_iat) && orig_iat <= now ? orig_iat : now;
   const exp = Math.min(now + SESSION_MAX_AGE, orig + SESSION_ABSOLUTE_MAX);
   const sealed = await sealJSON(env, "gitgit-session-v1", {
     token, login, avatar, uid, iat: now, orig_iat: orig, exp,
+    /* v218 refresh_token (expiring-token OAuth apps): sealed with
+       the session, never exposed; token_exp drives proactive
+       refresh in auth/me before the access token dies. */
+    ...(typeof refresh === "string" && refresh.length >= 10 &&
+        refresh.length <= 512 ? { refresh } : {}),
+    ...(Number.isSafeInteger(token_exp) && token_exp > now
+        ? { token_exp } : {}),
   });
   return sessionCookie(sealed, Math.max(0, exp - now));
 }
@@ -170,7 +213,12 @@ export async function getSession(env, request) {
   /* v189 absolute cap from first login (old cookies: iat is origin) */
   const orig = Number.isSafeInteger(sess.orig_iat) ? sess.orig_iat : sess.iat;
   if (orig > now + 300 || now - orig > SESSION_ABSOLUTE_MAX) return null;
-  return { ...sess, orig_iat: orig, avatar: typeof sess.avatar === "string" ? sess.avatar : "" };
+  return { ...sess, orig_iat: orig,
+    avatar: typeof sess.avatar === "string" ? sess.avatar : "",
+    refresh: typeof sess.refresh === "string" &&
+      sess.refresh.length >= 10 && sess.refresh.length <= 512
+      ? sess.refresh : undefined,
+    token_exp: Number.isSafeInteger(sess.token_exp) ? sess.token_exp : undefined };
 }
 
 /* v161 upstream-failure system: ghFetch NEVER throws. A GitHub
@@ -768,10 +816,15 @@ export async function coalescePrivate(key, ttlMs, producer, charge = null) {
     if (privateSlots.get(key) === entry) privateSlots.delete(key);
     continue;
   }
+  let creator = false;
   if (!entry) {
+    creator = true;
     /* v191 charge only the caller that actually runs the producer;
        joiners ride free. Rejected = unified 429, no entry, no
-       upstream call. */
+       upstream call. v218: the charge lives OUTSIDE the producer
+       (here, before it starts) — a producer that charged itself
+       billed whichever twin created the flight and poisoned
+       joiners with its 429. */
     if (charge) {
       const retry = chargeUid(charge.uid, charge.charges);
       if (retry !== null) return rateLimitedResponse(retry);
@@ -782,10 +835,15 @@ export async function coalescePrivate(key, ttlMs, producer, charge = null) {
       catch { res = json({ error: "github_unavailable" }, 502); }
       const headers = [...res.headers.entries()]
         .filter(([k]) => k.toLowerCase() !== "set-cookie");
+      /* v218 creator-only Set-Cookie, never replays from the coalesce cache:
+         auth/me renewal/clear cookies stored in the slot were
+         re-sent to every joiner/replay for the TTL (stale
+         re-seal, repeated clear). Only the creator receives
+         them; joiners get the body and renew on their next
+         uncached request. */
       const cookies = typeof res.headers.getSetCookie === "function"
         ? res.headers.getSetCookie() : [];
-      for (const c of cookies) headers.push(["set-cookie", c]);
-      return { status: res.status, text: await res.text(), headers };
+      return { status: res.status, text: await res.text(), headers, cookies };
     })();
     entry = { exp: Infinity, done: false, promise };
     privateSlots.set(key, entry);
@@ -810,7 +868,10 @@ export async function coalescePrivate(key, ttlMs, producer, charge = null) {
     }
   }
   const r = await entry.promise;
-  return new Response(r.text, { status: r.status, headers: r.headers });
+  const headers = creator
+    ? [...r.headers, ...r.cookies.map((c) => ["set-cookie", c])]
+    : r.headers;
+  return new Response(r.text, { status: r.status, headers });
   }
 }
 export function invalidatePrivate(prefix) {

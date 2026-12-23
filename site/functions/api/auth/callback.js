@@ -4,9 +4,10 @@
    stateless session cookie. Failures carry a distinguishable reason;
    only GitHub's error field is logged — never code/token/secret values. */
 import {
-  ghFetch, readOauthCookie, unsealJSON, makeSessionCookie,
+  ghFetch, makeSessionCookie,
   oauthCookie, legacyOauthCookieClear, legacySessionCookieClear, REDIRECT_URI,
   secretConfig, makeDeadline, HANDLER_BUDGET_MS, chargeIp,
+  readOauthSlots, sealOauthSlots,
 } from "../../_lib/session.js";
 import { countEventOnce } from "../../_lib/stats.js";
 
@@ -26,10 +27,13 @@ export async function onRequestGet(ctx) {
       "Cache-Control": "no-store",
       ...(retryAfter !== null ? { "Retry-After": String(retryAfter) } : {}),
     });
-    headers.append("Set-Cookie", oauthCookie("", 0));
+    /* v218 multi-slot: only THIS state is consumed; other tabs'
+       pending logins survive this callback's outcome */
+    headers.append("Set-Cookie", remainingCookie);
     headers.append("Set-Cookie", legacyOauthCookieClear()); /* v162 migration */
     return new Response(null, { status: 302, headers });
   };
+  let remainingCookie = oauthCookie("", 0);
   /* v183 half-broken secret config fails the same way as absent */
   const cfg = secretConfig(env);
   if (!cfg.oauthConfigured || cfg.halfBroken) return fail("soon");
@@ -48,11 +52,15 @@ export async function onRequestGet(ctx) {
   const state = url.searchParams.get("state");
   if (!code || !state) return fail("state");
 
-  const sealed = readOauthCookie(request);
-  const pending = sealed ? await unsealJSON(env, "gitgit-oauth-v1", sealed) : null;
-  if (!pending || typeof pending.state !== "string" || pending.state !== state ||
-      typeof pending.verifier !== "string" || pending.verifier.length < 43 ||
-      !Number.isSafeInteger(pending.exp) || pending.exp < Math.floor(Date.now() / 1000)) {
+  const slots = await readOauthSlots(env, request).catch(() => ({}));
+  const pending = slots[state] || null;
+  delete slots[state]; /* one-time: consumed whatever happens next */
+  remainingCookie = await sealOauthSlots(env, slots).catch(() => null)
+    || oauthCookie("", 0);
+  if (!pending || typeof pending.verifier !== "string" ||
+      pending.verifier.length < 43 ||
+      !Number.isSafeInteger(pending.exp) ||
+      pending.exp < Math.floor(Date.now() / 1000)) {
     console.log("oauth state verification failed");
     return fail("state");
   }
@@ -128,6 +136,20 @@ export async function onRequestGet(ctx) {
       !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(me.login) ||
       !Number.isSafeInteger(me.id) || me.id <= 0) return fail("user");
 
+  /* v218 expiring-token OAuth apps return refresh_token +
+     expires_in; the old code dropped both, so the session died
+     silently at token expiry with no refresh path. Seal them;
+     an expiring token WITHOUT a refresh token is an operator
+     misconfiguration worth a loud log (never the values). */
+  const refresh = typeof tokenData.refresh_token === "string" &&
+    tokenData.refresh_token.length >= 10 &&
+    tokenData.refresh_token.length <= 512 &&
+    /^[!-~]+$/.test(tokenData.refresh_token)
+    ? tokenData.refresh_token : undefined;
+  const expiresIn = Number.isSafeInteger(tokenData.expires_in) &&
+    tokenData.expires_in > 0 ? tokenData.expires_in : null;
+  if (expiresIn && !refresh)
+    console.log("oauth expiring token without refresh_token: check OAuth app token expiration settings");
   countEventOnce(env, "login", String(me.id), ctx); /* v183 waitUntil: redirect never waits on stats */
   const headers = new Headers({
     Location: "https://gitgit.songsong.win/?auth=ok",
@@ -144,9 +166,12 @@ export async function onRequestGet(ctx) {
     avatar: typeof me.avatar_url === "string" && me.avatar_url.length <= 512
       ? me.avatar_url : "",
     uid: me.id,
+    refresh,
+    token_exp: expiresIn
+      ? Math.floor(Date.now() / 1000) + expiresIn : undefined,
   }));
   headers.append("Set-Cookie", legacySessionCookieClear()); /* v162 migration */
-  headers.append("Set-Cookie", oauthCookie("", 0));
+  headers.append("Set-Cookie", remainingCookie); /* v218 other slots live */
   headers.append("Set-Cookie", legacyOauthCookieClear());
   return new Response(null, { status: 302, headers });
 }

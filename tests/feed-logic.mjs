@@ -131,9 +131,14 @@ ok("v198 validatePool rejects app-poison schema", () => {
 });
 
 ok("v198 publishDecision stale-escape warns, fresh worse blocks", () => {
+  /* v218 realistic composition: composition gate would (rightly)
+     block an all-ai, no-new/fun, no-zh synthetic pool */
+  const LANES = ["ai", "today", "tools", "new", "fun", "selfhosted"];
   const mk = (n, enriched) => ({ items: Array.from({ length: n }, (_, i) => ({
-    full_name: `o/r${i}`, channels: ["ai"],
-    summary: i < enriched ? "s" : null, media_list: i < enriched ? [{ t: "img", u: "https://x/y.png" }] : [] })) });
+    full_name: `o/r${i}`, channels: [LANES[i % LANES.length]], stars: 1000 + i,
+    summary: i < enriched ? "s" : null,
+    summary_zh: i % 3 === 0 ? "中文摘要" : null,
+    media_list: i < enriched ? [{ t: "img", u: "https://x/y.png" }] : [] })) });
   const prev = mk(420, 400);
   const degraded = mk(150, 90); /* enriched .6, rust=0 */
   const stale = publishDecision(mk(250, 150), prev, 7 * 3600000);
@@ -408,4 +413,40 @@ ok("audit P0-2 checker degrades corrupt/missing prev, floor still blocks", () =>
   assert.doesNotMatch(okRun.stdout, /prev unreadable/);
 });
 
+ok("v218 composition gate: lane floors, share, median, zh", () => {
+  const LANES = ["ai", "today", "tools", "new", "fun", "selfhosted"];
+  const base = (mut) => {
+    const items = Array.from({ length: 420 }, (_, i) => ({
+      full_name: `o/r${i}`, channels: [LANES[i % 6]], stars: 5000,
+      summary: "s", summary_zh: i % 3 === 0 ? "中文" : null,
+      media_list: [{ t: "img", u: "https://x/y.png" }] }));
+    if (mut) mut(items);
+    return { items };
+  };
+  assert.equal(publishDecision(base(), base(), 3600000).block.length, 0);
+  const noNew = publishDecision(
+    base((its) => its.forEach((it) => {
+      if (it.channels[0] === "new") it.channels = ["ai"]; })),
+    base(), 7 * 3600000); /* hard floor beats stale-escape */
+  assert.ok(noNew.block.some((b) => b.includes("new lane")));
+  const noFun = publishDecision(
+    base((its) => its.forEach((it) => {
+      if (it.channels[0] === "fun") it.channels = ["ai"]; })),
+    base(), 3600000);
+  assert.ok(noFun.block.some((b) => b.includes("fun lane")));
+  const mono = publishDecision(
+    base((its) => its.forEach((it, i) => {
+      if (i % 10 !== 0) it.channels = ["ai"]; })),
+    base(), 3600000);
+  assert.ok(mono.block.some((b) => b.includes("share")));
+  const mega = publishDecision(
+    base((its) => its.forEach((it) => { it.stars = 500000; })),
+    base(), 3600000);
+  assert.ok(mega.block.some((b) => b.includes("median stars")));
+  const noZh = publishDecision(
+    base((its) => its.forEach((it) => { it.summary_zh = null; })),
+    base(), 3600000);
+  assert.ok(noZh.block.some((b) => b.includes("zh coverage")));
+});
 console.log(`feed-logic: ${n} PASS`);
+

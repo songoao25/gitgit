@@ -3,9 +3,9 @@
    nothing is written to KV, so callback verification cannot lose a race
    against KV eventual consistency. */
 import {
-  json, REDIRECT_URI, OAUTH_SCOPE, oauthCookie,
-  sealJSON, randomToken, pkceChallenge, secretConfig,
-  chargeIp, rateLimitedResponse,
+  json, REDIRECT_URI, OAUTH_SCOPE,
+  randomToken, pkceChallenge, secretConfig,
+  chargeIp, rateLimitedResponse, readOauthSlots, sealOauthSlots,
 } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
@@ -20,9 +20,10 @@ export async function onRequestGet({ request, env }) {
   const state = randomToken(32);
   const verifier = randomToken(48);
   const challenge = await pkceChallenge(verifier);
-  const sealed = await sealJSON(env, "gitgit-oauth-v1", {
-    state, verifier, exp: Math.floor(Date.now() / 1000) + 600,
-  });
+  /* v218 multi-slot: keep other tabs' pending states alive */
+  const slots = await readOauthSlots(env, request).catch(() => ({}));
+  slots[state] = { verifier, exp: Math.floor(Date.now() / 1000) + 600 };
+  const cookie = await sealOauthSlots(env, slots);
   const params = new URLSearchParams({
     client_id: env.GITHUB_CLIENT_ID,
     redirect_uri: REDIRECT_URI,
@@ -36,7 +37,7 @@ export async function onRequestGet({ request, env }) {
     status: 302,
     headers: {
       Location: `https://github.com/login/oauth/authorize?${params}`,
-      "Set-Cookie": oauthCookie(sealed, 600),
+      "Set-Cookie": cookie,
       "Cache-Control": "no-store",
     },
   });

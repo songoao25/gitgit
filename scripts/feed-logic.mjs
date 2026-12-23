@@ -4,6 +4,7 @@
    instead of only substring-guarded. build-feed.mjs keeps all
    network + publish side effects; everything here is deterministic
    given (items, now). */
+import { sensitiveItemDropped } from "../site/functions/_lib/sensitive.js";
 export const DAY = 86400000;
 
 /* v196 rename lower dedupe: GitHub full_name is case-insensitive.
@@ -179,7 +180,10 @@ export const QUOTA = { today: 40, new: 30, ai: 40, selfhosted: 25, tools: 25, fu
   python: 20, typescript: 20, rust: 15, go: 15 };
 
 export function selectPool(allItems, now, { scoreRepo, channelTags }) {
-  const all = [...allItems].filter((it) => now - (it.last_seen || now) < 14 * DAY);
+  /* v218 sensitive guard: pool build never selects a sensitive
+     item (per-field, tiered — see sensitive.js) */
+  const all = [...allItems].filter((it) =>
+    now - (it.last_seen || now) < 14 * DAY && !sensitiveItemDropped(it));
   for (const it of all) { it.score = scoreRepo(it, now); applyChannels(it, channelTags); }
   all.sort((a, b) => b.score - a.score);
   const picked = new Set();
@@ -339,16 +343,22 @@ export function poolHomepageOk(u) {
 const DEPLOY_HOSTS = new Set(["vercel.com", "app.netlify.com", "deploy.workers.cloudflare.com"]);
 export function poolStats(items) {
   const chan = new Map(); let enriched = 0, media = 0, demo = 0, noId = 0;
+  let zh = 0; const stars = [];
   for (const it of items || []) {
     if (!it || typeof it !== "object") continue;
     if (it.summary || (Array.isArray(it.media_list) && it.media_list.length)) enriched++;
     if (Array.isArray(it.media_list) && it.media_list.length) media++;
     if (Array.isArray(it.media_list) && it.media_list.some((m) => m && m.t !== "img")) demo++;
     if (it.id == null) noId++;
+    if (it.summary_zh) zh++;
+    if (Number.isFinite(it.stars)) stars.push(it.stars);
     for (const c of Array.isArray(it.channels) ? it.channels : [])
       chan.set(c, (chan.get(c) || 0) + 1);
   }
-  return { chan, enriched, media, demo, noId };
+  stars.sort((a, b) => a - b);
+  const medianStars = stars.length
+    ? stars[Math.floor(stars.length / 2)] : 0;
+  return { chan, enriched, media, demo, noId, zh, medianStars };
 }
 export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
   const fail = [], warn = [];
@@ -393,6 +403,8 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
       fail.push(`bad meta ${f}`);
   if (Array.isArray(feed.errors) && feed.errors.length > 50)
     fail.push("errors array unbounded");
+  const sensitiveN = list.filter((it) => sensitiveItemDropped(it)).length;
+  if (sensitiveN) fail.push(`sensitive items in pool: ${sensitiveN}`);
   const names = new Set(), ids = new Set();
   const strFields = ["owner", "name", "description", "hook", "summary", "summary_zh",
     "language", "license", "homepage", "avatar", "default_branch", "install", "media"];
@@ -538,6 +550,7 @@ export function sanitizePrevItems(items, now = Date.now()) {
         typeof raw.full_name !== "string" || !FULL_NAME.test(raw.full_name) ||
         raw.full_name.includes("..")) { drop("bad full_name"); continue; }
     const it = { ...raw };
+    if (sensitiveItemDropped(it)) { drop("sensitive"); continue; }
     const [owner, name] = it.full_name.split("/");
     it.owner = owner; it.name = name; /* derived, always */
     if (!Number.isFinite(it.stars) || it.stars < 0 ||
@@ -671,6 +684,33 @@ export function publishDecision(candidate, prev, prevAgeMs) {
     block.push(`quality materially worse than prev (enriched=${stats.enriched}/${items.length} media=${stats.media})`);
   else if (absoluteBad)
     warn.push(`quality below absolute bar (enriched=${stats.enriched}/${items.length} media=${stats.media}); publishing: ${staleEscape ? "stale prev" : "not worse than prev"}`);
+  /* v218 feed composition gate: channel share / star median /
+     new+fun hard floors / zh coverage. Hard floors block even
+     in stale-escape (a pool with no new/fun lane or no zh is
+     not the product); share/median/zh warn first, block only
+     at egregious levels so hourly drift cannot freeze the pool. */
+  if (items.length >= 100) {
+    if (chanN(stats, "new") < 10)
+      block.push(`composition: new lane ${chanN(stats, "new")} below hard floor 10`);
+    if (chanN(stats, "fun") < 8)
+      block.push(`composition: fun lane ${chanN(stats, "fun")} below hard floor 8`);
+    for (const chan of ["today", "ai", "tools", "selfhosted"]) {
+      const share = ratio(chanN(stats, chan), items.length);
+      if (share > 0.75)
+        block.push(`composition: ${chan} share ${(share * 100).toFixed(0)}% over 75%`);
+      else if (share > 0.6)
+        warn.push(`composition: ${chan} share ${(share * 100).toFixed(0)}% over 60%`);
+    }
+    if (stats.medianStars > 200000)
+      block.push(`composition: median stars ${stats.medianStars} over 200k (mega-repo monoculture)`);
+    else if (stats.medianStars > 100000)
+      warn.push(`composition: median stars ${stats.medianStars} over 100k`);
+    const zhShare = ratio(stats.zh, items.length);
+    if (zhShare < 0.05)
+      block.push(`composition: zh coverage ${(zhShare * 100).toFixed(1)}% below 5%`);
+    else if (zhShare < 0.2)
+      warn.push(`composition: zh coverage ${(zhShare * 100).toFixed(1)}% below 20%`);
+  }
   return { block, warn, staleEscape, minViable, stats };
 }
 

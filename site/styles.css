@@ -5167,3 +5167,101 @@ html.perf-lite body.feed-scrolling .card .media, html.perf-lite body.feed-scroll
 a.author-row { text-decoration:none; color:inherit; }
 
 /* v217 system research landed */
+
+/* ==== v218 audit batch geometry ==== */
+/* rail: Comments label fits (68px rail), avatar clear of cover */
+.rail-actions { width: calc(var(--sp-64) + var(--sp-4)); }
+.rail-btn { min-width: calc(var(--sp-64) + var(--sp-4)); }
+.rail-btn .label { max-width: calc(var(--sp-64) + var(--sp-4)); }
+@media (max-width: 699px) and (orientation: portrait) {
+  /* v218 rail avatar clear of cover: media bottom must stay
+     above the rail top (rail ~310px + bottom offset + topbar);
+     measured overlap was 60px at 390x844 before this cap */
+  .card { align-items: flex-start; }
+  /* spacer must not redistribute capped-media free space above
+     the cover (that pushed media bottom back onto the avatar) */
+  .card-inner::before { flex: 0 0 0; max-height: 0; }
+  .card-inner::after { flex: 1 1 0; }
+  .card .media { max-height: calc(100svh - var(--sp-316) - var(--sp-140) - var(--sp-16)); }
+}
+@media (max-width: 699px) and (max-height: 700px) {
+  .card .media { max-height: 32dvh; }
+  .rail-actions { gap: var(--sp-8); }
+  .rail-btn .circle { width: var(--sp-44); height: var(--sp-44); }
+  .rail-avatar-btn { width: var(--sp-40); height: var(--sp-40); }
+}
+/* tablet landscape: every touch target >= 44px */
+@media (min-width: 700px) and (max-width: 1023px) and (orientation: landscape) {
+  .rail-btn { min-width: var(--sp-44); min-height: var(--sp-44); }
+  .segmented button, .chip, .search-tabs button { min-height: var(--sp-44); }
+  .topic-chip { min-height: var(--sp-44); display: inline-flex; align-items: center; }
+  .sheet-actions .btn, .news-actions .btn { min-height: var(--sp-48); }
+  .rail-btn .circle { width: var(--sp-48); height: var(--sp-48); }
+}
+/* squircle selector single-source (mirrors app.js SEL) */
+@supports (corner-shape: squircle) {
+  .card .media, .news-media, .skeleton .sk-media, .skeleton .sk,
+  .work-tile, .work-og, .author-row, .settings-card, .settings-row-btn,
+  .segmented, .segmented button, .btn, .follow-btn, .search-box input,
+  .sheet-cover, .sheet-media, .install-row, .copy-btn, .profile-partial,
+  #sheet, .sk-retry, .poster-img, .poster-skeleton, .gallery-item,
+  .guide-ic, .guide-terms, .mirror-link { corner-shape: squircle; }
+}
+/* fallback clip-path crops outline: focus ring goes inset */
+body.squircle-fallback :focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* sheet programmatic focus: no blue box on the container */
+#sheet:focus, #sheetBody:focus { outline: none; box-shadow: none; }
+/* news actions: English labels wrap, never crop */
+.news-actions .btn {
+  white-space: normal; height: auto; min-height: var(--sp-48);
+  padding-inline: var(--sp-8); line-height: 1.15; text-overflow: clip;
+  flex-wrap: wrap; min-width: 0; overflow: visible;
+}
+html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
+/* sheet actions sticky: visible at any detent/scroll */
+.sheet-actions {
+  position: sticky; bottom: 0; z-index: 3;
+  background: var(--sheet);
+  padding-top: var(--sp-12);
+  padding-bottom: calc(var(--sp-12) + var(--safe-bottom));
+  margin-bottom: calc(-1 * var(--sp-12));
+}
+/* poster detent: image capped so actions stay on screen */
+.poster-img, .poster-skeleton {
+  max-height: 52dvh; width: auto; max-width: min(100%, 340px);
+}
+/* settings: every row reserves the 20px icon slot */
+.settings-row, .settings-row-btn { display: flex; align-items: center; }
+/* padding, not ::before: the card divider already owns
+   ::before on non-first rows and collapsed the slot */
+.settings-card .settings-row:not(:has(> svg)),
+.settings-card .settings-row-btn:not(:has(> svg)) {
+  padding-left: calc(var(--sp-16) + var(--sp-20) + var(--sp-12));
+}
+.settings-about p + p {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-10); margin-top: var(--sp-10);
+}
+/* nine translation languages: strict 3-column grid */
+.segmented.lang-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-6);
+}
+.segmented.lang-grid .seg-thumb { display: none; }
+.segmented.lang-grid button { min-height: var(--sp-44); min-width: 0; }
+.segmented.lang-grid button.active { background: var(--card-2); }
+/* search: 44px tabs + own clear button */
+.search-tabs button { min-height: var(--sp-44); }
+.search-box { position: relative; }
+.search-box input { padding-right: calc(var(--sp-48) + var(--sp-4)); }
+.search-clear {
+  position: absolute; right: var(--sp-4); top: 50%;
+  transform: translateY(-50%);
+  width: var(--sp-44); height: var(--sp-44);
+  display: grid; place-items: center;
+  background: none; border: 0; color: var(--muted); cursor: pointer;
+}
+.search-clear[hidden] { display: none; }
+.search-clear .ic { width: var(--sp-18); height: var(--sp-18); }

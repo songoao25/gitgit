@@ -18,6 +18,7 @@ import {
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
+import { filterSensitiveItems } from "../_lib/sensitive.js";
 
 const PRIORITY = { mentioned: 0, following: 1, related: 2, live_new: 3 };
 
@@ -114,7 +115,7 @@ async function liveFeed(sess) {
   ];
   await Promise.allSettled(jobs);
 
-  const items = [...byName.values()]
+  const items = filterSensitiveItems([...byName.values()]
     .sort((a, b) => PRIORITY[a.source] - PRIORITY[b.source] ||
       Date.parse(b.repo.pushed_at || 0) - Date.parse(a.repo.pushed_at || 0))
     .slice(0, 36)
@@ -125,7 +126,7 @@ async function liveFeed(sess) {
       it.channels = channelTags(it);
       it.source_label = source;
       return it;
-    });
+    })); /* v218 sensitive guard */
   /* v200 counts removed: post-truncation sample counts with no
      consumer, precise-looking under partial */
   /* v183 dead token / total failure is an error, not empty feed.

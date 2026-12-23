@@ -481,25 +481,50 @@ def main():
     # non-empty all refuse deploy. Escape is explicit and audited:
     # run the monitor, or --force-after-quota-review after 松松 review.
     if "--force-after-quota-review" not in args:
-        if os.path.exists(os.path.join(ROOT, "scripts", ".quota-unknown")):
-            sys.exit("QUOTA UNKNOWN: scripts/.quota-unknown exists; "
-                     "run cf-quota-monitor.py or deploy refused")
-        try:
-            with open(os.path.join(ROOT, "scripts", ".cf-quota-state.json"),
-                      encoding="utf-8") as f:
-                _qs = json.load(f)
-            _age_h = (datetime.now(timezone.utc) - datetime.strptime(
-                _qs["at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(
-                    tzinfo=timezone.utc)).total_seconds() / 3600
-            if _age_h > 2 or _qs.get("unknown"):
-                sys.exit(f"QUOTA STATE STALE/UNKNOWN age {_age_h:.1f}h "
-                         f"unknown={_qs.get('unknown')}; run "
-                         "cf-quota-monitor.py or deploy refused")
-        except SystemExit:
-            raise
-        except Exception as e:  # noqa: BLE001
-            sys.exit(f"QUOTA STATE UNREADABLE ({e}); run "
-                     "cf-quota-monitor.py or deploy refused")
+        def _quota_state():
+            """(ok, reason): fresh state, no unknown, no markers."""
+            if os.path.exists(os.path.join(ROOT, "scripts", ".quota-stop")):
+                return False, "quota-stop marker"
+            if os.path.exists(os.path.join(ROOT, "scripts", ".quota-unknown")):
+                return False, "quota-unknown marker"
+            try:
+                with open(os.path.join(ROOT, "scripts",
+                                       ".cf-quota-state.json"),
+                          encoding="utf-8") as f:
+                    qs = json.load(f)
+                age_h = (datetime.now(timezone.utc) - datetime.strptime(
+                    qs["at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                        tzinfo=timezone.utc)).total_seconds() / 3600
+            except Exception as e:  # noqa: BLE001
+                return False, f"state unreadable ({e})"
+            if qs.get("unknown"):
+                return False, f"state unknown={qs.get('unknown')}"
+            if age_h > 2:
+                return False, f"state stale age {age_h:.1f}h"
+            return True, f"fresh age {age_h:.1f}h"
+        _ok, _why = _quota_state()
+        if not _ok and "marker" not in _why and "unknown=" not in _why:
+            # v218: stale/missing/corrupt state is not a human-review
+            # event — deploy runs the monitor itself once, then
+            # re-checks. Stop/unknown markers still refuse outright
+            # (auto-running must never bypass 松松 review), and a
+            # monitor exit 3 (rapid burn / >=90% / unknown) refuses.
+            print(f"quota state {_why}; running cf-quota-monitor.py",
+                  flush=True)
+            _mon = subprocess.run(
+                [sys.executable,
+                 os.path.join(ROOT, "scripts", "cf-quota-monitor.py")],
+                cwd=ROOT)
+            if _mon.returncode == 3:
+                sys.exit("QUOTA MONITOR exit 3 (rapid burn / >=90% / "
+                         "unknown); deploy refused pending review")
+            if _mon.returncode == 2:
+                print("quota monitor: >=10% tier warning (continuing)",
+                      flush=True)
+            _ok, _why = _quota_state()
+        if not _ok:
+            sys.exit(f"QUOTA {_why}; deploy refused "
+                     "(--force-after-quota-review after review)")
 
     index = open(os.path.join(ROOT, "site/index.html"), encoding="utf-8").read()
     m = re.search(r"styles\.css\?v=(\d+)", index)

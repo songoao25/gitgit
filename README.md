@@ -80,6 +80,17 @@ GitHub sign-in needs `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` set as
 Pages production secrets (OAuth App callback:
 `https://gitgit.songsong.win/api/auth/callback`).
 
+## Acknowledgements
+
+- [@6guazi](https://github.com/6guazi) — gitgit's first user. They joined
+  the group early and reported real-world bugs that shaped several
+  releases: sign-in dropping state, Android jank, and search problems.
+  Thank you for testing a brand-new project and saying plainly what broke.
+- Code contributors, per the repository's commit history:
+  [@songoao25](https://github.com/songoao25) (author and maintainer).
+  Automated commits by `gitgit-feed[bot]` (hourly pool refresh) and
+  `dependabot[bot]` (dependency updates) are bots, not people.
+
 ## License
 
 This project and all of the author's personal open-source projects are

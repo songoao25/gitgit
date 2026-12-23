@@ -11,8 +11,17 @@ import { extractMediaList, safeHomepage, safeAvatar, normalizeRepo } from "../si
 import { chargeIp, maxRetryAfter, sealJSON, getSession } from "../site/functions/_lib/session.js";
 import { moderationVerdict } from "../site/functions/_lib/moderation.js";
 import { onRequestPost as starPost } from "../site/functions/api/star.js";
+import { onRequestPost as forkPost } from "../site/functions/api/fork.js";
+import { onRequestPost as followPost } from "../site/functions/api/follow.js";
 import { onRequestGet as followingGet } from "../site/functions/api/following-feed.js";
 import { onRequestGet as callbackGet } from "../site/functions/api/auth/callback.js";
+import { sensitiveHit, sensitiveLevel, sensitiveItemDropped }
+  from "../site/functions/_lib/sensitive.js";
+import { onRequestGet as ghGet } from "../site/functions/api/gh.js";
+import { onRequestGet as gitcodeGet, normalizeGitcode }
+  from "../site/functions/api/gitcode.js";
+import { onRequestGet as loginGet } from "../site/functions/api/auth/login.js";
+import { onRequestGet as meGet } from "../site/functions/api/auth/me.js";
 
 let fails = 0;
 const check = (label, cond) => {
@@ -499,6 +508,228 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   check("audit news coalesce in-flight not evicted",
     newsResults.every((r) => r.status === 200) && articleFetches === 260);
 }
+
+
+/* ===== v218 audit batch ===== */
+{
+  /* sensitive: traditional, filler, short-word boundaries, tiers */
+  check("v218 sensitive traditional+filler hit",
+    sensitiveHit("習近平") && sensitiveHit("习某近平") &&
+    sensitiveHit("习x近平") && sensitiveHit("天安門廣場"));
+  check("v218 sensitive short latin/digit whole-word",
+    sensitiveHit("ccp") && !sensitiveHit("sccp-dev") &&
+    sensitiveHit("8964") && !sensitiveHit("18964"));
+  check("v218 sensitive soft tier needs context",
+    !sensitiveHit("李强") && sensitiveHit("李强政治") &&
+    !sensitiveHit("解放军") && sensitiveLevel("习近平") === 2 &&
+    sensitiveLevel("李强") === 1);
+  check("v218 sensitive per-field, no cross-field拼词",
+    !sensitiveItemDropped({ full_name: "习/x", description: "近平" }) &&
+    sensitiveItemDropped({ full_name: "a/习近平", description: "x" }) &&
+    !sensitiveItemDropped({ full_name: "a/b", description: "李强出席" }) &&
+    sensitiveItemDropped({ full_name: "a/李强", description: "x" }) &&
+    sensitiveItemDropped({ full_name: "a/b", description: "习近平" }));
+
+  /* /api/gh cache discipline */
+  let ipN = 1;
+  const ghReq = (p, cookie) => ghGet({ env, request: new Request(
+    `https://gitgit.songsong.win/api/gh?p=${encodeURIComponent(p)}`,
+    { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": `198.51.100.${ipN++}`,
+        ...(cookie ? { Cookie: cookie } : {}) } }) });
+  const sessCookie = (await makeSessionCookie(env, {
+    token: "tok-v218-long", login: "someone", avatar: "", uid: 424242 }))
+    .split(";")[0];
+  globalThis.fetch = async (url, opts) => {
+    const authed = !!(opts?.headers?.Authorization ||
+      opts?.headers?.authorization);
+    if (String(url).includes("/repos/a/b"))
+      return authed
+        ? new Response(JSON.stringify({ full_name: "a/b" }), { status: 200 })
+        : new Response("{}", { status: 403 });
+    if (String(url).includes("/repos/c/d"))
+      return new Response(JSON.stringify({ full_name: "c/d" }), { status: 200 });
+    return new Response("{}", { status: 404 });
+  };
+  const anonOk = await ghReq("/repos/c/d", sessCookie);
+  check("v218 gh anonymous-first result is public",
+    anonOk.status === 200 &&
+    (anonOk.headers.get("cache-control") || "").includes("public"));
+  const tokRes = await ghReq("/repos/a/b", sessCookie);
+  check("v218 gh token fallback private no-store Vary, never public",
+    tokRes.status === 200 &&
+    tokRes.headers.get("cache-control") === "private, no-store" &&
+    (tokRes.headers.get("vary") || "").includes("Cookie"));
+  const sensSearch = await ghReq(
+    "/search/repositories?q=" + encodeURIComponent("习近平"), sessCookie);
+  const sensBody = await sensSearch.json();
+  check("v218 gh sensitive search empty + private",
+    sensBody.items.length === 0 &&
+    sensSearch.headers.get("cache-control") === "private, no-store");
+
+  /* GitCode shape/host/pagination */
+  const norm = normalizeGitcode({ content: [
+    { path_with_namespace: "a/b", name: "b", description: "d",
+      web_url: "https://gitcode.com/a/b",
+      avatar_url: "https://evil.example/x.png", star_count: 5 },
+    { path_with_namespace: "c/d", name: "d",
+      web_url: "https://evil.example/c/d", star_count: 1 },
+    { path_with_namespace: "e/f", name: "f",
+      web_url: "https://gitcode.com/e/f", star_count: "9" },
+  ] });
+  check("v218 gitcode host whitelist + shape",
+    norm.length === 2 && norm[0].avatar === "" && norm[1].stars === 0 &&
+    normalizeGitcode({ content: "x" }) === null &&
+    normalizeGitcode(null) === null);
+  let gcCalls = 0;
+  globalThis.fetch = async () => {
+    gcCalls++;
+    return new Response(JSON.stringify({ content:
+      Array.from({ length: 20 }, (_, i) => ({
+        path_with_namespace: `o/r${i}`, name: `r${i}`,
+        web_url: `https://gitcode.com/o/r${i}`, star_count: i })) }),
+      { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const gcRes = await gitcodeGet({ request: new Request(
+    "https://gitgit.songsong.win/api/gitcode?q=vue&p=2",
+    { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": "198.51.101.1" } }) });
+  const gcBody = await gcRes.json();
+  check("v218 gitcode pagination contract",
+    gcBody.page === 2 && gcBody.has_more === true &&
+    gcBody.source === "gitcode" && gcBody.items.length === 20);
+  globalThis.fetch = async () => new Response("{}", { status: 429 });
+  const gc429 = await gitcodeGet({ request: new Request(
+    "https://gitgit.songsong.win/api/gitcode?q=vue2",
+    { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": "198.51.101.2" } }) });
+  check("v218 gitcode 429 maps rate-limited", gc429.status === 429);
+
+  /* multi-slot OAuth: second login keeps first slot */
+  const login1 = await loginGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/login",
+    { headers: { "cf-connecting-ip": "198.51.102.1" } }) });
+  const oauth1 = login1.headers.getSetCookie()
+    .find((c) => c.startsWith("__Host-gg_oauth=")).split(";")[0];
+  const state1 = new URL(login1.headers.get("location"))
+    .searchParams.get("state");
+  const login2 = await loginGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/login",
+    { headers: { "cf-connecting-ip": "198.51.102.2", Cookie: oauth1 } }) });
+  const oauth2 = login2.headers.getSetCookie()
+    .find((c) => c.startsWith("__Host-gg_oauth=")).split(";")[0];
+  globalThis.fetch = async (url) => String(url).includes("access_token")
+    ? new Response(JSON.stringify({ access_token: "tok2-long-enough", token_type: "bearer",
+        scope: "public_repo,read:user,user:follow,notifications",
+        refresh_token: "refresh-v218-token", expires_in: 28800 }),
+        { status: 200, headers: { "Content-Type": "application/json" } })
+    : new Response(JSON.stringify({ login: "someone", id: 424242,
+        avatar_url: "" }), { status: 200,
+        headers: { "Content-Type": "application/json" } });
+  const cb1 = await callbackGet({ env, request: new Request(
+    `https://gitgit.songsong.win/api/auth/callback?code=abc&state=${state1}`,
+    { headers: { "cf-connecting-ip": "198.51.102.3", Cookie: oauth2 } }) });
+  check("v218 multi-slot oauth first tab still completes",
+    (cb1.headers.get("location") || "").includes("auth=ok"));
+  const cbSess = cb1.headers.getSetCookie()
+    .find((c) => c.startsWith("__Host-gg_session=")).split(";")[0];
+  const sessObj = await getSession(env, new Request(
+    "https://gitgit.songsong.win/", { headers: { Cookie: cbSess } }));
+  check("v218 refresh_token sealed into session",
+    sessObj?.refresh === "refresh-v218-token" &&
+    sessObj?.token_exp > Math.floor(Date.now() / 1000));
+
+  /* auth/me refresh: expiring token refreshes proactively */
+  const expiring = (await makeSessionCookie(env, {
+    token: "old-tok-long", login: "someone", avatar: "", uid: 424243,
+    refresh: "refresh-v218-token",
+    token_exp: Math.floor(Date.now() / 1000) + 3600 })).split(";")[0];
+  let refreshCalls = 0;
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes("access_token")) {
+      refreshCalls++;
+      return new Response(JSON.stringify({ access_token: "new-tok-long",
+        token_type: "bearer", refresh_token: "refresh-v218-token-2",
+        expires_in: 28800, scope: "public_repo" }),
+        { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ login: "someone", id: 424243,
+      avatar_url: "" }), { status: 200,
+      headers: { "Content-Type": "application/json" } });
+  };
+  const meRes = await meGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/me",
+    { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": "198.51.103.1", Cookie: expiring } }) });
+  const meBody = await meRes.json();
+  const meCookie = meRes.headers.getSetCookie()
+    .find((c) => c.startsWith("__Host-gg_session="));
+  check("v218 me refreshes expiring token + rewrites cookie",
+    meBody.user?.login === "someone" && refreshCalls === 1 && !!meCookie);
+
+  /* coalescePrivate: Set-Cookie only for the creator */
+  const u9 = uid();
+  const cookieProducer = async () => {
+    await new Promise((r) => setTimeout(r, 30));
+    return json({ ok: true }, 200,
+      [["Set-Cookie", "__Host-gg_session=renewed; Path=/"]]);
+  };
+  const [c1, c2] = await Promise.all([
+    coalescePrivate("v218:" + u9, 60000, cookieProducer, null),
+    coalescePrivate("v218:" + u9, 60000, cookieProducer, null),
+  ]);
+  const replay = await coalescePrivate("v218:" + u9, 60000,
+    cookieProducer, null);
+  const cookieCount = [c1, c2].filter((r) =>
+    r.headers.getSetCookie().length > 0).length;
+  check("v218 coalesce Set-Cookie creator-only, replay clean",
+    cookieCount === 1 && replay.headers.getSetCookie().length === 0);
+}
+
+
+  /* v218 star/fork/follow chain: 401/429/already/self contracts */
+  const mutCookie = (await makeSessionCookie(env, {
+    token: "tok-mutation-long", login: "someone", avatar: "",
+    uid: 424250 })).split(";")[0];
+  const mutReq = (handler, body, ip) => handler({ env, request: new Request(
+    "https://gitgit.songsong.win/api/x", { method: "POST",
+      headers: { "Content-Type": "application/json",
+        Origin: "https://gitgit.songsong.win",
+        "cf-connecting-ip": ip, Cookie: mutCookie },
+      body: JSON.stringify(body) }) });
+  let upstream = 204;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/forks"))
+      return new Response(JSON.stringify({
+        created_at: new Date(Date.now() - 86400000).toISOString(),
+        html_url: "https://github.com/someone/b" }),
+        { status: upstream === 204 ? 201 : upstream });
+    return new Response("{}", { status: upstream,
+      headers: upstream === 429
+        ? { "Retry-After": "60", "x-ratelimit-remaining": "0" } : {} });
+  };
+  upstream = 401;
+  const star401 = await mutReq(starPost,
+    { full_name: "a/b", starred: true }, "198.51.104.1");
+  check("v218 star upstream 401 surfaces 401", star401.status === 401);
+  upstream = 429;
+  const star429 = await mutReq(starPost,
+    { full_name: "a/b", starred: true }, "198.51.104.2");
+  const star429Body = await star429.json();
+  check("v218 star upstream 429 rate_limited contract",
+    star429.status === 429 && star429Body.rate_limited === true);
+  upstream = 204;
+  const forkAlready = await mutReq(forkPost,
+    { full_name: "a/b" }, "198.51.104.3");
+  const forkBody = await forkAlready.json();
+  check("v218 fork existing fork already_forked, no double count",
+    forkAlready.status === 200 && forkBody.already_forked === true);
+  const forkOwn = await mutReq(forkPost,
+    { full_name: "someone/b" }, "198.51.104.4");
+  check("v218 fork own repo rejected", forkOwn.status === 400);
+  const followSelf = await mutReq(followPost,
+    { login: "someone", following: true }, "198.51.104.5");
+  check("v218 follow self rejected", followSelf.status === 400);
+  upstream = 401;
+  const follow401 = await mutReq(followPost,
+    { login: "other", following: true }, "198.51.104.6");
+  check("v218 follow upstream 401 surfaces 401", follow401.status === 401);
 
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
 process.exit(fails ? 1 : 0);

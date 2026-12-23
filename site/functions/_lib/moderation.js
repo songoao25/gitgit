@@ -2,7 +2,11 @@
    shown and never silently dropped. Normalisation defeats the
    usual evasions (spaces, punctuation, full-width, leetspeak,
    repeated characters) before matching. The list is deliberately
-   category-based; extend it here, one place only. */
+   category-based; extend it here, one place only.
+   v218: political-sensitive terms come from sensitive.js (the
+   ONE list shared with search/news/feed); a hit here is HELD
+   for review — the tiered outcome, never a silent drop. */
+import { sensitiveLevel } from "./sensitive.js";
 const BLOCKED = [
   /* gambling / fraud / illicit services */
   "赌博", "博彩", "彩票预测", "刷单", "兼职刷", "代开发票", "办证", "刻章",
@@ -212,6 +216,8 @@ function fillerSpans(stream, term) {
 
 export function moderationVerdict(body) {
   const text = String(body || "");
+  if (sensitiveLevel(text) >= 1)
+    return { held: true, reason: "sensitive-review" };
   const norm = normalizeText(text);
   /* audit: 某-redaction variant (赌某博) checked alongside the raw */
   const mouText = text.replace(/(?<=[\u3400-\u9fff])某(?=[\u3400-\u9fff])/g, "");

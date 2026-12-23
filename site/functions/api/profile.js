@@ -13,6 +13,7 @@ import {
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 import { safeHomepage, safeAvatar } from "../_lib/enrich.js"; /* v200 one URL gate */
+import { filterSensitiveItems } from "../_lib/sensitive.js";
 
 function slimUser(u) {
   if (!u || typeof u !== "object") return null;
@@ -139,8 +140,8 @@ async function profile(sess, login) {
   };
   const [userRaw, reposP, starredP] = await Promise.all([body(uR), body(reposR), body(starredR)]);
   const user = slimUser(userRaw);
-  const repos = reposP ? reposP.items.map(slimRepo).filter(Boolean) : null;
-  const starred = starredP ? starredP.items.map(slimRepo).filter(Boolean) : null;
+  const repos = reposP ? filterSensitiveItems(reposP.items.map(slimRepo).filter(Boolean)) : null; /* v218 */
+  const starred = starredP ? filterSensitiveItems(starredP.items.map(slimRepo).filter(Boolean)) : null;
   const pagesPartial = !!(reposP?.partial || starredP?.partial);
   const pagesTruncated = !!(reposP?.truncated || starredP?.truncated); /* v187 */
   /* Failure evidence from every section, for the contract. */

@@ -67,6 +67,16 @@ GitHub 登录需要把 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` 设为 Pages
 production secret（OAuth App 回调地址：
 `https://gitgit.songsong.win/api/auth/callback`）。
 
+## 致谢
+
+- [@6guazi](https://github.com/6guazi) —— gitgit 的首位用户。很早就进群
+  反馈真实使用中的 bug，推动了多个版本的修复：登录掉状态、安卓卡顿、
+  搜索问题。谢谢你愿意试一个刚起步的项目，并把问题直截了当地说出来。
+- 代码贡献者（按仓库提交历史如实列出）：
+  [@songoao25](https://github.com/songoao25)（作者与维护者）。
+  `gitgit-feed[bot]`（每小时池刷新）与 `dependabot[bot]`（依赖更新）
+  为自动化机器人提交，不计入真人贡献者。
+
 ## 许可证
 
 本项目及作者个人全部开源项目均采用 MITNC-1.0（MIT + No Claude）许可证。

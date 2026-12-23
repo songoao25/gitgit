@@ -959,7 +959,13 @@ function focusSheet() {
     if (!sheetOpen) return;
     const active = document.activeElement;
     if (active && sheetEl.contains(active) && active !== document.body) return;
-    (sheetFocusable()[0] || $("#sheetClose"))?.focus({ preventScroll: true });
+    /* v218 focus the sheet container, not the close button:
+       programmatic focus on close painted a blue ring on every
+       sheet open; container has outline:none, Tab trap still
+       cycles sheetFocusable() from here */
+    const body = $("#sheetBody");
+    body.tabIndex = -1;
+    body.focus({ preventScroll: true });
   });
 }
 addEventListener("keydown", (e) => {
@@ -1509,7 +1515,14 @@ function trPromote(key, prio) {
 function bumpTrEpoch() { trEpoch++; trPump(); } /* v187 settings change */
 async function translateText(text, opts = {}) {
   const src = textLang(text);
-  const target = { base: trTargetBase(), code: trTargetCode() }; /* snapshot */
+  /* v218 explicit target: poster content language may differ
+     from the translation-settings target (auto off + target ja
+     + UI zh = contentLang zh, but translateText used ja and the
+     poster mixed languages). Callers that know their surface
+     language pass opts.target; default stays settings target. */
+  const base = opts.target && TR_CODES[opts.target]
+    ? opts.target : trTargetBase();
+  const target = { base, code: TR_CODES[base] || "en" }; /* snapshot */
   if (!src || src === target.base) return text;
   const key = trCacheKey(src, target.code, text);
   const hit = trCacheGet(key);
@@ -2985,6 +2998,29 @@ async function fetchTimeout(url, opts = {}, ms = 9000) {
     return res;
   } catch (e) { clearTimeout(timer); throw e; }
 }
+/* v218 mutation connection stability: star/follow PUT/DELETE and
+   fork POST are desired-state idempotent (re-fork returns the
+   existing fork), so ONE retry after a network throw / timeout /
+   502/503/504 is safe even when the first attempt may have landed
+   server-side. Never retry 401/403/429/422 — those are answers,
+   not connection failures. Weak-network users saw star/fork fail
+   on the first dropped packet with no second chance. */
+async function mutationFetch(url, body) {
+  const attempt = () => fetchTimeout(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }, 9000);
+  try {
+    const res = await attempt();
+    if (![502, 503, 504].includes(res.status)) return res;
+    await new Promise((r) => setTimeout(r, 600));
+    return await attempt();
+  } catch {
+    await new Promise((r) => setTimeout(r, 600));
+    return attempt(); /* second throw propagates to rollback */
+  }
+}
 /* v215 search relevance system: 搜啥出啥 — synonym groups, every
    group must match name/desc/topics, exact phrase first, unrelated
    dropped, never padded. Search always goes through /api/gh so the
@@ -3000,9 +3036,14 @@ function searchGroups(q) {
   for (const [k, syn] of Object.entries(SEARCH_SYN))
     if (rest.includes(k)) { groups.push(syn); rest = rest.replaceAll(k, " "); }
   for (const t of rest.split(/[^\p{L}\p{N}]+/u).filter(Boolean)) {
-    if (/^[\u4e00-\u9fff]+$/.test(t) && t.length > 2)
-      for (let i = 0; i + 2 <= t.length; i += 2) groups.push([t.slice(i, i + 2)]);
-    else groups.push([t]);
+    if (/^[\u4e00-\u9fff]+$/.test(t) && t.length > 2) {
+      /* v218 overlapping bigrams, tail never dropped: 5-char
+         queries used to chunk 2+2 and lose the last char, so
+         机器学习器 searched 机器+学习 and the 器 intent vanished */
+      const grams = [];
+      for (let i = 0; i + 2 <= t.length; i++) grams.push(t.slice(i, i + 2));
+      groups.push([...new Set(grams)]);
+    } else groups.push([t]);
   }
   return groups.length ? groups : [[q.toLowerCase()]];
 }
@@ -3010,29 +3051,54 @@ function searchGhQuery(q) {
   return searchGroups(q).map((g) => g.length > 1 ? `(${g.join(" OR ")})` : g[0])
     .join(" ") + " in:name,description,topics";
 }
+/* v218 short Latin terms match WHOLE tokens only: "ai" inside
+   "available" / "ui" inside "build" used to rank unrelated
+   repos as hits. Tokens split on non-alnum AND camelCase. */
+function searchTokens(text) {
+  return String(text || "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase().split(/[^a-z0-9+#]+/).filter(Boolean);
+}
+function termHit(term, fieldText, fieldTokens) {
+  if (/^[a-z0-9+#]{1,3}$/.test(term)) return fieldTokens.includes(term);
+  return fieldText.includes(term);
+}
 function rankSearchItems(items, q) {
   const groups = searchGroups(q), phrase = q.toLowerCase().replace(/\s+/g, "");
   return items.map((it) => {
     const name = (it.full_name || "").toLowerCase(),
-      desc = (it.description || it.summary || "").toLowerCase(),
+      desc = [it.description, it.summary, it.summary_zh, it.hook]
+        .filter(Boolean).join(" ").toLowerCase(),
       topics = (it.topics || []).join(" ").toLowerCase();
+    const nameTok = searchTokens(it.full_name),
+      descTok = searchTokens(desc), topicTok = searchTokens(topics);
     let score = 0, matched = 0;
     if (phrase && name.replace(/[^\p{L}\p{N}]/gu, "").includes(phrase)) score += 100;
     if (phrase && desc.replace(/\s+/g, "").includes(phrase)) score += 60;
     for (const g of groups) {
-      let hit = 0;
+      let hit = 0, gramHits = 0;
       for (const t of g) {
-        if (name.includes(t)) hit = Math.max(hit, 30);
-        else if (topics.includes(t)) hit = Math.max(hit, 20);
-        else if (desc.includes(t)) hit = Math.max(hit, 15);
+        if (termHit(t, name, nameTok)) { hit = Math.max(hit, 30); gramHits++; }
+        else if (termHit(t, topics, topicTok)) { hit = Math.max(hit, 20); gramHits++; }
+        else if (termHit(t, desc, descTok)) { hit = Math.max(hit, 15); gramHits++; }
       }
+      /* CJK bigram group: more grams matched = closer intent */
+      if (g.length > 1 && /^[\u4e00-\u9fff]{2}$/.test(g[0]))
+        hit = Math.min(45, hit + Math.max(0, gramHits - 1) * 5);
       if (hit) matched++;
       score += hit;
     }
     score += Math.min(10, Math.log10((it.stars || 0) + 1) * 2);
-    return { it, score, matched };
-  }).filter((x) => x.matched === groups.length && x.score > 0)
-    .sort((a, b) => b.score - a.score).map((x) => x.it);
+    /* v218 relevance tiers: exact-phrase > all groups >
+       most groups (>=2/3). Tier dominates score so a mega-star
+       partial match never outranks a small exact match. */
+    const tier = score >= 100 ? 3
+      : matched === groups.length ? 2
+      : matched >= Math.ceil(groups.length * 2 / 3) && matched > 0 ? 1 : 0;
+    return { it, score, matched, tier };
+  }).filter((x) => x.tier > 0)
+    .sort((a, b) => b.tier - a.tier || b.score - a.score)
+    .map((x) => x.it);
 }
 async function ghSearch(path) {
   const res = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
@@ -3046,7 +3112,11 @@ async function ghDirect(path) {
   /* v212 CN mirror backup: direct api.github.com unstable on
      mainland networks; on network failure fall back to the
      server-side allowlisted proxy /api/gh (Cloudflare reachable).
-     Login/mutations never use this path. */
+     Login/mutations never use this path.
+     v218 search paths go through the proxy ONLY: direct search
+     bypassed the server sensitive guard entirely (topic feed
+     used ghDirect). List paths keep direct-first. */
+  if (path.startsWith("/search/")) return ghSearch(path);
   let res;
   try {
     res = await fetchTimeout(`https://api.github.com${path}`, {
@@ -3800,11 +3870,8 @@ async function setStarOnce(it, card, want, delta = want ? 1 : -1) {
     }
   }
   try {
-    const res = await fetchTimeout("/api/star", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ full_name: full, starred: want }),
-    });
+    const res = await mutationFetch("/api/star",
+      { full_name: full, starred: want });
     if (res.status === 401) {
       if (want) auth.starred.delete(full); else auth.starred.add(full);
       applyDelta(-delta);
@@ -3812,15 +3879,17 @@ async function setStarOnce(it, card, want, delta = want ? 1 : -1) {
       sessionExpired(want ? it : null, want ? "star" : "me");
       return false;
     }
+    if (res.status === 429) throw Object.assign(
+      new Error("rate"), { rateLimited: true });
     if (!res.ok) throw new Error("star failed");
     learnTaste(it, want ? 2 : -1);
     toast(want ? T.starred : T.unstarred);
     return want; /* v203 celebration only on confirmed star */
-  } catch {
+  } catch (e) {
     if (want) auth.starred.delete(full); else auth.starred.add(full);
     applyDelta(-delta);
     repaintStar(full);
-    toast(T.starFail);
+    toast(e?.rateLimited ? T.rateLimited : T.starFail);
     return false;
   }
 }
@@ -3890,13 +3959,14 @@ async function openForkSheet(it, opts = {}) {
     if (!beginMutation(key)) return;
     e.currentTarget.disabled = true;
     try {
-      const res = await fetchTimeout("/api/fork", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ full_name: it.full_name }),
-      });
-      const data = await res.json();
+      const res = await mutationFetch("/api/fork",
+        { full_name: it.full_name });
+      /* v218 status before body: a non-JSON 401 (edge error page)
+         used to throw in res.json() and never reach sessionExpired */
       if (res.status === 401) { sessionExpired(it, "fork"); return; }
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) throw Object.assign(
+        new Error("rate"), { rateLimited: true });
       if (!res.ok) throw new Error(data.error || "fork failed");
       learnTaste(it, 2.5);
       /* v203 re-fork of an existing fork must not +1 again */
@@ -3910,7 +3980,8 @@ async function openForkSheet(it, opts = {}) {
       toast(data.already_forked ? T.forkAlready : T.forked);
       if (sheetGen === forkSheetGen && safeHref(data.fork_url)) window.open(safeHref(data.fork_url), "_blank", "noopener");
     } catch (err) {
-      toast(err.message === "own_repo" ? T.ownRepo : T.forkFail);
+      toast(err.rateLimited ? T.rateLimited
+        : err.message === "own_repo" ? T.ownRepo : T.forkFail);
       if (sheetGen === forkSheetGen) closeSheet(); /* v190 */
     } finally { endMutation(key); }
   });
@@ -5702,33 +5773,39 @@ async function toggleFollowOnce(login) {
       toast(T.followFail); return; }
   }
   const want = !state;
-  try {
-    const res = await fetchTimeout("/api/follow", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ login, following: want }),
-    });
-    if (res.status === 401) { sessionExpired(null, "me"); return; }
-    if (!res.ok) throw new Error("follow failed");
-    if (want) followingSet.add(String(login).toLowerCase());
+  /* v218 optimistic like star: follow used to wait for the server
+     with zero feedback, reading as a dead button on weak networks.
+     Apply now, roll back exactly on any failure. */
+  const applyFollow = (v) => {
+    if (v) followingSet.add(String(login).toLowerCase());
     else followingSet.delete(String(login).toLowerCase());
-    mutationEpoch++; /* v187 in-flight profile must not flip this back */
+    mutationEpoch++;
     persistPrefs();
     refreshFollowBtns(login);
     if (profileCtx?.data &&
         profileCtx.login.toLowerCase() === String(login).toLowerCase()) {
-      profileCtx.data.is_following = want;
+      profileCtx.data.is_following = v;
       profileCtx.data.follow_unknown = false;
-      /* v200 null followers stays null (—), never invents 1 */
       if (deltaKnown && Number.isFinite(profileCtx.data.user.followers))
         profileCtx.data.user.followers = Math.max(0,
-          profileCtx.data.user.followers + (want ? 1 : -1));
+          profileCtx.data.user.followers + (v ? 1 : -1));
       renderProfile();
-      $("#followBtn")?.classList.add("follow-pop");
     }
+  };
+  applyFollow(want);
+  try {
+    const res = await mutationFetch("/api/follow",
+      { login, following: want });
+    if (res.status === 401) { applyFollow(state);
+      sessionExpired(null, "me"); return; }
+    if (res.status === 429) throw Object.assign(
+      new Error("rate"), { rateLimited: true });
+    if (!res.ok) throw new Error("follow failed");
+    $("#followBtn")?.classList.add("follow-pop");
     toast(want ? T.followed : T.unfollowed);
-  } catch {
-    toast(T.followFail);
+  } catch (e) {
+    applyFollow(state); /* exact rollback incl. follower delta */
+    toast(e?.rateLimited ? T.rateLimited : T.followFail);
   }
 }
 
@@ -5786,16 +5863,27 @@ async function renderDiscover(force = false) {
     chip.addEventListener("click", async () => {
       const box = $("#gitcodeList");
       box.innerHTML = loadingState();
+      /* v218 r.ok + shape gate (fetchGitcode) and pagination */
+      const state = { items: [], page: 0, has_more: false };
+      const paint = () => {
+        box.innerHTML = state.items.length
+          ? gitcodeRows(state.items) + (state.has_more
+            ? `<button class="btn ghost library-more" id="gitcodeDiscoverMore">${T.loadMore}</button>` : "")
+          : emptyState(ICONS.search, T.searchEmpty);
+        $("#gitcodeDiscoverMore")?.addEventListener("click", async (e) => {
+          e.currentTarget.disabled = true;
+          try {
+            const more = await fetchGitcode(chip.dataset.gitcode, state.page + 1);
+            state.items = state.items.concat(more.items);
+            state.page = more.page; state.has_more = !!more.has_more;
+            paint();
+          } catch { e.currentTarget.disabled = false; toast(T.loadFail); }
+        });
+      };
       try {
-        const r = await fetchTimeout(`/api/gitcode?q=${encodeURIComponent(chip.dataset.gitcode)}`, {}, 10000);
-        const data = await r.json();
-        const items = data.items || [];
-        box.innerHTML = items.length ? items.map((it) => `
-          <a class="author-row" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">
-            <span class="author-main"><b>${esc(it.full_name)}</b>
-            <small>${esc((it.description || "").slice(0, 80))}</small></span>
-            <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
-          </a>`).join("") : emptyState(ICONS.search, T.searchEmpty);
+        const data = await fetchGitcode(chip.dataset.gitcode, 1);
+        state.items = data.items; state.page = data.page;
+        state.has_more = !!data.has_more; paint();
       } catch { box.innerHTML = errorState(T.loadFail, "gitcodeRetry");
         $("#gitcodeRetry")?.addEventListener("click", () => chip.click()); }
     });
@@ -5953,7 +6041,7 @@ function renderSettings() {
     <div class="settings-card">
       <div class="settings-row settings-switch-row"><span>${T.trSettings}</span>
         <button class="switch${trSettings().auto ? " on" : ""}" id="trAutoSwitch" role="switch" aria-checked="${trSettings().auto}" aria-label="${T.trSettings}"><span class="switch-knob"></span></button></div>
-      <div class="segmented" role="group" aria-label="${T.trTarget}">
+      <div class="segmented lang-grid" role="group" aria-label="${T.trTarget}">
         ${[["system", T.trFollowUi], ["zh", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"], ["ru", "Русский"]].map(([id, label]) =>
           `<button data-trtarget="${id}" class="${trSettings().target === id ? "active" : ""}" aria-pressed="${trSettings().target === id}">${label}</button>`).join("")}
       </div>
@@ -6287,6 +6375,11 @@ function openNewsPost(it) {
 /* Share cards, two types, preview first — never straight to the */
 async function buildNewsPosterBlob(it) {
   const url = safeHref(it.url) || it.url;
+  const pref = contentLang(), copy = posterCopy(pref);
+  /* v218 QR short link: article URLs routinely exceed the QR
+     byte capacity (216B) and made the whole poster fail; the
+     short link resolves via ?n=<hash> against the news list */
+  const qrUrl = `${location.origin}/?n=${hashNum(url).toString(36)}`;
   const canvas = document.createElement("canvas");
   canvas.width = 1080; canvas.height = 1440;
   const ctx = canvas.getContext("2d");
@@ -6298,7 +6391,7 @@ async function buildNewsPosterBlob(it) {
   ctx.fillText("gitgit", 72, 108);
   ctx.font = "600 30px -apple-system, 'PingFang SC', sans-serif";
   ctx.fillStyle = "rgba(255,255,255,0.55)";
-  ctx.fillText(LANG === "zh" ? "像刷抖音一样刷 GitHub" : "Swipe GitHub like a feed", 72, 156);
+  ctx.fillText(copy.brand, 72, 156);
   rr(72, 196, 936, 468, 32); ctx.save(); ctx.clip();
   ctx.fillStyle = "#21262d"; ctx.fillRect(72, 196, 936, 468);
   let covered = false;
@@ -6327,17 +6420,16 @@ async function buildNewsPosterBlob(it) {
   ctx.strokeStyle = "rgba(240,246,252,0.16)"; ctx.lineWidth = 2; ctx.stroke();
   /* v208 news share speaks the user's content language, same
      contract as the project poster: translate title+summary */
-  const pref = contentLang();
   let title = it.title, summary = it.summary || "";
   if (textLang(title) && textLang(title) !== pref) {
-    try { title = await translateText(title, { prio: 0 }); } catch { /* keep */ }
+    try { title = await translateText(title, { prio: 0, target: pref }); } catch { /* keep */ }
   }
   if (summary && textLang(summary) && textLang(summary) !== pref) {
-    try { summary = await translateText(summary, { prio: 0 }); } catch { /* keep */ }
+    try { summary = await translateText(summary, { prio: 0, target: pref }); } catch { /* keep */ }
   }
   ctx.fillStyle = "rgba(255,255,255,0.6)";
   ctx.font = "600 34px -apple-system, 'PingFang SC', sans-serif";
-  ctx.fillText(`${T.newsTag} · ${it.source}`, 72, 748);
+  ctx.fillText(`${copy.newsTag} · ${it.source}`, 72, 748);
   ctx.fillStyle = "#fff";
   ctx.font = "800 54px -apple-system, 'PingFang SC', sans-serif";
   let y = wrapPosterText(ctx, title, 72, 824, 936, 70, 964);
@@ -6345,11 +6437,11 @@ async function buildNewsPosterBlob(it) {
   ctx.fillStyle = "rgba(255,255,255,0.78)";
   wrapPosterText(ctx, summary, 72, Math.max(y + 24, 1000), 600, 54, 1150);
   ctx.fillStyle = "#fff"; ctx.font = "700 36px -apple-system, 'PingFang SC', sans-serif";
-  ctx.fillText(LANG === "zh" ? "扫码读这篇资讯" : "Scan to read this story", 72, 1288);
+  ctx.fillText(copy.scanNews, 72, 1288);
   ctx.font = "600 30px -apple-system, sans-serif";
   ctx.fillStyle = "rgba(255,255,255,0.55)";
   ctx.fillText("gitgit.songsong.win", 72, 1340);
-  await drawGitgitQR(ctx, url, 1080 - 72, 1440 - 72, 252); /* v208 news QR, gitgit style */
+  await drawGitgitQR(ctx, qrUrl, 1080 - 72, 1440 - 72, 252).catch(() => {}); /* v218 degrade: no QR, poster still ships */
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("news_poster_blob");
   return { blob, title, summary, url };
@@ -6768,12 +6860,15 @@ async function openTopicFeed(topic) { /* v179 topicGen token, declared with shee
 }
 
 let searchTab = "repos", searchQuery = "";
+let lastSearch = null; /* v218 {q, tab, data} — return restores results */
 function openSearch() {
   renderSearch();
   showView("search");
   pushRoute("/search");
-  /* v191 quick return must not yank focus into hidden search */
-  setTimeout(() => { if (currentView === "search") $("#searchInput")?.focus(); }, 60);
+  /* v218 returning with preserved results must not pop the
+     keyboard over them; focus only for a fresh empty search */
+  if (!lastSearch || lastSearch.q !== searchQuery.trim())
+    setTimeout(() => { if (currentView === "search") $("#searchInput")?.focus(); }, 60);
 }
 function renderSearch() {
   searchEl.innerHTML = `
@@ -6782,6 +6877,8 @@ function renderSearch() {
     <div class="search-box">
       <input id="searchInput" type="search" value="${esc(searchQuery)}" placeholder="${T.searchHint}"
         autocomplete="off" enterkeyhint="search">
+      <button id="searchClear" class="search-clear" aria-label="${T.clearAll}"
+        ${searchQuery ? "" : "hidden"}>${ICONS.close}</button>
     </div>
     <div class="segmented search-tabs" role="group">
       ${[["repos", T.searchRepos], ["users", T.searchUsers], ["topics", T.searchTopics]]
@@ -6793,14 +6890,24 @@ function renderSearch() {
   $("#searchBack").addEventListener("click", () => { showView("home"); pushRoute("/"); });
   searchEl.querySelectorAll("[data-stab]").forEach((b) =>
     b.addEventListener("click", () => { searchTab = b.dataset.stab; renderSearch();
-      $("#searchInput")?.focus(); if (searchQuery.trim()) runSearch(searchQuery.trim()); }));
+      /* v218 tab switch never pops the keyboard */
+      if (searchQuery.trim()) runSearch(searchQuery.trim()); }));
+  $("#searchClear")?.addEventListener("click", () => {
+    searchQuery = ""; lastSearch = null; searchToken++;
+    renderSearch(); $("#searchInput")?.focus();
+  });
+  /* v218 restore preserved results without refetch */
+  if (lastSearch && lastSearch.q === searchQuery.trim() &&
+      lastSearch.tab === searchTab)
+    paintSearchResults(lastSearch.data, lastSearch.tab, lastSearch.q);
   let timer = null;
   $("#searchInput").addEventListener("input", (e) => {
     clearTimeout(timer);
     const q = e.target.value.trim(); searchQuery = e.target.value;
+    const clr = $("#searchClear"); if (clr) clr.hidden = !e.target.value;
     /* v178: clearing must stale the in-flight request too, or the
        deleted query's results reappear under the empty input. */
-    if (!q) { searchToken++; $("#searchResults").innerHTML = emptyState(ICONS.search, T.searchHint); return; }
+    if (!q) { lastSearch = null; searchToken++; $("#searchResults").innerHTML = emptyState(ICONS.search, T.searchHint); return; }
     timer = setTimeout(() => runSearch(q), 450);
   });
   $("#searchInput").addEventListener("keydown", (e) => {
@@ -6808,68 +6915,145 @@ function renderSearch() {
   });
 }
 let searchToken = 0;
+function gitcodeRows(items) {
+  return items.map((it) => `
+    <a class="author-row" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">
+      <span class="author-main"><b>${esc(it.full_name)}</b>
+      <small>${esc((it.description || "").slice(0, 80))}</small></span>
+      <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
+    </a>`).join("");
+}
+async function fetchGitcode(q, page) {
+  const r = await fetchTimeout(
+    `/api/gitcode?q=${encodeURIComponent(q)}&p=${page}`, {}, 10000);
+  if (!r.ok) throw new Error(`gitcode ${r.status}`); /* v218 r.ok gate */
+  const data = await r.json();
+  if (!data || !Array.isArray(data.items)) throw new Error("gitcode shape");
+  return data;
+}
+function paintSearchResults(data, tab, q) {
+  const box = $("#searchResults");
+  if (!box) return;
+  const searchNote = (shown) => data.incomplete
+    ? `<p class="list-note">${T.searchIncomplete}</p>`
+    : Number.isFinite(data.total) && data.total > shown
+      ? `<p class="list-note">${T.searchMore}</p>` : "";
+  if (tab === "users") {
+    box.innerHTML = ((data.users || []).map((u) => `
+      <button class="author-row" data-login="${esc(u.login)}">
+        <img src="${esc(mediaSrc(u.avatar))}" alt="" loading="lazy" data-err="hide">
+        <span class="author-main"><b>@${esc(u.login)}</b><small>${esc(u.type || "")}</small></span>
+      </button>`).join("") || emptyState(ICONS.search, T.searchEmpty)) +
+      searchNote((data.users || []).length);
+    box.querySelectorAll(".author-row").forEach((row) =>
+      row.addEventListener("click", () => openProfile(row.dataset.login)));
+    return;
+  }
+  const items = (data.items || []).filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
+  const topicChips = (data.topics || []).length
+    ? `<div class="discover-channels search-topic-chips">${data.topics.map((t) =>
+        `<button class="chip discover-chip" data-search-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : "";
+  const gc = data.gitcode;
+  const gcHTML = gc && gc.items.length ? `
+    <h2 class="discover-title">GitCode</h2>
+    <div id="gitcodeSearchList">${gitcodeRows(gc.items)}</div>
+    ${gc.has_more ? `<button class="btn ghost library-more" id="gitcodeMore">${T.loadMore}</button>` : ""}` : "";
+  box.innerHTML = topicChips + (items.length
+    ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
+    : topicChips || gcHTML ? "" : emptyState(ICONS.search,
+        (data.items || []).length ? T.searchBlockedAll : T.searchEmpty)) +
+    searchNote((data.items || []).length) + gcHTML;
+  box.querySelectorAll("[data-search-topic]").forEach((chip) =>
+    chip.addEventListener("click", () => openTopicFeed(chip.dataset.searchTopic)));
+  wireWorkTiles(box, items);
+  box.querySelectorAll(".work-tile").forEach((tile) =>
+    tile.addEventListener("click", () =>
+      openListFeed(items, tile.dataset.full, `← ${T.search}`, () => openSearch())));
+  $("#gitcodeMore")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try {
+      const more = await fetchGitcode(q, gc.page + 1);
+      gc.items = gc.items.concat(more.items);
+      gc.page = more.page; gc.has_more = !!more.has_more;
+      paintSearchResults(data, tab, q); /* cache object shared */
+    } catch { btn.disabled = false; toast(T.loadFail); }
+  });
+}
 async function runSearch(q) {
   if (!q) return;
   const token = ++searchToken, tab = searchTab;
   const box = $("#searchResults");
+  if (lastSearch && lastSearch.q === q && lastSearch.tab === tab) {
+    paintSearchResults(lastSearch.data, tab, q); return;
+  }
   box.innerHTML = loadingState();
   try {
     await loadFeedPool().catch(() => null);
     let data;
-    /* v200 keep total_count/incomplete_results for honest
-       truncation notes (qualitative only, no page-size leak) */
     if (tab === "users") {
       const r = await ghSearch(`/search/users?q=${encodeURIComponent(q)}&per_page=30`);
       data = { users: (r.items || []).map((u) => ({ login: u.login, avatar: u.avatar_url, type: u.type, url: u.html_url })),
         total: r.total_count, incomplete: !!r.incomplete_results };
     } else {
-      /* v203 topics tab: slug-normalize; empty slug (CJK query)
-         used to send topic: and always miss. Fall back to keyword
-         search, and surface matching pool topics as tappable chips
-         (the tab is 话题, not just repos-with-topic). */
       const slug = q.toLowerCase().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
       const ghQ = tab === "topics" && slug ? `topic:${slug}` : searchGhQuery(q);
+      const rankQ = tab === "topics" && slug ? slug : q;
+      const safeNorm = (repo) => {
+        try { return borrowFromPool(normalizeRepo(repo)); } catch { return null; }
+      };
+      const seenRaw = new Set(); let raw = [];
+      const eat = (items) => {
+        for (const repo of items || []) {
+          const k = (repo.full_name || "").toLowerCase();
+          if (k && !seenRaw.has(k)) { seenRaw.add(k); raw.push(repo); }
+        }
+      };
       const r = await ghSearch(`/search/repositories?q=${encodeURIComponent(ghQ)}&per_page=50`);
+      eat(r.items);
+      let ranked = rankSearchItems(raw.map(safeNorm).filter(Boolean), rankQ);
+      /* v218 pagination: page 2 when the first page ranks thin */
+      if (ranked.length < 20 && Number.isFinite(r.total_count) &&
+          r.total_count > 50 && token === searchToken) {
+        const r2 = await ghSearch(
+          `/search/repositories?q=${encodeURIComponent(ghQ)}&per_page=50&page=2`)
+          .catch(() => null);
+        if (r2) { eat(r2.items);
+          ranked = rankSearchItems(raw.map(safeNorm).filter(Boolean), rankQ); }
+      }
+      /* v218 relaxed retry: drop the in: qualifier / OR the
+         groups when strict relevance starves the result set */
+      if (ranked.length < 5 && token === searchToken) {
+        const relaxed = searchGroups(q).flat().join(" OR ");
+        const r3 = await ghSearch(
+          `/search/repositories?q=${encodeURIComponent(relaxed)}&per_page=50`)
+          .catch(() => null);
+        if (r3) { eat(r3.items);
+          ranked = rankSearchItems(raw.map(safeNorm).filter(Boolean), rankQ); }
+      }
+      /* v218 local pool (Chinese summary_zh/hook) merges in:
+         pool hits the GitHub index missed still surface */
+      if (feedPool) {
+        const poolRanked = rankSearchItems(feedPool.items, rankQ);
+        const have = new Set(ranked.map((it) => it.full_name.toLowerCase()));
+        const extra = poolRanked.filter(
+          (it) => !have.has(it.full_name.toLowerCase()));
+        if (extra.length) ranked = rankSearchItems([...ranked, ...extra], rankQ);
+      }
       const poolTopics = tab === "topics" && feedPool
         ? [...new Set(feedPool.items.flatMap((it) => it.topics || []))]
             .filter((t) => t.includes(slug || q.toLowerCase()))
             .sort((a, b) => (a === slug ? -1 : b === slug ? 1 : a.length - b.length))
             .slice(0, 12) : [];
-      data = { items: rankSearchItems((r.items || []).map((repo) => borrowFromPool(normalizeRepo(repo))), tab === "topics" && slug ? slug : q),
-        topics: poolTopics,
+      /* v218 GitCode as a paginated search source (repos tab) */
+      let gitcode = null;
+      if (tab === "repos" && q.length >= 2 && token === searchToken)
+        gitcode = await fetchGitcode(q, 1).catch(() => null);
+      data = { items: ranked, topics: poolTopics, gitcode,
         total: r.total_count, incomplete: !!r.incomplete_results };
     }
-    const searchNote = (shown) => data.incomplete
-      ? `<p class="list-note">${T.searchIncomplete}</p>`
-      : Number.isFinite(data.total) && data.total > shown
-        ? `<p class="list-note">${T.searchMore}</p>` : "";
-    if (token !== searchToken) return; /* stale search never overwrites newer */
-    if (tab === "users") {
-      box.innerHTML = ((data.users || []).map((u) => `
-        <button class="author-row" data-login="${esc(u.login)}">
-          <img src="${esc(mediaSrc(u.avatar))}" alt="" loading="lazy" data-err="hide">
-          <span class="author-main"><b>@${esc(u.login)}</b><small>${esc(u.type || "")}</small></span>
-        </button>`).join("") || emptyState(ICONS.search, T.searchEmpty)) +
-        searchNote((data.users || []).length);
-      box.querySelectorAll(".author-row").forEach((row) =>
-        row.addEventListener("click", () => openProfile(row.dataset.login)));
-    } else {
-      const items = (data.items || []).filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
-      const topicChips = (data.topics || []).length
-        ? `<div class="discover-channels search-topic-chips">${data.topics.map((t) =>
-            `<button class="chip discover-chip" data-search-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : "";
-      box.innerHTML = topicChips + (items.length
-        ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
-        : topicChips ? "" : emptyState(ICONS.search,
-            (data.items || []).length ? T.searchBlockedAll : T.searchEmpty)) +
-        searchNote((data.items || []).length);
-      box.querySelectorAll("[data-search-topic]").forEach((chip) =>
-        chip.addEventListener("click", () => openTopicFeed(chip.dataset.searchTopic)));
-      wireWorkTiles(box, items);
-      box.querySelectorAll(".work-tile").forEach((tile) =>
-        tile.addEventListener("click", () =>
-          openListFeed(items, tile.dataset.full, `← ${T.search}`, () => openSearch())));
-    }
+    if (token !== searchToken) return;
+    lastSearch = { q, tab, data };
+    paintSearchResults(data, tab, q);
   } catch (e) {
     if (token !== searchToken) return;
     box.innerHTML = errorState(e && e.rateLimited ? T.rateLimited : T.loadFail, "searchRetry");
@@ -7011,7 +7195,7 @@ function openCardMenu(it, card) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=217");
+  const { qrMatrix } = await import("/qr.js?v=218");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
@@ -7050,6 +7234,17 @@ async function drawGitgitQR(ctx, url, right, bottom, box) {
   ctx.fillText("g", x0 + box / 2, y0 + box / 2 + bw * 0.04);
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
 }
+/* v218 poster copy speaks ONE language: contentLang() for the
+   whole canvas (brand line, tag, fork chip, scan hint), not
+   UI LANG for chrome + contentLang for body. */
+function posterCopy(pref) {
+  return pref === "zh"
+    ? { brand: "像刷抖音一样刷 GitHub", newsTag: "资讯",
+        scanRepo: "扫码刷这个项目", scanNews: "扫码读这篇资讯", fork: "复刻" }
+    : { brand: "Swipe GitHub like a feed", newsTag: "News",
+        scanRepo: "Scan to swipe this repo",
+        scanNews: "Scan to read this story", fork: "Fork" };
+}
 function wrapPosterText(ctx, text, x, y, maxW, lineH, maxY) {
   const tokens = String(text || "").match(/[\u2e80-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]|[^\s\u2e80-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]+|\s+/g) || [];
   let line = "";
@@ -7067,6 +7262,7 @@ async function buildPosterBlob(it) {
   {
     /* v208 QR drawn by drawGitgitQR (styled, shared with news) */
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
+    const pref = contentLang(), copy = posterCopy(pref);
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
     const ctx = canvas.getContext("2d");
@@ -7079,7 +7275,7 @@ async function buildPosterBlob(it) {
     ctx.fillText("gitgit", 72, 108);
     ctx.font = "600 30px -apple-system, 'PingFang SC', sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.55)";
-    ctx.fillText(LANG === "zh" ? "像刷抖音一样刷 GitHub" : "Swipe GitHub like a feed", 72, 156);
+    ctx.fillText(copy.brand, 72, 156);
     /* cover, rounded + hairline */
     rr(72, 196, 936, 468, 32); ctx.save(); ctx.clip();
     ctx.fillStyle = "#21262d"; ctx.fillRect(72, 196, 936, 468);
@@ -7117,10 +7313,9 @@ async function buildPosterBlob(it) {
     /* v207 poster speaks the user's content language: zh summary
        first, else translate the hook, never raw English for zh */
     let hook = shortHook(it);
-    const pref = contentLang();
     if (pref === "zh" && it.summary_zh) hook = it.summary_zh;
     else if (textLang(hook) && textLang(hook) !== pref) {
-      try { hook = await translateText(hook, { prio: 0 }); } catch { /* keep hook */ }
+      try { hook = await translateText(hook, { prio: 0, target: pref }); } catch { /* keep hook */ }
     }
     ctx.font = "500 40px -apple-system, 'PingFang SC', sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.82)";
@@ -7136,7 +7331,7 @@ async function buildPosterBlob(it) {
     line = line.trim();
     if (line && y <= 1010) ctx.fillText(line, 72, y);
     /* stat chips */
-    const chips = [`★ ${fmt(it.stars)}`, `${T.fork} ${fmt(it.forks)}`,
+    const chips = [`★ ${fmt(it.stars)}`, `${copy.fork} ${fmt(it.forks)}`,
       ...(it.language ? [it.language] : [])];
     let cx = 72; ctx.font = "700 32px -apple-system, 'PingFang SC', sans-serif";
     for (const c of chips) {
@@ -7146,11 +7341,11 @@ async function buildPosterBlob(it) {
     }
     /* footer: scan hint + QR card */
     ctx.fillStyle = "#fff"; ctx.font = "700 36px -apple-system, 'PingFang SC', sans-serif";
-    ctx.fillText(LANG === "zh" ? "扫码刷这个项目" : "Scan to swipe this repo", 72, 1288);
+    ctx.fillText(copy.scanRepo, 72, 1288);
     ctx.font = "600 30px -apple-system, sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.55)";
     ctx.fillText("gitgit.songsong.win", 72, 1340);
-    await drawGitgitQR(ctx, url, 1080 - 72, 1440 - 72, 252); /* v208 styled QR */
+    await drawGitgitQR(ctx, url, 1080 - 72, 1440 - 72, 252).catch(() => {}); /* v218 degrade no-QR */
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("poster_blob");
     return { blob, hook, url };
@@ -7478,7 +7673,8 @@ function renderNotifList() {
   const authParam = params.get("auth");
   const authReason = params.get("reason");
   const repoParam = params.get("repo");
-  if (authParam || repoParam) {
+  const newsParam = params.get("n"); /* v218 poster QR short link */
+  if (authParam || repoParam || newsParam) {
     /* strip auth/repo but keep ?work= deep-link state */
     const keep = new URLSearchParams();
     if (params.get("work")) keep.set("work", params.get("work"));
@@ -7581,7 +7777,13 @@ function renderNotifList() {
       }
     } catch { /* ignore deep link failure */ }
   }
-  if (!authParam && !repoParam && !pending && homePath) maybeShowGuide();
+  if (newsParam && homePath && !userMoved() && currentView === "home" && !sheetOpen) {
+    const items = await loadNews().catch(() => []);
+    const hit = items.find((n) => hashNum(n.url).toString(36) === newsParam);
+    if (hit && !userMoved() && currentView === "home") openNewsPost(hit);
+    else if (!userMoved()) toast(T.searchEmpty);
+  }
+  if (!authParam && !repoParam && !newsParam && !pending && homePath) maybeShowGuide();
   if (authParam === "ok" && !pending && auth.user) toast(T.authOk); /* v199 URL alone is not proof */
   else if (authParam === "soon") toast(T.authSoon);
   else if (authParam === "error") {
@@ -7600,10 +7802,16 @@ function renderNotifList() {
   const forced = new URLSearchParams(location.search).has("squircle-fallback");
   if (!forced && CSS.supports("corner-shape: squircle")) return;
   document.body.classList.add("squircle-fallback");
-  const SEL = ".card .media,.work-tile,.work-og,.author-row,.settings-card," +
-    ".settings-row-btn,.segmented,.btn,.follow-btn,.search-box input," +
-    ".sheet-cover,#sheet,.install-row,.profile-partial,.skeleton .sk-media," +
-    ".mirror-link,.gallery-item,.poster-img,.sheet-media,.detail-secondary .btn";
+  /* v218 selector single-source: mirrors the CSS
+     @supports (corner-shape: squircle) list in styles.css —
+     drift meant some surfaces got clip without radius (or
+     radius without clip) in fallback browsers */
+  const SEL = ".card .media,.news-media,.skeleton .sk-media,.skeleton .sk," +
+    ".work-tile,.work-og,.author-row,.settings-card,.settings-row-btn," +
+    ".segmented,.segmented button,.btn,.follow-btn,.search-box input," +
+    ".sheet-cover,.sheet-media,.install-row,.copy-btn,.profile-partial," +
+    "#sheet,.sk-retry,.poster-img,.poster-skeleton,.gallery-item," +
+    ".guide-ic,.guide-terms,.mirror-link";
   const seen = new WeakSet();
   const corner = (cx, cy, r, a0) => {
     const pts = [];
@@ -7617,12 +7825,15 @@ function renderNotifList() {
   };
   const apply = (el) => {
     const w = el.offsetWidth, h = el.offsetHeight;
-    if (!w || !h) return;
+    if (!w || !h) { el.style.clipPath = ""; return; } /* v218 no stale clip */
     const cs = getComputedStyle(el);
     const rad = (v) => Math.min(parseFloat(v) || 0, w / 2, h / 2);
     const tl = rad(cs.borderTopLeftRadius), tr = rad(cs.borderTopRightRadius);
     const br = rad(cs.borderBottomRightRadius), bl = rad(cs.borderBottomLeftRadius);
-    if (!tl && !tr && !br && !bl) return;
+    /* v218 all-zero radius (breakpoint/theme change) must CLEAR
+       a previously applied clip, not leave a squircle silhouette
+       on a now-square element */
+    if (!tl && !tr && !br && !bl) { el.style.clipPath = ""; return; }
     const pts = [
       ...corner(tl, tl, tl, Math.PI), ...corner(w - tr, tr, tr, -Math.PI / 2),
       ...corner(w - br, h - br, br, 0), ...corner(bl, h - bl, bl, Math.PI / 2),

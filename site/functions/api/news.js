@@ -2,6 +2,7 @@
    30 minutes. No API key, no quota: public feeds only, fetched at
    most a few times per hour thanks to s-maxage. */
 import { json, strictQuery, makeDeadline, HANDLER_BUDGET_MS, chargeIp, rateLimitedResponse } from "../_lib/session.js";
+import { filterSensitiveNews, sensitiveLevel } from "../_lib/sensitive.js";
 
 const FEEDS = [
   { source: "Hacker News", url: "https://hnrss.org/frontpage?points=100", filter: true },
@@ -556,25 +557,35 @@ function coalesceNews(key, producer) {
   return p.then((r) => r.clone());
 }
 export async function onRequestGet(ctx) {
-  /* v203 charge inside producer after validation, tiered:
-     invalid light/1, article rss/4, list rss/20. Entry charging
-     billed 400/403 garbage and coalesce joiners alike. */
-  const key = new URL(ctx.request.url).search || "list";
-  return coalesceNews(key, () => newsGet(ctx));
+  /* v218 rate charge OUTSIDE the coalesce producer, per request:
+     charging inside billed only the flight creator's IP and
+     handed its 429 to joiners from other IPs. Tier by cheap
+     shape here (invalid light/1, article rss/4, list rss/20);
+     full validation still runs in the producer, charge-free. */
+  const { request } = ctx;
+  const q = strictQuery(request, { article: "encode", exp: "plain", sig: "plain" });
+  let bucket = "light", cost = 1;
+  if (q && q.size === 0) { bucket = "rss"; cost = 20; }
+  else if (q && q.size === 3) { bucket = "rss"; cost = 4; }
+  const retry = chargeIp(request, bucket, cost);
+  if (retry !== null) return rateLimitedResponse(retry);
+  const key = new URL(request.url).search || "list";
+  return coalesceNews(key, () => newsGet(ctx, true));
 }
-function badParam(request) {
+function badParam(request, precharged = false) {
+  if (precharged) return json({ error: "bad param" }, 400);
   const retry = chargeIp(request, "light", 1);
   return retry !== null ? rateLimitedResponse(retry)
     : json({ error: "bad param" }, 400);
 }
-async function newsGet({ request, env }) {
+async function newsGet({ request, env }, precharged = false) {
   /* v183 strict query: list mode takes NO params; article mode
      takes exactly article+exp+sig, canonical encoding, no
      duplicates, no empty values (empty article= used to fall
      through into a full list regeneration). */
   const q = strictQuery(request, { article: "encode", exp: "plain", sig: "plain" });
   if (!q || (q.size !== 0 && q.size !== 3))
-    return badParam(request); /* v203 */
+    return badParam(request, precharged); /* v203 */
   if (q.size === 3) {
     /* v192 canonical cache key: parameter order + exp spelling are
        part of the edge cache key; 18 variants of one signed URL
@@ -583,18 +594,22 @@ async function newsGet({ request, env }) {
     const rawQuery = new URL(request.url).search.slice(1);
     if (!/^article=[^&]+&exp=\d+&sig=[0-9a-f]{64}$/.test(rawQuery) ||
         q.get("exp") !== String(Number(q.get("exp"))))
-      return badParam(request);
+      return badParam(request, precharged);
     const articleUrl = q.get("article");
     if (articleUrl.length > 2048 || !/^\d{1,12}$/.test(q.get("exp")) ||
         !/^[0-9a-f]{64}$/.test(q.get("sig")) || !safePublicHttpsUrl(articleUrl))
-      return badParam(request);
+      return badParam(request, precharged);
     if (!(await verifyArticleSig(env, articleUrl, q.get("exp"), q.get("sig")))) {
-      const sigRetry = chargeIp(request, "light", 1); /* v203 */
-      if (sigRetry !== null) return rateLimitedResponse(sigRetry);
+      if (!precharged) {
+        const sigRetry = chargeIp(request, "light", 1);
+        if (sigRetry !== null) return rateLimitedResponse(sigRetry);
+      }
       return json({ error: "bad signature" }, 403);
     }
-    const artRetry = chargeIp(request, "rss", 4); /* v203 1 upstream fetch */
-    if (artRetry !== null) return rateLimitedResponse(artRetry);
+    if (!precharged) {
+      const artRetry = chargeIp(request, "rss", 4);
+      if (artRetry !== null) return rateLimitedResponse(artRetry);
+    }
     const art = await fetchArticle(articleUrl,
       makeDeadline(HANDLER_BUDGET_MS.newsArticle)); /* v191 */
     if (!art || !art.paragraphs.length)
@@ -602,10 +617,17 @@ async function newsGet({ request, env }) {
         { "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=300" }); /* v166: negative cache short, transient upstream failure must not pin empty article 15min at edge */
     /* v191 SWR 86400 -> 3600: a paywall-excerpt mis-extraction must
        not pin for a day; s-maxage 21600 already shields origin. */
+    art.paragraphs = art.paragraphs.filter(
+      (t) => sensitiveLevel(t) < 2); /* v218 sensitive guard */
+    if (!art.paragraphs.length)
+      return json({ paragraphs: [], image: "", images: [], article_ok: false }, 200,
+        { "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=300" });
     return json({ ...art, article_ok: true }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600, stale-while-revalidate=3600" });
   }
-  const listRetry = chargeIp(request, "rss", 20); /* v203 7 RSS + covers */
-  if (listRetry !== null) return rateLimitedResponse(listRetry);
+  if (!precharged) {
+    const listRetry = chargeIp(request, "rss", 20);
+    if (listRetry !== null) return rateLimitedResponse(listRetry);
+  }
   const deadline = makeDeadline(HANDLER_BUDGET_MS.newsList); /* v191 client 10s */
   const settled = await Promise.allSettled(FEEDS.map(async (f) => {
     /* v191 NO cf subrequest cache: bare cacheTtl pinned transient
@@ -630,7 +652,8 @@ async function newsGet({ request, env }) {
     })
     .sort((a, b) => b.published - a.published);
   const perSource = {};
-  const capped = items.filter((it) => {
+  const cleanItems = filterSensitiveNews(items); /* v218 per-field */
+  const capped = cleanItems.filter((it) => {
     perSource[it.source] = (perSource[it.source] || 0) + 1;
     return perSource[it.source] <= 8;
   }).slice(0, 48);

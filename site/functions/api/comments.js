@@ -121,9 +121,31 @@ function coalescePublic(key, producer) {
 async function commentsGet(ctx) {
   const url = new URL(ctx.request.url);
   if (url.searchParams.has("held")) return commentsGetInner(ctx); /* private */
-  return coalescePublic(url.search, () => commentsGetInner(ctx));
+  /* v218 rate charge OUTSIDE the coalesce producer: charging
+     inside billed only the flight creator's IP and handed its
+     429 to every joiner from other IPs, while joiners rode
+     free. Cheap validation + tiered charge now run per
+     request BEFORE joining the flight; the producer only reads. */
+  const { request } = ctx;
+  const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode" });
+  let bucket = "light", cost = 1;
+  if (q && q.size === 1 && q.has("counts")) {
+    const repos = q.get("counts").split(",");
+    const valid = repos.length <= 30 &&
+      new Set(repos).size === repos.length &&
+      repos.every(canonicalCommentKey) &&
+      !repos.some((r, i) => i && repos[i - 1] >= r);
+    if (valid) cost = 2;
+  } else if (q && q.size === 1 && q.has("repo") &&
+      canonicalCommentKey(q.get("repo"))) {
+    bucket = "d1"; cost = 3;
+  }
+  const retry = chargeIp(request, bucket, cost);
+  if (retry !== null) return rateLimitedResponse(retry);
+  return coalescePublic(url.search,
+    () => commentsGetInner(ctx, { precharged: true }));
 }
-async function commentsGetInner({ request, env }) {
+async function commentsGetInner({ request, env }, { precharged = false } = {}) {
   const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode" });
   if (!q || q.size !== 1) return json({ error: "bad param" }, 400);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
@@ -164,12 +186,16 @@ async function commentsGetInner({ request, env }) {
     if (repos.length > 30 || new Set(repos).size !== repos.length ||
         !repos.every(canonicalCommentKey) ||
         repos.some((r, i) => i && repos[i - 1] >= r)) {
-      const badRetry = chargeIp(request, "light", 1); /* v203 */
-      if (badRetry !== null) return rateLimitedResponse(badRetry);
+      if (!precharged) {
+        const badRetry = chargeIp(request, "light", 1);
+        if (badRetry !== null) return rateLimitedResponse(badRetry);
+      }
       return json({ error: "bad counts" }, 400);
     }
-    const countsRetry = chargeIp(request, "light", 2); /* v203 */
-    if (countsRetry !== null) return rateLimitedResponse(countsRetry);
+    if (!precharged) {
+      const countsRetry = chargeIp(request, "light", 2);
+      if (countsRetry !== null) return rateLimitedResponse(countsRetry);
+    }
     /* v205 D1 bind limit is 100: 30 repos x legacy alias x2 binds
        = 120 overflowed. Chunk repos 10 at a time (<=40 binds). */
     const byKey = {};
@@ -195,12 +221,16 @@ async function commentsGetInner({ request, env }) {
 
   const repo = q.get("repo");
   if (!canonicalCommentKey(repo)) { /* v187 */
-    const badRetry = chargeIp(request, "light", 1); /* v203 */
-    if (badRetry !== null) return rateLimitedResponse(badRetry);
+    if (!precharged) {
+      const badRetry = chargeIp(request, "light", 1);
+      if (badRetry !== null) return rateLimitedResponse(badRetry);
+    }
     return json({ error: "bad repo" }, 400);
   }
-  const threadRetry = chargeIp(request, "d1", 3); /* v203 no-store thread */
-  if (threadRetry !== null) return rateLimitedResponse(threadRetry);
+  if (!precharged) {
+    const threadRetry = chargeIp(request, "d1", 3);
+    if (threadRetry !== null) return rateLimitedResponse(threadRetry);
+  }
   const keys = [repo, legacyNewsKey(repo)].filter(Boolean);
   const marks = keys.map(() => "?").join(",");
   /* Roots first (newest 120), then their replies (<=480): a reply

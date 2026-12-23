@@ -5,6 +5,15 @@
 - 额度：Actions 公开仓免费（GITHUB_TOKEN）；访客公开读走其 IP 额度（未登录 60/时，限流有缓存/池兜底+人话提示）；star/fork/关注走用户自己令牌额度。Pages Functions 只在登录/动作时计请求。
 - 监控（成体系，2026-12-22 定，v114 落地）：`python3 scripts/cf-quota-monitor.py` 查 CF 全部额度（KV 读/写/删/列、D1 读/写行、Workers、Pages Functions、Analytics Engine 近24h）按 10%/20%/30%/50%/70%/90% 分级，带来源拆分；快速消耗=最近1h>日限额10% 或 >此前小时中位数5倍（且>日限额2%）；快速消耗或≥90% 写 scripts/.quota-stop 制止标记，push_repo.py 见标记拒绝推送（退出3），报告松松审核后 `--clear-stop` 才继续；退出码 0正常/2达10%+/3制止；查询失败报未知不当0。gitgit 本体零 KV（gitgit-feed worker 已删，v183 退役源码亦删并墓碑传播，禁复活），评论 D1 与匿名统计 AE 量级远低于免费额度。Muse 定时每小时（北京 :20）查池龄 >55 分钟 dispatch 刷池（不存令牌第三方），成功静默、失败或池龄 >2 小时报告。阈值禁回 70（v175 相位锁定：池在 dispatch 后约 :22 生成，下一次 :20 检查池龄恒约 58 分钟，70 阈值必跳过、118 分钟才触发，GitHub schedule 掉线时池退化为 2 小时一刷，2026-12-23 01:22→03:20 实证；Muse 与 patrol 双阈值同为 55）。池子质量门与 prev 比较（绝对差且实质更差才拒，prev 陈旧 >6h 逃生发布，禁永久冻结）；小频道配额不足告警入 warnings；手动修池用 feed workflow_dispatch force=true（新鲜跳过可绕），patrol 坏 JSON/缺 generated_at 必须 dispatch 不许崩。
 
+## v218 审计批
+- `/api/gh` 缓存纪律：匿名优先且只有匿名结果可 public 缓存；session token 仅作匿名 403/429/5xx 兜底，结果一律 `private, no-store` + `Vary: Cookie`，带 token 响应绝不进共享缓存。
+- 敏感守卫单一模块 `site/functions/_lib/sensitive.js`（search-guard.js 仅 re-export）：覆盖 search/GitCode/comments/news/feed/ghDirect，繁体转简、填充字、短英文/数字整词、逐字段禁跨字段拼词、HARD/SOFT 误杀分级（SOFT 仅 identity 丢弃、prose 保留，查询需政治语境）。
+- Auth：OAuth state 多槽（5 槽，第二标签页不覆盖第一）；refresh_token 密封进 session，auth/me 在过期前 7 天主动刷新，无 refresh 且有 expires_in 时告警日志；coalesce Set-Cookie 只给 creator，joiner/replay 不回放；comments/news 限流在 producer 外按请求收费。
+- GitCode：总预算 7s、状态码分流、形状校验、URL host 白名单、分页 p=1..5，客户端 r.ok 校验，搜索页 GitCode 来源分区+加载更多。
+- feed 构成门：new<10/fun<8 硬下限（stale-escape 也不放行）、单频道占比 >75% 阻断、星标中位 >200k 阻断、zh 覆盖 <5% 阻断（中间值只警告）。
+- quota：deploy 时状态过期/缺失/损坏自跑 `cf-quota-monitor.py` 后复查；stop/unknown 标记与 monitor exit 3 仍拒绝，须松松审核，自动监控不绕过审核。
+- 截图轮换单脚本 `node scripts/shot-rotate.mjs --version N`：目标未达硬失败，清本版旧图，几何断言含桌面/theme/lang/溢出/rail/平板触摸/设置/搜索/资讯按钮。
+
 ## 登录系统
 - OAuth Authorization Code + PKCE S256 + state；state/verifier 封存在 10 分钟 AES-GCM httpOnly cookie；会话为 AES-GCM 加密 httpOnly+Secure+SameSite=Lax cookie（90 天滑动续期），令牌 JS 不可读、不进日志/localStorage；密钥由 Client Secret 派生。
 - 权限 `public_repo read:user user:follow notifications`（通知中心需 notifications，旧登录需重登一次授权）。失败原因分 state/token/secret/user/denied/soon，前端人话提示+重试 sheet（denied/secret 不自动弹）。

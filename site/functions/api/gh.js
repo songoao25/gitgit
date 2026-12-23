@@ -1,11 +1,15 @@
 /* GET /api/gh?p=<path> — v212 CN mirror backup: browser-direct
-   api.github.com is unstable on mainland networks (login echo /
-   following / search / detail fail while the static pool works).
-   Allowlisted read-only public paths are fetched server-side via
-   Cloudflare (reachable) with one retry + edge cache. No token,
-   no private data: login/mutations stay on official session APIs. */
-import { json, ghFetch, strictQuery, privateGetAllowed, getSession, chargeIp, rateLimitedResponse } from "../_lib/session.js";
-import { sensitiveHit, filterSensitiveItems } from "../_lib/search-guard.js";
+   api.github.com is unstable on mainland networks. Allowlisted
+   read-only public paths are fetched server-side via Cloudflare.
+   v218 cache discipline: a response fetched WITH the user's token
+   must never enter a public/shared cache (it can carry
+   token-scoped visibility/rate state and Vary-less replay leaks
+   across users). Anonymous fetch is tried FIRST and only its
+   result is public-cacheable; the session token is a fallback
+   for anonymous rate-limit/5xx, and that result is
+   private, no-store, Vary: Cookie. */
+import { json, ghFetch, strictQuery, privateGetAllowed, getSession, chargeIp, rateLimitedResponse, makeDeadline } from "../_lib/session.js";
+import { sensitiveHit, filterSensitiveItems, sensitiveItemDropped } from "../_lib/sensitive.js";
 
 const ALLOW = [
   /^\/repos\/[\w.-]+\/[\w.-]+$/,
@@ -13,6 +17,21 @@ const ALLOW = [
   /^\/users\/[\w-]+\/(repos|starred)(\?[^#]*)?$/,
   /^\/search\/(repositories|users)(\?[^#]*)?$/,
 ];
+const PUBLIC_CACHE = "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
+const PRIVATE_CACHE = "private, no-store";
+
+function shapeFilter(p, data) {
+  if (p.startsWith("/search/") && Array.isArray(data?.items)) {
+    data.items = filterSensitiveItems(data.items);
+    data.total_count = data.items.length;
+    return data;
+  }
+  if (Array.isArray(data)) return filterSensitiveItems(data);
+  if (data && typeof data === "object" &&
+      (data.full_name || data.login) && sensitiveItemDropped(data))
+    return null; /* single repo/user: sensitive identity = not found */
+  return data;
+}
 
 export async function onRequestGet({ request, env }) {
   if (!privateGetAllowed(request)) return json({ error: "cross-origin" }, 403);
@@ -21,31 +40,58 @@ export async function onRequestGet({ request, env }) {
   const p = q?.get("p") || "";
   if (!q || p.length > 600 || p.includes("..") || !ALLOW.some((re) => re.test(p)))
     return json({ error: "bad path" }, 400);
-  /* v214 search限流: proxy had no brake; search costs 6, reads 2 */
+  /* search限流 heavier than plain reads (v214, kept v218) */
   const retry = chargeIp(request, "light", p.startsWith("/search/") ? 6 : 2);
   if (retry !== null) return rateLimitedResponse(retry);
-  /* v215 political-sensitive search: query hit -> empty result,
-     friendly, list never revealed; result items filtered too */
   if (p.startsWith("/search/")) {
     let sq = "";
     try { sq = new URL("https://x" + p).searchParams.get("q") || ""; } catch {}
     if (sensitiveHit(sq))
       return json({ total_count: 0, incomplete_results: false, items: [] }, 200,
-        [["Cache-Control", "no-store"]]);
+        [["Cache-Control", "private, no-store"], ["Vary", "Cookie"]]);
   }
+  const deadline = makeDeadline(8500);
+  /* anonymous first: public-cacheable, spends no user quota */
+  let lastStatus = 502;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await ghFetch(sess?.token || null, p, { timeoutMs: 6000 });
+    const r = await ghFetch(null, p, { timeoutMs: 5000, deadline });
+    lastStatus = r.status;
     if (r.ok) {
       const data = await r.json().catch(() => null);
       if (data === null) continue;
-      if (p.startsWith("/search/") && Array.isArray(data.items)) {
-        data.items = filterSensitiveItems(data.items);
-        data.total_count = data.items.length;
-      }
-      return json(data, 200, [["Cache-Control",
-        "public, max-age=60, s-maxage=300, stale-while-revalidate=600"]]);
+      const out = shapeFilter(p, data);
+      if (out === null) return json({ error: "github" }, 404,
+        [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
+      return json(out, 200, [["Cache-Control", PUBLIC_CACHE],
+        ["Vary", "Cookie"]]);
     }
-    if (r.status !== 502 && r.status !== 503) return json({ error: "github" }, r.status === 404 ? 404 : 502);
+    if (r.status === 404)
+      return json({ error: "github" }, 404,
+        [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
+    /* anonymous rate-limited / upstream flaky: token fallback below;
+       other 4xx are the caller's fault, token cannot fix them */
+    if (!(r.status === 403 || r.status === 429 || r.status >= 500))
+      return json({ error: "github" }, 502,
+        [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
+    if (attempt === 0 && r.status >= 500 && r.status !== 502 && r.status !== 503)
+      break;
   }
-  return json({ error: "github_unreachable" }, 502);
+  if (!sess?.token)
+    return json({ error: lastStatus === 403 || lastStatus === 429
+      ? "rate_limited" : "github_unreachable" },
+      lastStatus === 403 || lastStatus === 429 ? 429 : 502,
+      [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
+  const r = await ghFetch(sess.token, p, { timeoutMs: 5000, deadline });
+  if (!r.ok)
+    return json({ error: "github" }, r.status === 404 ? 404 : 502,
+      [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
+  const data = await r.json().catch(() => null);
+  if (data === null)
+    return json({ error: "github_unreachable" }, 502,
+      [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
+  const out = shapeFilter(p, data);
+  if (out === null) return json({ error: "github" }, 404,
+    [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
+  return json(out, 200, [["Cache-Control", PRIVATE_CACHE],
+    ["Vary", "Cookie"]]);
 }

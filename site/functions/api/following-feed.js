@@ -6,6 +6,7 @@ import {
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
+import { filterSensitiveItems } from "../_lib/sensitive.js";
 
 /* v183 private expensive GET: same-origin proof, single-flight +
    20s uid-keyed cache, unified GitHub error contract. */
@@ -64,7 +65,7 @@ async function followingFeed(sess) {
   }));
 
   /* Client borrows demo media/hooks from the static feed pool. */
-  const items = [...byName.values()]
+  const items = filterSensitiveItems([...byName.values()]
     .sort((a, b) => Date.parse(b.pushed_at) - Date.parse(a.pushed_at))
     .slice(0, 40)
     .map((r) => {
@@ -73,7 +74,7 @@ async function followingFeed(sess) {
       it.rank_score = scoreRepo(it); /* v200 internal rank */
       it.channels = channelTags(it);
       return it;
-    });
+    })); /* v218 sensitive guard */
   /* v183: dead token in a search chunk is 401, rate limit is 429
      with retry_after — not a generic 502 */
   const dead = failures.find((r) => r.status === 401);
