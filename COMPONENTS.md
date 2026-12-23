@@ -1,5 +1,8 @@
 # gitgit 组件库正本
 
+> **历史规范 / LEGACY（2026-12-23 起）**：设计体系唯一入口为 [`design-system/README.md`](design-system/README.md)。本文件仅供迁移期查阅，不再新增或修改规范；冲突以 `design-system/` 为准。
+
+
 > **现行正本（v143 清理）**：v111 起的条目 + MOTION.md 为现行规范；
 > v20–v56 条目凡标 `superseded` 者只作事故/演进记录，**不得按其施工**
 > （液态玻璃、顶栏渐隐/箭头、状态标签描边、收藏/喜欢文案、深色-only、

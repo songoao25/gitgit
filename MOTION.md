@@ -1,5 +1,8 @@
 # gitgit 滑动与动效设计提示词（可复刻）
 
+> **历史规范 / LEGACY（2026-12-23 起）**：设计体系唯一入口为 [`design-system/README.md`](design-system/README.md)。本文件仅供迁移期查阅，不再新增或修改规范；冲突以 `design-system/` 为准。
+
+
 把下面整段发给任何 Agent，即可复刻 gitgit 的动效体系：
 
 ---

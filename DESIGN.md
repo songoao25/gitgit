@@ -1,5 +1,8 @@
 # gitgit 设计体系
 
+> **历史规范 / LEGACY（2026-12-23 起）**：设计体系唯一入口为 [`design-system/README.md`](design-system/README.md)。本文件仅供迁移期查阅，不再新增或修改规范；冲突以 `design-system/` 为准。
+
+
 参照 GitHub Primer 深浅色令牌 + Apple HIG + 第一版干净骨架。原则：深色不是浅色反色；一屏一个仓库；界面文字不可选、内容可选；触控区 ≥40px（主操作 ≥44px）；正文对比度 ≥4.5:1。
 
 ## 颜色令牌

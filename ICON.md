@@ -1,5 +1,8 @@
 # gitgit 品牌与图标体系（v230 定版，松松拍板）
 
+> **历史规范 / LEGACY（2026-12-23 起）**：设计体系唯一入口为 [`design-system/README.md`](design-system/README.md)。本文件仅供迁移期查阅，不再新增或修改规范；冲突以 `design-system/` 为准。
+
+
 > **软件图标 = git**：蓝紫渐变底 + 白衬线 **git**，所有尺寸统一
 > （favicon / PWA / iOS 主屏幕 / 安卓 APK / DSH 插件入口），
 > 连续曲线圆角 squircle（macOS/iOS 规范，约 22.37%），禁直角。
