@@ -30,7 +30,7 @@ const STR = {
     notInterestedDone: "好，以后少推这类",
     detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
     shareCopied: "链接已复制",
-    authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次" }, authSoon: "GitHub 登录即将开放",
+    authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次", scope: "GitHub 授权权限不全，重新点一次登录并同意全部权限", rate: "登录的人有点多，稍等一分钟再点登录" }, authSoon: "GitHub 登录即将开放",
     logout: "退出登录", logoutFail: "退出没成功，还保持登录，再试一次", myStars: "我的 GitHub 星标", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和项目图片告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
     aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同项目图片和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
@@ -93,7 +93,7 @@ const STR = {
     notInterestedDone: "Got it, less like this",
     detailLoading: "Loading detail…", noSummary: "No README summary here — open it on GitHub.",
     shareCopied: "Link copied",
-    authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization" }, authSoon: "GitHub sign-in coming soon",
+    authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization", scope: "GitHub grant is missing permissions — sign in again and allow all", rate: "Too many sign-ins right now — wait a minute and retry" }, authSoon: "GitHub sign-in coming soon",
     logout: "Sign out", logoutFail: "Sign-out failed — you're still signed in, try again", myStars: "My GitHub stars", loggedInAs: (u) => `Signed in as @${u}`,
     aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and project images first, detail/star/fork when it grabs you.",
     aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with project images and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
@@ -1217,6 +1217,9 @@ function shortHook(it) {
   const clean = (raw) => {
     let t = String(raw || "").trim();
     t = decodeEnt(t);
+    /* v228 GitHub alert markers ([!TIP] etc.) are markdown chrome,
+       never hook/summary copy (Android real-device screenshot) */
+    t = t.replace(/\\?\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/gi, " ");
     t = t.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").replace(/\s+/g, " ").trim();
     /* path/attachment fragments never read as a hook (松松定版) */
     t = t.replace(/!?\[[^\]]*\]\([^)]*\)/g, " ")
@@ -1714,7 +1717,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.4.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.5.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -1995,7 +1998,7 @@ function cardSummary(it) {
     for (const x of String(raw || "").split(/\n\s*\n/)) {
       const t = plainMdText(x).replace(/\s+/g, " ").trim();
       const minLen = ["zh", "ja", "ko"].includes(textLang(t)) ? 20 : 40; /* CJK density */
-      if (t.length >= minLen && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation/i.test(t))
+      if (t.length >= minLen && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation|赞助商|sponsors?\b/i.test(t))
         paras.push(t);
     }
   }
@@ -2078,7 +2081,7 @@ function cardHTML(it) {
     </div>
     <div class="card-info">
       ${authorRowHTML(it, "", false)}
-      <h2 class="repo-title" data-act="detail" role="button" tabindex="0">${esc(it.name)}</h2>
+      <h2 class="repo-title${String(it.name).length > 18 ? " repo-title-long" : ""}" data-act="detail" role="button" tabindex="0">${esc(it.name).replace(/([_-])/g, "$1<wbr>")}</h2>
       <p class="hook">${esc(shortHook(it))}</p>
       <p class="card-summary">${esc(cardSummary(it))}</p>
       <div class="stats">
@@ -4332,6 +4335,7 @@ function plainMdText(t) {
     .replace(/(^|\s)(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+/g, "$1")
     .replace(/^[ \t]{0,3}\[[^\]]+\]:.*$/gm, "")
     .replace(/^(?:=+|-{3,})[ \t]*$/gm, "")
+    .replace(/\\?\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/gi, " ") /* v228 alert chrome */
     .replace(/!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/g, "")
     .replace(/\[\^[^\]]+\]/g, "")
     .replace(/\[([^\]]+)\](?:\([^)]*\)|\[[^\]]*\])/g, "$1")
@@ -7238,7 +7242,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=227");
+  const { qrMatrix } = await import("/qr.js?v=228");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

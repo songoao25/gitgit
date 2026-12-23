@@ -211,6 +211,7 @@ function cleanInline(s) {
       .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
       .replace(/^\s*#{1,6}\s+/, "")).join(" ")
     .replace(/(^|\s)(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+/g, "$1")
+    .replace(/\\?\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/gi, " ") /* v228 alert chrome never summary copy */
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]+>/g, "")

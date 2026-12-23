@@ -395,8 +395,6 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   meData = { login: "someone", id: 424242,
     avatar_url: "https://avatars.githubusercontent.com/u/424242?v=4" };
   const badGrants = [
-    { access_token: "gho_" + "a".repeat(36), token_type: "bearer",
-      scope: "public_repo,read:user,user:follow" }, /* no notifications */
     { access_token: "gho_" + "a".repeat(36), token_type: "bearer", scope: "" },
     { access_token: "abc", token_type: "bearer", scope: fullScope },
     { access_token: "a".repeat(600), token_type: "bearer", scope: fullScope },
@@ -408,11 +406,17 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     const r = await call();
     const loc = r.headers.get("location") || "";
     const cookies = r.headers.getSetCookie();
-    if (!loc.includes("auth=error&reason=token") || userFetches !== 0 ||
+    if (!loc.includes("auth=error&reason=") || userFetches !== 0 ||
         cookies.some((c) => c.startsWith("__Host-gg_session=") &&
           !c.startsWith("__Host-gg_session=;"))) badOk = false;
   }
   check("audit callback bad scope/token rejected pre-user", badOk);
+  /* v228 no-notifications grant still logs in (degrade, not death) */
+  tokenData = { access_token: "gho_" + "a".repeat(36), token_type: "bearer",
+    scope: "public_repo,read:user,user:follow" };
+  const noNotif = await call();
+  check("v228 callback no-notifications login ok",
+    (noNotif.headers.get("location") || "").includes("auth=ok"));
   /* implied superset scopes accepted; normal avatar preserved */
   tokenData = { access_token: "gho_" + "a".repeat(36),
     token_type: "bearer", scope: "repo,user,notifications" };
@@ -447,12 +451,12 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   /* rate: reason=rate + Retry-After after auth bucket drains */
   meData = { login: "someone", id: 424242, avatar_url: "" };
   let last = null, okCount = 0;
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 121; i++) { /* v228 cap 120 cost 1 */
     last = await call("203.0.113.200");
     if ((last.headers.get("location") || "").includes("auth=ok")) okCount++;
   }
   check("audit callback rate contract",
-    okCount === 15 &&
+    okCount === 120 &&
     (last.headers.get("location") || "").includes("auth=error&reason=rate") &&
     Number(last.headers.get("retry-after")) > 0);
 }

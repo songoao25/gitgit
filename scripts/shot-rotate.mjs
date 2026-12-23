@@ -380,6 +380,44 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   }
   await ctx.close();
 }
+{ /* v228 Android 360px: topbar chips fit, rail clears toolbar */
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: "light" });
+  const pg = await ctx.newPage();
+  await pg.route(/\/api\//, (r) => r.fulfill({ contentType: "application/json",
+    body: JSON.stringify({ configured: true, user: null, items: [], comments: [], count: 0 }) }));
+  await pg.route(/\/feed\.json/, (r) => r.fulfill(
+    { contentType: "application/json", body: feedReal }));
+  await pg.addInitScript(() => {
+    localStorage.setItem("gitgit:guideSeen", "true");
+    localStorage.setItem("gitgit:langPref", "zh");
+    localStorage.setItem("gitgit:theme", "light");
+  });
+  await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
+  await pg.waitForSelector(".card[data-full]", { timeout: 20000 });
+  await pg.waitForTimeout(600);
+  const g = await pg.evaluate(() => {
+    const chips = [...document.querySelectorAll("#channels .chip")].map((c) => {
+      const r = c.getBoundingClientRect();
+      return { t: c.textContent.trim(), left: r.left, right: r.right,
+        fits: c.scrollWidth <= c.clientWidth + 1 };
+    });
+    const auth = document.querySelector("#authBtn").getBoundingClientRect();
+    const rail = document.querySelector(".card.settled .rail-actions")
+      || document.querySelector(".rail-actions");
+    const rr = rail?.getBoundingClientRect();
+    return { chips, authLeft: auth.left,
+      railBottomGap: rr ? innerHeight - rr.bottom : -1,
+      alert: plainMdText("[!TIP] hello world this is a summary"),
+      overflow: document.documentElement.scrollWidth - innerWidth };
+  });
+  console.log("v228 android geometry:", JSON.stringify(g));
+  if (g.chips.length !== 3 || g.chips.some((c) => !c.fits ||
+      c.right > g.authLeft - 2 || c.left < 0) ||
+      g.railBottomGap < 20 || g.alert.includes("[!") || g.overflow > 1) {
+    console.log("V228 ANDROID GEOMETRY FAIL"); process.exitCode = 1;
+  }
+  await ctx.close();
+}
 await browser.close(); srv.close();
 console.log("distinct cards:", seen.join(" | "));
 if (seen.length !== 4) process.exitCode = 1;

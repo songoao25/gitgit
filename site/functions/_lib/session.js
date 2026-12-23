@@ -710,7 +710,7 @@ const IP_BUCKETS = {
   write: { capacity: 30, refillPerSec: 0.5 },
   d1: { capacity: 60, refillPerSec: 1 },
   rss: { capacity: 40, refillPerSec: 0.5 },
-  auth: { capacity: 30, refillPerSec: 0.5 },
+  auth: { capacity: 120, refillPerSec: 1 }, /* v228 shared NAT logins */
 };
 /* Audit IPv6 expansion: the old split-and-slice /64 key read
    compressed forms literally, so 2001:db8::1 and

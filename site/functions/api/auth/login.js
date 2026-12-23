@@ -22,7 +22,9 @@ export async function onRequestGet({ request, env }) {
   const challenge = await pkceChallenge(verifier);
   /* v218 multi-slot: keep other tabs' pending states alive */
   const slots = await readOauthSlots(env, request).catch(() => ({}));
-  slots[state] = { verifier, exp: Math.floor(Date.now() / 1000) + 600 };
+  /* v228 15min state: CN authorize page can crawl; 10min expired
+     mid-consent and callback failed as state/token confusion */
+  slots[state] = { verifier, exp: Math.floor(Date.now() / 1000) + 900 };
   const cookie = await sealOauthSlots(env, slots);
   const params = new URLSearchParams({
     client_id: env.GITHUB_CLIENT_ID,

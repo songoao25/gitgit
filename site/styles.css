@@ -5398,3 +5398,45 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
 /* v226 logo full-word 800 serif everywhere, no single-g */
 
 /* v227 CN access fallback: media/readme proxy retry, gh proxy on 403/429/5xx, feed fail-fast; session 90d sliding/180d cap; perf-lite */
+
+/* v228 Android real-device batch (user screenshot 360px-class,
+   logged out, light): topbar 资讯 squeezed/clipped by 登录+i,
+   rail share label under browser toolbar, long snake_case title
+   breaking mid-word. One final layer, all phone widths. */
+@media (max-width: 699px) {
+  .topbar-shell {
+    gap: var(--sp-4);
+    padding-left: calc(var(--sp-10) + var(--safe-left));
+    padding-right: calc(var(--sp-8) + var(--safe-right));
+  }
+  .topbar-shell .brand { margin-right: 0; letter-spacing: -0.5px; }
+  /* channels: NO fade mask (资讯 looked clipped/faded at rest),
+     chips compact so 热门/关注/资讯 all fit beside 登录+i */
+  #channels {
+    margin-right: 0; padding-inline: var(--sp-2); gap: 0;
+    mask-image: none; -webkit-mask-image: none;
+    overflow-x: visible;
+  }
+  #channels .chip { padding-inline: var(--sp-8); white-space: nowrap; }
+  .topbar-shell .topbar-actions {
+    gap: var(--sp-4); padding-left: var(--sp-4); border-left: none;
+  }
+  .topbar-shell #authBtn { padding-inline: var(--sp-10); }
+  /* rail: share label must clear in-app browser toolbars that
+     overlay the svh bottom (safe-bottom reads 0 there) */
+  .rail-actions { bottom: calc(var(--sp-28) + var(--safe-bottom)); }
+  .card { padding-bottom: calc(var(--sp-28) + var(--safe-bottom)); }
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  .card .media { max-height: calc(100svh - var(--sp-316) - var(--sp-140) - var(--sp-32)); }
+}
+@media (max-width: 380px) {
+  #channels .chip { padding-inline: var(--sp-6); font-size: 13.5px; }
+  .topbar-shell #authBtn { padding-inline: var(--sp-8); }
+}
+/* title: break at _/- segment boundaries (wbr in markup), never
+   mid-word; long names step down instead of towering */
+.repo-title { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+@media (max-width: 699px) {
+  .repo-title-long { font-size: clamp(23px, 6.4vw, 27px); line-height: 1.2; }
+}

@@ -64,8 +64,10 @@ export async function onRequestGet(ctx) {
     console.log("oauth state verification failed");
     return fail("state");
   }
-  /* v203 fake-code loops burned token-exchange upstream unbounded */
-  const authRetry = chargeIp(request, "auth", 2);
+  /* v203 fake-code loops burned token-exchange upstream unbounded;
+     v228 cost 1 (shared carrier/campus NAT: cost 2 + cap 30 made
+     whole NATs fail login as reason=rate) */
+  const authRetry = chargeIp(request, "auth", 1);
   if (authRetry !== null) return fail("rate", authRetry);
 
   const payload = {
@@ -79,16 +81,30 @@ export async function onRequestGet(ctx) {
   const deadline = makeDeadline(HANDLER_BUDGET_MS.callback); /* v191 shared */
   let tokenData;
   try {
-    const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "User-Agent": "gitgit (gitgit.songsong.win)",
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(Math.max(50, Math.min(8000, deadline.remaining()))),
-    });
+    /* v228 token exchange retry: one retry on network throw / 5xx
+       (CN->github.com path + GitHub blips killed whole logins as
+       reason=token). A definitive 4xx/error body never retries —
+       the code is single-use and already judged. */
+    let tokenRes = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "User-Agent": "gitgit (gitgit.songsong.win)",
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(Math.max(50, Math.min(8000, deadline.remaining()))),
+        });
+      } catch (e) {
+        if (attempt === 1 || deadline.remaining() < 1500) throw e;
+        continue;
+      }
+      if (tokenRes.status < 500 || attempt === 1) break;
+      await tokenRes.text().catch(() => {});
+    }
     tokenData = await tokenRes.json().catch(() => ({}));
     if (!tokenData || typeof tokenData !== "object") tokenData = {};
     /* Audit token contract: the sealed session is only as good
@@ -104,11 +120,15 @@ export async function onRequestGet(ctx) {
     const granted = new Set(
       (typeof tokenData.scope === "string" ? tokenData.scope : "")
         .split(/[,\s]+/).filter(Boolean));
+    /* v228 notifications is NOT login-critical: requiring it killed
+       whole logins (reason=token) for grants GitHub issued without
+       it; notification centre degrades/re-prompts on its own.
+       Core = star/fork (public_repo) + follow (user:follow). */
     const scopeOk =
       (granted.has("public_repo") || granted.has("repo")) &&
-      (granted.has("read:user") || granted.has("user")) &&
-      (granted.has("user:follow") || granted.has("user")) &&
-      granted.has("notifications");
+      (granted.has("user:follow") || granted.has("user"));
+    if (!granted.has("notifications") && !granted.has("repo"))
+      console.log("oauth grant without notifications scope (login continues)");
     const tokenOk = typeof tokenData.access_token === "string" &&
       tokenData.access_token.length >= 10 &&
       tokenData.access_token.length <= 512 &&
@@ -117,7 +137,14 @@ export async function onRequestGet(ctx) {
         String(tokenData.token_type).toLowerCase() === "bearer");
     if (!tokenRes.ok || !tokenOk || !scopeOk) {
       console.log("oauth token exchange failed:", String(tokenData.error || tokenRes.status).slice(0, 64).replace(/[^\w.-]/g, ""));
-      return fail(tokenData.error === "incorrect_client_credentials" ? "secret" : "token");
+      /* v228 failure reasons the user can act on, not one token blob:
+         expired/reused code -> state (relogin), missing core scope
+         -> scope (re-consent), bad secret -> secret. */
+      if (tokenData.error === "incorrect_client_credentials") return fail("secret");
+      if (tokenData.error === "bad_verification_code" ||
+          tokenData.error === "incorrect_code_verifier") return fail("state");
+      if (tokenOk && !scopeOk) return fail("scope");
+      return fail("token");
     }
   } catch (e) {
     console.log("oauth token exchange network error:", String(e).slice(0, 120));

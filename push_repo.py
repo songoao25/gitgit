@@ -140,7 +140,7 @@ FILES = [
     "shot-v11.mjs", "shot-v16.mjs",
     "shot-v12.mjs", "shot-v13.mjs",
     "LIQUID-GLASS.md", "DESIGN.md", "COMPONENTS.md", "SYSTEM.md", "shot-v15.mjs", "OPS.md", "shot-v17.mjs", "shot-v18.mjs", "shot-v19.mjs", "shot-v20.mjs", "shot-v21.mjs", "shot-v22.mjs",
-    "site/.well-known/assetlinks.json", "site/download/gitgit-1.0.0.apk", "site/download/gitgit-1.0.1.apk", "site/download/gitgit-1.0.2.apk", "site/download/gitgit-1.0.3.apk", "site/download/gitgit-1.0.4.apk",
+    "site/.well-known/assetlinks.json", "site/download/gitgit-1.0.0.apk", "site/download/gitgit-1.0.1.apk", "site/download/gitgit-1.0.2.apk", "site/download/gitgit-1.0.3.apk", "site/download/gitgit-1.0.4.apk", "site/download/gitgit-1.0.5.apk",
     "android/AndroidManifest.xml", "android/build.sh", "android/release_apk.py",
     "android/res/values/styles.xml", "android/res/drawable/splash.xml",
     "android/res/mipmap-xxxhdpi/ic_launcher.png",
