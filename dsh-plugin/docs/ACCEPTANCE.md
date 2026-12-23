@@ -1,5 +1,21 @@
 # dsh-gitgit 验收记录
 
+## 2026-12-23 v252-align（当前口径，覆盖下方 v230 历史记录）
+
+- **主界面就是线上同一份 gitgit 网页**：`main` 用 DSH desktop bridge 的官方 `<webview>`（`bridge.acquire("dsh-gitgit:main")`），加载 `https://gitgit.songsong.win/?ggnet=<auto|cn|global>&gglang=<zh|en>`；交互、登录态、字号与四角都由同一份 site 代码负责，不再自造 feed/XHR。
+- **入口默认**：只默认开启「会话顶栏 gitgit」与「侧栏顶部 gitgit 导航页」；侧栏底部与快捷键默认关闭（`PREFS_KEY` v2），需在 gitgit 插件页手动开启。
+- **打开方式**：默认在 DSH main 里开（`layout.selectPanel("gitgit")`）；「网页版打开」开关默认关，只有手动开后入口才跟 DSH linkOpening 去侧栏浏览器/默认浏览器。
+- **网络线路**：gitgit 插件页三选一：自动（默认）/ 国内通道 / 国际通道；随 URL `?ggnet=` 传入 site（不是独立国内托管域名）。
+- **安全区**：侧栏收起（host.left<96）才留 56px 顶安全区；侧栏打开为 0。ResizeObserver 跟随开合；透明底，浅色主题不再有黑带。
+- **错误态/备用入口**：加载失败面板提供「用备用入口重试」→ `https://gitgit.pages.dev/?ggnet=…&gglang=…` 与「打开网页版」；`did-finish-load` 才清 problem，`did-stop-loading` 只关 loading。
+- **圆角/guide**：`.gg-webfeed` 与 webview 均 16px 圆角；site 的首访引导单点任意处关闭，无 Start/Skip 二选一。
+- **多尺寸截图（本轮真宿主）**：`docs/v252-align/1280x820-sidebar-open.png`、`1024x768-sidebar-open.png`、`760x800-sidebar-collapsed.png`（已裁掉个人工作区名）。
+- **验证**：`tests/dsh-plugin.mjs`、`tests/guards.mjs`、`tests/server-behavior.mjs`、`tests/feed-logic.mjs` 全过；旧四入口/自造 feed 的段落不适用于当前版本。
+
+> 以下为 v230 历史验收记录，部分 UI 已被 v243/v252 替换。
+
+## 历史：v230（2026-12-23）
+
 日期：2026-12-23（Asia/Singapore）
 宿主：本机 DeepSeek Harness 桌面端，DSH 0.3.0-rc.4（macOS）
 本轮：把左侧栏导航页从“快捷主页”换成 DSH main 区里的原生 gitgit 信息流；重排插件页配置区；修掉侧栏 gitgit 字的下伸部被裁。
