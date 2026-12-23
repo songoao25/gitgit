@@ -8,7 +8,7 @@
    multi-MB response; only the fields the client shaping reads
    survive, in the same shape it already consumes. */
 import {
-  json, ghFetch, validLogin, strictQuery, sessionGate, coalescePrivate, tokenSlot,
+  json, ghFetch, validLogin, strictQuery, sessionGate, attachGate, coalescePrivate, tokenSlot,
   githubError, githubFailure, isRateLimited, maxRetryAfter, retryAfterSeconds,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
@@ -54,9 +54,9 @@ export async function onRequestGet({ request, env }) {
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
   const login = q.get("login");
-  return coalescePrivate(`profile:${await tokenSlot(gate.sess)}:${login.toLowerCase()}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
+  return attachGate(await coalescePrivate(`profile:${await tokenSlot(gate.sess)}:${login.toLowerCase()}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => profile(gate.sess, login),
-    { uid: gate.sess.uid, charges: [["read", 10]] /* v200 worst-case upstream 10 */ });
+    { uid: gate.sess.uid, charges: [["read", 10]] /* v200 worst-case upstream 10 */ }), gate);
 }
 
 async function profile(sess, login) {

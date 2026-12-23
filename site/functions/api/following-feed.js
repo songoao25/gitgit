@@ -1,7 +1,7 @@
 /* GET /api/following-feed — latest works from authors the signed-in user
    follows on GitHub, queried live (following list + repository search). */
 import {
-  json, ghFetch, strictQuery, sessionGate, coalescePrivate, tokenSlot,
+  json, ghFetch, strictQuery, sessionGate, attachGate, coalescePrivate, tokenSlot,
   githubError, isRateLimited, maxRetryAfter,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
@@ -15,9 +15,9 @@ export async function onRequestGet({ request, env }) {
   if (!q || q.size) return json({ error: "bad param" }, 400);
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
-  return coalescePrivate(`following:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
+  return attachGate(await coalescePrivate(`following:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => followingFeed(gate.sess),
-    { uid: gate.sess.uid, charges: [["read", 1], ["search", 3]] }); /* v203 core=1 list call, was overcharged 4 */
+    { uid: gate.sess.uid, charges: [["read", 1], ["search", 3]] }), gate); /* v203 core=1 list call, was overcharged 4 */
 }
 
 async function followingFeed(sess) {

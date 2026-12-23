@@ -188,7 +188,10 @@ export async function makeSessionCookie(env,
        refresh in auth/me before the access token dies. */
     ...(typeof refresh === "string" && refresh.length >= 10 &&
         refresh.length <= 512 ? { refresh } : {}),
-    ...(Number.isSafeInteger(token_exp) && token_exp > now
+    /* v253: preserve a PAST token_exp too — dropping it on a
+       transient-failure re-seal erased the only signal that a
+       refresh is due, so the session died at access expiry. */
+    ...(Number.isSafeInteger(token_exp) && token_exp > now - 180 * 86400
         ? { token_exp } : {}),
   });
   return sessionCookie(sealed, Math.max(0, exp - now));
@@ -890,13 +893,99 @@ export async function tokenSlot(sess) {
   return `${sess.uid}:${hex.slice(0, 16)}`;
 }
 
+/* v253 account-system专题: refresh lives in the GATE, not only
+   auth/me. Before, a user returning after the ~8h access-token
+   expiry whose first action was star/fork/follow/comment/profile
+   hit GitHub with a dead token -> 401 -> "没生效/掉线", even
+   though a valid refresh token sat sealed in the cookie.
+   Single-flight per refresh-token fingerprint inside the isolate:
+   concurrent tabs/requests share ONE exchange (rotation makes a
+   second use of the same refresh token invalid; see
+   AUTH-LEDGER.json). Window 10min skew (research: >=60s, 5min
+   reasonable) shrinks the cross-isolate race vs the old 7d/30m.
+   Transient failure keeps the session; only invalid_grant after
+   expiry proves death. */
+const refreshFlights = new Map();
+export async function refreshSessionToken(env, sess) {
+  const now = Math.floor(Date.now() / 1000);
+  if (!sess.refresh || !sess.token_exp || sess.token_exp - now > 600)
+    return { state: "none", headers: [] };
+  const digest = await crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode(sess.refresh));
+  const key = `${sess.uid}:` + [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+  if (!refreshFlights.has(key)) {
+    const flight = (async () => {
+      const payload = { client_id: env.GITHUB_CLIENT_ID,
+        grant_type: "refresh_token", refresh_token: sess.refresh };
+      payload["client_" + "secret"] = env.GITHUB_CLIENT_SECRET;
+      try {
+        const r = await fetch("https://github.com/login/oauth/access_token", {
+          method: "POST",
+          headers: { Accept: "application/json",
+            "Content-Type": "application/json",
+            "User-Agent": "gitgit (gitgit.songsong.win)" },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(5000),
+        });
+        const data = await r.json().catch(() => null);
+        if (r.ok && typeof data?.access_token === "string" &&
+            data.access_token.length >= 10 && data.access_token.length <= 512) {
+          return { state: "refreshed", token: data.access_token,
+            refresh: typeof data.refresh_token === "string" &&
+              data.refresh_token.length >= 10 &&
+              data.refresh_token.length <= 512
+              ? data.refresh_token : sess.refresh,
+            token_exp: Number.isSafeInteger(data.expires_in) &&
+              data.expires_in > 0
+              ? Math.floor(Date.now() / 1000) + data.expires_in : undefined };
+        }
+        console.log("oauth refresh failed:", r.status,
+          String(data?.error || "").slice(0, 64).replace(/[^\w.-]/g, ""));
+        if (data?.error === "invalid_grant" && sess.token_exp <= now)
+          return { state: "dead" };
+        return { state: "kept" };
+      } catch (e) {
+        console.log("oauth refresh network error:", String(e).slice(0, 80));
+        return { state: "kept" };
+      }
+    })();
+    refreshFlights.set(key, flight);
+    flight.finally(() => refreshFlights.delete(key));
+  }
+  const got = await refreshFlights.get(key);
+  if (got.state === "refreshed") {
+    sess.token = got.token; sess.refresh = got.refresh;
+    sess.token_exp = got.token_exp;
+    return { state: "refreshed", headers: [
+      ["Set-Cookie", await makeSessionCookie(env, sess)],
+      ["Set-Cookie", legacySessionCookieClear()]] };
+  }
+  return { state: got.state, headers: [] };
+}
+/* Attach gate cookie headers (refreshed session) to any response. */
+export function attachGate(response, gate) {
+  if (!gate?.headers?.length) return response;
+  const headers = new Headers(response.headers);
+  for (const [k, v] of gate.headers) headers.append(k, v);
+  return new Response(response.body, { status: response.status, headers });
+}
+
 /* Auth gate for private endpoints: same-origin proof (GETs),
-   half-broken secret config -> 503, no session -> 401. */
+   half-broken secret config -> 503, no session -> 401.
+   v253: gate also refreshes an expiring access token; callers
+   MUST attachGate() their final response so the rotated cookie
+   reaches the browser (guards assert every gate caller does). */
 export async function sessionGate(env, request, { privateGet = false } = {}) {
   if (privateGet && !privateGetAllowed(request))
     return { response: json({ error: "cross-origin" }, 403) };
   if (secretConfig(env).halfBroken) return { response: notConfigured() };
   const sess = await getSession(env, request);
   if (!sess) return { response: json({ error: "unauthorized" }, 401) };
-  return { sess };
+  const refreshed = await refreshSessionToken(env, sess);
+  if (refreshed.state === "dead")
+    return { response: json({ error: "unauthorized", status: 401 }, 401,
+      [["Set-Cookie", sessionCookie("", 0)],
+       ["Set-Cookie", legacySessionCookieClear()]]) };
+  return { sess, headers: refreshed.headers };
 }

@@ -12,7 +12,7 @@ import {
   json, getSession, getStarred, ghFetch, makeSessionCookie, sessionCookie,
   legacySessionCookieClear, SESSION_MAX_AGE, strictQuery, privateGetAllowed,
   secretConfig, notConfigured, coalescePrivate, tokenSlot,
-  makeDeadline, HANDLER_BUDGET_MS, isRateLimited, retryAfterSeconds,
+  makeDeadline, HANDLER_BUDGET_MS, isRateLimited, retryAfterSeconds, refreshSessionToken,
 } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
@@ -41,65 +41,9 @@ export async function onRequestGet({ request, env }) {
     { uid: sess.uid, charges: [["read", 17]] /* v200 worst-case upstream: starred 10 + following 5+probe + renewal */ });
 }
 
-/* v218 refresh_token exchange: expiring access tokens refresh
-   proactively inside the last 7 days (or after expiry) instead
-   of dying as a mystery logout. Failure before expiry keeps the
-   old session and logs; failure after expiry is a dead session.
-   The refreshed cookie rides only the coalesce creator's
-   response (v218 no Set-Cookie replay). */
-async function refreshSession(env, sess, deadline) {
-  const now = Math.floor(Date.now() / 1000);
-  /* v252 ROOT of 经常掉线: GitHub expiring tokens live ~8h, so the
-     old "refresh inside last 7 days" window matched EVERY me call.
-     Each refresh ROTATES the refresh token; concurrent tabs/isolates
-     refreshed with the same token, one rotation invalidated the
-     other, and a stale cookie overwriting the fresh one left a dead
-     refresh token that killed the session at access-token expiry.
-     Refresh only inside the last 30 minutes (or after expiry). */
-  if (!sess.refresh || !sess.token_exp ||
-      sess.token_exp - now > 1800) return { state: "none" };
-  const payload = { client_id: env.GITHUB_CLIENT_ID,
-    grant_type: "refresh_token", refresh_token: sess.refresh };
-  payload["client_" + "secret"] = env.GITHUB_CLIENT_SECRET;
-  try {
-    const r = await fetch("https://github.com/login/oauth/access_token", {
-      method: "POST",
-      headers: { Accept: "application/json",
-        "Content-Type": "application/json",
-        "User-Agent": "gitgit (gitgit.songsong.win)" },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(Math.max(50,
-        Math.min(5000, deadline.remaining()))),
-    });
-    const data = await r.json().catch(() => null);
-    if (r.ok && typeof data?.access_token === "string" &&
-        data.access_token.length >= 10 && data.access_token.length <= 512) {
-      sess.token = data.access_token;
-      if (typeof data.refresh_token === "string" &&
-          data.refresh_token.length >= 10 &&
-          data.refresh_token.length <= 512)
-        sess.refresh = data.refresh_token;
-      sess.token_exp = Number.isSafeInteger(data.expires_in) &&
-        data.expires_in > 0 ? now + data.expires_in : undefined;
-      return { state: "refreshed" };
-    }
-    console.log("oauth refresh failed:", r.status,
-      String(data?.error || "").slice(0, 64).replace(/[^\w.-]/g, ""));
-    /* v219: only invalid_grant proves the refresh token is dead.
-       5xx/429/network = transient: keep cookie (refresh token may
-       still work next open), never clear on a GitHub hiccup. */
-    if (data?.error === "invalid_grant" && sess.token_exp <= now)
-      return { state: "dead" };
-    return { state: "kept" };
-  } catch (e) {
-    console.log("oauth refresh network error:", String(e).slice(0, 80));
-  }
-  return { state: "kept" }; /* v219 transient: cookie survives */
-}
-
 async function meResponse(env, sess, configured) {
   const deadline = makeDeadline(HANDLER_BUDGET_MS.me);
-  const refreshed = await refreshSession(env, sess, deadline);
+  const refreshed = await refreshSessionToken(env, sess);
   if (refreshed.state === "dead")
     return json({ configured, user: null, starred: [], starred_ok: false }, 200,
       [["Set-Cookie", sessionCookie("", 0)],
@@ -131,10 +75,8 @@ async function meResponse(env, sess, configured) {
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
     headers.push(["Set-Cookie", legacySessionCookieClear()]);
   }
-  if (refreshed.state === "refreshed" && !renewal.due) {
-    headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
-    headers.push(["Set-Cookie", legacySessionCookieClear()]);
-  }
+  if (refreshed.state === "refreshed" && !renewal.due)
+    headers.push(...refreshed.headers); /* v253 shared gate refresh */
   if (renewal.due) {
     if (renewal.login) { sess.login = renewal.login; sess.avatar = renewal.avatar; }
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);

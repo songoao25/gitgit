@@ -4,7 +4,7 @@
    10s uid-keyed cache, invalidated by PATCH), strict query,
    unified GitHub error contract, unread_capped marker. */
 import {
-  json, ghFetch, readJsonBody, sameOrigin, strictQuery, sessionGate,
+  json, ghFetch, readJsonBody, sameOrigin, strictQuery, sessionGate, attachGate,
   coalescePrivate, invalidatePrivate, githubError, tokenSlot,
   makeDeadline, HANDLER_BUDGET_MS, chargeUid, rateLimitedResponse,
 } from "../_lib/session.js";
@@ -16,9 +16,9 @@ export async function onRequestGet({ request, env }) {
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
   const all = q.has("all");
-  return coalescePrivate(`notifications:${await tokenSlot(gate.sess)}:${all ? 1 : 0}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
+  return attachGate(await coalescePrivate(`notifications:${await tokenSlot(gate.sess)}:${all ? 1 : 0}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => listNotifications(gate.sess, all),
-    { uid: gate.sess.uid, charges: [["read", 1]] }); /* v191 */
+    { uid: gate.sess.uid, charges: [["read", 1]] }), gate); /* v191 */
 }
 
 async function listNotifications(sess, all) {
@@ -59,9 +59,9 @@ export async function onRequestPatch({ request, env }) {
   if (gate.response) return gate.response;
   const sess = gate.sess;
   const body = await readJsonBody(request);
-  if (!body) return json({ error: "bad json" }, 400);
+  if (!body) return attachGate(json({ error: "bad json" }, 400), gate);
   if (Object.keys(body).some((k) => k !== "id"))
-    return json({ error: "bad field" }, 400);
+    return attachGate(json({ error: "bad field" }, 400), gate);
   /* v158: {} means mark-all; a present-but-invalid id is a 400, never
      silently upgraded to mark-all-read. v183: id type is strict —
      string digits or a safe-integer number, nothing coerced. */
@@ -70,14 +70,14 @@ export async function onRequestPatch({ request, env }) {
     ? body.id
     : typeof body.id === "number" && Number.isSafeInteger(body.id) && body.id > 0
       ? String(body.id) : "";
-  if (hasId && !threadId) return json({ error: "bad id" }, 400);
+  if (hasId && !threadId) return attachGate(json({ error: "bad id" }, 400), gate);
   const retry = chargeUid(sess.uid, [["mutation", 1]]); /* v191 */
-  if (retry !== null) return rateLimitedResponse(retry);
+  if (retry !== null) return attachGate(rateLimitedResponse(retry), gate);
   const path = hasId ? `/notifications/threads/${threadId}` : "/notifications";
   /* v178: GitHub mark-all-read is PUT /notifications; PATCH is only
      for a single thread. PUT may answer 202 (async) — res.ok covers. */
   const res = await ghFetch(sess.token, path, { method: hasId ? "PATCH" : "PUT" });
-  if (!res.ok && res.status !== 205) return githubError(res);
+  if (!res.ok && res.status !== 205) return attachGate(githubError(res), gate);
   invalidatePrivate(`notifications:${sess.uid}:`);
-  return json({ ok: true });
+  return attachGate(json({ ok: true }), gate);
 }

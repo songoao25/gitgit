@@ -18,7 +18,7 @@
    under a visible root. */
 import {
   json, validCommentKey, boolField, readJsonBody, sameOrigin, isOwner,
-  strictQuery, sessionGate, verifyGitHubToken,
+  strictQuery, sessionGate, attachGate, verifyGitHubToken,
   sessionCookie, legacySessionCookieClear,
   makeDeadline, HANDLER_BUDGET_MS, chargeUid, rateLimitedResponse, chargeIp,
 } from "../_lib/session.js";
@@ -163,20 +163,20 @@ async function commentsGetInner({ request, env }, { precharged = false } = {}) {
     if (gate.response) return gate.response;
     if (!isOwner(gate.sess)) return json({ error: "forbidden" }, 403);
     const heldRetry = chargeUid(gate.sess.uid, [["read", 2]]); /* v203 verify+2 D1 */
-    if (heldRetry !== null) return rateLimitedResponse(heldRetry);
+    if (heldRetry !== null) return attachGate(rateLimitedResponse(heldRetry), gate);
     /* v183: owner queue needs a live token for the owner uid,
        not just a sealed cookie minted up to 90 days ago */
     const deadline = makeDeadline(HANDLER_BUDGET_MS.comments); /* v191 */
     const proof = await verifyGitHubToken(gate.sess, deadline);
-    if (!proof.ok) return proof.response;
+    if (!proof.ok) return attachGate(proof.response, gate);
     const [{ results }, total] = await Promise.all([
       env.DB.prepare(
         "SELECT * FROM comments WHERE status='held' ORDER BY created_at ASC, id ASC LIMIT 100").all(),
       env.DB.prepare(
         "SELECT COUNT(*) AS n FROM comments WHERE status='held'").first(),
     ]); /* v191 parallel, was serial after verify */
-    return json({ held: results.map((r) => ({ ...rowOut(r), repo: r.repo, reports: r.reports })),
-      held_total: total?.n ?? results.length }); /* v189 queue never silently capped */
+    return attachGate(json({ held: results.map((r) => ({ ...rowOut(r), repo: r.repo, reports: r.reports })),
+      held_total: total?.n ?? results.length }), gate); /* v189 queue never silently capped */
   }
 
   if (q.has("counts")) {
@@ -286,35 +286,35 @@ async function commentsPost({ request, env }) {
   if (gate.response) return gate.response;
   const sess = gate.sess;
   const body = await readJsonBody(request, 16384);
-  if (!body) return json({ error: "bad json" }, 400);
+  if (!body) return attachGate(json({ error: "bad json" }, 400), gate);
   /* v183 action whitelist + per-action field whitelist: an unknown
      action used to fall through into create. */
   const action = body.action === undefined ? "create" : body.action;
   if (typeof action !== "string" || !Object.hasOwn(ACTION_FIELDS, action) /* v185 */)
-    return json({ error: "bad action" }, 400);
+    return attachGate(json({ error: "bad action" }, 400), gate);
   if (Object.keys(body).some((k) => !ACTION_FIELDS[action].includes(k)))
-    return json({ error: "bad field" }, 400);
+    return attachGate(json({ error: "bad field" }, 400), gate);
   if (action === "review" && !isOwner(sess))
-    return json({ error: "forbidden" }, 403);
-  if (!env.DB) return json({ error: "comments unavailable" }, 503);
+    return attachGate(json({ error: "forbidden" }, 403), gate);
+  if (!env.DB) return attachGate(json({ error: "comments unavailable" }, 503), gate);
   /* v191 cheap field validation BEFORE verifyGitHubToken (the v190
      block landed in commentsGet and killed every GET): invalid
      requests must burn zero GitHub /user calls. */
   if (action !== "create" && !commentId(body.id))
-    return json({ error: "bad id" }, 400);
+    return attachGate(json({ error: "bad id" }, 400), gate);
   if (action === "review" && boolField(body, "approve") === null)
-    return json({ error: "bad approve" }, 400);
+    return attachGate(json({ error: "bad approve" }, 400), gate);
   if (action === "create") {
     const r0 = typeof body.repo === "string" ? body.repo.toLowerCase() : body.repo;
     const t0 = typeof body.body === "string" ? body.body.trim() : "";
     if (!validCommentKey(LEGACY_NEWS_RE.test(r0 || "") ? "news:" + r0.slice(5) : r0))
-      return json({ error: "bad repo" }, 400);
-    if (!t0 || t0.length > 500) return json({ error: "bad body" }, 400);
+      return attachGate(json({ error: "bad repo" }, 400), gate);
+    if (!t0 || t0.length > 500) return attachGate(json({ error: "bad body" }, 400), gate);
     if (body.parent_id != null && !commentId(body.parent_id))
-      return json({ error: "bad parent" }, 400);
+      return attachGate(json({ error: "bad parent" }, 400), gate);
   }
   const retry = chargeUid(sess.uid, [["mutation", 2]]); /* v200 verify /user + write, worst-case priced */
-  if (retry !== null) return rateLimitedResponse(retry);
+  if (retry !== null) return attachGate(rateLimitedResponse(retry), gate);
   /* v183: every comment write proves the token is still valid and
      belongs to this uid (revoked token / renamed account cannot
      keep writing or reviewing on a 90-day sealed cookie). */
@@ -323,22 +323,22 @@ async function commentsPost({ request, env }) {
     if (proof.response.status === 401)
       /* v219: expired access token may still refresh via /me;
          clearing here destroys the only refresh_token copy. */
-      return json({ error: "unauthorized", status: 401,
+      return attachGate(json({ error: "unauthorized", status: 401,
         refreshable: !!sess.refresh }, 401,
         sess.refresh ? [] :
         [["Set-Cookie", sessionCookie("", 0)],
-         ["Set-Cookie", legacySessionCookieClear()]]);
-    return proof.response;
+         ["Set-Cookie", legacySessionCookieClear()]]), gate);
+    return attachGate(proof.response, gate);
   }
   const now = Date.now();
 
   if (action === "report") {
     const id = commentId(body.id);
-    if (!id) return json({ error: "bad id" }, 400);
+    if (!id) return attachGate(json({ error: "bad id" }, 400), gate);
     const target = await env.DB.prepare(
       "SELECT uid FROM comments WHERE id=? AND status='visible'").bind(id).first();
-    if (!target) return json({ error: "not found" }, 404);
-    if (target.uid === sess.uid) return json({ error: "own comment" }, 400);
+    if (!target) return attachGate(json({ error: "not found" }, 404), gate);
+    if (target.uid === sess.uid) return attachGate(json({ error: "own comment" }, 400), gate);
     /* v183 atomic report: insert (unique per uid, rate-limited,
        target still visible and not own — all inside the INSERT)
        + recount from the report rows + takedown at 3, in ONE D1
@@ -368,7 +368,7 @@ async function commentsPost({ request, env }) {
            AND (reports <> ${countReports} OR ${countReports} >= 3)`) /* v190 sentinel: recount must not flip approved back to held */
         .bind(id, id, id, id, id),
     ]);
-    if (ins.meta.changes) return json({ ok: true, counted: true });
+    if (ins.meta.changes) return attachGate(json({ ok: true, counted: true }), gate);
     const state = await env.DB.prepare(
       `SELECT EXISTS (SELECT 1 FROM comment_reports
                 WHERE comment_id=? AND uid=?) AS dup,
@@ -379,18 +379,18 @@ async function commentsPost({ request, env }) {
                 WHERE uid=? AND created_at > ?) AS recent_hour`)
       .bind(id, sess.uid, id, sess.uid, now - 60000, sess.uid, now - 3600000)
       .first();
-    if (state?.dup) return json({ ok: true, counted: false, duplicate: true });
+    if (state?.dup) return attachGate(json({ ok: true, counted: false, duplicate: true }), gate);
     if (state?.status !== "visible")
-      return json({ ok: false, counted: false, error: "not_visible" });
+      return attachGate(json({ ok: false, counted: false, error: "not_visible" }), gate);
     if ((state?.recent_min ?? 0) >= 10 || (state?.recent_hour ?? 0) >= 60)
-      return rateLimitedResponse(await windowRetry(
-        env, "comment_reports", sess.uid, [[10, 60000], [60, 3600000]], now));
-    return json({ ok: false, counted: false, error: "not_counted" }); /* v203 */
+      return attachGate(rateLimitedResponse(await windowRetry(
+        env, "comment_reports", sess.uid, [[10, 60000], [60, 3600000]], now)), gate);
+    return attachGate(json({ ok: false, counted: false, error: "not_counted" }), gate); /* v203 */
   }
 
   if (action === "delete") {
     const id = commentId(body.id);
-    if (!id) return json({ error: "bad id" }, 400);
+    if (!id) return attachGate(json({ error: "bad id" }, 400), gate);
     /* Own comment in any non-deleted state (held included, so the
        author can withdraw a held comment by the id create gave
        back). Content purged; report rows disposed of with it. */
@@ -410,14 +410,14 @@ async function commentsPost({ request, env }) {
          (SELECT 1 FROM comments WHERE id=? AND uid=? AND status='deleted' AND parent_id IS NULL)`)
         .bind(id, id, sess.uid),
     ]);
-    return json({ ok: !!res.meta.changes });
+    return attachGate(json({ ok: !!res.meta.changes }), gate);
   }
 
   if (action === "review") {
     const id = commentId(body.id);
-    if (!id) return json({ error: "bad id" }, 400);
+    if (!id) return attachGate(json({ error: "bad id" }, 400), gate);
     const approve = boolField(body, "approve");
-    if (approve === null) return json({ error: "bad approve" }, 400);
+    if (approve === null) return attachGate(json({ error: "bad approve" }, 400), gate);
     /* Reject purges body/avatar like author delete. v189 approve
        keeps report rows + reports=-1 owner-approved sentinel: the
        same 3 reporters used to re-held an approved comment forever
@@ -436,7 +436,7 @@ async function commentsPost({ request, env }) {
          (SELECT 1 FROM comments WHERE id=? AND reports=0
             AND status='deleted')`).bind(id, id),
     ]);
-    return json({ ok: !!res.meta.changes });
+    return attachGate(json({ ok: !!res.meta.changes }), gate);
   }
 
   /* create */
@@ -445,10 +445,10 @@ async function commentsPost({ request, env }) {
     repo = "news:" + repo.slice(5); /* v187 old clients cannot revive legacy key */
   const text = typeof body.body === "string" ? body.body.trim() : "";
   if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
-  if (!text || text.length > 500) return json({ error: "bad body" }, 400);
+  if (!text || text.length > 500) return attachGate(json({ error: "bad body" }, 400), gate);
   const parentId = body.parent_id === undefined || body.parent_id === null
     ? null : commentId(body.parent_id);
-  if (parentId === 0) return json({ error: "bad parent" }, 400);
+  if (parentId === 0) return attachGate(json({ error: "bad parent" }, 400), gate);
   const parentKeys = [repo, legacyNewsKey(repo)].filter(Boolean);
   const parentMarks = parentKeys.map(() => "?").join(",");
   const parentOk = async () => !parentId || !!(await env.DB.prepare(
@@ -465,12 +465,12 @@ async function commentsPost({ request, env }) {
        AND ((parent_id IS NULL AND ? IS NULL) OR parent_id=?)
        AND created_at > ? ORDER BY id DESC LIMIT 1`)
     .bind(sess.uid, repo, text, parentId, parentId, now - 120000).first();
-  if (dup) return json({ ok: true, duplicate: true,
+  if (dup) return attachGate(json({ ok: true, duplicate: true,
     held: dup.status === "held", id: dup.id,
     comment: dup.status === "held" ? null : {
       id: dup.id, parent_id: parentId, uid: sess.uid,
       login: proof.login, avatar: proof.avatar, body: text,
-      created_at: dup.created_at, replies: [] } });
+      created_at: dup.created_at, replies: [] } }), gate);
   const verdict = moderationVerdict(text);
   const status = verdict.held ? "held" : "visible";
   /* Atomic insert: rate limit AND parent still a visible root at
@@ -498,14 +498,14 @@ async function commentsPost({ request, env }) {
          AND ((parent_id IS NULL AND ? IS NULL) OR parent_id=?)
          AND created_at > ? ORDER BY id DESC LIMIT 1`)
       .bind(sess.uid, repo, text, parentId, parentId, now - 120000).first();
-    if (raced) return json({ ok: true, duplicate: true,
-      held: raced.status === "held", id: raced.id, comment: null });
+    if (raced) return attachGate(json({ ok: true, duplicate: true,
+      held: raced.status === "held", id: raced.id, comment: null }), gate);
     if (!(await parentOk())) return json({ error: "bad parent" }, 400);
-    return rateLimitedResponse(await windowRetry(
-      env, "comments", sess.uid, [[3, 60000], [20, 3600000]], now)); /* v203 */
+    return attachGate(rateLimitedResponse(await windowRetry(
+      env, "comments", sess.uid, [[3, 60000], [20, 3600000]], now)), gate); /* v203 */
   }
   const id = ins.meta.last_row_id;
-  return json({
+  return attachGate(json({
     ok: true, held: verdict.held, id,
     /* held: comment stays null so the client never renders it,
        but id is returned so the author can delete it */
@@ -513,5 +513,5 @@ async function commentsPost({ request, env }) {
       id, parent_id: parentId, uid: sess.uid, login: proof.login,
       avatar: proof.avatar, body: text, created_at: now, replies: [],
     },
-  });
+  }), gate);
 }

@@ -13,7 +13,7 @@
    no result cache — v185), v191 handler deadline + per-uid buckets
    keyed by uid. */
 import {
-  json, ghFetch, strictQuery, sessionGate, coalescePrivate, tokenSlot,
+  json, ghFetch, strictQuery, sessionGate, attachGate, coalescePrivate, tokenSlot,
   githubError, isRateLimited, maxRetryAfter,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
@@ -27,9 +27,9 @@ export async function onRequestGet({ request, env }) {
   if (!q || q.size) return json({ error: "bad param" }, 400);
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
-  return coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
+  return attachGate(await coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => liveFeed(gate.sess),
-    { uid: gate.sess.uid, charges: [["read", 11], ["search", 4]] /* v200 worst-case core 11 */ });
+    { uid: gate.sess.uid, charges: [["read", 11], ["search", 4]] /* v200 worst-case core 11 */ }), gate);
 }
 
 async function liveFeed(sess) {

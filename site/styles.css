@@ -6098,3 +6098,5 @@ html[data-theme="light"] .readme-box{background:color-mix(in srgb,var(--amb-b) 7
 .sheet-actions .detail-not-interested{align-self:center;width:auto;padding:0 var(--sp-20);margin-top:calc(var(--sp-2)*-1)}
 #menuNotInterested,#menuBlock{color:var(--muted);font-weight:600}
 .sheet-note{color:var(--muted);font-size:14px;line-height:1.6;margin:var(--sp-8) 0 0}
+
+/* v253 account system gate refresh (server-only, no visual change) */

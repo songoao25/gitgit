@@ -4,7 +4,7 @@
    action never waits on the counter. */
 import {
   json, ghFetch, validFullName, boolField, readJsonBody, sameOrigin,
-  sessionGate, githubError, invalidatePrivate,
+  sessionGate, attachGate, githubError, invalidatePrivate,
   chargeUid, rateLimitedResponse, strictQuery, coalescePrivate, tokenSlot,
 } from "../_lib/session.js";
 
@@ -20,11 +20,11 @@ export async function onRequestGet({ request, env }) {
   if (gate.response) return gate.response;
   const sess = gate.sess;
   const full = q.get("full_name");
-  return coalescePrivate(`star:${await tokenSlot(sess)}:${full.toLowerCase()}`, 0, async () => {
+  return attachGate(await coalescePrivate(`star:${await tokenSlot(sess)}:${full.toLowerCase()}`, 0, async () => {
     const res = await ghFetch(sess.token, `/user/starred/${full}`);
     if (res.status !== 204 && res.status !== 404) return githubError(res);
     return json({ starred: res.status === 204 });
-  }, { uid: sess.uid, charges: [["read", 1]] });
+  }, { uid: sess.uid, charges: [["read", 1]] }), gate);
 }
 import { countEventOnce } from "../_lib/stats.js";
 
@@ -35,19 +35,19 @@ export async function onRequestPost(ctx) {
   if (gate.response) return gate.response;
   const sess = gate.sess;
   const body = await readJsonBody(request);
-  if (!body) return json({ error: "bad json" }, 400);
+  if (!body) return attachGate(json({ error: "bad json" }, 400), gate);
   if (Object.keys(body).some((k) => !["full_name", "starred"].includes(k)))
-    return json({ error: "bad field" }, 400);
-  if (!validFullName(body.full_name)) return json({ error: "bad full_name" }, 400);
+    return attachGate(json({ error: "bad field" }, 400), gate);
+  if (!validFullName(body.full_name)) return attachGate(json({ error: "bad full_name" }, 400), gate);
   const want = boolField(body, "starred"); /* v167 strict boolean */
-  if (want === null) return json({ error: "bad starred" }, 400);
+  if (want === null) return attachGate(json({ error: "bad starred" }, 400), gate);
   const retry = chargeUid(sess.uid, [["mutation", 1], ["social", 1]]) /* v202 */; /* v191 */
-  if (retry !== null) return rateLimitedResponse(retry);
+  if (retry !== null) return attachGate(rateLimitedResponse(retry), gate);
   const res = await ghFetch(sess.token, `/user/starred/${body.full_name}`, {
     method: want ? "PUT" : "DELETE",
     headers: { "Content-Length": "0" },
   });
-  if (res.status !== 204) return githubError(res);
+  if (res.status !== 204) return attachGate(githubError(res), gate);
   invalidatePrivate(`profile:${sess.uid}:`);
   invalidatePrivate(`me:${sess.uid}:`); /* v189 starred echo */
   /* audit: narrowed to own uid — bare `star:` killed every
@@ -55,5 +55,5 @@ export async function onRequestPost(ctx) {
      GET key is star:${uid}:${tokenFingerprint}:${repo}. */
   invalidatePrivate(`star:${sess.uid}:`);
   if (want) countEventOnce(env, "star", `${sess.uid}:${body.full_name.toLowerCase()}`, ctx);
-  return json({ ok: true, full_name: body.full_name, starred: want });
+  return attachGate(json({ ok: true, full_name: body.full_name, starred: want }), gate);
 }

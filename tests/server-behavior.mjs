@@ -667,7 +667,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const expiring = (await makeSessionCookie(env, {
     token: "old-tok-long", login: "someone", avatar: "", uid: 424243,
     refresh: "refresh-v218-token",
-    token_exp: Math.floor(Date.now() / 1000) + 900 })).split(";")[0];
+    token_exp: Math.floor(Date.now() / 1000) + 300 })).split(";")[0];
   let refreshCalls = 0;
   globalThis.fetch = async (url, opts) => {
     if (String(url).includes("access_token")) {
@@ -687,7 +687,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const meBody = await meRes.json();
   const meCookie = meRes.headers.getSetCookie()
     .find((c) => c.startsWith("__Host-gg_session="));
-  check("v252 me refreshes only inside 30min window + rewrites cookie",
+  check("v253 me refreshes inside 10min window + rewrites cookie",
     meBody.user?.login === "someone" && refreshCalls === 1 && !!meCookie);
 
   /* coalescePrivate: Set-Cookie only for the creator */
@@ -757,6 +757,30 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const follow401 = await mutReq(followPost,
     { login: "other", following: true }, "198.51.104.6");
   check("v218 follow upstream 401 surfaces 401", follow401.status === 401);
+  /* v253: star as FIRST action after access expiry refreshes in gate */
+  const expCookie = (await makeSessionCookie(env, {
+    token: "old-access-token-253", login: "someone", avatar: "",
+    uid: 424251, refresh: "refresh-v253-token",
+    token_exp: Math.floor(Date.now() / 1000) - 60 })).split(";")[0];
+  let gateRefresh = 0, starAuth = "";
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes("access_token")) { gateRefresh++;
+      return new Response(JSON.stringify({ access_token: "new-access-token-253",
+        refresh_token: "refresh-v253-token-2", expires_in: 28800 }),
+        { status: 200, headers: { "Content-Type": "application/json" } }); }
+    starAuth = opts?.headers?.Authorization || opts?.headers?.authorization || "";
+    return new Response(null, { status: 204 });
+  };
+  const starRefreshed = await starPost({ env, request: new Request(
+    "https://gitgit.songsong.win/api/star", { method: "POST",
+      headers: { "Content-Type": "application/json",
+        Origin: "https://gitgit.songsong.win",
+        "cf-connecting-ip": "198.51.104.7", Cookie: expCookie },
+      body: JSON.stringify({ full_name: "a/b", starred: true }) }) });
+  check("v253 star after expiry gate-refreshes + cookie rewritten",
+    starRefreshed.status === 200 && gateRefresh === 1 &&
+    starRefreshed.headers.getSetCookie().some((c) =>
+      c.startsWith("__Host-gg_session=")));
 
 /* v238 device flow: disabled honest, pending, success sets session */
 {
