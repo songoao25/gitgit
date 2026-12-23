@@ -2,6 +2,7 @@
 /* Zero-dependency behavior checks for the design-system P1 seed. */
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { runInNewContext } from 'node:vm';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -243,5 +244,8 @@ try {
   const bundle = readFileSync(join(root, 'design-system/generated/runtime.js'), 'utf8');
   check('runtime: bundle covers all 7 namespaces and rejects tamper', rres.status !== 0 && /drift/.test(rres.stderr) && ['icons','motion','gestures','actions','files','components','interactions'].every((n) => bundle.includes('root.GGDesign.' + n + ' =')) && bundle.includes('root.GGDesign.icons') && bundle.includes('root.GGDesign.interactions'));
 } finally { rmSync(rdir, { recursive: true, force: true }); }
+const win = {}; runInNewContext(readFileSync(join(root, 'design-system/generated/runtime.js'), 'utf8'), { window: win, globalThis: win });
+const gg = win.GGDesign || {};
+check('runtime: executes in clean VM and exposes all 7 namespaces with expected counts', gg.icons && Object.keys(gg.icons).length === 25 && typeof gg.icons.star === 'string' && gg.icons.star.includes('<svg') && gg.motion && Object.keys(gg.motion.springs).length === 3 && gg.gestures && Object.keys(gg.gestures.ranks).length === 5 && gg.actions && Object.keys(gg.actions.actions).length === 11 && gg.files && gg.files.items.length === 11 && gg.components && Object.keys(gg.components.items).length === 16 && gg.interactions && Object.keys(gg.interactions.items).length === 7);
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');
