@@ -10,7 +10,7 @@
 - `list_plugins`：`include:gitgit` → `moduleName=dsh-gitgit`，`enabled=true`，`fiberPhase=active`。
 - `list_bundles`：`dsh-gitgit@0.1.0`，`installed=true`，`source=link:/Users/songsong/code/gitgit/dsh-plugin`。
 - 修改 client.js / locale 后 `plugin_manager set_plugin target=include:gitgit enabled=true` → `application=applied`（HMR）。开发期多次 HMR 里，DSH 的侧栏面板偶尔会切到「更多」菜单、需要点一次“将gitgit固定到侧边栏”；固定后正常。
-- `pnpm pack` 产出 `dsh-gitgit-0.1.0.tgz`（2,149,505 字节，22 个条目），含 client.js、index.js、cordis.patch.yml、locale、icon、docs/DETAIL*、docs/preview.svg、docs/screenshots/* 与两个 README。
+- `pnpm pack` 产出 `dsh-gitgit-0.1.0.tgz`（22 个条目，约 2.05 MB），含 client.js、index.js、cordis.patch.yml、locale、icon、docs/DETAIL*、docs/preview.svg、docs/screenshots/* 与两个 README。
 
 ## 插件页配置（不在设置页）
 
