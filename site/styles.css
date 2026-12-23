@@ -6338,3 +6338,60 @@ body{line-height:1.5}
 #sheet.sheet-detail:not(.full){height:auto;max-height:min(72dvh,calc(100dvh - var(--kb) - var(--safe-top,0px)))}
 #sheetBody>.sheet-actions{margin-top:var(--sp-16)}
 .detail-rail .kbd-hint{margin-top:auto}
+
+/* v261 bottom-clip fundamental fix (松松真机 Stirling-PDF:
+   stats row half-cut, tags off-screen). Root chain: v256
+   removed the media max-height, v259 raised type AND restored
+   3+3 line clamps — nobody owned the total height budget, and
+   the screenshot gate only measured 390x844 where it fits.
+   System: the media stage is the ONLY flexible element. Info
+   (author/title/hook/summary/stats/tags) is flex:none at full
+   readable size; media absorbs every shortage/surplus, so the
+   last row can never clip at any viewport height. Line budget
+   portrait hook2+summary2 (type stays 18/16, lines absorb
+   density — v258 had this, v259 broke it). */
+@media (max-width:1023px) and (orientation:portrait){
+  .card-inner{display:flex;flex-direction:column;height:100%;min-height:0}
+  .card-inner::before,.card-inner::after{flex:none;max-height:0;height:0}
+  .card .media,.news-media{flex:1 1 0;min-height:150px;aspect-ratio:auto;
+    max-height:calc(100svh - var(--safe-top) - var(--safe-bottom) - 450px)}
+  .card-info{flex:none;margin-top:auto}
+  .card .hook,.card .card-summary{-webkit-line-clamp:2}
+  .card .repo-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .news-title{-webkit-line-clamp:2}
+  .news-summary{-webkit-line-clamp:2}
+  .stats,.topic-row{flex:none}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1023px){
+  .card .hook,.card .card-summary{-webkit-line-clamp:2}
+  .card .media,.news-media{min-height:0}
+}
+@media (min-width:1024px) and (max-height:820px){
+  .card-inner{display:flex;flex-direction:column;height:100%;min-height:0}
+  .card .media,.news-media{flex:1 1 0;min-height:160px;aspect-ratio:auto;max-height:none}
+  .card-info{flex:none}
+  .card .hook,.card .card-summary{-webkit-line-clamp:2}
+}
+/* v261 profile animation card-cover fix: outgoing feed card
+   (.view-exit fixed z5, opaque ambient) faded OVER the entering
+   profile, and .page-shell animation replayed on every staged
+   re-render (cache->pool->network), cards flashing/covering.
+   System: exit layer sits BELOW the entering view; enter
+   animation runs only during the switch window, never on
+   re-render. */
+.view-exit{z-index:1}
+#feed,#profile,#discover,#settings,#search,#library,#notifications{position:relative;z-index:2}
+body:not(.view-switching) .page-shell,
+body:not(.view-switching) .settings-wrap{animation:none}
+/* v261 smart summary rows: label column + text, one system
+   with the digest rows; no pre-line blob, no rail clamp cut */
+.readme-summary{display:grid;gap:var(--sp-10);white-space:normal}
+.sum-row{display:grid;grid-template-columns:var(--sp-64) minmax(0,1fr);gap:var(--sp-10);align-items:start}
+.sum-label{font-size:13.5px;font-weight:700;color:var(--muted);line-height:1.65;padding-top:var(--sp-1);white-space:nowrap}
+.sum-text{font-size:16px;line-height:1.65;min-width:0;overflow-wrap:anywhere}
+.sum-empty{margin:0;color:var(--muted);font-size:15px;line-height:1.6}
+.detail-rail .readme-summary{display:grid;-webkit-line-clamp:none;overflow:visible}
+@media (max-width:380px){.sum-row{grid-template-columns:var(--sp-56) minmax(0,1fr)}}
+/* taller flex stage: smart plate content spans it (label top,
+   display middle, meta foot) instead of floating centred */
+.info-slide,.slide-fallback{justify-content:space-between}

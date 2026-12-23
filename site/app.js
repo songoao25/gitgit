@@ -2247,10 +2247,10 @@ function cardHTML(it) {
       <h2 class="repo-title${String(it.name).length > 18 ? " repo-title-long" : ""}" data-act="detail" role="button" tabindex="0">${esc(it.name).replace(/([_-])/g, "$1<wbr>")}</h2>
       <p class="hook">${esc(hookPaint(it))}</p>
       ${(() => { const s = cardSummary(it), h = hookPaint(it);
-        /* v256 hook/summary dedupe: same sentence twice (Handy
-           screenshot) reads as filler — summary only when it adds */
-        const norm = (x) => x.replace(/[\s，。,.]/g, "");
-        return norm(s).startsWith(norm(h).slice(0, 24)) && norm(h).length >= 12
+        /* v261 hook/summary dedupe by overlap (was 24-char prefix:
+           Stirling hook repeated inside summary and both showed,
+           pushing stats/tags off the bottom) */
+        return !s || sentOverlap(s, h) > 0.5
           ? "" : `<p class="card-summary">${esc(s)}</p>`; })()}
       <div class="stats">
         ${it.source_label ? `<span class="source-label">${esc({ mentioned: T.srcMentioned, following: T.srcFollowing, related: T.srcRelated, live_new: T.srcLiveNew }[it.source_label] || "")}</span>` : ""}
@@ -4415,9 +4415,8 @@ function renderDetailRail(it) {
           ${x.t === "video" ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
             : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
-      <div class="detail-rail-sec"><h4>${LANG === "zh" ? "智能总结" : "Summary"}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div><h4 class="readme-digest-title">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(d)}</h4><div id="drReadme" class="readme-box" aria-busy="true"><div class="rd-skel"><span></span><span></span><span></span></div></div></div>
-      <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
-        ${displayTopics(d, smartTagEntries(d).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(d, smartTagEntries(d).map((x) => x.key)).slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>
+      <div class="detail-rail-sec"><h4>${LANG === "zh" ? "智能总结" : "Summary"}</h4><div id="drSummary" class="readme-summary">${smartSummaryHTML(d)}</div><h4 class="readme-digest-title">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(d)}</h4><div id="drReadme" class="readme-box" aria-busy="true"><div class="rd-skel"><span></span><span></span><span></span></div></div></div>
+      ${displayTopics(d, smartTagEntries(d).map((x) => x.key)).length ? `<div class="detail-rail-sec"><div class="who-tags">${displayTopics(d, smartTagEntries(d).map((x) => x.key)).slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>` : ""}
       ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
         <div class="install-row"><code>${esc(d.install)}</code><button class="copy-btn" id="drCopy">${T.copy}</button></div></div>` : ""}
       <div class="detail-links">
@@ -4441,11 +4440,7 @@ function renderDetailRail(it) {
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
     if (keepReadme) rail.querySelector("#drReadme").replaceWith(keepReadme);
     else {
-      if (!wirePretranslated(rail.querySelector("#drSummary"),
-            (() => { const c = summarySources(d).find((x) => x && textLang(String(x)) !== "zh"); return c ? cleanSummary(c) : readmeSummaryText(d); })(),
-            poolZh(d, "summary_zh") && textLang(readmeSummaryText(d)) === "zh" ? readmeSummaryText(d) : ""))
-        wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), null, 0,
-          { pendingPlaceholder: true });
+      wireSummaryRows(rail.querySelector("#drSummary")); /* v261 per-row */
       if (!wirePretranslated(rail.querySelector(".detail-rail-hook"),
             shortHook(d), poolZh(d, "hook_zh")))
         wireTranslate(rail.querySelector(".detail-rail-hook"), shortHook(d), null, 0,
@@ -4743,26 +4738,82 @@ function summarySentences(d) {
   }
   return out;
 }
-function smartSummaryText(d) {
+/* v261 README smart summary redo (松松: 重做清晰). Was: same
+   sentences re-labelled 是什么/解决什么/适合谁, hook repeated
+   verbatim, audience invented from language. Now ONE structured
+   summary: 它做什么 (what+solve merged, deduped against the
+   hook above it by overlap, never repeated) / 适合谁 (evidence
+   only, no language fallback) / 上手 (install, evidence only).
+   Rows render as label+text; translation wires per row so
+   原文/已翻译 are the same fields. */
+function sentOverlap(a, b) {
+  const norm = (x) => String(x || "").toLowerCase().replace(/[\s，。,.、；;：:！!？?「」『』（）()【】\[\]"'“”‘’·•\-–—_]/g, "");
+  const A = norm(a), B = norm(b);
+  if (!A || !B) return 0;
+  if (A.includes(B) || B.includes(A)) return 1;
+  const grams = (s) => { const g = new Set();
+    for (let i = 0; i + 2 <= s.length; i++) g.add(s.slice(i, i + 2)); return g; };
+  const ga = grams(A), gb = grams(B);
+  let hit = 0; ga.forEach((g) => { if (gb.has(g)) hit++; });
+  return hit / Math.max(1, Math.min(ga.size, gb.size));
+}
+/* pool install field sometimes holds a prose sentence, not a
+   command (hyperframes zh intro) — only real commands show */
+function installCmd(d) {
+  const s = String(d?.install || "").trim();
+  if (!s || s.length > 160) return "";
+  return /(^|\s)(npm|pnpm|yarn|npx|pip3?|uv|cargo|brew|apt|docker|git clone|go install|gem|composer|curl|wget|deno|bun)\b/.test(s)
+    && !/[。！？]/.test(s) ? s : "";
+}
+function summaryRows(d) {
   const zh = contentLang() === "zh";
-  const sents = summarySentences(d);
+  /* language-pure candidates: zh mode never mixes an English
+     description in when Chinese sentences exist (card/detail
+     used to disagree on exactly this) */
+  let sents = summarySentences(d);
+  if (zh) { const z = sents.filter((t) => textLang(t) === "zh");
+    if (z.length) sents = z; }
   const rawHook = zh && poolZh(d, "hook_zh") ? polishZh(poolZh(d, "hook_zh")) : shortHook(d);
   const hook = summaryJunk(rawHook) || summaryFragment(rawHook) ? "" : rawHook;
-  const what = sents.find((t) => t.length >= 24) || hook || d.full_name;
+  const trim = (t) => { const s = polishZh(t);
+    if (s.length <= 120) return s;
+    const cut = s.slice(0, 120);
+    const at = Math.max(cut.lastIndexOf("。"), cut.lastIndexOf("；"),
+      cut.lastIndexOf(". "), cut.lastIndexOf("，"));
+    return (at > 40 ? cut.slice(0, at + 1) : cut.trim()) + (at > 40 ? "" : "…"); };
+  /* 它做什么: first solid sentence that adds to the hook, plus
+     one distinct value sentence when it truly adds */
+  const cands = sents.filter((t) => t.length >= 24);
+  const what = cands.find((t) => sentOverlap(t, hook) < 0.55) || "";
   const solveRe = zh
-    ? /(解决|帮助|让你|可以|无需|自动|更快|省|替代|生成|管理|搜索|查看|理解|构建|创建)/
-    : /\b(helps?|lets?|allows?|without|automat\w*|faster|build|create|manage|search|understand|generate|replace)\b/i;
-  /* v241: no meaningful solve sentence = omit the line, never
-     promote an arbitrary README fragment into 解决什么 */
-  const solve = sents.find((t) => t !== what && t.length >= 24
-    && solveRe.test(t) && !summaryFragment(t)) || "";
+    ? /(解决|帮助|让你|无需|自动|更快|省|替代|生成|管理|搜索|查看|理解|构建|创建|支持)/
+    : /\b(helps?|lets?|allows?|without|automat\w*|faster|build|create|manage|search|understand|generate|replace|supports?)\b/i;
+  const solve = cands.find((t) => t !== what && solveRe.test(t)
+    && sentOverlap(t, hook) < 0.55 && sentOverlap(t, what) < 0.45) || "";
+  const does = [what, solve].filter(Boolean).map(trim).join(zh ? "" : " ");
   const who = whoFor(d);
-  const whoText = who.length ? who.join(zh ? "、" : ", ")
-    : (d.language ? (zh ? `${d.language} 开发者` : `${d.language} developers`) : "");
-  const lines = zh
-    ? [["是什么", polishZh(what)], ["解决什么", polishZh(solve)], ["适合谁", whoText]]
-    : [["What it is", what], ["What it solves", solve], ["Who it's for", whoText]];
-  return lines.filter(([, v]) => v).map(([k, v]) => `${k}${zh ? "：" : ": "}${v}`).join("\n"); /* v256 en colon, no space-before */
+  const rows = [];
+  if (does) rows.push([zh ? "它做什么" : "What it does", does]);
+  else if (hook && sentOverlap(hook, hookPaint(d)) < 0.55)
+    rows.push([zh ? "它做什么" : "What it does", trim(hook)]);
+  if (who.length) rows.push([zh ? "适合谁" : "Who it's for",
+    who.join(zh ? "、" : ", ")]);
+  if (installCmd(d)) rows.push([zh ? "上手" : "Get started", installCmd(d)]);
+  return rows;
+}
+function smartSummaryText(d) {
+  const zh = contentLang() === "zh";
+  return summaryRows(d).map(([k, v]) => `${k}${zh ? "：" : ": "}${v}`).join("\n");
+}
+function smartSummaryHTML(d) {
+  const rows = summaryRows(d);
+  if (!rows.length) return `<p class="sum-empty">${esc(T.noSummary)}</p>`;
+  return rows.map(([k, v]) => `<div class="sum-row"><span class="sum-label">${esc(k)}</span><span class="sum-text">${esc(v)}</span></div>`).join("");
+}
+/* per-row translation: same fields, labels never translated */
+function wireSummaryRows(container) {
+  container?.querySelectorAll(".sum-text").forEach((el) =>
+    wireTranslate(el, el.textContent, null, 0, { pendingHide: true }));
 }
 /* README label, three accurate states (松松定版): a real Chinese */
 function readmeState(d) {
@@ -5239,8 +5290,8 @@ function readmeDigestSections(md, detail) {
     if (h) { raw.push({ title: h[1], lines: [] }); continue; }
     raw[raw.length - 1].lines.push(line);
   }
-  const summaryKeys = new Set(readmeSummaryText(detail)
-    .split("\n").map((s) => s.replace(/^[^：:]+[：:]/, "").trim().slice(0, 40)));
+  const summaryTexts = [hookPaint(detail),
+    ...summaryRows(detail).map(([, v]) => v)]; /* v261 overlap dedupe */
   const seen = new Set();
   const sections = [];
   raw.forEach((sec, order) => {
@@ -5257,7 +5308,8 @@ function readmeDigestSections(md, detail) {
         ? text.slice(0, 160).replace(/[^。！？.!?]*$/, "").trim() || text.slice(0, 150) + "…"
         : text;
       const key = item.slice(0, 40);
-      if (seen.has(key) || summaryKeys.has(key)) continue;
+      if (seen.has(key)
+        || summaryTexts.some((t) => sentOverlap(item, t) > 0.6)) continue;
       seen.add(key); items.push(item);
     }
     if (items.length) sections.push({ prio: cls[0], label: cls[1], items, order });
@@ -5392,11 +5444,9 @@ function renderDetail(detail, keepScroll = false, replace = false) {
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
     <p class="sheet-label">${LANG === "zh" ? "智能总结" : "Summary"}</p>
-    <div id="detailSummary" class="readme-summary">${esc(readmeSummaryText(detail))}</div>
+    <div id="detailSummary" class="readme-summary">${smartSummaryHTML(detail)}</div>
     <p class="sheet-label">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(detail)}</p>
     <div id="detailReadme" class="readme-box" aria-busy="true"><div class="rd-skel"><span></span><span></span><span></span></div></div>
-    <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
-    <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).slice(0, 8).map((t) =>
       `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
     ${detail.install ? `
@@ -5433,11 +5483,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   /* v242 summary + structured README together, full on tap */
   /* v233 detail hook translation + v234 detail opens already Chinese: pool summary_zh/hook_zh
      first frame; else P0 translate with honest pending placeholder */
-  if (!wirePretranslated(sheetBodyEl.querySelector("#detailSummary"),
-        (() => { const c = summarySources(detail).find((x) => x && textLang(String(x)) !== "zh"); return c ? cleanSummary(c) : readmeSummaryText(detail); })(),
-        poolZh(detail, "summary_zh") && textLang(readmeSummaryText(detail)) === "zh" ? readmeSummaryText(detail) : ""))
-    wireTranslate(sheetBodyEl.querySelector("#detailSummary"), readmeSummaryText(detail),
-      null, 0, { pendingPlaceholder: true });
+  wireSummaryRows(sheetBodyEl.querySelector("#detailSummary")); /* v261 per-row */
   if (!wirePretranslated(sheetBodyEl.querySelector(".detail-hook"),
         shortHook(detail), poolZh(detail, "hook_zh")))
     wireTranslate(sheetBodyEl.querySelector(".detail-hook"), shortHook(detail), null, 0,
@@ -7947,7 +7993,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=260");
+  const { qrMatrix } = await import("/qr.js?v=261");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

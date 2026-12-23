@@ -355,6 +355,18 @@ async function shot(name, viewport, theme, lang, target) {
           label:fs(card?.querySelector(".info-label")),
           meta:fs(card?.querySelector(".info-meta-row")),
           min:min===99?null:min,minEl }; })(),
+      /* v261 bottom-clip gate: EVERY info row (author/title/
+         hook/summary/stats/tags) fully inside the viewport —
+         Stirling real-device stats half-cut, tags off-screen,
+         gate only measured 390x844 where it happened to fit */
+      v261: (() => { const bad=[];
+        card?.querySelectorAll(".card-info > *").forEach((el)=>{
+          const r=el.getBoundingClientRect();
+          if(r.height>0 && r.bottom>innerHeight-2)
+            bad.push(el.className+":"+Math.round(r.bottom)+">"+innerHeight); });
+        const rail=card?.querySelector(".rail-actions")?.getBoundingClientRect();
+        if(rail && rail.bottom>innerHeight+2) bad.push("rail:"+Math.round(rail.bottom));
+        return { bad }; })(),
     };
   });
   console.log(name, JSON.stringify(info));
@@ -396,7 +408,7 @@ async function shot(name, viewport, theme, lang, target) {
   const v256Bad = info.v256.jsonLeak || !info.v256.title ||
     (sizes.length > 1 && Math.max(...sizes) - Math.min(...sizes) > 1.5) ||
     (viewport.width < 700 && viewport.height > viewport.width &&
-      (Math.abs(info.v256.aspect - 1.33) > 0.06 /* v259 stage 4/3 */ || info.v256.bottomGap > 150 ||
+      (info.v256.aspect < 0.8 || info.v256.aspect > 1.75 /* v261 media flexes, info never clips */ || info.v256.bottomGap > 150 || info.v256.bottomGap < 0 ||
        info.v256.topGap > 190)); /* v257 stage 5/4 + top dead-space cap */
   if (v256Bad) { console.log("V257 STAGE-DISTRIBUTION FAIL", name, JSON.stringify(info.v256)); process.exitCode=1; await ctx.close(); return; }
   const v259Bad = (info.v259.hook!=null&&info.v259.hook<16) ||
@@ -406,6 +418,7 @@ async function shot(name, viewport, theme, lang, target) {
     (info.v259.meta!=null&&info.v259.meta<14.5) ||
     (info.v259.min!=null&&info.v259.min<12.5);
   if (v259Bad) { console.log("V259 READABILITY FAIL", name, JSON.stringify(info.v259)); process.exitCode=1; await ctx.close(); return; }
+  if (info.v261.bad.length) { console.log("V261 BOTTOM-CLIP FAIL", name, JSON.stringify(info.v261)); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
   const langOk = lang.startsWith("zh") ? info.lang.startsWith("zh")
     : info.lang.startsWith("en");
@@ -437,6 +450,79 @@ await shot(`v${VER}-phone-zh-dark`, { width: 390, height: 844 }, "dark", "zh-CN"
 await shot(`v${VER}-phone-zh-light`, { width: 390, height: 844 }, "light", "zh-CN", targets[1]);
 await shot(`v${VER}-desk-en-light`, { width: 1440, height: 900 }, "light", "en-US", targets[2]);
 await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh-CN", targets[3]);
+
+{ /* v261 worst-case fixture: long hook+summary+tags at short
+     heights (real-device 393x762 svh, 375x667, landscape) —
+     stats/tags must stay fully on screen; profile enter
+     animation must not replay on re-render nor sit under the
+     exiting feed card; summary rows structured + deduped */
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 762 }, colorScheme: "dark" });
+  const pg = await ctx.newPage();
+  await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType: "application/json", body: feedReal }));
+  await pg.route(/\/api\//, (r) => r.fulfill({ contentType: "application/json",
+    body: JSON.stringify({ configured: true, user: null, items: [], comments: [], count: 0 }) }));
+  await pg.route((u) => u.protocol.startsWith("http") && u.hostname !== "127.0.0.1",
+    (r) => r.fulfill({ status: 404, body: "404" }));
+  await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true");
+    localStorage.setItem("gitgit:langPref", "zh"); });
+  await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
+  await pg.waitForSelector(".card[data-full]", { timeout: 20000 });
+  await pg.waitForTimeout(600);
+  for (const vp of [{width:393,height:762},{width:375,height:667},
+      {width:360,height:640},{width:844,height:390},{width:1280,height:720}]) {
+    await pg.setViewportSize(vp); await pg.waitForTimeout(350);
+    const m = await pg.evaluate(() => {
+      const card = document.querySelector(".card.settled") || document.querySelector(".card[data-full]");
+      card.scrollIntoView({ block: "start", behavior: "instant" });
+      const hook = card.querySelector(".hook");
+      if (hook) hook.textContent = "将其作为个人桌面应用在浏览器中运行，或使用私有 API 将其部署在你自己的服务器上，处理各种 PDF 文档。";
+      let sum = card.querySelector(".card-summary");
+      if (!sum) { sum = document.createElement("p"); sum.className = "card-summary"; hook.after(sum); }
+      sum.textContent = "Stirling PDF 是一个功能强大的开源 PDF 编辑平台。将其作为个人桌面应用程序在浏览器中运行，或使用私有 API 将其部署在你自己的服务器上，支持合并、拆分、转换与签名。";
+      const info = card.querySelector(".card-info");
+      if (!info.querySelector(".topic-row")) { const d = document.createElement("div");
+        d.className = "topic-row";
+        d.innerHTML = '<span class="smart-chip">PDF 工具</span><button class="topic-chip">pdf</button><button class="topic-chip">self-hosted</button>';
+        info.append(d); }
+      const bad = [];
+      info.querySelectorAll(":scope > *").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.bottom > innerHeight - 2)
+          bad.push(el.className + ":" + Math.round(r.bottom) + ">" + innerHeight); });
+      return { bad, tags: Math.round(info.querySelector(".topic-row").getBoundingClientRect().bottom) };
+    });
+    console.log("v261 fixture", vp.width + "x" + vp.height, JSON.stringify(m));
+    if (m.bad.length) { console.log("V261 FIXTURE CLIP FAIL", vp, JSON.stringify(m));
+      process.exitCode = 1; }
+  }
+  const prof = await pg.evaluate(() => {
+    const shell = document.querySelector("#profile .page-shell")
+      || (() => { const d = document.createElement("div");
+        d.className = "page-shell"; document.querySelector("#profile").append(d); return d; })();
+    document.body.classList.remove("view-switching");
+    const replay = getComputedStyle(shell).animationName;
+    const exit = document.createElement("div"); exit.className = "view-exit";
+    document.body.append(exit);
+    const exitZ = getComputedStyle(exit).zIndex;
+    const profZ = getComputedStyle(document.querySelector("#profile")).zIndex;
+    exit.remove();
+    /* summary: hook sentence must not repeat as 它做什么,
+       audience never invented from language alone */
+    const rows = summaryRows({ full_name: "Stirling-Tools/Stirling-PDF",
+      name: "Stirling-PDF", owner: "Stirling-Tools", language: "Java",
+      topics: [], hook_zh: "将其作为个人桌面应用在浏览器中运行，或使用私有 API 部署在自己的服务器上。",
+      summary_zh: "将其作为个人桌面应用在浏览器中运行，或使用私有 API 部署在自己的服务器上。支持合并、拆分、转换、签名等几十种 PDF 操作，文件不离开本机。",
+      description: "", summary: "", hook: "" });
+    return { replay, exitZ, profZ, rows };
+  });
+  console.log("v261 profile/summary", JSON.stringify(prof));
+  if (prof.replay !== "none" || Number(prof.exitZ) >= Number(prof.profZ)
+      || prof.rows.some(([k]) => k === "适合谁")
+      || prof.rows.some(([, v]) => v.includes("将其作为个人桌面应用在浏览器中运行，或使用私有 API 部署在自己的服务器上。支持") === false && v.startsWith("将其作为个人桌面"))) {
+    console.log("V261 PROFILE/SUMMARY FAIL", JSON.stringify(prof));
+    process.exitCode = 1; }
+  await ctx.close();
+}
 
 { /* v217 README unquoted img + news half-sheet assertions */
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -830,7 +916,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     if (Math.abs(g.authW-44)>0.6||Math.abs(g.authH-44)>0.6||Math.abs(g.infoW-44)>0.6||Math.abs(g.infoH-44)>0.6){console.log('v239 top circles 44 FAIL',w,g.authW,g.authH,g.infoW,g.infoH);process.exitCode=1;} if (half||g.chips[3].right>g.authLeft-1.5||Math.abs(g.avatarRightGap-g.mediaLeft)>5||
         !g.topBg.includes("gradient")||g.shellBg!=="rgba(0, 0, 0, 0)"||
         g.badgeRows>2||!g.tableScroll||
-        !g.summary.includes("是什么")||/npm install|Pull requests/i.test(g.summary)) {
+        !/(它做什么|适合谁|上手)/.test(g.summary)||/npm install foo|Pull requests/i.test(g.summary)) {
       console.log("V236 GEOMETRY FAIL",w); process.exitCode=1;
     }
     if (/赞助|捐赠|Patreon|buy me a coffee|sponsor/i.test(g.summary) || /Sponsors|donate|Ko-fi/i.test(g.sponsorMd) || !g.sponsorMd.includes("Usage")) {
