@@ -137,7 +137,7 @@ FILES = [
     "shot-v11.mjs", "shot-v16.mjs",
     "shot-v12.mjs", "shot-v13.mjs",
     "LIQUID-GLASS.md", "DESIGN.md", "COMPONENTS.md", "shot-v15.mjs", "OPS.md", "shot-v17.mjs", "shot-v18.mjs", "shot-v19.mjs", "shot-v20.mjs", "shot-v21.mjs", "shot-v22.mjs",
-    "site/.well-known/assetlinks.json", "site/download/gitgit-1.0.0.apk",
+    "site/.well-known/assetlinks.json", "site/download/gitgit-1.0.0.apk", "site/download/gitgit-1.0.1.apk",
     "android/AndroidManifest.xml", "android/build.sh", "android/release_apk.py",
     "android/res/values/styles.xml", "android/res/drawable/splash.xml",
     "android/res/mipmap-xxxhdpi/ic_launcher.png",
@@ -151,7 +151,7 @@ FILES = [
     # guards CI crashed ENOENT on every push while local runs passed.
     "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs", "shot-v130.mjs", "shot-v131.mjs", "shot-v132.mjs", "shot-v133.mjs", "shot-v134.mjs", "shot-v135.mjs",
     "tests/server-behavior.mjs", "scripts/feed-logic.mjs",
-    "tests/feed-logic.mjs", "shot-rotate-v196.mjs", "shot-rotate-v197.mjs", "shot-rotate-v198.mjs", "shot-rotate-v199.mjs", "shot-rotate-v200.mjs", "shot-rotate-v201.mjs", "shot-rotate-v202.mjs", "shot-rotate-v203.mjs", "shot-rotate-v204.mjs", "shot-rotate-v205.mjs", "shot-rotate-v207.mjs", "shot-rotate-v208.mjs", "shot-rotate-v209.mjs",
+    "tests/feed-logic.mjs", "shot-rotate-v196.mjs", "shot-rotate-v197.mjs", "shot-rotate-v198.mjs", "shot-rotate-v199.mjs", "shot-rotate-v200.mjs", "shot-rotate-v201.mjs", "shot-rotate-v202.mjs", "shot-rotate-v203.mjs", "shot-rotate-v204.mjs", "shot-rotate-v205.mjs", "shot-rotate-v207.mjs", "shot-rotate-v208.mjs", "shot-rotate-v209.mjs", "shot-rotate-v210.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)

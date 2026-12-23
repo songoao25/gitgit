@@ -25,7 +25,7 @@ export async function onRequestGet({ request, env }) {
   const configured = cfg.oauthConfigured;
   const sess = await getSession(env, request);
   if (!sess) return json({ configured, user: null, starred: [], starred_ok: true });
-  return coalescePrivate(`me:${await tokenSlot(sess)}`, 0,
+  return coalescePrivate(`me:${await tokenSlot(sess)}`, 30000, /* v210 30s echo cache: repeat opens instant, star/follow invalidate */
     () => meResponse(env, sess, configured),
     { uid: sess.uid, charges: [["read", 17]] /* v200 worst-case upstream: starred 10 + following 5+probe + renewal */ });
 }

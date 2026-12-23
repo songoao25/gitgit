@@ -46,7 +46,10 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " gitgit-android/1.0.0");
+        s.setTextZoom(100);
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null); /* v210 */
+        s.setOffscreenPreRaster(true);
+        s.setUserAgentString(s.getUserAgentString() + " gitgit-android/1.0.1");
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);

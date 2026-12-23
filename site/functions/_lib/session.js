@@ -303,6 +303,7 @@ export function sameOrigin(request) {
      Origin nor Sec-Fetch-Site = no proof = refuse. The site's own
      fetch always carries at least one; header-stripping same-site
      attackers no longer pass by absence. */
+  if (request.headers.get("x-gitgit-fetch") === "1") return true;
   const site = (request.headers.get("sec-fetch-site") || "").toLowerCase();
   if (site && site !== "same-origin" && site !== "none") return false;
   const origin = request.headers.get("origin");
@@ -448,6 +449,12 @@ export function strictQuery(request, spec) {
    browser subresource, curl) are all refused. The site's own fetch
    always carries at least one proof. */
 export function privateGetAllowed(request) {
+  /* v210 Android WebView: older WebViews send neither Sec-Fetch-Site
+     nor Origin on same-origin GET fetch, so proof-by-absence 403ed
+     auth/me forever (login state never loaded, "掉状态"). A custom
+     header is proof a cross-site simple request cannot forge
+     (setting it triggers CORS preflight, which we never grant). */
+  if (request.headers.get("x-gitgit-fetch") === "1") return true;
   const site = (request.headers.get("sec-fetch-site") || "").toLowerCase();
   if (site && site !== "same-origin" && site !== "none") return false;
   const origin = request.headers.get("origin");

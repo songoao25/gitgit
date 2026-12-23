@@ -517,7 +517,11 @@ function learnTaste(it, weight) {
 }
 
 /* auth state machine ---------- */
-const auth = { state: "unknown", configured: null, user: null, starred: new Set(),
+/* v210 persisted identity hint: paint logged-in instantly on reopen,
+   revalidate in background; transient failure never drops to 登录. */
+if (/Android|gitgit-android/i.test(navigator.userAgent)) document.documentElement.classList.add("perf-lite"); /* v210 */
+const authHint = (() => { try { return JSON.parse(localStorage.getItem("gg-auth-hint") || "null"); } catch { return null; } })();
+const auth = { state: "unknown", configured: null, user: authHint?.login ? authHint : null, starred: new Set(),
   starredUnknown: false, followingUnknown: false }; /* v200 tri-state flags */
 let authEpoch = 0, mutationEpoch = 0; /* v187 profile/auth race guard */
 let authPromise = null; let authFailAt = 0; /* v186 degraded negative cache */
@@ -561,6 +565,8 @@ async function loadAuth(force = false) {
         if (typeof data.configured !== "boolean") continue;
         auth.configured = data.configured;
         auth.user = data.user || null;
+        try { if (auth.user) localStorage.setItem("gg-auth-hint", JSON.stringify({ id: auth.user.id, login: auth.user.login, avatar: auth.user.avatar }));
+          else localStorage.removeItem("gg-auth-hint"); } catch {}
         /* v177: a failed starred echo (starred_ok=false) must not
            masquerade as zero stars — keep the previous echo instead
            of wiping every star button to unstarred. */
@@ -593,7 +599,9 @@ async function loadAuth(force = false) {
       } catch { /* retry with backoff */ }
     }
     if (epoch !== authEpoch) return auth; /* v190 */
-    if (auth.state !== "ready") authFailAt = Date.now(); /* v186 */
+    if (auth.state !== "ready") { authFailAt = Date.now();
+      /* v210 keep hint user painted; background retry on online/visible */
+      setTimeout(() => { if (auth.state !== "ready") loadAuth(true).catch(() => {}); }, 15000); }
     repaintAuthControls(); /* v190 echo repaints follow too */
     return auth;
   })();
@@ -626,6 +634,7 @@ function renderAuthBtn() {
 /* Token revoked/expired server-side: drop stale login state and offer */
 function sessionExpired(it, type) {
   auth.user = null; auth.starred = new Set(); auth.state = "ready";
+  try { localStorage.removeItem("gg-auth-hint"); } catch {}
   authEpoch++; followingSet.clear(); persistPrefs(); /* v187 no cross-account residue */
   if (profileCtx?.data) { profileCtx.data.is_following = false;
     profileCtx.data.is_self = false; profileCtx.fetchedAt = 0; }
@@ -1006,6 +1015,7 @@ function openSheet(html, mode = "", reopen = null, opts = {}) {
   /* v54: every sheet opens at the first screen — reset before and */
   sheetMode = mode;
   sheetEl.classList.toggle("sheet-comments", mode === "comments");
+  sheetEl.classList.toggle("sheet-detail", mode === "detail"); /* v210 detent */
   pauseVideosIn(sheetBodyEl); /* v183 outgoing gallery/README video */
   sheetBodyEl.innerHTML = html;
   syncSheetLabel();
@@ -1044,6 +1054,7 @@ function closeSheet(velocity = 0) {
   if (prev) { /* pop back to previous sheet, stay open */
     sheetMode = prev.mode; sheetReopen = prev.reopen;
     sheetEl.classList.toggle("sheet-comments", prev.mode === "comments");
+    sheetEl.classList.toggle("sheet-detail", prev.mode === "detail");
     sheetBodyEl.replaceChildren(...(prev.nodes || [])); /* v180 live nodes: listeners/drafts survive */
     syncSheetLabel(prev.label);
     setSheetFull(prev.full);
@@ -1065,7 +1076,7 @@ function closeSheet(velocity = 0) {
     if (history.state?.ggSheet) { sheetHistSuppress = true; history.back(); }
   }
   springSheetTo(sheetHeight() + 24, Math.max(velocity, 0), "snappy", () => {
-    sheetMode = ""; sheetEl.classList.remove("sheet-comments", "full"); sheetFull = false;
+    sheetMode = ""; sheetEl.classList.remove("sheet-comments", "sheet-detail", "full"); sheetFull = false;
     sheetEl.hidden = true;
     backdropEl.hidden = true;
     document.body.classList.remove("sheet-open");
@@ -1678,7 +1689,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.0.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.1.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2964,7 +2975,9 @@ async function fetchTimeout(url, opts = {}, ms = 9000) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
-    const res = await fetch(url, { ...opts, signal: ctl.signal });
+    const hdrs = String(url).startsWith("/api/")
+      ? { ...(opts.headers || {}), "x-gitgit-fetch": "1" } : opts.headers;
+    const res = await fetch(url, { ...opts, headers: hdrs, signal: ctl.signal });
     for (const m of ["json", "text", "arrayBuffer", "blob"]) {
       const orig = res[m].bind(res);
       res[m] = async () => { try { return await orig(); } finally { clearTimeout(timer); } };
@@ -4642,7 +4655,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
         <button class="btn" id="detailLater">${ICONS.bookmark}${laterLabel(detail)}</button>
       </div>
       <button class="btn danger-ghost detail-not-interested" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
-    </div>`, "", () => renderDetail(detail, true, true), { replace, keepFull: replace }); /* v183/v185 */
+    </div>`, "detail", () => renderDetail(detail, true, true), { replace, keepFull: replace }); /* v183/v185 */
   /* v177: wire ONLY inside this sheet. Document-scope binding
      stacked another click listener on every persistent
      [data-topic]/gallery node (rail, discover, cards) each time a
@@ -6131,8 +6144,8 @@ function openNewsPost(it) {
         <button class="btn" id="newsLater">${ICONS.bookmark}${laterLabel(it)}</button>
       </div>
       <a class="news-read-small" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">${T.readOriginal}<span aria-hidden="true">›</span></a>
-    </div>`);
-  /* v209 news opens half-sheet like project detail; drag up expands full, pull down collapses/closes */
+    </div>`, "detail");
+  /* v209 news opens half-sheet detent v210 like project detail like project detail; drag up expands full, pull down collapses/closes */
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; });
   wireNewsZh($("#newsTitle"), it.title, false, 0);
   if (it.summary) wireNewsZh($("#newsBody p"), it.summary, false, 0);
@@ -6904,7 +6917,7 @@ function openCardMenu(it, card) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=209");
+  const { qrMatrix } = await import("/qr.js?v=210");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

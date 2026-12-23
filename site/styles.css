@@ -5072,7 +5072,7 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
   min-height: 0; gap: var(--sp-2); padding: 0;
 }
 .rail-btn .circle {
-  width: 3var(--sp-2) !important; height: 3var(--sp-2) !important;
+  width: calc(var(--sp-16) * 2) !important; height: calc(var(--sp-16) * 2) !important;
   margin: 0 auto; display: grid; place-items: center;
   transform: none !important; background: transparent !important;
   border: 0 !important; box-shadow: none !important;
@@ -5081,10 +5081,10 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 .rail-btn .rail-icon { width: var(--sp-28); height: var(--sp-28); display: grid; place-items: center; }
 .rail-btn .label {
   display: block; height: var(--sp-16); line-height: var(--sp-16);
-  font-size: 1var(--sp-2); font-weight: 700; text-align: center;
+  font-size: calc(var(--sp-10) + var(--sp-2)); font-weight: 700; text-align: center;
   white-space: nowrap;
 }
-@media (orientation: landscape) and (max-height: 500) and (max-width: 1023) {
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
   .rail-actions { gap: var(--sp-6) !important; }
   .rail-btn .circle { width: var(--sp-28) !important; height: var(--sp-28) !important; }
   .rail-btn .rail-icon { width: var(--sp-24); height: var(--sp-24); }
@@ -5127,3 +5127,17 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 .menu-row > span:not(.chev), .settings-row-btn > span { flex: 1; min-width: 0; }
 .menu-row .chev { flex: none; margin-left: auto; }
 .settings-row { display: flex; align-items: center; gap: var(--sp-12); }
+
+/* v210 audit batch: auth webview proof, hint, Android perf-lite: WebView GPU pays for every backdrop blur +
+   big shadow + ambient gradient repaint while scrolling;网页不卡
+   安卓卡就是这里。降级不改布局/颜色语义。 */
+html.perf-lite *, html.perf-lite *::before, html.perf-lite *::after {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html.perf-lite .card .media, html.perf-lite #sheet, html.perf-lite .news-media { box-shadow: none !important; }
+html.perf-lite body { background-image: none !important; }
+
+/* v210 sheet detent: detail/news open half (72dvh), drag up full */
+#sheet.sheet-detail:not(.full) { height: min(72dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); max-height: min(72dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); }
+@media (min-width: 1024px) { #sheet.sheet-detail:not(.full) { height: auto; max-height: calc(100dvh - var(--sp-64)); } }
+@media (min-width: 700px) { .rail-actions { width: auto; } .rail-btn { width: auto; min-width: 0; } }
