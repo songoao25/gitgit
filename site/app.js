@@ -1758,6 +1758,13 @@ document.addEventListener("click", (e) => {
   store.set("trShowOriginal", !trShowOriginal());
   applyTrToggle(document);
 });
+/* v251 install slide quick copy: capture so the media click handler does not open detail first. */
+document.addEventListener("click", (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest(".info-install .info-copy") : null;
+  if (!btn) return;
+  e.preventDefault(); e.stopPropagation();
+  copyText(btn.dataset.copyInstall || "", T.copied);
+}, true);
 function wireNewsZh(textEl, original, quiet, prio = 3) {
   original = decodeEnt(original || "");
   if (!textEl || !original) return;
@@ -2086,7 +2093,7 @@ function infoSlideHTML(x, it) {
     </div>`;
   if (x.k === "install") return `<div class="info-slide info-install">
     <span class="info-label">${ICONS.code}${T.install}</span>
-    <code>${esc(x.text || "")}</code></div>`;
+    <div class="info-install-row"><code>${esc(x.text || "")}</code><button type="button" class="copy-btn info-copy" data-copy-install="${esc(x.text || "")}">${T.copy}</button></div></div>`;
   return `<div class="info-slide info-hook">
     <span class="info-label">${ICONS.compass}${LANG === "zh" ? "它能做什么" : "What it does"}</span>
     <p>${esc(x.text || "")}</p></div>`;
