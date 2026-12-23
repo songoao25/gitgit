@@ -17,7 +17,8 @@
       "source": "site/styles.css",
       "variants": [
         "primary",
-        "secondary",
+        "github",
+        "danger-ghost",
         "ghost"
       ],
       "states": [
@@ -42,7 +43,8 @@
         ],
         "minTargetPx": 44,
         "labelRequired": false
-      }
+      },
+      "variantNote": "primary/github/danger-ghost 有 CSS 规则；ghost 仅出现在 app.js 按钮 markup（复用基础 .btn 样式）；无 secondary 类。"
     },
     {
       "id": "icon-button",

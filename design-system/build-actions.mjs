@@ -35,6 +35,9 @@ export function loadAndValidate() {
       if (!/^(GET|POST)$/.test(a.endpoint.method) || !/^\/api\//.test(a.endpoint.path)) fail(a.id + ': bad endpoint');
       const file = resolve(API_ROOT, a.endpoint.path.replace(/^\/api\//, '') + '.js');
       if (!existsSync(file)) fail(a.id + ': endpoint file missing ' + relative(HERE, file));
+      const handler = readFileSync(file, 'utf8');
+      const fn = a.endpoint.method === 'GET' ? 'onRequestGet' : 'onRequestPost';
+      if (!handler.includes('export async function ' + fn) && !handler.includes('export function ' + fn) && !handler.includes('export const ' + fn)) fail(a.id + ': endpoint file does not export ' + fn + ' for ' + a.endpoint.method);
     } else if (a.pendingIntent === null && !a.local) fail(a.id + ': endpoint null only allowed for pending view or local actions');
     if (a.pendingIntent !== null && !legacy.types.includes(a.pendingIntent)) fail(a.id + ': pendingIntent not in PENDING_INTENTS: ' + a.pendingIntent);
     for (const ev of (Array.isArray(a.evidence) ? a.evidence : (a.evidence ? [a.evidence] : []))) {

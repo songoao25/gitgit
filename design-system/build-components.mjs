@@ -12,6 +12,12 @@ const GESTURES = resolve(HERE, 'libraries/gestures/manifest.json');
 const DEFAULT_OUT = resolve(HERE, 'generated/components.js');
 function fail(m) { throw new Error(m); }
 function readJSON(f) { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { fail('cannot read ' + f + ': ' + e.message); } }
+export function hasSelector(css, selector) {
+  const s = String(selector || '').trim();
+  if (!/^[.#][a-zA-Z0-9_-]+$/.test(s)) return css.includes(s);
+  const esc = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(esc + '(?![a-zA-Z0-9_-])').test(css);
+}
 function hasToken(tokens, ref) {
   const [group, ...rest] = ref.split('.'); const name = rest.join('.');
   return !!(tokens.tokens[group] && tokens.tokens[group][name]);
@@ -27,7 +33,7 @@ export function loadAndValidate() {
   for (const c of m.items) {
     if (!/^[a-z0-9-]+$/.test(c.id) || ids.has(c.id)) fail('bad/duplicate component id: ' + c.id); ids.add(c.id);
     if (!c.selector || sels.has(c.selector)) fail(c.id + ': missing/duplicate selector'); sels.add(c.selector);
-    if (!css.includes(c.selector)) fail(c.id + ': selector not found in live CSS: ' + c.selector);
+    if (!hasSelector(css, c.selector)) fail(c.id + ': selector not found in live CSS: ' + c.selector);
     if (!Array.isArray(c.variants) || !Array.isArray(c.states) || !c.states.length) fail(c.id + ': variants/states required');
     if (!Array.isArray(c.tokensUsed) || !c.tokensUsed.length || !c.tokensUsed.every((t) => hasToken(tokens, t))) fail(c.id + ': invalid tokensUsed');
     if (!Array.isArray(c.actions) || !c.actions.every((a) => actionIds.has(a))) fail(c.id + ': unknown action ref');

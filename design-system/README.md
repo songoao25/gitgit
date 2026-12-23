@@ -90,7 +90,9 @@ design-system/
 
 ## 5. 清单契约（Manifest）
 
-所有库共用 `design-system/manifest` 顶层：`schemaVersion`、`library`、`version`、`status`、`owner`、`items`。条目共同字段：
+> **状态（2026-12-23）**：下表是**目标清单契约**。P1a–P5c 种子当前只强制下列字段并已由 `build-*.mjs` / `tests/design-system.mjs` 校验；标 † 的字段**尚未填充/校验**，是明确的迁移缺口（见 §11），不宣称已满足完整契约。
+
+所有库在顶层 `design-system/manifest.json` 登记；各库 manifest 顶层含 `schemaVersion`、`library`、`version`、`status`、`owner`，条目集合为 `items` 或具名映射（如 actions、pending、springs/cssEasings）。目标条目共同字段：
 - `id`：全局唯一 kebab-case；`status`：`experimental|stable|deprecated`；`since`：SemVer；`description`：一句话用途。
 - `deprecated` 条目必须有 `replacedBy` 与 `removeAfter`，至少保留一个 minor 周期。
 - `evidence`（可选）：验收截图/测试/命令结果路径；凭据、token、cookie、私人信息永不出现在这里。
@@ -98,15 +100,15 @@ design-system/
 | 库 | 条目关键字段（除公共字段） |
 |---|---|
 | tokens | DTCG `$type`/`$value`；primitive → semantic 引用；light/dark 两套语义值 |
-| components | `selector` 或入口、`source`、`variants[]`、`states[]`、`tokensUsed[]`、`a11y{role,keyboard[],minTargetPx}`、`sizes[]`、`gestures[]`、`actions[]` |
+| components | `selector` 或入口、`source`、`variants[]`、`states[]`、`tokensUsed[]`、`a11y{role,keyboard[],minTargetPx}`、`sizes[]` †、`gestures[]`、`actions[]` |
 | files | `path`、`kind`、`mime`、`bytes`、`sha256`、`dimensions?`、`license`、`source`、`generatedBy?`、`consumers[]` |
 | icons | `names{zh,en}`、`aliases[]`、`category`、`svgId`、`runtimeKey`（迁移期保留现行键名）、`defaultSize`、`usage` |
 | svg-icons | `path`、`viewBox`、`grid`、`license`、`source`、`sha256`、`optimized` |
-| interactions | `trigger`、`states[]`、`feedback{tokenRefs}`、`keyboard`、`touch`、`reducedMotion`、`components[]` |
-| motion | `springs{damping,stiffness,mass}` / `durations` / `easings`、`recipes{from,to,properties,reducedMotion}`；只允许 transform/opacity（颜色插值除外） |
-| animations | `keyframes`、`durationRef`、`easingRef`、`iterations`、`reducedMotion`、`properties` |
+| interactions | `trigger`、`states[]`、`feedback{tokenRefs}` †、`keyboard`、`touch` †、`reducedMotion`、`components[]` |
+| motion | `springs{damping,stiffness,mass}` / `durations` † / `easings` †、`recipes{from,to,properties,reducedMotion}` †；只允许 transform/opacity（颜色插值除外） |
+| animations | `keyframes`、`durationRef` †、`easingRef` †、`iterations` †、`reducedMotion` †、`properties` |
 | gestures | `priority`、`pointer`、`directions`、`startDistancePx`、`ratio`、`owns`、`cancels[]`、`alternative`（键盘/按钮等价操作） |
-| actions | `title{zh,en}`、`endpoint/method` 或本地效果、`auth`、`preconditions[]`、`optimistic`、`failureMap`、`rollback`、`idempotency`、`ariaLive` |
+| actions | `title{zh,en}`、`endpoint/method` 或本地效果、`auth`、`preconditions[]` †、`optimistic`、`failureMap` †、`rollback` †、`idempotency`、`ariaLive` † |
 
 ## 6. 命名与行业标准
 
@@ -169,26 +171,27 @@ design-system/
 - [ ] 协作：Muse 评审/主站对接完成；Issue/PR 关联；未验证项明确列出，不写成“已验收”。
 - [ ] 文案/文档：旧文档不再被当作规范引用；清单记录的是事实，不留过期示例。
 
-## 11. 当前落地状态（2026-12-23 · P1a 种子）
+## 11. 当前落地状态（2026-12-23 · P1a–P5c 种子）
 
-- ✅ P1a 代码：`tokens/semantic.tokens.json`（22 个语义色 + 7 个圆角；按 live v255 显式 `html[data-theme]` 最终级联取值）；零依赖 `build.mjs` 生成 `generated/tokens.css`（带源哈希 / DO NOT EDIT / 三层主题选择器）。自审发现后段 `:root`/`html[data-theme=light]` 覆盖，已把 `--amb-*` 修正为显式浅色 `#d7e5f6/#e9f0f9/#dde9f7`、显式深色 `#10151d/#0d1117/#0a0e14`；`tests/design-system.mjs` 现 28 项通过。
+- ✅ P1a 代码：`tokens/semantic.tokens.json`（22 个语义色 + 7 个圆角；按 live v255 显式 `html[data-theme]` 最终级联取值）；零依赖 `build.mjs` 生成 `generated/tokens.css`（带源哈希 / DO NOT EDIT / 三层主题选择器）。自审发现后段 `:root`/`html[data-theme=light]` 覆盖，已把 `--amb-*` 修正为显式浅色 `#d7e5f6/#e9f0f9/#dde9f7`、显式深色 `#10151d/#0d1117/#0a0e14`；`tests/design-system.mjs` 现共 70 项通过。
 - ✅ 独立对比度重算：15 组必过对 × 深/浅 = 30 通过；4 组已知缺口（accent/card-2 深 4.06/浅 4.45、star/card-2 浅 4.17、danger/card-2 浅 4.50、success/card-2 浅 4.36）已明示，冻结不改，等待单独视觉修正。
-- ✅ P2a 图标代码：从 live v255 `site/app.js` 的 25 个 Octicons 抽成 `libraries/svg-icons/svg/*.svg`（16 网格、currentColor、sha256/字节/MIT 许可/来源）+ `libraries/icons/manifest.json`（语义中英文名、分类、aliases、runtimeKey）；`build-icons.mjs` 生成 `generated/icons.js`（`window.GGDesign.icons`）并校验 SVG lint、sha256、与现行 `ICONS` **25 个路径逐字一致**；`tests/design-system.mjs` 共 17 项通过。上游 commit 仍标 unrecorded，待锁版。
+- ✅ P2a 图标代码：从 live v255 `site/app.js` 的 25 个 Octicons 抽成 `libraries/svg-icons/svg/*.svg`（16 网格、currentColor、sha256/字节/MIT 许可/来源）+ `libraries/icons/manifest.json`（语义中英文名、分类、aliases、runtimeKey）；`build-icons.mjs` 生成 `generated/icons.js`（`window.GGDesign.icons`）并校验 SVG lint、sha256、与现行 `ICONS` **25 个路径逐字一致**；`tests/design-system.mjs` 已纳入总测试。上游 commit 仍标 unrecorded，待锁版。
 - ⚠️ 待 Muse 接入：`generated/tokens.css` **尚未**放到 `site/design/tokens.css`，`index.html` 未引用；旧变量仍在 `styles.css` 定义。需先做 computed 对拍 + 截图矩阵再切换。
 - ⚠️ 预启动回退 vs 显式主题（已用 ego-browser 实测校正）：live v257 首屏会写 `data-theme`（OS dark 时 initial dark / pref system），普通运行走显式主题；无 `data-theme` 的 media-light 差异仅影响 JS 尚未执行的预启动回退。tokens.css 用 `:root:not([data-theme="dark"])` 保护 media-light，接入后需验证首屏无闪；证据 `evidence/live-v257-theme-probe.json`。
-- ✅ P3a 动效种子：`libraries/motion/manifest.json` 收三弹簧（smooth 157.9/25.13、snappy 157.91/21.36、bouncy 157.91/17.59，含积分定义/阻尼比）；`build-motion.mjs` 校验阻尼比、与 live app.js `SPRINGS` 数值 parity，生成 `generated/motion.js`；`tests/design-system.mjs` 共 22 项通过。时长/缓动/transition 配方在 P3b。
-- ✅ P5a 手势种子：`libraries/gestures/manifest.json` 收 GestureArbiter 五级优先级（sheet>carousel>channel>ptr>feed）、单指针、方向锁 10px/1.2（与 MOTION.md 12px/1.4 的漂移已注明）、sheet 关闭 120px/700px/s、按压取消 10px、claim 4s 超时、速度 80ms 衰减；`build-gestures.mjs` 与 live app.js 逐项 parity，生成 `generated/gestures.js`；`tests/design-system.mjs` 现共 54 项通过（P3c 另收 CSS 三缓动值 `--spring/--ease-smooth/--ease-snappy` 与 live 逐字 parity）。
-- ✅ P4b 组件库种子：`libraries/components/manifest.json` 登记 16 个核心组件的选择器、变体/状态、token 依赖、动作/手势引用与 ARIA/键盘/触控契约（button/icon-button/channel-chip/follow-button/feed-card/work-tile/author-row/sheet/profile-tabs/segmented/search-box/toast/empty-state/skeleton/readme-box/rail-actions）；`build-components.mjs` 校验选择器在 live CSS、token/动作/手势引用存在、a11y 字段完整，生成 `generated/components.js`；`tests/design-system.mjs` 现 48 项通过。真实键盘/焦点/ARIA 行为证据与交互库 P4c 待补。
-- ✅ P4c 交互库种子（已补 live 真浏览器冒烟 `evidence/live-v257-interactions.json`：toast role=status 显示、dialog role/aria-modal 打开、真 Escape 关闭、Tab 后 :focus-visible + 2px accent 轮廓；另 `evidence/live-v257-focus-restore.json` 验证真实点击 #authBtn 打开登录 sheet 后 Escape 将焦点归还 #authBtn）：`libraries/interactions/manifest.json` 登记 7 个现行交互模式（focus-visible、Esc 只关上层、toast live 播报、复制回执与 fallback、reduced-motion 实时、应用内登录提示、pressed/toggle 同步）；每条含触发/状态/组件/动作/a11y/减动效/来自 live 文件的字面证据；`build-interactions.mjs` 校验引用闭合与证据文本真实存在，生成 `generated/interactions.js`；`tests/design-system.mjs` 现 53 项通过。真实键盘/焦点/读屏行为测试仍待逐项补。
-- ✅ P4a 文件库种子：`libraries/files/manifest.json` 登记 11 个品牌/应用图标资产（site/favicon+icon-180/192/512/maskable/logo/og、Android launcher、dsh-plugin icon、母版图），逐项 bytes/sha256/尺寸/许可/来源/消费端；`build-files.mjs` 校验文件—登记一致、PNG 尺寸与许可/来源，生成 `generated/files.js`；`tests/design-system.mjs` 现 43 项通过。字体/模板/截图与运行时 cacheClass 在 P4b 补。
-- ✅ P3b 动画种子：`libraries/animations/animations.css` 收 16 个 canonical `@keyframes`（v257 live 有 17 个定义：`view-exit` 在 L5045/L6209 重复，后者覆盖前者；取最后生效块并把重复记入 manifest `knownShadowed`）；`build-animations.mjs` 校验清单-源-live 生效块逐字节 parity、属性白名单与已知重复登记；`tests/design-system.mjs` 现 60 项通过。duration/easing token 绑定与 reduced-motion 逐项在 P3c 补。
-- ✅ P5b 操作种子：`libraries/actions/manifest.json` 收 `PENDING_INTENTS` 9 类登录门控意图（TTL 30 分钟、存储键 pendingAction）与 11 个动作（star/fork/follow/comment/login/logout + 5 个登录后回跳视图）；`build-actions.mjs` 校验 TTL/intent 键与 live app.js `PENDING_INTENTS` 一致、API 动作对应 functions/api 文件存在、双向映射闭合，生成 `generated/actions.js`；`tests/design-system.mjs` 33 项全过。分享/复制/稍后/屏蔽/翻译本地动作、完整失败回执/回滚在 P5c 补。
-- ✅ 运行时聚合：`build-runtime.mjs` 把 7 个生成的 JS 库（icons/motion/gestures/actions/files/components/interactions）合成 `generated/runtime.js`（33 KB），`--check` 拒绝漂移；在干净 VM 中执行 runtime.js 冒烟验证 7 个命名空间（25 icons/3 springs/5 ranks/11 actions/11 files/16 components/7 interactions）；`tests/design-system.mjs` 现 59 项通过。
-- ✅ P5c 本地/同源操作：actions 扩到 18 个（新增 share、copy-link、later-toggle、block-author、translate=/api/translate、theme-set、language-set），每条带 live app.js 证据并由 build-actions 校验；`tests/design-system.mjs` 现 60 项通过。
-- ✅ 总登记：`design-system/manifest.json` 以单文件列出 tokens + 九库的 manifest/builder/生成物/状态/版本与统一测试命令；`tests/design-system.mjs` 现 56 项通过并校验登记路径/版本闭合。
-- ✅ 多尺寸 live 扫描：ego-browser 在 live v257 用 CDP 设 360/390/760/1024/1280/1440 六视口 × 明暗共 12 点，**0 横向溢出**、topbar/card 均在视口内；证据 `evidence/live-v257-multisize.json`；另横屏/矮视口 844×390/900×500/1024×600/1280×720 × 明暗 8/8 无溢出、rail/topbar/card 均在视口内（`evidence/live-v257-landscape.json`）；`tests/design-system.mjs` 现 66 项通过。
-- ✅ P1b（预接入，真浏览器）：用 ego-browser 在 live v257 采 `getComputedStyle`（显式 dark/light），静态 19 色 + 7 圆角 **52/52 与 tokens 种子相等**（证据 `evidence/live-v257-computed.json`）；`--amb-a/b/c` 是 app.js L2635 运行时 setProperty 动态覆盖，不纳入静态等式并已注明；`tests/design-system.mjs` 现 61 项通过。接入后仍需复测截图 diff。
-- ⏭️ 未做：接入后真实 computed/截图 diff（P1b 收口）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标/动效/手势接入站点与运行时（本分支只到源库+生成器+清单+CI 门）、品牌图标、16 keyframes/时长/交互 P3b、组件/文件 P4、轮播/频道/下拉刷新/竖刷手势阈值、P5c 本地动作/失败回滚、旧文档归档 P6。
+- ✅ P3a 动效种子：`libraries/motion/manifest.json` 收三弹簧（smooth 157.9/25.13、snappy 157.91/21.36、bouncy 157.91/17.59，含积分定义/阻尼比）；`build-motion.mjs` 校验阻尼比、与 live app.js `SPRINGS` 数值 parity，生成 `generated/motion.js`；`tests/design-system.mjs` 已纳入总测试。时长/transition 配方仍未填；CSS 三缓动已在 P3c 补。
+- ✅ P5a 手势种子：`libraries/gestures/manifest.json` 收 GestureArbiter 五级优先级（sheet>carousel>channel>ptr>feed）、单指针、方向锁 10px/1.2（与 MOTION.md 12px/1.4 的漂移已注明）、sheet 关闭 120px/700px/s、按压取消 10px、claim 4s 超时、速度 80ms 衰减；`build-gestures.mjs` 与 live app.js 逐项 parity，生成 `generated/gestures.js`；`tests/design-system.mjs` 现共 70 项通过（P3c 另收 CSS 三缓动值 `--spring/--ease-smooth/--ease-snappy` 与 live 逐字 parity）。
+- ✅ P4b 组件库种子：`libraries/components/manifest.json` 登记 16 个核心组件的选择器、变体/状态、token 依赖、动作/手势引用与 ARIA/键盘/触控契约（button/icon-button/channel-chip/follow-button/feed-card/work-tile/author-row/sheet/profile-tabs/segmented/search-box/toast/empty-state/skeleton/readme-box/rail-actions）；`build-components.mjs` 校验选择器在 live CSS、token/动作/手势引用存在、a11y 字段完整，生成 `generated/components.js`；`tests/design-system.mjs` 现共 70 项通过。P4c 交互见下条；其余组件真实键盘/读屏行为仍待逐项补。
+- ✅ P4c 交互库种子（已补 live 真浏览器冒烟 `evidence/live-v257-interactions.json`：toast role=status 显示、dialog role/aria-modal 打开、真 Escape 关闭、Tab 后 :focus-visible + 2px accent 轮廓；另 `evidence/live-v257-focus-restore.json` 验证真实点击 #authBtn 打开登录 sheet 后 Escape 将焦点归还 #authBtn）：`libraries/interactions/manifest.json` 登记 7 个现行交互模式（focus-visible、Esc 只关上层、toast live 播报、复制回执与 fallback、reduced-motion 实时、应用内登录提示、pressed/toggle 同步）；每条含触发/状态/组件/动作/a11y/减动效/来自 live 文件的字面证据；`build-interactions.mjs` 校验引用闭合与证据文本真实存在，生成 `generated/interactions.js`；`tests/design-system.mjs` 现共 70 项通过。已做 toast/dialog/Escape/Tab focus-visible/focus-restore 实机冒烟；读屏与其余交互仍待逐项验证。
+- ✅ P4a 文件库种子：`libraries/files/manifest.json` 登记 11 个品牌/应用图标资产（site/favicon+icon-180/192/512/maskable/logo/og、Android launcher、dsh-plugin icon、母版图），逐项 bytes/sha256/尺寸/许可/来源/消费端；`build-files.mjs` 校验文件—登记一致、PNG 尺寸与许可/来源，生成 `generated/files.js`；`tests/design-system.mjs` 现共 70 项通过。字体/模板/截图与运行时 cacheClass 仍未登记（待后续）。
+- ✅ P3b 动画种子：`libraries/animations/animations.css` 收 16 个 canonical `@keyframes`（v257 live 有 17 个定义：`view-exit` 在 L5045/L6209 重复，后者覆盖前者；取最后生效块并把重复记入 manifest `knownShadowed`）；`build-animations.mjs` 校验清单-源-live 生效块逐字节 parity、属性白名单与已知重复登记；`tests/design-system.mjs` 现共 70 项通过。duration/easing token 绑定、iterations、reduced-motion 逐项仍未填（§5 †）。
+- ✅ P5b 操作种子：`libraries/actions/manifest.json` 收 `PENDING_INTENTS` 9 类登录门控意图（TTL 30 分钟、存储键 pendingAction）与 18 个动作（P5b 核心/视图 11 个 + P5c 本地/同源 7 个）；`build-actions.mjs` 校验 TTL/intent 键与 live app.js `PENDING_INTENTS` 一致、每个 API 动作的 HTTP method 必须对应 functions/api 文件实际导出的 `onRequestGet/Post`、本地/同源动作证据字面存在、双向映射闭合，生成 `generated/actions.js`；`tests/design-system.mjs` 现共 70 项通过。完整失败回执/回滚仍未填（§5 †）。
+- ✅ 运行时聚合：`build-runtime.mjs` 把 7 个生成的 JS 库（icons/motion/gestures/actions/files/components/interactions）合成 `generated/runtime.js`（约 34 KB），`--check` 拒绝漂移；在干净 VM 中执行 runtime.js 冒烟验证 7 个命名空间（25 icons/3 springs/5 ranks/18 actions/11 files/16 components/7 interactions）；`tests/design-system.mjs` 现共 70 项通过。
+- ✅ P5c 本地/同源操作：actions 扩到 18 个（新增 share、copy-link、later-toggle、block-author、translate=/api/translate、theme-set、language-set），每条带 live app.js 证据并由 build-actions 校验；`tests/design-system.mjs` 现共 70 项通过。
+- ✅ 总登记：`design-system/manifest.json` 以单文件列出 tokens + 九库的 manifest/builder/生成物/状态/版本与统一测试命令；`tests/design-system.mjs` 现共 70 项通过并校验登记路径/版本闭合。
+- ✅ 多尺寸 live 扫描：ego-browser 在 live v257 用 CDP 设 360/390/760/1024/1280/1440 六视口 × 明暗共 12 点，**0 横向溢出**、topbar/card 均在视口内；证据 `evidence/live-v257-multisize.json`；另横屏/矮视口 844×390/900×500/1024×600/1280×720 × 明暗 8/8 无溢出、rail/topbar/card 均在视口内（`evidence/live-v257-landscape.json`）；`tests/design-system.mjs` 现共 70 项通过。
+- ✅ P1b（预接入，真浏览器）：用 ego-browser 在 live v257 采 `getComputedStyle`（显式 dark/light），静态 19 色 + 7 圆角 **52/52 与 tokens 种子相等**（证据 `evidence/live-v257-computed.json`）；`--amb-a/b/c` 是 app.js L2635 运行时 setProperty 动态覆盖，不纳入静态等式并已注明；并新增直接对 `site/styles.css` 的独立 parity 断言（7 圆角取最后 `--r-*` 值；19 静态色的 dark/light 值都须出现在对应 legacy 变量声明中），不再只比 manifest 与证据夹具；证据里 amb 三色置 null 避免与 theme probe 冲突。`tests/design-system.mjs` 现共 70 项通过。接入后仍需复测截图 diff。
+- ✅ 独立 interrogate（只读，HEAD d9ca80c；记录 `evidence/INTERROGATE-2026-12-23.md`）：9 条 verified（高 2/中 4/低 3）全部修复或明确登记，6 条检查后丢弃；修复含 API method↔导出校验、live CSS 独立令牌 parity、组件 selector 边界、button 变体对齐、manifest checks 去重+runtime、证据 amb 一致性、README 计数/未做/契约口径。
+- ⏭️ 未做 / 迁移缺口：接入后真实 computed/截图 diff 与首屏无闪（P1b 收口）；JSON Schema 文件（当前校验在 `build-*.mjs` 内置）；图标/动效/手势/操作/组件/交互生成物接入 `site/` 与 `dsh-plugin`；§5 标 † 的契约字段（组件 sizes、交互 feedback/touch、动效 durations/easings/recipes、动画 durationRef/easingRef/iterations/reducedMotion、操作 preconditions/failureMap/rollback/ariaLive）；安卓/多尺寸真机；品牌单源；旧文档归档 P6。
 
 ---
 本 RFC 由 DSH 起草，Muse 评审；数据来源为 2026-12-23 main `4a1041e` / v255 的只读审计与 P1a 本地验证，无凭据/个人信息入库。

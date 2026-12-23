@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
+import { hasSelector } from '../design-system/build-components.mjs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -132,6 +133,8 @@ const pendingKeys = [...pendingBlock.matchAll(/^  ([a-z0-9]+): \{ valid:/gm)].ma
 const ttlMatch = pendingSrc.match(/const PENDING_TTL = ([0-9 *]+);/);
 check('P5b: 18 actions, 9 intents, every intent mapped, API endpoints exist', actions.actions.length === 18 && actions.pending.intentTypes.length === 9 && pendingKeys.length === 9 && pendingKeys.every((k) => actions.actions.some((a) => a.pendingIntent === k)) && actions.actions.every((a) => !a.endpoint || existsSync(join(root, 'site/functions/api', a.endpoint.path.replace(/^\/api\//, '') + '.js'))));
 check('P5b: pending TTL and intent types match live app.js PENDING_INTENTS', ttlMatch && Function('return ' + ttlMatch[1])() === actions.pending.ttlMs && [...actions.pending.intentTypes].sort().join(',') === [...pendingKeys].sort().join(','));
+const actionHandlersOk = actions.actions.filter((a) => a.endpoint).every((a) => { const src = readFileSync(join(root, 'site/functions/api', a.endpoint.path.replace(/^\/api\//, '') + '.js'), 'utf8'); const fn = a.endpoint.method === 'GET' ? 'onRequestGet' : 'onRequestPost'; return ['export async function ' + fn, 'export function ' + fn, 'export const ' + fn].some((s) => src.includes(s)); });
+check('P5b: every action HTTP method maps to an exported handler (GET->onRequestGet, POST->onRequestPost)', actionHandlersOk);
 const actionBuild = join(root, 'design-system/build-actions.mjs');
 let ares = spawnSync(node, [actionBuild, '--check'], { encoding: 'utf8' });
 check('P5b: build-actions --check passes (18 actions, 9 intents, endpoints + TTL parity + drift)', ares.status === 0 && /PASS design actions check: 18 actions, 9 intents/.test(ares.stdout), (ares.stderr || ares.stdout).slice(0, 300));
@@ -197,7 +200,11 @@ const comps = JSON.parse(readFileSync(join(root, 'design-system/libraries/compon
 const liveCss = readFileSync(join(root, 'site/styles.css'), 'utf8');
 const actionIds = new Set(actions.actions.map((a) => a.id)); const gestureIds = new Set(gesture.priorities);
 const hasTok = (ref) => { const [g, ...r] = ref.split('.'); return !!(data.tokens[g] && data.tokens[g][r.join('.')]); };
-check('P4b: 16 components, unique ids/selectors, every selector present in live CSS', comps.library === 'components' && comps.items.length === 16 && new Set(comps.items.map((c) => c.id)).size === 16 && new Set(comps.items.map((c) => c.selector)).size === 16 && comps.items.every((c) => liveCss.includes(c.selector)));
+check('P4b: 16 components, unique ids/selectors, every selector class/id-token present in live CSS', comps.library === 'components' && comps.items.length === 16 && new Set(comps.items.map((c) => c.id)).size === 16 && new Set(comps.items.map((c) => c.selector)).size === 16 && hasSelector(liveCss, '.card') && !hasSelector(liveCss, '.car') && comps.items.every((c) => hasSelector(liveCss, c.selector)));
+const buttonComp = comps.items.find((c) => c.id === 'button');
+const cssBtnVariants = new Set([...liveCss.matchAll(/\.btn\.([a-z-]+)/g)].map((m) => m[1]));
+const markupBtnVariants = new Set([...appSrc.matchAll(/class="btn ([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)));
+check('P4b: button variants match live CSS/markup (primary/github/danger-ghost CSS, ghost markup, no secondary)', buttonComp.variants.includes('github') && buttonComp.variants.includes('danger-ghost') && !buttonComp.variants.includes('secondary') && buttonComp.variants.every((v) => v === 'ghost' ? markupBtnVariants.has('ghost') : cssBtnVariants.has(v)) && [...cssBtnVariants].every((v) => buttonComp.variants.includes(v)));
 check('P4b: every component tokensUsed/actions/gestures reference an existing library item + a11y contract complete', comps.items.every((c) => c.tokensUsed.length > 0 && c.tokensUsed.every(hasTok) && c.actions.every((a) => actionIds.has(a)) && c.gestures.every((g) => gestureIds.has(g)) && c.a11y && typeof c.a11y.role === 'string' && Array.isArray(c.a11y.keyboard) && typeof c.a11y.minTargetPx === 'number' && typeof c.a11y.labelRequired === 'boolean'));
 const compBuild = join(root, 'design-system/build-components.mjs');
 let cres = spawnSync(node, [compBuild, '--check'], { encoding: 'utf8' });
@@ -234,6 +241,7 @@ try {
 const registry = JSON.parse(readFileSync(join(root, 'design-system/manifest.json'), 'utf8'));
 const expectedLibs = ['tokens','components','files','icons','svg-icons','interactions','motion','animations','gestures','actions'];
 check('registry: lists tokens + nine libraries exactly once', registry.name === 'gitgit-design-system' && registry.libraries.length === 10 && expectedLibs.every((id) => registry.libraries.filter((l) => l.id === id).length === 1));
+check('registry: checks unique, icons checked once, runtime drift check included', new Set(registry.checks).size === registry.checks.length && registry.checks.filter((x) => x.includes('build-icons')).length === 1 && registry.checks.some((x) => x.includes('build-runtime.mjs --check')));
 /* P1b live computed snapshot (ego-browser, live v257) */
 const evidence = JSON.parse(readFileSync(join(root, 'design-system/evidence/live-v257-computed.json'), 'utf8'));
 const normColor = (v) => { if (typeof v !== 'string') return v; if (/^#[0-9a-f]{3,8}$/i.test(v)) return v.toLowerCase(); const m = v.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/); return m ? '#' + m.slice(1, 4).map((x) => Number(x).toString(16).padStart(2, '0')).join('') : v; };
@@ -250,6 +258,14 @@ const interObs = JSON.parse(readFileSync(join(root, 'design-system/evidence/live
 check('P4c: live v257 browser smoke confirms toast role=status shows, dialog opens, Escape closes, Tab focus-visible has 2px accent outline', interObs.checks.toastAfter.role === 'status' && interObs.checks.toastAfter.hidden === false && interObs.checks.toastAfter.text.includes('probe') && interObs.checks.sheetOpen.hidden === false && interObs.checks.sheetOpen.role === 'dialog' && interObs.checks.sheetOpen.modal === 'true' && interObs.checks.sheetAfterEscape.hidden === true && interObs.checks.focusAfterTab.focusVisible === true && interObs.checks.focusAfterTab.outlineStyle === 'solid' && interObs.checks.focusAfterTab.outlineWidth === '2px');
 check('P1b: live v257 theme probe confirms boot sets explicit data-theme (pref=system), runtime not on pre-boot fallback', themeProbe.observation.initial.themeAttr === 'dark' && themeProbe.observation.initial.pref === 'system' && themeProbe.observation.initial.muted === '#9198a1' && themeProbe.observation.initial.star === '#e3b341' && themeProbe.observation.prefersDark === true);
 check('P1b: live v257 computed snapshot matches 19 static colors + 7 radii in both themes (52/52); ambient dynamic documented', staticColorKeys.length === 19 && staticColorKeys.every((k) => normColor(evidence.dark.colors[k]) === normColor(val(colors[k], 'dark')) && normColor(evidence.light.colors[k]) === normColor(val(colors[k], 'light'))) && Object.keys(radii).every((k) => evidence.dark.radii[k] === radii[k].$value && evidence.light.radii[k] === radii[k].$value) && evidence.excludedDynamic.some((x) => x.tokens.includes('color.amb-a')));
+const liveCssTokens = readFileSync(join(root, 'site/styles.css'), 'utf8');
+const normCssColor = (v) => { const s = String(v).trim().toLowerCase().replace(/\s+/g, ''); if (s.startsWith('#')) return s; const m = s.match(/^rgba?\(([^)]+)\)$/); if (!m) return s; const p = m[1].split(','); if (p.length === 3) return '#' + p.map((x) => Number(x).toString(16).padStart(2, '0')).join(''); return 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + Number(p[3]) + ')'; };
+const legacyMap = { bg: '--bg', 'bg-deep': '--bg-deep', card: '--card', 'card-2': '--card-2', border: '--border', text: '--text', muted: '--muted', accent: '--accent', star: '--star', success: '--success', danger: '--danger', sheet: '--sheet', glass: '--glass', 'glass-border': '--glass-border', 'topic-bg': '--topic-bg', 'topic-fg': '--topic-fg', 'topic-bg-hover': '--topic-bg-hover', 'topic-fg-hover': '--topic-fg-hover', 'status-dot': '--status-dot' };
+const staticKeysExpected = Object.keys(legacyMap);
+const cssDeclValues = (prop) => [...liveCssTokens.matchAll(new RegExp(prop.replace(/-/g, '\\-') + '\\s*:\\s*([^;]+);', 'g'))].map((m) => normCssColor(m[1]));
+const liveRadii = {}; for (const m of liveCssTokens.matchAll(/--r-(xs|sm|md|lg|xl|sheet|pill)\s*:\s*([^;]+);/g)) liveRadii[m[1]] = m[2].trim();
+check('P1b: independent live CSS parity — 7 radii equal last --r-* values; 19 static colors match declared legacy vars in both themes', staticKeysExpected.length === 19 && staticKeysExpected.every((k) => { const v = cssDeclValues(legacyMap[k]); return v.includes(normCssColor(val(colors[k], 'dark'))) && v.includes(normCssColor(val(colors[k], 'light'))); }) && Object.keys(radii).every((k) => liveRadii[k] === radii[k].$value));
+check('P1b: evidence snapshot keeps runtime ambient values null (no conflicting static amb claims)', ['amb-a', 'amb-b', 'amb-c'].every((k) => evidence.dark.colors[k] === null && evidence.light.colors[k] === null));
 check('registry: every manifest/builder/generated path exists and versions are SemVer', registry.libraries.every((l) => { const m = JSON.parse(readFileSync(join(root, 'design-system', l.manifest), 'utf8')); return /^\d+\.\d+\.\d+$/.test(m.version || '') && existsSync(join(root, 'design-system', l.builder)) && l.generated.every((g) => existsSync(join(root, 'design-system', g))); }));
 
 /* Runtime bundle */

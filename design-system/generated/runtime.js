@@ -398,7 +398,8 @@
       "selector": ".btn",
       "variants": [
         "primary",
-        "secondary",
+        "github",
+        "danger-ghost",
         "ghost"
       ],
       "states": [

@@ -114,12 +114,12 @@
     "node design-system/build-components.mjs --check",
     "node design-system/build-files.mjs --check",
     "node design-system/build-icons.mjs --check",
-    "node design-system/build-icons.mjs --check",
     "node design-system/build-interactions.mjs --check",
     "node design-system/build-motion.mjs --check",
     "node design-system/build-animations.mjs --check",
     "node design-system/build-gestures.mjs --check",
-    "node design-system/build-actions.mjs --check"
+    "node design-system/build-actions.mjs --check",
+    "node design-system/build-runtime.mjs --check"
   ],
   "test": "node tests/design-system.mjs",
   "notWired": [
