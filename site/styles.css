@@ -5395,3 +5395,4 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
     max-height: 60svh; width: min(100%, calc(60svh * 1.6));
   }
 }
+/* v226 logo full-word 800 serif everywhere, no single-g */

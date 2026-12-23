@@ -19,3 +19,9 @@
 ## Logo（v225 澄清）
 插件图标用蓝紫渐变底 gitgit；插件内其他地方只衬线体 gitgit 文字，无蓝底。
 SVG 源文件：`site/favicon.svg`（蓝紫渐变底＋白衬线单 g，小尺寸版）；全字母版 `assets/logo-master.jpg`，图标生成脚本 `scripts/make-icons.py`（产出 favicon/PWA/apple-touch/maskable/APK 图标）。DSH 插件旁图标直接用 `site/favicon.svg`，不要另画。
+
+## Logo 定版（v226，松松拍板）
+- 只全字版不用单 g；字体统一网页品牌：ui-serif, "New York", Georgia, "Songti SC", serif，字重 800。品牌文字所有地方含图标都这个样子。
+- 蓝紫渐变底白衬线全字 gitgit 只作软件图标：网站 favicon/PWA、安卓 APK、iOS 主屏幕、DSH 插件图标。
+- **DSH 侧边栏 gitgit 入口旁图标：把旧 fork 图标替换为新 logo 全字 SVG**，源文件 `site/favicon.svg`（全字、800、同字体栈）；PNG 版 `site/icon-512.png`，生成脚本 `scripts/make-icons.py`。
+- 站内左上角衬线 gitgit 保持原样；其他地方只衬线文字，无蓝底。

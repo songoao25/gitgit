@@ -593,4 +593,5 @@ check("v222 sensitive-query/rail-optical", (()=>{const rd=(f)=>readFileSync(new 
 check("v223 tablet-rail/sheet-pin/seal-toctou", (()=>{const dep=readFileSync(new URL("../scripts/deploy-serial.py",import.meta.url),"utf8");
   return css.includes("v223 audit") && dep.includes("v223 seal TOCTOU");})());
 check("v225 logo-serif-only/overview-rhythm/avatar-fallback", (()=>{return css.includes("v225 logo clarification") && css.includes("serif gitgit text ONLY") && app.includes("v225 logo clarification") && !app.includes("gradient pill + white serif") && css.includes("tablet-portrait group") && css.includes("51svh * 1.6") && css.includes("60svh * 1.6");})());
+check("v226 logo full-word 800 no single-g", (()=>{const svg=readFileSync(new URL("../site/favicon.svg",import.meta.url),"utf8");const mk=readFileSync(new URL("../scripts/make-icons.py",import.meta.url),"utf8");const dsh=readFileSync(new URL("../DSH-PLUGIN-HANDOFF.md",import.meta.url),"utf8");return svg.includes(">gitgit</text>") && svg.includes('font-weight="800"') && !mk.includes("g_icon") && dsh.includes("旧 fork 图标替换为新 logo 全字 SVG") && css.includes("v226 logo full-word");})());
 process.exit(fails ? 1 : 0);
