@@ -1870,7 +1870,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.29.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.32.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2127,9 +2127,8 @@ function infoSlideHTML(x, it) {
     <div class="info-stat-grid">
       <span><b>${fmt(it.stars)}</b><small>${T.save}</small></span>
       <span><b>${fmt(it.forks)}</b><small>${T.fork}</small></span>
-      ${it.language ? `<span class="info-stat-text"><b>${esc(it.language)}</b><small>${LANG === "zh" ? "语言" : "Language"}</small></span>` : ""}
     </div>
-    ${(it.license || freshness(it)) ? `<div class="info-meta-row">${it.license ? `<span>${esc(it.license)} License</span>` : ""}${freshness(it) ? `<span>${esc(freshness(it))}</span>` : ""}</div>` : ""}
+    ${(it.language || it.license || freshness(it)) ? `<div class="info-meta-row">${it.language ? `<span class="info-lang">${esc(it.language)}</span>` : ""}${it.license ? `<span>${esc(it.license)} License</span>` : ""}${freshness(it) ? `<span>${esc(freshness(it))}</span>` : ""}</div>` : ""}
     ${whoFor(it).length ? `<div class="info-topics">${whoFor(it).slice(0,3).map(t=>`<span class="topic-chip">${esc(t)}</span>`).join("")}</div>` : ""}
     </div>`;
   if (x.k === "install") return `<div class="info-slide info-install">
@@ -7941,7 +7940,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=258");
+  const { qrMatrix } = await import("/qr.js?v=259");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

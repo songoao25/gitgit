@@ -339,6 +339,22 @@ async function shot(name, viewport, theme, lang, target) {
           jsonLeak: /\{\s*"configured"\s*:|\{\s*"(items|comments|count)"\s*:/.test(text),
           title: card?.querySelector(".repo-title")?.textContent.trim() || "",
           settledText: card?.innerText?.slice(0, 80) || "" }; })(),
+      /* v259 readability floors: reading type measured, not logged.
+         Hook/summary/smart display/label/meta hard floors; no
+         visible text on the settled card below 12.5px. */
+      v259: (() => { const fs=(el)=>el?parseFloat(getComputedStyle(el).fontSize):null;
+        let min=99,minEl="";
+        card?.querySelectorAll("b,p,span,small,code,button").forEach((el)=>{
+          if(!el.textContent.trim()||el.children.length) return;
+          const r=el.getBoundingClientRect(); if(r.width<2||r.height<2) return;
+          const f=parseFloat(getComputedStyle(el).fontSize);
+          if(f<min){min=f;minEl=el.className+":"+el.textContent.trim().slice(0,16);} });
+        return { hook:fs(card?.querySelector(".card .hook,.hook")),
+          summary:fs(card?.querySelector(".card-summary")),
+          display:fs(card?.querySelector(".info-hook p,.info-stat-grid b,.slide-fallback .fb-name")),
+          label:fs(card?.querySelector(".info-label")),
+          meta:fs(card?.querySelector(".info-meta-row")),
+          min:min===99?null:min,minEl }; })(),
     };
   });
   console.log(name, JSON.stringify(info));
@@ -380,9 +396,16 @@ async function shot(name, viewport, theme, lang, target) {
   const v256Bad = info.v256.jsonLeak || !info.v256.title ||
     (sizes.length > 1 && Math.max(...sizes) - Math.min(...sizes) > 1.5) ||
     (viewport.width < 700 && viewport.height > viewport.width &&
-      (Math.abs(info.v256.aspect - 0.95) > 0.06 || info.v256.bottomGap > 150 ||
+      (Math.abs(info.v256.aspect - 1.33) > 0.06 /* v259 stage 4/3 */ || info.v256.bottomGap > 150 ||
        info.v256.topGap > 190)); /* v257 stage 5/4 + top dead-space cap */
   if (v256Bad) { console.log("V257 STAGE-DISTRIBUTION FAIL", name, JSON.stringify(info.v256)); process.exitCode=1; await ctx.close(); return; }
+  const v259Bad = (info.v259.hook!=null&&info.v259.hook<16) ||
+    (info.v259.summary!=null&&info.v259.summary<15) ||
+    (info.v259.display!=null&&info.v259.display<24) ||
+    (info.v259.label!=null&&info.v259.label<13.5) ||
+    (info.v259.meta!=null&&info.v259.meta<14.5) ||
+    (info.v259.min!=null&&info.v259.min<12.5);
+  if (v259Bad) { console.log("V259 READABILITY FAIL", name, JSON.stringify(info.v259)); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
   const langOk = lang.startsWith("zh") ? info.lang.startsWith("zh")
     : info.lang.startsWith("en");
