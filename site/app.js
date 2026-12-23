@@ -2985,6 +2985,63 @@ async function fetchTimeout(url, opts = {}, ms = 9000) {
     return res;
   } catch (e) { clearTimeout(timer); throw e; }
 }
+/* v215 search relevance system: 搜啥出啥 — synonym groups, every
+   group must match name/desc/topics, exact phrase first, unrelated
+   dropped, never padded. Search always goes through /api/gh so the
+   server sensitive guard cannot be bypassed direct. */
+const SEARCH_SYN = { "审美":["审美","aesthetic","aesthetics","design","taste","ui"],
+  "人工智能":["人工智能","ai","llm"], "绘画":["绘画","painting","drawing","art"],
+  "音乐":["音乐","music","audio"], "视频":["视频","video"], "聊天":["聊天","chat"],
+  "翻译":["翻译","translation","translate"], "写作":["写作","writing"],
+  "游戏":["游戏","game"], "股票":["股票","stock","trading"], "天气":["天气","weather"] };
+function searchGroups(q) {
+  const groups = [];
+  let rest = q.toLowerCase();
+  for (const [k, syn] of Object.entries(SEARCH_SYN))
+    if (rest.includes(k)) { groups.push(syn); rest = rest.replaceAll(k, " "); }
+  for (const t of rest.split(/[^\p{L}\p{N}]+/u).filter(Boolean)) {
+    if (/^[\u4e00-\u9fff]+$/.test(t) && t.length > 2)
+      for (let i = 0; i + 2 <= t.length; i += 2) groups.push([t.slice(i, i + 2)]);
+    else groups.push([t]);
+  }
+  return groups.length ? groups : [[q.toLowerCase()]];
+}
+function searchGhQuery(q) {
+  return searchGroups(q).map((g) => g.length > 1 ? `(${g.join(" OR ")})` : g[0])
+    .join(" ") + " in:name,description,topics";
+}
+function rankSearchItems(items, q) {
+  const groups = searchGroups(q), phrase = q.toLowerCase().replace(/\s+/g, "");
+  return items.map((it) => {
+    const name = (it.full_name || "").toLowerCase(),
+      desc = (it.description || it.summary || "").toLowerCase(),
+      topics = (it.topics || []).join(" ").toLowerCase();
+    let score = 0, matched = 0;
+    if (phrase && name.replace(/[^\p{L}\p{N}]/gu, "").includes(phrase)) score += 100;
+    if (phrase && desc.replace(/\s+/g, "").includes(phrase)) score += 60;
+    for (const g of groups) {
+      let hit = 0;
+      for (const t of g) {
+        if (name.includes(t)) hit = Math.max(hit, 30);
+        else if (topics.includes(t)) hit = Math.max(hit, 20);
+        else if (desc.includes(t)) hit = Math.max(hit, 15);
+      }
+      if (hit) matched++;
+      score += hit;
+    }
+    score += Math.min(10, Math.log10((it.stars || 0) + 1) * 2);
+    return { it, score, matched };
+  }).filter((x) => x.matched === groups.length && x.score > 0)
+    .sort((a, b) => b.score - a.score).map((x) => x.it);
+}
+async function ghSearch(path) {
+  const res = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
+  if (res.status === 403 || res.status === 429) {
+    const err = new Error("rate_limited"); err.rateLimited = true; throw err;
+  }
+  if (!res.ok) throw new Error(`github ${res.status}`);
+  return res.json();
+}
 async function ghDirect(path) {
   /* v212 CN mirror backup: direct api.github.com unstable on
      mainland networks; on network failure fall back to the
@@ -4503,7 +4560,7 @@ function renderMarkdown(md, detail, nested = false) {
       continue; }
     const imgTags=[...line.matchAll(/<img\b[^>]*>/gi)].map(m=>m[0]).filter(t=>mdAttr(t,"src"));
     if (imgTags.length && line.replace(/<[^>]+>/g,"").trim()==="") {
-      /* v214 multi-img line: every img renders with its own alt,
+      /* v215 multi-img line: every img renders with its own alt,
          old code kept only the first and dropped the rest */
       const badge=imgTags.every(t=>/shields\.io|badge/i.test(mdAttr(t,"src")));
       html.push(`<p class="${badge?"md-badges":""}">${imgTags.map(t=>{const src=mdAttr(t,"src"),attrs=mdImgAttrs(t);
@@ -4922,13 +4979,13 @@ function renderChannels() {
     lastX = x; lastT = now;
     if (!horizontal) {
       const lock = GestureArbiter.lock(mx, my);
-      if (lock === "y" && Math.abs(my) > 24 && Math.abs(my) > Math.abs(mx) * 1.5) { tracking = false; feedEl.style.transform = ""; return; } /* v214 diagonal swipe not killed early */
+      if (lock === "y" && Math.abs(my) > 24 && Math.abs(my) > Math.abs(mx) * 1.5) { tracking = false; feedEl.style.transform = ""; return; } /* v215 diagonal swipe not killed early */
       if (lock === "x" && Math.abs(mx) > 16) {
         if (!GestureArbiter.steal("channel", chanId)) {
           tracking = false; return;
         }
         horizontal = true;
-        sx = x; /* v214 lock compensation: dx starts at 0, no 16px jump */
+        sx = x; /* v215 lock compensation: dx starts at 0, no 16px jump */
       } else return;
     }
     dx = mx;
@@ -6737,7 +6794,7 @@ async function runSearch(q) {
     /* v200 keep total_count/incomplete_results for honest
        truncation notes (qualitative only, no page-size leak) */
     if (tab === "users") {
-      const r = await ghDirect(`/search/users?q=${encodeURIComponent(q)}&per_page=30`);
+      const r = await ghSearch(`/search/users?q=${encodeURIComponent(q)}&per_page=30`);
       data = { users: (r.items || []).map((u) => ({ login: u.login, avatar: u.avatar_url, type: u.type, url: u.html_url })),
         total: r.total_count, incomplete: !!r.incomplete_results };
     } else {
@@ -6746,14 +6803,14 @@ async function runSearch(q) {
          search, and surface matching pool topics as tappable chips
          (the tab is 话题, not just repos-with-topic). */
       const slug = q.toLowerCase().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
-      const ghQ = tab === "topics" && slug ? `topic:${slug}` : q;
-      const r = await ghDirect(`/search/repositories?q=${encodeURIComponent(ghQ)}&sort=stars&order=desc&per_page=30`);
+      const ghQ = tab === "topics" && slug ? `topic:${slug}` : searchGhQuery(q);
+      const r = await ghSearch(`/search/repositories?q=${encodeURIComponent(ghQ)}&per_page=50`);
       const poolTopics = tab === "topics" && feedPool
         ? [...new Set(feedPool.items.flatMap((it) => it.topics || []))]
             .filter((t) => t.includes(slug || q.toLowerCase()))
             .sort((a, b) => (a === slug ? -1 : b === slug ? 1 : a.length - b.length))
             .slice(0, 12) : [];
-      data = { items: (r.items || []).map((repo) => borrowFromPool(normalizeRepo(repo))),
+      data = { items: rankSearchItems((r.items || []).map((repo) => borrowFromPool(normalizeRepo(repo))), tab === "topics" && slug ? slug : q),
         topics: poolTopics,
         total: r.total_count, incomplete: !!r.incomplete_results };
     }
@@ -6929,7 +6986,7 @@ function openCardMenu(it, card) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=214");
+  const { qrMatrix } = await import("/qr.js?v=215");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

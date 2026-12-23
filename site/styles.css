@@ -5160,3 +5160,5 @@ html.perf-lite * { filter:none !important; text-shadow:none !important; }
    flashed. Final layer wins over feed-scrolling rules. */
 body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: var(--card-drop); }
 html.perf-lite body.feed-scrolling .card .media, html.perf-lite body.feed-scrolling .news-media { box-shadow:none !important; }
+
+/* v215 search relevance + sensitive guard */
