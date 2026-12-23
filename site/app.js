@@ -1816,7 +1816,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.17.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.18.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2939,8 +2939,7 @@ const observer = new IntersectionObserver((entries) => {
           wireNewsZh(el, el.dataset.trOriginal,
             el.classList.contains("news-summary"), i ? 1 : 0);
         else wireTranslate(el, el.dataset.trOriginal, null, i ? 1 : 0,
-          el.classList.contains("card-summary") ? { pendingHide: true }
-            : { pendingPlaceholder: true });
+          { pendingHide: true });
       }
     });
     /* v232 pre-translate adjacent cards at P1 (next first) and
@@ -2954,8 +2953,7 @@ const observer = new IntersectionObserver((entries) => {
             wireNewsZh(el, el.dataset.trOriginal,
               el.classList.contains("news-summary"), 1);
           else wireTranslate(el, el.dataset.trOriginal, null, 1,
-            el.classList.contains("card-summary") ? { pendingHide: true }
-              : { pendingPlaceholder: true });
+            { pendingHide: true });
         }
       });
     /* v234 pre-translate detail hook/summary of settled+next into
@@ -4295,7 +4293,7 @@ function renderDetailRail(it) {
           ${x.t === "video" ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
             : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
-      <div class="detail-rail-sec"><h4>${LANG === "zh" ? "智能总结" : "Summary"}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div><details class="readme-fold" id="drReadmeFold"><summary>README ${readmeLabelHtml(d)}</summary><div id="drReadme" class="readme-summary"></div></details></div>
+      <div class="detail-rail-sec"><h4>${LANG === "zh" ? "智能总结" : "Summary"}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div><h4 class="readme-digest-title">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(d)}</h4><div id="drReadme" class="readme-box"><p class="readme-empty">${LANG === "zh" ? "正在整理 README…" : "Organising README…"}</p></div></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
         ${displayTopics(d, smartTagEntries(d).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(d, smartTagEntries(d).map((x) => x.key)).slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>
       ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
@@ -4330,10 +4328,8 @@ function renderDetailRail(it) {
             shortHook(d), poolZh(d, "hook_zh")))
         wireTranslate(rail.querySelector(".detail-rail-hook"), shortHook(d), null, 0,
           { pendingPlaceholder: true });
-      rail.querySelector("#drReadmeFold")?.addEventListener("toggle", (e) => {
-        if (e.target.open && !e.target.dataset.loaded) { e.target.dataset.loaded = "1";
-          loadReadmeInto(rail.querySelector("#drReadme"), d); }
-      }); /* v232 rail README folded too */
+      loadReadmeInto(rail.querySelector("#drReadme"), d);
+      /* v242 summary + structured README together, full on tap */
     }
     if (prevFocusId) rail.querySelector(`#${CSS.escape(prevFocusId)}`)?.focus({ preventScroll: true });
     const cp = rail.querySelector("#drCopy");
@@ -5042,43 +5038,149 @@ function fetchReadmeMd(detail) {
   p.finally(() => { if (readmeInflight.get(key) === p) readmeInflight.delete(key); });
   return p;
 }
+/* v242 README structured digest: summary and README show
+   TOGETHER. The README is reorganised by user intent
+   （概览/功能/安装与上手/使用/原理/文档）, capped to ~10 lines so it
+   never fills the screen, never raw-dumped; the full rendered
+   README is one tap below for anyone who wants everything. */
+function readmeDigestSections(md, detail) {
+  const zh = LANG === "zh";
+  const classify = (title) => {
+    const t = title.toLowerCase();
+    if (/contribut|license|sponsor|acknowledg|star history|contributors|贡献|许可证|赞助|致谢/.test(t)) return null;
+    if (/feature|highlight|功能|特性|亮点|特点/.test(t)) return [1, zh ? "功能" : "Features"];
+    if (/install|getting started|quick ?start|setup|安装|快速开始|上手|部署/.test(t)) return [2, zh ? "安装与上手" : "Install"];
+    if (/usage|example|demo|tutorial|使用|示例|用法|教程/.test(t)) return [3, zh ? "使用" : "Usage"];
+    if (/how it works|architecture|design|原理|架构|设计/.test(t)) return [4, zh ? "原理" : "How it works"];
+    if (/documentation|docs|api|reference|文档|接口/.test(t)) return [5, zh ? "文档" : "Docs"];
+    if (/faq|questions|常见问题/.test(t)) return [6, zh ? "常见问题" : "FAQ"];
+    if (/roadmap|路线|计划/.test(t)) return [7, zh ? "路线" : "Roadmap"];
+    return [8, plainMdText(title).trim().slice(0, 18)];
+  };
+  const raw = [{ title: "", lines: [] }];
+  let inCode = false;
+  for (const line of String(md || "").split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) { inCode = !inCode; continue; }
+    if (inCode) continue;
+    const h = line.match(/^#{1,3}\s+(.+?)\s*#*\s*$/);
+    if (h) { raw.push({ title: h[1], lines: [] }); continue; }
+    raw[raw.length - 1].lines.push(line);
+  }
+  const summaryKeys = new Set(readmeSummaryText(detail)
+    .split("\n").map((s) => s.replace(/^[^：:]+[：:]/, "").trim().slice(0, 40)));
+  const seen = new Set();
+  const sections = [];
+  raw.forEach((sec, order) => {
+    const cls = sec.title ? classify(sec.title) : [0, zh ? "概览" : "Overview"];
+    if (!cls || !cls[1]) return;
+    const items = [];
+    for (const para of sec.lines.join("\n").split(/\n{2,}/)) {
+      if (items.length >= (cls[0] === 0 ? 2 : 3)) break;
+      if (/^\s*\|/.test(para) || /shields\.io|badge/i.test(para)) continue;
+      const text = plainMdText(para).replace(/\s+/g, " ").trim();
+      if (text.length < 14 || summaryJunk(text) || summaryFragment(text)) continue;
+      if (/https?:\/\/\S+$/.test(text) && text.length < 60) continue;
+      const item = text.length > 160
+        ? text.slice(0, 160).replace(/[^。！？.!?]*$/, "").trim() || text.slice(0, 150) + "…"
+        : text;
+      const key = item.slice(0, 40);
+      if (seen.has(key) || summaryKeys.has(key)) continue;
+      seen.add(key); items.push(item);
+    }
+    if (items.length) sections.push({ prio: cls[0], label: cls[1], items, order });
+  });
+  sections.sort((a, b) => a.prio - b.prio || a.order - b.order);
+  const out = [];
+  let total = 0;
+  for (const sec of sections) {
+    if (out.length >= 5 || total >= 10) break;
+    const exist = out.find((s) => s.label === sec.label);
+    if (exist) {
+      for (const it of sec.items)
+        if (exist.items.length < 3 && total < 10) { exist.items.push(it); total++; }
+    } else {
+      sec.items = sec.items.slice(0, Math.min(3, 10 - total));
+      total += sec.items.length; out.push(sec);
+    }
+  }
+  return out;
+}
+function readmeDigestHTML(sections) {
+  return `<div class="readme-digest">${sections.map((s) => `
+    <div class="rd-row"><span class="rd-label">${esc(s.label)}</span>
+    <ul>${s.items.map((it) => `<li>${esc(polishZh(it))}</li>`).join("")}</ul></div>`).join("")}
+  </div>`;
+}
 async function loadReadmeInto(el, detail) {
   if (!el) return;
   const gen = String((Number(el.dataset.readmeGen) || 0) + 1);
   el.dataset.readmeGen = gen;
-  /* v183 sheet-bound writes die with that sheet; rail writes don't */
   const sheetId = sheetBodyEl.contains(el) ? sheetGen : null;
   const stale = () => el.dataset.readmeGen !== gen || !el.isConnected ||
     (sheetId !== null && sheetId !== sheetGen);
-  {
-    const got = await fetchReadmeMd(detail).catch(() => null);
-    if (!got || stale()) return; /* v180+v183 detached/sheet-gone write */
-    const { name, md, fileLang, pref } = got;
-    const localized = new Set(got.localized ? [name] : []);
-    try {
-      detail.readmeFile = name;
-      detail.readmeContentLang = fileLang;
-      const originalHtml = renderMarkdown(md, detail);
-      el.innerHTML = originalHtml;
-      el.classList.add("md-body");
-      el.dataset.readmeLoaded = detail.full_name;
-      const mismatch = !!fileLang && fileLang !== pref;
-      updateReadmeLabels(detail, localized.has(name) ? "localized"
-        : mismatch ? "original" : (pref === "zh" ? "original" : null));
-      if (mismatch && trSettings().auto) {
-        try {
-          const translatedMd = await translateMarkdown(md);
-          if (stale()) return;
-          const translatedHtml = renderMarkdown(translatedMd, detail);
-          readmeTrState.set(el, { originalHtml, translatedHtml });
-          el.dataset.readmeTr = "1";
-          el.innerHTML = trShowOriginal() ? originalHtml : translatedHtml;
-          updateReadmeLabels(detail, trShowOriginal() ? "original" : "translated");
-        } catch { /* original stays, label already honest */ }
-      }
-      return;
-    } catch { /* try next */ }
+  const got = await fetchReadmeMd(detail).catch(() => null);
+  if (stale()) return;
+  if (!got) {
+    el.innerHTML = `<p class="readme-empty">${LANG === "zh"
+      ? "README 暂时没加载出来，智能总结在上面，稍后再试。"
+      : "README could not load right now; the summary above still works."}</p>`;
+    return;
   }
+  const { name, md, fileLang, pref } = got;
+  const localized = new Set(got.localized ? [name] : []);
+  detail.readmeFile = name;
+  detail.readmeContentLang = fileLang;
+  const mismatch = !!fileLang && fileLang !== pref;
+  updateReadmeLabels(detail, localized.has(name) ? "localized"
+    : mismatch ? "original" : (pref === "zh" ? "original" : null));
+  let sections = readmeDigestSections(md, detail);
+  if (mismatch && trSettings().auto && sections.length) {
+    /* digest items only: small, fast, Chinese first; the full
+       README translation stays lazy behind the expand tap */
+    try {
+      const flat = sections.flatMap((s) => s.items);
+      const out = await translateText(flat.join("\n§\n"), { prio: 0 });
+      const parts = out.split(/\n?§\n?/).map((x) => x.trim());
+      if (!stale() && parts.length === flat.length && parts.every(Boolean)) {
+        let i = 0;
+        sections = sections.map((s) => ({ ...s,
+          items: s.items.map(() => parts[i++]) }));
+      }
+    } catch { /* original digest stays, label honest */ }
+  }
+  if (stale()) return;
+  el.dataset.readmeLoaded = detail.full_name;
+  el.innerHTML = `${sections.length ? readmeDigestHTML(sections) : ""}
+    <button class="readme-expand" type="button" aria-expanded="false">${
+      LANG === "zh" ? "展开完整 README" : "Show full README"}</button>
+    <div class="readme-full md-body" hidden></div>`;
+  const btn = el.querySelector(".readme-expand");
+  const full = el.querySelector(".readme-full");
+  let fullLoaded = false;
+  btn.addEventListener("click", async () => {
+    const open = full.hidden;
+    full.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    btn.textContent = open
+      ? (LANG === "zh" ? "收起完整 README" : "Hide full README")
+      : (LANG === "zh" ? "展开完整 README" : "Show full README");
+    if (!open || fullLoaded) return;
+    fullLoaded = true;
+    const originalHtml = renderMarkdown(md, detail);
+    full.innerHTML = originalHtml;
+    full.dataset.readmeLoaded = detail.full_name;
+    if (mismatch && trSettings().auto) {
+      try {
+        const translatedMd = await translateMarkdown(md);
+        if (stale()) return;
+        const translatedHtml = renderMarkdown(translatedMd, detail);
+        readmeTrState.set(full, { originalHtml, translatedHtml });
+        full.dataset.readmeTr = "1";
+        full.innerHTML = trShowOriginal() ? originalHtml : translatedHtml;
+        updateReadmeLabels(detail, trShowOriginal() ? "original" : "translated");
+      } catch { /* original stays */ }
+    }
+  });
 }
 
 function renderDetail(detail, keepScroll = false, replace = false) {
@@ -5100,7 +5202,8 @@ function renderDetail(detail, keepScroll = false, replace = false) {
       </figure>`).join("")}</div>`; })()}
     <p class="sheet-label">${LANG === "zh" ? "智能总结" : "Summary"}</p>
     <div id="detailSummary" class="readme-summary">${esc(readmeSummaryText(detail))}</div>
-    <details class="readme-fold" id="detailReadmeFold"><summary>README ${readmeLabelHtml(detail)}</summary><div id="detailReadme" class="readme-summary"></div></details>
+    <p class="sheet-label">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(detail)}</p>
+    <div id="detailReadme" class="readme-box"><p class="readme-empty">${LANG === "zh" ? "正在整理 README…" : "Organising README…"}</p></div>
     <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).slice(0, 8).map((t) =>
@@ -5135,10 +5238,8 @@ function renderDetail(detail, keepScroll = false, replace = false) {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openImg(); } });
   });
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
-  sheetBodyEl.querySelector("#detailReadmeFold")?.addEventListener("toggle", (e) => {
-    if (e.target.open && !e.target.dataset.loaded) { e.target.dataset.loaded = "1";
-      loadReadmeInto(sheetBodyEl.querySelector("#detailReadme"), detail); }
-  }); /* v232 README loads on expand, never default full */
+  loadReadmeInto(sheetBodyEl.querySelector("#detailReadme"), detail);
+  /* v242 summary + structured README together, full on tap */
   /* v233 detail hook translation + v234 detail opens already Chinese: pool summary_zh/hook_zh
      first frame; else P0 translate with honest pending placeholder */
   if (!wirePretranslated(sheetBodyEl.querySelector("#detailSummary"),
@@ -5254,7 +5355,7 @@ function wireCard(card, it) {
   wireAuthorRow(card);
   if (!wirePretranslated(card.querySelector(".hook"), shortHook(it), poolZh(it, "hook_zh")))
     wireTranslate(card.querySelector(".hook"), shortHook(it), null, 3,
-      { pendingPlaceholder: true });
+      { pendingHide: true }); /* reserve exact box, no English flash */
   if (!wirePretranslated(card.querySelector(".card-summary"),
         (() => { const c = summarySources(it).find((x) => x && textLang(String(x)) !== "zh"); return c ? cleanSummary(c).slice(0, 420) : cardSummary(it); })(),
         poolZh(it, "summary_zh") && textLang(cardSummary(it)) === "zh" ? cardSummary(it) : ""))
@@ -7583,7 +7684,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=241");
+  const { qrMatrix } = await import("/qr.js?v=242");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

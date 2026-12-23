@@ -484,8 +484,9 @@ async function main() {
      Chinese (最初版体验), not wait on visitor-IP translation
      engines that fail on mainland networks. Fill hook_zh /
      summary_zh (zh README summary still wins when present) for
-     up to 160 items/build, highest score first; hourly builds
-     converge to full coverage, then only new items translate. */
+     EVERY item/build (v242: 160/420 left most cards English on
+     first frame when the client proxy hiccuped), highest score
+     first; then only new items translate. */
   if (!process.env.SKIP_ZH) {
     const isZh = (t) => /[\u4e00-\u9fff]/.test(t || "");
     const trZh = async (text) => {
@@ -499,18 +500,22 @@ async function main() {
     const need = items.filter((it) =>
       (it.hook && !isZh(it.hook) && !it.hook_zh) ||
       (it.summary && !isZh(it.summary) && !it.summary_zh))
-      .sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 160);
+      .sort((a, b) => (b.score || 0) - (a.score || 0));
     let filled = 0;
     const tq = [...need];
-    await Promise.all(Array.from({ length: 8 }, async () => {
+    await Promise.all(Array.from({ length: 12 }, async () => {
       while (tq.length) {
         if (remainingMs() < 45000) break;
         const it = tq.shift();
         try {
+          const trRetry = async (t) => {
+            try { return await trZh(t); }
+            catch { await new Promise((r) => setTimeout(r, 800)); return trZh(t); }
+          };
           if (it.hook && !isZh(it.hook) && !it.hook_zh)
-            it.hook_zh = (await trZh(it.hook)).slice(0, 300);
+            it.hook_zh = (await trRetry(it.hook)).slice(0, 300);
           if (it.summary && !isZh(it.summary) && !it.summary_zh)
-            it.summary_zh = (await trZh(it.summary)).slice(0, 420);
+            it.summary_zh = (await trRetry(it.summary)).slice(0, 420);
           filled++;
         } catch { /* next build retries; client proxy covers meanwhile */ }
       }

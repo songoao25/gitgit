@@ -5894,3 +5894,19 @@ body{background:radial-gradient(150% 90% at 12% -18%,color-mix(in srgb,var(--amb
 
 /* v240 android system */
 /* v241 icon cache-bust + english-card/summary-fragment */
+/* v242 summary + structured README digest together, bounded */
+.readme-box{border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-12);background:var(--card-2)}
+.readme-digest{display:grid;gap:var(--sp-10)}
+.rd-row{display:grid;grid-template-columns:var(--sp-64) 1fr;gap:var(--sp-10);align-items:start}
+.rd-label{font-size:12px;font-weight:600;color:var(--accent);padding-top:var(--sp-2);white-space:nowrap}
+.rd-row ul{margin:0;padding-left:var(--sp-16);line-height:1.55;display:grid;gap:var(--sp-4)}
+.readme-expand{margin-top:var(--sp-12);min-height:var(--sp-44);padding:0 var(--sp-16);border:1px solid var(--border);border-radius:var(--r-pill);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+.readme-full{margin-top:var(--sp-12);border-top:1px solid var(--border);padding-top:var(--sp-12)}
+.readme-empty{margin:0;color:var(--muted);line-height:1.6}
+.readme-digest-title{margin-top:var(--sp-16)}
+@media (max-width:380px){.rd-row{grid-template-columns:var(--sp-56) 1fr}}
+/* v242 media never overlaps rail avatar (hoppscotch measured
+   mediaBottom 488.8 > avatarTop 484 at 390x844) */
+@media (max-width:699px) and (orientation:portrait){
+  .card .media{max-height:calc(100svh - var(--sp-316) - var(--sp-140) - var(--sp-48))}
+}

@@ -521,8 +521,21 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     body: JSON.stringify({ configured: true, user: {login:"probe",id:1,avatar_url:"https://github.com/probe.png"}, starred: [], following: [] }) }));
   /* v234 detail-zh gate: same-origin translate proxy fixture —
      detail hook+summary must land Chinese, never English/pending */
-  await pg.route(/\/api\/translate/, (r) => r.fulfill({ contentType: "application/json",
-    body: JSON.stringify({ text: "这是中文总结：该项目帮助开发者更快完成工作，打开详情即可直接阅读中文介绍。" }) }));
+  await pg.route(/\/api\/translate/, (r) => {
+    let text = "";
+    try { text = JSON.parse(r.request().postData() || "{}").text || ""; } catch {}
+    const parts = text.split("\n§\n");
+    const zh = parts.length > 1
+      ? parts.map((_, i) => `这是整理后的第${i + 1}条中文要点，帮助开发者更快理解这个项目。`).join("\n§\n")
+      : "这是中文总结：该项目帮助开发者更快完成工作，打开详情即可直接阅读中文介绍。";
+    return r.fulfill({ contentType: "application/json",
+      body: JSON.stringify({ text: zh }) });
+  });
+  /* v242 digest fixture: structured README, bounded, full on tap */
+  await pg.route(/raw\.githubusercontent\.com\/.*README/, (r) => r.fulfill({
+    contentType: "text/plain",
+    headers: { "access-control-allow-origin": "*" },
+    body: "# Demo\n\nA demo project that helps developers ship faster with less setup work.\n\n## Features\n\n- Fast startup for every project you open in the browser today.\n- Works offline once the first load has finished completely.\n\n## Installation\n\nInstall the package and run the command to start the local server.\n\n## Usage\n\nOpen the dashboard and pick a project to begin exploring it.\n\n## License\n\nMIT license text that must never appear in the digest at all." }));
   await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType: "application/json", body: feedReal }));
   await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true");
     localStorage.setItem("gitgit:langPref", "zh"); localStorage.setItem("gitgit:theme", "light"); });
@@ -558,18 +571,23 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   /* detail: title=repo name, meta wraps, actions below gallery, README folded */
   await pg.evaluate(() => { const it = [...itemByFull.values()].find((x) => x.kind !== "news");
     if (it) renderDetail(it); });
-  await pg.waitForTimeout(900);
+  await pg.waitForSelector("#detailReadme .readme-digest", { timeout: 10000 }).catch(() => {});
+  await pg.waitForTimeout(300);
   const det = await pg.evaluate(() => {
     const title = document.querySelector(".detail-title")?.textContent.trim();
     const meta = document.querySelector(".detail-meta");
     const gal = document.querySelector("#sheetBody .gallery")?.getBoundingClientRect();
     const acts = document.querySelector("#sheetBody .sheet-actions")?.getBoundingClientRect();
-    const fold = document.querySelector("#detailReadmeFold");
+    const digest = document.querySelector("#detailReadme .readme-digest");
+    const full = document.querySelector("#detailReadme .readme-full");
     return { title, metaWrap: meta ? getComputedStyle(meta).flexWrap : "",
       /* v234 flex-wrap scrollWidth over-reports; measure kids' real right edge */
       metaFits: meta ? [...meta.children].every((k) => k.getBoundingClientRect().right <= meta.getBoundingClientRect().right + 1) : false,
       overlap: !!(gal && acts && acts.top < gal.bottom - 1 && getComputedStyle(document.querySelector("#sheetBody .sheet-actions")).position === "sticky"),
-      foldClosed: !!fold && !fold.open,
+      foldClosed: !!digest && !!full && full.hidden,
+      digestH: digest ? Math.round(digest.getBoundingClientRect().height) : 0,
+      digestZh: /[\u4e00-\u9fff]/.test(digest?.textContent || ""),
+      digestNoLicense: !(digest?.textContent || "").includes("MIT license"),
       summaryFirst: !!document.querySelector("#detailSummary"),
       hookZh: /[\u4e00-\u9fff]/.test(document.querySelector(".detail-hook")?.textContent || ""),
       summaryZh: /[\u4e00-\u9fff]/.test(document.querySelector("#detailSummary")?.textContent || ""),
@@ -578,9 +596,19 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   console.log("v232 detail:", JSON.stringify(det));
   if (!det.title || det.title.includes(" ") && det.title.length > 40 || det.metaWrap !== "wrap" ||
       !det.metaFits || det.overlap || !det.foldClosed || !det.summaryFirst ||
-      !det.hookZh || !det.summaryZh || det.pending) {
-    console.log("V232 DETAIL FAIL"); process.exitCode = 1;
+      !det.hookZh || !det.summaryZh || det.pending ||
+      !det.digestZh || !det.digestNoLicense || det.digestH > 520) {
+    console.log("V232 DETAIL FAIL / v242 digest", JSON.stringify(det)); process.exitCode = 1;
   }
+  /* v242 digest expand: full README appears only on tap */
+  await pg.evaluate(() => document.querySelector("#detailReadme .readme-expand")?.click());
+  await pg.waitForTimeout(600);
+  const expanded = await pg.evaluate(() => {
+    const full = document.querySelector("#detailReadme .readme-full");
+    return !!full && !full.hidden && full.textContent.trim().length > 50;
+  });
+  console.log("v242 digest expanded:", expanded);
+  if (!expanded) { console.log("V242 DIGEST EXPAND FAIL"); process.exitCode = 1; }
   /* v233 DOM full internal scan + topbar chip half-cut probe
      (logged-out auth state): no internal comment/version text
      anywhere in rendered DOM; no chip half-cut by auth button */
