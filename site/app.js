@@ -1832,7 +1832,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.28.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.29.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2207,7 +2207,12 @@ function cardHTML(it) {
       ${authorRowHTML(it, "", false)}
       <h2 class="repo-title${String(it.name).length > 18 ? " repo-title-long" : ""}" data-act="detail" role="button" tabindex="0">${esc(it.name).replace(/([_-])/g, "$1<wbr>")}</h2>
       <p class="hook">${esc(hookPaint(it))}</p>
-      <p class="card-summary">${esc(cardSummary(it))}</p>
+      ${(() => { const s = cardSummary(it), h = hookPaint(it);
+        /* v256 hook/summary dedupe: same sentence twice (Handy
+           screenshot) reads as filler — summary only when it adds */
+        const norm = (x) => x.replace(/[\s，。,.]/g, "");
+        return norm(s).startsWith(norm(h).slice(0, 24)) && norm(h).length >= 12
+          ? "" : `<p class="card-summary">${esc(s)}</p>`; })()}
       <div class="stats">
         ${it.source_label ? `<span class="source-label">${esc({ mentioned: T.srcMentioned, following: T.srcFollowing, related: T.srcRelated, live_new: T.srcLiveNew }[it.source_label] || "")}</span>` : ""}
         <span class="stat-star">${ICONS.star}<span data-star-count="${esc(it.full_name)}">${fmt(it.stars)}</span></span>
@@ -2313,17 +2318,12 @@ function makeCard(it) {
 /* Horizontal media carousel inside the 2:1 cover: scroll-snap track, */
 /* v111 image size system: stage aspect follows the current slide's */
 function stageAspect(media, slide) {
-  if (!media || !slide) return;
-  if (media.dataset.stageFixed) return; /* v220 fixed per card: no height jump on carousel advance */
-  const img = slide.querySelector?.("img"), vid = slide.querySelector?.("video");
-  let ar = 1.6;
-  if (img?.naturalWidth) ar = img.naturalWidth / img.naturalHeight;
-  else if (vid?.videoWidth) ar = vid.videoWidth / vid.videoHeight;
-  else if (slide.classList?.contains("slide-og")) ar = 2;
-  if (slide.querySelector?.(".info-slide")) ar = 1.6;
-  media.style.setProperty("--stage-ar", String(Math.min(2.05, Math.max(1.0, ar))));
-  if (img?.naturalWidth || vid?.videoWidth || slide.classList?.contains("slide-og"))
-    media.dataset.stageFixed = "1";
+  /* v256 ONE plate size: stage aspect fixed 3/2 for every slide
+     kind and every card (was natural/OG/info-varying — plate size
+     jumped card to card). Contain + ambient fill letterboxes. */
+  if (!media) return;
+  media.style.setProperty("--stage-ar", "1.5");
+  media.dataset.stageFixed = "1";
 }
 /* v184 carousel single scheduler: ONE timer for the whole feed.
    It polls at 600ms only while the settled card cannot run
@@ -3399,6 +3399,14 @@ function readmeContentLang(md) {
   return textLang(plain.slice(0, 4000));
 }
 function readmeMeaningful(md) {
+  /* v256 JSON leak: an API/proxy JSON body ({"configured":...})
+     must never be treated as README markdown — reject JSON-shaped
+     payloads outright, whatever route delivered them. */
+  const head = String(md || "").trimStart();
+  if (/^[{[]/.test(head)) {
+    try { JSON.parse(head); return false; } catch { /* not JSON */ }
+    if (/^\{\s*"/.test(head)) return false;
+  }
   const plain = plainMdText(md).replace(/\s+/g, " ").trim();
   return plain.length >= 60 || /!\[[^\]]*\]\(|<img\b|\|.*\|/i.test(md);
 }
@@ -4633,7 +4641,7 @@ function plainMdText(t) {
    install commands / PR & contributing policy / license /
    sponsor paragraphs are junk for 是什么/解决什么/适合谁. */
 const SUMMARY_JUNK_RE = /(npm (i|install)|pnpm (add|install)|yarn add|pip3? install|uv (add|pip)|cargo (add|install)|brew install|apt(-get)? install|docker (run|pull|compose)|git clone|curl [^\n]*\|\s*(sh|bash)|wget [^\n]*\|\s*(sh|bash)|npx |go install|gem install|composer require|pull request|contributing|code of conduct|contribution guideline|please (open|submit|file) (an? )?(issue|pr)|how to contribute|star this (repo|project)|give (it|us) a star|consider supporting|supporting the project|support (us|me|the project|development)|financial(ly)? support|if you find this useful|sponsors?|sponsorship|donat(e|ion)|backers?|funding|buy me a coffee|open ?collective|patreon|ko-?fi|badge|shields\.io|trending|安装(方法|步骤|命令|脚本)|下载预编|预编译|build\.[a-z0-9-]+\.(so|io|com|dev)|推荐在线阅读|在线阅读|PDF\s*下载|other projects|面试突击|贡献(指南|政策)|提交\s*PR|拉取请求|行为准则|赞助|捐赠|捐款|打赏|请(我|作者)喝(杯)?咖啡|支持(本项目|这个项目|作者|开发)|为爱发电|爱发电)/i;
-function summaryJunk(t) { return SUMMARY_JUNK_RE.test(String(t || "")) || LICENSE_RE.test(String(t || "")); }
+function summaryJunk(t) { return SUMMARY_JUNK_RE.test(String(t || "")) || LICENSE_RE.test(String(t || "")) || /^\s*[{[]\s*"/.test(String(t || "")) || /"configured"\s*:/.test(String(t || "")); } /* v256 JSON never summary/digest */
 /* v241 summary fragment gate: README list/promo/version-stack
    fragments ("解决什么：0 + Java 21…") are never a summary.
    Decimal points (Spring Boot 4.0) must not split sentences. */
@@ -4641,6 +4649,7 @@ function summaryFragment(t) {
   const s = String(t || "").trim();
   if (!s) return true;
   if (/^[\d+)\]）·•\-–—*]/.test(s)) return true;
+  if (/^[^\p{L}\p{N}"“‘「『]/u.test(s)) return true; /* v256 garbled-symbol lead */
   if (/^[a-z]/.test(s) && !/^(iOS|macOS|e\.g\.|etc\.)\b/.test(s)) return true;
   const open = (s.match(/[（(\[【]/g) || []).length;
   const close = (s.match(/[）)\]】]/g) || []).length;
@@ -4712,7 +4721,7 @@ function smartSummaryText(d) {
   const lines = zh
     ? [["是什么", polishZh(what)], ["解决什么", polishZh(solve)], ["适合谁", whoText]]
     : [["What it is", what], ["What it solves", solve], ["Who it's for", whoText]];
-  return lines.filter(([, v]) => v).map(([k, v]) => `${k}：${v}`).join("\n");
+  return lines.filter(([, v]) => v).map(([k, v]) => `${k}${zh ? "：" : ": "}${v}`).join("\n"); /* v256 en colon, no space-before */
 }
 /* README label, three accurate states (松松定版): a real Chinese */
 function readmeState(d) {
@@ -5144,6 +5153,7 @@ function readmeDigestSections(md, detail) {
   const classify = (title) => {
     const t = title.toLowerCase();
     if (/contribut|license|sponsor|donat|backer|acknowledg|star history|contributors|贡献|许可证|赞助|捐赠|打赏|致谢/.test(t)) return null;
+    if (/^(project|about|overview|introduction|项目|概览|介绍)$/.test(t.trim())) return [0, zh ? "概览" : "Overview"];
     if (/feature|highlight|功能|特性|亮点|特点/.test(t)) return [1, zh ? "功能" : "Features"];
     if (/install|getting started|quick ?start|setup|安装|快速开始|上手|部署/.test(t)) return [2, zh ? "安装与上手" : "Install"];
     if (/usage|example|demo|tutorial|使用|示例|用法|教程/.test(t)) return [3, zh ? "使用" : "Usage"];
@@ -5214,7 +5224,8 @@ async function loadReadmeInto(el, detail) {
   const sheetId = sheetBodyEl.contains(el) ? sheetGen : null;
   const stale = () => el.dataset.readmeGen !== gen || !el.isConnected ||
     (sheetId !== null && sheetId !== sheetGen);
-  const got = await fetchReadmeMd(detail).catch(() => null);
+  const got = await Promise.race([fetchReadmeMd(detail).catch(() => null),
+    new Promise((r) => setTimeout(() => r(null), 6000))]); /* v256 skeleton never stuck */
   if (stale()) return;
   if (!got) {
     el.innerHTML = `<p class="readme-empty">${LANG === "zh"
@@ -7088,9 +7099,8 @@ function openNewsSharePreview(it) {
 }
 function wireNewsCard(card, it) {
   const nimg = card.querySelector(".news-img");
-  const setAr = () => { if (nimg?.naturalWidth)
-    card.querySelector(".news-media")?.style.setProperty("--stage-ar",
-      String(Math.min(2.05, Math.max(1.0, nimg.naturalWidth / nimg.naturalHeight)))); };
+  const setAr = () => { /* v256 one plate size, news too */
+    card.querySelector(".news-media")?.style.setProperty("--stage-ar", "1.5"); };
   if (nimg?.complete) setAr(); else nimg?.addEventListener("load", setAr);
   card.querySelectorAll('[data-act="news"]').forEach((el) =>
     el.addEventListener("click", () => openNewsPost(it)));
@@ -7806,7 +7816,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=255");
+  const { qrMatrix } = await import("/qr.js?v=256");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

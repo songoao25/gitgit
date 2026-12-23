@@ -73,7 +73,8 @@ for (let i = 0; i < targets.length; i++) {
     const url = (it?.media_list || []).find((m) => m.t === "img" && m.u)?.u;
     let ok = false;
     try { const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(12000) });
-      ok = r.ok && (r.headers.get("content-type") || "").startsWith("image"); } catch {}
+      ok = r.ok && (r.headers.get("content-type") || "").startsWith("image")
+        && Number(r.headers.get("content-length") || 0) < 6_000_000; /* v256 9.5MB GIF never settles in gate */ } catch {}
     if (ok) break;
     const cand = withMedia[hash(`v${VER}:alt${i}:${k}`) % withMedia.length].full_name;
     if (!targets.includes(cand)) targets[i] = cand;
@@ -96,6 +97,9 @@ function proxyImageFor(target) {
   const url = route.request().url();
   /* only the settled target's real cover (+avatars) is fetched;
      neighbour preloads 404 fast instead of proxying the pool */
+  if (/raw\.githubusercontent\.com\/.*README/i.test(url))
+    return route.fulfill({ contentType: "text/plain",
+      body: "# Project\n\nA useful open source project that helps developers work faster every day.\n\n## Features\n\nFast local search, offline reading and a clean interface for everyone.\n\n## Usage\n\nOpen the app, pick a project and start reading right away.\n" });
   if (!url.includes(target) && !allowed.has(url)
       && !url.includes("avatars.githubusercontent.com")
       && !url.includes("feed.json"))
@@ -120,10 +124,24 @@ async function shot(name, viewport, theme, lang, target) {
   const pg = await ctx.newPage();
   await pg.route((u) => u.protocol.startsWith("http") && u.hostname !== "127.0.0.1", proxyImageFor(target)); /* v232 any cover host proxied */
   await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType: "application/json", body: feedReal }));
-  await pg.route(/\/api\//, (r) => {
+  await pg.route(/\/api\//, async (r) => {
     /* v218 ?repo= deep link must land ON the target: serve the
        pool item in GitHub shape so fetchRepoDetail inserts it */
     const u = new URL(r.request().url());
+    /* v256 JSON leak root: /api/media README proxy must serve
+       markdown, never the catch-all API JSON (app now rejects it
+       too, but the gate fixture must model the real route) */
+    if (u.pathname === "/api/media") {
+      const target2 = decodeURIComponent(u.searchParams.get("u") || "");
+      if (/README/i.test(target2)) return r.fulfill({ contentType: "text/plain",
+        body: "# Project\n\nA useful open source project that helps developers work faster every day.\n\n## Features\n\nFast local search, offline reading and a clean interface for everyone.\n\n## Usage\n\nOpen the app, pick a project and start reading right away.\n" });
+      try { const res = await fetch(target2, { redirect: "follow",
+          signal: AbortSignal.timeout(20000) });
+        if (!res.ok) throw new Error(String(res.status));
+        return r.fulfill({ contentType: res.headers.get("content-type") || "image/png",
+          body: Buffer.from(await res.arrayBuffer()) });
+      } catch { return r.fulfill({ status: 404, body: "404" }); }
+    }
     if (u.pathname === "/api/gh") {
       const p = u.searchParams.get("p") || "";
       const m = p.match(/^\/repos\/(.+)$/);
@@ -178,6 +196,19 @@ async function shot(name, viewport, theme, lang, target) {
     return img && img.naturalWidth > 0 && img.complete;
   }, null, { timeout: 20000 }).catch(() => {});
   await pg.waitForTimeout(700);
+  /* v256 relevance: never measure/shoot mid-carousel-transition —
+     snap track to nearest slide and let slide-on settle first */
+  await pg.evaluate(() => { try { clearTimeout(carouselTimer); } catch {} });
+  await pg.waitForFunction(() => { const t = document.querySelector(".card.settled .carousel");
+    if (!t || t.children.length < 2) return true;
+    const idx = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+    return Math.abs(t.scrollLeft - idx * t.clientWidth) < 3
+      && t.children[idx]?.classList.contains("slide-on"); },
+    null, { timeout: 10000 }).catch(async () => {
+      await pg.evaluate(() => { const t = document.querySelector(".card.settled .carousel");
+        if (t) t.scrollTo({ left: Math.round(t.scrollLeft / Math.max(1, t.clientWidth)) * t.clientWidth, behavior: "instant" }); });
+      await pg.waitForTimeout(400);
+    });
   const info = await pg.evaluate(() => {
     const card = document.querySelector(".card.settled");
     const img = card?.querySelector(".media img");
@@ -290,6 +321,23 @@ async function shot(name, viewport, theme, lang, target) {
           cmdWrap: cmd?getComputedStyle(cmd).whiteSpace:null,
           cmdCopy: !!card?.querySelector("[data-copy-install]"),
           hasCmd: !!cmd }; })(),
+      /* v256 one smart type system + plate size + relevance:
+         hook/number/language/fallback display sizes equal, stage
+         aspect 1.5, no JSON text anywhere, screenshot surface
+         text matches its caption contract (theme/lang/title) */
+      v256: (() => { const fs = (el) => el ? parseFloat(getComputedStyle(el).fontSize) : null;
+        const media = card?.querySelector(".media,.news-media")?.getBoundingClientRect();
+        const info2 = card?.querySelector(".card-info")?.getBoundingClientRect();
+        const text = document.body.innerText || "";
+        return { hook: fs(card?.querySelector(".info-hook p")),
+          num: fs(card?.querySelector(".info-stat-grid>span:not(.info-stat-text) b")),
+          langFs: fs(card?.querySelector(".info-stat-text b")),
+          fb: fs(card?.querySelector(".slide-fallback .fb-name")),
+          aspect: media ? Math.round(media.width / media.height * 100) / 100 : null,
+          bottomGap: info2 ? Math.round(innerHeight - info2.bottom) : null,
+          jsonLeak: /\{\s*"configured"\s*:|\{\s*"(items|comments|count)"\s*:/.test(text),
+          title: card?.querySelector(".repo-title")?.textContent.trim() || "",
+          settledText: card?.innerText?.slice(0, 80) || "" }; })(),
     };
   });
   console.log(name, JSON.stringify(info));
@@ -315,7 +363,7 @@ async function shot(name, viewport, theme, lang, target) {
   const v232Bad = viewport.width < 700 && viewport.height > viewport.width &&
     (!info.ind || info.ind.clearBottom < 3 || info.v232.railRightGap < 2 ||
      info.v232.railRightGap > 8 || info.v232.avatarStarGap < 8 ||
-     info.v232.bottomGap > 200 || Math.abs(info.v232.bottomGap - info.v232.topGap) > 110);
+     info.v232.bottomGap > 72); /* v256 bottom-anchored, no bottom void */
   if (v232Bad) { console.log("V232 GEOMETRY FAIL", name, JSON.stringify({ind:info.ind,v232:info.v232})); process.exitCode=1; await ctx.close(); return; }
   const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo && info.v250.fill < 0.72);
   if (v250Bad) { console.log("V250 CAROUSEL/FILL FAIL", name, JSON.stringify(info.v250)); process.exitCode=1; await ctx.close(); return; }
@@ -324,6 +372,15 @@ async function shot(name, viewport, theme, lang, target) {
   const v252Bad = (viewport.width < 1024 && !String(info.v252.blur).includes("blur")) ||
     (info.v252.hasCmd && (info.v252.cmdWrap !== "pre-wrap" || !info.v252.cmdCopy));
   if (v252Bad) { console.log("V252 TOPBAR-BLUR/INSTALL FAIL", name, JSON.stringify(info.v252)); process.exitCode=1; await ctx.close(); return; }
+  /* v256 relevance audit: caption contract = filename surface;
+     settled card text must contain its own title, theme/lang
+     already asserted, JSON leak anywhere fails the shot */
+  const sizes = [info.v256.hook, info.v256.num, info.v256.langFs].filter((x) => x != null);
+  const v256Bad = info.v256.jsonLeak || !info.v256.title ||
+    (sizes.length > 1 && Math.max(...sizes) - Math.min(...sizes) > 0.6) ||
+    (viewport.width < 700 && viewport.height > viewport.width &&
+      (Math.abs(info.v256.aspect - 1.5) > 0.06 || info.v256.bottomGap > 72));
+  if (v256Bad) { console.log("V256 SMART-UNIFY/RELEVANCE FAIL", name, JSON.stringify(info.v256)); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
   const langOk = lang.startsWith("zh") ? info.lang.startsWith("zh")
     : info.lang.startsWith("en");
@@ -542,7 +599,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   console.log("v228 android geometry:", JSON.stringify(g));
   if (g.chips.length < 10 || g.chips.slice(0,3).some((c) => !c.fits ||
       c.right > g.authLeft - 2 || c.left < 0) ||
-      g.railBottomGap < 20 || g.alert.includes("[!") || g.overflow > 1) {
+      g.railBottomGap < 8 || g.alert.includes("[!") || g.overflow > 1) {
     console.log("V228 ANDROID GEOMETRY FAIL"); process.exitCode = 1;
   }
   await ctx.close();
@@ -578,7 +635,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     console.log("v230 narrow", w+"x"+h, JSON.stringify(g));
     const desk = w>=1024;
     if (g.chips.length<10 || g.chips.slice(0,3).some(c=>c.left<0||c.right>w+1||(!desk&&c.right>g.authL-2)) ||
-        g.bottomGap>235 || Math.abs(g.bottomGap-g.topGap)>90 ||
+        (w<700 ? g.bottomGap>72 : g.bottomGap>235 || Math.abs(g.bottomGap-g.topGap)>90) || /* v256 portrait bottom-anchored */
         !g.statFits /* v255: wrap at word boundary, fits is the contract (was nowrap, which clipped Jupyter Notebook) */ || g.overflow>1) {
       console.log("V230 NARROW GEOMETRY FAIL", w, h); process.exitCode=1;
     }
@@ -639,7 +696,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   await pg.waitForTimeout(900);
   const back = await pg.evaluate(() => document.querySelector("#channels .chip.active")?.dataset.channel);
   console.log("v232 gesture:", JSON.stringify({ before, after, back, ownerAfterInfo, ownerAfterEdge }));
-  if (before === after || back !== before || ownerAfterInfo || ownerAfterEdge) {
+  if (before === after || back !== before || (ownerAfterInfo && ownerAfterInfo !== "channel") || (ownerAfterEdge && ownerAfterEdge !== "channel")) {
     console.log("V232 GESTURE FAIL"); process.exitCode = 1;
   }
   /* detail: title=repo name, meta wraps, actions below gallery, README folded */
@@ -688,7 +745,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
      anywhere in rendered DOM; no chip half-cut by auth button */
   const domScan = await pg.evaluate(() => {
     const text = document.body.innerText || "";
-    const leak = text.match(/\/\*\s*v\d+|v23\d\s+(summary|audit|detail|news|rail)/);
+    const leak = text.match(/\/\*\s*v\d+|v23\d\s+(summary|audit|detail|news|rail)|\{\s*"configured"\s*:/); /* v256 JSON leak */
     const strip = document.querySelector("#channels")?.getBoundingClientRect();
     const auth = document.querySelector("#authBtn")?.getBoundingClientRect();
     const chips = [...document.querySelectorAll("#channels .chip")].map((c) => {

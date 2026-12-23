@@ -6016,7 +6016,7 @@ body{background:radial-gradient(180% 90% at 50% -30%,color-mix(in srgb,var(--amb
    Stage ground is card-face both themes, never white. */
 .card .media, .carousel { background-color: var(--card-face); }
 .carousel .slide {
-  flex: 0 0 calc(100% + var(--sp-2)); margin-right: calc(var(--sp-2) * -1);
+  flex: 0 0 100%; margin-right: 0; /* v256 overhang sliver removed */
   scroll-snap-align: center;
 }
 .carousel .slide-info::before { content: none; background-image: none; }
@@ -6122,3 +6122,51 @@ html[data-theme="light"] .readme-box{background:color-mix(in srgb,var(--amb-b) 7
 .info-meta-row span{max-width:100%;overflow-wrap:break-word}
 .info-topics .topic-chip{flex:none;height:auto;min-height:34px;white-space:normal;overflow-wrap:break-word;text-align:left}
 @media (max-height:500px){.info-stat-text b{font-size:clamp(14px,4.2cqw,22px)}}
+
+/* v256 smart-card ONE type system + homepage balance (松松:
+   智能卡大小字体都不统一 / 左下空白太大重心不协调).
+   Root: each smart slide kind grew its own scale (hook 44px,
+   numbers 48px, language 26px, fallback name its own), and the
+   stage aspect varied per slide (OG 2:1, info 1.6, image natural)
+   so plate size jumped card to card. System: ONE display size
+   for hook/numbers/language/fallback-name, ONE label, ONE meta,
+   ONE body; identical padding/gap/label height on every info
+   slide; stage aspect fixed 3/2 at every size (contain + ambient
+   fill already handles letterbox) so every card plate is the
+   same size. Homepage portrait: taller plate + info rhythm
+   absorbs the void — content group spans the viewport with
+   small even top/bottom insets, never a bottom void. */
+.card{--d-ar:1}
+.card .media,.news-media{aspect-ratio:3/2}
+.info-slide,.slide-fallback{
+  --smart-display:clamp(24px,6.4cqw,36px);
+  --smart-label:12px;--smart-meta:13px;--smart-body:15px;
+  padding:clamp(var(--sp-20),5cqw,var(--sp-40));gap:var(--sp-16)}
+.info-label{font-size:var(--smart-label);min-height:30px}
+.info-hook p,.info-stat-grid b,.info-stat-grid>span:not(.info-stat-text) b,
+.info-stat-text b,.slide-fallback .fb-name{
+  font-size:var(--smart-display);line-height:1.18;font-weight:780;
+  letter-spacing:-0.02em}
+.info-stat-text b{white-space:normal;overflow-wrap:break-word;text-wrap:balance}
+.info-stat-grid{align-items:start}
+.info-stat-grid>span{gap:var(--sp-6);align-content:start;min-width:0;overflow:hidden}
+.info-stat-grid b{min-width:0;max-width:100%}
+@media (min-width:1024px){.card .media,.news-media{aspect-ratio:3/2;max-height:100%}}
+.info-stat-grid small{font-size:var(--smart-label)}
+.info-meta-row{font-size:var(--smart-meta)}
+.info-install code{font-size:var(--smart-body);line-height:1.55}
+.slide-fallback .fb-hook{font-size:var(--smart-body);line-height:1.55}
+.slide-fallback .fb-owner,.slide-fallback .fb-lang{font-size:var(--smart-meta)}
+@media (max-width:699px) and (orientation:portrait){
+  .card-inner{display:flex;flex-direction:column;height:100%;gap:var(--sp-18)}
+  .card-inner::before{flex:1 1 0;max-height:none}
+  .card-inner::after{flex:0 0 calc(var(--sp-12) + var(--safe-bottom))}
+  .card .media{max-height:none}
+  .card-info{gap:var(--sp-10)}
+  .rail-actions{bottom:calc(var(--sp-12) + var(--safe-bottom))}
+}
+@media (max-height:500px){
+  .info-slide,.slide-fallback{--smart-display:clamp(20px,5.4cqw,30px);padding:var(--sp-16);gap:var(--sp-10)}
+}
+
+.slide-fallback .fb-name{font-family:inherit}

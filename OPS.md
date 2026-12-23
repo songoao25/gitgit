@@ -38,6 +38,15 @@
 - 推送失败必须在汇报里明说，不许默默只上线不备份。
 - 仓规范：MITNC-1.0 全文 LICENSE、README 红徽章+定版句、中英互链竖线、Description 纯英文、topics 齐全；网站 robots/TDM/页脚声明三件套每次复核。
 
+## 进度图汇报（2026-12-23 松松定，融入开发流程）
+- 每批串行部署+推送后，主动出进度图随汇报发给松松，不等他问「进度图呢」；
+  一张放不下编号多张（一张一主题：刊头+多尺寸截图/修复前后/方法+未验）。
+- 证据流程内采集：开工前截 baseline 旧图（`screenshots/v<N>-before-*.png`），
+  松松发的问题截图原样存档当旧图；审计同口径截 after。无旧图显式标「无旧图」禁伪造。
+- 渲染走 one-image-report skill（`~/workspace/custom-skills/one-image-report/`，
+  songstack 正本 `skills/one-image-report/`）；截图图标 source（真机/沙盒/桌面）不混称，
+  方法数字只写实测，未验诚实列。文字汇报只一句结论+图。
+
 ## 匿名统计查看
 - 数据集：Cloudflare Analytics Engine `gitgit_events`（binding AE，site/wrangler.toml）。只记 visit/login/star/fork 总次数，无个人信息。
 - 查看：Cloudflare 后台 → Workers & Pages → Analytics Engine → gitgit_events，SQL：`SELECT blob1 AS event, SUM(_sample_interval) AS n FROM gitgit_events WHERE timestamp > NOW() - INTERVAL '7' DAY GROUP BY blob1`。
