@@ -90,6 +90,7 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes('linkOpening') && js.includes('ui-chat'));
   assert.ok(js.includes('linkOpeningSource.getSnapshot'));
   assert.ok(js.includes('panel: true'));
+  assert.ok(js.includes("return { topbar: true, sidebar: false, panel: true, shortcut: false, webOpen: false, netRoute: 'auto' };"), 'defaults: only topbar + sidebar page, web opt-in');
   assert.ok(js.includes('GIT_ICON_CLIP') && js.includes('clipPath'));
   assert.ok(!js.includes('setInterval') && !js.includes('setTimeout'));
   assert.ok(js.includes('ctx.shortcuts.register'));
@@ -112,7 +113,7 @@ check('native gitgit page is the live site in DSH main', () => {
   assert.ok(js.includes("createElement('webview')"));
   assert.ok(js.includes("setAttribute('partition', reservation.partition)"));
   assert.ok(js.includes("setAttribute('name', reservation.lease)"));
-  assert.ok(js.includes('view.loadURL(SITE_URL)'));
+  assert.ok(js.includes("view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang)"));
   assert.ok(js.includes('bridge.onOpenRequested'));
   assert.ok(js.includes('gg-webfeed'));
   assert.ok(!js.includes('new XMLHttpRequest'), 'old fork of the feed UI must be gone');
@@ -128,6 +129,23 @@ check('first-run guide has no binary choice', () => {
   assert.ok(src.includes('sheetEl.addEventListener("click", guideDismiss)'));
   assert.ok(src.includes('store.set("guideSeen", true)'));
   assert.ok(css.includes('.guide-dismiss'));
+});
+
+
+check('native-first entries, web opt-in, safe area and network route', () => {
+  const js = read('client.js');
+  assert.ok(js.includes('function wakeGitgit(url)') && js.includes("layout.selectPanel('gitgit')"));
+  assert.ok(js.includes('function openGitgitWeb(url)'));
+  assert.ok(js.includes("webOpen: false") && js.includes("netRoute: 'auto'"));
+  assert.ok(js.includes("'?ggnet=' + netRoute + '&gglang=' + siteLang"));
+  assert.ok(js.includes('padding:56px 0 0') && js.includes('border-radius:16px'));
+  assert.ok(js.includes("siteLang = (typeof document !== 'undefined' && (document.documentElement.lang || '').toLowerCase().startsWith('zh')) ? 'zh' : 'en'"));
+  const app = readFileSync(path.join(root, 'site/app.js'), 'utf8');
+  assert.ok(app.includes('function netRoutePref()'));
+  assert.ok(app.includes('ggnet'));
+  assert.ok(app.includes('get("gglang")'));
+  const css = readFileSync(path.join(root, 'site/styles.css'), 'utf8');
+  assert.ok(css.includes('grid-template-columns:var(--sp-64) minmax(0,1fr)'));
 });
 
 check('host tool schema and no own sensitive-word list', () => {

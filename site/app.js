@@ -6,8 +6,10 @@
 const OWNER_UID = 269614376; /* songoao25 */
 
 /* v137 manual language: system | zh | en, persisted, applies on reload */
+/* v243 DSH native host can pass its own UI language: ?gglang=zh|en (stored pref still wins) */
+const GGLANG = (()=>{try{return new URLSearchParams(location.search).get("gglang")||""}catch{return ""}})();
 const LANG_PREF = (()=>{try{return localStorage.getItem("gitgit:langPref")||"system"}catch{return "system"}})();
-const LANG = LANG_PREF==="zh"||LANG_PREF==="en" ? LANG_PREF : ((navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en");
+const LANG = LANG_PREF==="zh"||LANG_PREF==="en" ? LANG_PREF : (GGLANG==="zh"||GGLANG==="en" ? GGLANG : ((navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en"));
 document.documentElement.lang = LANG==="zh" ? "zh-CN" : "en";
 const STR = {
   zh: {
@@ -3132,6 +3134,15 @@ const observer = new IntersectionObserver((entries) => {
   feedEl.addEventListener("touchcancel", (e) => finish(true, e), { passive: true });
 })();
 
+/* v243 selectable network route: auto | cn (gitgit same-origin relay) | global (GitHub direct). */
+function netRoutePref() {
+  try {
+    const q = new URLSearchParams(location.search).get("ggnet");
+    const v = q || localStorage.getItem("gitgit:netRoute");
+    if (v === "cn" || v === "global") return v;
+    return "auto";
+  } catch { return "auto"; }
+}
 /* GitHub direct (browser -> api.github.com) ---------- */
 /* v186 body-aware timeout: fetch resolves at headers, so clearing
    the timer there left res.json()/text() unguarded — a slow-drip
@@ -3262,6 +3273,8 @@ async function ghSearch(path) {
   return res.json();
 }
 async function ghDirect(path) {
+  const route = netRoutePref();
+  if (route === "cn" && !path.startsWith("/search/")) return ghSearch(path);
   /* v212 CN mirror backup: direct api.github.com unstable on
      mainland networks; on network failure fall back to the
      server-side allowlisted proxy /api/gh (Cloudflare reachable).
@@ -3275,13 +3288,14 @@ async function ghDirect(path) {
     res = await fetchTimeout(`https://api.github.com${path}`, {
       headers: { Accept: "application/vnd.github+json" },
     }, 6000);
-  } catch {
+  } catch (error) {
+    if (route === "global") throw error;
     res = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
   }
   /* v227 CN fallback also on direct 403/429/5xx: visitor-IP rate
      limit or flaky direct route must not dead-end when the
      server proxy (edge cache + token fallback) can answer. */
-  if ([403, 429, 500, 502, 503, 504].includes(res.status)) {
+  if (route !== "global" && [403, 429, 500, 502, 503, 504].includes(res.status)) {
     try {
       const proxied = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
       if (proxied.ok) res = proxied;
@@ -3374,11 +3388,16 @@ function readmeSummaryText(d) { return smartSummaryText(d) || T.noSummary; }
 /* v227 raw README CN fallback: direct raw.githubusercontent,
    then same-origin /api/media proxy (allowlisted raw host). */
 async function rawTextFetch(url, ms = 6000) {
+  const route = netRoutePref();
+  if (route === "cn") return fetchTimeout("/api/media?u=" + encodeURIComponent(url), {}, 9000);
   try {
     const res = await fetchTimeout(url, {}, ms);
     if (res.ok) return res;
     if (res.status === 404) return res;
-  } catch { /* proxy below */ }
+    if (route === "global") return res;
+  } catch (error) {
+    if (route === "global") throw error;
+  }
   return fetchTimeout("/api/media?u=" + encodeURIComponent(url), {}, 9000);
 }
 const readmeLangCache = new Map();
@@ -3630,14 +3649,15 @@ async function loadFeedPool(force = false) {
       return validateFeed(await res.json());
     };
     let data = null, staleRaw = null;
+    const feedOrder = netRoutePref() === "cn" ? [FEED_URLS[1], FEED_URLS[0]] : FEED_URLS;
     try {
-      const raw = await fetchFeed(FEED_URLS[0]);
+      const raw = await fetchFeed(feedOrder[0]);
       if (Date.now() - Date.parse(raw.generated_at) <= FEED_STALE_MS) data = raw;
       else staleRaw = raw;
     } catch { /* fall through to site copy */ }
     if (!data) {
       try {
-        const site = await fetchFeed(FEED_URLS[1]);
+        const site = await fetchFeed(feedOrder[1]);
         data = staleRaw &&
           Date.parse(staleRaw.generated_at) > Date.parse(site.generated_at)
           ? staleRaw : site;

@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'gitgit';
     const SITE_URL = 'https://gitgit.songsong.win/';
-    const PREFS_KEY = 'dsh-gitgit.prefs.v1';
+    const PREFS_KEY = 'dsh-gitgit.prefs.v2';
     const COMMAND_ID = 'gitgit.open';
 
     const zh = {
@@ -36,11 +36,20 @@ window.__ModuleLoader__.load({
       'settings.sidebar': '侧栏底部入口',
       'settings.sidebarDesc': '在左侧栏底部、设置上方显示 gitgit 入口。',
       'settings.panel': '侧栏导航页',
-      'settings.panelDesc': '在左侧栏顶部导航显示带 logo 的 gitgit 入口，点开是原生 gitgit 信息流。',
+      'settings.panelDesc': '在左侧栏顶部导航显示带 logo 的 gitgit 入口，点开在 DSH main 区显示完整 gitgit 网页版（同一套交互与多尺寸适配）。',
       'settings.shortcut': '快捷键',
       'settings.shortcutDesc': '默认在桌面端按 ⌘⇧⌥G 直接打开 gitgit（Windows / Linux 为 Ctrl+Shift+Alt+G）。可以在 DSH 的快捷键设置里改键。',
       'settings.opening': '打开方式',
-      'settings.openingDesc': '跟随 DSH 的「通用设置 → 网页链接默认打开方式」：选「应用内侧边栏」时在 DSH 内打开，选「默认浏览器」时用系统浏览器打开。',
+      'settings.openingDesc': '默认所有入口都在 DSH 原生界面打开。开启「网页版打开」后，改为跟随 DSH 的「通用设置 → 网页链接默认打开方式」：应用内侧边栏或默认浏览器。',
+      'settings.webOpen': '网页版打开',
+      'settings.webOpenDesc': '默认关闭。关闭时点入口一律在 DSH main 区打开完整 gitgit 页面；开启后改为按 DSH 的链接打开方式去侧边栏浏览器或系统浏览器。',
+      'settings.modeNative': 'DSH 原生界面',
+      'settings.network': '网络线路',
+      'settings.networkDesc': 'GitHub API、README 和 feed 的线路。自动：直连失败后切 gitgit 同源中转；国内通道：直接走同源中转；国际通道：只走 GitHub 直连。',
+      'settings.networkAuto': '自动',
+      'settings.networkCn': '国内通道',
+      'settings.networkGlobal': '国际通道',
+      'settings.networkHint': '改线路会重载当前 gitgit 页面。',
       'settings.openingNow': '当前：',
       'settings.modeSidebar': '应用内侧边栏',
       'settings.modeBrowser': '默认浏览器',
@@ -52,7 +61,7 @@ window.__ModuleLoader__.load({
       'panel.label': 'gitgit',
       'settings.off': '已关闭',
       'settings.on': '已开启',
-      'native.loading': '正在加载 gitgit 热榜…',
+      'native.loading': '正在加载 gitgit 页面…',
       'native.loadError': '没能加载 gitgit 热榜',
       'native.openWeb': '打开网页版',
       'command.open': '打开 gitgit',
@@ -71,11 +80,20 @@ window.__ModuleLoader__.load({
       'settings.sidebar': 'Sidebar footer entry',
       'settings.sidebarDesc': 'Shows a gitgit entry at the bottom of the left sidebar, above Settings.',
       'settings.panel': 'Sidebar page',
-      'settings.panelDesc': 'Shows the gitgit page (with its logo) in the left sidebar navigation; opening it gives you the native gitgit feed.',
+      'settings.panelDesc': 'Shows the gitgit item (with its logo) in the left sidebar navigation; opens the full gitgit web app inside DSH main (same interactions, same responsive layout).',
       'settings.shortcut': 'Keyboard shortcut',
       'settings.shortcutDesc': 'Press ⌘⇧⌥G on desktop to open gitgit (Ctrl+Shift+Alt+G on Windows / Linux). You can rebind it in Settings → Keyboard shortcuts.',
       'settings.opening': 'How it opens',
-      'settings.openingDesc': 'Follows DSH → General settings → Open chat links in: In-App Sidebar opens gitgit beside your conversation; Default Browser opens it in your system browser.',
+      'settings.openingDesc': 'By default every entry opens the DSH native view. Turn on “Open web version” to instead follow DSH → General settings → Open chat links in (In-App Sidebar or Default Browser).',
+      'settings.webOpen': 'Open web version',
+      'settings.webOpenDesc': 'Off by default: every entry opens the full gitgit page inside DSH main. When on, entries follow DSH\'s link-opening setting and use the sidebar browser or system browser.',
+      'settings.modeNative': 'DSH native view',
+      'settings.network': 'Network route',
+      'settings.networkDesc': 'Route for GitHub API, README and feed. Auto: direct GitHub first, then gitgit\'s same-origin relay; Domestic: same-origin relay; Global: direct GitHub only.',
+      'settings.networkAuto': 'Auto',
+      'settings.networkCn': 'Domestic relay',
+      'settings.networkGlobal': 'Global direct',
+      'settings.networkHint': 'Changing the route reloads the gitgit page.',
       'settings.openingNow': 'Now: ',
       'settings.modeSidebar': 'In-App Sidebar',
       'settings.modeBrowser': 'Default Browser',
@@ -87,7 +105,7 @@ window.__ModuleLoader__.load({
       'panel.label': 'gitgit',
       'settings.off': 'Off',
       'settings.on': 'On',
-      'native.loading': 'Loading the gitgit hot list…',
+      'native.loading': 'Loading gitgit…',
       'native.loadError': 'Could not load the gitgit hot list',
       'native.openWeb': 'Open web version',
       'command.open': 'Open gitgit',
@@ -98,7 +116,7 @@ window.__ModuleLoader__.load({
     const CSS = [
       '.gg-mark{display:block;flex:none}',
       '.gg-brand{font-family:ui-serif,"New York",Georgia,"Songti SC",serif;font-weight:800;letter-spacing:-.02em;line-height:1.25}',
-      '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:0;overflow:hidden;background:#010409}',
+      '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:56px 0 0;overflow:hidden;border-radius:16px;background:#010409}',
       '.gg-webfeed-view{display:flex;width:100%;height:100%;border:0;background:#010409}',
       '.gg-webfeed-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:13px;pointer-events:none}',
       '.gg-webfeed-error{box-sizing:border-box;padding:48px 28px;color:var(--dsw-alias-label-primary)}',
@@ -137,6 +155,11 @@ window.__ModuleLoader__.load({
       '.gg-btn-primary{background:var(--dsw-alias-button-primary-fill);border-color:transparent;box-shadow:none;color:var(--dsw-alias-label-primary-foreground)}',
       '.gg-btn-primary:hover{background:var(--dsw-alias-button-primary-hover)}',
       '.gg-note{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
+      '.gg-card-note{margin:8px 0 0;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
+      '.gg-seg{display:flex;flex-wrap:wrap;gap:4px}',
+      '.gg-seg-btn{height:30px;padding:0 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}',
+      '.gg-seg-btn[aria-pressed="true"]{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.gg-seg-btn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:2px}',
       '@container (max-width:640px){.gg-cfg-grid{grid-template-columns:minmax(0,1fr)}}',
       '@media(max-width:1100px){.gg-cfg-grid{grid-template-columns:minmax(0,1fr)}}',
       '@media(max-width:560px){.gg-settings{gap:12px}.gg-settings h2{font-size:18px}.gg-row{gap:10px}.gg-row-desc{font-size:12px}.gg-cfg-grid,.gg-cfg-side{gap:12px}}',
@@ -149,7 +172,7 @@ window.__ModuleLoader__.load({
     ].join('');
 
     function defaultPrefs() {
-      return { topbar: true, sidebar: true, panel: true, shortcut: true };
+      return { topbar: true, sidebar: false, panel: true, shortcut: false, webOpen: false, netRoute: 'auto' };
     }
 
     function readPrefs() {
@@ -163,6 +186,8 @@ window.__ModuleLoader__.load({
           if (typeof got.sidebar === 'boolean') base.sidebar = got.sidebar;
           if (typeof got.panel === 'boolean') base.panel = got.panel;
           if (typeof got.shortcut === 'boolean') base.shortcut = got.shortcut;
+          if (typeof got.webOpen === 'boolean') base.webOpen = got.webOpen;
+          if (got.netRoute === 'cn' || got.netRoute === 'global' || got.netRoute === 'auto') base.netRoute = got.netRoute;
         }
       } catch (error) {
         // localStorage can be unavailable; keep the in-memory defaults.
@@ -266,12 +291,8 @@ window.__ModuleLoader__.load({
         return () => { window.removeEventListener('storage', onChange); };
       }, 'dsh-gitgit: settings sync');
 
-      /**
-       * Open gitgit. Desktop uses DSH's own right-sidebar browser tab, which
-       * preserves the app's theme, sizing and history. A browser surface
-       * without that tab type falls back to a normal new tab.
-       */
-      function wakeGitgit(url) {
+      /** Open gitgit as a web page: DSH's right-sidebar browser or a new tab. */
+      function openGitgitWeb(url) {
         const target = (typeof url === 'string' && url) ? url : SITE_URL;
         if (linkOpeningSource.getSnapshot() === 'sidebar') {
           const sidebarRight = ctx.get('sidebarRight');
@@ -297,6 +318,18 @@ window.__ModuleLoader__.load({
           console.error('[dsh-gitgit] could not open gitgit', error);
           return false;
         }
+      }
+
+      /** Default: open in the DSH native main view; web opening is opt-in. */
+      function wakeGitgit(url) {
+        if (!url && !prefs.getSnapshot().webOpen) {
+          const layout = ctx.get('layout');
+          if (layout && typeof layout.selectPanel === 'function') {
+            try { layout.selectPanel('gitgit'); return true; }
+            catch (error) { console.error('[dsh-gitgit] native panel switch failed', error); }
+          }
+        }
+        return openGitgitWeb(url);
       }
 
       function notifyFailure(tr) {
@@ -357,7 +390,25 @@ window.__ModuleLoader__.load({
               h('div', { className: 'gg-card' },
                 h('div', { className: 'gg-card-label' }, tr('settings.opening')),
                 h('p', { className: 'gg-card-desc' }, tr('settings.openingDesc')),
-                h('p', { className: 'gg-card-current' }, tr('settings.openingNow') + (opening === 'new-tab' ? tr('settings.modeBrowser') : tr('settings.modeSidebar')))
+                h('div', { className: 'gg-row' },
+                  h('div', { className: 'gg-row-text' },
+                    h('div', { className: 'gg-row-title' }, tr('settings.webOpen')),
+                    h('div', { className: 'gg-row-desc' }, tr('settings.webOpenDesc'))
+                  ),
+                  h(Switch, { checked: !!state.webOpen, label: tr('settings.webOpen'), onChange: () => prefs.set({ webOpen: !state.webOpen }) })
+                ),
+                h('p', { className: 'gg-card-current' }, tr('settings.openingNow') + (!state.webOpen ? tr('settings.modeNative') : (opening === 'new-tab' ? tr('settings.modeBrowser') : tr('settings.modeSidebar'))))
+              ),
+              h('div', { className: 'gg-card' },
+                h('div', { className: 'gg-card-label' }, tr('settings.network')),
+                h('p', { className: 'gg-card-desc' }, tr('settings.networkDesc')),
+                h('div', { className: 'gg-seg', role: 'group', 'aria-label': tr('settings.network') },
+                  [['auto', tr('settings.networkAuto')], ['cn', tr('settings.networkCn')], ['global', tr('settings.networkGlobal')]].map(([value, label]) => h('button', {
+                    key: value, type: 'button', className: 'gg-seg-btn', 'aria-pressed': state.netRoute === value,
+                    onClick: () => prefs.set({ netRoute: value }),
+                  }, label))
+                ),
+                h('p', { className: 'gg-card-note' }, tr('settings.networkHint'))
               ),
               h('div', { className: 'gg-card' },
                 h('div', { className: 'gg-card-label' }, tr('settings.agent')),
@@ -381,11 +432,16 @@ window.__ModuleLoader__.load({
 
       function GitgitHome(props) {
         const tr = (props && props.t) ? props.t : t;
+        const state = usePrefs();
+        const netRoute = state.netRoute === 'cn' || state.netRoute === 'global' ? state.netRoute : 'auto';
+        const siteLang = (typeof document !== 'undefined' && (document.documentElement.lang || '').toLowerCase().startsWith('zh')) ? 'zh' : 'en';
         const hostRef = React.useRef(null);
         const [problem, setProblem] = React.useState(null);
         const [loading, setLoading] = React.useState(true);
 
         React.useEffect(() => {
+          setProblem(null);
+          setLoading(true);
           const host = hostRef.current;
           const bridge = typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser;
           if (!host || !bridge) { setLoading(false); setProblem('DSH desktop browser bridge is unavailable'); return undefined; }
@@ -407,7 +463,7 @@ window.__ModuleLoader__.load({
               view.setAttribute('src', 'about:blank#' + reservation.lease);
               view.addEventListener('dom-ready', () => {
                 if (cancelled) return;
-                try { view.loadURL(SITE_URL); } catch (error) { setProblem(error && error.message ? error.message : 'load failed'); }
+                try { view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang); } catch (error) { setProblem(error && error.message ? error.message : 'load failed'); }
               }, { once: true });
               view.addEventListener('did-start-loading', () => { if (!cancelled) setLoading(true); });
               view.addEventListener('did-stop-loading', () => { if (!cancelled) { setLoading(false); setProblem(null); } });
@@ -436,14 +492,14 @@ window.__ModuleLoader__.load({
             if (view) view.remove();
             if (lease && bridge && bridge.release) { try { Promise.resolve(bridge.release(lease)).catch(() => {}); } catch (error) { /* already gone */ } }
           };
-        }, []);
+        }, [netRoute, siteLang]);
 
         return h('div', { className: 'gg-webfeed', ref: hostRef },
           !problem && loading ? h('div', { className: 'gg-webfeed-loading', role: 'status' }, tr('native.loading')) : null,
           problem ? h('div', { className: 'gg-webfeed-error', role: 'alert' },
             h('p', null, tr('native.loadError')),
             h('p', { className: 'gg-webfeed-detail' }, problem),
-            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (!wakeGitgit()) notifyFailure(tr); } }, tr('native.openWeb'))
+            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (!openGitgitWeb()) notifyFailure(tr); } }, tr('native.openWeb'))
           ) : null
         );
       }
