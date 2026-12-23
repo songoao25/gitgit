@@ -235,10 +235,12 @@ async function shot(name, viewport, theme, lang, target) {
     Math.abs(r.iconCx-r.cx)>1 || Math.abs(r.labelCx-r.cx)>1.5 ||
     r.labelTop < r.iconBottom-0.5 || !r.label ||
     (i && (r.top<=a[i-1].top || Math.abs(r.height-a[0].height)>1)));
-  const cornerBad = viewport.width < 1024 && (!info.corner ||
-    info.corner.mediaTop < info.corner.topbarBottom + 4 ||
-    info.corner.mediaBottom - info.corner.mediaTop < 120 || info.corner.mediaBottom > viewport.height - 4 || info.corner.mediaLeft < 8 || info.corner.mediaRight > viewport.width - 8 ||
-    parseFloat(info.corner.radius) < 12);
+  /* v245 matrix: media radius asserted at EVERY size incl desktop
+     (was <1024 only — desktop square corners shipped unmeasured) */
+  const cornerBad = !info.corner || parseFloat(info.corner.radius) < 20 ||
+    (viewport.width < 1024 &&
+    (info.corner.mediaTop < info.corner.topbarBottom + 4 ||
+    info.corner.mediaBottom - info.corner.mediaTop < 120 || info.corner.mediaBottom > viewport.height - 4 || info.corner.mediaLeft < 8 || info.corner.mediaRight > viewport.width - 8));
   if (!info.coverLoaded) {
     console.log("COVER NOT LOADED (no typographic shot)", name, info.settled);
     process.exitCode = 1; await ctx.close(); return; }

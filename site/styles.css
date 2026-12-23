@@ -5937,3 +5937,16 @@ body{background:radial-gradient(180% 90% at 50% -30%,color-mix(in srgb,var(--amb
 }
 
 /* v244 CN direct: no visual change; marker for version sync guard */
+
+/* v245 desktop media continuous curvature: centre media four corners
+   rounded squircle at every desktop size; inner carousel/slide/media
+   inherit the radius so no square corner pokes past the clip. */
+@media (min-width: 1024px) {
+  .card .media, .news-media, .skeleton .sk-media {
+    border-radius: var(--r-xl); corner-shape: squircle; overflow: hidden;
+  }
+  .card .media .carousel, .card .media .slide,
+  .card .media .slide-media, .news-media img, .news-media video {
+    border-radius: inherit; corner-shape: squircle;
+  }
+}
