@@ -6333,3 +6333,8 @@ body{line-height:1.5}
 .info-slide,.slide-fallback{justify-content:space-evenly}
 .rail-btn .label,.rail-btn .label.rail-count{font-size:13px}
 .media-badge{font-size:13px}
+
+/* v260 audit batch: sheet fits content (no 72dvh dead space), actions not pinned to void */
+#sheet.sheet-detail:not(.full){height:auto;max-height:min(72dvh,calc(100dvh - var(--kb) - var(--safe-top,0px)))}
+#sheetBody>.sheet-actions{margin-top:var(--sp-16)}
+.detail-rail .kbd-hint{margin-top:auto}

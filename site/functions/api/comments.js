@@ -127,7 +127,7 @@ async function commentsGet(ctx) {
      free. Cheap validation + tiered charge now run per
      request BEFORE joining the flight; the producer only reads. */
   const { request } = ctx;
-  const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode" });
+  const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode", before: "plain" }); /* v260 */
   let bucket = "light", cost = 1;
   if (q && q.size === 1 && q.has("counts")) {
     const repos = q.get("counts").split(",");
@@ -136,7 +136,7 @@ async function commentsGet(ctx) {
       repos.every(canonicalCommentKey) &&
       !repos.some((r, i) => i && repos[i - 1] >= r);
     if (valid) cost = 2;
-  } else if (q && q.size === 1 && q.has("repo") &&
+  } else if (q && q.has("repo") && q.size <= 2 &&
       canonicalCommentKey(q.get("repo"))) {
     bucket = "d1"; cost = 3;
   }
@@ -146,8 +146,8 @@ async function commentsGet(ctx) {
     () => commentsGetInner(ctx, { precharged: true }));
 }
 async function commentsGetInner({ request, env }, { precharged = false } = {}) {
-  const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode" });
-  if (!q || q.size !== 1) return json({ error: "bad param" }, 400);
+  const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode", before: "plain" }); /* v260 */
+  if (!q || q.size > 2 || (q.has("before") && !q.has("repo"))) return json({ error: "bad param" }, 400);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
   /* v203 producer-priced tiers after cheap validation: counts
      light/2 (edge-cached), thread d1/3 (no-store, 2-3 D1 reads),
@@ -236,10 +236,21 @@ async function commentsGetInner({ request, env }, { precharged = false } = {}) {
   /* Roots first (newest 120), then their replies (<=480): a reply
      can never surface without its visible root, and one giant
      thread cannot blow up the payload. */
+  /* v260 cursor pagination: before=<created_at>:<id>, page 60 roots */
+  let cursorSql = "", cursorBinds = [];
+  const beforeRaw = q.get("before");
+  if (beforeRaw) {
+    const m = /^(\d{1,16}):(\d{1,16})$/.exec(beforeRaw);
+    if (!m) return json({ error: "bad cursor" }, 400);
+    cursorSql = " AND (created_at < ? OR (created_at = ? AND id < ?))";
+    cursorBinds = [Number(m[1]), Number(m[1]), Number(m[2])];
+  }
   const { results: rootRows } = await env.DB.prepare(
     `SELECT * FROM comments WHERE lower(repo) IN (${marks}) AND status='visible'
-       AND parent_id IS NULL ORDER BY created_at DESC, id DESC LIMIT 120`)
-    .bind(...keys).all();
+       AND parent_id IS NULL${cursorSql} ORDER BY created_at DESC, id DESC LIMIT 61`)
+    .bind(...keys, ...cursorBinds).all();
+  const hasMoreRoots = rootRows.length > 60;
+  if (hasMoreRoots) rootRows.length = 60;
   const roots = rootRows.map(rowOut);
   const byId = new Map(roots.map((r) => [r.id, r]));
   let shown = roots.length;
@@ -266,7 +277,8 @@ async function commentsGetInner({ request, env }, { precharged = false } = {}) {
      WHERE lower(c.repo) IN (${marks}) AND c.status='visible' AND ${VISIBLE_RULE(marks)}`)
     .bind(...keys, ...keys).first();
   const count = total?.n ?? shown;
-  return json({ repo, count, comments: roots, truncated: count > shown }, 200, {
+  const lastRoot = roots[roots.length - 1];
+  return json({ repo, count, comments: roots, truncated: count > shown, next_cursor: hasMoreRoots && lastRoot ? `${lastRoot.created_at}:${lastRoot.id}` : null }, 200, {
     /* v200 body text never enters a public cache: held/deleted
        must vanish immediately, and no purge API exists here */
     "Cache-Control": "no-store",

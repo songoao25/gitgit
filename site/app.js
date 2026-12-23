@@ -938,7 +938,7 @@ reducedMotionMq.addEventListener?.("change", (e) => {
    AT / pointer cannot land on an off-screen card), and while a
    sheet is open every background landmark is inert (the backdrop
    stays live so tap-outside still closes). */
-const SHEET_BACKGROUND_SEL = "#topbar,#rightRail,#detailRail,#deskNav," +
+const SHEET_BACKGROUND_SEL = "#topbar,#detailRail,#deskNav," +
   "#feed,#profile,#discover,#settings,#search,#library,#notifications,.skip-link";
 function syncSheetInert() {
   document.querySelectorAll(SHEET_BACKGROUND_SEL)
@@ -1469,11 +1469,11 @@ const trInflight = new Map(); // cacheKey -> Promise<string>
 let trGen = 0;
 function trSetState(el, state) { if (el) el.dataset.trState = state; }
 let edgeTokenPromise = null; /* v187 single-flight auth */
-async function edgeTranslate(text, src, target) {
+async function edgeTranslate(text, src, target, signal) { /* v260 */
   try {
     if (!TR_ENGINES.edge.token || Date.now() - TR_ENGINES.edge.tokenAt > 480000) {
       edgeTokenPromise ??= (async () => {
-        const a = await fetchTimeout("https://edge.microsoft.com/translate/auth", {}, 8000);
+        const a = await fetchTimeout("https://edge.microsoft.com/translate/auth", signal?{signal}:{}, 8000);
         if (a.ok) { TR_ENGINES.edge.token = (await a.text()).trim();
           TR_ENGINES.edge.tokenAt = Date.now(); }
       })().finally(() => { edgeTokenPromise = null; });
@@ -1483,7 +1483,7 @@ async function edgeTranslate(text, src, target) {
     const to = target.base === "zh" ? "zh-Hans" : target.code; /* v187 snapshot */
     const r = await fetchTimeout(
       `https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${src}&to=${to}`,
-      { method: "POST", headers: { Authorization: "Bearer " + TR_ENGINES.edge.token,
+      { method: "POST", signal, headers: { Authorization: "Bearer " + TR_ENGINES.edge.token,
         "Content-Type": "application/json" }, body: JSON.stringify([{ Text: text }]) }, 9000);
     if (!r.ok) { if (r.status === 401 || r.status === 403) TR_ENGINES.edge.token = null;
       throw new Error("edge http"); }
@@ -1492,11 +1492,11 @@ async function edgeTranslate(text, src, target) {
     return out;
   } catch (e) { throw e; } /* v187 cooldown set by race, not loser */
 }
-async function googleTranslate(text, src, target) {
+async function googleTranslate(text, src, target, signal) { /* v260 */
   try {
     const g = await fetchTimeout(
       `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${target.code}&dt=t&q=${encodeURIComponent(text)}`,
-      {}, 8000);
+      signal?{signal}:{}, 8000);
     if (!g.ok) throw new Error("google http");
     const out = ((await g.json())?.[0] || []).map((seg) => seg?.[0] || "").join("");
     if (!out) throw new Error("google empty");
@@ -1562,13 +1562,13 @@ async function translateChunk(text, src, target) {
     } catch { /* fall through to free endpoint */ }
   }
   /* v54 engines race: Edge + Google in parallel, first success */
-  const race = [], racers = [];
+  const race = [], racers = [], raceCtl = new AbortController(); /* v260 loser abort */
   if (Date.now() > TR_ENGINES.edge.coolUntil) {
-    race.push(edgeTranslate(text, src, target)); racers.push("edge"); }
+    race.push(edgeTranslate(text, src, target, raceCtl.signal)); racers.push("edge"); }
   if (Date.now() > TR_ENGINES.google.coolUntil) {
-    race.push(googleTranslate(text, src, target)); racers.push("google"); }
+    race.push(googleTranslate(text, src, target, raceCtl.signal)); racers.push("google"); }
   if (race.length) {
-    try { return await Promise.any(race); }
+    try { const won = await Promise.any(race); raceCtl.abort(); return won; }
     catch { /* v187 only a lost race cools engines, never the loser
                of a won race (slow failure used to disable a good
                engine for 10 minutes) */
@@ -1870,7 +1870,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.32.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.33.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -3325,8 +3325,8 @@ function rankSearchItems(items, q) {
     .sort((a, b) => b.tier - a.tier || b.score - a.score)
     .map((x) => x.it);
 }
-async function ghSearch(path) {
-  const res = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
+async function ghSearch(path, signal) { /* v260 */
+  const res = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, signal?{signal}:{}, 9000);
   if (res.status === 403 || res.status === 429) {
     const err = new Error("rate_limited"); err.rateLimited = true; throw err;
   }
@@ -4061,7 +4061,7 @@ async function loadFeed(reset, opts = {}) {
       itemByFull.set(it.full_name, it);
       feedEl.appendChild(makeCard(it));
     }
-    if (page === 1 && chan === "recommend") renderRightRail(feedPool ? feedPool.items : items);
+    /* v260 dead rightRail removed (hidden, never shown) */
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard());
     loadOk = items.length > 0; /* v203 */
   } catch {
@@ -4391,7 +4391,7 @@ function renderDetailRail(it) {
     /* v184 same-repo repaint keeps the loaded README node (and the
        focused control) — innerHTML used to wipe both, flashing the
        summary and dropping keyboard focus mid-read. */
-    const prevReadme = !railSwap ? rail.querySelector("#drSummary") : null;
+    const prevReadme = !railSwap ? rail.querySelector("#drReadme") : null; /* v260 was #drSummary: never kept */
     const keepReadme = prevReadme?.dataset.readmeLoaded === d.full_name ? prevReadme : null;
     const prevFocusId = !railSwap && rail.contains(document.activeElement)
       ? document.activeElement.id : "";
@@ -4413,7 +4413,7 @@ function renderDetailRail(it) {
       <div class="detail-rail-sec gallery-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
         <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
           ${x.t === "video" ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
-            : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
+            : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="eager" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
       <div class="detail-rail-sec"><h4>${LANG === "zh" ? "智能总结" : "Summary"}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div><h4 class="readme-digest-title">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(d)}</h4><div id="drReadme" class="readme-box" aria-busy="true"><div class="rd-skel"><span></span><span></span><span></span></div></div></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
@@ -4439,7 +4439,7 @@ function renderDetailRail(it) {
     rail.querySelector("#drLater").addEventListener("click", () => toggleLater(d));
     rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
-    if (keepReadme) rail.querySelector("#drSummary").replaceWith(keepReadme);
+    if (keepReadme) rail.querySelector("#drReadme").replaceWith(keepReadme);
     else {
       if (!wirePretranslated(rail.querySelector("#drSummary"),
             (() => { const c = summarySources(d).find((x) => x && textLang(String(x)) !== "zh"); return c ? cleanSummary(c) : readmeSummaryText(d); })(),
@@ -4513,8 +4513,7 @@ function renderNewsRail(it, rail) {
     if (b) b.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
     return;
   }
-  fetchTimeout(newsArticleUrl(it), {}, 10000) /* v191 same as mobile */
-    .then((r) => { if (!r.ok) throw new Error("article " + r.status); return r.json(); })
+  fetchNewsArticle(it) /* v260 cached */
     .then((art) => {
       if (token !== detailRailToken) return;
       rail.dataset.enriched = "1";
@@ -4623,7 +4622,7 @@ lastFeedH = feedEl.clientHeight;
 let detailToken = 0;
 async function openDetail(it) {
   if (it.kind === "news") return openNewsPost(it);
-  if (isDesktop() && currentView === "home") { detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; } /* v192 rail hidden off-home: sheet instead */
+  if (isDesktop() && currentView === "home") { renderDetailRail(it); /* v260 no forced rebuild */ $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; } /* v192 rail hidden off-home: sheet instead */
   learnTaste(it, 0.6);
   const token = ++detailToken;
   const t0 = performance.now();
@@ -6598,28 +6597,6 @@ async function renderDiscover(force = false) {
   }
 }
 
-function renderRightRail(items) {
-  const rail = $("#rightRail");
-  if (!rail || rail.dataset.done) return;
-  const byOwner = new Map();
-  for (const it of items) {
-    const cur = byOwner.get(it.owner);
-    if (!cur || it.stars > cur.stars) byOwner.set(it.owner, it);
-  }
-  const authors = [...byOwner.values()].sort((a, b) => b.stars - a.stars).slice(0, 8);
-  if (!authors.length) return;
-  rail.dataset.done = "1";
-  rail.innerHTML = `<h3>${T.hotAuthors}</h3>` + authors.map((it) => `
-    <button class="author-row" data-login="${esc(it.owner)}">
-      <img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="hide">
-      <span class="author-main"><b>${esc(it.owner)}</b><small>${esc(it.name)}</small></span>
-      <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
-    </button>`).join("");
-  rail.querySelectorAll(".author-row").forEach((row) => {
-    row.addEventListener("click", () => openProfile(row.dataset.login));
-  });
-}
-
 /* theme + settings ---------- */
 function themePref() { return document.documentElement.dataset.themePref || "system"; }
 function applyTheme(pref) {
@@ -6942,6 +6919,9 @@ function cleanNewsSummary(t) {
 /* v178: article fetch carries the list-issued HMAC signature. */
 const newsArticleUrl = (it) =>
   `/api/news?article=${encodeURIComponent(it.url)}&exp=${it.exp || 0}&sig=${it.sig || ""}`;
+/* v260 news article cache+inflight shared rail/sheet */
+const newsArtCache=new Map();
+function fetchNewsArticle(it){const u=newsArticleUrl(it);if(!newsArtCache.has(u)){const p=fetchTimeout(u,{},10000).then(r=>{if(!r.ok)throw new Error("article "+r.status);return r.json();});newsArtCache.set(u,p);p.catch(()=>newsArtCache.delete(u));if(newsArtCache.size>40)newsArtCache.delete(newsArtCache.keys().next().value);}return newsArtCache.get(u);}
 let newsFailAt = 0, newsPromise = null; /* v183 negative cache + single-flight */
 async function loadNews() {
   /* v191 partial list (some sources down) caches 60s, not 15min */
@@ -7011,7 +6991,7 @@ function newsCardHTML(it) {
 }
 function openNewsPost(it) {
   tuneNewsRatio(0.01);
-  if (isDesktop() && currentView === "home") { /* v192 rail hidden off-home */ detailRailFull = ""; renderDetailRail(it); $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; }
+  if (isDesktop() && currentView === "home") { renderDetailRail(it); /* v260 */ $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; }
   const imgLabel = T.newsImage;
   const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label gallery-label">${imgLabel}</p>
     <div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item">
@@ -7055,8 +7035,7 @@ function openNewsPost(it) {
   if (it.article_ok === false) { /* v184 no doomed signed fetch */
     bodyEl0?.querySelector(".news-loading")?.remove();
     bodyEl0?.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
-  } else fetchTimeout(newsArticleUrl(it), {}, 10000)
-    .then((r) => { if (!r.ok) throw new Error("article " + r.status); return r.json(); })
+  } else fetchNewsArticle(it) /* v260 cached */
     .then((art) => {
       if (newsToken !== openNewsPost._t || sheetId !== sheetGen) return;
       const bodyEl = bodyEl0?.isConnected ? bodyEl0 : null;
@@ -7399,16 +7378,19 @@ async function openComments(it, opts = {}) {
      nodes and drop stale completions. */
   const gen = (openComments._gen = (openComments._gen || 0) + 1);
   const sheetId = sheetGen; /* v183 */
+  let loadSeq = 0, loadCtl = null, nextCursor = null; /* v260 */
   const load = async () => {
+    const seq = ++loadSeq; loadCtl?.abort(); loadCtl = new AbortController();
     try {
-      const res = await fetchTimeout(`/api/comments?repo=${encodeURIComponent(commentKey(it))}`, { cache: "no-store" }, 9000);
+      const res = await fetchTimeout(`/api/comments?repo=${encodeURIComponent(commentKey(it))}`, { cache: "no-store", signal: loadCtl.signal }, 9000);
       if (!res.ok) throw new Error("comments " + res.status);
       const data = await res.json();
       if (Number.isFinite(data.count) && data.count >= 0)
         commentCountCache[commentKey(it)] = { n: data.count, ts: Date.now() };
       persistCommentCounts();
       paintCommentCounts();
-      if (gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
+      if (seq !== loadSeq || gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
+      nextCursor = data.next_cursor || null;
       if (titleEl) titleEl.textContent = data.count
         ? `${T.comments} · ${fmt(data.count)}` : T.comments;
       const mineHeld = heldMineList().filter((h) => String(h.repo).toLowerCase() === commentKey(it));
@@ -7418,16 +7400,33 @@ async function openComments(it, opts = {}) {
           ? data.comments.map((c) => commentNode(c, 0)).join("")
           : mineHeld.length ? "" : `<p class="comment-empty">${esc(T.commentEmpty)}</p>`) +
         /* v184 consume truncated: thread cap must be visible */
-        (data.truncated
-          ? `<p class="list-note">${esc(T.commentsTruncated((data.comments || []).length, data.count || 0))}</p>` : "");
+        (nextCursor
+          ? `<button class="btn ghost library-more" id="commentEarlier">${T.loadMore}</button>` : "");
       wireCommentActions();
+      listEl.querySelector("#commentEarlier")?.addEventListener("click", async (e) => {
+        const btn = e.currentTarget; btn.disabled = true;
+        try {
+          const r = await fetchTimeout(`/api/comments?repo=${encodeURIComponent(commentKey(it))}&before=${encodeURIComponent(nextCursor)}`, { cache: "no-store" }, 9000);
+          if (!r.ok) throw new Error("earlier");
+          const d2 = await r.json();
+          if (gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
+          nextCursor = d2.next_cursor || null;
+          const frag = document.createElement("div");
+          frag.innerHTML = (d2.comments || []).map((c) => commentNode(c, 0)).join("");
+          btn.before(...frag.childNodes);
+          wireCommentActions(btn.parentElement, true);
+          if (!nextCursor) btn.remove(); else btn.disabled = false;
+        } catch { btn.disabled = false; toast(T.loadFail); }
+      });
     } catch {
-      if (gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
+      if (seq !== loadSeq || gen !== openComments._gen || sheetId !== sheetGen || !listEl.isConnected) return;
       listEl.innerHTML = errorState(T.loadFail, "commentRetry");
       listEl.querySelector("#commentRetry")?.addEventListener("click", load); }
   };
-  const wireCommentActions = () => {
-    listEl.querySelectorAll("[data-del-held]").forEach((b) =>
+  const wireCommentActions = (root = listEl, onlyNew = false) => {
+    const qsa = (sel) => [...root.querySelectorAll(sel)].filter((el) => !onlyNew || !el.dataset.wired);
+    qsa("[data-del-held],[data-reply],[data-report-comment],[data-del-comment]").forEach((el) => el.dataset.wired = "1");
+    qsa("[data-del-held]").forEach((b) =>
       b.addEventListener("click", async () => {
         const id = Number(b.dataset.delHeld);
         const key = `delete:${id}`;
@@ -7442,14 +7441,14 @@ async function openComments(it, opts = {}) {
           } else toast(T.commentFail);
         } finally { endMutation(key); b.disabled = false; }
       }));
-    listEl.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
+    qsa("[data-reply]").forEach((b) => b.addEventListener("click", () => {
       replyTo = Number(b.dataset.reply);
       const tag = $("#commentReplyTag");
       tag.hidden = false;
       tag.textContent = T.replyTo(b.dataset.replyLogin) + " ×";
       $("#commentInput")?.focus();
     }));
-    listEl.querySelectorAll("[data-report-comment]").forEach((b) =>
+    qsa("[data-report-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
         if (!auth.user) { savePending("comment", it); openLoginSheet(it, "comment"); return; }
         const key = `report:${b.dataset.reportComment}`;
@@ -7466,7 +7465,7 @@ async function openComments(it, opts = {}) {
           if (r && r.ok && rd?.counted) load(); /* v182: 3rd report holds it — thread/count refresh now, not after cache expiry */
         } finally { endMutation(key); b.disabled = false; }
       }));
-    listEl.querySelectorAll("[data-del-comment]").forEach((b) =>
+    qsa("[data-del-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
         const key = `delete:${b.dataset.delComment}`;
         if (!beginMutation(key)) return;
@@ -7611,7 +7610,7 @@ function renderSearch() {
       /* v218 tab switch never pops the keyboard */
       if (searchQuery.trim()) runSearch(searchQuery.trim()); }));
   $("#searchClear")?.addEventListener("click", () => {
-    searchQuery = ""; lastSearch = null; searchToken++;
+    searchQuery = ""; lastSearch = null; abortSearch();
     renderSearch(); $("#searchInput")?.focus();
   });
   /* v218 restore preserved results without refetch */
@@ -7625,14 +7624,16 @@ function renderSearch() {
     const clr = $("#searchClear"); if (clr) clr.hidden = !e.target.value;
     /* v178: clearing must stale the in-flight request too, or the
        deleted query's results reappear under the empty input. */
-    if (!q) { lastSearch = null; searchToken++; $("#searchResults").innerHTML = emptyState(ICONS.search, T.searchHint); return; }
+    if (!q) { lastSearch = null; abortSearch(); $("#searchResults").innerHTML = emptyState(ICONS.search, T.searchHint); return; }
+    abortSearch(); /* v260 stale cannot paint in debounce window */
     timer = setTimeout(() => runSearch(q), 450);
   });
   $("#searchInput").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) runSearch(e.target.value.trim());
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { clearTimeout(timer); runSearch(e.target.value.trim()); }
   });
 }
-let searchToken = 0;
+let searchToken = 0, searchCtl = null; /* v260 true cancel */
+function abortSearch(){searchToken++;searchCtl?.abort();searchCtl=null;}
 function gitcodeRows(items) {
   return items.map((it) => `
     <a class="author-row" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">
@@ -7641,9 +7642,9 @@ function gitcodeRows(items) {
       <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
     </a>`).join("");
 }
-async function fetchGitcode(q, page) {
+async function fetchGitcode(q, page, signal) { /* v260 */
   const r = await fetchTimeout(
-    `/api/gitcode?q=${encodeURIComponent(q)}&p=${page}`, {}, 10000);
+    `/api/gitcode?q=${encodeURIComponent(q)}&p=${page}`, signal?{signal}:{}, 10000);
   if (!r.ok) throw new Error(`gitcode ${r.status}`); /* v218 r.ok gate */
   const data = await r.json();
   if (!data || !Array.isArray(data.items)) throw new Error("gitcode shape");
@@ -7667,7 +7668,8 @@ function paintSearchResults(data, tab, q) {
       row.addEventListener("click", () => openProfile(row.dataset.login)));
     return;
   }
-  const items = (data.items || []).filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
+  const allItems = (data.items || []).filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
+  const shownN = data.shown || 60; const items = allItems.slice(0, shownN); /* v260 slice render */
   const topicChips = (data.topics || []).length
     ? `<div class="discover-channels search-topic-chips">${data.topics.map((t) =>
         `<button class="chip discover-chip" data-search-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : "";
@@ -7680,18 +7682,22 @@ function paintSearchResults(data, tab, q) {
     ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
     : topicChips || gcHTML ? "" : emptyState(ICONS.search,
         (data.items || []).length ? T.searchBlockedAll : T.searchEmpty)) +
-    searchNote((data.items || []).length) + gcHTML;
+    searchNote((data.items || []).length) + (allItems.length > shownN ? `<button class="btn ghost library-more" id="searchMoreLocal">${T.loadMore}</button>` : "") + gcHTML;
   box.querySelectorAll("[data-search-topic]").forEach((chip) =>
     chip.addEventListener("click", () => openTopicFeed(chip.dataset.searchTopic)));
   wireWorkTiles(box, items);
   box.querySelectorAll(".work-tile").forEach((tile) =>
     tile.addEventListener("click", () =>
       openListFeed(items, tile.dataset.full, `← ${T.search}`, () => openSearch())));
+  $("#searchMoreLocal")?.addEventListener("click", () => { data.shown = shownN + 60; paintSearchResults(data, tab, q); });
   $("#gitcodeMore")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget; btn.disabled = true;
+    const tok0 = searchToken; /* v260 guard */
     try {
       const more = await fetchGitcode(q, gc.page + 1);
-      gc.items = gc.items.concat(more.items);
+      if (tok0 !== searchToken || searchQuery.trim() !== q || searchTab !== tab) return;
+      const have = new Set(gc.items.map((x) => (x.full_name||"").toLowerCase()));
+      gc.items = gc.items.concat(more.items.filter((x) => !have.has((x.full_name||"").toLowerCase())));
       gc.page = more.page; gc.has_more = !!more.has_more;
       paintSearchResults(data, tab, q); /* cache object shared */
     } catch { btn.disabled = false; toast(T.loadFail); }
@@ -7699,7 +7705,8 @@ function paintSearchResults(data, tab, q) {
 }
 async function runSearch(q) {
   if (!q) return;
-  const token = ++searchToken, tab = searchTab;
+  searchCtl?.abort(); searchCtl = new AbortController(); const signal = searchCtl.signal;
+  const token = ++searchToken, tab = searchTab; /* v260 */
   const box = $("#searchResults");
   if (lastSearch && lastSearch.q === q && lastSearch.tab === tab) {
     paintSearchResults(lastSearch.data, tab, q); return;
@@ -7709,7 +7716,7 @@ async function runSearch(q) {
     await loadFeedPool().catch(() => null);
     let data;
     if (tab === "users") {
-      const r = await ghSearch(`/search/users?q=${encodeURIComponent(q)}&per_page=30`);
+      const r = await ghSearch(`/search/users?q=${encodeURIComponent(q)}&per_page=30`, signal);
       data = { users: (r.items || []).map((u) => ({ login: u.login, avatar: u.avatar_url, type: u.type, url: u.html_url })),
         total: r.total_count, incomplete: !!r.incomplete_results };
     } else {
@@ -7726,14 +7733,14 @@ async function runSearch(q) {
           if (k && !seenRaw.has(k)) { seenRaw.add(k); raw.push(repo); }
         }
       };
-      const r = await ghSearch(`/search/repositories?q=${encodeURIComponent(ghQ)}&per_page=50`);
+      const r = await ghSearch(`/search/repositories?q=${encodeURIComponent(ghQ)}&per_page=50`, signal);
       eat(r.items);
       let ranked = rankSearchItems(raw.map(safeNorm).filter(Boolean), rankQ);
       /* v218 pagination: page 2 when the first page ranks thin */
       if (ranked.length < 20 && Number.isFinite(r.total_count) &&
           r.total_count > 50 && token === searchToken) {
         const r2 = await ghSearch(
-          `/search/repositories?q=${encodeURIComponent(ghQ)}&per_page=50&page=2`)
+          `/search/repositories?q=${encodeURIComponent(ghQ)}&per_page=50&page=2`, signal)
           .catch(() => null);
         if (r2) { eat(r2.items);
           ranked = rankSearchItems(raw.map(safeNorm).filter(Boolean), rankQ); }
@@ -7743,7 +7750,7 @@ async function runSearch(q) {
       if (ranked.length < 5 && token === searchToken) {
         const relaxed = searchGroups(q).flat().join(" OR ");
         const r3 = await ghSearch(
-          `/search/repositories?q=${encodeURIComponent(relaxed)}&per_page=50`)
+          `/search/repositories?q=${encodeURIComponent(relaxed)}&per_page=50`, signal)
           .catch(() => null);
         if (r3) { eat(r3.items);
           ranked = rankSearchItems(raw.map(safeNorm).filter(Boolean), rankQ); }
@@ -7765,7 +7772,7 @@ async function runSearch(q) {
       /* v218 GitCode as a paginated search source (repos tab) */
       let gitcode = null;
       if (tab === "repos" && q.length >= 2 && token === searchToken)
-        gitcode = await fetchGitcode(q, 1).catch(() => null);
+        gitcode = await fetchGitcode(q, 1, signal).catch(() => null);
       data = { items: ranked, topics: poolTopics, gitcode,
         total: r.total_count, incomplete: !!r.incomplete_results };
     }
@@ -7940,7 +7947,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=259");
+  const { qrMatrix } = await import("/qr.js?v=260");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
