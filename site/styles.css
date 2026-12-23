@@ -6397,3 +6397,28 @@ body:not(.view-switching) .settings-wrap{animation:none}
 .info-slide,.slide-fallback{justify-content:space-between}
 /* v262 install command row never translated, mono code text */
 .sum-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14.5px;user-select:text;-webkit-user-select:text}
+/* v263 smart plate fits a short stage (audit: install/stats
+   slide content clipped when media flexes down on short
+   screens). Compact tiers by viewport height: whole blocks
+   step down or hide, never half-cut. */
+.card .media{container-type:size}
+@container (max-height:300px){
+  .info-slide,.slide-fallback{gap:var(--sp-10);padding:var(--sp-18)}
+  .info-slide{--smart-display:clamp(22px,6cqw,30px)}
+  .info-topics,.install-hint{display:none}
+  .info-hook p{-webkit-line-clamp:3}
+}
+@media (orientation:landscape) and (min-width:600px) and (max-width:1023px) and (min-height:501px) and (max-height:900px){
+  .card-inner{display:flex;flex-direction:column;height:100%;min-height:0}
+  .card .media,.news-media{flex:none;aspect-ratio:auto;height:42svh;min-height:180px}
+  .card-info{flex:none;margin-top:auto}
+  .card .hook,.card .card-summary{-webkit-line-clamp:2}
+}
+@container (max-height:210px){
+  .info-slide,.slide-fallback{gap:var(--sp-8);padding:var(--sp-14)}
+  .info-slide{--smart-display:20px;--smart-meta:13px}
+  .info-label{min-height:0}
+  .info-meta-row{display:none}
+  .info-install code{font-size:13.5px;line-height:1.45;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+}

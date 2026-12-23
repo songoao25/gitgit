@@ -468,7 +468,8 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
   await pg.waitForSelector(".card[data-full]", { timeout: 20000 });
   await pg.waitForTimeout(600);
-  for (const vp of [{width:393,height:762},{width:375,height:667},
+  for (const vp of [{width:393,height:762},{width:390,height:664},
+      {width:375,height:667},
       {width:360,height:640},{width:844,height:390},{width:1280,height:720}]) {
     await pg.setViewportSize(vp); await pg.waitForTimeout(350);
     const m = await pg.evaluate(() => {
@@ -489,6 +490,11 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
         const r = el.getBoundingClientRect();
         if (r.height > 0 && r.bottom > innerHeight - 2)
           bad.push(el.className + ":" + Math.round(r.bottom) + ">" + innerHeight); });
+      card.querySelectorAll(".info-slide").forEach((s) => {
+        const sr = s.getBoundingClientRect();
+        [...s.children].forEach((k) => { const r = k.getBoundingClientRect();
+          if (r.height > 0 && (r.top < sr.top - 1 || r.bottom > sr.bottom + 1))
+            bad.push("slide:" + k.className + ":" + Math.round(r.bottom - sr.bottom)); }); });
       return { bad, tags: Math.round(info.querySelector(".topic-row").getBoundingClientRect().bottom) };
     });
     console.log("v261 fixture", vp.width + "x" + vp.height, JSON.stringify(m));
