@@ -7,14 +7,14 @@ English | [简体中文](README.zh-CN.md)
 ## What it adds
 
 - **Session top-bar button** — a serif `gitgit` text button in the conversation header.
-- **Left sidebar footer entry** — a gitgit row above Settings, with the v226 full-wordmark logo.
-- **Sidebar page** — the `gitgit` item in the left sidebar navigation (new logo) opens a launcher that shows the live site version and can open gitgit.
+- **Left sidebar footer entry** — a gitgit row above Settings, with the v230 git-app icon (same as site/favicon.svg).
+- **Sidebar page / native feed** — the `gitgit` item in the left sidebar navigation opens a native gitgit feed in DSH's main area: one repo per screen, channel chips, search, ↑↓ paging, install command, expandable summary and a `?repo=` web deep link.
 - **Keyboard shortcut** — ⌘⇧⌥G on macOS Desktop, Ctrl+Shift+Alt+G on Windows / Linux Desktop. Rebind it in Settings → General → shortcut settings.
 - **Plugin-page switches** — the "快捷入口" block on the Plugins → gitgit quick access page switches all four entry points independently. Changes apply immediately and live in localStorage on this device. Restore defaults turns all four back on.
 - **Opening follows DSH itself** — there is no second preference. DSH's General → Open chat links in drives it: In-App Sidebar opens gitgit in DSH's right-sidebar browser beside your conversation; Default Browser opens the system browser.
 - **gitgit_search tool** — lets the agent search GitHub repositories through gitgit's server-side /api/gh endpoint. gitgit applies its own search filtering there, so the plugin does not carry or bypass that list.
 
-The plugin never copies or preloads the site: every entry asks DSH's built-in browser to load the live [gitgit.songsong.win](https://gitgit.songsong.win), so site deployments and the hourly feed are visible without a plugin release.
+The native feed fetches `https://gitgit.songsong.win/feed.json` once per mount (`no-store` + timestamp, 20 s timeout) — no polling, no timers; Refresh fetches it again. Other entry points still ask DSH's built-in browser to load the live [gitgit.songsong.win](https://gitgit.songsong.win). Nothing is copied or bundled as a static site.
 
 ## Install
 
@@ -29,13 +29,13 @@ cd dsh-plugin
 npm pack                # produces dsh-gitgit-0.1.0.tgz
 ```
 
-The package uses the standard DSH bundle layout: `cordis.patch.yml` inserts the Host row, `dsh.client` loads `client.js`, and `locale/*.json`, `icon.svg` (the v226 wordmark outline), and `docs/DETAIL*.md` feed the Plugin Manager display. Configuration is rendered in the plugin page's `plugins.bundle.config` slot.
+The package uses the standard DSH bundle layout: `cordis.patch.yml` inserts the Host row, `dsh.client` loads `client.js`, and `locale/*.json`, `icon.svg` (the v230 git squircle from site/favicon.svg), and `docs/DETAIL*.md` feed the Plugin Manager display. Configuration is rendered in the plugin page's `plugins.bundle.config` slot.
 
 ## Use
 
-1. In a session, click the gitgit button in the top bar or the gitgit row above Settings in the left sidebar; the gitgit sidebar page works too.
-2. Or press ⌘⇧⌥G (macOS) / Ctrl+Shift+Alt+G (Windows, Linux) on Desktop.
-3. gitgit opens in the right-sidebar browser. The URL bar and toolbar are DSH's normal browser controls.
+1. The top-bar and sidebar-footer gitgit entries open the gitgit site in the right-sidebar browser. The gitgit item in the left sidebar navigation opens the native feed in DSH's main area.
+2. Native feed: channel chips, search across repo/description/topics, Previous/Next buttons or ↑↓ keys, an expandable summary, a copyable install command and a "View on gitgit web" deep link (`?repo=`).
+3. On Desktop press ⌘⇧⌥G (macOS) / Ctrl+Shift+Alt+G (Windows, Linux).
 4. Switch entries on the Plugins → gitgit quick access page. To change where links open, use DSH's own Open chat links in setting.
 
 On a Web surface without the built-in browser, an entry falls back to a new tab.
@@ -57,7 +57,7 @@ each result. If the site returns no items, the tool reports zero matches.
 - [Plugin-page configuration block](docs/screenshots/06-plugin-config.png)
 - [Plugin detail page in the Plugins page](docs/screenshots/07-plugin-detail.png)
 - [Plugin configuration at 760×800](docs/screenshots/08-plugin-config-760x800.png)
-- [Sidebar page: gitgit launcher](docs/screenshots/09-sidebar-page.png)
+- [Sidebar page: native gitgit feed](docs/screenshots/09-sidebar-page.png)
 
 See [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for the real-host verification record (Chinese).
 

@@ -52,8 +52,9 @@ GitHub, Inc. or the Git project.
 ## DSH plugin
 
 The repository also ships a DeepSeek Harness plugin in [`dsh-plugin/`](dsh-plugin/README.md).
-It adds a session top-bar text button, a left sidebar footer entry, a gitgit
-sidebar page, a desktop shortcut, and a `gitgit_search` agent tool. All four
+It adds a session top-bar text button, a left sidebar footer entry, a native
+gitgit feed (channels, search, ↑↓ paging, copyable install commands), a desktop
+shortcut, and a `gitgit_search` agent tool. All four
 entry points switch on the Plugins → gitgit quick access page
 (`plugins.bundle.config`, not Settings); link opening follows DSH's own
 link-opening setting. It is built to DSH's bundle format and tested against

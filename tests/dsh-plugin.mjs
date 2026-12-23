@@ -57,17 +57,20 @@ check('locale display metadata and detail documents', () => {
   }
 });
 
-check('v226 wordmark icon and detail artwork are self-contained and correctly sized', () => {
+check('v230 git squircle icon and detail artwork are self-contained and correctly sized', () => {
   const icon = read('icon.svg');
-  assert.ok(icon.includes('width="36"') && icon.includes('height="36"') && icon.includes('viewBox="0 0 36 36"'));
-  assert.ok(!/<script|<text|<image|href=|<foreignObject/i.test(icon));
+  const site = readFileSync(path.join(root, 'site/favicon.svg'), 'utf8');
+  assert.ok(icon.includes('width="36"') && icon.includes('height="36"') && icon.includes('viewBox="0 0 512 512"'));
+  assert.ok(!/<script|<image|href=|<foreignObject/i.test(icon));
   assert.ok(icon.includes('linearGradient') && icon.includes('#0265ff') && icon.includes('#9144ce'));
-  assert.ok(icon.includes('translate(18 18) scale('));
+  assert.ok(icon.includes('clipPath') && icon.includes('font-weight="800"') && icon.includes('>git</text>'));
+  assert.ok(!icon.includes('>gitgit</text>'));
+  assert.equal(icon.replace(/^<svg[^>]*>/, ''), site.replace(/^<svg[^>]*>/, ''), 'icon geometry must be the site favicon source');
   const preview = read('docs/preview.svg');
   assert.ok(preview.includes('width="640"') && preview.includes('height="300"') && preview.includes('viewBox="0 0 640 300"'));
-  assert.ok(!/<script|<text|<foreignObject|<image/i.test(preview));
+  assert.ok(!/<script|<foreignObject|<image/i.test(preview));
   for (const match of preview.matchAll(/href="([^"]*)"/g)) assert.ok(match[1].startsWith('#'), 'preview href must stay inside the document');
-  assert.ok(preview.includes('#gitgit-logo') && preview.includes('#gitgit-word'));
+  assert.ok(preview.includes('#gitgit-logo') && preview.includes('#gitgit-word') && preview.includes('>git</text>'));
 });
 
 check('acceptance screenshots are present', () => {
@@ -87,6 +90,7 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes('linkOpening') && js.includes('ui-chat'));
   assert.ok(js.includes('linkOpeningSource.getSnapshot'));
   assert.ok(js.includes('panel: true'));
+  assert.ok(js.includes('GIT_ICON_CLIP') && js.includes('clipPath'));
   assert.ok(!js.includes('setInterval') && !js.includes('setTimeout'));
   assert.ok(js.includes('ctx.shortcuts.register'));
   assert.ok(js.includes("role: 'switch'"));
@@ -94,10 +98,26 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes('data-gitgit-entry'));
   assert.ok(!js.includes('dsh-client-ui-primitives'));
   assert.ok(js.includes('sidebarRight.openTab') && js.includes("'browser'"));
-  assert.ok(js.includes('window.open(SITE_URL'));
+  assert.ok(js.includes('window.open(target'));
   assert.ok(js.includes("localStorage"));
   execFileSync(process.execPath, ['--check', path.join(dir, 'client.js')]);
   execFileSync(process.execPath, ['--check', path.join(dir, 'index.js')]);
+});
+
+
+check('native gitgit feed UI contract', () => {
+  const js = read('client.js');
+  assert.ok(js.includes("new XMLHttpRequest"), 'native feed should load via XHR');
+  assert.ok(js.includes("feed.json?t="), 'native feed loads the live feed.json with a cache buster');
+  assert.ok(!js.includes('styles.css?v='), 'old HTML quick home must be gone');
+  assert.ok(js.includes('gg-native') && js.includes('gg-repo'));
+  assert.ok(js.includes("role: 'group', 'aria-label': tr('native.channels')"), 'channels are labelled buttons');
+  assert.ok(js.includes('ArrowUp') && js.includes('ArrowDown'), 'arrow-key paging');
+  assert.ok(js.includes('event.key') && js.includes('event.preventDefault()'));
+  assert.ok(js.includes('prefers-reduced-motion'), 'reduced motion design');
+  assert.ok(js.includes('?repo=') && js.includes('encodeURIComponent(item.full_name)'), 'repo deep link');
+  assert.ok(js.includes("aria-live") && js.includes('aria-busy'), 'feed state is announced');
+  assert.ok(js.includes('gg-search') && js.includes('topics'), 'search covers name/description/topics');
 });
 
 check('host tool schema and no own sensitive-word list', () => {
