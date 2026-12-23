@@ -1,0 +1,387 @@
+{
+  "schemaVersion": 1,
+  "version": "0.1.0",
+  "status": "draft-p2-seed",
+  "owner": "Muse (source/semantics) / DSH (normalization+build)",
+  "updated": "2026-12-23",
+  "generatedFrom": "site/app.js ICONS @ v255",
+  "library": "svg-icons",
+  "$description": "SVG 图形源库（P2a 种子）：当前 25 个 UI 图标全部为 Octicons 16 网格官方路径；品牌/应用图标待 P2b。",
+  "items": [
+    {
+      "id": "star",
+      "path": "svg/star.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 407,
+      "sha256": "9e8f13a593b8c3eff226c346fdad1621e655ff23a589f3f77bf6345c617bddfe"
+    },
+    {
+      "id": "star-outline",
+      "path": "svg/star-outline.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 629,
+      "sha256": "f827ac050e0923e7fc6e1b7df40d29b47c541148e1c562ae0f934aeafb9eff6b"
+    },
+    {
+      "id": "fork",
+      "path": "svg/fork.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 513,
+      "sha256": "f3b664ff98c98f947b1045e0b3989a3db2c36d02963b50fdfa12612755e6fd39"
+    },
+    {
+      "id": "share",
+      "path": "svg/share.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 465,
+      "sha256": "a7872e97f51347b1bff1d93ef5bae092933c383a2951646a48c18b955dc56916"
+    },
+    {
+      "id": "code",
+      "path": "svg/code.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 485,
+      "sha256": "d10ebf81febd5e662aadb770bf7565c6449c59ca37fb1581ec101cd4bb8356b2"
+    },
+    {
+      "id": "github",
+      "path": "svg/github.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 880,
+      "sha256": "5b5975a95d6fc32903a50925b4b024023ee1b8942f1c20c5192f8e89bda883c2"
+    },
+    {
+      "id": "search",
+      "path": "svg/search.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 335,
+      "sha256": "873f018f61c8a5b40de61e444e783a11fbe039a9acc3cfc0c988376621869d47"
+    },
+    {
+      "id": "bell",
+      "path": "svg/bell.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 689,
+      "sha256": "4b7cb5ac7b2c56cc1e721f03bd65113ca48c06dca8126de69a792d55840c1d5c"
+    },
+    {
+      "id": "compass",
+      "path": "svg/compass.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 837,
+      "sha256": "d4e2d055c4ae060a65580e7e94be111e0ade1dbabd5d856b84ee608ad31e8488"
+    },
+    {
+      "id": "clock",
+      "path": "svg/clock.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 339,
+      "sha256": "387460af13cf041114b93df07d0fea0251505f026ee3d13a2a1d473f698abcf4"
+    },
+    {
+      "id": "bookmark",
+      "path": "svg/bookmark.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 397,
+      "sha256": "0d702708dbae2e211d601b5f09250449764a630c8f09cc239ad7ad5541711d6a"
+    },
+    {
+      "id": "person",
+      "path": "svg/person.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 368,
+      "sha256": "40c15a40fc56f22abfabf8c5bdd521bd242f9904c853456fca0f7f024147f073"
+    },
+    {
+      "id": "info",
+      "path": "svg/info.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 406,
+      "sha256": "7353dd78e1370bbb5685bec4936d831f2643b194493b1b08964d4ba7c73f0695"
+    },
+    {
+      "id": "gear",
+      "path": "svg/gear.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 2482,
+      "sha256": "d0c8d7e0d54a54409a422f97e2ca16ed60777ff94a9eafaecce2607b085067a4"
+    },
+    {
+      "id": "back",
+      "path": "svg/back.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 318,
+      "sha256": "3b13bf3b0840d04389e5860e4d5b29c6b1fe56b8a6222f471a8ed11a903743ca"
+    },
+    {
+      "id": "close",
+      "path": "svg/close.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 428,
+      "sha256": "70d4a6ec356a96602140beab8c4d8c6bd61f2de431562487cd191dded276d152"
+    },
+    {
+      "id": "check",
+      "path": "svg/check.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 321,
+      "sha256": "945cb765a3befe991493513092b87edf3652c161f54d2b69d411d259a5958cc0"
+    },
+    {
+      "id": "plus",
+      "path": "svg/plus.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 296,
+      "sha256": "7572fd42dd61dbf1f25db63a2da497252c44542a4392072f916067d93344c9a8"
+    },
+    {
+      "id": "detail",
+      "path": "svg/detail.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 420,
+      "sha256": "b8904d7d12008b804bdce0c42c7e0afaf34376fa69d12a523c5025edce0553e5"
+    },
+    {
+      "id": "image",
+      "path": "svg/image.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 579,
+      "sha256": "67462c9e957480ec5e31468013ea1f5b47eba059240406a80a92aed007bfba00"
+    },
+    {
+      "id": "translate",
+      "path": "svg/translate.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 849,
+      "sha256": "017405dece577d03c39f29c95f0ad2fdd070116fa71e99606d0ee9755a19cf7d"
+    },
+    {
+      "id": "home-plus",
+      "path": "svg/home-plus.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 591,
+      "sha256": "763cb99a509091e6884f11a561f20eb503051381db277388fbc311f6534e6fa6"
+    },
+    {
+      "id": "comment",
+      "path": "svg/comment.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 492,
+      "sha256": "178d69ca092d2d9957f358cb472fdfbef867e8d93d09fa5a4802302e2f156c83"
+    },
+    {
+      "id": "book",
+      "path": "svg/book.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 612,
+      "sha256": "8421a82e40bc0061c512166f5aebc51f9c449399bfe1fe37591ca1747eac9034"
+    },
+    {
+      "id": "swipe",
+      "path": "svg/swipe.svg",
+      "viewBox": "0 0 16 16",
+      "grid": 16,
+      "kind": "octicons",
+      "license": "MIT",
+      "source": {
+        "repo": "primer/octicons",
+        "commit": "unrecorded",
+        "note": "官方 16 网格路径；上游 commit 待锁版"
+      },
+      "bytes": 427,
+      "sha256": "68c24e0415b8932c2589d3d0834ed5c4f409a16384e46d183479c71841223aa4"
+    }
+  ]
+}

@@ -100,7 +100,7 @@ design-system/
 | tokens | DTCG `$type`/`$value`；primitive → semantic 引用；light/dark 两套语义值 |
 | components | `selector` 或入口、`source`、`variants[]`、`states[]`、`tokensUsed[]`、`a11y{role,keyboard[],minTargetPx}`、`sizes[]`、`gestures[]`、`actions[]` |
 | files | `path`、`kind`、`mime`、`bytes`、`sha256`、`dimensions?`、`license`、`source`、`generatedBy?`、`consumers[]` |
-| icons | `names{zh,en}`、`aliases[]`、`category`、`svgId`、`defaultSize`、`usage` |
+| icons | `names{zh,en}`、`aliases[]`、`category`、`svgId`、`runtimeKey`（迁移期保留现行键名）、`defaultSize`、`usage` |
 | svg-icons | `path`、`viewBox`、`grid`、`license`、`source`、`sha256`、`optimized` |
 | interactions | `trigger`、`states[]`、`feedback{tokenRefs}`、`keyboard`、`touch`、`reducedMotion`、`components[]` |
 | motion | `springs{damping,stiffness,mass}` / `durations` / `easings`、`recipes{from,to,properties,reducedMotion}`；只允许 transform/opacity（颜色插值除外） |
@@ -173,9 +173,10 @@ design-system/
 
 - ✅ P1a 代码：`tokens/semantic.tokens.json`（22 个语义色 + 7 个圆角；按 live v255 显式 `html[data-theme]` 最终级联取值）；零依赖 `build.mjs` 生成 `generated/tokens.css`（带源哈希 / DO NOT EDIT / 三层主题选择器）；`tests/design-system.mjs` 10 项通过。
 - ✅ 独立对比度重算：15 组必过对 × 深/浅 = 30 通过；4 组已知缺口（accent/card-2 深 4.06/浅 4.45、star/card-2 浅 4.17、danger/card-2 浅 4.50、success/card-2 浅 4.36）已明示，冻结不改，等待单独视觉修正。
+- ✅ P2a 图标代码：从 live v255 `site/app.js` 的 25 个 Octicons 抽成 `libraries/svg-icons/svg/*.svg`（16 网格、currentColor、sha256/字节/MIT 许可/来源）+ `libraries/icons/manifest.json`（语义中英文名、分类、aliases、runtimeKey）；`build-icons.mjs` 生成 `generated/icons.js`（`window.GGDesign.icons`）并校验 SVG lint、sha256、与现行 `ICONS` **25 个路径逐字一致**；`tests/design-system.mjs` 共 17 项通过。上游 commit 仍标 unrecorded，待锁版。
 - ⚠️ 待 Muse 接入：`generated/tokens.css` **尚未**放到 `site/design/tokens.css`，`index.html` 未引用；旧变量仍在 `styles.css` 定义。需先做 computed 对拍 + 截图矩阵再切换。
 - ⚠️ 新发现待拍板：系统浅色路径（无 `data-theme`）的 `--muted=#656d76`、`--star=#bf8700` 与显式 `html[data-theme=light]` 的 `#59636e`/`#9a6700` 不同；本种子按显式浅色统一，接入前需真实 computed 采样确认。
-- ⏭️ 未做：真实浏览器 computed/截图 diff（P1b）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标/P2、动效/动画/交互/P3、组件/文件/P4、手势/动作/P5、旧文档归档/P6。
+- ⏭️ 未做：真实浏览器 computed/截图 diff（P1b）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标接入站点/运行时（P2b，本分支只到源库+生成器+清单）、品牌图标、动效/动画/交互/P3、组件/文件/P4、手势/动作/P5、旧文档归档/P6。
 
 ---
 本 RFC 由 DSH 起草，Muse 评审；数据来源为 2026-12-23 main `4a1041e` / v255 的只读审计与 P1a 本地验证，无凭据/个人信息入库。

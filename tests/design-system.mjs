@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Zero-dependency behavior checks for the design-system P1 seed. */
-import { readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,5 +46,42 @@ try {
   res = spawnSync(node, [build, '--out', join(dir, 'out.css')], { encoding: 'utf8' });
   check('build outputs identical bytes (deterministic)', res.status === 0 && readFileSync(join(dir, 'out.css'), 'utf8') === css);
 } finally { rmSync(dir, { recursive: true, force: true }); }
+
+/* P2a icons / SVG semantic library */
+const iconManifest = JSON.parse(readFileSync(join(root, 'design-system/libraries/icons/manifest.json'), 'utf8'));
+const svgManifest = JSON.parse(readFileSync(join(root, 'design-system/libraries/svg-icons/manifest.json'), 'utf8'));
+const svgFiles = readdirSync(join(root, 'design-system/libraries/svg-icons/svg')).filter((f) => f.endsWith('.svg'));
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+check('P2a: 25 SVG files + 25 semantic icons + 25 svg manifest items', svgFiles.length === 25 && iconManifest.items.length === 25 && svgManifest.items.length === 25);
+let svgOk = true; const svgById = {};
+for (const item of svgManifest.items) {
+  const raw = readFileSync(join(root, 'design-system/libraries/svg-icons', item.path), 'utf8');
+  svgById[item.id] = raw;
+  if (sha(raw) !== item.sha256 || !/viewBox="0 0 16 16"/.test(raw) || !/fill="currentColor"/.test(raw) || /<script|<style|<foreignObject|href\s*=|url\(/i.test(raw)) { svgOk = false; console.error('  bad svg', item.id); }
+}
+check('P2a: every SVG is 16-grid currentColor, sha256 matches, no script/style/external refs', svgOk);
+let iconsOk = new Set(svgManifest.items.map((i) => i.id)).size === 25; const seenIds = new Set(), seenKeys = new Set();
+for (const item of iconManifest.items) {
+  if (!item.names?.zh || !item.names?.en || !item.category || !item.description) iconsOk = false;
+  if (seenIds.has(item.id) || seenKeys.has(item.runtimeKey) || !svgById[item.svgId]) iconsOk = false;
+  seenIds.add(item.id); seenKeys.add(item.runtimeKey);
+}
+check('P2a: semantic icons unique, named zh/en, each svgId exists', iconsOk && seenIds.size === 25 && seenKeys.size === 25);
+const legacyRows = {};
+for (const m of readFileSync(join(root, 'site/app.js'), 'utf8').matchAll(/^  ([a-zA-Z0-9]+): _oct\("([^"]+)"\),?$/gm)) legacyRows[m[1]] = m[2];
+const runtimeKeys = new Set(iconManifest.items.map((i) => i.runtimeKey));
+check('P2a: all 25 legacy ICONS keys covered with byte-identical path data', Object.keys(legacyRows).length === 25 && Object.entries(legacyRows).every(([k, d]) => runtimeKeys.has(k) && svgById[iconManifest.items.find((i) => i.runtimeKey === k).svgId].includes('d="' + d + '"')));
+const iconBuild = join(root, 'design-system/build-icons.mjs');
+let ires = spawnSync(node, [iconBuild, '--check'], { encoding: 'utf8' });
+check('P2a: build-icons --check passes (25 icons, SVG lint, sha256, legacy parity)', ires.status === 0 && /PASS design icons check: 25 icons/.test(ires.stdout), (ires.stderr || ires.stdout).slice(0, 300));
+const idir = mkdtempSync(join(tmpdir(), 'gg-ds-icons-'));
+try {
+  const out = join(idir, 'icons.js');
+  writeFileSync(out, readFileSync(join(root, 'design-system/generated/icons.js'), 'utf8') + '\n/* tampered */\n');
+  ires = spawnSync(node, [iconBuild, '--check', '--out', out], { encoding: 'utf8' });
+  check('P2a: build-icons --check rejects drift', ires.status !== 0 && /drift/.test(ires.stderr), (ires.stderr || ires.stdout).slice(0, 200));
+  ires = spawnSync(node, [iconBuild, '--out', join(idir, 'out.js')], { encoding: 'utf8' });
+  check('P2a: build-icons deterministic', ires.status === 0 && readFileSync(join(idir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/icons.js'), 'utf8'));
+} finally { rmSync(idir, { recursive: true, force: true }); }
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');

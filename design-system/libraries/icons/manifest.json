@@ -1,0 +1,391 @@
+{
+  "schemaVersion": 1,
+  "version": "0.1.0",
+  "status": "draft-p2-seed",
+  "owner": "Muse (source/semantics) / DSH (normalization+build)",
+  "updated": "2026-12-23",
+  "generatedFrom": "site/app.js ICONS @ v255",
+  "library": "icons",
+  "$description": "UI 图标语义库（P2a 种子）：何时用哪个；几何在 svg-icons。runtimeKey 保留现行 ICONS 键名以便零行为迁移。",
+  "items": [
+    {
+      "id": "star",
+      "names": {
+        "zh": "已星标",
+        "en": "Starred"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "star",
+      "runtimeKey": "star",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "已星标星形（填充）"
+    },
+    {
+      "id": "star-outline",
+      "names": {
+        "zh": "星标",
+        "en": "Star"
+      },
+      "aliases": [
+        "starOutline"
+      ],
+      "category": "action",
+      "svgId": "star-outline",
+      "runtimeKey": "starOutline",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "未星标轮廓"
+    },
+    {
+      "id": "fork",
+      "names": {
+        "zh": "复刻",
+        "en": "Fork"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "fork",
+      "runtimeKey": "fork",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "复刻仓库"
+    },
+    {
+      "id": "share",
+      "names": {
+        "zh": "分享",
+        "en": "Share"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "share",
+      "runtimeKey": "share",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "分享/海报"
+    },
+    {
+      "id": "code",
+      "names": {
+        "zh": "代码",
+        "en": "Code"
+      },
+      "aliases": [],
+      "category": "content",
+      "svgId": "code",
+      "runtimeKey": "code",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "代码/安装命令"
+    },
+    {
+      "id": "github",
+      "names": {
+        "zh": "GitHub",
+        "en": "GitHub"
+      },
+      "aliases": [],
+      "category": "brand",
+      "svgId": "github",
+      "runtimeKey": "github",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "跳转 GitHub"
+    },
+    {
+      "id": "search",
+      "names": {
+        "zh": "搜索",
+        "en": "Search"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "search",
+      "runtimeKey": "search",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "搜索"
+    },
+    {
+      "id": "bell",
+      "names": {
+        "zh": "通知",
+        "en": "Notifications"
+      },
+      "aliases": [],
+      "category": "nav",
+      "svgId": "bell",
+      "runtimeKey": "bell",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "通知"
+    },
+    {
+      "id": "compass",
+      "names": {
+        "zh": "发现",
+        "en": "Discover"
+      },
+      "aliases": [],
+      "category": "nav",
+      "svgId": "compass",
+      "runtimeKey": "compass",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "发现"
+    },
+    {
+      "id": "clock",
+      "names": {
+        "zh": "历史",
+        "en": "History"
+      },
+      "aliases": [],
+      "category": "nav",
+      "svgId": "clock",
+      "runtimeKey": "clock",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "历史"
+    },
+    {
+      "id": "bookmark",
+      "names": {
+        "zh": "稍后看",
+        "en": "Watch later"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "bookmark",
+      "runtimeKey": "bookmark",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "稍后看/收藏"
+    },
+    {
+      "id": "person",
+      "names": {
+        "zh": "我的主页",
+        "en": "Profile"
+      },
+      "aliases": [],
+      "category": "nav",
+      "svgId": "person",
+      "runtimeKey": "person",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "个人主页"
+    },
+    {
+      "id": "info",
+      "names": {
+        "zh": "信息",
+        "en": "Info"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "info",
+      "runtimeKey": "info",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "信息/关于"
+    },
+    {
+      "id": "gear",
+      "names": {
+        "zh": "设置",
+        "en": "Settings"
+      },
+      "aliases": [],
+      "category": "nav",
+      "svgId": "gear",
+      "runtimeKey": "gear",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "设置"
+    },
+    {
+      "id": "back",
+      "names": {
+        "zh": "返回",
+        "en": "Back"
+      },
+      "aliases": [],
+      "category": "nav",
+      "svgId": "back",
+      "runtimeKey": "back",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "返回"
+    },
+    {
+      "id": "close",
+      "names": {
+        "zh": "关闭",
+        "en": "Close"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "close",
+      "runtimeKey": "close",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "关闭面板"
+    },
+    {
+      "id": "check",
+      "names": {
+        "zh": "完成",
+        "en": "Check"
+      },
+      "aliases": [],
+      "category": "status",
+      "svgId": "check",
+      "runtimeKey": "check",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "完成/已选"
+    },
+    {
+      "id": "plus",
+      "names": {
+        "zh": "关注/添加",
+        "en": "Follow/Add"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "plus",
+      "runtimeKey": "plus",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "关注/添加"
+    },
+    {
+      "id": "detail",
+      "names": {
+        "zh": "详情",
+        "en": "Details"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "detail",
+      "runtimeKey": "detail",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "打开详情"
+    },
+    {
+      "id": "image",
+      "names": {
+        "zh": "图片",
+        "en": "Image"
+      },
+      "aliases": [],
+      "category": "content",
+      "svgId": "image",
+      "runtimeKey": "image",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "图片/媒体"
+    },
+    {
+      "id": "translate",
+      "names": {
+        "zh": "翻译",
+        "en": "Translate"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "translate",
+      "runtimeKey": "translate",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "翻译"
+    },
+    {
+      "id": "home-plus",
+      "names": {
+        "zh": "首页添加入口",
+        "en": "Home plus"
+      },
+      "aliases": [
+        "homePlus"
+      ],
+      "category": "nav",
+      "svgId": "home-plus",
+      "runtimeKey": "homePlus",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "首页添加入口"
+    },
+    {
+      "id": "comment",
+      "names": {
+        "zh": "评论",
+        "en": "Comment"
+      },
+      "aliases": [],
+      "category": "action",
+      "svgId": "comment",
+      "runtimeKey": "comment",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "评论"
+    },
+    {
+      "id": "book",
+      "names": {
+        "zh": "文档",
+        "en": "Docs"
+      },
+      "aliases": [],
+      "category": "content",
+      "svgId": "book",
+      "runtimeKey": "book",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "文档/指南"
+    },
+    {
+      "id": "swipe",
+      "names": {
+        "zh": "滑动切卡",
+        "en": "Swipe"
+      },
+      "aliases": [],
+      "category": "gesture",
+      "svgId": "swipe",
+      "runtimeKey": "swipe",
+      "defaultSize": 20,
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "滑动切换"
+    }
+  ]
+}
