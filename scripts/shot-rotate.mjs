@@ -70,11 +70,18 @@ for (let k = 0; targets.length < 4; k++) {
 for (let i = 0; i < targets.length; i++) {
   for (let k = 0; k < 40; k++) {
     const it = feed.items.find((x) => x.full_name === targets[i]);
-    const url = (it?.media_list || []).find((m) => m.t === "img" && m.u)?.u;
+    /* v266: preflight the media that actually renders FIRST
+       (a demo GIF can lead the carousel while a later img is
+       small — PaddleOCR gif never settled, gate hard-failed) */
+    const url = (it?.media_list || []).find((m) => (m.t === "img" || m.t === "gif") && m.u)?.u;
     let ok = false;
-    try { const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(12000) });
+    try { const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(20000) });
+      const len = Number(r.headers.get("content-length") || 0);
       ok = r.ok && (r.headers.get("content-type") || "").startsWith("image")
-        && Number(r.headers.get("content-length") || 0) < 6_000_000; /* v256 9.5MB GIF never settles in gate */ } catch {}
+        && (len ? len < 6_000_000
+                : (await r.arrayBuffer()).byteLength < 6_000_000);
+      /* v256 9.5MB GIF never settles in gate; v266 chunked
+         responses hid the size, so measure the body then */ } catch {}
     if (ok) break;
     const cand = withMedia[hash(`v${VER}:alt${i}:${k}`) % withMedia.length].full_name;
     if (!targets.includes(cand)) targets[i] = cand;
@@ -97,7 +104,7 @@ function proxyImageFor(target) {
   const url = route.request().url();
   /* only the settled target's real cover (+avatars) is fetched;
      neighbour preloads 404 fast instead of proxying the pool */
-  if (/raw\.githubusercontent\.com\/.*README/i.test(url))
+  if (/raw\.githubusercontent\.com\/.*\/README(\.[a-z-]+)?($|\?)/i.test(url)) /* v266: /README/ in an image path is not a README file (PaddleOCR gif) */
     return route.fulfill({ contentType: "text/plain",
       body: "# Project\n\nA useful open source project that helps developers work faster every day.\n\n## Features\n\nFast local search, offline reading and a clean interface for everyone.\n\n## Usage\n\nOpen the app, pick a project and start reading right away.\n" });
   if (!url.includes(target) && !allowed.has(url)
@@ -133,7 +140,7 @@ async function shot(name, viewport, theme, lang, target) {
        too, but the gate fixture must model the real route) */
     if (u.pathname === "/api/media") {
       const target2 = decodeURIComponent(u.searchParams.get("u") || "");
-      if (/README/i.test(target2)) return r.fulfill({ contentType: "text/plain",
+      if (/\/README(\.[a-z-]+)?($|\?)/i.test(target2)) /* v266 same */ return r.fulfill({ contentType: "text/plain",
         body: "# Project\n\nA useful open source project that helps developers work faster every day.\n\n## Features\n\nFast local search, offline reading and a clean interface for everyone.\n\n## Usage\n\nOpen the app, pick a project and start reading right away.\n" });
       try { const res = await fetch(target2, { redirect: "follow",
           signal: AbortSignal.timeout(20000) });

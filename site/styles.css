@@ -6567,3 +6567,14 @@ body.view-switching .settings-card,body.view-switching .menu-list{
    still lands it below the status bar, unchanged. */
 .skip-link{transform:translateY(calc(-100% - var(--safe-top) - var(--sp-24)))}
 .skip-link:focus-visible{transform:none}
+/* v266 icon letter-fallback fix (松松真机 图标变 G): iOS default
+   apple-touch paths + outlined favicon.svg. Plus landscape smart
+   plate density: short stage + no install command left the plate
+   38% covered (witr fixture); roomy tier only when no command
+   box competes for the height, compact tier unchanged with one. */
+@container (max-height:340px) and (min-width:400px){
+  .info-slide:not(:has(.install-cmd)){gap:var(--sp-14);padding:var(--sp-18) var(--sp-24)}
+  .info-slide:not(:has(.install-cmd)) .smart-does{font-size:21px;line-height:1.5;-webkit-line-clamp:3}
+  .info-slide:not(:has(.install-cmd)) .info-topics{display:flex}
+  .info-slide:not(:has(.install-cmd)) .smart-meta{font-size:15px;max-height:none;flex-wrap:wrap}
+}

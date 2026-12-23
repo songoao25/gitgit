@@ -722,6 +722,13 @@ def _deploy_staged(args, ver, staging, manifest):
                 si, _hi, ib = fetch_full(f"{SITE}/{rel}?v={ver}")
                 if si != 200 or sha256_bytes(ib) != local_sha(f"site/{rel}"):
                     problems.append(f"icon {rel} sha256")
+            # v266: iOS default-probe paths must serve the git bytes
+            # unversioned — missing them = letter-G fallback tile.
+            for rel in ("apple-touch-icon.png",
+                        "apple-touch-icon-precomposed.png"):
+                si, _hi, ib = fetch_full(f"{SITE}/{rel}")
+                if si != 200 or sha256_bytes(ib) != local_sha(f"site/{rel}"):
+                    problems.append(f"icon {rel} sha256")
             sm, _hm, mb = fetch_full(f"{SITE}/manifest.webmanifest?v={ver}")
             if sm != 200 or sha256_bytes(mb) != local_sha("site/manifest.webmanifest"):
                 problems.append("manifest sha256")
