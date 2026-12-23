@@ -984,8 +984,9 @@ export async function sessionGate(env, request, { privateGet = false } = {}) {
   if (!sess) return { response: json({ error: "unauthorized" }, 401) };
   const refreshed = await refreshSessionToken(env, sess);
   if (refreshed.state === "dead")
-    return { response: json({ error: "unauthorized", status: 401 }, 401,
-      [["Set-Cookie", sessionCookie("", 0)],
-       ["Set-Cookie", legacySessionCookieClear()]]) };
+    /* v254 #12 P0: invalid_grant may be the concurrent-rotation
+       LOSER; clearing here can wipe the winner's fresh cookie.
+       401 without clear — re-login overwrites if truly dead. */
+    return { response: json({ error: "unauthorized", status: 401 }, 401) };
   return { sess, headers: refreshed.headers };
 }

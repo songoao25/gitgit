@@ -45,9 +45,16 @@ async function meResponse(env, sess, configured) {
   const deadline = makeDeadline(HANDLER_BUDGET_MS.me);
   const refreshed = await refreshSessionToken(env, sess);
   if (refreshed.state === "dead")
-    return json({ configured, user: null, starred: [], starred_ok: false }, 200,
-      [["Set-Cookie", sessionCookie("", 0)],
-       ["Set-Cookie", legacySessionCookieClear()]]);
+    /* v254 #12: loser invalid_grant must not clear winner cookie */
+    return json({ configured, user: null, starred: [], starred_ok: false }, 200);
+  if (refreshed.state === "kept" && sess.token_exp &&
+      sess.token_exp <= Math.floor(Date.now() / 1000))
+    /* v254 #12 P0: transient refresh failure + expired access:
+       do NOT call GitHub legs (401 would clear the session and
+       discard the refresh token). 503 retryable, cookie kept. */
+    return json({ configured, user: { id: sess.uid, login: sess.login,
+      avatar: sess.avatar }, starred: [], starred_ok: false,
+      retryable: true }, 503);
   const [starredPart, renewal, followingPart] = await Promise.all([
     starredEcho(sess, deadline),
     renewalIdentity(sess, deadline),

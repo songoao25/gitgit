@@ -686,14 +686,14 @@ function renderAuthBtn() {
   }
 }
 /* Token revoked/expired server-side: drop stale login state and offer */
-function sessionExpired(it, type) {
+function sessionExpired(it, type, quiet) {
   auth.user = null; auth.starred = new Set(); auth.state = "ready";
   try { localStorage.removeItem("gg-auth-hint"); } catch {}
   authEpoch++; followingSet.clear(); persistPrefs(); /* v187 no cross-account residue */
   if (profileCtx?.data) { profileCtx.data.is_following = false;
     profileCtx.data.is_self = false; profileCtx.fetchedAt = 0; }
   repaintAuthControls(); /* v190 */
-  toast(T.authReason.state);
+  if (!quiet) toast(T.authReason.state);
   if (it) { savePending(type || "star", it); openLoginSheet(it, type || "star"); }
   else { savePending(type || "home"); openLoginSheet(null, type || "home"); }
 }
@@ -1832,7 +1832,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.26.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.27.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -3914,12 +3914,8 @@ async function loadFeed(reset, opts = {}) {
       const res = await fetchTimeout("/api/following-feed", {}, 9000);
       const data = await res.json().catch(() => ({}));
       if (bailIfStale()) return;
-      if (res.status === 401) { /* v252 cookie verdict, not echo */
-        auth.user = null; auth.state = "ready";
-        try { localStorage.removeItem("gg-auth-hint"); } catch {}
-        repaintAuthControls();
-        savePending("following");
-        openLoginSheet(null, "following");
+      if (res.status === 401) { /* v254 #12 P1: standard cleanup */
+        sessionExpired(null, "following", true);
         feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
         loadOk = true; return true;
       }
@@ -6239,10 +6235,8 @@ function renderProfile() {
     ? data.works.length : null;
   const sec = data.sections || {};
   const tabSec = tab === "liked" ? sec.starred : sec.repos;
-  const sectionNote = tabSec && !tabSec.ok
-    ? `<p class="list-note">${T.profileSectionFail}</p>`
-    : tabSec?.truncated
-      ? `<p class="list-note">${T.profileTruncated(items.length,
+  const sectionNote = tabSec?.truncated && !(tabSec && !tabSec.ok)
+      ? `<p class="list-note quiet-note">${T.profileTruncated(items.length,
           tab === "works" ? (sec.repos?.total ?? u.public_repos) : null)}</p>` : "";
   const followBtn = data.is_self
     ? `<a class="follow-btn ghost" href="https://github.com/${esc(u.login)}" target="_blank" rel="noopener">${T.editOnGithub}</a>`
@@ -6274,7 +6268,7 @@ function renderProfile() {
     <button data-tab="liked" class="${tab === "liked" ? "active" : ""}" aria-pressed="${tab === "liked"}">${T.liked}</button>
     <button data-tab="forks" class="${tab === "forks" ? "active" : ""}" aria-pressed="${tab === "forks"}">${T.forksTab}</button>
   </div>
-  ${data.partial ? `<p class="list-note">${T.profilePartial}</p>` : ""}${sectionNote}
+  ${(data.partial || (tabSec && !tabSec.ok)) && items.length ? `<p class="list-note quiet-note">${T.profilePartial}</p>` : sectionNote}
   ${items.length
     ? (tab === "liked" ? starredGroups(items) : `<div class="work-grid">${items.map(workTile).join("")}</div>`)
     : emptyState(tab === "works" ? ICONS.image : ICONS.starOutline,
@@ -7812,7 +7806,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=253");
+  const { qrMatrix } = await import("/qr.js?v=254");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

@@ -6100,3 +6100,8 @@ html[data-theme="light"] .readme-box{background:color-mix(in srgb,var(--amb-b) 7
 .sheet-note{color:var(--muted);font-size:14px;line-height:1.6;margin:var(--sp-8) 0 0}
 
 /* v253 account system gate refresh (server-only, no visual change) */
+
+/* v254 profile quiet note */
+.list-note.quiet-note{border:0;background:none;padding:var(--sp-4) var(--sp-16);font-size:var(--sp-12);opacity:.65;text-align:center}
+
+/* v254 */
