@@ -288,7 +288,12 @@ export function poolMediaUrlOk(u) {
       /[\u0000-\u0020\u007f]/.test(u)) return false;
   if (u.startsWith("@")) {
     const rel = u.slice(1);
-    return !!rel && !rel.startsWith("/") &&
+    /* v204 encoded traversal / query / fragment never valid
+       (plain %20 filenames are legit and stay) */
+    return !!rel && !rel.startsWith("/") && !/\\/.test(rel) &&
+      (!rel.includes("?") || /\?(?:raw=true|v=\d+)$/.test(rel)) &&
+      (!rel.includes("#") || /#gh-(?:light|dark)-mode-only$/.test(rel)) &&
+      !/%(?:2e|2f|5c)/i.test(rel) &&
       !rel.split("/").some((p) => p === ".." || p === ".");
   }
   let url;
@@ -308,6 +313,7 @@ export function poolHomepageOk(u) {
   try { url = new URL(withScheme); } catch { return false; }
   const host = url.hostname.toLowerCase().replace(/\.$/, "");
   return /^https?:$/.test(url.protocol) && !url.username && !url.password &&
+    (!url.port || url.port === "80" || url.port === "443") && /* v204 */
     host.includes(".") && host !== "localhost" &&
     !host.endsWith(".localhost") && !host.endsWith(".local") &&
     !host.endsWith(".internal") && !host.includes(":") &&
@@ -415,6 +421,9 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
     if (Array.isArray(it.channels) &&
         it.channels.some((c) => !/^[\w#+ .-]+$/.test(c) || c !== c.toLowerCase()))
       fail.push(`bad channel name ${fn}`);
+    if (it.default_branch != null &&
+        !/^(?!.*\.\.)(?!\/)(?!.*\/$)[\w./-]+$/.test(it.default_branch))
+      fail.push(`bad default_branch ${fn}`); /* v204 traversal shape */
     if (it.homepage != null && !poolHomepageOk(it.homepage))
       fail.push(`bad homepage ${fn}`);
     if (it.avatar != null && !poolMediaUrlOk(it.avatar))
@@ -429,7 +438,9 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
         let ok = d && typeof d === "object" && typeof d.label === "string" &&
           typeof d.url === "string";
         if (ok) { try { const du = new URL(d.url);
-          ok = du.protocol === "https:" && DEPLOY_HOSTS.has(du.hostname.toLowerCase());
+          ok = du.protocol === "https:" && !du.username && !du.password &&
+            (!du.port || du.port === "443") && /* v204 */
+            DEPLOY_HOSTS.has(du.hostname.toLowerCase());
         } catch { ok = false; } }
         if (!ok) fail.push(`bad deploy entry ${fn}`);
       }
@@ -501,6 +512,9 @@ export function sanitizePrevItems(items, now = Date.now()) {
         typeof m === "object" && ["img", "gif", "video"].includes(m.t) &&
         poolMediaUrlOk(m.u));
     }
+    if (typeof it.default_branch === "string" &&
+        !/^(?!.*\.\.)(?!\/)(?!.*\/$)[\w./-]+$/.test(it.default_branch))
+      delete it.default_branch; /* v204 */
     if (it.homepage != null && !poolHomepageOk(it.homepage)) delete it.homepage;
     if (it.avatar != null && !poolMediaUrlOk(it.avatar)) delete it.avatar;
     if (it.media != null && !poolMediaUrlOk(it.media)) delete it.media;
@@ -581,13 +595,21 @@ export function publishDecision(candidate, prev, prevAgeMs) {
       chanN(stats, c) < 5 && chanN(prevStats, c) >= 10));
   if (items.length < minViable && prevItems.length >= 200 && !staleEscape)
     block.push(`pool collapsed to ${items.length}`);
+  /* v204 relative collapse: prev under 200 could still halve away */
+  if (!staleEscape && prevItems.length >= 100 &&
+      items.length < prevItems.length * 0.5)
+    block.push(`pool collapsed ${prevItems.length} -> ${items.length}`);
   if (items.length < minViable && staleEscape && prevItems.length)
     warn.push(`pool shrank to ${items.length}, publishing best-effort (stale prev)`);
   /* v202 absolute hard floor: relative gate alone let quality
      ratchet down 14%/hour to near zero without ever blocking */
-  const hardFloor = items.length >= 100 && !staleEscape && (
-    ratio(stats.enriched, items.length) < 0.3 ||
-    ratio(stats.media, items.length) < 0.15);
+  const hardFloor = items.length >= 100 && (
+    (!staleEscape && (ratio(stats.enriched, items.length) < 0.3 ||
+      ratio(stats.media, items.length) < 0.15)) ||
+    /* v204 stale-escape still has an absolute floor */
+    (staleEscape && prevItems.length &&
+      (ratio(stats.enriched, items.length) < 0.15 ||
+       ratio(stats.media, items.length) < 0.05)));
   if (hardFloor)
     block.push(`quality below hard floor (enriched=${stats.enriched}/${items.length} media=${stats.media})`);
   if (absoluteBad && worse && !staleEscape)

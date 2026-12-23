@@ -5018,3 +5018,5 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 #detailStar.unknown, #drStar.unknown { opacity: 0.55; }
 .rail-plus.unknown { opacity: 0.55; }
 .search-topic-chips { margin-bottom: var(--sp-16); }
+
+/* v204 audit batch: startup unknown, ensure-star, checker fail-closed */

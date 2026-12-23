@@ -22,11 +22,15 @@ const bytes = new TextEncoder().encode(raw).length; /* v198 bytes, not UTF-16 un
 const { fail, warn, stats } = validatePool(feed, { bytes });
 let prev = null;
 if (prevPath) {
-  try { prev = JSON.parse(await readFile(prevPath, "utf8")); } catch { prev = null; }
+  /* v204 prev snapshot given but unreadable = fail, not advisory */
+  try { prev = JSON.parse(await readFile(prevPath, "utf8")); }
+  catch (e) { console.error("feed pool: prev unreadable", e.message); process.exit(1); }
 }
-if (prev && Array.isArray(prev.items) && prev.items.length &&
-    JSON.stringify(prev) !== JSON.stringify(feed)) {
-  const prevAge = Date.now() - (Date.parse(prev.generated_at || "") || 0);
+if (prev && Array.isArray(prev.items) && prev.items.length) {
+  /* v204 same prevAge correction as build (future stamp = stale);
+     candidate==prev still runs absolute gates, never skipped */
+  let prevAge = Date.now() - (Date.parse(prev.generated_at || "") || 0);
+  if (prevAge < 0) prevAge = 24 * 3600000 + 1;
   const decision = publishDecision(feed, prev, prevAge);
   fail.push(...decision.block);
   warn.push(...decision.warn);

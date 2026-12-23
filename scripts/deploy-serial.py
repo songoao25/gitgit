@@ -464,6 +464,7 @@ def acquire_lock():
 def main():
     signal.signal(signal.SIGINT, _forward_signal)  # v203
     signal.signal(signal.SIGTERM, _forward_signal)
+    signal.signal(signal.SIGHUP, _forward_signal)  # v204 terminal close too
     args = parse_args(sys.argv[1:])
     _lock_f = acquire_lock()  # held until process exit
     check_leftover_state()  # v193 deployed-not-pushed must surface
@@ -563,7 +564,9 @@ def main():
     try:
         return _deploy_staged(args, ver, staging, manifest)
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
+        # v204 never delete staging under a still-live child group
+        if _current_child is None or _current_child.poll() is not None:
+            shutil.rmtree(staging, ignore_errors=True)
 
 
 def _deploy_staged(args, ver, staging, manifest):
@@ -585,6 +588,7 @@ def _deploy_staged(args, ver, staging, manifest):
          "pages", "deploy", ".", "--project-name", "gitgit", "--branch", "main"],
         cwd=os.path.join(staging, "site"), timeout=900, label="wrangler")
     write_state("deployed", ver)
+    write_state("readback", ver)  # v204 phase actually written
 
     # readback vs SEALED bytes: index version AND content markers
     def local_sha(rel):
@@ -720,10 +724,14 @@ def _deploy_staged(args, ver, staging, manifest):
             push_cmd.append("--force-after-quota-review")
         write_state("pushing", ver)
         run(push_cmd, cwd=staging, env=env, timeout=1200, label="push")
-    try:
-        os.unlink(STATE)
-    except FileNotFoundError:
-        pass
+        try:
+            os.unlink(STATE)
+        except FileNotFoundError:
+            pass
+    else:
+        # v204 --no-push keeps the deployed-not-pushed record
+        write_state("deployed", ver)
+        print("WARNING --no-push: state kept as deployed-not-pushed")
     print(f"v{ver} deployed serially, lock released on exit")
 
 

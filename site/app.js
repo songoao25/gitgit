@@ -532,6 +532,8 @@ function repaintAuthControls() {
   document.querySelectorAll("[data-follow]").forEach((b) => logins.add(b.dataset.follow));
   document.querySelectorAll("[data-follow-plus]").forEach((b) => logins.add(b.dataset.followPlus));
   logins.forEach((l) => refreshFollowBtns(l));
+  /* v204 profile follow button has no data-follow; repaint it too */
+  if (profileCtx?.data && currentView === "profile") renderProfile();
 }
 async function loadAuth(force = false) {
   if (authPromise && authPromiseEpoch === authEpoch) return authPromise; /* v190 stale-epoch flight never reused */
@@ -634,8 +636,10 @@ function isStarred(full) {
    toggles single-check first; unresolved = idempotent write with
    ZERO count delta, never a guessed increment. */
 function starState(full) {
-  if (!auth.user) return false;
   if (auth.starred.has(full)) return true;
+  /* v204 startup: echo not arrived yet = unknown, not unstarred */
+  if (auth.state !== "ready") return null;
+  if (!auth.user) return false;
   return auth.starredUnknown ? null : false;
 }
 function followState(login) {
@@ -646,6 +650,7 @@ function followState(login) {
   if (profileCtx?.login?.toLowerCase() === key &&
       profileCtx?.data?.is_following === false &&
       !profileCtx?.data?.follow_unknown) return false;
+  if (auth.state !== "ready") return null; /* v204 startup unknown */
   return auth.followingUnknown ? null : false;
 }
 
@@ -3615,7 +3620,7 @@ function beginMutation(key) {
   return true;
 }
 function endMutation(key) { mutationInFlight.delete(key); }
-async function toggleStar(it, card) {
+async function toggleStar(it, card, opts = {}) { /* v204 ensure: double-tap never unstars */
   const full = it.full_name;
   const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
@@ -3627,7 +3632,10 @@ async function toggleStar(it, card) {
     return false; /* v203 no celebration before login+star succeed */
   }
   const state = starState(full);
-  if (state !== null) return setStar(it, card, !state);
+  if (state !== null) {
+    if (opts.ensure && state === true) return false; /* already starred */
+    return setStar(it, card, opts.ensure ? true : !state);
+  }
   /* v200 unknown: single-check, then toggle from truth */
   let checked = null;
   try {
@@ -3637,7 +3645,8 @@ async function toggleStar(it, card) {
       if (typeof d?.starred === "boolean") checked = d.starred; }
   } catch { /* unresolved below */ }
   if (checked === null) return setStar(it, card, true, 0); /* idempotent, no count guess */
-  return setStar(it, card, !checked);
+  if (opts.ensure && checked === true) return false; /* v204 no unstar */
+  return setStar(it, card, opts.ensure ? true : !checked);
 }
 async function setStar(it, card, want, delta = want ? 1 : -1) {
   const key = `star:${it.full_name}`;
@@ -4684,7 +4693,7 @@ function wireCard(card, it) {
       /* v203 burst AFTER server confirms (was: burst, then maybe
          login sheet / failure toast — celebrating nothing) */
       if (starState(it.full_name) !== true)
-        toggleStar(it, card).then((ok) => {
+        toggleStar(it, card, { ensure: true }).then((ok) => {
           if (ok && card.isConnected) starBurst(card, bx, by);
         });
       return;
@@ -5209,7 +5218,11 @@ async function openProfileOnce(login, push = true, tab = "works") {
   if (cached) {
     profileCtx.data = { ...cached.data,
       is_self: !!auth.user && auth.user.login.toLowerCase() === login.toLowerCase(),
-      is_following: followingSet.has(login.toLowerCase()),
+      /* v204 cached paint must not poison tri-state to false */
+      is_following: followingSet.has(login.toLowerCase()) ? true
+        : (auth.followingUnknown || auth.state !== "ready") ? null : false,
+      follow_unknown: !followingSet.has(login.toLowerCase()) &&
+        (auth.followingUnknown || auth.state !== "ready"),
       partial: Date.now() - cached.ts > 3600e3 || !!cached.data.cacheTruncated ||
         !!(cached.data.sections?.repos?.truncated ||
            cached.data.sections?.starred?.truncated) };
@@ -6648,7 +6661,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=203") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=204") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
