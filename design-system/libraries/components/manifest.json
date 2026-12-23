@@ -1,0 +1,535 @@
+{
+  "schemaVersion": 1,
+  "library": "components",
+  "version": "0.1.0",
+  "status": "draft-p4b-seed",
+  "owner": "Muse (contracts/implementation) / DSH (schema+audit)",
+  "updated": "2026-12-23",
+  "generatedFrom": "site/styles.css + site/app.js @ v255",
+  "$description": "组件库 P4b 种子：16 个核心组件的契约/选择器/状态/ARIA 期望/依赖 token/动作/手势登记；CSS 仍手写，不拆 styles.css；a11y 标注为契约，待真实键盘/焦点行为证据补齐。",
+  "items": [
+    {
+      "id": "button",
+      "selector": ".btn",
+      "description": "主/次动作按钮",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "primary",
+        "secondary",
+        "ghost"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "focus-visible",
+        "active",
+        "disabled"
+      ],
+      "tokensUsed": [
+        "color.text",
+        "color.card",
+        "radius.md"
+      ],
+      "actions": [],
+      "gestures": [],
+      "a11y": {
+        "role": "button",
+        "keyboard": [
+          "Enter",
+          "Space"
+        ],
+        "minTargetPx": 44,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "icon-button",
+      "selector": ".icon-btn",
+      "description": "纯图标圆形按钮（返回/关闭/设置等）",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "glass",
+        "plain"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "focus-visible",
+        "active",
+        "disabled"
+      ],
+      "tokensUsed": [
+        "color.text",
+        "color.border",
+        "radius.pill"
+      ],
+      "actions": [],
+      "gestures": [],
+      "a11y": {
+        "role": "button",
+        "keyboard": [
+          "Enter",
+          "Space"
+        ],
+        "minTargetPx": 44,
+        "labelRequired": true
+      }
+    },
+    {
+      "id": "channel-chip",
+      "selector": ".chip",
+      "description": "顶栏频道标签",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "default",
+        "selected"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "focus-visible",
+        "selected"
+      ],
+      "tokensUsed": [
+        "color.muted",
+        "color.text",
+        "color.card-2"
+      ],
+      "actions": [],
+      "gestures": [
+        "channel"
+      ],
+      "a11y": {
+        "role": "button",
+        "keyboard": [
+          "Enter",
+          "Space"
+        ],
+        "minTargetPx": 40,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "follow-button",
+      "selector": ".follow-btn",
+      "description": "关注/已关注/编辑资料按钮",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "default",
+        "ghost"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "focus-visible",
+        "following",
+        "pending",
+        "disabled"
+      ],
+      "tokensUsed": [
+        "color.accent",
+        "color.text",
+        "radius.md"
+      ],
+      "actions": [
+        "follow"
+      ],
+      "gestures": [],
+      "a11y": {
+        "role": "button",
+        "keyboard": [
+          "Enter",
+          "Space"
+        ],
+        "minTargetPx": 44,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "feed-card",
+      "selector": ".card",
+      "description": "热榜信息流卡（封面+信息+右侧轨）",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "standard",
+        "smart",
+        "news"
+      ],
+      "states": [
+        "default",
+        "loading",
+        "error"
+      ],
+      "tokensUsed": [
+        "color.card",
+        "color.border",
+        "radius.xl"
+      ],
+      "actions": [
+        "star",
+        "fork"
+      ],
+      "gestures": [
+        "feed"
+      ],
+      "a11y": {
+        "role": "article",
+        "keyboard": [],
+        "minTargetPx": 0,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "work-tile",
+      "selector": ".work-tile",
+      "description": "作品/星标/复刻网格项",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "og"
+      ],
+      "states": [
+        "default"
+      ],
+      "tokensUsed": [
+        "color.card",
+        "color.border",
+        "radius.lg"
+      ],
+      "actions": [
+        "star"
+      ],
+      "gestures": [],
+      "a11y": {
+        "role": "article",
+        "keyboard": [],
+        "minTargetPx": 0,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "author-row",
+      "selector": ".author-row",
+      "description": "作者列表行",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "tokensUsed": [
+        "color.text",
+        "color.muted",
+        "radius.lg"
+      ],
+      "actions": [
+        "follow"
+      ],
+      "gestures": [],
+      "a11y": {
+        "role": "link",
+        "keyboard": [
+          "Enter"
+        ],
+        "minTargetPx": 44,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "sheet",
+      "selector": "#sheet",
+      "description": "底部/桌面弹层：详情、评论、登录、设置等",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "full",
+        "half"
+      ],
+      "states": [
+        "closed",
+        "opening",
+        "open",
+        "closing"
+      ],
+      "tokensUsed": [
+        "color.sheet",
+        "color.text",
+        "radius.sheet"
+      ],
+      "actions": [],
+      "gestures": [
+        "sheet"
+      ],
+      "a11y": {
+        "role": "dialog",
+        "keyboard": [
+          "Escape"
+        ],
+        "minTargetPx": 0,
+        "labelRequired": true
+      }
+    },
+    {
+      "id": "profile-tabs",
+      "selector": ".profile-tabs",
+      "description": "主页 作品/星标/复刻 页签",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default",
+        "selected"
+      ],
+      "tokensUsed": [
+        "color.text",
+        "color.muted",
+        "color.accent"
+      ],
+      "actions": [
+        "open-me"
+      ],
+      "gestures": [],
+      "a11y": {
+        "role": "tablist",
+        "keyboard": [
+          "ArrowLeft",
+          "ArrowRight"
+        ],
+        "minTargetPx": 44,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "segmented",
+      "selector": ".segmented",
+      "description": "分段选择控件",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default",
+        "selected",
+        "disabled"
+      ],
+      "tokensUsed": [
+        "color.card-2",
+        "color.text",
+        "radius.pill"
+      ],
+      "actions": [],
+      "gestures": [],
+      "a11y": {
+        "role": "group",
+        "keyboard": [
+          "ArrowLeft",
+          "ArrowRight"
+        ],
+        "minTargetPx": 40,
+        "labelRequired": true
+      }
+    },
+    {
+      "id": "search-box",
+      "selector": ".search-box",
+      "description": "搜索输入框",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default",
+        "focus",
+        "disabled"
+      ],
+      "tokensUsed": [
+        "color.card",
+        "color.border",
+        "color.text",
+        "radius.md"
+      ],
+      "actions": [],
+      "gestures": [],
+      "a11y": {
+        "role": "searchbox",
+        "keyboard": [],
+        "minTargetPx": 44,
+        "labelRequired": true
+      }
+    },
+    {
+      "id": "toast",
+      "selector": "#toast",
+      "description": "全局一句话反馈",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "info",
+        "success",
+        "error"
+      ],
+      "states": [
+        "hidden",
+        "showing"
+      ],
+      "tokensUsed": [
+        "color.card",
+        "color.text",
+        "color.border",
+        "radius.pill"
+      ],
+      "actions": [],
+      "gestures": [],
+      "a11y": {
+        "role": "status",
+        "keyboard": [],
+        "minTargetPx": 0,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "empty-state",
+      "selector": ".empty-state",
+      "description": "空/错误状态：一句话+下一步",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "empty",
+        "error"
+      ],
+      "states": [
+        "empty",
+        "error"
+      ],
+      "tokensUsed": [
+        "color.muted",
+        "color.text"
+      ],
+      "actions": [],
+      "gestures": [],
+      "a11y": {
+        "role": "status",
+        "keyboard": [],
+        "minTargetPx": 44,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "skeleton",
+      "selector": ".skeleton",
+      "description": "同形加载骨架",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "card",
+        "media"
+      ],
+      "states": [
+        "loading",
+        "reduced-motion"
+      ],
+      "tokensUsed": [
+        "color.card-2",
+        "radius.xl"
+      ],
+      "actions": [],
+      "gestures": [],
+      "a11y": {
+        "role": "presentation",
+        "keyboard": [],
+        "minTargetPx": 0,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "readme-box",
+      "selector": ".readme-box",
+      "description": "README 摘要盒",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "digest",
+        "empty"
+      ],
+      "states": [
+        "loading",
+        "ready",
+        "error"
+      ],
+      "tokensUsed": [
+        "color.card",
+        "color.text",
+        "radius.lg"
+      ],
+      "actions": [],
+      "gestures": [],
+      "a11y": {
+        "role": "region",
+        "keyboard": [],
+        "minTargetPx": 0,
+        "labelRequired": false
+      }
+    },
+    {
+      "id": "rail-actions",
+      "selector": ".rail-actions",
+      "description": "右侧动作轨（头像/星标/复刻/评论/分享）",
+      "status": "stable",
+      "since": "0.1.0",
+      "source": "site/styles.css",
+      "variants": [
+        "desktop",
+        "mobile"
+      ],
+      "states": [
+        "default",
+        "active"
+      ],
+      "tokensUsed": [
+        "color.text",
+        "color.muted"
+      ],
+      "actions": [
+        "star",
+        "fork",
+        "follow",
+        "comment"
+      ],
+      "gestures": [],
+      "a11y": {
+        "role": "toolbar",
+        "keyboard": [
+          "Tab"
+        ],
+        "minTargetPx": 44,
+        "labelRequired": true
+      }
+    }
+  ]
+}

@@ -185,5 +185,25 @@ try {
   fres = spawnSync(node, [filesBuild, '--out', join(fdir, 'out.js')], { encoding: 'utf8' });
   check('P4a: build-files deterministic', fres.status === 0 && readFileSync(join(fdir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/files.js'), 'utf8'));
 } finally { rmSync(fdir, { recursive: true, force: true }); }
+
+/* P4b components registry seed */
+const comps = JSON.parse(readFileSync(join(root, 'design-system/libraries/components/manifest.json'), 'utf8'));
+const liveCss = readFileSync(join(root, 'site/styles.css'), 'utf8');
+const actionIds = new Set(actions.actions.map((a) => a.id)); const gestureIds = new Set(gesture.priorities);
+const hasTok = (ref) => { const [g, ...r] = ref.split('.'); return !!(data.tokens[g] && data.tokens[g][r.join('.')]); };
+check('P4b: 16 components, unique ids/selectors, every selector present in live CSS', comps.library === 'components' && comps.items.length === 16 && new Set(comps.items.map((c) => c.id)).size === 16 && new Set(comps.items.map((c) => c.selector)).size === 16 && comps.items.every((c) => liveCss.includes(c.selector)));
+check('P4b: every component tokensUsed/actions/gestures reference an existing library item + a11y contract complete', comps.items.every((c) => c.tokensUsed.length > 0 && c.tokensUsed.every(hasTok) && c.actions.every((a) => actionIds.has(a)) && c.gestures.every((g) => gestureIds.has(g)) && c.a11y && typeof c.a11y.role === 'string' && Array.isArray(c.a11y.keyboard) && typeof c.a11y.minTargetPx === 'number' && typeof c.a11y.labelRequired === 'boolean'));
+const compBuild = join(root, 'design-system/build-components.mjs');
+let cres = spawnSync(node, [compBuild, '--check'], { encoding: 'utf8' });
+check('P4b: build-components --check passes (16 components, refs, live selectors, drift)', cres.status === 0 && /PASS design components check: 16 components/.test(cres.stdout), (cres.stderr || cres.stdout).slice(0, 300));
+const cdir = mkdtempSync(join(tmpdir(), 'gg-ds-components-'));
+try {
+  const out = join(cdir, 'components.js');
+  writeFileSync(out, readFileSync(join(root, 'design-system/generated/components.js'), 'utf8') + '\n/* tampered */\n');
+  cres = spawnSync(node, [compBuild, '--check', '--out', out], { encoding: 'utf8' });
+  check('P4b: build-components --check rejects drift', cres.status !== 0 && /drift/.test(cres.stderr), (cres.stderr || cres.stdout).slice(0, 200));
+  cres = spawnSync(node, [compBuild, '--out', join(cdir, 'out.js')], { encoding: 'utf8' });
+  check('P4b: build-components deterministic', cres.status === 0 && readFileSync(join(cdir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/components.js'), 'utf8'));
+} finally { rmSync(cdir, { recursive: true, force: true }); }
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');
