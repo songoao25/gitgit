@@ -222,6 +222,16 @@ function cleanInline(s) {
 }
 
 const LICENSE_RE = /(SPDX-License-Identifier|Licensed under the|Apache License|MIT License|GNU (General|Affero|Lesser) Public License|Permission is hereby granted|Copyright \(c\)|All rights reserved|Redistribution and use)/i;
+/* v265 README chrome never summary: translation notes (book-to-skill
+   summary_zh led with 翻译说明/以英文 README 为准/同步于 commit),
+   sponsor/contributing/install paragraphs. Sentence-level strip so
+   one chrome sentence cannot poison a real paragraph. */
+const PARA_JUNK_RE = /(翻译说明|以(英文|英语|原文)[^。]{0,12}为准|本翻译|翻译(可能)?落后|与(英文|原文)版同步|查看差异|同步于\s*commit|translation note|english (readme|version)[^.]{0,30}(authoritative|prevails|source of truth)|this translation (may|might)|synced (with|to)[^.]{0,30}commit|sponsors?|sponsorship|donat(e|ion)|buy me a coffee|patreon|ko-?fi|赞助|捐赠|打赏|爱发电|contributing|code of conduct|pull request|贡献(指南|政策)|行为准则)/i;
+export function stripJunkSentences(t) {
+  const sents = String(t || "").match(/[^.!?。！？]+[.!?。！？]?/g) || [];
+  if (sents.length < 2) return PARA_JUNK_RE.test(t) ? "" : t;
+  return sents.filter((s) => !PARA_JUNK_RE.test(s)).join("").trim();
+}
 export function extractParagraphs(md) {
   md = md.replace(/<!--[\s\S]*?-->/g, "\n\n");
   const noCode = md.replace(/```[\s\S]*?```/g, "\n\n").replace(/~~~[\s\S]*?~~~/g, "\n\n");
@@ -231,7 +241,7 @@ export function extractParagraphs(md) {
     if (!lines.length) continue;
     if (lines.every((l) => l.startsWith("#") || l.startsWith("|") || l.startsWith("---") || l.startsWith("[!"))) continue;
     if (lines[0].startsWith("#")) lines.shift();
-    const text = cleanInline(lines.join(" "));
+    const text = stripJunkSentences(cleanInline(lines.join(" ")));
     if (text.length < 40) continue;
     if (LICENSE_RE.test(text)) continue; // license/comment headers never shown
     if (/^(table of contents|contents|license|contributing|installation|usage|features|about|overview|screenshot|demo)$/i.test(text)) continue;

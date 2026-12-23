@@ -272,12 +272,20 @@ async function shot(name, viewport, theme, lang, target) {
             /* 2px overhang covered by current slide-on is not visible peek */
             peek=Math.max(peek, covered ? Math.max(0, overlap-2) : overlap); }); }
         const infoSlide=card?.querySelector(".info-slide");
+        let maxGap=0, coverage=0;
         if (infoSlide) { const sr=infoSlide.getBoundingClientRect();
           const kids=[...infoSlide.children].map(k=>k.getBoundingClientRect())
-            .filter(r=>r.height>0);
-          if (kids.length && sr.height>0)
-            fill=(Math.max(...kids.map(r=>r.bottom))-Math.min(...kids.map(r=>r.top)))/sr.height; }
+            .filter(r=>r.height>0).sort((a,b)=>a.top-b.top);
+          if (kids.length && sr.height>0) {
+            fill=(Math.max(...kids.map(r=>r.bottom))-Math.min(...kids.map(r=>r.top)))/sr.height;
+            /* v265 density, not span: space-between made span
+               pass while the middle was empty (book-to-skill) */
+            for (let i=1;i<kids.length;i++)
+              maxGap=Math.max(maxGap, kids[i].top-kids[i-1].bottom);
+            coverage=kids.reduce((s,r)=>s+r.height,0)/sr.height;
+          } }
         return { peek: Math.round(peek*10)/10, fill: Math.round(fill*100)/100,
+          maxGap: Math.round(maxGap), coverage: Math.round(coverage*100)/100,
           hasInfo: !!infoSlide }; })(),
       /* v251 unknown star/follow must paint fully opaque (real-device:
          dimmed star + transparent follow read as broken) */
@@ -329,8 +337,8 @@ async function shot(name, viewport, theme, lang, target) {
         const media = card?.querySelector(".media,.news-media")?.getBoundingClientRect();
         const info2 = card?.querySelector(".card-info")?.getBoundingClientRect();
         const text = document.body.innerText || "";
-        return { hook: fs(card?.querySelector(".info-hook p")),
-          num: fs(card?.querySelector(".info-stat-grid>span:not(.info-stat-text) b")),
+        return { hook: fs(card?.querySelector(".smart-does")),
+          num: null, /* v265 one plate, no display stat grid */
           langFs: fs(card?.querySelector(".info-stat-text b")),
           fb: fs(card?.querySelector(".slide-fallback .fb-name")),
           aspect: media ? Math.round(media.width / media.height * 100) / 100 : null,
@@ -351,7 +359,7 @@ async function shot(name, viewport, theme, lang, target) {
           if(f<min){min=f;minEl=el.className+":"+el.textContent.trim().slice(0,16);} });
         return { hook:fs(card?.querySelector(".card .hook,.hook")),
           summary:fs(card?.querySelector(".card-summary")),
-          display:fs(card?.querySelector(".info-hook p,.info-stat-grid b,.slide-fallback .fb-name")),
+          display:fs(card?.querySelector(".smart-does,.slide-fallback .fb-name")),
           label:fs(card?.querySelector(".info-label")),
           meta:fs(card?.querySelector(".info-meta-row")),
           min:min===99?null:min,minEl }; })(),
@@ -394,12 +402,13 @@ async function shot(name, viewport, theme, lang, target) {
      info.v232.railRightGap > 8 || info.v232.avatarStarGap < 8 ||
      info.v232.bottomGap > 150); /* v256 bottom-anchored, no bottom void */
   if (v232Bad) { console.log("V232 GEOMETRY FAIL", name, JSON.stringify({ind:info.ind,v232:info.v232})); process.exitCode=1; await ctx.close(); return; }
-  const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo && info.v250.fill < 0.68);
+  const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo &&
+    (info.v250.maxGap > 44 || info.v250.coverage < 0.5)); /* v265 density gate */
   if (v250Bad) { console.log("V250 CAROUSEL/FILL FAIL", name, JSON.stringify(info.v250)); process.exitCode=1; await ctx.close(); return; }
   if (info.v255.bad.length) { console.log("V255 SMART TEXT OVERFLOW FAIL", name, JSON.stringify(info.v255)); process.exitCode=1; await ctx.close(); return; }
   if (info.v251.some((o)=>o < 1)) { console.log("V251 UNKNOWN OPACITY FAIL", name, JSON.stringify(info.v251)); process.exitCode=1; await ctx.close(); return; }
   const v252Bad = (viewport.width < 1024 && !String(info.v252.blur).includes("blur")) ||
-    (info.v252.hasCmd && (info.v252.cmdWrap !== "pre-wrap" || !info.v252.cmdCopy));
+    (info.v252.hasCmd && (info.v252.cmdWrap !== "normal" || !info.v252.cmdCopy)); /* v265 token wrap */
   if (v252Bad) { console.log("V252 TOPBAR-BLUR/INSTALL FAIL", name, JSON.stringify(info.v252)); process.exitCode=1; await ctx.close(); return; }
   /* v256 relevance audit: caption contract = filename surface;
      settled card text must contain its own title, theme/lang
@@ -413,7 +422,7 @@ async function shot(name, viewport, theme, lang, target) {
   if (v256Bad) { console.log("V257 STAGE-DISTRIBUTION FAIL", name, JSON.stringify(info.v256)); process.exitCode=1; await ctx.close(); return; }
   const v259Bad = (info.v259.hook!=null&&info.v259.hook<16) ||
     (info.v259.summary!=null&&info.v259.summary<15) ||
-    (info.v259.display!=null&&info.v259.display<24) ||
+    (info.v259.display!=null&&info.v259.display<16.5) || /* v265 smart-does reading size */
     (info.v259.label!=null&&info.v259.label<13.5) ||
     (info.v259.meta!=null&&info.v259.meta<14.5) ||
     (info.v259.min!=null&&info.v259.min<12.5);
@@ -526,6 +535,70 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
       || prof.rows.some(([k]) => k === "适合谁")
       || prof.rows.some(([, v]) => v.includes("将其作为个人桌面应用在浏览器中运行，或使用私有 API 部署在自己的服务器上。支持") === false && v.startsWith("将其作为个人桌面"))) {
     console.log("V261 PROFILE/SUMMARY FAIL", JSON.stringify(prof));
+    process.exitCode = 1; }
+  /* v265 book-to-skill real-device fixture: translation-note
+     summary_zh must never paint, ONE smart plate, copy button
+     inside the command box, command token never split */
+  const v265 = await pg.evaluate(() => {
+    const it = { full_name: "virgiliojr94/book-to-skill", name: "book-to-skill",
+      owner: "virgiliojr94", stars: 40763, forks: 4390, language: "Python",
+      license: "MIT", topics: ["agent-skills", "ai-agents"],
+      pushed_at: new Date().toISOString(),
+      hook_zh: "从人类知识到可测量的代理技能。",
+      description: "Turn books and documents into structured Agent Skills.",
+      install: "npx skills add virgiliojr94/book-to-skill",
+      summary_zh: "翻译说明。 以英文 README 为准。本翻译可能落后于 master。 与英文版同步于 commit 125ee21。\n\n将任意技术书籍、文档文件夹或资料集合，转换为统一的 Agent Skill，可在工作中随时学习、查阅并使用。" };
+    const sum = cardSummary(it);
+    const slides = carouselSlides(it);
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:0;width:361px;height:321px;z-index:99";
+    host.innerHTML = infoSlideHTML(slides[0], it);
+    document.body.append(host);
+    const box = host.querySelector(".install-cmd")?.getBoundingClientRect();
+    const btn = host.querySelector("[data-copy-install]")?.getBoundingClientRect();
+    const plate = host.querySelector(".info-slide")?.getBoundingClientRect();
+    const toks = [...host.querySelectorAll(".cmd-tok")].map((t) => {
+      const r = t.getBoundingClientRect();
+      return { text: t.textContent, h: Math.round(r.height) }; });
+    const kids = [...host.querySelector(".info-slide").children]
+      .map((k) => k.getBoundingClientRect()).filter((r) => r.height > 0)
+      .sort((a, b) => a.top - b.top);
+    let maxGap = 0;
+    for (let i = 1; i < kids.length; i++)
+      maxGap = Math.max(maxGap, kids[i].top - kids[i - 1].bottom);
+    const out = { sum, slideKinds: slides.map((s) => s.k || s.t),
+      junk: /翻译说明|以英文|本翻译|同步于/.test(host.innerText),
+      copyInside: !!(box && btn && btn.left >= box.left && btn.right <= box.right + 1
+        && btn.top >= box.top && btn.bottom <= box.bottom + 1),
+      boxW: box ? Math.round(box.width) : 0,
+      plateW: plate ? Math.round(plate.width) : 0,
+      toks, maxGap: Math.round(maxGap) };
+    host.remove();
+    return out;
+  });
+  console.log("v265 smart fixture", JSON.stringify(v265));
+  if (v265.junk || /翻译说明|以英文/.test(v265.sum)
+      || v265.slideKinds.join() !== "smart,og" || !v265.copyInside
+      || v265.boxW < v265.plateW - 72 || v265.maxGap > 44
+      || v265.toks.some((t) => t.h > 30)
+      || !v265.toks.some((t) => t.text === "virgiliojr94/book-to-skill")) {
+    console.log("V265 SMART PLATE FAIL", JSON.stringify(v265));
+    process.exitCode = 1; }
+  /* v265 webapp skip-link: with a standalone safe-top the hidden
+     white pill must sit fully above the viewport (松松真机) */
+  const skip = await pg.evaluate(async () => {
+    document.documentElement.style.setProperty("--safe-top", "59px");
+    await new Promise((r) => setTimeout(r, 350)); /* transform settles */
+    const el = document.querySelector(".skip-link");
+    const r = el.getBoundingClientRect();
+    const out = { bottom: Math.round(r.bottom), top: Math.round(r.top),
+      h: Math.round(r.height) };
+    document.documentElement.style.removeProperty("--safe-top");
+    return out;
+  });
+  console.log("v265 webapp skip-link", JSON.stringify(skip));
+  if (skip.bottom > 0) {
+    console.log("V265 WEBAPP SKIP-LINK FAIL", JSON.stringify(skip));
     process.exitCode = 1; }
   await ctx.close();
 }

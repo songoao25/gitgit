@@ -6481,3 +6481,89 @@ body:not(.view-switching) .settings-wrap{animation:none}
 @media (orientation:landscape) and (max-height:500px) and (max-width:1023px){
   #channels{mask-image:none;-webkit-mask-image:none}
 }
+
+/* v265 ONE smart plate + secondary-page compositor-only motion
+   (松松真机 book-to-skill: 三张智能页每张空一半、命令断词、
+   复制钮悬框外；二级页动画掉帧).
+   Smart plate system: content group centred with a fixed
+   16px rhythm (never space-between pinning blocks to the
+   edges), what-it-does at reading size, one data row, chips,
+   full-width command box with copy INSIDE it, command tokens
+   nowrap so wrapping happens only between tokens. */
+.info-slide,.slide-fallback{justify-content:center;gap:var(--sp-16);
+  padding:clamp(var(--sp-20),5cqw,var(--sp-36))}
+.info-smart .smart-does{margin:0;font-size:20px;line-height:1.55;font-weight:650;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;
+  overflow-wrap:break-word}
+.smart-meta{display:flex;flex-wrap:wrap;gap:var(--sp-6) var(--sp-16);
+  font-size:15px;font-weight:650;color:var(--muted);
+  font-variant-numeric:tabular-nums;line-height:1.5}
+.smart-meta span{white-space:nowrap}
+.info-smart .info-topics{gap:var(--sp-8)}
+.install-cmd{position:relative;display:block;width:100%;
+  background:color-mix(in srgb,var(--text) 6%,transparent);
+  border:1px solid var(--card-edge);border-radius:var(--r-lg);corner-shape:squircle;
+  padding:var(--sp-16) var(--sp-84) var(--sp-16) var(--sp-18)}
+.install-cmd code{display:block;font-size:15px;line-height:1.65;
+  white-space:normal;overflow-wrap:normal;word-break:normal}
+.cmd-tok{display:inline-block;white-space:nowrap}
+@container (min-width:560px){
+  .info-smart .smart-does{font-size:30px;line-height:1.5;-webkit-line-clamp:5}
+  .smart-meta{font-size:17px}
+  .info-slide{gap:var(--sp-24);padding:var(--sp-40)}
+  .info-smart .topic-chip{min-height:40px;height:40px;font-size:15px}
+}
+.install-copy{position:absolute;right:var(--sp-12);top:50%;transform:translateY(-50%);
+  min-height:40px;padding:0 var(--sp-14)}
+@media (max-height:500px){
+  .info-smart .smart-does{font-size:17px;-webkit-line-clamp:3}
+  .install-cmd{padding:var(--sp-12) var(--sp-76) var(--sp-12) var(--sp-14)}
+  .install-cmd code{font-size:14px}
+}
+@container (max-height:340px){
+  .info-slide{gap:var(--sp-10);padding:var(--sp-16) var(--sp-20)}
+  .info-smart .smart-does{font-size:17px;line-height:1.5;-webkit-line-clamp:2}
+  .info-smart .info-topics{display:none}
+  .smart-meta{font-size:14px;max-height:22px;flex-wrap:nowrap;overflow:hidden}
+  .install-cmd{padding:var(--sp-10) var(--sp-76) var(--sp-10) var(--sp-14)}
+  .install-cmd code{font-size:14px;line-height:1.5}
+}
+@container (max-height:250px){
+  .info-smart .info-topics{display:none}
+  .smart-meta{max-height:22px;flex-wrap:nowrap;overflow:hidden}
+}
+.sum-row{grid-template-columns:minmax(var(--sp-64),auto) minmax(0,1fr)}
+.sum-label{white-space:normal;overflow-wrap:break-word}
+/* detail install row: same full-width box, copy inside */
+.install-row{position:relative;padding-right:var(--sp-84)}
+.install-row code{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.install-row .copy-btn{position:absolute;right:var(--sp-10);top:50%;transform:translateY(-50%)}
+/* secondary pages: compositor-only. Outgoing view fades with
+   opacity only (no transform on a full-screen feed layer),
+   incoming shell rises 6px, both short; shadows/blur on the
+   entering page pause during the switch; tiles never animate
+   layout properties. */
+.view-exit{animation:view-exit 160ms var(--ease-smooth) both;will-change:opacity;
+  contain:layout paint}
+@keyframes view-exit{from{opacity:1}to{opacity:0}}
+body.view-switching .page-shell,body.view-switching .settings-wrap{
+  animation:view-in 220ms var(--ease-smooth) both;will-change:transform,opacity}
+@keyframes view-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+body.view-switching .work-tile,body.view-switching .author-row,
+body.view-switching .settings-card,body.view-switching .menu-list{
+  box-shadow:none!important}
+.work-tile,.author-row,.notif-row{transition:none}
+@media (prefers-reduced-motion:reduce){
+  .view-exit,body.view-switching .page-shell,
+  body.view-switching .settings-wrap{animation:none}
+}
+
+/* v265 webapp top-left white pill (松松真机: WebApp 有、网页没有).
+   Root: .skip-link rests at top:safe-top+10 translated up 200%
+   of its own ~44px height. In a browser safe-top is 0, so it
+   hides fully; in the installed WebApp safe-top is ~59px, so
+   its white (var(--text)) bottom ~25px peeks into the status
+   bar corner. Hide distance must cover safe-top too. Focus
+   still lands it below the status bar, unchanged. */
+.skip-link{transform:translateY(calc(-100% - var(--safe-top) - var(--sp-24)))}
+.skip-link:focus-visible{transform:none}

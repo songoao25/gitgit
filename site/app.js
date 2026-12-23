@@ -1701,7 +1701,12 @@ function poolZh(it, field) {
 }
 function hookPaint(it) {
   const zh = poolZh(it, "hook_zh");
-  return zh && !trShowOriginal() ? polishZh(zh) : shortHook(it);
+  if (!zh || trShowOriginal()) return shortHook(it);
+  /* v265 pool hook chrome: list markers / category prefixes
+     ("- 代码和开发：使用统一…") never paint as the hook */
+  let t = polishZh(zh).replace(/^[-–—·•*]\s*/, "");
+  t = t.replace(/^[^，。：:]{2,8}[：:]\s*(?=[\u4e00-\u9fff])/, "");
+  return !t || summaryJunk(t) || summaryFragment(t) ? shortHook(it) : t;
 }
 function wirePretranslated(textEl, original, translated) {
   if (!textEl || !translated || !needsTranslate(original)) return false;
@@ -1877,7 +1882,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.37.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.38.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2010,17 +2015,14 @@ function carouselSlides(it) {
   if (it.kind === "news") return it.image ? [{ t: "img", u: it.image, k: "news" }] : [];
   const og = { t: "img", u: `https://opengraph.githubassets.com/1/${it.full_name}`, k: "og" };
   const list = mediaListOf(it);
-  if (list.length) {
-    /* v54 smart carousel: media first, then data/install info */
-    const info = [{ t: "info", k: "stats" }];
-    if (it.install) info.push({ t: "info", k: "install", text: it.install });
-    return [...list.slice(0, 4), ...info, og].slice(0, 7);
-  }
-  /* no README visuals: smart info carousel, never an empty cover */
-  const info = [{ t: "info", k: "hook", text: cardSummary(it) || shortHook(it) }]; /* v136 no repeated hook */
-  if (it.install) info.push({ t: "info", k: "install", text: it.install });
-  info.push({ t: "info", k: "stats", text: `${fmt(it.stars)} ★ · ${fmt(it.forks)} ⑂${it.language ? " · " + it.language : ""}` });
-  return [og, ...info];
+  /* v265 ONE smart plate (松松真机 book-to-skill: 数据页/
+     安装/它能做什么三张稀疏页每张空一半). What it does +
+     data row + install command share one dense plate; the
+     carousel keeps media, then this plate, then OG. */
+  const smart = { t: "info", k: "smart" };
+  if (list.length) return [...list.slice(0, 4), smart, og].slice(0, 6);
+  /* no README visuals: smart plate first, never an empty cover */
+  return [smart, og];
 }
 function mediaKindLabel(x) {
   /* v198 only informative kinds labelled; 配图/项目卡片/介绍 are
@@ -2128,24 +2130,42 @@ function wireCover(img, sources, onDone) {
 function slideFallbackHTML(it) {
   return `<div class="slide-fallback" aria-hidden="true"><span class="fb-owner">${esc(it.owner)}</span><span class="fb-name">${esc(it.name)}</span><span class="fb-hook">${esc(shortHook(it))}</span>${it.language ? `<span class="fb-lang">${esc(it.language)}</span>` : ""}</div>`;
 }
+/* v265 command tokens never split mid-token: each whitespace
+   token (npx / skills / owner/repo-with-hyphens) is one nowrap
+   unit, wrapping happens only between tokens. */
+function cmdTokensHTML(cmd) {
+  return String(cmd || "").trim().split(/\s+/).filter(Boolean)
+    .map((t) => `<span class="cmd-tok">${esc(t)}</span>`).join(" ");
+}
 function infoSlideHTML(x, it) {
-  if (x.k === "stats") return `<div class="info-slide info-stats">
-    <span class="info-label">${ICONS.star}${LANG === "zh" ? "项目数据" : "Project data"}</span>
-    <div class="info-stat-grid">
-      <span><b>${fmt(it.stars)}</b><small>${T.save}</small></span>
-      <span><b>${fmt(it.forks)}</b><small>${T.fork}</small></span>
-    </div>
-    ${(it.language || it.license || freshness(it)) ? `<div class="info-meta-row">${it.language ? `<span class="info-lang">${esc(it.language)}</span>` : ""}${it.license ? `<span>${esc(it.license)} License</span>` : ""}${freshness(it) ? `<span>${esc(freshness(it))}</span>` : ""}</div>` : ""}
-    ${whoFor(it).length ? `<div class="info-topics">${whoFor(it).slice(0,3).map(t=>`<span class="topic-chip">${esc(t)}</span>`).join("")}</div>` : ""}
+  /* v265 one dense plate: what it does (junk-filtered summary,
+     never the hook repeated), one data row, topics, install
+     command in a full-width box with the copy button inside. */
+  const does = (summaryRows(it).find(([k]) =>
+    k === "它做什么" || k === "What it does") || [])[1] || cardSummary(it);
+  const hook = hookPaint(it);
+  const showDoes = does && sentOverlap(does, hook) <= 0.5 ? does : "";
+  const year = it.created_at ? new Date(it.created_at).getFullYear() : "";
+  const home = (() => { try {
+    return it.homepage ? new URL(it.homepage).hostname.replace(/^www\./, "") : "";
+  } catch { return ""; } })();
+  const meta = [
+    `${fmt(it.stars)} ${T.save}`, `${fmt(it.forks)} ${T.fork}`,
+    it.language || "", it.license ? `${it.license} License` : "",
+    freshness(it),
+    year ? (LANG === "zh" ? `${year} 年创建` : `Since ${year}`) : "",
+    home,
+  ].filter(Boolean);
+  const chips = [...whoFor(it), ...displayTopics(it).slice(0, 5)]
+    .filter((v, i, a) => a.indexOf(v) === i).slice(0, 6);
+  const cmd = installCmd(it);
+  return `<div class="info-slide info-smart">
+    <span class="info-label">${ICONS.compass}${LANG === "zh" ? "项目速览" : "At a glance"}</span>
+    ${showDoes ? `<p class="smart-does">${esc(showDoes)}</p>` : ""}
+    <div class="smart-meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div>
+    ${chips.length ? `<div class="info-topics">${chips.map((t) => `<span class="topic-chip">${esc(t)}</span>`).join("")}</div>` : ""}
+    ${cmd ? `<div class="install-cmd"><code data-install-cmd>${cmdTokensHTML(cmd)}</code><button class="copy-btn install-copy" type="button" data-copy-install aria-label="${T.copy}">${T.copy}</button></div>` : ""}
     </div>`;
-  if (x.k === "install") return `<div class="info-slide info-install">
-    <span class="info-label">${ICONS.code}${T.install}</span>
-    <div class="install-cmd"><code data-install-cmd>${esc(x.text || "")}</code>
-    <button class="copy-btn install-copy" type="button" data-copy-install aria-label="${T.copy}">${T.copy}</button></div>
-    <span class="install-hint">${LANG === "zh" ? "长按命令也可复制" : "Long-press the command to copy"}</span></div>`;
-  return `<div class="info-slide info-hook">
-    <span class="info-label">${ICONS.compass}${LANG === "zh" ? "它能做什么" : "What it does"}</span>
-    <p>${esc(x.text || "")}</p></div>`;
 }
 function slideHTML(x, first, it) {
   if (x.t === "info") return `<div class="slide slide-info">${infoSlideHTML(x, it)}</div>`;
@@ -2162,11 +2182,19 @@ function summarySources(it) {
     ? [it.summary_zh, it.description, it.summary]
     : [it.description, it.summary];
 }
+/* v265 junk sentences stripped inside a paragraph too: a
+   translation-note lead must not poison the whole summary_zh
+   paragraph nor win as the card summary (book-to-skill). */
+function stripJunkSentences(t) {
+  const sents = String(t || "").match(/[^.!?。！？]+[.!?。！？]?/g) || [];
+  if (sents.length < 2) return summaryJunk(t) ? "" : t;
+  return sents.filter((s) => !summaryJunk(s)).join("").trim();
+}
 function cardSummary(it) {
   const paras = [];
   for (const raw of summarySources(it)) {
     for (const x of String(raw || "").split(/\n\s*\n/)) {
-      const t = plainMdText(x).replace(/\s+/g, " ").trim();
+      const t = stripJunkSentences(plainMdText(x).replace(/\s+/g, " ").trim());
       const minLen = ["zh", "ja", "ko"].includes(textLang(t)) ? 20 : 40; /* CJK density */
       if (t.length >= minLen && !/https?:|\.io\b|\.com\b|其他项目|discord|learn more|official documentation/i.test(t) && !summaryJunk(t) && !summaryFragment(t))
         paras.push(t);
@@ -4424,8 +4452,8 @@ function renderDetailRail(it) {
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
       <div class="detail-rail-sec"><h4>${LANG === "zh" ? "智能总结" : "Summary"}</h4><div id="drSummary" class="readme-summary">${smartSummaryHTML(d)}</div><h4 class="readme-digest-title">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(d)}</h4><div id="drReadme" class="readme-box" aria-busy="true"><div class="rd-skel"><span></span><span></span><span></span></div></div></div>
       ${displayTopics(d, smartTagEntries(d).map((x) => x.key)).length ? `<div class="detail-rail-sec"><div class="who-tags">${displayTopics(d, smartTagEntries(d).map((x) => x.key)).slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>` : ""}
-      ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
-        <div class="install-row"><code>${esc(d.install)}</code><button class="copy-btn" id="drCopy">${T.copy}</button></div></div>` : ""}
+      ${installCmd(d) ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
+        <div class="install-row"><code>${cmdTokensHTML(installCmd(d))}</code><button class="copy-btn" id="drCopy">${T.copy}</button></div></div>` : ""}
       <div class="detail-links">
         <a class="topic topic-link" href="https://github.com/${esc(d.full_name)}" target="_blank" rel="noopener">${T.openGithub}</a>
         ${safeHref(d.homepage) ? `<a class="topic topic-link" href="${esc(safeHref(d.homepage))}" target="_blank" rel="noopener">${homepageLabel(d.homepage)}</a>` : ""}
@@ -4457,7 +4485,7 @@ function renderDetailRail(it) {
     }
     if (prevFocusId) rail.querySelector(`#${CSS.escape(prevFocusId)}`)?.focus({ preventScroll: true });
     const cp = rail.querySelector("#drCopy");
-    if (cp) cp.addEventListener("click", () => copyText(d.install));
+    if (cp) cp.addEventListener("click", () => copyText(installCmd(d)));
   };
   paint(it);
   fetchRepoDetail(it.full_name).then((en) => {
@@ -4682,7 +4710,7 @@ function plainMdText(t) {
 /* v236 summary is a real summary, never README dumping:
    install commands / PR & contributing policy / license /
    sponsor paragraphs are junk for 是什么/解决什么/适合谁. */
-const SUMMARY_JUNK_RE = /(npm (i|install)|pnpm (add|install)|yarn add|pip3? install|uv (add|pip)|cargo (add|install)|brew install|apt(-get)? install|docker (run|pull|compose)|git clone|curl [^\n]*\|\s*(sh|bash)|wget [^\n]*\|\s*(sh|bash)|npx |go install|gem install|composer require|pull request|contributing|code of conduct|contribution guideline|please (open|submit|file) (an? )?(issue|pr)|how to contribute|star this (repo|project)|give (it|us) a star|consider supporting|supporting the project|support (us|me|the project|development)|financial(ly)? support|if you find this useful|sponsors?|sponsorship|donat(e|ion)|backers?|funding|buy me a coffee|open ?collective|patreon|ko-?fi|badge|shields\.io|trending|安装(方法|步骤|命令|脚本)|下载预编|预编译|build\.[a-z0-9-]+\.(so|io|com|dev)|推荐在线阅读|在线阅读|PDF\s*下载|other projects|面试突击|贡献(指南|政策)|提交\s*PR|拉取请求|行为准则|赞助|捐赠|捐款|打赏|请(我|作者)喝(杯)?咖啡|支持(本项目|这个项目|作者|开发)|为爱发电|爱发电)/i;
+const SUMMARY_JUNK_RE = /(npm (i|install)|pnpm (add|install)|yarn add|pip3? install|uv (add|pip)|cargo (add|install)|brew install|apt(-get)? install|docker (run|pull|compose)|git clone|curl [^\n]*\|\s*(sh|bash)|wget [^\n]*\|\s*(sh|bash)|npx |go install|gem install|composer require|pull request|contributing|code of conduct|contribution guideline|please (open|submit|file) (an? )?(issue|pr)|how to contribute|star this (repo|project)|give (it|us) a star|consider supporting|supporting the project|support (us|me|the project|development)|financial(ly)? support|if you find this useful|sponsors?|sponsorship|donat(e|ion)|backers?|funding|buy me a coffee|open ?collective|patreon|ko-?fi|badge|shields\.io|trending|安装(方法|步骤|命令|脚本)|下载预编|预编译|build\.[a-z0-9-]+\.(so|io|com|dev)|推荐在线阅读|在线阅读|PDF\s*下载|other projects|面试突击|贡献(指南|政策)|提交\s*PR|拉取请求|行为准则|赞助|捐赠|捐款|打赏|请(我|作者)喝(杯)?咖啡|支持(本项目|这个项目|作者|开发)|为爱发电|爱发电|翻译说明|以(英文|英语|原文)[^。]{0,12}为准|本翻译|翻译(可能)?落后|与(英文|原文)版同步|查看差异|同步于\s*commit|translation note|english (readme|version)[^.]{0,30}(authoritative|prevails|source of truth)|this translation (may|might)|synced (with|to)[^.]{0,30}commit|translated (from|by)[^.]{0,30}readme)/i; /* v265 translation-note chrome never summary (book-to-skill) */
 function summaryJunk(t) { return SUMMARY_JUNK_RE.test(String(t || "")) || LICENSE_RE.test(String(t || "")) || /^\s*[{[]\s*"/.test(String(t || "")) || /"configured"\s*:/.test(String(t || "")); } /* v256 JSON never summary/digest */
 /* v241 summary fragment gate: README list/promo/version-stack
    fragments ("解决什么：0 + Java 21…") are never a summary.
@@ -4716,7 +4744,8 @@ function polishZh(t) {
 function cleanSummary(t) {
   return plainMdText(t)
     .split(/\n{2,}/)
-    .filter((para) => !summaryJunk(para) && !summaryFragment(para))
+    .map((para) => stripJunkSentences(para.replace(/\s+/g, " ").trim()))
+    .filter((para) => para && !summaryJunk(para) && !summaryFragment(para))
     .join("\n\n").trim();
 }
 function summarySentences(d) {
@@ -4768,6 +4797,11 @@ function sentOverlap(a, b) {
 function installCmd(d) {
   const s = String(d?.install || "").trim();
   if (!s || s.length > 160) return "";
+  /* v265 same safety gate as pool enrich: stale pool rows still
+     hold curl|bash and <placeholder> commands — never offer
+     them for one-tap copy on card or detail */
+  if (/(\|\s*(sudo\s+)?(ba|z|fi)?sh\b|\|\s*(sudo|python3?|perl|ruby|node|php)\b|^\s*sudo\b|\bsudo\s+(apt|apt-get|pacman|dnf|yum|brew|npm|pip|docker|systemctl|rm|chmod|chown)\b|--privileged\b)/i.test(s)) return "";
+  if (/(<[^>\s]+>|\byour[-_ ]|\bYOUR[_-]|XXX+|\btodo\b|example\.(com|org)|\.\.\.|placeholder|\$\{[A-Z_]+\}|\busername\b|\bowner\/repo\b)/i.test(s)) return "";
   return /(^|\s)(npm|pnpm|yarn|npx|pip3?|uv|cargo|brew|apt|docker|git clone|go install|gem|composer|curl|wget|deno|bun)\b/.test(s)
     && !/[。！？]/.test(s) ? s : "";
 }
@@ -5455,9 +5489,9 @@ function renderDetail(detail, keepScroll = false, replace = false) {
     <div id="detailReadme" class="readme-box" aria-busy="true"><div class="rd-skel"><span></span><span></span><span></span></div></div>
     ${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).slice(0, 8).map((t) =>
       `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
-    ${detail.install ? `
+    ${installCmd(detail) ? `
       <p class="sheet-label">${T.install}</p>
-      <div class="install-row install-cmd"><code data-install-cmd>${esc(detail.install)}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
+      <div class="install-row install-cmd"><code data-install-cmd>${cmdTokensHTML(installCmd(detail))}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
     ${(detail.homepage || (detail.deploy || []).length) ? `<div class="detail-links">
       ${safeHref(detail.homepage) ? `<a class="topic topic-link" href="${esc(safeHref(detail.homepage))}" target="_blank" rel="noopener">${homepageLabel(detail.homepage)}</a>` : ""}
       ${(detail.deploy || []).filter((d) => safeHref(d.url)).map((d) =>
@@ -5504,7 +5538,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   sheetBodyEl.querySelector("#detailNotInterested").addEventListener("click", () => markNotInterested(detail, card));
   const copyBtn = sheetBodyEl.querySelector("#copyInstall");
   if (copyBtn) copyBtn.addEventListener("click", async () => {
-    copyText(detail.install);
+    copyText(installCmd(detail));
   });
   if (keepScroll) { sheetScrollGen++; sheetBodyEl.scrollTop = scroll; } /* v180 */
   if (focusCap) restoreFocus(sheetBodyEl, focusCap); /* v185 */
@@ -5964,7 +5998,7 @@ function startViewExit(el) {
     el.classList.remove("view-exit");
     el.inert = sheetOpen;
     if (VIEW_ELS[currentView] !== el) el.hidden = true;
-  }, 260));
+  }, 180)); /* v265 exit fade is 160ms; release the layer promptly */
 }
 function showView(name) {
   if (name !== currentView) { topicGen++; bumpAuthIntent(); } /* v179+v183 navigation kills late loads/intents */
@@ -6023,7 +6057,7 @@ function showView(name) {
     /* v257 secondary motion: no forced reflow, blur paused
        during the single page-shell animation */
     document.body.classList.add("view-switching");
-    setTimeout(() => document.body.classList.remove("view-switching"), 300);
+    setTimeout(() => document.body.classList.remove("view-switching"), 240);
   }
 }
 function setNavLabels() { backPill.innerHTML = ICONS.back + `<span>${T.backToProfile}</span>`; }
@@ -7994,7 +8028,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=264");
+  const { qrMatrix } = await import("/qr.js?v=265");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
