@@ -169,5 +169,13 @@ design-system/
 - [ ] 协作：Muse 评审/主站对接完成；Issue/PR 关联；未验证项明确列出，不写成“已验收”。
 - [ ] 文案/文档：旧文档不再被当作规范引用；清单记录的是事实，不留过期示例。
 
+## 11. 当前落地状态（2026-12-23 · P1a 种子）
+
+- ✅ P1a 代码：`tokens/semantic.tokens.json`（22 个语义色 + 7 个圆角；按 live v255 显式 `html[data-theme]` 最终级联取值）；零依赖 `build.mjs` 生成 `generated/tokens.css`（带源哈希 / DO NOT EDIT / 三层主题选择器）；`tests/design-system.mjs` 10 项通过。
+- ✅ 独立对比度重算：15 组必过对 × 深/浅 = 30 通过；4 组已知缺口（accent/card-2 深 4.06/浅 4.45、star/card-2 浅 4.17、danger/card-2 浅 4.50、success/card-2 浅 4.36）已明示，冻结不改，等待单独视觉修正。
+- ⚠️ 待 Muse 接入：`generated/tokens.css` **尚未**放到 `site/design/tokens.css`，`index.html` 未引用；旧变量仍在 `styles.css` 定义。需先做 computed 对拍 + 截图矩阵再切换。
+- ⚠️ 新发现待拍板：系统浅色路径（无 `data-theme`）的 `--muted=#656d76`、`--star=#bf8700` 与显式 `html[data-theme=light]` 的 `#59636e`/`#9a6700` 不同；本种子按显式浅色统一，接入前需真实 computed 采样确认。
+- ⏭️ 未做：真实浏览器 computed/截图 diff（P1b）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标/P2、动效/动画/交互/P3、组件/文件/P4、手势/动作/P5、旧文档归档/P6。
+
 ---
-本 RFC 由 DSH 起草，Muse 评审；数据来源为 2026-12-23 main `4a1041e` 的只读审计，无凭据/个人信息入库。
+本 RFC 由 DSH 起草，Muse 评审；数据来源为 2026-12-23 main `4a1041e` / v255 的只读审计与 P1a 本地验证，无凭据/个人信息入库。

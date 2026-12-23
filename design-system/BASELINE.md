@@ -35,3 +35,9 @@
 - 新增散落定义（裸 hex/裸 duration/easing/裸 `@keyframes`/未登记 fetch）在 CI 有基线且只降不升。
 - 生成器用零依赖 Node 生成 tokens/icon runtime，重跑 `git diff --exit-code` 为 0；三端产物来自同一源。
 - 下次改圆角/图标/动效只改一个库并生成，不再同时搜 CSS、JS、插件文件；对比度可脚本复现。
+
+## 5. P1a 种子带来的新证据（2026-12-23）
+
+- **系统浅色与显式浅色不一致**：无 `data-theme` 的系统浅色路径最终 `--muted=#656d76`、`--star=#bf8700`（被早期 baseline/覆盖块改写）；显式 `html[data-theme=light]` 最终 `--muted=#59636e`、`--star=#9a6700`。同一台设备切换「跟随系统 / 浅色」会出现两种浅色。P1 种子先按显式浅色统一；接入前用真实 computed 采样确认并单独记录为视觉修正。
+- **对比度缺口**：`tokens/semantic.tokens.json` 的 15 组必过对（深/浅 30 例）全部达标；但次表面 `card-2` 上 accent(dark 4.06/light 4.45)、star(light 4.17)、danger(light 4.50 边界)、success(light 4.36) 低于 4.5。当前冻结实际值，不借迁移顺手调色；列为已知缺口后续单独拍板。
+- **P1a 验证**：`node design-system/build.mjs` -> 29 tokens；`--check` 通过且能拒绝篡改（+1 字节即 drift）；两次构建字节相同；`tests/design-system.mjs` 10 项通过；未接入 site，不算视觉验收。

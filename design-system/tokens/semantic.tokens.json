@@ -1,0 +1,353 @@
+{
+  "$description": "gitgit 语义令牌 P1 种子（draft）。手工值来自 live v255 的 html[data-theme] 最终级联；未接入站点运行时。",
+  "version": "0.1.0",
+  "status": "draft-p1-seed",
+  "owner": "Muse (values) / DSH (schema+generator)",
+  "meta": {
+    "baseline": "site/styles.css @ 4a1041e / v255; src active cascade html[data-theme=\"dark\"] and html[data-theme=\"light\"] (v28) + v14 star/success + :root danger",
+    "knownLightSystemDelta": "现行系统浅色路径（无 data-theme）的 --muted=#656d76、--star=#bf8700 与显式 html[data-theme=light] 的 #59636e/#9a6700 不同；本种子按显式浅色统一，接入时需 computed 快照确认，属单独视觉修正。",
+    "notWired": "本文件尚未被 site 引用；site/design/tokens.css 集成需 Muse 执行。",
+    "defaultMode": "dark"
+  },
+  "tokens": {
+    "color": {
+      "bg": {
+        "$type": "color",
+        "$value": {
+          "dark": "#0d1117",
+          "light": "#f6f8fa"
+        },
+        "$description": "页面底 / 卡片外背景"
+      },
+      "bg-deep": {
+        "$type": "color",
+        "$value": {
+          "dark": "#010409",
+          "light": "#ffffff"
+        },
+        "$description": "舞台/启动底"
+      },
+      "card": {
+        "$type": "color",
+        "$value": {
+          "dark": "#161b22",
+          "light": "#ffffff"
+        },
+        "$description": "卡片/表面"
+      },
+      "card-2": {
+        "$type": "color",
+        "$value": {
+          "dark": "#21262d",
+          "light": "#eaeef2"
+        },
+        "$description": "次表面、选中态"
+      },
+      "border": {
+        "$type": "color",
+        "$value": {
+          "dark": "rgba(240, 246, 252, 0.12)",
+          "light": "rgba(31, 35, 40, 0.12)"
+        },
+        "$description": "发丝边框"
+      },
+      "text": {
+        "$type": "color",
+        "$value": {
+          "dark": "#f0f6fc",
+          "light": "#1f2328"
+        },
+        "$description": "主文字"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": {
+          "dark": "#9198a1",
+          "light": "#59636e"
+        },
+        "$description": "次要文字"
+      },
+      "accent": {
+        "$type": "color",
+        "$value": {
+          "dark": "#2f81f7",
+          "light": "#0969da"
+        },
+        "$description": "强调/链接"
+      },
+      "star": {
+        "$type": "color",
+        "$value": {
+          "dark": "#e3b341",
+          "light": "#9a6700"
+        },
+        "$description": "星标语义"
+      },
+      "success": {
+        "$type": "color",
+        "$value": {
+          "dark": "#3fb950",
+          "light": "#1a7f37"
+        },
+        "$description": "成功/在线"
+      },
+      "danger": {
+        "$type": "color",
+        "$value": {
+          "dark": "#f85149",
+          "light": "#d1242f"
+        },
+        "$description": "出错/破坏性"
+      },
+      "sheet": {
+        "$type": "color",
+        "$value": {
+          "dark": "#161b22",
+          "light": "#ffffff"
+        },
+        "$description": "Sheet 表面"
+      },
+      "glass": {
+        "$type": "color",
+        "$value": {
+          "dark": "rgba(22, 27, 34, 0.84)",
+          "light": "rgba(255, 255, 255, 0.9)"
+        },
+        "$description": "悬浮玻璃底"
+      },
+      "glass-border": {
+        "$type": "color",
+        "$value": {
+          "dark": "rgba(240, 246, 252, 0.22)",
+          "light": "rgba(31, 35, 40, 0.16)"
+        },
+        "$description": "悬浮玻璃边"
+      },
+      "topic-bg": {
+        "$type": "color",
+        "$value": {
+          "dark": "#0b1c35",
+          "light": "#ddf4ff"
+        },
+        "$description": "话题胶囊底"
+      },
+      "topic-fg": {
+        "$type": "color",
+        "$value": {
+          "dark": "#79c0ff",
+          "light": "#0550ae"
+        },
+        "$description": "话题胶囊字"
+      },
+      "topic-bg-hover": {
+        "$type": "color",
+        "$value": {
+          "dark": "#1f6feb",
+          "light": "#0969da"
+        },
+        "$description": "话题胶囊 hover 底"
+      },
+      "topic-fg-hover": {
+        "$type": "color",
+        "$value": {
+          "dark": "#ffffff",
+          "light": "#ffffff"
+        },
+        "$description": "话题胶囊 hover 字"
+      },
+      "status-dot": {
+        "$type": "color",
+        "$value": {
+          "dark": "#3fb950",
+          "light": "#1a7f37"
+        },
+        "$description": "状态点"
+      },
+      "amb-a": {
+        "$type": "color",
+        "$value": {
+          "dark": "#10151d",
+          "light": "#eef2f7"
+        },
+        "$description": "氛围色 A"
+      },
+      "amb-b": {
+        "$type": "color",
+        "$value": {
+          "dark": "#0d1117",
+          "light": "#f6f8fa"
+        },
+        "$description": "氛围色 B"
+      },
+      "amb-c": {
+        "$type": "color",
+        "$value": {
+          "dark": "#0a0e14",
+          "light": "#e8edf3"
+        },
+        "$description": "氛围色 C"
+      }
+    },
+    "radius": {
+      "xs": {
+        "$type": "dimension",
+        "$value": "10px",
+        "$description": "圆角层级 xs（v27 现行值）"
+      },
+      "sm": {
+        "$type": "dimension",
+        "$value": "14px",
+        "$description": "圆角层级 sm（v27 现行值）"
+      },
+      "md": {
+        "$type": "dimension",
+        "$value": "18px",
+        "$description": "圆角层级 md（v27 现行值）"
+      },
+      "lg": {
+        "$type": "dimension",
+        "$value": "24px",
+        "$description": "圆角层级 lg（v27 现行值）"
+      },
+      "xl": {
+        "$type": "dimension",
+        "$value": "28px",
+        "$description": "圆角层级 xl（v27 现行值）"
+      },
+      "sheet": {
+        "$type": "dimension",
+        "$value": "32px",
+        "$description": "圆角层级 sheet（v27 现行值）"
+      },
+      "pill": {
+        "$type": "dimension",
+        "$value": "999px",
+        "$description": "圆角层级 pill（v27 现行值）"
+      }
+    }
+  },
+  "contrast": {
+    "required": [
+      {
+        "id": "text/bg",
+        "fg": "color.text",
+        "bg": "color.bg",
+        "min": 4.5
+      },
+      {
+        "id": "text/card",
+        "fg": "color.text",
+        "bg": "color.card",
+        "min": 4.5
+      },
+      {
+        "id": "text/card-2",
+        "fg": "color.text",
+        "bg": "color.card-2",
+        "min": 4.5
+      },
+      {
+        "id": "muted/bg",
+        "fg": "color.muted",
+        "bg": "color.bg",
+        "min": 4.5
+      },
+      {
+        "id": "muted/card",
+        "fg": "color.muted",
+        "bg": "color.card",
+        "min": 4.5
+      },
+      {
+        "id": "muted/card-2",
+        "fg": "color.muted",
+        "bg": "color.card-2",
+        "min": 4.5
+      },
+      {
+        "id": "accent/bg",
+        "fg": "color.accent",
+        "bg": "color.bg",
+        "min": 4.5
+      },
+      {
+        "id": "accent/card",
+        "fg": "color.accent",
+        "bg": "color.card",
+        "min": 4.5
+      },
+      {
+        "id": "star/bg",
+        "fg": "color.star",
+        "bg": "color.bg",
+        "min": 4.5
+      },
+      {
+        "id": "star/card",
+        "fg": "color.star",
+        "bg": "color.card",
+        "min": 4.5
+      },
+      {
+        "id": "danger/bg",
+        "fg": "color.danger",
+        "bg": "color.bg",
+        "min": 4.5
+      },
+      {
+        "id": "danger/card",
+        "fg": "color.danger",
+        "bg": "color.card",
+        "min": 4.5
+      },
+      {
+        "id": "success/bg",
+        "fg": "color.success",
+        "bg": "color.bg",
+        "min": 4.5
+      },
+      {
+        "id": "success/card",
+        "fg": "color.success",
+        "bg": "color.card",
+        "min": 4.5
+      },
+      {
+        "id": "topic-fg/topic-bg",
+        "fg": "color.topic-fg",
+        "bg": "color.topic-bg",
+        "min": 4.5
+      }
+    ],
+    "knownGaps": [
+      {
+        "id": "accent/card-2",
+        "fg": "color.accent",
+        "bg": "color.card-2",
+        "min": 4.5,
+        "note": "选中/次表面上强调文字未达 4.5；P1 冻结现行值，视觉修正单独拍板"
+      },
+      {
+        "id": "star/card-2",
+        "fg": "color.star",
+        "bg": "color.card-2",
+        "min": 4.5,
+        "note": "同上"
+      },
+      {
+        "id": "danger/card-2",
+        "fg": "color.danger",
+        "bg": "color.card-2",
+        "min": 4.5,
+        "note": "同上"
+      },
+      {
+        "id": "success/card-2",
+        "fg": "color.success",
+        "bg": "color.card-2",
+        "min": 4.5,
+        "note": "同上"
+      }
+    ]
+  }
+}
