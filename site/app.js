@@ -6,10 +6,8 @@
 const OWNER_UID = 269614376; /* songoao25 */
 
 /* v137 manual language: system | zh | en, persisted, applies on reload */
-/* v243 DSH native host can pass its own UI language: ?gglang=zh|en (stored pref still wins) */
-const GGLANG = (()=>{try{return new URLSearchParams(location.search).get("gglang")||""}catch{return ""}})();
 const LANG_PREF = (()=>{try{return localStorage.getItem("gitgit:langPref")||"system"}catch{return "system"}})();
-const LANG = LANG_PREF==="zh"||LANG_PREF==="en" ? LANG_PREF : (GGLANG==="zh"||GGLANG==="en" ? GGLANG : ((navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en"));
+const LANG = LANG_PREF==="zh"||LANG_PREF==="en" ? LANG_PREF : ((navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en");
 document.documentElement.lang = LANG==="zh" ? "zh-CN" : "en";
 const STR = {
   zh: {
@@ -79,7 +77,7 @@ const STR = {
     guideStar: "点星星「星标」就是给它 Star；双击图也可以。详情里「复刻」是把仓库复制到自己账号。",
     guideAuthor: "点头像看作者主页和 TA 的全部作品；英文简介会自动译成中文。",
     guideTerms: "仓库＝一个开源项目 · 星标 Star＝存进星标列表 · 复刻 Fork＝复制一份到自己账号",
-    guideDismiss: "轻点任意处，开始刷",
+    guideStart: "开始刷", guideSkip: "跳过",
     srcMentioned: "与你相关", srcFollowing: "关注的人更新", srcRelated: "星标相关", srcLiveNew: "实时新项目",
   },
   en: {
@@ -149,7 +147,7 @@ const STR = {
     guideStar: "Tap the star to Star it (save it); double-tap the picture works too. Fork in detail copies it to your account.",
     guideAuthor: "Tap an avatar for the author's page and all their works; tap Translate on hooks you can't read.",
     guideTerms: "Glossary: repo = one open-source project · Star = save it · Fork = copy it to your account",
-    guideDismiss: "Tap anywhere to start swiping",
+    guideStart: "Start swiping", guideSkip: "Skip",
     srcMentioned: "For you", srcFollowing: "From people you follow", srcRelated: "Starred-related", srcLiveNew: "Live new",
   },
 };
@@ -1099,7 +1097,6 @@ function openSheet(html, mode = "", reopen = null, opts = {}) {
 }
 function closeSheet(velocity = 0) {
   if (!sheetOpen) return;
-  if (guideDismiss) { sheetEl.removeEventListener("click", guideDismiss); guideDismiss = null; }
   sheetGen++; bumpAuthIntent(); /* v183 close invalidates async writers */
   pauseVideosIn(sheetBodyEl); /* v183 detail gallery stops on close/pop */
   const prev = sheetStack.pop();
@@ -1819,7 +1816,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.21.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.22.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -1850,7 +1847,6 @@ function openInstallSheet() {
 }
 
 /* first-visit guide (one screen, skippable) ---------- */
-let guideDismiss = null;
 function openGuide() {
   const desk = matchMedia("(min-width: 1024px)").matches;
   const row = (icon, text) =>
@@ -1867,15 +1863,18 @@ function openGuide() {
       ${row(ICONS.person, T.guideAuthor)}
     </div>
     <p class="guide-terms">${esc(T.guideTerms)}</p>
-    <p class="guide-dismiss">${esc(T.guideDismiss)}</p>`, "guide");
+    <div class="sheet-actions">
+      <button class="btn primary" id="guideStart">${desk ? (LANG === "zh" ? "开始浏览" : "Start browsing") : T.guideStart}</button>
+      <button class="btn danger-ghost" id="guideSkip">${T.guideSkip}</button>
+    </div>`, "guide");
   /* v243 guide once: ANY dismissal (X/backdrop/drag/back) marks
      seen via closeSheet sheetMode check; webapp storage is a
      separate container from Safari, so logged-in/returning
      users never re-see it there either */
   store.set("guideSeen", true);
-  if (guideDismiss) sheetEl.removeEventListener("click", guideDismiss);
-  guideDismiss = () => closeSheet();
-  sheetEl.addEventListener("click", guideDismiss);
+  const done = () => { store.set("guideSeen", true); closeSheet(); };
+  $("#guideStart").addEventListener("click", done);
+  $("#guideSkip").addEventListener("click", done);
 }
 function maybeShowGuide() {
   if (store.get("guideSeen", false) === true) return;
@@ -3134,15 +3133,6 @@ const observer = new IntersectionObserver((entries) => {
   feedEl.addEventListener("touchcancel", (e) => finish(true, e), { passive: true });
 })();
 
-/* v243 selectable network route: auto | cn (gitgit same-origin relay) | global (GitHub direct). */
-function netRoutePref() {
-  try {
-    const q = new URLSearchParams(location.search).get("ggnet");
-    const v = q || localStorage.getItem("gitgit:netRoute");
-    if (v === "cn" || v === "global") return v;
-    return "auto";
-  } catch { return "auto"; }
-}
 /* GitHub direct (browser -> api.github.com) ---------- */
 /* v186 body-aware timeout: fetch resolves at headers, so clearing
    the timer there left res.json()/text() unguarded — a slow-drip
@@ -3273,8 +3263,6 @@ async function ghSearch(path) {
   return res.json();
 }
 async function ghDirect(path) {
-  const route = netRoutePref();
-  if (route === "cn" && !path.startsWith("/search/")) return ghSearch(path);
   /* v212 CN mirror backup: direct api.github.com unstable on
      mainland networks; on network failure fall back to the
      server-side allowlisted proxy /api/gh (Cloudflare reachable).
@@ -3288,14 +3276,13 @@ async function ghDirect(path) {
     res = await fetchTimeout(`https://api.github.com${path}`, {
       headers: { Accept: "application/vnd.github+json" },
     }, 6000);
-  } catch (error) {
-    if (route === "global") throw error;
+  } catch {
     res = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
   }
   /* v227 CN fallback also on direct 403/429/5xx: visitor-IP rate
      limit or flaky direct route must not dead-end when the
      server proxy (edge cache + token fallback) can answer. */
-  if (route !== "global" && [403, 429, 500, 502, 503, 504].includes(res.status)) {
+  if ([403, 429, 500, 502, 503, 504].includes(res.status)) {
     try {
       const proxied = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
       if (proxied.ok) res = proxied;
@@ -3388,16 +3375,11 @@ function readmeSummaryText(d) { return smartSummaryText(d) || T.noSummary; }
 /* v227 raw README CN fallback: direct raw.githubusercontent,
    then same-origin /api/media proxy (allowlisted raw host). */
 async function rawTextFetch(url, ms = 6000) {
-  const route = netRoutePref();
-  if (route === "cn") return fetchTimeout("/api/media?u=" + encodeURIComponent(url), {}, 9000);
   try {
     const res = await fetchTimeout(url, {}, ms);
     if (res.ok) return res;
     if (res.status === 404) return res;
-    if (route === "global") return res;
-  } catch (error) {
-    if (route === "global") throw error;
-  }
+  } catch { /* proxy below */ }
   return fetchTimeout("/api/media?u=" + encodeURIComponent(url), {}, 9000);
 }
 const readmeLangCache = new Map();
@@ -3676,9 +3658,7 @@ async function loadFeedPool(force = false) {
       return feedPool;
     };
     let data = null, lastErr = null;
-    const feedOrder = netRoutePref() === "global"
-      ? [FEED_URLS[2], FEED_URLS[1], FEED_URLS[0]] : FEED_URLS;
-    for (const url of feedOrder) {
+    for (const url of FEED_URLS) {
       try { data = await fetchFeed(url); break; }
       catch (e) { lastErr = e; /* degrade to next hostname */ }
     }
@@ -7732,7 +7712,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=245");
+  const { qrMatrix } = await import("/qr.js?v=246");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
