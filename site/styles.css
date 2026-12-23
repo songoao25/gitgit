@@ -5735,7 +5735,7 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.3fr 1fr 1.3fr; }
 /* v233 news en fit: Watch later measured overflow at 1.3fr;
    wider long-label columns, smaller icon/gap, 15px label. */
 html[lang^="en"] .news-actions { grid-template-columns: 1.45fr 0.85fr 1.45fr; }
-html[lang^="en"] .news-actions .btn { font-size: 15px; gap: var(--sp-6); }
+html[lang^="en"] .news-actions .btn { font-size: 15px; gap: var(--sp-6); padding-inline: var(--sp-4); }
 html[lang^="en"] .news-actions .btn .ic { width: var(--sp-16); height: var(--sp-16); }
 
 /* v233 release-gate five (兜兜): copy-scan block / translation
@@ -5897,9 +5897,10 @@ body{background:radial-gradient(150% 90% at 12% -18%,color-mix(in srgb,var(--amb
 /* v242 summary + structured README digest together, bounded */
 .readme-box{border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-12);background:var(--card-2)}
 .readme-digest{display:grid;gap:var(--sp-10)}
-.rd-row{display:grid;grid-template-columns:var(--sp-64) 1fr;gap:var(--sp-10);align-items:start}
+.rd-row{display:grid;grid-template-columns:var(--sp-64) minmax(0,1fr);gap:var(--sp-10);align-items:start;min-width:0}
 .rd-label{font-size:12px;font-weight:600;color:var(--accent);padding-top:var(--sp-2);white-space:nowrap}
-.rd-row ul{margin:0;padding-left:var(--sp-16);line-height:1.55;display:grid;gap:var(--sp-4)}
+.rd-row ul{margin:0;padding-left:var(--sp-16);line-height:1.55;display:grid;gap:var(--sp-4);min-width:0;overflow-wrap:anywhere}
+.rd-row li,.readme-box{min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .readme-expand{margin-top:var(--sp-12);min-height:var(--sp-44);padding:0 var(--sp-16);border:1px solid var(--border);border-radius:var(--r-pill);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer}
 .readme-full{margin-top:var(--sp-12);border-top:1px solid var(--border);padding-top:var(--sp-12)}
 .readme-empty{margin:0;color:var(--muted);line-height:1.6}
@@ -5936,6 +5937,8 @@ body{background:radial-gradient(180% 90% at 50% -30%,color-mix(in srgb,var(--amb
   .rail-actions{bottom:calc(var(--sp-24) + var(--safe-bottom))}
 }
 
+.guide-dismiss { margin: var(--sp-14) 0 0; text-align: center; font-size: 14px; line-height: 1.5; color: var(--muted); }
+/* v245 guide one-tap dismiss + network route setting */
 /* v244 CN direct: no visual change; marker for version sync guard */
 
 /* v245 desktop media continuous curvature: centre media four corners
