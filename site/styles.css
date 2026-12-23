@@ -5749,9 +5749,14 @@ html[lang^="en"] .news-actions .btn .ic { width: var(--sp-16); height: var(--sp-
 #channels .chip { flex: none; }
 #sheetBody .gallery-item { flex-basis: min(86%, 560px); }
 .skeleton .sk { background: color-mix(in srgb, var(--text) 6%, transparent); }
-.sk-loading { flex-direction: column; gap: var(--sp-12); color: var(--muted); letter-spacing: 0.02em; }
-.sk-loading::before {
-  content: "gitgit"; font-family: ui-serif, "New York", Georgia, "Songti SC", serif;
-  font-weight: 800; font-size: 28px; letter-spacing: -0.02em; color: var(--text); opacity: 0.85;
-}
-.sk-loading .spinner { width: 20px; height: 20px; border-width: 2px; }
+/* v234 loading restored to initial: light-grey feed placeholders
+   + side-rail placeholders only — no centre rectangle, no gitgit
+   wordmark, no loading copy block. Simple, quiet, elegant. */
+.skeleton .sk { background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+/* v234 detail-zh first frame: pending placeholder quiet, no layout jump */
+.readme-summary[data-tr-state="pending"], .detail-hook[data-tr-state="pending"], .detail-rail-hook[data-tr-state="pending"] { color: var(--muted); }
+/* v234 detail meta wraps fully when 已翻译 toggle reveals (long repo names) */
+#sheetBody .detail-meta { flex-wrap: wrap; height: auto; row-gap: var(--sp-4); }
+#sheetBody .detail-meta .detail-repo { min-width: 0; }
+#sheetBody .detail-meta .tr-toggle { flex: none; }

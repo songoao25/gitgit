@@ -64,12 +64,12 @@ export function mergeFresh(old, fresh, channel) {
   const keep = {};
   if (identityOk) {
     for (const k of ["hook", "media", "media_list", "install", "summary",
-                     "summary_zh", "deploy", "enriched_at", "zh_checked_at",
+                     "summary_zh", "hook_zh", "deploy", "enriched_at", "zh_checked_at",
                      "verified_at"])
       if (old[k] !== undefined) keep[k] = old[k];
   } else {
     for (const k of ["hook", "media", "media_list", "install", "summary",
-                     "summary_zh", "deploy", "enriched_at", "zh_checked_at",
+                     "summary_zh", "hook_zh", "deploy", "enriched_at", "zh_checked_at",
                      "verified_at", "topics_all"])
       delete old[k];
   }
@@ -406,7 +406,7 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
   const sensitiveN = list.filter((it) => sensitiveItemDropped(it)).length;
   if (sensitiveN) fail.push(`sensitive items in pool: ${sensitiveN}`);
   const names = new Set(), ids = new Set();
-  const strFields = ["owner", "name", "description", "hook", "summary", "summary_zh",
+  const strFields = ["owner", "name", "description", "hook", "summary", "summary_zh", "hook_zh",
     "language", "license", "homepage", "avatar", "default_branch", "install", "media"];
   for (const it of list) {
     if (!it || typeof it !== "object" || Array.isArray(it)) { fail.push("non-object item"); continue; }
@@ -424,7 +424,7 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
     const ITEM_FIELDS = new Set(["full_name", "name", "owner", "avatar",
       "description", "stars", "forks", "language", "topics", "license",
       "created_at", "pushed_at", "default_branch", "homepage", "channels",
-      "hook", "install", "summary", "summary_zh", "score", "media",
+      "hook", "install", "summary", "summary_zh", "hook_zh", "score", "media",
       "media_list", "last_seen", "enriched_at", "verified_at",
       "zh_checked_at", "id", "topics_all", "deploy", "url",
       "archived", "disabled", "private", "fork"]);
@@ -435,7 +435,7 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
     if (it.score != null && (!Number.isFinite(it.score) || it.score < 0 || it.score > 1000))
       fail.push(`bad score ${fn}`);
     const STR_CAPS = { description: 600, hook: 300, summary: 600,
-      summary_zh: 600, install: 400, language: 40, license: 60,
+      summary_zh: 600, hook_zh: 300, install: 400, language: 40, license: 60,
       default_branch: 200, homepage: 2048, avatar: 2048, media: 2048 };
     for (const f of strFields)
       if (it[f] != null && (typeof it[f] !== "string" ||
@@ -591,7 +591,7 @@ export function sanitizePrevItems(items, now = Date.now()) {
     if (it.deploy != null && !Array.isArray(it.deploy)) delete it.deploy;
     /* v202 sanitize remainder: string/deploy-entry/media kwh poison
        survived quarantine and froze the pool hourly */
-    for (const f of ["description", "hook", "summary", "summary_zh",
+    for (const f of ["description", "hook", "summary", "summary_zh", "hook_zh",
         "language", "license", "default_branch", "install"])
       if (it[f] != null && typeof it[f] !== "string") delete it[f];
     if (Array.isArray(it.deploy))
@@ -611,7 +611,7 @@ export function sanitizePrevItems(items, now = Date.now()) {
     const KNOWN = new Set(["full_name", "name", "owner", "avatar",
       "description", "stars", "forks", "language", "topics", "license",
       "created_at", "pushed_at", "default_branch", "homepage", "channels",
-      "hook", "install", "summary", "summary_zh", "score", "media",
+      "hook", "install", "summary", "summary_zh", "hook_zh", "score", "media",
       "media_list", "last_seen", "enriched_at", "verified_at",
       "zh_checked_at", "id", "topics_all", "deploy", "url"]);
     for (const k of Object.keys(it)) if (!KNOWN.has(k)) delete it[k];
@@ -619,7 +619,7 @@ export function sanitizePrevItems(items, now = Date.now()) {
     if (it.score != null && (!Number.isFinite(it.score) || it.score < 0 || it.score > 1000))
       delete it.score;
     for (const [f, cap] of [["description", 600], ["hook", 300],
-        ["summary", 600], ["summary_zh", 600], ["install", 400],
+        ["summary", 600], ["summary_zh", 600], ["hook_zh", 300], ["install", 400],
         ["language", 40], ["license", 60], ["default_branch", 200]])
       if (typeof it[f] === "string" && it[f].length > cap)
         it[f] = it[f].slice(0, cap);

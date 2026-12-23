@@ -1457,7 +1457,22 @@ async function googleTranslate(text, src, target) {
     return out;
   } catch (e) { throw e; } /* v187 */
 }
+async function serverTranslate(text, src, target) {
+  /* v234 same-origin proxy first: direct Edge/Google/MyMemory from
+     the visitor IP is exactly what failed on real devices (CN
+     googleapis unreachable, MyMemory quota). Site loads => proxy
+     loads; edge cache makes repeat public text instant. */
+  const r = await fetchTimeout("/api/translate", { method: "POST",
+    headers: { "Content-Type": "application/json", "x-gitgit-fetch": "1" },
+    body: JSON.stringify({ text, src, to: target.code }) }, 10000);
+  if (!r.ok) throw new Error("proxy http");
+  const out = (await r.json())?.text;
+  if (!out) throw new Error("proxy empty");
+  return out;
+}
 async function translateChunk(text, src, target) {
+  try { return await serverTranslate(text, src, target); }
+  catch { /* direct engines below as fallback */ }
   if ("Translator" in window) {
     try {
       /* v155 browser Translator can hang on model download: hard
@@ -1599,7 +1614,29 @@ async function translateText(text, opts = {}) {
 }
 const readmeTrState = new WeakMap(); /* v155 full README original/translated HTML */
 /* Auto-translate by default, zero trace on the card (松松定版: no */
-function wireTranslate(textEl, original, onTranslated, prio = 3) {
+/* v234 pool pre-generated Chinese (hook_zh/summary_zh from hourly
+   build) paints on FIRST frame — detail opens already Chinese,
+   no engine round-trip. Original kept for the toggle. */
+function poolZh(it, field) {
+  if (!it || contentLang() !== "zh" || !trSettings().auto) return "";
+  const v = it[field];
+  return typeof v === "string" && textLang(v) === "zh" ? v : "";
+}
+function hookPaint(it) {
+  const zh = poolZh(it, "hook_zh");
+  return zh && !trShowOriginal() ? zh : shortHook(it);
+}
+function wirePretranslated(textEl, original, translated) {
+  if (!textEl || !translated || !needsTranslate(original)) return false;
+  textEl.dataset.trOriginal = decodeEnt(original);
+  textEl.dataset.trTranslated = decodeEnt(translated);
+  trSetState(textEl, "done");
+  textEl.textContent = trShowOriginal() ? textEl.dataset.trOriginal
+    : textEl.dataset.trTranslated;
+  revealTrToggle(textEl);
+  return true;
+}
+function wireTranslate(textEl, original, onTranslated, prio = 3, opts = {}) {
   original = decodeEnt(original);
   if (!textEl || textEl.dataset.readmeLoaded || !needsTranslate(original) || !trSettings().auto) return;
   textEl.dataset.trOriginal = original;
@@ -1614,6 +1651,10 @@ function wireTranslate(textEl, original, onTranslated, prio = 3) {
     onTranslated?.(); return; }
   const gen = ++trGen; textEl.dataset.trGen = String(gen);
   trSetState(textEl, "pending");
+  /* v234 detail P0: never sit English under 智能总结 while pending —
+     honest 正在翻译 placeholder, failure restores original */
+  if (opts.pendingPlaceholder) textEl.textContent =
+    LANG === "zh" ? "正在翻译…" : "Translating…";
   translateText(original, { prio,
     alive: () => textEl.isConnected && textEl.dataset.trGen === String(gen) })
     .then((out) => { if (textEl.dataset.trGen !== String(gen) || textEl.dataset.readmeLoaded) return;
@@ -1629,10 +1670,11 @@ function wireTranslate(textEl, original, onTranslated, prio = 3) {
         textEl.dataset.trRetried = "1";
         setTimeout(() => { if (textEl.isConnected) {
           delete textEl.dataset.trOriginal;
-          wireTranslate(textEl, original, onTranslated, 0); } }, 900);
+          wireTranslate(textEl, original, onTranslated, 0, opts); } }, 900);
         return;
       }
-      trSetState(textEl, "failed"); /* silent: original stays */ });
+      trSetState(textEl, "failed");
+      if (opts.pendingPlaceholder) textEl.textContent = original; });
 }
 /* ONE translation toggle component site-wide: same quiet text button, */
 /* v141 label = current state （松松定版）: showing translation reads
@@ -1752,7 +1794,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.9.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.10.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2117,7 +2159,7 @@ function cardHTML(it) {
     <div class="card-info">
       ${authorRowHTML(it, "", false)}
       <h2 class="repo-title${String(it.name).length > 18 ? " repo-title-long" : ""}" data-act="detail" role="button" tabindex="0">${esc(it.name).replace(/([_-])/g, "$1<wbr>")}</h2>
-      <p class="hook">${esc(shortHook(it))}</p>
+      <p class="hook">${esc(hookPaint(it))}</p>
       <p class="card-summary">${esc(cardSummary(it))}</p>
       <div class="stats">
         ${it.source_label ? `<span class="source-label">${esc({ mentioned: T.srcMentioned, following: T.srcFollowing, related: T.srcRelated, live_new: T.srcLiveNew }[it.source_label] || "")}</span>` : ""}
@@ -2427,7 +2469,7 @@ function skeletonCard() {
   card.setAttribute("aria-label", T.loading);
   card.innerHTML = `
     <div class="card-inner" aria-hidden="true">
-      <div class="sk sk-media"><span class="sk-loading"><span class="spinner"></span><span>${esc(channel === "news" ? T.loadingNews : channel === "following" ? T.loadingFollowing : T.loading)}</span></span></div>
+      <div class="sk sk-media"></div> <!-- v234 loading restored: feed+rail grey placeholders only, no centre block -->
       <div class="card-info">
         <span class="sk sk-author"></span>
         <span class="sk sk-title"></span>
@@ -2890,6 +2932,15 @@ const observer = new IntersectionObserver((entries) => {
           else wireTranslate(el, el.dataset.trOriginal, null, 1);
         }
       });
+    /* v234 pre-translate detail hook/summary of settled+next into
+       cache (pool zh already instant; non-pool opens Chinese too) */
+    for (const nearIt of [itemByFull.get(full),
+        cards[idx + 1] ? itemByFull.get(cards[idx + 1].dataset.full) : null])
+      if (nearIt && nearIt.kind !== "news" && trSettings().auto)
+        for (const t of [poolZh(nearIt, "hook_zh") ? "" : shortHook(nearIt),
+                         poolZh(nearIt, "summary_zh") ? "" : readmeSummaryText(nearIt)])
+          if (t && needsTranslate(t))
+            translateText(t, { prio: 1, alive: () => true }).catch(() => {});
     kickCarousel(60); /* v184 new settled card: dwell starts now */
     ambFromCard(card);
     /* v207 settle heavy work (rail rebuild/counts) deferred past
@@ -3249,7 +3300,7 @@ function borrowFromPool(it) {
   const hit = feedPool?.byName.get(it.full_name);
   if (!hit) return it;
   return { ...it, hook: hit.hook || it.hook, media: hit.media || it.media, media_list: (hit.media_list || []).length ? hit.media_list : it.media_list,
-    install: hit.install || it.install, summary: hit.summary || it.summary, summary_zh: hit.summary_zh || it.summary_zh,
+    install: hit.install || it.install, summary: hit.summary || it.summary, summary_zh: hit.summary_zh || it.summary_zh, hook_zh: hit.hook_zh || it.hook_zh,
     deploy: hit.deploy || it.deploy, score: hit.score || it.score,
     channels: hit.channels || it.channels };
 }
@@ -4158,7 +4209,7 @@ function renderDetailRail(it) {
     rail.innerHTML = `<div class="detail-rail${railSwap ? " rail-enter" : ""}">
       ${authorRowHTML(d, "detail-rail-head")}
       <h2 class="detail-rail-title">${esc(d.owner)} / ${esc(d.name)}</h2>
-      <p class="detail-rail-hook">${esc(shortHook(d))}</p>
+      <p class="detail-rail-hook">${esc(hookPaint(d))}</p>
       <div class="stats"><span class="stat-star">${ICONS.star}<span data-star-count="${esc(d.full_name)}">${fmt(d.stars)}</span></span>
         <span>${T.fork} <span data-fork-count="${esc(d.full_name)}">${fmt(d.forks)}</span></span>${d.language ? `<span><span class="lang-dot"></span>${esc(d.language)}</span>` : ""}
         ${d.license ? `<span>${esc(d.license)}</span>` : ""}${freshness(d) ? `<span>${esc(freshness(d))}</span>` : ""}</div>
@@ -4199,7 +4250,15 @@ function renderDetailRail(it) {
     rail.querySelectorAll(".gallery-item img").forEach((img) => img.addEventListener("click", () => window.open(img.src, "_blank", "noopener")));
     if (keepReadme) rail.querySelector("#drSummary").replaceWith(keepReadme);
     else {
-      wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), null, 2); /* v200 summary never drives README label */
+      if (!wirePretranslated(rail.querySelector("#drSummary"),
+            (() => { const c = summarySources(d).find((x) => x && textLang(String(x)) !== "zh"); return c ? cleanSummary(c) : readmeSummaryText(d); })(),
+            poolZh(d, "summary_zh") && textLang(readmeSummaryText(d)) === "zh" ? readmeSummaryText(d) : ""))
+        wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), null, 0,
+          { pendingPlaceholder: true });
+      if (!wirePretranslated(rail.querySelector(".detail-rail-hook"),
+            shortHook(d), poolZh(d, "hook_zh")))
+        wireTranslate(rail.querySelector(".detail-rail-hook"), shortHook(d), null, 0,
+          { pendingPlaceholder: true });
       rail.querySelector("#drReadmeFold")?.addEventListener("toggle", (e) => {
         if (e.target.open && !e.target.dataset.loaded) { e.target.dataset.loaded = "1";
           loadReadmeInto(rail.querySelector("#drReadme"), d); }
@@ -4868,7 +4927,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   const focusCap = replace ? captureFocus(sheetBodyEl) : null; /* v185 */
   openSheet(`
     <h2 class="detail-title" data-sheet-detail="${esc(detail.full_name)}">${esc(detail.name)}</h2>
-    <p class="detail-hook">${esc(shortHook(detail))}</p>
+    <p class="detail-hook">${esc(hookPaint(detail))}</p>
     <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}<span data-star-count="${esc(detail.full_name)}">${fmt(detail.stars)}</span></span><span>${T.fork} <span data-fork-count="${esc(detail.full_name)}">${fmt(detail.forks)}</span></span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
     ${authorRowHTML(detail, "author-card")}
     ${(() => { const slides = carouselSlides(detail).filter((x) => x.u); return `
@@ -4921,11 +4980,17 @@ function renderDetail(detail, keepScroll = false, replace = false) {
     if (e.target.open && !e.target.dataset.loaded) { e.target.dataset.loaded = "1";
       loadReadmeInto(sheetBodyEl.querySelector("#detailReadme"), detail); }
   }); /* v232 README loads on expand, never default full */
-  wireTranslate(sheetBodyEl.querySelector("#detailSummary"), readmeSummaryText(detail),
-    null, 0); /* v200 README label only from loadReadmeInto */
-  /* v233 detail hook translation: hook was never wired, stayed
-     English in zh detail; same P0 retry path as summary */
-  wireTranslate(sheetBodyEl.querySelector(".detail-hook"), shortHook(detail), null, 0);
+  /* v233 detail hook translation + v234 detail opens already Chinese: pool summary_zh/hook_zh
+     first frame; else P0 translate with honest pending placeholder */
+  if (!wirePretranslated(sheetBodyEl.querySelector("#detailSummary"),
+        (() => { const c = summarySources(detail).find((x) => x && textLang(String(x)) !== "zh"); return c ? cleanSummary(c) : readmeSummaryText(detail); })(),
+        poolZh(detail, "summary_zh") && textLang(readmeSummaryText(detail)) === "zh" ? readmeSummaryText(detail) : ""))
+    wireTranslate(sheetBodyEl.querySelector("#detailSummary"), readmeSummaryText(detail),
+      null, 0, { pendingPlaceholder: true });
+  if (!wirePretranslated(sheetBodyEl.querySelector(".detail-hook"),
+        shortHook(detail), poolZh(detail, "hook_zh")))
+    wireTranslate(sheetBodyEl.querySelector(".detail-hook"), shortHook(detail), null, 0,
+      { pendingPlaceholder: true });
   wireAuthorRow(sheetBodyEl);
   sheetBodyEl.querySelector("#detailStar").addEventListener("click", () => toggleStar(detail, card));
   sheetBodyEl.querySelector("#detailFork").addEventListener("click", () => openForkSheet(detail));
@@ -5028,8 +5093,12 @@ function wireCard(card, it) {
     }, 330);
   });
   wireAuthorRow(card);
-  wireTranslate(card.querySelector(".hook"), shortHook(it));
-  wireTranslate(card.querySelector(".card-summary"), cardSummary(it));
+  if (!wirePretranslated(card.querySelector(".hook"), shortHook(it), poolZh(it, "hook_zh")))
+    wireTranslate(card.querySelector(".hook"), shortHook(it));
+  if (!wirePretranslated(card.querySelector(".card-summary"),
+        (() => { const c = summarySources(it).find((x) => x && textLang(String(x)) !== "zh"); return c ? cleanSummary(c).slice(0, 420) : cardSummary(it); })(),
+        poolZh(it, "summary_zh") && textLang(cardSummary(it)) === "zh" ? cardSummary(it) : ""))
+    wireTranslate(card.querySelector(".card-summary"), cardSummary(it));
   card.querySelector(".act-star").addEventListener("click", () => toggleStar(it, card));
   card.querySelector(".act-share").addEventListener("click", () => shareRepo(it));
   card.querySelector(".act-comment")?.addEventListener("click", () => openComments(it));
@@ -7350,7 +7419,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=233");
+  const { qrMatrix } = await import("/qr.js?v=234");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

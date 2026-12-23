@@ -166,6 +166,7 @@ async function enrichOne(item, zhOnly = false) {
       const md = await readCapped(res);
       const parsed = parseReadme(md, item.full_name, item.default_branch, item.description);
       item.hook = parsed.hook || cleanDescription(item.description);
+      delete item.hook_zh; /* v234 hook changed, zh stale */
       item.summary = parsed.summary;
       item.media = parsed.media;
       item.media_list = parsed.media_list;
@@ -217,7 +218,8 @@ async function enrichOne(item, zhOnly = false) {
         if (r.status !== 404) zhDefinitive = false; /* v181 transient != absent */
       } catch { zhDefinitive = false; }
     }
-    if (zhDefinitive && !zhFound && !enrichStopped) item.summary_zh = null; /* zh README deleted */
+    /* v234 keep translated summary_zh when no zh README: deleting
+       it here erased the pre-generated Chinese detail summary */
     /* v198 backdate by threshold tier: with summary_zh the due bar
        is 7d, so -29d was instantly due again (hourly 6-probe loop).
        Transient retries in ~1d in both tiers; rate-stop leaves the
@@ -478,6 +480,43 @@ async function main() {
       if (++done % 60 === 0) console.log("enriched", done, "/", candidates.length);
     }
   }));
+  /* v234 pool pre-generated Chinese: detail must open already
+     Chinese (最初版体验), not wait on visitor-IP translation
+     engines that fail on mainland networks. Fill hook_zh /
+     summary_zh (zh README summary still wins when present) for
+     up to 160 items/build, highest score first; hourly builds
+     converge to full coverage, then only new items translate. */
+  if (!process.env.SKIP_ZH) {
+    const isZh = (t) => /[\u4e00-\u9fff]/.test(t || "");
+    const trZh = async (text) => {
+      const r = await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q=" +
+        encodeURIComponent(text.slice(0, 900)), { signal: AbortSignal.timeout(9000) });
+      if (!r.ok) throw new Error("gtx " + r.status);
+      const out = ((await r.json())?.[0] || []).map((x) => x?.[0] || "").join("").trim();
+      if (!out || !isZh(out)) throw new Error("gtx empty");
+      return out;
+    };
+    const need = items.filter((it) =>
+      (it.hook && !isZh(it.hook) && !it.hook_zh) ||
+      (it.summary && !isZh(it.summary) && !it.summary_zh))
+      .sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 160);
+    let filled = 0;
+    const tq = [...need];
+    await Promise.all(Array.from({ length: 8 }, async () => {
+      while (tq.length) {
+        if (remainingMs() < 45000) break;
+        const it = tq.shift();
+        try {
+          if (it.hook && !isZh(it.hook) && !it.hook_zh)
+            it.hook_zh = (await trZh(it.hook)).slice(0, 300);
+          if (it.summary && !isZh(it.summary) && !it.summary_zh)
+            it.summary_zh = (await trZh(it.summary)).slice(0, 420);
+          filled++;
+        } catch { /* next build retries; client proxy covers meanwhile */ }
+      }
+    }));
+    console.log(`zh pre-generated ${filled}/${need.length}`);
+  }
   if (enrichStopped) {
     warnings.push(`enrich stopped: GitHub ${enrichStopped} after ${done} candidates`);
     console.log("WARNING " + warnings[warnings.length - 1]);

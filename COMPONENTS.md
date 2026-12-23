@@ -362,3 +362,7 @@
 - 池/ops：trim 全计数重算、900k 硬线、prev 隔离、schema/URL 合同、quota unknown 与 deploy state 损坏 fail-closed、FILES 完整性对账守卫。
 - v212 国内镜像备份：浏览器直连 api.github.com 国内不稳（搜索/详情/主页失败），ghDirect 网络失败自动走服务端白名单只读代理 /api/gh（Cloudflare 可达、重试一次、边缘缓存、无 token）；登录/关注/变更保留官方 session API，静态池/资讯本就服务端。安卓 perf-lite 延续。
 - v213 安卓性能：perf-lite 关幻灯片 blur 层/mask/ambient 过渡/filter；国内镜像 /api/gh 兜底延续，feed/图片代理后续。
+
+- v234 详情中文首帧：池预生成 hook_zh/summary_zh（build-feed 每轮补 160、中文 README 优先、译文不被 zh 探针删）+ 同源 /api/translate 代理（边缘缓存、敏感门、限流）优先于浏览器直连引擎；详情/右栏/卡片首帧中文、原文切换保留，非池 P0 诚实「正在翻译…」占位失败还原原文；settled+下一卡详情预翻入缓存。
+
+- v234 保留清单（只恢复不重构）：最初中文总结首帧、封面混色氛围底、侧轨无圈图标+数字、顶栏文字频道+下划线无遮罩箭头、手势区划（边缘/信息=频道、媒体=图片、竖滑=信息流）——本批只动翻译链与加载占位，其余面截图门+守卫锁住不改。加载恢复最初：信息流浅灰占位+侧轨浅灰占位，删中间矩形/gitgit 大字/加载文案居中块。

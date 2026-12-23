@@ -517,6 +517,10 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   const pg = await ctx.newPage();
   await pg.route(/\/api\//, (r) => r.fulfill({ contentType: "application/json",
     body: JSON.stringify({ configured: true, user: null, items: [], comments: [], count: 0 }) }));
+  /* v234 detail-zh gate: same-origin translate proxy fixture —
+     detail hook+summary must land Chinese, never English/pending */
+  await pg.route(/\/api\/translate/, (r) => r.fulfill({ contentType: "application/json",
+    body: JSON.stringify({ text: "这是中文总结：该项目帮助开发者更快完成工作，打开详情即可直接阅读中文介绍。" }) }));
   await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType: "application/json", body: feedReal }));
   await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true");
     localStorage.setItem("gitgit:langPref", "zh"); localStorage.setItem("gitgit:theme", "light"); });
@@ -559,14 +563,19 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     const acts = document.querySelector("#sheetBody .sheet-actions")?.getBoundingClientRect();
     const fold = document.querySelector("#detailReadmeFold");
     return { title, metaWrap: meta ? getComputedStyle(meta).flexWrap : "",
-      metaFits: meta ? meta.scrollWidth <= meta.clientWidth + 1 : false,
+      /* v234 flex-wrap scrollWidth over-reports; measure kids' real right edge */
+      metaFits: meta ? [...meta.children].every((k) => k.getBoundingClientRect().right <= meta.getBoundingClientRect().right + 1) : false,
       overlap: !!(gal && acts && acts.top < gal.bottom - 1 && getComputedStyle(document.querySelector("#sheetBody .sheet-actions")).position === "sticky"),
       foldClosed: !!fold && !fold.open,
-      summaryFirst: !!document.querySelector("#detailSummary") };
+      summaryFirst: !!document.querySelector("#detailSummary"),
+      hookZh: /[\u4e00-\u9fff]/.test(document.querySelector(".detail-hook")?.textContent || ""),
+      summaryZh: /[\u4e00-\u9fff]/.test(document.querySelector("#detailSummary")?.textContent || ""),
+      pending: (document.querySelector("#detailSummary")?.textContent || "").includes("正在翻译") };
   });
   console.log("v232 detail:", JSON.stringify(det));
   if (!det.title || det.title.includes(" ") && det.title.length > 40 || det.metaWrap !== "wrap" ||
-      !det.metaFits || det.overlap || !det.foldClosed || !det.summaryFirst) {
+      !det.metaFits || det.overlap || !det.foldClosed || !det.summaryFirst ||
+      !det.hookZh || !det.summaryZh || det.pending) {
     console.log("V232 DETAIL FAIL"); process.exitCode = 1;
   }
   /* v233 DOM full internal scan + topbar chip half-cut probe
