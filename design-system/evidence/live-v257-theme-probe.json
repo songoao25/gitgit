@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:17+08:00",
+  "method": "ego-browser 2.3.1; open https://gitgit.songsong.win/; read initial data-theme/themePref/computed values; then set data-theme=light/dark manually and read again",
+  "observation": {
+    "initial": {
+      "themeAttr": "dark",
+      "pref": "system",
+      "muted": "#9198a1",
+      "star": "#e3b341",
+      "ambA": "rgb(16, 21, 29)",
+      "bg": "#0d1117"
+    },
+    "explicitLight": {
+      "themeAttr": "light",
+      "pref": "light",
+      "muted": "#59636e",
+      "star": "#9a6700",
+      "ambA": "rgb(16, 21, 29)",
+      "bg": "#f6f8fa"
+    },
+    "explicitDark": {
+      "themeAttr": "dark",
+      "pref": "dark",
+      "muted": "#9198a1",
+      "star": "#e3b341",
+      "ambA": "rgb(16, 21, 29)",
+      "bg": "#0d1117"
+    },
+    "prefersLight": false,
+    "prefersDark": true
+  },
+  "correction": "Live boot sets data-theme explicitly (OS dark => initial data-theme=dark, pref=system). Therefore CSS no-attribute/media fallbacks are pre-boot only; normal runtime uses explicit themes. Inline --amb-* values are runtime JS overrides and do not change just by setting data-theme manually."
+}

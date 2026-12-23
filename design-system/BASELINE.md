@@ -38,7 +38,7 @@
 
 ## 5. P1a 种子带来的新证据（2026-12-23）
 
-- **系统浅色与显式浅色不一致**：无 `data-theme` 的系统浅色路径最终 `--muted=#656d76`、`--star=#bf8700`（被早期 baseline/覆盖块改写）；显式 `html[data-theme=light]` 最终 `--muted=#59636e`、`--star=#9a6700`。同一台设备切换「跟随系统 / 浅色」会出现两种浅色。P1 种子先按显式浅色统一；接入前用真实 computed 采样确认并单独记录为视觉修正。
-- **系统深色与显式深色也不一致**：无 `data-theme` 的系统深色后期 `:root` 把 `--amb-a/b/c` 改为 `#1a2637/#121c2a/#0e1622`；显式 `html[data-theme=dark]` 仍是 `#10151d/#0d1117/#0a0e14`。显式浅色的 `--amb-a/b/c` 在 L5661 最终是 `#d7e5f6/#e9f0f9/#dde9f7`（不是 v28 L2257 的 `#eef2f7/#f6f8fa/#e8edf3`）。P1 种子按显式主题修正并加了断言；接入前需真 computed 采样。
+- **预启动回退 vs 显式主题（真浏览器已核实）**：无 `data-theme` 时 media-light `:root` 的 `--muted=#656d76`、`--star=#bf8700` 与显式 `html[data-theme=light]` 的 `#59636e/#9a6700` 不同；无 `data-theme` 的系统深色 amb 也会被后期 `:root` 改。**live v257 首屏实测（OS prefers dark，ego-browser）**：initial `data-theme=dark`、`pref=system`、muted `#9198a1`、star `#e3b341`——站端启动会写 `data-theme`，普通运行走显式主题，并非两套可见浅/深色；差异仅在 JS 未执行/尚未写 attribute 的预启动回退。tokens.css 生成物用 `:root:not([data-theme="dark"])` 保护 media-light，接入后需验证首屏无闪。证据 `evidence/live-v257-theme-probe.json`。
+- **ambient 动态**：`--amb-a/b/c` 由 `app.js` L2635 运行时 `root.style.setProperty` 覆盖；`live theme probe` 显示只手动切 `data-theme` 不会重算 inline amb；tokens 里是 fallback，不参与 52 项静态 computed 等式。显式浅色最终 `#d7e5f6/#e9f0f9/#dde9f7`（不是 v28 的 `#eef2f7/#f6f8fa/#e8edf3`）。
 - **对比度缺口**：`tokens/semantic.tokens.json` 的 15 组必过对（深/浅 30 例）全部达标；但次表面 `card-2` 上 accent(dark 4.06/light 4.45)、star(light 4.17)、danger(light 4.50 边界)、success(light 4.36) 低于 4.5。当前冻结实际值，不借迁移顺手调色；列为已知缺口后续单独拍板。
 - **P1a 验证**：`node design-system/build.mjs` -> 29 tokens；`--check` 通过且能拒绝篡改（+1 字节即 drift）；两次构建字节相同；`tests/design-system.mjs` 10 项通过；未接入 site，不算视觉验收。

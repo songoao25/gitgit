@@ -166,6 +166,7 @@ FILES = [
     "design-system/manifest.json",
     "design-system/build-runtime.mjs", "design-system/generated/runtime.js",
     "design-system/evidence/live-v257-computed.json",
+    "design-system/evidence/live-v257-theme-probe.json",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)
