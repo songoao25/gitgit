@@ -226,6 +226,28 @@ async function shot(name, viewport, theme, lang, target) {
         return { railRightGap: rail?innerWidth-rail.right:-1,
           avatarStarGap: av&&star?star.top-(plus?plus.bottom:av.bottom):-1,
           topGap: media?media.top:0, bottomGap: info2?innerHeight-info2.bottom:999 }; })(),
+      /* v250 re-audit: carousel neighbour peek (dark white edge)
+         + smart-cover content fill span */
+      v250: (() => { const media=card?.querySelector(".media");
+        const track=card?.querySelector(".carousel");
+        const mr=media?.getBoundingClientRect();
+        let peek=0, fill=0;
+        if (track && mr) { const idx=Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
+          const cur=track.children[idx];
+          const covered=cur?.classList.contains("slide-on");
+          [...track.querySelectorAll(".slide")].forEach((s,i)=>{ if(i===idx) return;
+            const r=s.getBoundingClientRect();
+            const overlap=Math.min(r.right,mr.right)-Math.max(r.left,mr.left);
+            /* 2px overhang covered by current slide-on is not visible peek */
+            peek=Math.max(peek, covered ? Math.max(0, overlap-2) : overlap); }); }
+        const infoSlide=card?.querySelector(".info-slide");
+        if (infoSlide) { const sr=infoSlide.getBoundingClientRect();
+          const kids=[...infoSlide.children].map(k=>k.getBoundingClientRect())
+            .filter(r=>r.height>0);
+          if (kids.length && sr.height>0)
+            fill=(Math.max(...kids.map(r=>r.bottom))-Math.min(...kids.map(r=>r.top)))/sr.height; }
+        return { peek: Math.round(peek*10)/10, fill: Math.round(fill*100)/100,
+          hasInfo: !!infoSlide }; })(),
     };
   });
   console.log(name, JSON.stringify(info));
@@ -253,6 +275,8 @@ async function shot(name, viewport, theme, lang, target) {
      info.v232.railRightGap > 8 || info.v232.avatarStarGap < 8 ||
      info.v232.bottomGap > 200 || Math.abs(info.v232.bottomGap - info.v232.topGap) > 110);
   if (v232Bad) { console.log("V232 GEOMETRY FAIL", name, JSON.stringify({ind:info.ind,v232:info.v232})); process.exitCode=1; await ctx.close(); return; }
+  const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo && info.v250.fill < 0.72);
+  if (v250Bad) { console.log("V250 CAROUSEL/FILL FAIL", name, JSON.stringify(info.v250)); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
   const langOk = lang.startsWith("zh") ? info.lang.startsWith("zh")
     : info.lang.startsWith("en");
@@ -669,7 +693,8 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
       const info=document.querySelector('#infoBtn').getBoundingClientRect(); const authImg=document.querySelector('#authBtn img')?.getBoundingClientRect(); return {chips,stripRight:strip.right,authLeft:auth.left,authW:auth.width,authH:auth.height,infoW:info.width,infoH:info.height,authImgW:authImg?.width,authImgH:authImg?.height,
         mediaLeft:media?media.left:-1, avatarRightGap:av?innerWidth-av.right:-1,
         topBg:tb.backgroundImage, shellBg:sh.backgroundColor, badgeRows, tableScroll,
-        summary:(()=>{const it=[...itemByFull.values()].find(x=>x.kind!=="news");return it?smartSummaryText({...it,summary:"npm install foo\n\nPull requests welcome, see contributing guide.\n\n"+(it.summary||""),summary_zh:""}):"";})()};
+        summary:(()=>{const it=[...itemByFull.values()].find(x=>x.kind!=="news");return it?smartSummaryText({...it,hook_zh:"请赞助作者，捐赠支持本项目继续开发下去。",summary:"npm install foo\n\nPull requests welcome, see contributing guide.\n\nPlease sponsor us on Patreon or buy me a coffee to support development.\n\n"+(it.summary||""),summary_zh:""}):"";})(),
+        sponsorMd: stripSponsorMd("# Demo\n\nReal intro text here.\n\n## Sponsors\n\nThanks to our sponsors, please donate via Ko-fi.\n\n## Usage\n\nOpen the dashboard to begin.")};
     });
     console.log("v236 geometry",w,JSON.stringify(g));
     const half=g.chips.some(c=>c.left<g.stripRight-2&&c.right>g.stripRight+2);
@@ -678,6 +703,9 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
         g.badgeRows>2||!g.tableScroll||
         !g.summary.includes("是什么")||/npm install|Pull requests/i.test(g.summary)) {
       console.log("V236 GEOMETRY FAIL",w); process.exitCode=1;
+    }
+    if (/赞助|捐赠|Patreon|buy me a coffee|sponsor/i.test(g.summary) || /Sponsors|donate|Ko-fi/i.test(g.sponsorMd) || !g.sponsorMd.includes("Usage")) {
+      console.log("V250 SPONSOR FILTER FAIL",w,JSON.stringify({summary:g.summary,sponsorMd:g.sponsorMd})); process.exitCode=1;
     }
     await ctx.close();
   }

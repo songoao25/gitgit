@@ -1246,6 +1246,9 @@ function decodeEnt(t) {
   }
   return s;
 }
+/* v250 sponsor ad copy filtered site-wide: hook/card/detail/
+   poster/digest/full README — never a selling point of a project */
+const SPONSOR_RE = /(sponsors?|sponsorship|donat(e|ion)|backers?|buy me a coffee|buymeacoffee|open ?collective|patreon|ko-?fi|赞助|捐赠|捐款|打赏|请(我|作者)喝(杯)?咖啡|支持(本项目|这个项目|作者|开发)|为爱发电|爱发电)/i;
 function shortHook(it) {
   const brag = /(trending|🏆|🥇|#1\b|number one|claimed the|on (january|february|march|april|may|june|july|august|september|october|november|december) \d)/i;
   const clean = (raw) => {
@@ -1262,6 +1265,7 @@ function shortHook(it) {
       .replace(/(^|\s)[\w.@-]+\.(png|jpe?g|gif|webp|svg|mp4|mov|pdf|zip|tar|gz|md|json|ya?ml|toml|txt)\b/gi, " ")
       .replace(/\s+/g, " ").replace(/^[\s\-–—·|/]+|[\s\-–—·|/]+$/g, "").trim();
     if (/^[\w.@/-]+$/.test(t)) t = "";
+    if (SPONSOR_RE.test(t)) t = ""; /* v250 sponsor hook never paints */
     /* v239 hook never changelog fragment */
     if (/^(v?\d+\.\d+(\.\d+)?\b|what'?s new|changelog|release notes?|更新日志|版本更新|新增|修复了|fixed\b|added\b|changed\b|removed\b|deprecated\b)/i.test(t)) t = "";
     const prefix = new RegExp("^" + String(it.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[:：-]\\s*", "i");
@@ -1639,7 +1643,7 @@ const readmeTrState = new WeakMap(); /* v155 full README original/translated HTM
 function poolZh(it, field) {
   if (!it || contentLang() !== "zh" || !trSettings().auto) return "";
   const v = it[field];
-  return typeof v === "string" && textLang(v) === "zh" ? v : "";
+  return typeof v === "string" && textLang(v) === "zh" && !SPONSOR_RE.test(v) ? v : "";
 }
 function hookPaint(it) {
   const zh = poolZh(it, "hook_zh");
@@ -1819,7 +1823,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.22.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.23.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2352,6 +2356,7 @@ function wireCarousel(card, it) {
       el?.classList.contains("slide-loaded"));
   };
   syncBadge(0);
+  track.children[0]?.classList.add("slide-on"); /* v250 current covers neighbour edge */
   track.addEventListener("load", () => {
     const i = Math.min(slides.length - 1,
       Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
@@ -2367,6 +2372,7 @@ function wireCarousel(card, it) {
       const idx = Math.min(slides.length - 1,
         Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
       dots.forEach((d, i) => d.classList.toggle("on", i === idx));
+      [...track.children].forEach((s, i) => s.classList.toggle("slide-on", i === idx));
       syncBadge(idx);
       /* v183 judge by SLIDE index, not video index: with info/OG
          slides mixed in, the Nth video is rarely the Nth slide. */
@@ -4604,7 +4610,7 @@ function plainMdText(t) {
 /* v236 summary is a real summary, never README dumping:
    install commands / PR & contributing policy / license /
    sponsor paragraphs are junk for 是什么/解决什么/适合谁. */
-const SUMMARY_JUNK_RE = /(npm (i|install)|pnpm (add|install)|yarn add|pip3? install|uv (add|pip)|cargo (add|install)|brew install|apt(-get)? install|docker (run|pull|compose)|git clone|curl [^\n]*\|\s*(sh|bash)|wget [^\n]*\|\s*(sh|bash)|npx |go install|gem install|composer require|pull request|contributing|code of conduct|contribution guideline|please (open|submit|file) (an? )?(issue|pr)|how to contribute|star this (repo|project)|give (it|us) a star|consider supporting|supporting the project|if you find this useful|sponsors?|donat(e|ion)|badge|shields\.io|trending|安装(方法|步骤|命令|脚本)|下载预编|预编译|build\.[a-z0-9-]+\.(so|io|com|dev)|推荐在线阅读|在线阅读|PDF\s*下载|other projects|面试突击|贡献(指南|政策)|提交\s*PR|拉取请求|行为准则)/i;
+const SUMMARY_JUNK_RE = /(npm (i|install)|pnpm (add|install)|yarn add|pip3? install|uv (add|pip)|cargo (add|install)|brew install|apt(-get)? install|docker (run|pull|compose)|git clone|curl [^\n]*\|\s*(sh|bash)|wget [^\n]*\|\s*(sh|bash)|npx |go install|gem install|composer require|pull request|contributing|code of conduct|contribution guideline|please (open|submit|file) (an? )?(issue|pr)|how to contribute|star this (repo|project)|give (it|us) a star|consider supporting|supporting the project|support (us|me|the project|development)|financial(ly)? support|if you find this useful|sponsors?|sponsorship|donat(e|ion)|backers?|funding|buy me a coffee|open ?collective|patreon|ko-?fi|badge|shields\.io|trending|安装(方法|步骤|命令|脚本)|下载预编|预编译|build\.[a-z0-9-]+\.(so|io|com|dev)|推荐在线阅读|在线阅读|PDF\s*下载|other projects|面试突击|贡献(指南|政策)|提交\s*PR|拉取请求|行为准则|赞助|捐赠|捐款|打赏|请(我|作者)喝(杯)?咖啡|支持(本项目|这个项目|作者|开发)|为爱发电|爱发电)/i;
 function summaryJunk(t) { return SUMMARY_JUNK_RE.test(String(t || "")) || LICENSE_RE.test(String(t || "")); }
 /* v241 summary fragment gate: README list/promo/version-stack
    fragments ("解决什么：0 + Java 21…") are never a summary.
@@ -4668,7 +4674,8 @@ function summarySentences(d) {
 function smartSummaryText(d) {
   const zh = contentLang() === "zh";
   const sents = summarySentences(d);
-  const hook = zh && poolZh(d, "hook_zh") ? polishZh(poolZh(d, "hook_zh")) : shortHook(d);
+  const rawHook = zh && poolZh(d, "hook_zh") ? polishZh(poolZh(d, "hook_zh")) : shortHook(d);
+  const hook = summaryJunk(rawHook) || summaryFragment(rawHook) ? "" : rawHook;
   const what = sents.find((t) => t.length >= 24) || hook || d.full_name;
   const solveRe = zh
     ? /(解决|帮助|让你|可以|无需|自动|更快|省|替代|生成|管理|搜索|查看|理解|构建|创建)/
@@ -4875,8 +4882,26 @@ function mdInline(t, detail) {
     (m, url) => seal(`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^mailto:/, ""))}</a>`));
   return out.replace(/\u0001(\d+)\u0002/g, (m, n) => sealed[+n] || "");
 }
+/* v250 full README: sponsor sections + donation-link lines are
+   stripped before render, same gate as every other surface */
+function stripSponsorMd(md) {
+  const lines = String(md || "").split(/\r?\n/); const out = [];
+  let skipLevel = 0, inFence = false;
+  for (const line of lines) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    const h = !inFence && line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) {
+      if (skipLevel && h[1].length <= skipLevel) skipLevel = 0;
+      if (!skipLevel && SPONSOR_RE.test(h[2])) { skipLevel = h[1].length; continue; }
+    }
+    if (skipLevel) continue;
+    if (!inFence && /(buymeacoffee|ko-fi\.com|patreon\.com|opencollective\.com|github\.com\/sponsors|afdian)/i.test(line)) continue;
+    out.push(line);
+  }
+  return out.join("\n");
+}
 function renderMarkdown(md, detail, nested = false) {
-  md = md.replace(/<!--[\s\S]*?-->/g, "").slice(0, 120000);
+  md = stripSponsorMd(md.replace(/<!--[\s\S]*?-->/g, "")).slice(0, 120000);
   /* v153: refs/footnotes reset per README (never leak across repos);
      nested blockquote/details inherit the parent's collections. */
   if (!nested) {
@@ -5095,7 +5120,7 @@ function readmeDigestSections(md, detail) {
   const zh = LANG === "zh";
   const classify = (title) => {
     const t = title.toLowerCase();
-    if (/contribut|license|sponsor|acknowledg|star history|contributors|贡献|许可证|赞助|致谢/.test(t)) return null;
+    if (/contribut|license|sponsor|donat|backer|acknowledg|star history|contributors|贡献|许可证|赞助|捐赠|打赏|致谢/.test(t)) return null;
     if (/feature|highlight|功能|特性|亮点|特点/.test(t)) return [1, zh ? "功能" : "Features"];
     if (/install|getting started|quick ?start|setup|安装|快速开始|上手|部署/.test(t)) return [2, zh ? "安装与上手" : "Install"];
     if (/usage|example|demo|tutorial|使用|示例|用法|教程/.test(t)) return [3, zh ? "使用" : "Usage"];
@@ -7732,7 +7757,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=249");
+  const { qrMatrix } = await import("/qr.js?v=250");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
@@ -7851,7 +7876,7 @@ async function buildPosterBlob(it) {
     /* v207 poster speaks the user's content language: zh summary
        first, else translate the hook, never raw English for zh */
     let hook = shortHook(it);
-    if (pref === "zh" && it.summary_zh) hook = it.summary_zh;
+    if (pref === "zh" && it.summary_zh && !SPONSOR_RE.test(it.summary_zh)) hook = it.summary_zh;
     else if (textLang(hook) && textLang(hook) !== pref) {
       try { hook = await translateText(hook, { prio: 0, target: pref }); } catch { /* keep hook */ }
     }
