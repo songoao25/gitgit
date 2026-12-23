@@ -2175,6 +2175,7 @@ function makeCard(it) {
 /* v111 image size system: stage aspect follows the current slide's */
 function stageAspect(media, slide) {
   if (!media || !slide) return;
+  if (media.dataset.stageFixed) return; /* v220 fixed per card: no height jump on carousel advance */
   const img = slide.querySelector?.("img"), vid = slide.querySelector?.("video");
   let ar = 1.6;
   if (img?.naturalWidth) ar = img.naturalWidth / img.naturalHeight;
@@ -2182,6 +2183,8 @@ function stageAspect(media, slide) {
   else if (slide.classList?.contains("slide-og")) ar = 2;
   if (slide.querySelector?.(".info-slide")) ar = 1.6;
   media.style.setProperty("--stage-ar", String(Math.min(2.05, Math.max(1.0, ar))));
+  if (img?.naturalWidth || vid?.videoWidth || slide.classList?.contains("slide-og"))
+    media.dataset.stageFixed = "1";
 }
 /* v184 carousel single scheduler: ONE timer for the whole feed.
    It polls at 600ms only while the settled card cannot run
@@ -5031,7 +5034,7 @@ function renderChannels() {
        (rank 4>2) and killed pull-refresh over the cover, the largest
        card area. Carousel drag claims on horizontal direction lock
        in its own handler; vertical pull stays ptr/feed. */
-    if (e.target.closest(".carousel")) return;
+    if (!edge && e.target.closest(".carousel")) return; /* v220 edge zone reachable */
     if (e.target.closest(".topic-row, .rail-actions, button, a, input")) return;
     if (!edge && e.target.closest(".media")) return;
     if (tracking) return; /* v189 second finger */
@@ -5056,7 +5059,8 @@ function renderChannels() {
           tracking = false; return;
         }
         horizontal = true;
-        sx = x; /* v215 lock compensation: dx starts at 0, no 16px jump */
+        sx = x; dx = 0; /* v220 lock frame dx=0, no 15px jump */
+        feedEl.style.transform = `translateX(${base}px)`; return;
       } else return;
     }
     dx = mx;
@@ -7195,7 +7199,7 @@ function openCardMenu(it, card) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=219");
+  const { qrMatrix } = await import("/qr.js?v=220");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

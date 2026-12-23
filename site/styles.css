@@ -5170,9 +5170,11 @@ a.author-row { text-decoration:none; color:inherit; }
 
 /* ==== v218 audit batch geometry ==== */
 /* rail: Comments label fits (68px rail), avatar clear of cover */
+@media (max-width: 699px) {
 .rail-actions { width: calc(var(--sp-64) + var(--sp-4)); }
 .rail-btn { min-width: calc(var(--sp-64) + var(--sp-4)); }
 .rail-btn .label { max-width: calc(var(--sp-64) + var(--sp-4)); }
+} /* v220 tablet rail container not crushed by phone rule */
 @media (max-width: 699px) and (orientation: portrait) {
   /* v218 rail avatar clear of cover: media bottom must stay
      above the rail top (rail ~310px + bottom offset + topbar);
@@ -5294,4 +5296,13 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
   .rail-actions { bottom: calc(var(--sp-12) + var(--safe-bottom));
     right: calc(var(--sp-12) + var(--safe-right)); gap: var(--sp-6); }
   .rail-avatar-btn { width: var(--sp-40); height: var(--sp-40); }
+}
+
+/* v220 frontend audit P1 */
+@media (max-width: 699px) and (orientation: portrait) {
+  .card .media { min-height: min(34svh, calc((100vw - var(--sp-32)) / 2.2)); }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  .rail-actions { width: calc(var(--sp-64) + var(--sp-4)); }
+  .rail-btn { min-width: calc(var(--sp-64) + var(--sp-4)); }
 }

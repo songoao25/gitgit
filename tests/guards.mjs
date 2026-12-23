@@ -579,4 +579,5 @@ check("v219 landscape/real-cover/auth-refresh/search-contract", (()=>{const rd=(
     me.includes("invalid_grant") && me.includes("transient: cookie survives") &&
     gh.includes("filtered_count") && !gh.includes("data.total_count = data.items.length") &&
     gc.includes("v219 relevance") && fl.includes("v219: sensitive fail");})());
+check("v220 frontend audit P1", (()=>{return css.includes("v220 frontend audit P1") && css.includes("tablet rail container") && app.includes("v220 lock frame") && app.includes("stageFixed") && app.includes("edge zone reachable");})());
 process.exit(fails ? 1 : 0);

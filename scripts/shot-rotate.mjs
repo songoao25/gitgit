@@ -74,11 +74,16 @@ for (const f of fs.readdirSync(shotDir))
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const seen = [];
 const imgCache = new Map();
-function proxyImageFor(target) { return async (route) => {
+function proxyImageFor(target) {
+  const item = feed.items.find((i) => i.full_name === target);
+  const allowed = new Set((item?.media_list || [])
+    .map((m) => m.u).filter((u) => u && u.startsWith("http")));
+  return async (route) => {
   const url = route.request().url();
   /* only the settled target's real cover (+avatars) is fetched;
      neighbour preloads 404 fast instead of proxying the pool */
-  if (!url.includes(target) && !url.includes("avatars.githubusercontent.com")
+  if (!url.includes(target) && !allowed.has(url)
+      && !url.includes("avatars.githubusercontent.com")
       && !url.includes("feed.json"))
     return route.fulfill({ status: 404, body: "404" });
   if (url.includes("feed.json"))
@@ -86,7 +91,7 @@ function proxyImageFor(target) { return async (route) => {
   try {
     if (!imgCache.has(url)) {
       const r = await fetch(url, { redirect: "follow",
-        signal: AbortSignal.timeout(12000) });
+        signal: AbortSignal.timeout(20000) });
       if (!r.ok) throw new Error(String(r.status));
       imgCache.set(url, { ct: r.headers.get("content-type") || "image/png",
         body: Buffer.from(await r.arrayBuffer()) });
@@ -130,7 +135,13 @@ async function shot(name, viewport, theme, lang, target) {
     { waitUntil: "domcontentloaded" });
   await pg.waitForSelector(".card[data-full]", { timeout: 20000 });
   await pg.waitForSelector(`.card[data-full="${target}"]`,
-    { timeout: 10000 }).catch(() => {});
+    { timeout: 15000 }).catch(() => {});
+  await pg.evaluate((t) => document
+    .querySelector(`.card[data-full="${t}"]`)
+    ?.scrollIntoView({ block: "start", behavior: "instant" }), target);
+  await pg.waitForFunction((t) =>
+    document.querySelector(".card.settled")?.dataset.full === t,
+    target, { timeout: 10000 }).catch(() => {});
   /* scroll until settled is the target (miss = hard fail) */
   for (let i = 0; i < 40; i++) {
     const settled = await pg.evaluate(() =>
@@ -151,7 +162,7 @@ async function shot(name, viewport, theme, lang, target) {
   await pg.waitForFunction(() => {
     const img = document.querySelector(".card.settled .media img");
     return img && img.naturalWidth > 0 && img.complete;
-  }, null, { timeout: 12000 }).catch(() => {});
+  }, null, { timeout: 20000 }).catch(() => {});
   await pg.waitForTimeout(700);
   const info = await pg.evaluate(() => {
     const card = document.querySelector(".card.settled");
@@ -265,7 +276,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     summary: "Summary text that wraps across several lines on a phone screen for geometry checks.",
     source: "Src", url: "https://example.com/a",
     image: "", article_ok: false }));
-  await pg.waitForTimeout(600);
+  await pg.waitForTimeout(1400);
   const sheet = await pg.evaluate(() => { const el = document.querySelector("#sheet");
     const r = el.getBoundingClientRect();
     return { full: el.classList.contains("full"), top: r.top, h: r.height }; });
