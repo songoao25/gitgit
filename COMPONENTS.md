@@ -361,3 +361,4 @@
 - 服务端：homepage/avatar 单一 URL 门，评论线程 no-store、计数 s-maxage=5，公开端点 single-flight+per-IP，内部字段 sources/counts 不外露（rank_score）。
 - 池/ops：trim 全计数重算、900k 硬线、prev 隔离、schema/URL 合同、quota unknown 与 deploy state 损坏 fail-closed、FILES 完整性对账守卫。
 - v212 国内镜像备份：浏览器直连 api.github.com 国内不稳（搜索/详情/主页失败），ghDirect 网络失败自动走服务端白名单只读代理 /api/gh（Cloudflare 可达、重试一次、边缘缓存、无 token）；登录/关注/变更保留官方 session API，静态池/资讯本就服务端。安卓 perf-lite 延续。
+- v213 安卓性能：perf-lite 关幻灯片 blur 层/mask/ambient 过渡/filter；国内镜像 /api/gh 兜底延续，feed/图片代理后续。

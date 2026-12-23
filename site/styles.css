@@ -5145,3 +5145,8 @@ html.perf-lite body { background-image: none !important; }
 /* v211 audit batch: install gate, homepage gate, retry max, pool collapse */
 
 /* v212 CN mirror backup */
+/* v213 android perf: blur layers/mask/amb transition off in perf-lite */
+html.perf-lite .carousel .slide::before, html.perf-lite .news-media::before { filter:none !important; opacity:0 !important; }
+html.perf-lite #feed, html.perf-lite #topbar { mask-image:none !important; -webkit-mask-image:none !important; }
+html.perf-lite :root { transition:none !important; }
+html.perf-lite * { filter:none !important; text-shadow:none !important; }
