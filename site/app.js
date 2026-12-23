@@ -1624,12 +1624,12 @@ function poolZh(it, field) {
 }
 function hookPaint(it) {
   const zh = poolZh(it, "hook_zh");
-  return zh && !trShowOriginal() ? zh : shortHook(it);
+  return zh && !trShowOriginal() ? polishZh(zh) : shortHook(it);
 }
 function wirePretranslated(textEl, original, translated) {
   if (!textEl || !translated || !needsTranslate(original)) return false;
   textEl.dataset.trOriginal = decodeEnt(original);
-  textEl.dataset.trTranslated = decodeEnt(translated);
+  textEl.dataset.trTranslated = polishZh(decodeEnt(translated));
   trSetState(textEl, "done");
   textEl.textContent = trShowOriginal() ? textEl.dataset.trOriginal
     : textEl.dataset.trTranslated;
@@ -1658,7 +1658,7 @@ function wireTranslate(textEl, original, onTranslated, prio = 3, opts = {}) {
   translateText(original, { prio,
     alive: () => textEl.isConnected && textEl.dataset.trGen === String(gen) })
     .then((out) => { if (textEl.dataset.trGen !== String(gen) || textEl.dataset.readmeLoaded) return;
-      if (out) { textEl.dataset.trTranslated = decodeEnt(out);
+      if (out) { textEl.dataset.trTranslated = polishZh(decodeEnt(out));
         trSetState(textEl, "done"); revealTrToggle(textEl); /* v197 */
         textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated;
         onTranslated?.(); } })
@@ -1752,7 +1752,7 @@ function wireNewsZh(textEl, original, quiet, prio = 3) {
     .then((out) => { if (textEl.dataset.trGen !== String(gen)) return;
       textEl.classList.remove("tr-pending", "tr-pending-quiet");
       trSetState(textEl, "done");
-      textEl.dataset.trTranslated = decodeEnt(out);
+      textEl.dataset.trTranslated = polishZh(decodeEnt(out));
       revealTrToggle(textEl); /* v200 */
       textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; })
     .catch(() => { if (textEl.dataset.trGen !== String(gen)) return;
@@ -1794,7 +1794,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.11.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.12.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2075,7 +2075,7 @@ function cardSummary(it) {
     for (const x of String(raw || "").split(/\n\s*\n/)) {
       const t = plainMdText(x).replace(/\s+/g, " ").trim();
       const minLen = ["zh", "ja", "ko"].includes(textLang(t)) ? 20 : 40; /* CJK density */
-      if (t.length >= minLen && !/https?:|npm |\.io\b|\.com\b|其他项目|discord|badge|trending|learn more|official documentation|赞助商|sponsors?\b/i.test(t))
+      if (t.length >= minLen && !/https?:|\.io\b|\.com\b|其他项目|discord|learn more|official documentation/i.test(t) && !summaryJunk(t))
         paras.push(t);
     }
   }
@@ -3339,13 +3339,7 @@ function readmeMeaningful(md) {
   const plain = plainMdText(md).replace(/\s+/g, " ").trim();
   return plain.length >= 60 || /!\[[^\]]*\]\(|<img\b|\|.*\|/i.test(md);
 }
-function readmeSummaryText(d) {
-  const pref = contentLang();
-  const cands = summarySources(d).filter((x) => x && String(x).trim());
-  const raw = cands.find((x) => { const l = textLang(String(x)); return !l || l === pref; })
-    || cands[0] || T.noSummary;
-  return cleanSummary(raw);
-}
+function readmeSummaryText(d) { return smartSummaryText(d) || T.noSummary; }
 /* v227 raw README CN fallback: direct raw.githubusercontent,
    then same-origin /api/media proxy (allowlisted raw host). */
 async function rawTextFetch(url, ms = 6000) {
@@ -4391,7 +4385,21 @@ for (const ev of ["pointerup", "pointercancel", "touchend", "touchcancel"])
 function chanHint() { /* v127: no arrow, no fade mask — tabs plain */ }
 function fitChannels() {
   const nav = $("#channels");
-  if (nav) nav.style.width = "";
+  if (!nav) return;
+  nav.style.width = "";
+  /* v236 resting strip never half-cuts a chip: snap strip width
+     to the last whole chip boundary (next partition fully
+     hidden until swipe), all phone/tablet widths/locales. */
+  if (innerWidth < 1024) {
+    const nr = nav.getBoundingClientRect();
+    let whole = 0;
+    for (const c of nav.querySelectorAll(".chip")) {
+      const r = c.getBoundingClientRect();
+      if (r.right <= nr.right + 1) whole = r.right - nr.left;
+      else break;
+    }
+    if (whole > 80) nav.style.width = Math.ceil(whole) + "px";
+  }
   chanHint();
 }
 $("#channels")?.addEventListener("scroll", chanHint, { passive: true });
@@ -4476,11 +4484,64 @@ function plainMdText(t) {
     .replace(/(^|[^\w])_([^_\n]+)_(?=$|[^\w])/g, "$1$2")
     .replace(/`([^`]+)`/g, "$1");
 }
+/* v236 summary is a real summary, never README dumping:
+   install commands / PR & contributing policy / license /
+   sponsor paragraphs are junk for 是什么/解决什么/适合谁. */
+const SUMMARY_JUNK_RE = /(npm (i|install)|pnpm (add|install)|yarn add|pip3? install|uv (add|pip)|cargo (add|install)|brew install|apt(-get)? install|docker (run|pull|compose)|git clone|curl [^\n]*\|\s*(sh|bash)|wget [^\n]*\|\s*(sh|bash)|npx |go install|gem install|composer require|pull request|contributing|code of conduct|contribution guideline|please (open|submit|file) (an? )?(issue|pr)|how to contribute|star this (repo|project)|give (it|us) a star|consider supporting|supporting the project|if you find this useful|sponsors?|donat(e|ion)|badge|shields\.io|trending|安装(方法|步骤|命令)|推荐在线阅读|在线阅读|PDF\s*下载|other projects|面试突击|贡献(指南|政策)|提交\s*PR|拉取请求|行为准则)/i;
+function summaryJunk(t) { return SUMMARY_JUNK_RE.test(String(t || "")) || LICENSE_RE.test(String(t || "")); }
+function polishZh(t) {
+  return String(t || "")
+    .replace(/向您(的)?/g, "问你$1").replace(/您/g, "你")
+    .replace(/应用程序/g, "应用").replace(/软件应用程序/g, "软件")
+    .replace(/有关(.{1,24}?)的信息[。．.]?$/g, "关于$1的任何事。")
+    .replace(/的编码代理/g, "的编程助手").replace(/编码代理/g, "编程助手")
+    .replace(/\s+([，。；：！？])/g, "$1").trim();
+}
 function cleanSummary(t) {
   return plainMdText(t)
     .split(/\n{2,}/)
-    .filter((para) => !LICENSE_RE.test(para))
+    .filter((para) => !summaryJunk(para))
     .join("\n\n").trim();
+}
+function summarySentences(d) {
+  const out = [];
+  const seen = new Set();
+  const zhFirst = contentLang() === "zh";
+  const srcs = zhFirst
+    ? [d.summary_zh, d.hook_zh, d.summary, d.description, d.hook]
+    : [d.summary, d.description, d.hook];
+  for (const raw of srcs) {
+    for (const para of String(raw || "").split(/\n{2,}/)) {
+      if (summaryJunk(para)) continue;
+      const text = plainMdText(para).replace(/\s+/g, " ").trim();
+      for (const sent of text.match(/[^.!?。！？]+[.!?。！？]?/g) || []) {
+        const t = sent.trim();
+        const key = t.toLowerCase().slice(0, 60);
+        if (t.length < 18 || t.length > 240 || seen.has(key) || summaryJunk(t)) continue;
+        if (/https?:|www\.|\.com\b|\.io\b/.test(t)) continue;
+        seen.add(key); out.push(t);
+      }
+    }
+  }
+  return out;
+}
+function smartSummaryText(d) {
+  const zh = contentLang() === "zh";
+  const sents = summarySentences(d);
+  const hook = zh && poolZh(d, "hook_zh") ? polishZh(poolZh(d, "hook_zh")) : shortHook(d);
+  const what = sents.find((t) => t.length >= 24) || hook || d.full_name;
+  const solveRe = zh
+    ? /(解决|帮助|让你|可以|无需|自动|更快|省|替代|生成|管理|搜索|查看|理解|构建|创建)/
+    : /\b(helps?|lets?|allows?|without|automat\w*|faster|build|create|manage|search|understand|generate|replace)\b/i;
+  const solve = sents.find((t) => t !== what && solveRe.test(t))
+    || sents.find((t) => t !== what) || "";
+  const who = whoFor(d);
+  const whoText = who.length ? who.join(zh ? "、" : ", ")
+    : (d.language ? (zh ? `${d.language} 开发者` : `${d.language} developers`) : "");
+  const lines = zh
+    ? [["是什么", polishZh(what)], ["解决什么", polishZh(solve)], ["适合谁", whoText]]
+    : [["What it is", what], ["What it solves", solve], ["Who it's for", whoText]];
+  return lines.filter(([, v]) => v).map(([k, v]) => `${k}：${v}`).join("\n");
 }
 /* README label, three accurate states (松松定版): a real Chinese */
 function readmeState(d) {
@@ -5157,8 +5218,9 @@ function renderChannels() {
     if (nav.scrollLeft > lo) nav.scrollLeft = Math.max(0, lo);
     else if (nav.scrollLeft < hi) nav.scrollLeft = Math.max(0, hi);
   }
+  fitChannels();
   moveChipIndicator(nav, false);
-  requestAnimationFrame(() => moveChipIndicator(nav, false));
+  requestAnimationFrame(() => { fitChannels(); moveChipIndicator(nav, false); });
   document.fonts?.ready.then(() => moveChipIndicator(nav, false));
   if (!nav.dataset.indicatorWatch) {
     nav.dataset.indicatorWatch = "1";
@@ -7421,7 +7483,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=235");
+  const { qrMatrix } = await import("/qr.js?v=236");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

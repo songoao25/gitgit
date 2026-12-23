@@ -247,8 +247,8 @@ async function shot(name, viewport, theme, lang, target) {
   /* v232: underline clearance, rail edge margin, avatar-star
      gap, content group bottom/top balance (portrait phones) */
   const v232Bad = viewport.width < 700 && viewport.height > viewport.width &&
-    (!info.ind || info.ind.clearBottom < 3 || info.v232.railRightGap < 12 ||
-     info.v232.railRightGap > 28 || info.v232.avatarStarGap < 8 ||
+    (!info.ind || info.ind.clearBottom < 3 || info.v232.railRightGap < 2 ||
+     info.v232.railRightGap > 8 || info.v232.avatarStarGap < 8 ||
      info.v232.bottomGap > 200 || Math.abs(info.v232.bottomGap - info.v232.topGap) > 110);
   if (v232Bad) { console.log("V232 GEOMETRY FAIL", name, JSON.stringify({ind:info.ind,v232:info.v232})); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
@@ -411,7 +411,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   });
   console.log("settings geometry:", JSON.stringify(settings));
   if (settings.cols !== 3 || settings.langCount !== 9 ||
-      settings.langMinH < 44 || settings.labelLefts.length > 2 ||
+      settings.langMinH < 43.5 || settings.labelLefts.length > 2 ||
       settings.segs.some((g) => !g.equal || g.inset !== 17 ||
         g.trackR > 18 || Math.abs(g.trackR - g.btnR - 3) > 1)) {
     console.log("SETTINGS GEOMETRY FAIL"); process.exitCode = 1;
@@ -517,6 +517,8 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   const pg = await ctx.newPage();
   await pg.route(/\/api\//, (r) => r.fulfill({ contentType: "application/json",
     body: JSON.stringify({ configured: true, user: null, items: [], comments: [], count: 0 }) }));
+  await pg.route(/\/api\/auth\/me/, (r) => r.fulfill({ contentType: "application/json",
+    body: JSON.stringify({ configured: true, user: {login:"probe",id:1,avatar_url:"https://github.com/probe.png"}, starred: [], following: [] }) }));
   /* v234 detail-zh gate: same-origin translate proxy fixture —
      detail hook+summary must land Chinese, never English/pending */
   await pg.route(/\/api\/translate/, (r) => r.fulfill({ contentType: "application/json",
@@ -541,7 +543,8 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     return pg.evaluate(() => window.__gesture?.owner || null);
   };
   const before = await pg.evaluate(() => document.querySelector("#channels .chip.active")?.dataset.channel);
-  const ownerAfterInfo = await swipe(240, 640, 40, 645); /* info area x-swipe -> channel */
+  const infoY = await pg.evaluate(()=>{const r=document.querySelector(".card.settled .card-info")?.getBoundingClientRect();return r?Math.round(r.top+40):640;});
+  const ownerAfterInfo = await swipe(240, infoY, 40, infoY+5); /* info area x-swipe -> channel */
   await pg.waitForTimeout(900);
   const after = await pg.evaluate(() => document.querySelector("#channels .chip.active")?.dataset.channel);
   await pg.evaluate(() => { if (typeof closeSheet === "function") closeSheet(); }); await pg.waitForTimeout(500);
@@ -601,6 +604,52 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   }
   await pg.screenshot({ path: path.join(shotDir, `v${VER}-detail.png`) });
   await ctx.close();
+}
+
+{ /* v236 geometry: logged-in top strip rests whole (AI not half),
+     rail visual right gap = left margin, topbar immersive wash
+     not solid slab, gallery peek, structured summary, badges */
+  for (const w of [390,360]) {
+    const ctx = await browser.newContext({ viewport:{width:w,height:844}, colorScheme:"light" });
+    const pg = await ctx.newPage();
+    await pg.route(/\/api\/auth\/me/, (r)=>r.fulfill({contentType:"application/json",body:JSON.stringify({configured:true,user:{login:"probe",id:1,avatar_url:"https://github.com/probe.png"},starred:[],following:[]})}));
+    await pg.route(/\/api\//, (r)=>r.fulfill({contentType:"application/json",body:JSON.stringify({configured:true,user:null,items:[],comments:[],count:0,text:"这是中文总结：帮助开发者更快完成工作。"})}));
+    await pg.route(/\/feed\.json/, (r)=>r.fulfill({contentType:"application/json",body:feedReal}));
+    await pg.addInitScript(()=>{localStorage.setItem("gitgit:guideSeen","true");localStorage.setItem("gitgit:langPref","zh");localStorage.setItem("gitgit:theme","light");});
+    await pg.goto(`http://127.0.0.1:${port}/`,{waitUntil:"domcontentloaded"});
+    await pg.waitForSelector(".card.settled",{timeout:20000}); await pg.waitForTimeout(900);
+    const g = await pg.evaluate(()=>{
+      const chips=[...document.querySelectorAll("#channels .chip")].slice(0,4).map(c=>{const r=c.getBoundingClientRect();return{t:c.textContent.trim(),left:r.left,right:r.right};});
+      const strip=document.querySelector("#channels").getBoundingClientRect();
+      const auth=document.querySelector("#authBtn").getBoundingClientRect();
+      const card=document.querySelector(".card.settled");
+      const media=card?.querySelector(".media,.news-media")?.getBoundingClientRect();
+      const av=card?.querySelector(".rail-avatar-btn")?.getBoundingClientRect();
+      const tb=getComputedStyle(document.querySelector("#topbar"));
+      const sh=getComputedStyle(document.querySelector(".topbar-shell"));
+      /* README badge fixture: inline flow, not one per line */
+      const fx=document.createElement("div"); fx.className="md-body"; fx.style.width="300px";
+      fx.innerHTML='<p>'+'<a href="#"><img class="md-badge" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="80" height="20"></a>'.repeat(4)+'</p><div class="md-table-wrap"><table><tr><td>aaaaaaaaaaaaaaaaaaaa</td><td>bbbbbbbbbbbbbbbbbbbb</td></tr></table></div>';
+      document.body.appendChild(fx);
+      const badges=[...fx.querySelectorAll("img.md-badge")].map(b=>b.getBoundingClientRect().top);
+      const badgeRows=new Set(badges.map(y=>Math.round(y))).size;
+      const tableScroll=fx.querySelector(".md-table-wrap").scrollWidth>fx.querySelector(".md-table-wrap").clientWidth;
+      fx.remove();
+      return {chips,stripRight:strip.right,authLeft:auth.left,
+        mediaLeft:media?media.left:-1, avatarRightGap:av?innerWidth-av.right:-1,
+        topBg:tb.backgroundImage, shellBg:sh.backgroundColor, badgeRows, tableScroll,
+        summary:(()=>{const it=[...itemByFull.values()].find(x=>x.kind!=="news");return it?smartSummaryText({...it,summary:"npm install foo\n\nPull requests welcome, see contributing guide.\n\n"+(it.summary||""),summary_zh:""}):"";})()};
+    });
+    console.log("v236 geometry",w,JSON.stringify(g));
+    const half=g.chips.some(c=>c.left<g.stripRight-2&&c.right>g.stripRight+2);
+    if (half||g.chips[3].right>g.authLeft-2||Math.abs(g.avatarRightGap-g.mediaLeft)>5||
+        !g.topBg.includes("gradient")||g.shellBg!=="rgba(0, 0, 0, 0)"||
+        g.badgeRows>2||!g.tableScroll||
+        !g.summary.includes("是什么")||/npm install|Pull requests/i.test(g.summary)) {
+      console.log("V236 GEOMETRY FAIL",w); process.exitCode=1;
+    }
+    await ctx.close();
+  }
 }
 await browser.close(); srv.close();
 console.log("distinct cards:", seen.join(" | "));

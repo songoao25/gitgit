@@ -5782,3 +5782,85 @@ html[lang^="en"] .news-actions .btn .ic { width: var(--sp-16); height: var(--sp-
 .news-title { font-size: clamp(20px, 5.4vw, 23px); line-height: 1.32; -webkit-line-clamp: 3; }
 .news-summary { -webkit-line-clamp: 3; }
 .card:has(.news-noimg) .card-inner { justify-content: center; }
+
+/* v236 real-device three + detail + README mobile:
+   1 rail visual right gap = left content margin: 68px column
+     centred avatar/icon left 26/38px visual gap vs 16px left;
+     column right 6px puts avatar edge at 16px (safe included).
+   2 top strip resting never half-cuts: compact phone shell so
+     热门/关注/资讯/AI all rest whole beside avatar+info at
+     360-390 logged-in; mandatory snap for longer locales.
+   3 immersive topbar: v127 solid bg-deep !important outlived
+     v235 gradient — amb wash now !important, shell transparent,
+     no hard line, dark/light both (desktop sidebar untouched).
+   4 detail gallery: 82% peek-next, softer shadow, snap start.
+   5 README mobile: badges inline flow, type/leading, tables/
+     code/images horizontal scroll inside sheet. */
+@media (max-width:1023px){
+  #topbar{background:linear-gradient(180deg,color-mix(in srgb,var(--amb-b) 62%,transparent) 0%,color-mix(in srgb,var(--amb-b) 26%,transparent) 64%,transparent 100%)!important;border-bottom:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .topbar-shell{background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  #channels{scroll-snap-type:x mandatory;scroll-padding-inline:var(--sp-2)}
+}
+@media (max-width:699px){
+  .topbar-shell{gap:var(--sp-2);padding-left:calc(var(--sp-10) + var(--safe-left));padding-right:calc(var(--sp-8) + var(--safe-right))}
+  .topbar-shell .brand{font-size:20px}
+  #channels{margin-right:0;padding-inline:0;gap:0}
+  #channels .chip{padding-inline:var(--sp-7);min-width:var(--sp-44);justify-content:center;font-size:15px}
+  .topbar-shell .topbar-actions{gap:var(--sp-4);padding-left:var(--sp-2)}
+  .topbar-shell #authBtn,.topbar-shell #infoBtn{width:var(--sp-40);height:var(--sp-40);min-width:var(--sp-40)}
+  .rail-actions{right:calc(var(--sp-4) + var(--safe-right))}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1023px){
+  .rail-actions{right:calc(var(--sp-4) + var(--safe-right))!important}
+}
+#sheetBody .gallery{scroll-padding-inline:var(--sp-20);padding-bottom:var(--sp-10)}
+#sheetBody .gallery-item{flex-basis:min(82%,520px);scroll-snap-align:start;box-shadow:var(--edge-hl),0 var(--sp-12) var(--sp-32) color-mix(in srgb,var(--amb-a) 20%,transparent)}
+.detail-rail .gallery-item{box-shadow:var(--edge-hl),0 var(--sp-8) var(--sp-24) color-mix(in srgb,var(--amb-a) 16%,transparent)}
+.readme-summary .sum-line{display:block;margin:0 0 var(--sp-8)}
+.readme-summary .sum-line b{color:var(--muted);font-weight:700;margin-right:var(--sp-6)}
+@media (max-width:699px){
+  .md-body{font-size:15px;line-height:1.72;overflow-wrap:break-word}
+  .md-body h1{font-size:24px;line-height:1.3;margin:var(--sp-18) 0 var(--sp-10)}
+  .md-body h2{font-size:20px;line-height:1.35;margin:var(--sp-20) 0 var(--sp-8)}
+  .md-body h3{font-size:17px;line-height:1.4;margin:var(--sp-16) 0 var(--sp-6)}
+  .md-body p,.md-body li{margin:0 0 var(--sp-10)}
+  .md-body ul,.md-body ol{padding-left:var(--sp-22);margin:0 0 var(--sp-10)}
+  .md-body p:has(>a>img.md-badge),.md-body p:has(>img.md-badge),.md-body .md-badges{display:flex;flex-wrap:wrap;gap:var(--sp-6);align-items:center;line-height:1}
+  .md-body a:has(>img.md-badge){display:inline-flex;flex:none}
+  .md-body img.md-badge{display:inline-block;height:var(--sp-20);width:auto;max-width:none;margin:0}
+  .md-body img.md-img{display:block;max-width:100%;height:auto;margin:var(--sp-10) auto}
+  .md-body .md-table-wrap{overflow-x:auto;touch-action:pan-x pan-y;margin:0 calc(var(--sp-4)*-1);padding:0 var(--sp-4)}
+  .md-body table{min-width:100%;font-size:13.5px}
+  .md-body th,.md-body td{white-space:nowrap;padding:var(--sp-6) var(--sp-8)}
+  .md-body .md-code{overflow-x:auto;touch-action:pan-x pan-y;font-size:13px;line-height:1.6;padding:var(--sp-12)}
+  .md-body .md-code code{white-space:pre}
+}
+
+/* v236 smart density: typo cover text never clipped, same
+   language as card; content group balanced; density adapts
+   to content length (short hook breathes, long hook clamps). */
+.slide-fallback .fb-name,.news-fallback .news-fb-title{overflow-wrap:anywhere;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.slide-fallback .fb-name{-webkit-line-clamp:2}
+.slide-fallback .fb-hook{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;text-wrap:balance}
+.card .hook{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.card .card-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.card:has(.card-summary:empty) .hook{-webkit-line-clamp:4}
+.readme-summary{white-space:pre-line}
+@media (max-width:699px) and (orientation:portrait){
+  .card-inner{gap:var(--sp-14)}
+  .card:has(.media) .card-info{margin-top:var(--sp-2)}
+}
+
+/* v236 perf 120Hz: amb colour transition repainted body+topbar+
+   glow every frame; card-drop 56px glow stayed on while
+   scrolling (v213 layer). Scrolling = no glow/blur/amb anim,
+   settle restores atmosphere. Main-thread budget: no layout
+   thrash surfaces added; images decode async (markup). */
+body.feed-scrolling .card .media,body.feed-scrolling .news-media{box-shadow:none!important}
+body.feed-scrolling{transition:none}
+html:has(body.feed-scrolling){transition:none!important}
+@media (max-width:1023px){.card .media,.news-media{box-shadow:var(--edge-hl),0 var(--sp-16) var(--sp-40) color-mix(in srgb,var(--amb-a) 18%,transparent)}}
+/* v236 de-AI native restraint: settings/about grouped rows,
+   border not big shadow cards, quiet titles */
+.settings-card,.menu-list{box-shadow:none}
+.settings-title{font-size:13px;font-weight:650;color:var(--muted);letter-spacing:.02em}
