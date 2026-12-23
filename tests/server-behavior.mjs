@@ -15,7 +15,7 @@ import { onRequestPost as forkPost } from "../site/functions/api/fork.js";
 import { onRequestPost as followPost } from "../site/functions/api/follow.js";
 import { onRequestGet as followingGet } from "../site/functions/api/following-feed.js";
 import { onRequestGet as callbackGet } from "../site/functions/api/auth/callback.js";
-import { sensitiveHit, sensitiveLevel, sensitiveItemDropped }
+import { sensitiveHit, sensitiveLevel, sensitiveItemDropped, sensitiveQueryHit }
   from "../site/functions/_lib/sensitive.js";
 import { onRequestGet as ghGet } from "../site/functions/api/gh.js";
 import { onRequestGet as gitcodeGet, normalizeGitcode }
@@ -540,6 +540,17 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     !sensitiveItemDropped({ full_name: "a/b", description: "李强出席" }) &&
     sensitiveItemDropped({ full_name: "a/李强", description: "x" }) &&
     sensitiveItemDropped({ full_name: "a/b", description: "习近平" }));
+
+  check("v222 sensitive bigram-query/filler/token-affix/fields",
+    sensitiveQueryHit("(习近 OR 近平) in:name,description,topics") &&
+    sensitiveQueryHit("(共产 OR 产党) in:name") &&
+    sensitiveQueryHit("topic:taidu") &&
+    !sensitiveQueryHit("(机器 OR 器学 OR 学习) in:name") &&
+    sensitiveHit("习啊近平") && sensitiveHit("tiananmen1989") &&
+    sensitiveHit("8964event") && !sensitiveHit("18964") &&
+    sensitiveItemDropped({ full_name: "a/b", bio: "习近平" }) &&
+    sensitiveItemDropped({ full_name: "a/b", owner: { login: "习近平" } }) &&
+    sensitiveItemDropped({ full_name: "a/b", homepage: "https://x/习近平" }));
 
   /* /api/gh cache discipline */
   let ipN = 1;

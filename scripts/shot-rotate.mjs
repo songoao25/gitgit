@@ -197,7 +197,7 @@ async function shot(name, viewport, theme, lang, target) {
         return r ? { cardW: r.width, cardLeft: r.left } : null; })(),
       rail: (() => { const btns=[...(card?.querySelectorAll(".rail-btn")||[])];
         return btns.map((b)=>{const br=b.getBoundingClientRect();
-          const ic=b.querySelector(".circle")?.getBoundingClientRect();
+          const ic=b.querySelector(".rail-icon svg")?.getBoundingClientRect();
           const lb=b.querySelector(".label")?.getBoundingClientRect();
           return {cls:b.className, cx:br.left+br.width/2,
             iconCx:ic?ic.left+ic.width/2:0, labelCx:lb?lb.left+lb.width/2:0,
@@ -209,7 +209,7 @@ async function shot(name, viewport, theme, lang, target) {
   /* v217 rail geometry contract: label below icon, centers aligned,
      equal heights, monotonic order — substring guards missed this */
   const railBad = viewport.width < 1024 && info.rail.length >= 2 && info.rail.some((r,i,a)=>
-    Math.abs(r.iconCx-r.cx)>1.5 || Math.abs(r.labelCx-r.cx)>1.5 ||
+    Math.abs(r.iconCx-r.cx)>1 || Math.abs(r.labelCx-r.cx)>1.5 ||
     r.labelTop < r.iconBottom-0.5 || !r.label ||
     (i && (r.top<=a[i-1].top || Math.abs(r.height-a[0].height)>1)));
   const cornerBad = viewport.width < 1024 && (!info.corner ||

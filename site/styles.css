@@ -5326,3 +5326,11 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
 #sheetBody > * { flex: none; }
 #sheetBody > .sheet-actions { margin-top: auto; }
 #sheetBody { flex: 1 1 auto; min-height: 0; }
+/* v222 rail optical centre: 25px glyph in 28/32px box sat
+   off-centre (flex-start); even glyph + centred slot, avatar
+   wrapper (.rail-author, not .rail-avatar) locked to column. */
+@media (max-width: 1023px) {
+  .rail-btn .rail-icon { display: grid; place-items: center; }
+  .rail-btn .ic { width: var(--sp-24); height: var(--sp-24); }
+  .rail-author { width: 100%; align-items: center; margin-inline: auto; }
+}

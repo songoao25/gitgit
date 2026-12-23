@@ -34,7 +34,8 @@ const HARD = [
   "freehongkong", "freetibet", "freexinjiang",
 ];
 /* short terms: whole-token only, never substring */
-const HARD_TOKENS = ["ccp", "8964", "tiananmen", "zhonggong", "liusi"];
+const HARD_TOKENS = ["ccp", "8964", "tiananmen", "zhonggong", "liusi",
+  "taidu", "gangdu", "cangdu", "jiangdu"]; /* v222 pinyin parity with comments */
 const SOFT = [
   "中共", "政治局", "中央委员会", "中央军委", "李克强", "李强",
   "天安门", "六四", "文革", "国务院", "全国人大", "全国政协",
@@ -68,8 +69,8 @@ const FOLD = {
 };
 const FOLD_RE = new RegExp(`[${[...new Set(Object.keys(FOLD))].join("")}]`, "g");
 const CONFUSE = { "а":"a","е":"e","о":"o","р":"p","с":"c","х":"x","у":"y",
-  "і":"i","ї":"i","ј":"j","ѕ":"s","һ":"h","ԁ":"d","ɡ":"g","ο":"o",
-  "г":"r","п":"n","м":"m","н":"h","т":"t","в":"b","к":"k","г":"g","α":"a","ε":"e","ι":"i","ρ":"p","τ":"t","χ":"x","κ":"k","ν":"v" };
+  "і":"i","ї":"i","ј":"j","ѕ":"s","һ":"h","ԁ":"d","ɡ":"g","ɢ":"g","ο":"o",
+  "п":"n","м":"m","н":"h","т":"t","в":"b","к":"k","г":"g","α":"a","ε":"e","ι":"i","ρ":"p","τ":"t","χ":"x","κ":"k","ν":"v" };
 const CONFUSE_RE = new RegExp(`[${Object.keys(CONFUSE).join("")}]`, "g");
 export function normSensitive(s) {
   return String(s || "").normalize("NFKC").toLowerCase()
@@ -89,7 +90,7 @@ function streams(text) {
   const raw = String(text || "");
   let deFiller = raw;
   for (let i = 0; i < 3; i++) deFiller = deFiller
-    .replace(/(?<=[\u3400-\u9fff])[某的之了](?=[\u3400-\u9fff])/g, "")
+    .replace(/(?<=[\u3400-\u9fff])[某的之了啊呢吧嘛啦哇呀喂嘿哼呵哦嗯哈](?=[\u3400-\u9fff])/g, "")
     .replace(/(?<=[\u3400-\u9fff])[^\u3400-\u9fff\s]{1,2}(?=[\u3400-\u9fff])/g, "");
   const digitStream = raw.normalize("NFKC").toLowerCase()
     .replace(/[\s\p{P}\p{S}_]+/gu, "");
@@ -108,8 +109,12 @@ export function sensitiveLevel(text) {
     st.norm.includes(w) || st.filler.includes(w));
   if (hit(HARD_N)) return 2;
   for (const t of HARD_TOKENS) {
-    if (/^\d+$/.test(t)) { if (st.tokens.includes(t) || st.digit === t) return 2; }
-    else if (st.tokens.includes(t) || st.norm === t) return 2;
+    if (/^\d+$/.test(t)) { if (st.tokens.some((x)=>x===t||new RegExp(`^${t}[a-z]`).test(x)||new RegExp(`[a-z]${t}$`).test(x)) || st.digit === t) return 2; }
+    else if (st.tokens.includes(t) || st.norm === t ||
+      /* v222 token+digit affix: tiananmen1989/ccp2024/8964event;
+         sccp stays clean (affix must be digits, term at an edge) */
+      st.tokens.some((x) => new RegExp(`^${t}\\d+$`).test(x) ||
+        new RegExp(`^\\d+${t}$`).test(x))) return 2;
   }
   if (hit(SOFT_N)) return 1;
   return 0;
@@ -127,10 +132,15 @@ export function sensitiveHit(text) {
    from identity fields, survives in prose fields. */
 export function sensitiveItemDropped(it) {
   if (!it || typeof it !== "object") return false;
-  const identity = [it.full_name, it.name, it.login, it.title, it.owner,
-    ...(Array.isArray(it.topics) ? it.topics : [])];
+  const identity = [it.full_name, it.name, it.login, it.title,
+    typeof it.owner === "string" ? it.owner : it.owner?.login,
+    ...(Array.isArray(it.topics) ? it.topics : []),
+    ...(Array.isArray(it.topics_all) ? it.topics_all : []),
+    ...(Array.isArray(it.channels) ? it.channels : [])];
+  /* v222 uncovered fields leaked: bio/homepage/install/url/image */
   const prose = [it.description, it.summary, it.summary_zh, it.hook,
-    it.source];
+    it.source, it.bio, it.homepage, it.install, it.language,
+    it.url, it.image, it.html_url];
   for (const f of identity) if (sensitiveLevel(f) >= 1) return true;
   for (const f of prose) if (sensitiveLevel(f) === 2) return true;
   return false;
@@ -140,4 +150,25 @@ export function filterSensitiveItems(items) {
 }
 export function filterSensitiveNews(items) {
   return (items || []).filter((it) => !sensitiveItemDropped(it));
+}
+/* v222 search-query guard: client relevance transform splits a
+   >2-char CJK query into overlapping bigrams joined by OR
+   (习近平 -> (习近 OR 近平)), which拆词绕过 sensitiveHit on the
+   transformed q. Reconstruct overlapping-bigram groups and strip
+   GitHub qualifiers before judging; topic:/user: values judged too. */
+export function sensitiveQueryHit(q) {
+  const raw = String(q || "");
+  if (sensitiveHit(raw)) return true;
+  const parts = [raw.replace(/\b(?:in|topic|user|org|language|stars|forks|created|pushed|size|license|archived|is|sort|order):[^\s)]+/gi,
+    (m) => " " + m.split(":").slice(1).join(":") + " ")];
+  for (const m of raw.matchAll(/\(([^()]*)\)/g)) {
+    const grams = m[1].split(/\s+OR\s+/i).map((x) => x.trim()).filter(Boolean);
+    if (grams.length > 1 && grams.every((g) => /^[\u3400-\u9fff]{2}$/.test(g))) {
+      let rebuilt = grams[0];
+      for (const g of grams.slice(1))
+        rebuilt += rebuilt.endsWith(g[0]) ? g[1] : g;
+      parts.push(rebuilt);
+    } else parts.push(...grams);
+  }
+  return parts.some((x) => sensitiveHit(x));
 }

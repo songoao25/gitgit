@@ -9,7 +9,7 @@
    for anonymous rate-limit/5xx, and that result is
    private, no-store, Vary: Cookie. */
 import { json, ghFetch, strictQuery, privateGetAllowed, getSession, chargeIp, rateLimitedResponse, makeDeadline } from "../_lib/session.js";
-import { sensitiveHit, filterSensitiveItems, sensitiveItemDropped } from "../_lib/sensitive.js";
+import { sensitiveQueryHit, filterSensitiveItems, sensitiveItemDropped } from "../_lib/sensitive.js";
 
 const ALLOW = [
   /^\/repos\/[\w.-]+\/[\w.-]+$/,
@@ -50,7 +50,7 @@ export async function onRequestGet({ request, env }) {
   if (p.startsWith("/search/")) {
     let sq = "";
     try { sq = new URL("https://x" + p).searchParams.get("q") || ""; } catch {}
-    if (sensitiveHit(sq))
+    if (sensitiveQueryHit(sq))
       return json({ total_count: 0, incomplete_results: false, items: [] }, 200,
         [["Cache-Control", "private, no-store"], ["Vary", "Cookie"]]);
   }
