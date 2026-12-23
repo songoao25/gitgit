@@ -125,7 +125,7 @@ FILES = [
     "site/functions/_lib/enrich.js", "site/functions/_lib/session.js",
     "site/functions/api/star.js", "site/functions/api/fork.js",
     "site/functions/api/follow.js", "site/_redirects",
-    "site/functions/api/following-feed.js", "site/functions/api/live-feed.js", "site/functions/api/profile.js",
+    "site/functions/api/gh.js", "site/functions/api/following-feed.js", "site/functions/api/live-feed.js", "site/functions/api/profile.js",
     # site/feed.json deliberately excluded: the pool is owned by GitHub
     # Actions (hourly refresh commits it). Pushing the local copy reverted
     # generated_at to the stale local snapshot on every deploy push.

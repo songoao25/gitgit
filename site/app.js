@@ -2986,9 +2986,18 @@ async function fetchTimeout(url, opts = {}, ms = 9000) {
   } catch (e) { clearTimeout(timer); throw e; }
 }
 async function ghDirect(path) {
-  const res = await fetchTimeout(`https://api.github.com${path}`, {
-    headers: { Accept: "application/vnd.github+json" },
-  }, 9000);
+  /* v212 CN mirror backup: direct api.github.com unstable on
+     mainland networks; on network failure fall back to the
+     server-side allowlisted proxy /api/gh (Cloudflare reachable).
+     Login/mutations never use this path. */
+  let res;
+  try {
+    res = await fetchTimeout(`https://api.github.com${path}`, {
+      headers: { Accept: "application/vnd.github+json" },
+    }, 6000);
+  } catch {
+    res = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
+  }
   if (res.status === 403 || res.status === 429) {
     const err = new Error("rate_limited");
     err.rateLimited = true;
@@ -6917,7 +6926,7 @@ function openCardMenu(it, card) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=211");
+  const { qrMatrix } = await import("/qr.js?v=212");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

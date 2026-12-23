@@ -5143,3 +5143,5 @@ html.perf-lite body { background-image: none !important; }
 @media (min-width: 700px) { .rail-actions { width: auto; } .rail-btn { width: auto; min-width: 0; } }
 
 /* v211 audit batch: install gate, homepage gate, retry max, pool collapse */
+
+/* v212 CN mirror backup */
