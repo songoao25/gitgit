@@ -1,0 +1,617 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:59+08:00",
+  "method": "ego-browser 2.3.1 + CDP on deployed live v259 (styles.css?v=259); 8 viewports portrait+landscape x light/dark; 240ms settle; measured document/card overflow, card/hook rects, hook computed font-size",
+  "href": "https://gitgit.songsong.win/styles.css?v=259",
+  "results": [
+    {
+      "width": 360,
+      "height": 800,
+      "theme": "light",
+      "innerWidth": 360,
+      "innerHeight": 800,
+      "docSW": 360,
+      "docSH": 800,
+      "bodySW": 360,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 360,
+        "b": 68,
+        "w": 360,
+        "h": 68
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 360,
+        "b": 800,
+        "w": 360,
+        "h": 800
+      },
+      "hook": {
+        "l": 16,
+        "t": 468,
+        "r": 268,
+        "b": 549,
+        "w": 252,
+        "h": 81
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "theme": "dark",
+      "innerWidth": 360,
+      "innerHeight": 800,
+      "docSW": 360,
+      "docSH": 800,
+      "bodySW": 360,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 360,
+        "b": 68,
+        "w": 360,
+        "h": 68
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 360,
+        "b": 800,
+        "w": 360,
+        "h": 800
+      },
+      "hook": {
+        "l": 16,
+        "t": 469,
+        "r": 268,
+        "b": 550,
+        "w": 252,
+        "h": 81
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docSW": 390,
+      "docSH": 844,
+      "bodySW": 390,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 390,
+        "b": 68,
+        "w": 390,
+        "h": 68
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 390,
+        "b": 844,
+        "w": 390,
+        "h": 844
+      },
+      "hook": {
+        "l": 16,
+        "t": 492,
+        "r": 298,
+        "b": 546,
+        "w": 282,
+        "h": 54
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docSW": 390,
+      "docSH": 844,
+      "bodySW": 390,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 390,
+        "b": 68,
+        "w": 390,
+        "h": 68
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 390,
+        "b": 844,
+        "w": 390,
+        "h": 844
+      },
+      "hook": {
+        "l": 16,
+        "t": 492,
+        "r": 298,
+        "b": 546,
+        "w": 282,
+        "h": 54
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 760,
+      "height": 900,
+      "theme": "light",
+      "innerWidth": 760,
+      "innerHeight": 900,
+      "docSW": 760,
+      "docSH": 900,
+      "bodySW": 760,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 760,
+        "b": 76,
+        "w": 760,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 760,
+        "b": 900,
+        "w": 760,
+        "h": 900
+      },
+      "hook": {
+        "l": 16,
+        "t": 681,
+        "r": 548,
+        "b": 728,
+        "w": 532,
+        "h": 48
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 760,
+      "height": 900,
+      "theme": "dark",
+      "innerWidth": 760,
+      "innerHeight": 900,
+      "docSW": 760,
+      "docSH": 900,
+      "bodySW": 760,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 760,
+        "b": 76,
+        "w": 760,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 760,
+        "b": 900,
+        "w": 760,
+        "h": 900
+      },
+      "hook": {
+        "l": 16,
+        "t": 681,
+        "r": 548,
+        "b": 728,
+        "w": 532,
+        "h": 48
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "theme": "light",
+      "innerWidth": 844,
+      "innerHeight": 390,
+      "docSW": 844,
+      "docSH": 390,
+      "bodySW": 844,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 844,
+        "b": 76,
+        "w": 844,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 844,
+        "b": 390,
+        "w": 844,
+        "h": 390
+      },
+      "hook": {
+        "l": 524,
+        "t": 202,
+        "r": 744,
+        "b": 274,
+        "w": 220,
+        "h": 72
+      },
+      "hookFont": "16px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "theme": "dark",
+      "innerWidth": 844,
+      "innerHeight": 390,
+      "docSW": 844,
+      "docSH": 390,
+      "bodySW": 844,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 844,
+        "b": 76,
+        "w": 844,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 844,
+        "b": 390,
+        "w": 844,
+        "h": 390
+      },
+      "hook": {
+        "l": 524,
+        "t": 202,
+        "r": 744,
+        "b": 274,
+        "w": 220,
+        "h": 72
+      },
+      "hookFont": "16px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 900,
+      "height": 500,
+      "theme": "light",
+      "innerWidth": 900,
+      "innerHeight": 500,
+      "docSW": 900,
+      "docSH": 500,
+      "bodySW": 900,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 900,
+        "b": 76,
+        "w": 900,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 900,
+        "b": 500,
+        "w": 900,
+        "h": 500
+      },
+      "hook": {
+        "l": 558,
+        "t": 269,
+        "r": 800,
+        "b": 317,
+        "w": 242,
+        "h": 48
+      },
+      "hookFont": "16px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 900,
+      "height": 500,
+      "theme": "dark",
+      "innerWidth": 900,
+      "innerHeight": 500,
+      "docSW": 900,
+      "docSH": 500,
+      "bodySW": 900,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 900,
+        "b": 76,
+        "w": 900,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 900,
+        "b": 500,
+        "w": 900,
+        "h": 500
+      },
+      "hook": {
+        "l": 558,
+        "t": 269,
+        "r": 800,
+        "b": 317,
+        "w": 242,
+        "h": 48
+      },
+      "hookFont": "16px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "theme": "light",
+      "innerWidth": 1024,
+      "innerHeight": 768,
+      "docSW": 1024,
+      "docSH": 768,
+      "bodySW": 1024,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 220,
+        "b": 768,
+        "w": 220,
+        "h": 768
+      },
+      "card": {
+        "l": 220,
+        "t": 0,
+        "r": 708,
+        "b": 768,
+        "w": 488,
+        "h": 768
+      },
+      "hook": {
+        "l": 236,
+        "t": 537,
+        "r": 692,
+        "b": 591,
+        "w": 456,
+        "h": 54
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "theme": "dark",
+      "innerWidth": 1024,
+      "innerHeight": 768,
+      "docSW": 1024,
+      "docSH": 768,
+      "bodySW": 1024,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 220,
+        "b": 768,
+        "w": 220,
+        "h": 768
+      },
+      "card": {
+        "l": 220,
+        "t": 0,
+        "r": 708,
+        "b": 768,
+        "w": 488,
+        "h": 768
+      },
+      "hook": {
+        "l": 236,
+        "t": 537,
+        "r": 692,
+        "b": 591,
+        "w": 456,
+        "h": 54
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 1280,
+      "height": 820,
+      "theme": "light",
+      "innerWidth": 1280,
+      "innerHeight": 820,
+      "docSW": 1280,
+      "docSH": 820,
+      "bodySW": 1280,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 252,
+        "b": 820,
+        "w": 252,
+        "h": 820
+      },
+      "card": {
+        "l": 252,
+        "t": 0,
+        "r": 920,
+        "b": 820,
+        "w": 668,
+        "h": 820
+      },
+      "hook": {
+        "l": 268,
+        "t": 624,
+        "r": 800,
+        "b": 672,
+        "w": 532,
+        "h": 48
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 1280,
+      "height": 820,
+      "theme": "dark",
+      "innerWidth": 1280,
+      "innerHeight": 820,
+      "docSW": 1280,
+      "docSH": 820,
+      "bodySW": 1280,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 252,
+        "b": 820,
+        "w": 252,
+        "h": 820
+      },
+      "card": {
+        "l": 252,
+        "t": 0,
+        "r": 920,
+        "b": 820,
+        "w": 668,
+        "h": 820
+      },
+      "hook": {
+        "l": 268,
+        "t": 624,
+        "r": 800,
+        "b": 672,
+        "w": 532,
+        "h": 48
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "theme": "light",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docSW": 1440,
+      "docSH": 900,
+      "bodySW": 1440,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 252,
+        "b": 900,
+        "w": 252,
+        "h": 900
+      },
+      "card": {
+        "l": 252,
+        "t": 0,
+        "r": 1040,
+        "b": 900,
+        "w": 788,
+        "h": 900
+      },
+      "hook": {
+        "l": 286,
+        "t": 685,
+        "r": 818,
+        "b": 732,
+        "w": 532,
+        "h": 48
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "theme": "dark",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docSW": 1440,
+      "docSH": 900,
+      "bodySW": 1440,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 252,
+        "b": 900,
+        "w": 252,
+        "h": 900
+      },
+      "card": {
+        "l": 252,
+        "t": 0,
+        "r": 1040,
+        "b": 900,
+        "w": 788,
+        "h": 900
+      },
+      "hook": {
+        "l": 286,
+        "t": 685,
+        "r": 818,
+        "b": 732,
+        "w": 532,
+        "h": 48
+      },
+      "hookFont": "18px",
+      "cardOverflowX": false
+    }
+  ],
+  "summary": "16/16: no horizontal/vertical document overflow, card inside viewport, no card horizontal overflow; hook font 18px in portrait/mobile, 16px in landscape (CSS media), all measured."
+}
