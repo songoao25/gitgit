@@ -6,7 +6,7 @@
   "owner": "Muse (values) / DSH (schema+build)",
   "updated": "2026-12-23",
   "generatedFrom": "site/styles.css @ keyframes @ v255",
-  "$description": "动画库 P3b 种子：16 个现行 @keyframes 原文与命名登记；duration/easing token 绑定、触发点与 reduced-motion 逐项映射在 P3c 补。",
+  "$description": "动画库 P3b 种子：16 个唯一 keyframes（canonical 取 live 最后生效定义）；v257 live 有 17 个定义，view-exit 重复（见 knownShadowed）；duration/easing 绑定与 reduced-motion 逐项在 P3c 补。",
   "items": [
     {
       "id": "spin",
@@ -184,13 +184,21 @@
       "id": "view-exit",
       "keyframeName": "view-exit",
       "kind": "keyframes",
-      "description": "视图退出",
+      "description": "视图退出（v257：同名后定义覆盖前定义，本库取最后生效块）",
       "properties": [
         "opacity",
         "transform"
       ],
       "status": "stable",
       "since": "0.1.0"
+    }
+  ],
+  "knownShadowed": [
+    {
+      "name": "view-exit",
+      "count": 2,
+      "canonical": "last",
+      "note": "v257 styles.css L5045 与 L6209 同名；CSS 后者覆盖前者；本库存最后生效块，重复需 Muse 清理"
     }
   ]
 }

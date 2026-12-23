@@ -6,7 +6,7 @@
   "updated": "2026-12-23",
   "singleSourceOfTruth": "design-system/",
   "owner": "Muse (visual values/contracts) + DSH (schema/tools/audit)",
-  "sourceBaseline": "v256 (5b40268)",
+  "sourceBaseline": "v257 (9822303)",
   "libraries": [
     {
       "id": "tokens",

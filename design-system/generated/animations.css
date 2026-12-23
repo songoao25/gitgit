@@ -58,7 +58,4 @@
   50% { opacity: 0.38; }
 }
 
-@keyframes view-exit {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(-8px) scale(0.996); }
-}
+@keyframes view-exit{from{opacity:1}to{opacity:0}}

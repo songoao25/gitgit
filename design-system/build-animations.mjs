@@ -27,8 +27,16 @@ export function loadAndValidate() {
   const legacyCss = readFileSync(LEGACY_CSS, 'utf8');
   const src = extractKeyframes(sourceCss), legacy = extractKeyframes(legacyCss);
   if (src.length !== 16) fail('expected 16 keyframes in animations.css, got ' + src.length);
-  if (legacy.length !== 16) fail('expected 16 keyframes in live site/styles.css, got ' + legacy.length);
-  const legacyMap = new Map(legacy.map((b) => [b.name, b.raw]));
+  if (legacy.length !== 17) fail('expected 17 live keyframe definitions in site/styles.css, got ' + legacy.length);
+  if (new Set(src.map((b) => b.name)).size !== src.length) fail('duplicate keyframe names in animations.css source');
+  const legacyLast = new Map(), legacyCounts = new Map();
+  for (const b of legacy) { legacyLast.set(b.name, b.raw); legacyCounts.set(b.name, (legacyCounts.get(b.name) || 0) + 1); }
+  const knownShadowed = Array.isArray(manifest.knownShadowed) ? manifest.knownShadowed : [];
+  for (const [name, count] of legacyCounts) if (count > 1) {
+    const d = knownShadowed.find((x) => x.name === name);
+    if (!d || d.count !== count) fail('undocumented duplicate live keyframes: ' + name + ' x' + count);
+  }
+  for (const d of knownShadowed) if (!legacyCounts.has(d.name) || legacyCounts.get(d.name) < 2) fail('knownShadowed no longer duplicated in live: ' + d.name);
   const ids = new Set();
   for (const item of manifest.items) {
     if (!/^[a-z][a-zA-Z0-9-]*$/.test(item.id) || ids.has(item.id)) fail('bad/duplicate animation id: ' + item.id); ids.add(item.id);
@@ -36,7 +44,7 @@ export function loadAndValidate() {
     if (!item.description || !Array.isArray(item.properties) || item.properties.length === 0) fail(item.id + ': missing description/properties');
     const block = src.find((b) => b.name === item.id);
     if (!block) fail(item.id + ': missing in animations.css');
-    if (legacyMap.get(item.id) !== block.raw) fail(item.id + ': source differs from live keyframes');
+    if (legacyLast.get(item.id) !== block.raw) fail(item.id + ': source differs from effective (last) live keyframes');
     for (const p of item.properties) if (/^(width|height|top|left|right|bottom|margin|padding)$/.test(p)) fail(item.id + ': layout-animating property ' + p);
     for (const m of block.raw.matchAll(/([a-z-]+)\s*:/g)) {
       const prop = m[1];
@@ -60,7 +68,7 @@ function main() {
   if (check) {
     if (!existsSync(out)) { console.error('design animations: missing generated file ' + relative(process.cwd(), out)); process.exit(1); }
     if (readFileSync(out, 'utf8') !== css) { console.error('design animations: generated drift at ' + relative(process.cwd(), out) + '; run node design-system/build-animations.mjs'); process.exit(1); }
-    console.log('PASS design animations check: 16 keyframes, manifest/properties/legacy parity pass; generated file matches');
+    console.log('PASS design animations check: 16 keyframes (17 live defs, ' + (manifest.knownShadowed?.length || 0) + ' documented shadowed), manifest/properties/legacy parity pass; generated file matches');
     return;
   }
   mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, css);
