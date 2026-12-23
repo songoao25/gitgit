@@ -248,6 +248,6 @@ try {
 } finally { rmSync(rdir, { recursive: true, force: true }); }
 const win = {}; runInNewContext(readFileSync(join(root, 'design-system/generated/runtime.js'), 'utf8'), { window: win, globalThis: win });
 const gg = win.GGDesign || {};
-check('runtime: executes in clean VM and exposes all 7 namespaces with expected counts', gg.icons && Object.keys(gg.icons).length === 25 && typeof gg.icons.star === 'string' && gg.icons.star.includes('<svg') && gg.motion && Object.keys(gg.motion.springs).length === 3 && gg.gestures && Object.keys(gg.gestures.ranks).length === 5 && gg.actions && Object.keys(gg.actions.actions).length === 11 && gg.files && gg.files.items.length === 11 && gg.components && Object.keys(gg.components.items).length === 16 && gg.interactions && Object.keys(gg.interactions.items).length === 7);
+check('runtime: executes in clean VM and exposes all 7 namespaces with expected counts', gg.icons && Object.keys(gg.icons).length === 25 && typeof gg.icons.star === 'string' && gg.icons.star.includes('<svg') && gg.motion && Object.keys(gg.motion.springs).length === 3 && gg.gestures && Object.keys(gg.gestures.ranks).length === 5 && gg.actions && Object.keys(gg.actions.actions).length === 18 && gg.files && gg.files.items.length === 11 && gg.components && Object.keys(gg.components.items).length === 16 && gg.interactions && Object.keys(gg.interactions.items).length === 7);
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');
