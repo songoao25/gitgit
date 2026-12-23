@@ -162,5 +162,28 @@ try {
   anres = spawnSync(node, [animBuild, '--out', join(andir, 'out.css')], { encoding: 'utf8' });
   check('P3b: build-animations deterministic', anres.status === 0 && readFileSync(join(andir, 'out.css'), 'utf8') === readFileSync(join(root, 'design-system/generated/animations.css'), 'utf8'));
 } finally { rmSync(andir, { recursive: true, force: true }); }
+
+/* P4a files registry seed */
+const filesReg = JSON.parse(readFileSync(join(root, 'design-system/libraries/files/manifest.json'), 'utf8'));
+let filesOk = filesReg.items.length === 11 && new Set(filesReg.items.map((i) => i.id)).size === 11 && new Set(filesReg.items.map((i) => i.path)).size === 11;
+for (const it of filesReg.items) {
+  const p = join(root, it.path); if (!existsSync(p)) { filesOk = false; continue; }
+  const buf = readFileSync(p);
+  if (buf.length !== it.bytes || sha(buf) !== it.sha256 || !it.license || !it.source || !it.consumers?.length) filesOk = false;
+  if (it.mime === 'image/png') { const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20); if (!it.dimensions || w !== it.dimensions.width || h !== it.dimensions.height) filesOk = false; }
+}
+check('P4a: 11 registered assets exist, bytes/sha256/PNG dimensions/license/source/consumers valid', filesOk);
+const filesBuild = join(root, 'design-system/build-files.mjs');
+let fres = spawnSync(node, [filesBuild, '--check'], { encoding: 'utf8' });
+check('P4a: build-files --check passes (bytes/sha256/mime/dims/license/source)', fres.status === 0 && /PASS design files check: 11 assets/.test(fres.stdout), (fres.stderr || fres.stdout).slice(0, 300));
+const fdir = mkdtempSync(join(tmpdir(), 'gg-ds-files-'));
+try {
+  const out = join(fdir, 'files.js');
+  writeFileSync(out, readFileSync(join(root, 'design-system/generated/files.js'), 'utf8') + '\n/* tampered */\n');
+  fres = spawnSync(node, [filesBuild, '--check', '--out', out], { encoding: 'utf8' });
+  check('P4a: build-files --check rejects drift', fres.status !== 0 && /drift/.test(fres.stderr), (fres.stderr || fres.stdout).slice(0, 200));
+  fres = spawnSync(node, [filesBuild, '--out', join(fdir, 'out.js')], { encoding: 'utf8' });
+  check('P4a: build-files deterministic', fres.status === 0 && readFileSync(join(fdir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/files.js'), 'utf8'));
+} finally { rmSync(fdir, { recursive: true, force: true }); }
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');

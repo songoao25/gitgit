@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "library": "files",
+  "version": "0.1.0",
+  "status": "draft-p4-seed",
+  "owner": "Muse (registry) / DSH (validation)",
+  "updated": "2026-12-23",
+  "generatedFrom": "repo assets @ 4a1041e/v255",
+  "$description": "文件库 P4a 种子：先登记品牌/应用图标资产；字体、模板、截图和下载物在 P4b 补。",
+  "items": [
+    {
+      "id": "brand-git-svg",
+      "path": "site/favicon.svg",
+      "kind": "vector",
+      "mime": "image/svg+xml",
+      "bytes": 2086,
+      "sha256": "ca9deb5d09c2861956becdcbdf6db63cec1e51077f2e32f6b216bbce5fe0844e",
+      "license": "MITNC-1.0",
+      "source": "hand-authored (brand source; ICON.md)",
+      "generatedBy": null,
+      "consumers": [
+        "site"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "品牌软件图标 git（SVG 源）"
+    },
+    {
+      "id": "site-favicon-ico",
+      "path": "site/favicon.ico",
+      "kind": "icon",
+      "mime": "image/x-icon",
+      "bytes": 6601,
+      "sha256": "2c25ad0b855c1d7f3296c25a2e3cce62839e507b2f304e60fb8507b9ab0447aa",
+      "license": "MITNC-1.0",
+      "source": "scripts/make-icons.py",
+      "generatedBy": null,
+      "consumers": [
+        "site"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "站点 favicon（16/32/48 多尺寸 ICO）"
+    },
+    {
+      "id": "site-icon-180",
+      "path": "site/icon-180.png",
+      "kind": "raster",
+      "mime": "image/png",
+      "bytes": 16020,
+      "sha256": "63f9c668bcb7c10d4a6196419ce9cbce68725dc6d73d923f8ef08973cdf82347",
+      "dimensions": {
+        "width": 180,
+        "height": 180
+      },
+      "license": "MITNC-1.0",
+      "source": "scripts/make-icons.py",
+      "generatedBy": null,
+      "consumers": [
+        "site"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "iOS/主屏幕 icon 180"
+    },
+    {
+      "id": "site-icon-192",
+      "path": "site/icon-192.png",
+      "kind": "raster",
+      "mime": "image/png",
+      "bytes": 23530,
+      "sha256": "f57430d9e97b794cfbf6bf9eebd8fc18a8a93eee261dae6d952c8a692a6ad365",
+      "dimensions": {
+        "width": 192,
+        "height": 192
+      },
+      "license": "MITNC-1.0",
+      "source": "scripts/make-icons.py",
+      "generatedBy": null,
+      "consumers": [
+        "site"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "PWA icon 192"
+    },
+    {
+      "id": "site-icon-512",
+      "path": "site/icon-512.png",
+      "kind": "raster",
+      "mime": "image/png",
+      "bytes": 80468,
+      "sha256": "6cd3c75ee8d60f230464e933eb7660abbd8e41d43945833f40086be2a4111304",
+      "dimensions": {
+        "width": 512,
+        "height": 512
+      },
+      "license": "MITNC-1.0",
+      "source": "scripts/make-icons.py",
+      "generatedBy": null,
+      "consumers": [
+        "site"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "PWA icon 512"
+    },
+    {
+      "id": "site-icon-maskable-512",
+      "path": "site/icon-maskable-512.png",
+      "kind": "raster",
+      "mime": "image/png",
+      "bytes": 59278,
+      "sha256": "480dd96506052a6da74457c5bbd839441cc62811176f9c16a1ce746e1eefe409",
+      "dimensions": {
+        "width": 512,
+        "height": 512
+      },
+      "license": "MITNC-1.0",
+      "source": "scripts/make-icons.py",
+      "generatedBy": null,
+      "consumers": [
+        "site"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "PWA maskable icon 512（安全区收窄）"
+    },
+    {
+      "id": "site-logo",
+      "path": "site/logo.png",
+      "kind": "raster",
+      "mime": "image/png",
+      "bytes": 80468,
+      "sha256": "6cd3c75ee8d60f230464e933eb7660abbd8e41d43945833f40086be2a4111304",
+      "dimensions": {
+        "width": 512,
+        "height": 512
+      },
+      "license": "MITNC-1.0",
+      "source": "scripts/make-icons.py",
+      "generatedBy": null,
+      "consumers": [
+        "site"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "站点 logo png 512"
+    },
+    {
+      "id": "site-og",
+      "path": "site/og.png",
+      "kind": "raster",
+      "mime": "image/png",
+      "bytes": 116327,
+      "sha256": "34721af059d6c84ebeabe9162b10b0b988d970344f2e06aa4a47828fbd41440b",
+      "dimensions": {
+        "width": 1200,
+        "height": 630
+      },
+      "license": "MITNC-1.0",
+      "source": "scripts/make-icons.py",
+      "generatedBy": null,
+      "consumers": [
+        "site"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "社交分享 OG 图（品牌 gitgit 全字）"
+    },
+    {
+      "id": "android-launcher",
+      "path": "android/res/mipmap-xxxhdpi/ic_launcher.png",
+      "kind": "raster",
+      "mime": "image/png",
+      "bytes": 80468,
+      "sha256": "6cd3c75ee8d60f230464e933eb7660abbd8e41d43945833f40086be2a4111304",
+      "dimensions": {
+        "width": 512,
+        "height": 512
+      },
+      "license": "MITNC-1.0",
+      "source": "scripts/make-icons.py",
+      "generatedBy": null,
+      "consumers": [
+        "android"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "Android 启动器 icon xxxhdpi"
+    },
+    {
+      "id": "dsh-plugin-icon",
+      "path": "dsh-plugin/icon.svg",
+      "kind": "vector",
+      "mime": "image/svg+xml",
+      "bytes": 2109,
+      "sha256": "c406e89f48bf4d513a0d3d0de5946f9a1d8343ddc84294ad2b0de36dabdd5aa0",
+      "license": "MITNC-1.0",
+      "source": "hand-authored (DSH entry)",
+      "generatedBy": null,
+      "consumers": [
+        "dsh"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "DSH 插件入口/品牌图标；与 site/favicon.svg 当前字节不一致（2109 vs 2086），待品牌单一源收编"
+    },
+    {
+      "id": "assets-logo-master",
+      "path": "assets/logo-master.jpg",
+      "kind": "raster",
+      "mime": "image/jpeg",
+      "bytes": 110308,
+      "sha256": "2b9637e7f7301ad063c8da05f9d3d6f09446c846c91ca3ba35b43a6dfbc850cb",
+      "dimensions": {
+        "width": 1179,
+        "height": 1179
+      },
+      "license": "MITNC-1.0",
+      "source": "hand-authored",
+      "generatedBy": null,
+      "consumers": [
+        "design"
+      ],
+      "status": "stable",
+      "since": "0.1.0",
+      "description": "品牌设计母版参考图（非运行时）"
+    }
+  ]
+}
