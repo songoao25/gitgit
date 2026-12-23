@@ -5117,3 +5117,13 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
     flex: 1.15 1 0; min-width: 0; align-self: flex-start;
   }
 }
+
+/* v209 settings/info icon contract: one 20px Octicon slot,
+   optical centre, label baseline aligned, chevron right. */
+.menu-row, .settings-row-btn { display: flex; align-items: center; gap: var(--sp-12); text-align: left; }
+.menu-row > svg, .settings-row-btn > svg {
+  width: 20px; height: 20px; flex: none; display: block;
+}
+.menu-row > span:not(.chev), .settings-row-btn > span { flex: 1; min-width: 0; }
+.menu-row .chev { flex: none; margin-left: auto; }
+.settings-row { display: flex; align-items: center; gap: var(--sp-12); }

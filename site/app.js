@@ -4298,14 +4298,15 @@ function mdInline(t, detail) {
     if (!detail._mdFootnoteOrder.includes(key)) detail._mdFootnoteOrder.push(key);
     const n = detail._mdFootnoteOrder.indexOf(key) + 1;
     return seal(`<sup class="md-fn-ref"><a href="#md-fn-${esc(mdSlug(key))}" aria-label="${esc(T.footnote(n))}">${n}</a></sup>`); });
-  /* safe inline HTML: <a href><img></a>, <a href>text</a>, <img> */
-  const htmlImgs = (s) => s.replace(/&lt;img\b[^&]*?src=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;/gi,
-    (m, src) => { const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  /* safe inline HTML: <a href><img></a>, <a href>text</a>, <img>
+     v209 unquoted attrs too: <img src=.github/readme.gif width=100%> */
+  const htmlImgs = (s) => s.replace(/&lt;img\b(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?src=(?:&quot;([^&]*?)&quot;|&#39;([^&]*?)&#39;|([^\s&]+?)(?=[\s&]|&gt;))(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?&gt;/gi,
+    (m, q1, q2, q3) => { const src = q1 ?? q2 ?? q3; const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
       return imgTag(esc(mdAttr(tag, "alt")), src, /shields\.io|badge/i.test(src), mdImgAttrs(tag)); });
-  out = out.replace(/&lt;a\b[^&]*?href=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
-    (m, href, inner) => linkHtml(htmlImgs(inner).replace(/&lt;\/?(?:strong|b|em|i|code|s|del|u|span)[^&]*?&gt;/gi, ""), href));
-  out = out.replace(/&lt;img\b[^&]*?src=(?:&quot;|&#39;)([^&]*?)(?:&quot;|&#39;)[^&]*?&gt;/gi,
-    (m, src) => { const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  out = out.replace(/&lt;a\b(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?href=(?:&quot;([^&]*?)&quot;|&#39;([^&]*?)&#39;|([^\s&]+?)(?=[\s&]|&gt;))(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
+    (m, q1, q2, q3, inner) => linkHtml(htmlImgs(inner).replace(/&lt;\/?(?:strong|b|em|i|code|s|del|u|span)[^&]*?&gt;/gi, ""), q1 ?? q2 ?? q3));
+  out = out.replace(/&lt;img\b(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?src=(?:&quot;([^&]*?)&quot;|&#39;([^&]*?)&#39;|([^\s&]+?)(?=[\s&]|&gt;))(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?&gt;/gi,
+    (m, q1, q2, q3) => { const src = q1 ?? q2 ?? q3; const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
       return seal(imgTag(esc(mdAttr(tag, "alt")), src, /shields\.io|badge/i.test(src), mdImgAttrs(tag))); });
   out = out.replace(/\[!\[([^\]]*)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)(?:\s+(?:&quot;[^&]*&quot;|&#39;[^&]*&#39;))?\)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)\)/g,
     (m, alt, src, href) => { const u = readmeResolve(href, detail, false);
@@ -6131,7 +6132,7 @@ function openNewsPost(it) {
       </div>
       <a class="news-read-small" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">${T.readOriginal}<span aria-hidden="true">›</span></a>
     </div>`);
-  setSheetFull(true);
+  /* v209 news opens half-sheet like project detail; drag up expands full, pull down collapses/closes */
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; });
   wireNewsZh($("#newsTitle"), it.title, false, 0);
   if (it.summary) wireNewsZh($("#newsBody p"), it.summary, false, 0);
@@ -6903,7 +6904,7 @@ function openCardMenu(it, card) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=208");
+  const { qrMatrix } = await import("/qr.js?v=209");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
