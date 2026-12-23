@@ -142,5 +142,25 @@ try {
   ares = spawnSync(node, [actionBuild, '--out', join(adir, 'out.js')], { encoding: 'utf8' });
   check('P5b: build-actions deterministic', ares.status === 0 && readFileSync(join(adir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/actions.js'), 'utf8'));
 } finally { rmSync(adir, { recursive: true, force: true }); }
+
+/* P3b animations seed */
+const anim = JSON.parse(readFileSync(join(root, 'design-system/libraries/animations/manifest.json'), 'utf8'));
+const extractKf = (css) => { const out = []; const re = /@keyframes\s+([\w-]+)\s*\{/g; let m; while ((m = re.exec(css))) { let i = re.lastIndex, depth = 1; while (i < css.length && depth) { if (css[i] === '{') depth++; else if (css[i] === '}') depth--; i++; } out.push({ name: m[1], raw: css.slice(m.index, i).trim() }); } return out; };
+const liveKf = extractKf(readFileSync(join(root, 'site/styles.css'), 'utf8'));
+const srcKf = extractKf(readFileSync(join(root, 'design-system/libraries/animations/animations.css'), 'utf8'));
+check('P3b: 16 keyframes in manifest/source/live; names match; no layout properties', anim.library === 'animations' && anim.items.length === 16 && srcKf.length === 16 && liveKf.length === 16 && new Set(liveKf.map((b) => b.name)).size === 16 && liveKf.every((b) => anim.items.some((i) => i.keyframeName === b.name && !i.properties.some((p) => /^(width|height|top|left|right|bottom|margin|padding)$/.test(p)))));
+check('P3b: each source block is byte-identical to live @keyframes', srcKf.every((b) => liveKf.some((l) => l.name === b.name && l.raw === b.raw)));
+const animBuild = join(root, 'design-system/build-animations.mjs');
+let anres = spawnSync(node, [animBuild, '--check'], { encoding: 'utf8' });
+check('P3b: build-animations --check passes (16 keyframes + properties + legacy parity)', anres.status === 0 && /PASS design animations check: 16 keyframes/.test(anres.stdout), (anres.stderr || anres.stdout).slice(0, 300));
+const andir = mkdtempSync(join(tmpdir(), 'gg-ds-animations-'));
+try {
+  const out = join(andir, 'animations.css');
+  writeFileSync(out, readFileSync(join(root, 'design-system/generated/animations.css'), 'utf8') + '\n/* tampered */\n');
+  anres = spawnSync(node, [animBuild, '--check', '--out', out], { encoding: 'utf8' });
+  check('P3b: build-animations --check rejects drift', anres.status !== 0 && /drift/.test(anres.stderr), (anres.stderr || anres.stdout).slice(0, 200));
+  anres = spawnSync(node, [animBuild, '--out', join(andir, 'out.css')], { encoding: 'utf8' });
+  check('P3b: build-animations deterministic', anres.status === 0 && readFileSync(join(andir, 'out.css'), 'utf8') === readFileSync(join(root, 'design-system/generated/animations.css'), 'utf8'));
+} finally { rmSync(andir, { recursive: true, force: true }); }
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');
