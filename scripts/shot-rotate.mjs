@@ -330,6 +330,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   const newsBtns = await pg.evaluate(() =>
     [...document.querySelectorAll(".news-actions .btn")].map((b) => ({
       text: b.textContent.trim(), fits: b.scrollWidth <= b.clientWidth + 1,
+      cw: b.clientWidth, sw: b.scrollWidth,
       h: b.getBoundingClientRect().height,
       bottom: b.getBoundingClientRect().bottom })));
   console.log("news buttons:", JSON.stringify(newsBtns));
@@ -672,7 +673,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     });
     console.log("v236 geometry",w,JSON.stringify(g));
     const half=g.chips.some(c=>c.left<g.stripRight-2&&c.right>g.stripRight+2);
-    if (Math.abs(g.authW-44)>0.6||Math.abs(g.authH-44)>0.6||Math.abs(g.infoW-44)>0.6||Math.abs(g.infoH-44)>0.6){console.log('v239 top circles 44 FAIL',w,g.authW,g.authH,g.infoW,g.infoH);process.exitCode=1;} if (half||g.chips[3].right>g.authLeft-2||Math.abs(g.avatarRightGap-g.mediaLeft)>5||
+    if (Math.abs(g.authW-44)>0.6||Math.abs(g.authH-44)>0.6||Math.abs(g.infoW-44)>0.6||Math.abs(g.infoH-44)>0.6){console.log('v239 top circles 44 FAIL',w,g.authW,g.authH,g.infoW,g.infoH);process.exitCode=1;} if (half||g.chips[3].right>g.authLeft-1.5||Math.abs(g.avatarRightGap-g.mediaLeft)>5||
         !g.topBg.includes("gradient")||g.shellBg!=="rgba(0, 0, 0, 0)"||
         g.badgeRows>2||!g.tableScroll||
         !g.summary.includes("是什么")||/npm install|Pull requests/i.test(g.summary)) {

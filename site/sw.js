@@ -3,9 +3,9 @@
    the shell sat at v158 while the page moved to v161, so an offline
    load could pair a current index with three-versions-old JS/CSS.
    API requests always go to network; feed.json is network-first below. */
-const CACHE = "gitgit-shell-v246";
+const CACHE = "gitgit-shell-v247";
 const FEED_CACHE = "gitgit-feed"; /* v244 pool SWR, survives shell bumps */
-const SHELL = ["/", "/styles.css?v=246", "/app.js?v=246", "/manifest.webmanifest?v=246", "/favicon.svg?v=246", "/icon-180.png?v=246"];
+const SHELL = ["/", "/styles.css?v=247", "/app.js?v=247", "/manifest.webmanifest?v=247", "/favicon.svg?v=247", "/icon-180.png?v=247"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
