@@ -8,26 +8,28 @@
 
 把组件、文件、图标、SVG 图标、交互、动效、动画、手势、操作这九类可复用资产，连同基础设计令牌，收进 `design-system/` 固定库：
 - **一个事实只有一个 owner**：令牌在 tokens，图标路径在 svg-icons，图标语义在 icons，状态反馈在 interactions，弹簧在 motion，关键帧在 animations，指针仲裁在 gestures，业务操作在 actions，组件只组合它们。
-- **源与产物分离**：`design-system/` 是手写源；`site/ds/`、`dsh-plugin/generated/`、`android/res/values/design_tokens.xml` 是生成产物。禁止手改产物，禁止在运行时另抄一份。
+- **源与产物分离**：`design-system/` 是手写源；`site/design/`、`dsh-plugin/generated/`、`android/res/values/design_tokens.xml` 是生成产物。禁止手改产物，禁止在运行时另抄一份。
 - **可验证**：机器检查（schema、唯一 ID、token parity、对比度、产物漂移、禁用写法 ratchet）+ 真实界面矩阵截图 + 真实手势/键盘/reduced-motion 行为证据；CI 绿不等于验收。
 - **可增量迁移**：不搞大爆炸重构。每阶段独立可回退，先冻结新增散落定义，再逐库收编。
 
-不做什么：不引入前端框架或打包器；不把 P Stack 当运行时依赖；不为了“设计体系”另造一套 UI；不把历史事故记录搬进新规范。
+不做什么：不引入前端框架、打包器、Storybook 或 Style Dictionary；不拆 `site/styles.css` 成每组件一文件（静态站保持运行时零构建）；不把全部 CSS 值编码进 JSON 再生成组件 CSS；不把 P Stack 当运行时依赖；不为了“设计体系”另造一套 UI；不把历史事故记录搬进新规范。
 
 ## 2. 库边界（九库 + 令牌）
 
-| 库 | 目录 | 负责 | 明确不负责 | 主写 |
+| 库 | 目录 | 负责 | 明确不负责 | 主写（协作） |
 |---|---|---|---|---|
-| tokens | `tokens/` | 颜色/字阶/间距/圆角/层级/断点/安全区等原子与语义令牌（DTCG JSON） | 组件结构、动效配方 | DSH 工具链 + Muse 视觉值 |
-| components | `libraries/components/` | 组件 API、变体/状态、尺寸、无障碍约定、源码或源码入口 | 业务网络请求、手势识别 | DSH 组件规范 + Muse 站端实现 |
-| files | `libraries/files/` | 图片/字体/模板/品牌源文件等非代码资产的登记、许可、校验和、生成器 | 运行时临时缓存 | Muse（品牌/资源）+ DSH 校验 |
-| icons | `libraries/icons/` | 图标的语义 ID、中英文名、别名、分类、默认尺寸、可用状态 | 矢量路径本身 | DSH（共享） |
-| svg-icons | `libraries/svg-icons/` | 实际 SVG 文件、viewBox/网格、许可/来源、哈希与构建产物（sprite/JS） | 业务语义命名 | DSH（共享） |
-| interactions | `libraries/interactions/` | hover/focus-visible/pressed/selected/disabled/loading/empty/error 等离散状态反馈与键盘/ARIA 契约 | 连续指针物理 | DSH 规范 + Muse 校验 |
-| motion | `libraries/motion/` | 弹簧/时长/缓动令牌与过渡配方、reduced-motion 降级 | 关键帧循环动画 | DSH 规范（Muse 校验） |
-| animations | `libraries/animations/` | `@keyframes`/时间线/循环/粒子等关键帧资产与命名 | 交互状态机 | DSH 规范（Muse 校验） |
-| gestures | `libraries/gestures/` | 指针方向锁定、阈值、优先级仲裁、取消与替代操作（sheet > carousel > channel > ptr > feed） | 业务动作、DOM 样式 | DSH 审计 + Muse 站端实现 |
-| actions | `libraries/actions/` | 用户/系统操作的 ID、API、前置条件、乐观更新、失败/回滚、幂等、aria-live | 视觉样式、手势阈值 | Muse 站端实现 + DSH 审计 |
+| tokens | `tokens/` | 颜色/字阶/间距/圆角/层级/断点/安全区等原子与语义令牌（DTCG JSON） | 组件结构、动效配方 | Muse 视觉值 + DSH schema/工具 |
+| components | `libraries/components/` | 组件 API、变体/状态、尺寸、无障碍约定、源码指针或实现 | 业务网络请求、手势识别 | Muse 契约/实现 + DSH 审计 |
+| files | `libraries/files/` | 图片/字体/模板/品牌源文件等非代码资产的登记、许可、校验和、生成器、cacheClass | 运行时临时缓存 | Muse 登记 + DSH 校验 |
+| icons | `libraries/icons/` | 图标的语义 ID、中英文名、别名、分类、默认尺寸、可用状态 | 矢量路径本身 | Muse 语义 + DSH schema/审计 |
+| svg-icons | `libraries/svg-icons/` | 实际 SVG 文件、viewBox/网格、许可/来源、哈希与构建产物（sprite/JS） | 业务语义命名 | Muse 源图 + DSH 规范化 |
+| interactions | `libraries/interactions/` | hover/focus-visible/pressed/selected/disabled/loading/empty/error 等离散状态反馈与键盘/ARIA 契约 | 连续指针物理 | Muse + DSH 审计 |
+| motion | `libraries/motion/` | 弹簧/时长/缓动令牌与过渡配方、reduced-motion 降级 | 关键帧循环动画 | Muse + DSH 审计 |
+| animations | `libraries/animations/` | `@keyframes`/时间线/循环/粒子等关键帧资产与命名 | 交互状态机 | Muse + DSH 审计 |
+| gestures | `libraries/gestures/` | 指针方向锁定、阈值、优先级仲裁、取消与替代操作（sheet > carousel > channel > ptr > feed） | 业务动作、DOM 样式 | Muse + DSH 审计 |
+| actions | `libraries/actions/` | 用户/系统操作的 ID、API、前置条件、乐观更新、失败/回滚、幂等、aria-live | 视觉样式、手势阈值 | Muse + DSH 审计 |
+
+**组件库不搬 CSS**：迁移期 `site/styles.css` 仍是组件样式的唯一实现源，`components/` 管契约、清单、状态与测试归属，不把它复制成 JSON 再生成 CSS。只有真正被两端复用或需要独立发布的原语才提取成组件源；在此之前拆 6000 行 CSS 只会增加构建与漂移面。
 
 **“文件库”口径**：是可复用的非代码资产登记库（品牌图、favicon、OG、截图模板、字体、下载物模板等），不是把 `node_modules` 或运行时缓存收进来。每个文件必须登记来源、许可、sha256、尺寸、生成器和消费方。
 
@@ -48,7 +50,7 @@ actions ────────────────────────
 - 上层可以依赖下层，下层不得反向依赖；components 不得直接写网络请求（调 actions），不得自己实现指针仲裁（绑 gestures），不得自写颜色/圆角/时长（用 tokens/motion）。
 - actions 是 headless 的：不 import 组件、不读写 DOM 样式；需要 UI 反应时通过返回状态/事件给组件。
 - gestures 只处理指针/触摸/键盘等价输入与位移/速度阈值；不调用 API。
-- `site/ds/` 产物由构建脚本生成，和 `design-system/` 的版本/哈希写入产物头。
+- `site/design/` 产物由构建脚本生成，和 `design-system/` 的版本/哈希写入产物头。
 
 ## 4. 目录与产物
 
@@ -76,12 +78,13 @@ design-system/
 
 | 产物 | 消费者 | 来源 |
 |---|---|---|
-| `site/ds/tokens.css` | 网站 | `tokens/` |
-| `site/ds/icons.js` + `site/ds/icons.svg` | 网站 | `svg-icons/` + `icons/` |
-| `site/ds/motion.css`、`site/ds/animations.css` | 网站 | `motion/` + `animations/` |
-| `site/ds/components.css`、`components.js` | 网站 | `components/`（迁移后） |
-| `dsh-plugin/generated/design-tokens.js`、`icons.js` | DSH 插件 | 同源生成 |
-| `android/res/values/design_tokens.xml` | Android 壳 | `tokens/` 的深色/品牌子集 |
+| `site/design/tokens.css` | 网站、DSH WebView | `tokens/`；放在 styles.css 之前，保留现有三层主题优先级（系统 / 手动 / 旧变量别名） |
+| `site/design/runtime.js` | 网站、DSH WebView | 由 `icons/` + `motion/` + `gestures/` 生成的 `window.GGDesign`；app.js 不再手写常量 |
+| `site/design/animations.css` | 网站 | `animations/`（可选拆 `motion.css`） |
+| `site/design/*.md` | 人/Agent 读者 | 九库清单生成的人类索引；手写只留规则与 ADR |
+| `dsh-plugin/generated/design-tokens.js`、`icons.js` | DSH 插件 | 同源生成；插件 chrome 继续用 DSH `--dsw-*`，只共享品牌/动效常量与品牌图标片段 |
+| `android/res/values/design_colors.xml` | Android 壳 | `tokens/` 的 bg-deep 与品牌色子集 |
+| `release-evidence.json` 的 `design` 段 | 发布门 | 九库版本 + 生成物摘要 + 测试结果；缺项拒绝发布 |
 
 每个生成文件第一行：`/* AUTO-GENERATED by design-system@<version> from <source>; do not edit */`。CI 重跑构建后 `git diff --exit-code`，有漂移即失败。
 
@@ -107,9 +110,9 @@ design-system/
 
 ## 6. 命名与行业标准
 
-- **令牌**：`--gg-<category>-<semantic>-<modifier>`；颜色走 DTCG 语义层（`color.action.primary`），组件只引用语义令牌，不引用 primitive 色阶。`data-theme=light|dark` 只换语义值。
+- **令牌**：`--gg-<category>-<semantic>-<modifier>`；颜色走 DTCG 语义层（`color.action.primary`），组件只引用语义令牌，不引用 primitive 色阶。`data-theme=light|dark` 只换语义值。禁止用 `--c-<hash>`/`--sp-<px>` 这类“把字面量改个名”的伪令牌作为新规范；旧命名冻结预算只减不增，迁移后删除。
 - **组件**：类名前缀 `gg-`；状态用标准属性/类（`data-state` 或 `:focus-visible`/`aria-pressed`），不新增私有开关。
-- **图标**：文件与 ID 用 kebab-case；SVG 去掉脚本/外链/`<style>`/硬编码非 currentColor 颜色；`viewBox` 与网格全库统一后再入库。
+- **图标**：UI 图标统一采用 Octicons 16 网格（当前 25 个均为此源），逐条登记上游版本/许可/currentColor；品牌与应用图标（蓝紫渐变 git）归 svg-icons，单独规则与安全区。DESIGN.md 的 24 网格/stroke 1.8 只作历史，不再新增；文件与 ID 用 kebab-case，SVG 禁脚本/外链/`<style>`/硬编码非 currentColor 色。
 - **无障碍**：WCAG 2.2 AA；可交互目标触控 ≥44px（最小 40px 只用于非主操作并记录）；键盘可达、可见 focus、错误不靠颜色单独传达、`aria-live` 只报结果不刷屏。
 - **动效**：默认只用三弹簧（smooth/snappy/bouncy）+ 明确时长档；禁自创缓动/linear（loading 旋转等纯循环关进 animations）；`prefers-reduced-motion` 下位移降级淡入或瞬时。
 - **手势**：必须声明优先级、方向锁定阈值、取消策略、非手势替代路径；手势识别不能成为唯一操作方式。
@@ -127,23 +130,23 @@ design-system/
 6. **交付证据**：PR 必须列源码 diff、生成产物哈希、命令与输出、截图矩阵、“未验证”边界；必要时用 `/show-me-your-work`。
 7. **合并与发布**：主站/Android 由 Muse 执行；DSH 插件由 DSH 执行；一切 GitHub 写入以松松账号提交，不创建第二身份。
 
-分工（单写者）：`design-system/{README.md,BASELINE.md,VERSION,schemas,tokens,libraries/icons,libraries/svg-icons}` 由 DSH 主写、Muse 评审；`site/**` 与 `android/**` 由 Muse 主写、DSH 只读审计；`dsh-plugin/**` 由 DSH 主写；`libraries/files` 由 Muse 登记、DSH 校验。分歧留在 Issue，由松松裁决。
+分工（单写者）：`design-system/{README.md,BASELINE.md,VERSION,schemas,build.mjs}` 工具链由 DSH 主写、Muse 评审；`tokens/**` 与 `libraries/**` 的视觉值/契约由 Muse 主写（DSH 可以 PR 提案并共审，重点是 icons/svg-icons/actions/files）；`site/**`、`android/**` 由 Muse 主写、DSH 只读审计/验；`dsh-plugin/**` 由 DSH 主写，插件只消费生成的品牌/动效片段，不引站点组件与手势库。分歧留在 Issue，由松松裁决。
 
 ## 8. 迁移路线（每阶段可独立回退）
 
-基线（2026-12-23，见 BASELINE.md）：`site/styles.css` 6107 行、213 条变量声明分布在 21 个 `:root`、223 个 `@media`、16 个 `@keyframes`；`site/app.js` 8476 行，`ICONS` 整表内嵌、53 处 hex 色、38 处 fetch；`dsh-plugin/client.js` 623 行内嵌 CSS；`COMPONENTS.md` 370 行含 24 条 superseded，文档间圆角/图标网格/默认入口互相矛盾。
+基线（2026-12-23，见 BASELINE.md）：`site/styles.css` 6107 行，按行首统计 230 条自定义属性定义 / 166 唯一名 / 22 个重名，24 个 `:root`、223 个 `@media`、16 个 `@keyframes`、113 个 `!important`；`site/app.js` 8476 行，`ICONS` 25 个内嵌图标、51 处 hex 色、38 处 fetch；`dsh-plugin/client.js` 623 行内嵌 CSS；`COMPONENTS.md` 370 行含 24 条 superseded，文档间圆角/图标网格/默认入口互相矛盾。
 
-| 阶段 | 内容 | 验收 |
+| 阶段 | 切片 | 验收 |
 |---|---|---|
-| P0（本 RFC） | 建立唯一入口、九库边界、清单契约、owner、旧文档冻结；新代码不得新增散落定义 | 本 README + BASELINE 合并；Muse 确认路径/职责 |
-| P1 tokens | 抽出颜色/字阶/间距/圆角/断点/动效基础令牌；生成 site/plugin/android 三端产物；旧变量保留别名 | 构建幂等；token parity=3/3；关键前景/背景对比度 AA；深/浅 × 360/390/760/1024/1280 无视觉回归（截图 diff 0） |
-| P2 icons + svg-icons | 现有 `ICONS` 全表迁入语义清单与 SVG 源；生成 sprite/JS；插件复用 | 组件代码内联 `<svg>`、手写 path 数=0；图标网格/lint 全过；截图 diff 0；许可登记 100% |
-| P3 motion + animations + interactions | 三弹簧/时长/关键帧/状态反馈归库；旧 CSS 只 import 生成物；reduced-motion 走统一策略 | 禁自创缓动/裸 keyframes 检查过；焦点/按压/禁用/加载/reduced-motion 行为+截图矩阵通过 |
-| P4 components + files | 先收 Button/IconButton/Chip/Input/Card/Sheet/Toast/Empty/Skeleton/Error 等原语，再收页面块；文件库登记 100% | 每个 live 组件在清单中可追溯；无重复实现；沙盒/真实页面截图矩阵与键盘/ARIA 通过 |
-| P5 gestures + actions | 阈值/方向锁/优先级/取消单一来源；所有用户操作登记 API/乐观/回滚/幂等/aria-live | 真实指针/触摸手势与反向打断录证；账号/星标/关注/评论/登录操作状态测试通过 |
-| P6 收口 | 旧文档归档；移除别名/兼容层；CI 禁止新增散落定义并 ratchet 既有计数 | 旧文档不再被引用；全套检查 + 真机验收；设计体系版本发布 |
+| P0（本 RFC） | 唯一入口、九库边界、清单契约、owner、旧文档 LEGACY 冻结；新代码不得新增散落定义 | 本 README + BASELINE 合并；Muse 确认路径/职责；不动运行时 |
+| P1 tokens | 无依赖生成器读 DTCG tokens，生成 `site/design/tokens.css`（放 styles.css 之前，保留系统/手动/旧别名三层）；三端同源产物；旧变量冻结预算只减不增 | 重生成 0 diff；旧/新 computed 值逐项相等；对比度表按 WCAG 计算；深/浅 × 360/390/760/1024/1280 截图 diff 0；**不顺手改视觉值** |
+| P2 icons + svg-icons | `ICONS` 25 个迁入清单与图形源；生成 `site/design/runtime.js`（icons/motion/gesture）；删死 `_ic`；`index.html` 的 info 由生成区产出；品牌源统一并让 make-icons 同源产 SVG+PNG/ICO/launcher/og；DSH 品牌快照绑定哈希 | 生成 0 diff；图标网格/许可/currentColor lint 全过；内联 `<svg>` 仅生成区；截图 diff 0；DSH 图标/品牌副本 sha 一致 |
+| P3 motion + animations + interactions | 三弹簧（k/c）、时长、缓动、16 个 keyframes、toggle/tabs/dialog/sheet/menu/焦点归还归库；app.js 读生成常量，不手抄；reduced-motion 统一策略 | 常量不得在 app.js/CSS 另写；弹簧曲线采样与 JS 积分误差 ≤5%；减弱动效/焦点/键盘行为 fixture + 截图通过 |
+| P4 components + files | 先登记 Button/IconButton/Chip/Input/Card/Sheet/Toast/Empty/Skeleton/Error 及页块的选择器、状态、ARIA、token 依赖与源位置；**CSS 不拆**；文件库登记现有资产、许可、sha256、cacheClass | 模板里的库内 class 都能在清单反查；文件 100% 登记；键盘/ARIA/空错载行为测试 + 截图矩阵通过；旧字符串守卫逐条替换为行为/快照断言 |
+| P5 gestures + actions | 阈值/方向锁（现 10px/1.2 vs 文档 12px/1.4 先拍板）/优先级/取消单一来源；`PENDING_INTENTS` 与动作端点、乐观、失败回执、幂等、aria-live 清单化 | 阈值/动作字面量不得在 app.js 另写；真实指针/触摸、反向打断、单指针所有性和登录/星标/关注/评论/分享回执测试通过 |
+| P6 收口 | 旧文档移 archive；移除别名/兼容层；`tests/dsh-plugin.mjs` 进 CI；`release-evidence.json` 增 design 段（九库版本/生成哈希/测试/截图）；债务 ratchet | 旧文档不再被引用；全套检查 + 真机验收；三端构建/启动；缺证据拒绝发布 |
 
-先做 P1+P2 的理由：它们卡住最多重复（颜色/圆角/图标散落且跨端漂移），改动小、可截图 diff、能立刻让插件与主站共用同源。
+顺序理由：P1/P2 卡住最多的跨端重复且可以先做到行为零变化、截图零像素差；P3 才动行为常量；P4/P5 只登记契约和归属，不拆 6107 行 CSS/不引打包器；每片独立提交可 revert。迁移中禁止顺手修视觉值（如 `--danger` 文档/CSS 不一致、`--muted` 四值）——先冻结实际 computed 值，视觉修正单独立项并带前后截图。旧 `guards.mjs` 的 341+ 条字符串 includes 不一次删，每迁一条能力同时补行为/schema/快照断言再删旧断言，防止门禁空窗。
 
 ## 9. 变更规则（硬约束）
 
@@ -154,6 +157,9 @@ design-system/
 - 新增网络操作：先登记 `actions/manifest.json`（含失败/回滚/幂等）；禁止在组件里直接 fetch（P5 后）。
 - 任何对既有令牌/组件/动作的破坏性改动：major + 迁移映射 + 一周期兼容；不允许直接覆盖旧语义。
 - 每次 PR 只能动一个库为主，混合变更拆 PR；生成的产物与源同 commit；证据与代码同 PR。
+- 迁移阶段禁止顺手改视觉值：先固定实际生效/computed 值，再做纯抽取；视觉修正单独 Issue/PR + 前后截图 + 用户拍板。
+- 不新增“版本号字符串 includes”式测试；新不变量用 schema/对比度计算/行为 fixture/截图 diff；旧字符串守卫随迁移一条换一条。
+- `tests/dsh-plugin.mjs` 必须进 CI；发布前 `design-build --check` 与设计测试都要通过，`release-evidence.json` 缺 design 摘要即失败。
 
 ## 10. 验收清单（Definition of Done）
 
