@@ -164,6 +164,7 @@ FILES = [
     "design-system/build-components.mjs", "design-system/generated/components.js", "design-system/libraries/components/manifest.json",
     "design-system/build-interactions.mjs", "design-system/generated/interactions.js", "design-system/libraries/interactions/manifest.json",
     "design-system/manifest.json",
+    "design-system/build-runtime.mjs", "design-system/generated/runtime.js",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)

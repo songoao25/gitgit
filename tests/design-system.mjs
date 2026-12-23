@@ -230,5 +230,18 @@ const registry = JSON.parse(readFileSync(join(root, 'design-system/manifest.json
 const expectedLibs = ['tokens','components','files','icons','svg-icons','interactions','motion','animations','gestures','actions'];
 check('registry: lists tokens + nine libraries exactly once', registry.name === 'gitgit-design-system' && registry.libraries.length === 10 && expectedLibs.every((id) => registry.libraries.filter((l) => l.id === id).length === 1));
 check('registry: every manifest/builder/generated path exists and versions are SemVer', registry.libraries.every((l) => { const m = JSON.parse(readFileSync(join(root, 'design-system', l.manifest), 'utf8')); return /^\d+\.\d+\.\d+$/.test(m.version || '') && existsSync(join(root, 'design-system', l.builder)) && l.generated.every((g) => existsSync(join(root, 'design-system', g))); }));
+
+/* Runtime bundle */
+const runtimeBuild = join(root, 'design-system/build-runtime.mjs');
+let rres = spawnSync(node, [runtimeBuild, '--check'], { encoding: 'utf8' });
+check('runtime: build-runtime --check passes (7 IIFEs bundled, no drift)', rres.status === 0 && /PASS design runtime check: 7 library IIFEs/.test(rres.stdout), (rres.stderr || rres.stdout).slice(0, 300));
+const rdir = mkdtempSync(join(tmpdir(), 'gg-ds-runtime-'));
+try {
+  const out = join(rdir, 'runtime.js');
+  writeFileSync(out, readFileSync(join(root, 'design-system/generated/runtime.js'), 'utf8') + '\n/* tampered */\n');
+  rres = spawnSync(node, [runtimeBuild, '--check', '--out', out], { encoding: 'utf8' });
+  const bundle = readFileSync(join(root, 'design-system/generated/runtime.js'), 'utf8');
+  check('runtime: bundle covers all 7 namespaces and rejects tamper', rres.status !== 0 && /drift/.test(rres.stderr) && ['icons','motion','gestures','actions','files','components','interactions'].every((n) => bundle.includes('root.GGDesign.' + n + ' =')) && bundle.includes('root.GGDesign.icons') && bundle.includes('root.GGDesign.interactions'));
+} finally { rmSync(rdir, { recursive: true, force: true }); }
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');
