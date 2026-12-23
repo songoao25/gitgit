@@ -2260,7 +2260,12 @@ function wireCarousel(card, it) {
     },
     advance: () => {
       const cur = curIdx();
-      if (cur >= slides.length - 1) { track.scrollTo({ left: 0, behavior: "auto" }); } /* v135 no rewind replay */
+      if (cur >= slides.length - 1) { /* v205 wrap crossfades, never hard-cuts; no rewind replay */
+        if (reducedMotion) track.scrollTo({ left: 0, behavior: "auto" });
+        else { track.style.transition = "opacity 240ms var(--ease-smooth)";
+          track.style.opacity = "0";
+          setTimeout(() => { track.scrollTo({ left: 0, behavior: "auto" });
+            track.style.opacity = ""; setTimeout(() => { track.style.transition = ""; }, 260); }, 250); } }
       else track.scrollTo({ left: (cur + 1) * track.clientWidth, behavior: "smooth" });
     },
   };
@@ -3644,7 +3649,9 @@ async function toggleStar(it, card, opts = {}) { /* v204 ensure: double-tap neve
     if (res.ok) { const d = await res.json().catch(() => null);
       if (typeof d?.starred === "boolean") checked = d.starred; }
   } catch { /* unresolved below */ }
-  if (checked === null) return setStar(it, card, true, 0); /* idempotent, no count guess */
+  if (checked === null) { /* v205 unknown+toggle: direction unknowable, never guess-star */
+    if (opts.ensure) return setStar(it, card, true, 0);
+    toast(T.starFail); return false; }
   if (opts.ensure && checked === true) return false; /* v204 no unstar */
   return setStar(it, card, opts.ensure ? true : !checked);
 }
@@ -3866,7 +3873,7 @@ function renderDetailRail(it) {
         <span>${T.fork} <span data-fork-count="${esc(d.full_name)}">${fmt(d.forks)}</span></span>${d.language ? `<span><span class="lang-dot"></span>${esc(d.language)}</span>` : ""}
         ${d.license ? `<span>${esc(d.license)}</span>` : ""}${freshness(d) ? `<span>${esc(freshness(d))}</span>` : ""}</div>
       <div class="detail-rail-actions">
-        <button class="btn primary" id="drStar" data-full="${esc(d.full_name)}" aria-pressed="${isStarred(d.full_name)}">${isStarred(d.full_name) ? ICONS.star : ICONS.starOutline}${T.save}</button>
+        <button class="btn primary${starState(d.full_name) === null ? " unknown" : ""}" id="drStar" data-full="${esc(d.full_name)}" aria-pressed="${starState(d.full_name) === null ? "mixed" : isStarred(d.full_name)}">${isStarred(d.full_name) ? ICONS.star : ICONS.starOutline}${T.save}</button>
         <button class="btn" id="drFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="drShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="drLater">${ICONS.bookmark}${laterLabel(d)}</button>
@@ -4584,7 +4591,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
     </div>` : ""}
     <div class="sheet-actions">
       <div class="detail-actions4">
-        <button class="btn primary" id="detailStar" data-full="${esc(detail.full_name)}" aria-pressed="${isStarred(detail.full_name)}">${isStarred(detail.full_name) ? ICONS.star : ICONS.starOutline}${T.save}</button>
+        <button class="btn primary${starState(detail.full_name) === null ? " unknown" : ""}" id="detailStar" data-full="${esc(detail.full_name)}" aria-pressed="${starState(detail.full_name) === null ? "mixed" : isStarred(detail.full_name)}">${isStarred(detail.full_name) ? ICONS.star : ICONS.starOutline}${T.save}</button>
         <button class="btn" id="detailFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="detailShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="detailLater">${ICONS.bookmark}${laterLabel(detail)}</button>
@@ -4719,6 +4726,7 @@ function wireCard(card, it) {
   let selAtDown = "";
   infoEl?.addEventListener("pointerdown", () => { selAtDown = String(getSelection() || ""); });
   infoEl?.addEventListener("click", (e) => {
+    if (performance.now() - (window.__chanSwipedAt || 0) < 350) return; /* v205 swipe != tap */
     if (e.target.closest("[data-author], .topic-chip, a, button")) return;
     const sel = String(getSelection() || "");
     /* v54: only a selection made during THIS press (long-press to */
@@ -4869,6 +4877,7 @@ function renderChannels() {
     feedEl.style.transition = "transform 300ms var(--ease-smooth)";
     feedEl.style.transform = "";
     setTimeout(() => { if (!tracking) feedEl.style.transition = ""; }, 320);
+    if (horizontal) window.__chanSwipedAt = performance.now(); /* v205 suppress synthetic click */
     if (cancelled || !horizontal) return;
     if (performance.now() - lastT > 80) vel = 0; /* v179 stale-velocity decay */
     if (Math.abs(dx) < 72 && Math.abs(vel) < 0.45) return; /* from where it came, back it goes */
@@ -5532,7 +5541,8 @@ async function toggleFollowOnce(login) {
       if (r.ok) { const d = await r.json().catch(() => null);
         if (typeof d?.following === "boolean") state = d.following; }
     } catch { /* unresolved */ }
-    if (state === null) { state = false; deltaKnown = false; }
+    if (state === null) { /* v205 unknown follow: never guess-follow */
+      toast(T.followFail); return; }
   }
   const want = !state;
   try {
@@ -6646,7 +6656,7 @@ function openCardMenu(it, card) {
   openSheet(`
     <h2>${esc(it.owner)} / ${esc(it.name)}</h2>
     <div class="sheet-actions">
-      <button class="btn" id="menuLater">${T.later}</button>
+      <button class="btn" id="menuLater">${laterLabel(it)}</button>
       <button class="btn" id="menuPoster">${T.poster}</button>
       <button class="btn" id="menuNotInterested">${T.notInterested}</button>
       <button class="btn" id="menuBlock">${T.blockAuthor} @${esc(it.owner)}</button>
@@ -6661,7 +6671,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=204") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=205") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

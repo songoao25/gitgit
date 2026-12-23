@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { DAY, nameKey, dedupeByName, applyChannels, mergeFresh,
   slimPool, trimToBudget, selectPool, probeCandidates,
   probeStopStatus, enrichCandidates, validatePool, publishDecision,
-  sanitizePrevItems, recountFeed }
+  sanitizePrevItems, recountFeed, quarantineCandidateItems }
   from "../scripts/feed-logic.mjs";
 
 const now = Date.parse("2026-12-23T00:00:00Z");
@@ -233,6 +233,20 @@ ok("v203 validatePool strong schema", () => {
   assert.equal(items[0].stars, 3);
   assert.deepEqual(items[0].channels, ["ai", "fun"]);
   assert.equal(items[0].hook.length, 300);
+});
+
+ok("v205 quarantine drops poison item, pool survives", () => {
+  const feed = { generated_at: new Date(now).toISOString(),
+    schema_version: 1, build_kind: "full", errors: [], count: 60,
+    items: Array.from({ length: 60 }, (_, i) => ({
+      full_name: `o${i}/r${i}`, owner: `o${i}`, name: `r${i}`,
+      stars: 1, forks: 0, channels: ["ai"], last_seen: now })) };
+  feed.items[3].homepage = "javascript:alert(1)";
+  feed.items[7].evil = 1;
+  const dropped = quarantineCandidateItems(feed, { now });
+  assert.deepEqual(dropped.sort(), ["o3/r3", "o7/r7"]);
+  assert.equal(feed.items.length, 58);
+  assert.deepEqual(validatePool(feed, { now }).fail, []);
 });
 
 console.log(`feed-logic: ${n} PASS`);

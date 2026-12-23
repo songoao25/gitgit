@@ -14,7 +14,7 @@ import { parseReadme, cleanDescription, scoreRepo, channelTags, normalizeRepo, r
 import { DAY, nameKey, dedupeByName, applyChannels, mergeFresh, slimPool,
   trimToBudget, QUOTA, selectPool, probeCandidates, probeStopStatus,
   enrichCandidates, validatePool, publishDecision, POOL_SCHEMA_VERSION,
-  sanitizePrevItems, recountFeed }
+  sanitizePrevItems, recountFeed, quarantineCandidateItems }
   from "./feed-logic.mjs";
 
 const OUT = new URL("../site/feed.json", import.meta.url);
@@ -505,6 +505,10 @@ async function main() {
      checker now reach the same verdict; hard schema invariants
      validatePool always block. */
   const prevItems = prev.items || [];
+  /* v205 poison item quarantine before gates (see feed-logic) */
+  const quarantined = quarantineCandidateItems(feed, { now: Date.now() });
+  if (quarantined.length) { const w = `quarantined ${quarantined.length} poison items: ${quarantined.slice(0, 5).join(",")}`;
+    warnings.push(w); console.log("WARNING " + w); }
   const decision = publishDecision(feed, prev, prevAge);
   for (const w of decision.warn) { warnings.push(w); console.log("WARNING " + w); }
   const schema = validatePool(feed, { now: Date.now() }); /* v202 build-start now rejected >5min builds */
@@ -585,6 +589,8 @@ async function enrichOnly() {
     count: items.length,
     items };
   recountFeed(feed);
+  const quarantined2 = quarantineCandidateItems(feed, { now }); /* v205 */
+  if (quarantined2.length) console.log(`WARNING quarantined ${quarantined2.length} poison items (enrich-only)`);
   const { text, bytes } = trimToBudget(feed, POOL_SOFT_BYTES);
   const postSchema = validatePool(feed, { now, bytes }); /* v200 */
   if (postSchema.fail.length) {

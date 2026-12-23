@@ -8,9 +8,25 @@ import { createRequire } from "node:module";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
-const require = createRequire("/home/hatch/workspace/brickindex-mirror/src/package.json");
-const { chromium } = require("playwright-core");
-const exe = process.env.HOME + "/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell";
+/* v205 shot-env repair: playwright-core + headless shell are
+   discovered, never hard-coded to another project's tree or a
+   pinned browser revision (both vanished and killed v204 shots). */
+const pwBases = [
+  process.env.HOME + "/workspace/tools/playwright-pkg/package.json",
+  here + "/package.json",
+  process.env.HOME + "/workspace/brickindex-mirror/src/package.json",
+];
+let chromium = null;
+for (const base of pwBases) {
+  try { ({ chromium } = createRequire(base)("playwright-core")); break; } catch {}
+}
+if (!chromium) throw new Error("playwright-core not found; npm i playwright-core in ~/workspace/tools/playwright-pkg");
+const pwCache = process.env.HOME + "/.cache/ms-playwright";
+const shellDir = fs.readdirSync(pwCache).filter((d) => d.startsWith("chromium_headless_shell-")).sort().at(-1);
+if (!shellDir) throw new Error("headless shell missing; python -m playwright install chromium-headless-shell");
+const exe = ["/chrome-headless-shell-linux64/chrome-headless-shell", "/chrome-linux/headless_shell"]
+  .map((s) => pwCache + "/" + shellDir + s).find((p) => fs.existsSync(p));
+if (!exe) throw new Error("headless shell binary not found under " + shellDir);
 const root = path.join(here, "site");
 const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
 const srv = http.createServer((req2, res2) => {

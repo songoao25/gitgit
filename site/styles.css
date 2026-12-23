@@ -324,7 +324,7 @@ a { color: var(--accent); text-decoration: none; }
 }
 .install-row code {
   flex: 1; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px;
-  white-space: nowrap; overflow-x: auto; scrollbar-width: none;
+  white-space: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x pan-y;
   user-select: text; -webkit-user-select: text;
 }
 .install-row code::-webkit-scrollbar { display: none; }
@@ -1671,6 +1671,7 @@ body.squircle-fallback .card .media, body.squircle-fallback .work-tile { box-sha
 }
 /* detail media gallery: horizontal snap, large view, kind caption */
 .gallery {
+  touch-action: pan-x pan-y; /* v205 ancestor pan-y killed gallery swipe */
   display: flex; gap: var(--sp-12); overflow-x: auto; scroll-snap-type: x mandatory;
   scrollbar-width: none; overscroll-behavior-x: contain;
   margin: 0 calc(var(--sp-20) * -1); padding: var(--sp-2) var(--sp-20) var(--sp-6);
@@ -4499,11 +4500,11 @@ body:not([data-view="home"]) .topbar-shell { justify-content: flex-start !import
 .md-body img.md-img {max-width:100%;height:auto;border-radius:var(--r-md)}
 .md-body .md-badges {display:flex;flex-wrap:wrap;gap:var(--sp-6);align-items:center}
 .md-body img.md-badge {height:var(--sp-20);width:auto}
-.md-body .md-code {overflow-x:auto;background:var(--card-2);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-12)}
+.md-body .md-code {overflow-x:auto;touch-action:pan-x pan-y;background:var(--card-2);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-12)}
 .md-body code {background:var(--card-2);border-radius:var(--r-sm);padding:0 var(--sp-4)}
 .md-body .md-code code {background:transparent;padding:0}
 .md-body blockquote {border-left:var(--sp-4) solid var(--border);margin:0;padding-left:var(--sp-12);color:var(--muted)}
-.md-body .md-table-wrap {overflow-x:auto}
+.md-body .md-table-wrap {overflow-x:auto;touch-action:pan-x pan-y}
 .md-body table {border-collapse:collapse}
 .md-body th, .md-body td {border:1px solid var(--border);padding:var(--sp-6) var(--sp-10)}
 .md-body .md-alert {border-left:var(--sp-4) solid var(--accent);padding-left:var(--sp-12)}
@@ -5020,3 +5021,5 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 .search-topic-chips { margin-bottom: var(--sp-16); }
 
 /* v204 audit batch: startup unknown, ensure-star, checker fail-closed */
+
+/* v205 audit batch: shot-env repair, bucket eviction honesty, me rate aggregate */

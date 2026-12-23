@@ -570,12 +570,34 @@ const BUCKETS = {
 };
 const BUCKET_ALIAS = { read: "core", mutation: "core" };
 const uidBuckets = new Map(); /* `${bucket}:${uid}` -> {tokens, at} */
-/* v192 overflow: hard cap + oldest-first batch eviction below. */
-export function chargeUid(uid, charges) {
+/* v205 eviction honesty: the old hard cap with oldest-first eviction let a key-minting
+   flood evict a DRAINED bucket, silently resetting its allowance.
+   Only near-refilled buckets (>=90% of capacity, reset is a
+   rounding error) may be evicted; if the map is full of drained
+   buckets the NEW key fails closed with a retry instead of
+   stealing someone else's debt. Returns true when room exists. */
+function makeBucketRoom(map, cap, specs, now) {
+  if (map.size < cap) return true;
+  let evict = 128;
+  for (const [k, b] of map) {
+    const spec = specs[k.slice(0, k.indexOf(":"))];
+    if (!spec) { map.delete(k); if (--evict <= 0) break; continue; }
+    const tokens = Math.min(spec.capacity,
+      b.tokens + ((now - b.at) / 1000) * spec.refillPerSec);
+    if (tokens >= spec.capacity * 0.9) {
+      map.delete(k);
+      if (--evict <= 0) break;
+    }
+  }
+  return map.size < cap;
+}
+/* v205 clock injection (nowMs) so refill/eviction are behavior-
+   tested deterministically instead of sleeping in tests. */
+export function chargeUid(uid, charges, nowMs = Date.now()) {
   /* charges: [[bucket, cost], ...] — all-or-nothing: a rejected
      charge deducts nothing. Returns null when allowed, else
      retry_after seconds. */
-  const now = Date.now();
+  const now = nowMs;
   const plan = [];
   /* v202 aggregate same-bucket charges first: read+mutation both
      alias core and each checked the undeducted balance (overspend) */
@@ -596,18 +618,9 @@ export function chargeUid(uid, charges) {
     let b = uidBuckets.get(key);
     if (b) { uidBuckets.delete(key); uidBuckets.set(key, b); } /* v203 LRU touch */
     if (!b) {
-      if (uidBuckets.size >= 2048) {
-        /* v192 hard cap with oldest-first eviction in one batch:
-           refilled-only eviction + per-uid overflow entries grew
-           the map unbounded and 429'd legitimate new users.
-           Evicting a drained bucket resets its allowance — accepted
-           tradeoff, uid is a real GitHub account, not free to mint. */
-        let evict = 128;
-        for (const k of uidBuckets.keys()) {
-          uidBuckets.delete(k);
-          if (--evict <= 0) break;
-        }
-      }
+      /* v205 full of drained buckets: new uid waits, drained
+         buckets keep their debt (see makeBucketRoom). */
+      if (!makeBucketRoom(uidBuckets, 2048, BUCKETS, now)) return 60;
       b = { tokens: spec.capacity, at: now };
       uidBuckets.set(key, b);
     }
@@ -654,20 +667,29 @@ function ipKey(request) {
   }
   return ip;
 }
-export function chargeIp(request, bucket = "light", cost = 1) {
+export function chargeIp(request, bucket = "light", cost = 1, nowMs = Date.now()) {
   if (typeof bucket === "number") { cost = bucket; bucket = "light"; }
-  const spec = IP_BUCKETS[bucket];
-  if (!spec || !Number.isFinite(cost) || cost <= 0 || cost > spec.capacity)
+  const base = IP_BUCKETS[bucket];
+  if (!base || !Number.isFinite(cost) || cost <= 0 || cost > base.capacity)
     return 3600; /* v203 fail closed */
-  const key = `${bucket}:${ipKey(request)}`;
-  const now = Date.now();
+  const who = ipKey(request);
+  /* v205 missing cf-connecting-ip: real traffic always carries it;
+     headerless callers share ONE quarter-size bucket, so stripping
+     the header is self-limiting and cannot DoS identified users. */
+  const spec = who === "unknown"
+    ? { capacity: Math.max(1, Math.floor(base.capacity / 4)),
+        refillPerSec: base.refillPerSec / 4 }
+    : base;
+  /* cost scales with the bucket, else a 20-cost news list could
+     never fit a 10-capacity unknown rss bucket (permanent 429) */
+  if (who === "unknown") cost = Math.max(1, Math.ceil(cost / 4));
+  if (cost > spec.capacity) return 3600;
+  const key = `${bucket}:${who}`;
+  const now = nowMs;
   let b = ipBuckets.get(key);
   if (b) { ipBuckets.delete(key); ipBuckets.set(key, b); } /* v203 LRU */
   if (!b) {
-    if (ipBuckets.size >= 4096) {
-      let evict = 256;
-      for (const k of ipBuckets.keys()) { ipBuckets.delete(k); if (--evict <= 0) break; }
-    }
+    if (!makeBucketRoom(ipBuckets, 4096, IP_BUCKETS, now)) return 60;
     b = { tokens: spec.capacity, at: now };
     ipBuckets.set(key, b);
   }

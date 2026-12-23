@@ -472,6 +472,38 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
   if (stats.noId > 40) warn.push(`no-id items ${stats.noId} > 40 (identity blind spot)`);
   return { fail, warn, stats };
 }
+/* v205 candidate quarantine: ONE fresh poison item (bad homepage
+   from search, unknown field, dead-state) failed validatePool for
+   the WHOLE candidate hourly — stale-escape cannot help because
+   the poison re-enters every build. Drop items named in item-level
+   schema fails and re-validate; pool-level fails (size/meta/bytes)
+   still block. Bounded rounds, dropped names returned for warning. */
+export function quarantineCandidateItems(feed, { now = Date.now() } = {}) {
+  const dropped = [];
+  if (!feed || !Array.isArray(feed.items)) return dropped;
+  for (let round = 0; round < 4; round++) {
+    const { fail } = validatePool(feed, { now });
+    if (!fail.length) break;
+    const bad = new Set();
+    for (const f of fail) {
+      for (const it of feed.items) {
+        const fn = it?.full_name;
+        if (typeof fn === "string" && (f.endsWith(" " + fn) ||
+            f.includes(" " + fn + ":") || f.includes(`(${fn})`) ||
+            f === `bad full_name ${fn}`)) bad.add(fn);
+      }
+      if (f === "non-object item") bad.add(null);
+    }
+    if (!bad.size) break; /* pool-level fail: gate still blocks */
+    const before = feed.items.length;
+    feed.items = feed.items.filter((it) =>
+      it && typeof it === "object" && !bad.has(it.full_name));
+    for (const fn of bad) if (fn) dropped.push(fn);
+    if (feed.items.length === before) break;
+    recountFeed(feed);
+  }
+  return dropped;
+}
 /* v200 prev quarantine: one poisoned stock item (future
    last_seen never expires, owner mismatch, string stars, string
    channels, media_list:"x" crashing slim) used to re-enter every

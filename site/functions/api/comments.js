@@ -164,15 +164,20 @@ async function commentsGetInner({ request, env }) {
     }
     const countsRetry = chargeIp(request, "light", 2); /* v203 */
     if (countsRetry !== null) return rateLimitedResponse(countsRetry);
-    const expanded = repos.flatMap((r) => [r, legacyNewsKey(r)].filter(Boolean));
-    const marks = expanded.map(() => "?").join(",");
-    const { results } = await env.DB.prepare(
-      `SELECT lower(c.repo) AS repo, COUNT(*) AS n FROM comments c
-       WHERE c.status='visible' AND lower(c.repo) IN (${marks})
-         AND ${VISIBLE_RULE(marks)} GROUP BY lower(c.repo)`)
-      .bind(...expanded, ...expanded).all();
+    /* v205 D1 bind limit is 100: 30 repos x legacy alias x2 binds
+       = 120 overflowed. Chunk repos 10 at a time (<=40 binds). */
     const byKey = {};
-    for (const r of results) byKey[r.repo] = r.n;
+    for (let i = 0; i < repos.length; i += 10) {
+      const expanded = repos.slice(i, i + 10)
+        .flatMap((r) => [r, legacyNewsKey(r)].filter(Boolean));
+      const marks = expanded.map(() => "?").join(",");
+      const { results } = await env.DB.prepare(
+        `SELECT lower(c.repo) AS repo, COUNT(*) AS n FROM comments c
+         WHERE c.status='visible' AND lower(c.repo) IN (${marks})
+           AND ${VISIBLE_RULE(marks)} GROUP BY lower(c.repo)`)
+        .bind(...expanded, ...expanded).all();
+      for (const r of results) byKey[r.repo] = r.n;
+    }
     const counts = {};
     for (const r of repos) counts[r] = (byKey[r] || 0) + (byKey[legacyNewsKey(r)] || 0);
     return json({ counts }, 200, {
@@ -203,11 +208,18 @@ async function commentsGetInner({ request, env }) {
   const byId = new Map(roots.map((r) => [r.id, r]));
   let shown = roots.length;
   if (roots.length) {
-    const idMarks = roots.map(() => "?").join(",");
-    const { results: replyRows } = await env.DB.prepare(
-      `SELECT * FROM comments WHERE parent_id IN (${idMarks})
-         AND status='visible' ORDER BY created_at ASC, id ASC LIMIT 480`)
-      .bind(...roots.map((r) => r.id)).all();
+    /* v205 120 root ids overflowed D1's 100-bind limit on hot
+       threads; chunk 50, global reply cap 480 preserved. */
+    const replyRows = [];
+    for (let i = 0; i < roots.length && replyRows.length < 480; i += 50) {
+      const chunk = roots.slice(i, i + 50);
+      const idMarks = chunk.map(() => "?").join(",");
+      const { results } = await env.DB.prepare(
+        `SELECT * FROM comments WHERE parent_id IN (${idMarks})
+           AND status='visible' ORDER BY created_at ASC, id ASC LIMIT ${480 - replyRows.length}`)
+        .bind(...chunk.map((r) => r.id)).all();
+      replyRows.push(...results);
+    }
     for (const r of replyRows) {
       const parent = byId.get(r.parent_id);
       if (parent) { parent.replies.push(rowOut(r)); shown++; }

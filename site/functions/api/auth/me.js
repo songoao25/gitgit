@@ -12,7 +12,7 @@ import {
   json, getSession, getStarred, ghFetch, makeSessionCookie, sessionCookie,
   legacySessionCookieClear, SESSION_MAX_AGE, strictQuery, privateGetAllowed,
   secretConfig, notConfigured, coalescePrivate, tokenSlot,
-  makeDeadline, HANDLER_BUDGET_MS,
+  makeDeadline, HANDLER_BUDGET_MS, isRateLimited, retryAfterSeconds,
 } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
@@ -59,7 +59,13 @@ async function meResponse(env, sess, configured) {
     starred: starredPart.starred, starred_ok: starredPart.ok,
     starred_partial: starredPart.partial,
     starred_truncated: starredPart.truncated, truncated: starredPart.truncated,
-    rate_limited: starredPart.rateLimited, retry_after: starredPart.retryAfter,
+    /* v205 rate limit aggregates ALL legs: following/renewal 429s
+       were invisible, client retried into the same reset. */
+    rate_limited: !!(starredPart.rateLimited || followingPart.rateLimited
+      || renewal.rateLimited),
+    retry_after: [starredPart.retryAfter, followingPart.retryAfter,
+      renewal.retryAfter].filter((x) => x !== null && x !== undefined)
+      .reduce((a, b) => Math.max(a, b), null),
   }, 200, headers);
 }
 
@@ -87,6 +93,8 @@ async function renewalIdentity(sess, deadline) {
   try {
     const r = await ghFetch(sess.token, "/user", { timeoutMs: 4000, deadline });
     if (r.status === 401) return { due: false, dead: true };
+    if (isRateLimited(r)) return { due: false, rateLimited: true,
+      retryAfter: retryAfterSeconds(r.headers) };
     if (r.ok) {
       const me = await r.json().catch(() => null);
       if (me?.id === sess.uid && typeof me.login === "string")
@@ -101,10 +109,15 @@ async function renewalIdentity(sess, deadline) {
    v189 Link-parallel pages; v191 shared handler deadline. */
 async function followingEcho(sess, deadline) {
   let following = [], followingOk = true, followingTruncated = false, followingDead = false;
+  let rateLimited = false, retryAfter = null;
+  const noteRate = (r) => { if (isRateLimited(r)) { rateLimited = true;
+    const ra = retryAfterSeconds(r.headers);
+    if (ra !== null) retryAfter = retryAfter === null ? ra : Math.max(retryAfter, ra); } };
   const fpage = async (n) => {
     const r = await ghFetch(sess.token,
       `/user/following?per_page=100&page=${n}`, { deadline });
-    if (!r.ok) throw Object.assign(new Error("following page"), { status: r.status });
+    if (!r.ok) { noteRate(r);
+      throw Object.assign(new Error("following page"), { status: r.status }); }
     const batch = await r.json().catch(() => null);
     if (!Array.isArray(batch)) throw new Error("following shape");
     return { batch, link: r.headers.get("link") || "" };
@@ -133,6 +146,7 @@ async function followingEcho(sess, deadline) {
             const probe = await ghFetch(sess.token,
               "/user/following?per_page=1&page=501", { deadline });
             if (probe.status === 401) followingDead = true;
+            noteRate(probe);
             const b = probe.ok ? await probe.json().catch(() => null) : null;
             followingTruncated = Array.isArray(b) ? b.length > 0 : true;
           }
@@ -140,5 +154,6 @@ async function followingEcho(sess, deadline) {
       }
     }
   } catch (e) { followingOk = false; if (e?.status === 401) followingDead = true; }
-  return { following, ok: followingOk, truncated: followingTruncated, dead: followingDead };
+  return { following, ok: followingOk, truncated: followingTruncated,
+    dead: followingDead, rateLimited, retryAfter };
 }

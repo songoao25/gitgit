@@ -223,5 +223,28 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   check("v203 maxRetryAfter picks max", maxRetryAfter([f1, f2]) === 300);
 }
 
+/* v205 bucket clock injection: deterministic refill, no sleeping */
+{
+  const u = uid(); const t0 = 1800000000000;
+  check("v205 fork drain at t0",
+    [1, 2, 3].every(() => chargeUid(u, [["fork", 1]], t0) === null));
+  check("v205 fork still drained at t0+60s",
+    chargeUid(u, [["fork", 1]], t0 + 60000) > 0);
+  check("v205 fork refilled one at t0+600s",
+    chargeUid(u, [["fork", 1]], t0 + 600000) === null);
+  /* unknown IP: quarter bucket (light 120 -> 30), identified IP full */
+  const noIp = () => new Request("https://gitgit.songsong.win/api/news");
+  let unknownLimited = null;
+  for (let i = 0; i < 40 && !unknownLimited; i++)
+    unknownLimited = chargeIp(noIp(), "light", 1, t0);
+  check("v205 unknown-ip quarter bucket limits by 31", unknownLimited > 0);
+  const withIp = () => new Request("https://gitgit.songsong.win/api/news",
+    { headers: { "cf-connecting-ip": "203.0.113.7" } });
+  let identifiedOk = true;
+  for (let i = 0; i < 40; i++)
+    if (chargeIp(withIp(), "light", 1, t0) !== null) identifiedOk = false;
+  check("v205 identified ip unaffected by unknown drain", identifiedOk);
+}
+
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
 process.exit(fails ? 1 : 0);
