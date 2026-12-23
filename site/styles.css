@@ -6170,3 +6170,57 @@ html[data-theme="light"] .readme-box{background:color-mix(in srgb,var(--amb-b) 7
 }
 
 .slide-fallback .fb-name{font-family:inherit}
+
+/* v257 big-batch system fixes (three-way audit):
+   1) portrait stage distribution — v256 bottom-anchor made
+      140-195px top dead space. Stage is taller (5/4), top
+      spacer capped, remaining slack splits above/below info.
+   2) landscape/narrow overflow, sheet safe-area, rd label
+      baseline, tr-toggle touch target. */
+@media (max-width:699px) and (orientation:portrait){
+  .card .media,.news-media{aspect-ratio:20/21}
+  .card-inner::before{flex:0 0 0;max-height:0}
+  .card-info{margin-top:auto}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #channels{mask-image:linear-gradient(90deg,var(--c-76a24952) 88%,transparent);-webkit-mask-image:linear-gradient(90deg,var(--c-76a24952) 88%,transparent)}
+  .rail-actions{gap:var(--sp-6);bottom:calc(var(--sp-8) + var(--safe-bottom))}
+  .topic-chip,.smart-chip{height:28px;min-height:28px}
+}
+@media (min-width:600px) and (max-width:1023px){
+  .rail-actions{right:calc(var(--sp-16) + var(--safe-right))}
+  .card-info{padding-right:var(--sp-84)}
+}
+.sheet-actions{padding-bottom:calc(var(--sp-8) + var(--safe-bottom))}
+.rd-label{padding-top:0;line-height:1.55}
+@media (min-width:1024px){.rd-row{grid-template-columns:var(--sp-72) minmax(0,1fr)}}
+.tr-toggle{min-height:32px;padding:var(--sp-6) var(--sp-10);font-size:12px}
+.card .hook{font-weight:650}
+.info-slide{padding-bottom:calc(clamp(var(--sp-20),5cqw,var(--sp-40)) + var(--sp-16))}
+/* v257 secondary-page motion: ONE compositor animation.
+   Was triple-nested (view container + page-shell + work-grid
+   all transform/opacity over shadow/blur layers) + forced
+   reflow + topbar backdrop blur repainting every frame. */
+.view-enter,.work-grid,.discover-channels,#hotAuthors{animation:none}
+body:not([data-view="home"]) .page-shell,
+body:not([data-view="home"]) .settings-wrap{
+  animation:view-in 240ms var(--ease-smooth) both;will-change:transform,opacity}
+.view-exit{animation:view-exit 180ms var(--ease-smooth) both;will-change:opacity}
+@keyframes view-exit{from{opacity:1}to{opacity:0}}
+body.view-switching #topbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#profile,#discover,#settings,#search,#library,#notifications{contain:layout paint}
+.work-tile,.author-row,.notif-row{content-visibility:auto;contain-intrinsic-size:auto 96px}
+#sheet{transition:transform 320ms var(--ease-snappy)}
+@media (prefers-reduced-motion:reduce){
+  body:not([data-view="home"]) .page-shell,
+  body:not([data-view="home"]) .settings-wrap{animation:none}
+}
+/* v257 smart card redo: language never breaks mid-word
+   (TypeScript -> TypeScri/pt was ugly). Stats grid gives the
+   language column more room; language type steps down and
+   stays one line; numbers keep display size. */
+.info-stat-grid{grid-template-columns:1fr 1fr 1.45fr}
+.info-stat-text b{font-size:clamp(17px,5cqw,24px)!important;white-space:normal;word-break:keep-all;overflow-wrap:normal;letter-spacing:-0.01em}
+.info-stat-grid>span{overflow:visible}
+.settings-field{display:grid;gap:var(--sp-6);padding:var(--sp-10) var(--sp-16);font-size:13px;color:var(--muted)}
+.settings-field input{min-height:44px;padding:0 var(--sp-12);border:1px solid var(--border);border-radius:var(--r-md);background:var(--card-2);color:var(--text);font:inherit;font-size:15px}

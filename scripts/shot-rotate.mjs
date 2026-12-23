@@ -334,6 +334,7 @@ async function shot(name, viewport, theme, lang, target) {
           langFs: fs(card?.querySelector(".info-stat-text b")),
           fb: fs(card?.querySelector(".slide-fallback .fb-name")),
           aspect: media ? Math.round(media.width / media.height * 100) / 100 : null,
+          topGap: media ? Math.round(media.top) : null, /* v257 top dead space */
           bottomGap: info2 ? Math.round(innerHeight - info2.bottom) : null,
           jsonLeak: /\{\s*"configured"\s*:|\{\s*"(items|comments|count)"\s*:/.test(text),
           title: card?.querySelector(".repo-title")?.textContent.trim() || "",
@@ -375,12 +376,13 @@ async function shot(name, viewport, theme, lang, target) {
   /* v256 relevance audit: caption contract = filename surface;
      settled card text must contain its own title, theme/lang
      already asserted, JSON leak anywhere fails the shot */
-  const sizes = [info.v256.hook, info.v256.num, info.v256.langFs].filter((x) => x != null);
+  const sizes = [info.v256.hook, info.v256.num].filter((x) => x != null); /* v257 language steps down, never breaks */
   const v256Bad = info.v256.jsonLeak || !info.v256.title ||
     (sizes.length > 1 && Math.max(...sizes) - Math.min(...sizes) > 0.6) ||
     (viewport.width < 700 && viewport.height > viewport.width &&
-      (Math.abs(info.v256.aspect - 1.5) > 0.06 || info.v256.bottomGap > 72));
-  if (v256Bad) { console.log("V256 SMART-UNIFY/RELEVANCE FAIL", name, JSON.stringify(info.v256)); process.exitCode=1; await ctx.close(); return; }
+      (Math.abs(info.v256.aspect - 0.95) > 0.06 || info.v256.bottomGap > 72 ||
+       info.v256.topGap > 190)); /* v257 stage 5/4 + top dead-space cap */
+  if (v256Bad) { console.log("V257 STAGE-DISTRIBUTION FAIL", name, JSON.stringify(info.v256)); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
   const langOk = lang.startsWith("zh") ? info.lang.startsWith("zh")
     : info.lang.startsWith("en");

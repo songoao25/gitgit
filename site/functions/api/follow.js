@@ -41,7 +41,7 @@ export async function onRequestPost({ request, env }) {
 export async function onRequestGet({ request, env }) {
   const q = strictQuery(request, { login: "plain" });
   if (!q || q.size !== 1 || !validLogin(q.get("login")))
-    return attachGate(json({ error: "bad login" }, 400), gate);
+    return json({ error: "bad login" }, 400); /* v257 TDZ: gate not yet declared */
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
   const sess = gate.sess;

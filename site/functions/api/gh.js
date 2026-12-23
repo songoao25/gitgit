@@ -8,7 +8,7 @@
    result is public-cacheable; the session token is a fallback
    for anonymous rate-limit/5xx, and that result is
    private, no-store, Vary: Cookie. */
-import { json, ghFetch, strictQuery, privateGetAllowed, getSession, chargeIp, rateLimitedResponse, makeDeadline } from "../_lib/session.js";
+import { json, ghFetch, strictQuery, privateGetAllowed, getSession, chargeIp, rateLimitedResponse, makeDeadline, refreshSessionToken, attachGate, githubError } from "../_lib/session.js";
 import { sensitiveQueryHit, filterSensitiveItems, sensitiveItemDropped } from "../_lib/sensitive.js";
 
 const ALLOW = [
@@ -55,7 +55,37 @@ export async function onRequestGet({ request, env }) {
         [["Cache-Control", "private, no-store"], ["Vary", "Cookie"]]);
   }
   const deadline = makeDeadline(8500);
-  /* anonymous first: public-cacheable, spends no user quota */
+  /* v257: signed-in goes straight to token (anonymous CF pool is
+     ~always rate-limited: anon-first was a pure latency tax and
+     starved the fallback); refresh first so expiry self-heals,
+     rotated cookie attached to every token-path response. */
+  if (sess?.token) {
+    const refreshed = await refreshSessionToken(env, sess);
+    if (refreshed.state === "kept" && sess.token_exp &&
+        sess.token_exp <= Math.floor(Date.now() / 1000))
+      return json({ error: "refresh_unavailable", retryable: true }, 503,
+        [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
+    if (refreshed.state !== "dead") {
+      const r = await ghFetch(sess.token, p, { timeoutMs: 5000, deadline });
+      if (r.ok) {
+        const data = await r.json().catch(() => null);
+        if (data !== null) {
+          const out = shapeFilter(p, data);
+          if (out === null) return attachGate(json({ error: "github" }, 404,
+            [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]), refreshed);
+          return attachGate(json(out, 200,
+            [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]), refreshed);
+        }
+      } else if (r.status === 404) {
+        return attachGate(json({ error: "github" }, 404,
+          [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]), refreshed);
+      } else if (r.status === 401 || r.status === 403 || r.status === 429) {
+        return attachGate(githubError(r), refreshed);
+      }
+      /* 5xx: fall through to anonymous public path */
+    }
+  }
+  /* anonymous: public-cacheable, spends no user quota */
   let lastStatus = 502;
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = await ghFetch(null, p, { timeoutMs: 5000, deadline });
@@ -66,8 +96,7 @@ export async function onRequestGet({ request, env }) {
       const out = shapeFilter(p, data);
       if (out === null) return json({ error: "github" }, 404,
         [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
-      return json(out, 200, [["Cache-Control", PUBLIC_CACHE],
-        ["Vary", "Cookie"]]);
+      return json(out, 200, [["Cache-Control", PUBLIC_CACHE]]); /* v257 no Vary fragmentation */
     }
     if (r.status === 404)
       return json({ error: "github" }, 404,

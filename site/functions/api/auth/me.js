@@ -12,7 +12,7 @@ import {
   json, getSession, getStarred, ghFetch, makeSessionCookie, sessionCookie,
   legacySessionCookieClear, SESSION_MAX_AGE, strictQuery, privateGetAllowed,
   secretConfig, notConfigured, coalescePrivate, tokenSlot,
-  makeDeadline, HANDLER_BUDGET_MS, isRateLimited, retryAfterSeconds, refreshSessionToken,
+  makeDeadline, HANDLER_BUDGET_MS, isRateLimited, retryAfterSeconds, refreshSessionToken, attachGate,
 } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
@@ -36,14 +36,19 @@ export async function onRequestGet({ request, env }) {
     return json({ configured, identity: true,
       user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
       starred: [], starred_ok: false, following: [], following_ok: false });
-  return coalescePrivate(`me:${await tokenSlot(sess)}`, 30000, /* v210 30s echo cache: repeat opens instant, star/follow invalidate */
-    () => meResponse(env, sess, configured),
-    { uid: sess.uid, charges: [["read", 17]] /* v200 worst-case upstream: starred 10 + following 5+probe + renewal */ });
+  /* v257 P0: refresh BEFORE coalesce — creator-only Set-Cookie
+     meant joiners/replays never received the rotated cookie and
+     the old refresh was already invalidated (true 掉线). Every
+     caller now refreshes (single-flight inside) and attaches. */
+  const refreshed = await refreshSessionToken(env, sess);
+  const res = await coalescePrivate(`me:${await tokenSlot(sess)}`, 30000,
+    () => meResponse(env, sess, configured, refreshed),
+    { uid: sess.uid, charges: [["read", 17]] });
+  return res.headers.has("set-cookie") ? res : attachGate(res, refreshed);
 }
 
-async function meResponse(env, sess, configured) {
+async function meResponse(env, sess, configured, refreshed) {
   const deadline = makeDeadline(HANDLER_BUDGET_MS.me);
-  const refreshed = await refreshSessionToken(env, sess);
   if (refreshed.state === "dead")
     /* v254 #12: loser invalid_grant must not clear winner cookie */
     return json({ configured, user: null, starred: [], starred_ok: false }, 200);

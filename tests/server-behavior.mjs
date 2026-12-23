@@ -12,7 +12,8 @@ import { chargeIp, maxRetryAfter, sealJSON, getSession } from "../site/functions
 import { moderationVerdict } from "../site/functions/_lib/moderation.js";
 import { onRequestPost as starPost } from "../site/functions/api/star.js";
 import { onRequestPost as forkPost } from "../site/functions/api/fork.js";
-import { onRequestPost as followPost } from "../site/functions/api/follow.js";
+import { onRequestPost as followPost, onRequestGet as followGet } from "../site/functions/api/follow.js";
+import { onRequestGet as mediaGet } from "../site/functions/api/media.js";
 import { onRequestGet as followingGet } from "../site/functions/api/following-feed.js";
 import { onRequestGet as callbackGet } from "../site/functions/api/auth/callback.js";
 import { sensitiveHit, sensitiveLevel, sensitiveItemDropped, sensitiveQueryHit }
@@ -42,10 +43,10 @@ fetchCalls = [];
 const dead = await ghFetch("tok", "/user", { deadline: makeDeadline(-1000) });
 check("deadline expired: synthetic 502, zero upstream", dead.status === 502 && fetchCalls.length === 0);
 
-/* per-uid buckets: fork capacity 3, 4th rapid rejected */
+/* v257 fork bucket capacity 10 */
 const u1 = uid();
-check("fork bucket 3 allowed", [1, 2, 3].every(() => chargeUid(u1, [["fork", 1]]) === null));
-check("fork bucket 4th rate-limited", chargeUid(u1, [["fork", 1]]) > 0);
+check("fork bucket 10 allowed", Array.from({length:10}).every(() => chargeUid(u1, [["fork", 1]]) === null));
+check("fork bucket 11th rate-limited", chargeUid(u1, [["fork", 1]]) > 0);
 /* all-or-nothing: oversized charge deducts nothing */
 const u2 = uid();
 check("oversized charge rejected", chargeUid(u2, [["read", 9999]]) > 0);
@@ -56,7 +57,7 @@ const u3 = uid();
 let produced = 0;
 const producer = async () => { produced++;
   await new Promise((r) => setTimeout(r, 30)); return json({ ok: true }); };
-const charge = { uid: u3, charges: [["fork", 3]] };
+const charge = { uid: u3, charges: [["fork", 10]] };
 const [r1, r2] = await Promise.all([
   coalescePrivate("t:" + u3, 0, producer, charge),
   coalescePrivate("t:" + u3, 0, producer, charge),
@@ -240,12 +241,10 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
 /* v205 bucket clock injection: deterministic refill, no sleeping */
 {
   const u = uid(); const t0 = 1800000000000;
-  check("v205 fork drain at t0",
-    [1, 2, 3].every(() => chargeUid(u, [["fork", 1]], t0) === null));
-  check("v205 fork still drained at t0+60s",
-    chargeUid(u, [["fork", 1]], t0 + 60000) > 0);
-  check("v205 fork refilled one at t0+600s",
-    chargeUid(u, [["fork", 1]], t0 + 600000) === null);
+  check("v257 fork drain at t0",
+    Array.from({length:10}).every(() => chargeUid(u, [["fork", 1]], t0) === null));
+  check("v257 fork refilled one at t0+60s",
+    chargeUid(u, [["fork", 1]], t0 + 60000) === null);
   /* unknown IP: quarter bucket (light 120 -> 30), identified IP full */
   const noIp = () => new Request("https://gitgit.songsong.win/api/news");
   let unknownLimited = null;
@@ -578,9 +577,9 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     return new Response("{}", { status: 404 });
   };
   const anonOk = await ghReq("/repos/c/d", sessCookie);
-  check("v218 gh anonymous-first result is public",
+  check("v257 gh signed-in token-first private",
     anonOk.status === 200 &&
-    (anonOk.headers.get("cache-control") || "").includes("public"));
+    anonOk.headers.get("cache-control") === "private, no-store");
   const tokRes = await ghReq("/repos/a/b", sessCookie);
   check("v218 gh token fallback private no-store Vary, never public",
     tokRes.status === 200 &&
@@ -837,5 +836,30 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   check("v238 device cross-origin refused", cross.status === 403);
 }
 
+/* v257 follow GET bad login = 400 JSON, never TDZ 500 */
+{
+  const r = await followGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/follow?login=bad_login",
+    { headers: { "x-gitgit-fetch": "1" } }) });
+  check("v257 follow bad login 400", r.status === 400);
+}
+/* v257 media SVG gets sandbox CSP; redirect to evil host refused */
+{
+  globalThis.fetch = async () => new Response("<svg onload=alert(1)>", { status: 200,
+    headers: { "Content-Type": "image/svg+xml" } });
+  const r = await mediaGet({ request: new Request(
+    "https://gitgit.songsong.win/api/media?u=" +
+    encodeURIComponent("https://raw.githubusercontent.com/a/b/main/x.svg"),
+    { headers: { "cf-connecting-ip": "198.51.106.1" } }) });
+  check("v257 media svg sandbox CSP",
+    (r.headers.get("content-security-policy") || "").includes("sandbox"));
+  globalThis.fetch = async () => new Response(null, { status: 302,
+    headers: { Location: "https://evil.example/x.png" } });
+  const r2 = await mediaGet({ request: new Request(
+    "https://gitgit.songsong.win/api/media?u=" +
+    encodeURIComponent("https://raw.githubusercontent.com/a/b/main/x.png"),
+    { headers: { "cf-connecting-ip": "198.51.106.2" } }) });
+  check("v257 media evil redirect refused", r2.status === 502);
+}
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
 process.exit(fails ? 1 : 0);

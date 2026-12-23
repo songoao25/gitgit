@@ -623,7 +623,7 @@ const privateSlots = new Map();
 const BUCKETS = {
   core: { capacity: 240, refillPerSec: 1.1 },
   search: { capacity: 20, refillPerSec: 0.33 },
-  fork: { capacity: 3, refillPerSec: 1 / 600 },
+  fork: { capacity: 10, refillPerSec: 1 / 60 }, /* v257: 3/10min locked legit forks */
   social: { capacity: 30, refillPerSec: 1 / 6 }, /* v202 star/follow farm brake */
 };
 const BUCKET_ALIAS = { read: "core", mutation: "core" };
@@ -714,6 +714,7 @@ const IP_BUCKETS = {
   d1: { capacity: 60, refillPerSec: 1 },
   rss: { capacity: 40, refillPerSec: 0.5 },
   auth: { capacity: 240, refillPerSec: 2 }, /* v228 shared NAT + v238 device poll */
+  media: { capacity: 600, refillPerSec: 20 }, /* v257 CN fallback: one screen = dozens of images, own bucket */
 };
 /* Audit IPv6 expansion: the old split-and-slice /64 key read
    compressed forms literally, so 2001:db8::1 and
@@ -919,6 +920,9 @@ export async function refreshSessionToken(env, sess) {
       const payload = { client_id: env.GITHUB_CLIENT_ID,
         grant_type: "refresh_token", refresh_token: sess.refresh };
       payload["client_" + "secret"] = env.GITHUB_CLIENT_SECRET;
+      /* v257: one retry on network/5xx (CN jitter at the 8h expiry
+         boundary must not read as 掉线); invalid_grant never retries. */
+      for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const r = await fetch("https://github.com/login/oauth/access_token", {
           method: "POST",
@@ -926,9 +930,10 @@ export async function refreshSessionToken(env, sess) {
             "Content-Type": "application/json",
             "User-Agent": "gitgit (gitgit.songsong.win)" },
           body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(4000),
         });
         const data = await r.json().catch(() => null);
+        if (r.status >= 500 && attempt === 0) continue;
         if (r.ok && typeof data?.access_token === "string" &&
             data.access_token.length >= 10 && data.access_token.length <= 512) {
           return { state: "refreshed", token: data.access_token,
@@ -947,8 +952,11 @@ export async function refreshSessionToken(env, sess) {
         return { state: "kept" };
       } catch (e) {
         console.log("oauth refresh network error:", String(e).slice(0, 80));
+        if (attempt === 0) continue;
         return { state: "kept" };
       }
+      }
+      return { state: "kept" };
     })();
     refreshFlights.set(key, flight);
     flight.finally(() => refreshFlights.delete(key));
@@ -986,7 +994,17 @@ export async function sessionGate(env, request, { privateGet = false } = {}) {
   if (refreshed.state === "dead")
     /* v254 #12 P0: invalid_grant may be the concurrent-rotation
        LOSER; clearing here can wipe the winner's fresh cookie.
-       401 without clear — re-login overwrites if truly dead. */
-    return { response: json({ error: "unauthorized", status: 401 }, 401) };
+       401 without clear — re-login overwrites if truly dead.
+       v257: retryable marker so client re-checks me before
+       flipping to logged-out UI (winner cookie may land next). */
+    return { response: json({ error: "unauthorized", status: 401,
+      refresh_race: true, retryable: true }, 401) };
+  if (refreshed.state === "kept" && sess.token_exp &&
+      sess.token_exp <= Math.floor(Date.now() / 1000))
+    /* v257 P0: transient refresh failure + expired access — same
+       contract as me (v254): 503 retryable, never spend a dead
+       token on star/fork/follow/comment (401 read as 没生效/掉线). */
+    return { response: json({ error: "refresh_unavailable",
+      retryable: true }, 503) };
   return { sess, headers: refreshed.headers };
 }

@@ -803,7 +803,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => {
     el.classList.remove("show");
     toastHideTimer = setTimeout(() => { el.hidden = true; }, 260);
-  }, 2600);
+  }, Math.min(8000, Math.max(2600, String(msg).length * 140))); /* v257 read time */
 }
 /* v114 gesture arbitration (one system) ---------- */
 const GestureArbiter = {
@@ -914,8 +914,13 @@ function resumeSettledVideo() {
 }
 function resumeGalleryVideos() {
   if (document.hidden || reducedMotion || !sheetOpen) return;
-  sheetBodyEl.querySelectorAll(".gallery video[data-autoplay-video]")
-    .forEach((v) => v.play().catch(() => {}));
+  /* v257 only the first visible gallery video plays (was all) */
+  const vids = [...sheetBodyEl.querySelectorAll(".gallery video[data-autoplay-video]")];
+  const first = vids.find((v) => {
+    const r = v.getBoundingClientRect();
+    return r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+  }) || vids[0];
+  vids.forEach((v) => { if (v === first) v.play().catch(() => {}); else if (!v.paused) v.pause(); });
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pauseAllVideos();
@@ -1369,13 +1374,22 @@ const ICONS = {
 /* Icons site-wide: GitHub Octicons 16-grid wherever one exists */
 
 /* translation (zero-quota) ---------- */
+let _trCache = null, _trCacheAt = 0;
 function trSettings() {
+  if (_trCache && Date.now() - _trCacheAt < 1000) return _trCache; /* v257 per-card JSON.parse */
   const raw = store.getObject("trSettings");
   const targets = ["system", "zh", "en", "ja", "ko", "es", "fr", "de", "ru"];
-  return {
+  _trCache = {
     auto: typeof raw.auto === "boolean" ? raw.auto : true,
     target: targets.includes(raw.target) ? raw.target : "system",
+    /* v257 custom provider (OpenAI-compatible), device-local only */
+    provider: raw.provider === "custom" ? "custom" : "auto",
+    customUrl: typeof raw.customUrl === "string" ? raw.customUrl.slice(0, 300) : "",
+    customModel: typeof raw.customModel === "string" ? raw.customModel.slice(0, 120) : "",
+    customKey: typeof raw.customKey === "string" ? raw.customKey.slice(0, 300) : "",
   };
+  _trCacheAt = Date.now();
+  return _trCache;
 }
 function trTargetBase() {
   const t = trSettings().target;
@@ -1502,7 +1516,31 @@ async function serverTranslate(text, src, target) {
   if (!out) throw new Error("proxy empty");
   return out;
 }
+async function customTranslate(text, src, target) {
+  const s = trSettings();
+  let url;
+  try { url = new URL(s.customUrl); } catch { throw new Error("custom url"); }
+  if (url.protocol !== "https:") throw new Error("custom https only");
+  const endpoint = /\/chat\/completions\/?$/.test(url.pathname)
+    ? url.href : url.href.replace(/\/?$/, "/chat/completions");
+  const r = await fetchTimeout(endpoint, { method: "POST",
+    headers: { "Content-Type": "application/json",
+      ...(s.customKey ? { Authorization: "Bearer " + s.customKey } : {}) },
+    body: JSON.stringify({ model: s.customModel || "gpt-4o-mini",
+      temperature: 0,
+      messages: [
+        { role: "system", content: `Translate the user text to ${target.code}. Output only the translation, keep code/URLs/names unchanged.` },
+        { role: "user", content: text }] }) }, 15000);
+  if (!r.ok) throw new Error("custom http " + r.status);
+  const out = (await r.json())?.choices?.[0]?.message?.content?.trim();
+  if (!out) throw new Error("custom empty");
+  return out;
+}
 async function translateChunk(text, src, target) {
+  if (trSettings().provider === "custom" && trSettings().customUrl) {
+    try { return await customTranslate(text, src, target); }
+    catch { /* fall back to built-in chain, never dead-end */ }
+  }
   try { return await serverTranslate(text, src, target); }
   catch { /* direct engines below as fallback */ }
   if ("Translator" in window) {
@@ -2106,7 +2144,9 @@ function infoSlideHTML(x, it) {
 function slideHTML(x, first, it) {
   if (x.t === "info") return `<div class="slide slide-info">${infoSlideHTML(x, it)}</div>`;
   if (x.t === "video") return `<div class="slide slide-demo">${slideFallbackHTML(it)}<video class="slide-media" src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" /* v185 windowed cards: no eager video */ data-load="slide" data-err="slide"></video></div>`;
-  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}" style="--slide-img:${esc(cssMediaUrl(x.u))}">${slideFallbackHTML(it)}<img class="slide-media" src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" /* v185 29-card window must not eager-load */ decoding="async" data-load="slide" data-err="slide"></div>`;
+  /* v257 blur-fill bg only on first slide: --slide-img on every
+     slide bypassed lazy loading (all originals downloaded) */
+  return `<div class="slide${x.k === "og" ? " slide-og" : x.k === "demo" || x.t === "gif" ? " slide-demo" : " slide-shot"}"${first ? ` style="--slide-img:${esc(cssMediaUrl(x.u))}"` : ""}>${slideFallbackHTML(it)}<img class="slide-media" src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="slide" data-err="slide"></div>`;
 }
 function summarySources(it) {
   /* ordered by content language; summary_zh is a candidate only for
@@ -3168,6 +3208,10 @@ function netRoutePref() {
    until the body is consumed (or the deadline aborts it). */
 async function fetchTimeout(url, opts = {}, ms = 9000) {
   const ctl = new AbortController();
+  if (opts.signal) { /* v257 caller cancellation (search/readme race) */
+    if (opts.signal.aborted) ctl.abort();
+    else opts.signal.addEventListener("abort", () => ctl.abort(), { once: true });
+  }
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
     const hdrs = String(url).startsWith("/api/")
@@ -3413,18 +3457,18 @@ function readmeMeaningful(md) {
 function readmeSummaryText(d) { return smartSummaryText(d) || T.noSummary; }
 /* v227 raw README CN fallback: direct raw.githubusercontent,
    then same-origin /api/media proxy (allowlisted raw host). */
-async function rawTextFetch(url, ms = 6000) {
+async function rawTextFetch(url, ms = 6000, signal) {
   const route = netRoutePref();
-  if (route === "cn") return fetchTimeout("/api/media?u=" + encodeURIComponent(url), {}, 9000);
+  if (route === "cn") return fetchTimeout("/api/media?u=" + encodeURIComponent(url), { signal }, 9000);
   try {
-    const res = await fetchTimeout(url, {}, ms);
+    const res = await fetchTimeout(url, { signal }, ms);
     if (res.ok) return res;
     if (res.status === 404) return res;
     if (route === "global") return res;
   } catch (error) {
     if (route === "global") throw error;
   }
-  return fetchTimeout("/api/media?u=" + encodeURIComponent(url), {}, 9000);
+  return fetchTimeout("/api/media?u=" + encodeURIComponent(url), { signal }, 9000);
 }
 const readmeLangCache = new Map();
 async function fetchLocalizedSummary(full, branch) {
@@ -3432,7 +3476,7 @@ async function fetchLocalizedSummary(full, branch) {
   const key = full + "|" + pref;
   if (readmeLangCache.has(key)) return readmeLangCache.get(key);
   let out = null;
-  for (const name of readmeLocalizedCandidates(pref)) {
+  for (const name of readmeLocalizedCandidates(pref).slice(0, 2)) { /* v257 was 9 serial probes */
     try {
       const res = await rawTextFetch(
         `https://raw.githubusercontent.com/${full}/${branch}/${name}`, 6000);
@@ -3714,8 +3758,7 @@ async function loadFeedPool(force = false) {
        raw pool between deploys; if >90min old, fetch raw behind the
        already-rendered first screen and swap the pool for the next
        channel/refresh. Never blocks, never throws. */
-    if (Date.now() - Date.parse(data.generated_at) > 90 * 60000 &&
-        Date.now() - Date.parse(data.generated_at) <= FEED_STALE_MS * 4) {
+    if (Date.now() - Date.parse(data.generated_at) > 90 * 60000) { /* v257 any age upgrades */
       fetchFeed(FEED_URLS[2]).then((raw) => {
         if (Date.parse(raw.generated_at) > Date.parse(pool.generated_at))
           applyPool(raw);
@@ -5116,28 +5159,54 @@ async function translateMarkdown(md) {
    candidate list downloading the same README again. One promise
    per repo|branch|pref; evicted on settle (no stale result cache). */
 const readmeInflight = new Map();
+const readmeCache = new Map(); /* v257 LRU: reopen = 0 requests */
 function fetchReadmeMd(detail) {
   const pref = readmePreferredLang();
   const key = `${detail.full_name}|${detail.default_branch || "main"}|${pref}`;
+  if (readmeCache.has(key)) {
+    const hit = readmeCache.get(key);
+    readmeCache.delete(key); readmeCache.set(key, hit);
+    return Promise.resolve(hit);
+  }
   if (readmeInflight.has(key)) return readmeInflight.get(key);
   const localized = new Set(readmeLocalizedCandidates(pref));
   const p = (async () => {
-    /* v252 candidates race in parallel, preference order decides:
-       serial probing paid an 8s timeout per missing localized name
-       on CN links before README.md even started. */
-    const names = readmeCandidates();
-    const settled = await Promise.allSettled(names.map(async (name) => {
-      const res = await rawTextFetch(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, 8000);
+    /* v257 request discipline: was 15 parallel candidates waiting
+       for the slowest. Now localized[0] vs README.md race, first
+       meaningful wins (700ms grace for localized), losers aborted;
+       exotic names only if both miss. Max 3 requests. */
+    const ctl = new AbortController();
+    const tryName = async (name) => {
+      const res = await rawTextFetch(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, 7000, ctl.signal);
       if (!res.ok) return null;
       const md = (await res.text()).slice(0, 300000);
       if (!readmeMeaningful(md)) return null;
       const fileLang = readmeContentLang(md);
       if (localized.has(name) && fileLang && fileLang !== pref) return null;
       return { name, md, fileLang, localized: localized.has(name), pref };
-    }));
-    for (const s of settled)
-      if (s.status === "fulfilled" && s.value) return s.value;
-    return null;
+    };
+    const first = readmeLocalizedCandidates(pref)[0];
+    const locP = first ? tryName(first).catch(() => null) : Promise.resolve(null);
+    const mainP = tryName("README.md").catch(() => null);
+    let got = await Promise.race([locP, mainP.then(async (m) => {
+      if (!m) return locP;
+      const loc = await Promise.race([locP,
+        new Promise((r) => setTimeout(() => r(null), 700))]);
+      return loc || m;
+    })]);
+    if (!got) got = await locP || await mainP;
+    if (!got) {
+      for (const name of ["docs/README.md", "README.markdown"]) {
+        got = await tryName(name).catch(() => null);
+        if (got) break;
+      }
+    }
+    ctl.abort();
+    if (got) {
+      readmeCache.set(key, got);
+      while (readmeCache.size > 24) readmeCache.delete(readmeCache.keys().next().value);
+    }
+    return got;
   })();
   readmeInflight.set(key, p);
   p.finally(() => { if (readmeInflight.get(key) === p) readmeInflight.delete(key); });
@@ -5227,10 +5296,18 @@ async function loadReadmeInto(el, detail) {
   const got = await Promise.race([fetchReadmeMd(detail).catch(() => null),
     new Promise((r) => setTimeout(() => r(null), 6000))]); /* v256 skeleton never stuck */
   if (stale()) return;
+  el.removeAttribute("aria-busy"); /* v257 */
   if (!got) {
     el.innerHTML = `<p class="readme-empty">${LANG === "zh"
-      ? "README 暂时没加载出来，智能总结在上面，稍后再试。"
-      : "README could not load right now; the summary above still works."}</p>`;
+      ? "README 暂时没加载出来，智能总结在上面。"
+      : "README could not load right now; the summary above still works."}</p>
+      <button class="readme-expand" type="button" data-readme-retry>${
+        LANG === "zh" ? "重试" : "Retry"}</button>`;
+    el.querySelector("[data-readme-retry]")?.addEventListener("click", () => {
+      readmeCache.delete(`${detail.full_name}|${detail.default_branch || "main"}|${readmePreferredLang()}`);
+      el.innerHTML = `<div class="rd-skel"><span></span><span></span><span></span></div>`;
+      loadReadmeInto(el, detail);
+    });
     return;
   }
   const { name, md, fileLang, pref } = got;
@@ -5312,7 +5389,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
     <div class="gallery">${slides.map((x) => `
       <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
         ${x.t === "video"
-          ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline ${reducedMotion ? "" : "autoplay"} preload="metadata" data-autoplay-video data-load="gallery" data-err="gallery"></video>`
+          ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="none" data-autoplay-video data-load="gallery" data-err="gallery"></video>`
           : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
@@ -5898,12 +5975,10 @@ function showView(name) {
     if (stranded) VIEW_ELS[name]?.focus({ preventScroll: true });
   }
   if (changed && !reducedMotion) {
-    const el = VIEW_ELS[name];
-    if (el) {
-      el.classList.remove("view-enter"); void el.offsetWidth;
-      el.classList.add("view-enter");
-      setTimeout(() => el.classList.remove("view-enter"), 420);
-    }
+    /* v257 secondary motion: no forced reflow, blur paused
+       during the single page-shell animation */
+    document.body.classList.add("view-switching");
+    setTimeout(() => document.body.classList.remove("view-switching"), 300);
   }
 }
 function setNavLabels() { backPill.innerHTML = ICONS.back + `<span>${T.backToProfile}</span>`; }
@@ -6155,11 +6230,25 @@ async function openProfileOnce(login, push = true, tab = "works") {
 
 function wireWorkTiles(root, items) {
   const byFull = new Map(items.map((it) => [it.full_name, it]));
+  /* v257 true lazy: was assigning src to every tile immediately
+     (100 OG images on profile/search). IO gates the download. */
+  const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) {
+      io.unobserve(e.target);
+      const it = byFull.get(e.target.dataset.full);
+      const img = e.target.querySelector(".work-og img");
+      if (it && img && !img.src) wireCover(img, coverSources(it), (ok) =>
+        e.target.querySelector(".work-og").classList.toggle("has-img", ok));
+    }
+  }, { rootMargin: "600px" }) : null;
   root.querySelectorAll(".work-tile").forEach((tile) => {
-    const it = byFull.get(tile.dataset.full);
-    const img = tile.querySelector(".work-og img");
-    if (it && img) wireCover(img, coverSources(it), (ok) =>
-      tile.querySelector(".work-og").classList.toggle("has-img", ok));
+    if (io) io.observe(tile);
+    else {
+      const it = byFull.get(tile.dataset.full);
+      const img = tile.querySelector(".work-og img");
+      if (it && img) wireCover(img, coverSources(it), (ok) =>
+        tile.querySelector(".work-og").classList.toggle("has-img", ok));
+    }
   });
 }
 function workTile(it) {
@@ -6611,6 +6700,19 @@ function renderSettings() {
         ${[["system", T.trFollowUi], ["zh", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"], ["ru", "Русский"]].map(([id, label]) =>
           `<button data-trtarget="${id}" class="${trSettings().target === id ? "active" : ""}" aria-pressed="${trSettings().target === id}">${label}</button>`).join("")}
       </div>
+      <div class="segmented" role="group" aria-label="${LANG === "zh" ? "翻译服务商" : "Translation provider"}">
+        ${[["auto", LANG === "zh" ? "内置自动" : "Built-in"], ["custom", LANG === "zh" ? "自定义服务商" : "Custom provider"]].map(([id, label]) =>
+          `<button data-trprovider="${id}" class="${trSettings().provider === id ? "active" : ""}" aria-pressed="${trSettings().provider === id}">${label}</button>`).join("")}
+      </div>
+      ${trSettings().provider === "custom" ? `
+      <label class="settings-field"><span>API ${LANG === "zh" ? "地址" : "URL"} (OpenAI ${LANG === "zh" ? "兼容" : "compatible"})</span>
+        <input id="trCustomUrl" type="url" inputmode="url" placeholder="https://api.example.com/v1" value="${esc(trSettings().customUrl)}"></label>
+      <label class="settings-field"><span>${LANG === "zh" ? "模型" : "Model"}</span>
+        <input id="trCustomModel" type="text" placeholder="gpt-4o-mini" value="${esc(trSettings().customModel)}"></label>
+      <label class="settings-field"><span>API Key</span>
+        <input id="trCustomKey" type="password" autocomplete="off" placeholder="sk-…" value="${esc(trSettings().customKey)}"></label>
+      <button class="settings-row-btn" id="trCustomTest">${LANG === "zh" ? "保存并测试" : "Save and test"}</button>
+      <p class="legal rec-note">${LANG === "zh" ? "Key 只存在这台设备，浏览器直连你填的服务商，不经过本站服务器；失败自动回退内置翻译。" : "Key stays on this device; your browser calls the provider directly, never via our server. Failures fall back to built-in."}</p>` : ""}
     </div>
     <h3 class="settings-title">${T.topChannels}</h3>
     <div class="settings-card">
@@ -6701,6 +6803,29 @@ function renderSettings() {
       renderSettings();
       markFeedDirty(); /* v183 was background loadFeed under settings */
     }));
+  settingsEl.querySelectorAll("[data-trprovider]").forEach((b) =>
+    b.addEventListener("click", () => {
+      store.set("trSettings", { ...trSettings(), provider: b.dataset.trprovider });
+      _trCache = null; bumpTrEpoch(); renderSettings(); markFeedDirty();
+    }));
+  $("#trCustomTest")?.addEventListener("click", async (e) => {
+    const url = $("#trCustomUrl")?.value.trim() || "";
+    const model = $("#trCustomModel")?.value.trim() || "";
+    const key = $("#trCustomKey")?.value.trim() || "";
+    store.set("trSettings", { ...trSettings(), provider: "custom",
+      customUrl: url, customModel: model, customKey: key });
+    _trCache = null; bumpTrEpoch();
+    e.currentTarget.disabled = true;
+    try {
+      const out = await customTranslate("Hello, open source world", "en",
+        { base: "zh", code: "zh-CN" });
+      toast((LANG === "zh" ? "自定义翻译可用：" : "Custom works: ") + out.slice(0, 40));
+      markFeedDirty();
+    } catch {
+      toast(LANG === "zh" ? "自定义服务商没通，已保存，翻译会自动回退内置"
+        : "Custom provider unreachable; saved, built-in fallback stays on");
+    } finally { e.currentTarget.disabled = false; }
+  });
   settingsEl.querySelectorAll("[data-rec]").forEach((b) =>
     b.addEventListener("click", () => {
       const [key, v] = b.dataset.rec.split(":");
@@ -7816,7 +7941,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=256");
+  const { qrMatrix } = await import("/qr.js?v=257");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

@@ -10,21 +10,23 @@ import {
 } from "../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
-  const q = strictQuery(request, { all: "plain" });
-  if (!q || q.size > 1 || (q.has("all") && q.get("all") !== "1"))
+  const q = strictQuery(request, { all: "plain", page: "plain" });
+  const page = q?.has("page") ? Number(q.get("page")) : 1;
+  if (!q || q.size > 2 || (q.has("all") && q.get("all") !== "1") ||
+      !Number.isSafeInteger(page) || page < 1 || page > 20)
     return json({ error: "bad param" }, 400);
   const gate = await sessionGate(env, request, { privateGet: true });
   if (gate.response) return gate.response;
   const all = q.has("all");
-  return attachGate(await coalescePrivate(`notifications:${await tokenSlot(gate.sess)}:${all ? 1 : 0}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
-    () => listNotifications(gate.sess, all),
+  return attachGate(await coalescePrivate(`notifications:${await tokenSlot(gate.sess)}:${all ? 1 : 0}:${page}`, 0,
+    () => listNotifications(gate.sess, all, page),
     { uid: gate.sess.uid, charges: [["read", 1]] }), gate); /* v191 */
 }
 
-async function listNotifications(sess, all) {
+async function listNotifications(sess, all, page = 1) {
   const deadline = makeDeadline(HANDLER_BUDGET_MS.notifications); /* v191 */
   const res = await ghFetch(sess.token,
-    `/notifications?all=${all}&per_page=50`, { deadline });
+    `/notifications?all=${all}&per_page=50&page=${page}`, { deadline });
   if (!res.ok) return githubError(res);
   const raw = await res.json().catch(() => null);
   if (!Array.isArray(raw)) return json({ error: "github shape" }, 502);
@@ -50,7 +52,7 @@ async function listNotifications(sess, all) {
      another page exists the true unread total may be higher —
      say so instead of presenting a capped number as exact. */
   const hasMore = /rel="next"/.test(res.headers.get("link") || "");
-  return json({ items, unread, unread_capped: hasMore, has_more: hasMore });
+  return json({ items, unread, unread_capped: hasMore, has_more: hasMore, page });
 }
 
 export async function onRequestPatch({ request, env }) {
@@ -60,7 +62,7 @@ export async function onRequestPatch({ request, env }) {
   const sess = gate.sess;
   const body = await readJsonBody(request);
   if (!body) return attachGate(json({ error: "bad json" }, 400), gate);
-  if (Object.keys(body).some((k) => k !== "id"))
+  if (Object.keys(body).some((k) => !["id", "last_read_at"].includes(k)))
     return attachGate(json({ error: "bad field" }, 400), gate);
   /* v158: {} means mark-all; a present-but-invalid id is a 400, never
      silently upgraded to mark-all-read. v183: id type is strict —
@@ -76,7 +78,13 @@ export async function onRequestPatch({ request, env }) {
   const path = hasId ? `/notifications/threads/${threadId}` : "/notifications";
   /* v178: GitHub mark-all-read is PUT /notifications; PATCH is only
      for a single thread. PUT may answer 202 (async) — res.ok covers. */
-  const res = await ghFetch(sess.token, path, { method: hasId ? "PATCH" : "PUT" });
+  /* v257 mark-all carries last_read_at so notifications that
+     arrived after the list was read are not silently marked. */
+  const lra = typeof body.last_read_at === "string" &&
+    /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(body.last_read_at) ? body.last_read_at : null;
+  const res = await ghFetch(sess.token, path, { method: hasId ? "PATCH" : "PUT",
+    ...(!hasId && lra ? { body: JSON.stringify({ last_read_at: lra }),
+      headers: { "Content-Type": "application/json" } } : {}) });
   if (!res.ok && res.status !== 205) return attachGate(githubError(res), gate);
   invalidatePrivate(`notifications:${sess.uid}:`);
   return attachGate(json({ ok: true }), gate);

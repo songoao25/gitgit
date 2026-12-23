@@ -161,7 +161,7 @@ async function commentsGetInner({ request, env }, { precharged = false } = {}) {
     if (q.get("held") !== "1") return json({ error: "bad param" }, 400);
     const gate = await sessionGate(env, request, { privateGet: true });
     if (gate.response) return gate.response;
-    if (!isOwner(gate.sess)) return json({ error: "forbidden" }, 403);
+    if (!isOwner(gate.sess)) return attachGate(json({ error: "forbidden" }, 403), gate); /* v257 cookie */
     const heldRetry = chargeUid(gate.sess.uid, [["read", 2]]); /* v203 verify+2 D1 */
     if (heldRetry !== null) return attachGate(rateLimitedResponse(heldRetry), gate);
     /* v183: owner queue needs a live token for the owner uid,
@@ -444,7 +444,7 @@ async function commentsPost({ request, env }) {
   if (typeof repo === "string" && LEGACY_NEWS_RE.test(repo))
     repo = "news:" + repo.slice(5); /* v187 old clients cannot revive legacy key */
   const text = typeof body.body === "string" ? body.body.trim() : "";
-  if (!validCommentKey(repo)) return json({ error: "bad repo" }, 400);
+  if (!validCommentKey(repo)) return attachGate(json({ error: "bad repo" }, 400), gate);
   if (!text || text.length > 500) return attachGate(json({ error: "bad body" }, 400), gate);
   const parentId = body.parent_id === undefined || body.parent_id === null
     ? null : commentId(body.parent_id);
@@ -455,7 +455,7 @@ async function commentsPost({ request, env }) {
     `SELECT id FROM comments WHERE id=? AND lower(repo) IN (${parentMarks})
        AND status='visible' AND parent_id IS NULL`)
     .bind(parentId, ...parentKeys).first());
-  if (!(await parentOk())) return json({ error: "bad parent" }, 400);
+  if (!(await parentOk())) return attachGate(json({ error: "bad parent" }, 400), gate);
   /* v221 idempotent create: a retry after a dropped response used
      to double-post. Same uid+repo+parent+body inside 120s returns
      the existing row; the INSERT re-checks atomically below. */
@@ -500,7 +500,7 @@ async function commentsPost({ request, env }) {
       .bind(sess.uid, repo, text, parentId, parentId, now - 120000).first();
     if (raced) return attachGate(json({ ok: true, duplicate: true,
       held: raced.status === "held", id: raced.id, comment: null }), gate);
-    if (!(await parentOk())) return json({ error: "bad parent" }, 400);
+    if (!(await parentOk())) return attachGate(json({ error: "bad parent" }, 400), gate);
     return attachGate(rateLimitedResponse(await windowRetry(
       env, "comments", sess.uid, [[3, 60000], [20, 3600000]], now)), gate); /* v203 */
   }
