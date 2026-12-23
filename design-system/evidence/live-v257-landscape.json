@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:24:49+08:00",
+  "method": "ego-browser 2.3.1 + CDP Emulation.setDeviceMetricsOverride on live v257; 4 landscape/short viewports x light/dark; 240ms settle; measured overflow and topbar/card/rail rects",
+  "url": "https://gitgit.songsong.win/",
+  "results": [
+    {
+      "width": 844,
+      "height": 390,
+      "theme": "light",
+      "innerWidth": 844,
+      "innerHeight": 390,
+      "docSW": 844,
+      "bodySW": 844,
+      "docSH": 390,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 844,
+        "b": 76,
+        "w": 844,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 844,
+        "b": 390,
+        "w": 844,
+        "h": 390
+      },
+      "rail": {
+        "l": 772,
+        "t": 120,
+        "r": 840,
+        "b": 382,
+        "w": 68,
+        "h": 262
+      },
+      "view": "home"
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "theme": "dark",
+      "innerWidth": 844,
+      "innerHeight": 390,
+      "docSW": 844,
+      "bodySW": 844,
+      "docSH": 390,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 844,
+        "b": 76,
+        "w": 844,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 844,
+        "b": 390,
+        "w": 844,
+        "h": 390
+      },
+      "rail": {
+        "l": 772,
+        "t": 120,
+        "r": 840,
+        "b": 382,
+        "w": 68,
+        "h": 262
+      },
+      "view": "home"
+    },
+    {
+      "width": 900,
+      "height": 500,
+      "theme": "light",
+      "innerWidth": 900,
+      "innerHeight": 500,
+      "docSW": 900,
+      "bodySW": 900,
+      "docSH": 500,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 900,
+        "b": 76,
+        "w": 900,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 900,
+        "b": 500,
+        "w": 900,
+        "h": 500
+      },
+      "rail": {
+        "l": 828,
+        "t": 230,
+        "r": 896,
+        "b": 492,
+        "w": 68,
+        "h": 262
+      },
+      "view": "home"
+    },
+    {
+      "width": 900,
+      "height": 500,
+      "theme": "dark",
+      "innerWidth": 900,
+      "innerHeight": 500,
+      "docSW": 900,
+      "bodySW": 900,
+      "docSH": 500,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 900,
+        "b": 76,
+        "w": 900,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "t": 0,
+        "r": 900,
+        "b": 500,
+        "w": 900,
+        "h": 500
+      },
+      "rail": {
+        "l": 828,
+        "t": 230,
+        "r": 896,
+        "b": 492,
+        "w": 68,
+        "h": 262
+      },
+      "view": "home"
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "theme": "light",
+      "innerWidth": 1024,
+      "innerHeight": 600,
+      "docSW": 1024,
+      "bodySW": 1024,
+      "docSH": 600,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 220,
+        "b": 600,
+        "w": 220,
+        "h": 600
+      },
+      "card": {
+        "l": 220,
+        "t": 0,
+        "r": 708,
+        "b": 600,
+        "w": 488,
+        "h": 600
+      },
+      "rail": {
+        "l": 0,
+        "t": 0,
+        "r": 0,
+        "b": 0,
+        "w": 0,
+        "h": 0
+      },
+      "view": "home"
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "theme": "dark",
+      "innerWidth": 1024,
+      "innerHeight": 600,
+      "docSW": 1024,
+      "bodySW": 1024,
+      "docSH": 600,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 220,
+        "b": 600,
+        "w": 220,
+        "h": 600
+      },
+      "card": {
+        "l": 220,
+        "t": 0,
+        "r": 708,
+        "b": 600,
+        "w": 488,
+        "h": 600
+      },
+      "rail": {
+        "l": 0,
+        "t": 0,
+        "r": 0,
+        "b": 0,
+        "w": 0,
+        "h": 0
+      },
+      "view": "home"
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "theme": "light",
+      "innerWidth": 1280,
+      "innerHeight": 720,
+      "docSW": 1280,
+      "bodySW": 1280,
+      "docSH": 720,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 252,
+        "b": 720,
+        "w": 252,
+        "h": 720
+      },
+      "card": {
+        "l": 252,
+        "t": 0,
+        "r": 920,
+        "b": 720,
+        "w": 668,
+        "h": 720
+      },
+      "rail": {
+        "l": 0,
+        "t": 0,
+        "r": 0,
+        "b": 0,
+        "w": 0,
+        "h": 0
+      },
+      "view": "home"
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "theme": "dark",
+      "innerWidth": 1280,
+      "innerHeight": 720,
+      "docSW": 1280,
+      "bodySW": 1280,
+      "docSH": 720,
+      "overflowX": false,
+      "overflowY": false,
+      "topbar": {
+        "l": 0,
+        "t": 0,
+        "r": 252,
+        "b": 720,
+        "w": 252,
+        "h": 720
+      },
+      "card": {
+        "l": 252,
+        "t": 0,
+        "r": 920,
+        "b": 720,
+        "w": 668,
+        "h": 720
+      },
+      "rail": {
+        "l": 0,
+        "t": 0,
+        "r": 0,
+        "b": 0,
+        "w": 0,
+        "h": 0
+      },
+      "view": "home"
+    }
+  ],
+  "summary": "8/8: no horizontal/vertical document overflow; topbar/card/rail inside viewport; at 1024+ desktop layout rail elements are hidden (rect 0), vertical topbar 0..height."
+}
