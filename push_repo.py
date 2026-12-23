@@ -169,6 +169,7 @@ FILES = [
     "design-system/evidence/live-v257-theme-probe.json",
     "design-system/evidence/live-v257-interactions.json",
     "design-system/evidence/live-v257-focus-restore.json",
+    "design-system/evidence/live-v257-multisize.json",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)

@@ -186,6 +186,7 @@ design-system/
 - ✅ 运行时聚合：`build-runtime.mjs` 把 7 个生成的 JS 库（icons/motion/gestures/actions/files/components/interactions）合成 `generated/runtime.js`（33 KB），`--check` 拒绝漂移；在干净 VM 中执行 runtime.js 冒烟验证 7 个命名空间（25 icons/3 springs/5 ranks/11 actions/11 files/16 components/7 interactions）；`tests/design-system.mjs` 现 59 项通过。
 - ✅ P5c 本地/同源操作：actions 扩到 18 个（新增 share、copy-link、later-toggle、block-author、translate=/api/translate、theme-set、language-set），每条带 live app.js 证据并由 build-actions 校验；`tests/design-system.mjs` 现 60 项通过。
 - ✅ 总登记：`design-system/manifest.json` 以单文件列出 tokens + 九库的 manifest/builder/生成物/状态/版本与统一测试命令；`tests/design-system.mjs` 现 56 项通过并校验登记路径/版本闭合。
+- ✅ 多尺寸 live 扫描：ego-browser 在 live v257 用 CDP 设 360/390/760/1024/1280/1440 六视口 × 明暗共 12 点，**0 横向溢出**、topbar/card 均在视口内；证据 `evidence/live-v257-multisize.json`；`tests/design-system.mjs` 现 65 项通过。
 - ✅ P1b（预接入，真浏览器）：用 ego-browser 在 live v257 采 `getComputedStyle`（显式 dark/light），静态 19 色 + 7 圆角 **52/52 与 tokens 种子相等**（证据 `evidence/live-v257-computed.json`）；`--amb-a/b/c` 是 app.js L2635 运行时 setProperty 动态覆盖，不纳入静态等式并已注明；`tests/design-system.mjs` 现 61 项通过。接入后仍需复测截图 diff。
 - ⏭️ 未做：接入后真实 computed/截图 diff（P1b 收口）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标/动效/手势接入站点与运行时（本分支只到源库+生成器+清单+CI 门）、品牌图标、16 keyframes/时长/交互 P3b、组件/文件 P4、轮播/频道/下拉刷新/竖刷手势阈值、P5c 本地动作/失败回滚、旧文档归档 P6。
 

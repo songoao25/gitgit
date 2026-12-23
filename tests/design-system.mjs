@@ -239,6 +239,9 @@ const evidence = JSON.parse(readFileSync(join(root, 'design-system/evidence/live
 const normColor = (v) => { if (typeof v !== 'string') return v; if (/^#[0-9a-f]{3,8}$/i.test(v)) return v.toLowerCase(); const m = v.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/); return m ? '#' + m.slice(1, 4).map((x) => Number(x).toString(16).padStart(2, '0')).join('') : v; };
 const staticColorKeys = Object.keys(colors).filter((k) => !k.startsWith('amb-'));
 const themeProbe = JSON.parse(readFileSync(join(root, 'design-system/evidence/live-v257-theme-probe.json'), 'utf8'));
+const multi = JSON.parse(readFileSync(join(root, 'design-system/evidence/live-v257-multisize.json'), 'utf8'));
+const multiOk = multi.results.length === 12 && new Set(multi.results.map((r) => r.width + 'x' + r.height + ':' + r.theme)).size === 12 && multi.results.every((r) => r.overflowX === false && r.docScrollWidth <= r.innerWidth + 1 && r.bodyScrollWidth <= r.innerWidth + 1 && r.topbar && r.topbar.l >= 0 && r.topbar.r <= r.innerWidth + 1 && r.card && r.card.l >= 0 && r.card.r <= r.innerWidth + 1);
+check('multi-size: live v257 6 viewports x light/dark = 12 points, no horizontal overflow, topbar/card inside viewport', multiOk);
 const focusObs = JSON.parse(readFileSync(join(root, 'design-system/evidence/live-v257-focus-restore.json'), 'utf8'));
 check('P4c: live v257 login sheet focus restore verified (open from #authBtn, Escape returns focus to #authBtn)', focusObs.observation.opened === true && focusObs.observation.openState.sheetHidden === false && focusObs.observation.openState.sheetRole === 'dialog' && focusObs.observation.openState.active && focusObs.observation.openState.active.id === 'sheetBody' && focusObs.observation.sheetHiddenAfter === true && focusObs.observation.afterEscapeActive && focusObs.observation.afterEscapeActive.id === 'authBtn');
 const interObs = JSON.parse(readFileSync(join(root, 'design-system/evidence/live-v257-interactions.json'), 'utf8'));

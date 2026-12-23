@@ -1,0 +1,369 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:22:45+08:00",
+  "method": "ego-browser 2.3.1 + CDP Emulation.setDeviceMetricsOverride on live v257; 6 viewports x light/dark; after 220ms layout settle; measured documentElement.scrollWidth vs innerWidth and topbar/card rects",
+  "url": "https://gitgit.songsong.win/",
+  "results": [
+    {
+      "width": 360,
+      "height": 800,
+      "theme": "light",
+      "innerWidth": 360,
+      "innerHeight": 800,
+      "docScrollWidth": 360,
+      "bodyScrollWidth": 360,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 360,
+        "w": 360,
+        "h": 68
+      },
+      "card": {
+        "l": 0,
+        "r": 360,
+        "w": 360,
+        "h": 800
+      },
+      "feed": {
+        "l": 0,
+        "r": 360,
+        "w": 360,
+        "h": 800
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "theme": "dark",
+      "innerWidth": 360,
+      "innerHeight": 800,
+      "docScrollWidth": 360,
+      "bodyScrollWidth": 360,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 360,
+        "w": 360,
+        "h": 68
+      },
+      "card": {
+        "l": 0,
+        "r": 360,
+        "w": 360,
+        "h": 800
+      },
+      "feed": {
+        "l": 0,
+        "r": 360,
+        "w": 360,
+        "h": 800
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 390,
+        "w": 390,
+        "h": 68
+      },
+      "card": {
+        "l": 0,
+        "r": 390,
+        "w": 390,
+        "h": 844
+      },
+      "feed": {
+        "l": 0,
+        "r": 390,
+        "w": 390,
+        "h": 844
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 390,
+        "w": 390,
+        "h": 68
+      },
+      "card": {
+        "l": 0,
+        "r": 390,
+        "w": 390,
+        "h": 844
+      },
+      "feed": {
+        "l": 0,
+        "r": 390,
+        "w": 390,
+        "h": 844
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 760,
+      "height": 900,
+      "theme": "light",
+      "innerWidth": 760,
+      "innerHeight": 900,
+      "docScrollWidth": 760,
+      "bodyScrollWidth": 760,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 760,
+        "w": 760,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "r": 760,
+        "w": 760,
+        "h": 900
+      },
+      "feed": {
+        "l": 0,
+        "r": 760,
+        "w": 760,
+        "h": 900
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 760,
+      "height": 900,
+      "theme": "dark",
+      "innerWidth": 760,
+      "innerHeight": 900,
+      "docScrollWidth": 760,
+      "bodyScrollWidth": 760,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 760,
+        "w": 760,
+        "h": 76
+      },
+      "card": {
+        "l": 0,
+        "r": 760,
+        "w": 760,
+        "h": 900
+      },
+      "feed": {
+        "l": 0,
+        "r": 760,
+        "w": 760,
+        "h": 900
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "theme": "light",
+      "innerWidth": 1024,
+      "innerHeight": 768,
+      "docScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 220,
+        "w": 220,
+        "h": 768
+      },
+      "card": {
+        "l": 220,
+        "r": 708,
+        "w": 488,
+        "h": 768
+      },
+      "feed": {
+        "l": 0,
+        "r": 1024,
+        "w": 1024,
+        "h": 768
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "theme": "dark",
+      "innerWidth": 1024,
+      "innerHeight": 768,
+      "docScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 220,
+        "w": 220,
+        "h": 768
+      },
+      "card": {
+        "l": 220,
+        "r": 708,
+        "w": 488,
+        "h": 768
+      },
+      "feed": {
+        "l": 0,
+        "r": 1024,
+        "w": 1024,
+        "h": 768
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 1280,
+      "height": 820,
+      "theme": "light",
+      "innerWidth": 1280,
+      "innerHeight": 820,
+      "docScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 252,
+        "w": 252,
+        "h": 820
+      },
+      "card": {
+        "l": 252,
+        "r": 920,
+        "w": 668,
+        "h": 820
+      },
+      "feed": {
+        "l": 0,
+        "r": 1280,
+        "w": 1280,
+        "h": 820
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 1280,
+      "height": 820,
+      "theme": "dark",
+      "innerWidth": 1280,
+      "innerHeight": 820,
+      "docScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 252,
+        "w": 252,
+        "h": 820
+      },
+      "card": {
+        "l": 252,
+        "r": 920,
+        "w": 668,
+        "h": 820
+      },
+      "feed": {
+        "l": 0,
+        "r": 1280,
+        "w": 1280,
+        "h": 820
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "theme": "light",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 252,
+        "w": 252,
+        "h": 900
+      },
+      "card": {
+        "l": 252,
+        "r": 1040,
+        "w": 788,
+        "h": 900
+      },
+      "feed": {
+        "l": 0,
+        "r": 1440,
+        "w": 1440,
+        "h": 900
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "theme": "dark",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "docScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "overflowX": false,
+      "topbar": {
+        "l": 0,
+        "r": 252,
+        "w": 252,
+        "h": 900
+      },
+      "card": {
+        "l": 252,
+        "r": 1040,
+        "w": 788,
+        "h": 900
+      },
+      "feed": {
+        "l": 0,
+        "r": 1440,
+        "w": 1440,
+        "h": 900
+      },
+      "hs": "0px",
+      "title": "gitgit — Swipe GitHub like a feed"
+    }
+  ],
+  "summary": "12/12 data points: no horizontal overflow (docScrollWidth == innerWidth); topbar and card rects inside viewport; mobile 360/390/760 vs desktop 1024/1280/1440 switch layout."
+}
