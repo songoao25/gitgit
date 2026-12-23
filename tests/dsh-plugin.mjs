@@ -139,6 +139,8 @@ check('native-first entries, web opt-in, safe area and network route', () => {
   assert.ok(js.includes("webOpen: false") && js.includes("netRoute: 'auto'"));
   assert.ok(js.includes("'?ggnet=' + netRoute + '&gglang=' + siteLang"));
   assert.ok(js.includes("host.style.paddingTop = r.left < 96 ? '56px' : '0px'") && js.includes('border-radius:16px') && js.includes('ResizeObserver'));
+  assert.ok(js.includes("SITE_MIRROR = 'https://gitgit.pages.dev/'") && js.includes('retryMirror'));
+  assert.ok(js.includes('did-finish-load') && !js.includes("did-stop-loading', () => { if (!cancelled) { setLoading(false); setProblem(null); } }"));
   assert.ok(js.includes("siteLang = (typeof document !== 'undefined' && (document.documentElement.lang || '').toLowerCase().startsWith('zh')) ? 'zh' : 'en'"));
   const app = readFileSync(path.join(root, 'site/app.js'), 'utf8');
   assert.ok(app.includes('function netRoutePref()'));
