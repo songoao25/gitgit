@@ -205,5 +205,23 @@ try {
   cres = spawnSync(node, [compBuild, '--out', join(cdir, 'out.js')], { encoding: 'utf8' });
   check('P4b: build-components deterministic', cres.status === 0 && readFileSync(join(cdir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/components.js'), 'utf8'));
 } finally { rmSync(cdir, { recursive: true, force: true }); }
+
+/* P4c interactions seed */
+const inter = JSON.parse(readFileSync(join(root, 'design-system/libraries/interactions/manifest.json'), 'utf8'));
+const compIds = new Set(comps.items.map((c) => c.id));
+check('P4c: 7 interaction patterns, unique ids, every literal evidence is present in its live file', inter.library === 'interactions' && inter.items.length === 7 && new Set(inter.items.map((i) => i.id)).size === 7 && inter.items.every((i) => i.evidence.length > 0 && i.evidence.every((e) => existsSync(join(root, e.file)) && readFileSync(join(root, e.file), 'utf8').includes(e.contains))));
+check('P4c: component/action refs exist, a11y + reducedMotion + trigger/states complete', inter.items.every((i) => i.components.every((c) => compIds.has(c)) && i.actions.every((a) => actionIds.has(a)) && i.a11y && Array.isArray(i.a11y.keyboard) && i.a11y.announcements && typeof i.a11y.focusRestore === 'boolean' && i.reducedMotion && i.trigger.length > 0 && i.states.length >= 2));
+const interBuild = join(root, 'design-system/build-interactions.mjs');
+let ires2 = spawnSync(node, [interBuild, '--check'], { encoding: 'utf8' });
+check('P4c: build-interactions --check passes (7 patterns + evidence + refs + drift)', ires2.status === 0 && /PASS design interactions check: 7 patterns/.test(ires2.stdout), (ires2.stderr || ires2.stdout).slice(0, 300));
+const idir2 = mkdtempSync(join(tmpdir(), 'gg-ds-interactions-'));
+try {
+  const out = join(idir2, 'interactions.js');
+  writeFileSync(out, readFileSync(join(root, 'design-system/generated/interactions.js'), 'utf8') + '\n/* tampered */\n');
+  ires2 = spawnSync(node, [interBuild, '--check', '--out', out], { encoding: 'utf8' });
+  check('P4c: build-interactions --check rejects drift', ires2.status !== 0 && /drift/.test(ires2.stderr), (ires2.stderr || ires2.stdout).slice(0, 200));
+  ires2 = spawnSync(node, [interBuild, '--out', join(idir2, 'out.js')], { encoding: 'utf8' });
+  check('P4c: build-interactions deterministic', ires2.status === 0 && readFileSync(join(idir2, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/interactions.js'), 'utf8'));
+} finally { rmSync(idir2, { recursive: true, force: true }); }
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');

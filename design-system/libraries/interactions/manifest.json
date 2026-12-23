@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "library": "interactions",
+  "version": "0.1.0",
+  "status": "draft-p4c-seed",
+  "owner": "Muse (patterns/implementation) / DSH (schema+audit)",
+  "updated": "2026-12-23",
+  "generatedFrom": "site/styles.css + site/app.js + site/index.html @ v255",
+  "$description": "交互库 P4c 种子：登记 7 个现行交互模式的触发/状态/无障碍/减动效/实现证据；真实键盘/焦点/读屏行为测试仍需逐项补齐。",
+  "items": [
+    {
+      "id": "focus-visible",
+      "title": {
+        "zh": "键盘焦点可见",
+        "en": "Visible keyboard focus"
+      },
+      "trigger": [
+        "keyboard"
+      ],
+      "states": [
+        "idle",
+        "focus-visible"
+      ],
+      "components": [
+        "button",
+        "icon-button",
+        "follow-button",
+        "search-box"
+      ],
+      "actions": [],
+      "a11y": {
+        "keyboard": [
+          "Tab"
+        ],
+        "announcements": "none",
+        "focusRestore": false
+      },
+      "reducedMotion": "unchanged",
+      "evidence": [
+        {
+          "file": "site/styles.css",
+          "contains": "button:focus-visible, a:focus-visible",
+          "note": "2px accent focus ring rule"
+        }
+      ]
+    },
+    {
+      "id": "keyboard-dismiss",
+      "title": {
+        "zh": "Esc 只关最上层",
+        "en": "Escape closes top layer"
+      },
+      "trigger": [
+        "keydown:Escape"
+      ],
+      "states": [
+        "open",
+        "closing"
+      ],
+      "components": [
+        "sheet"
+      ],
+      "actions": [],
+      "a11y": {
+        "keyboard": [
+          "Escape"
+        ],
+        "announcements": "none",
+        "focusRestore": true
+      },
+      "reducedMotion": "closing uses motion policy",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "if (!sheetEl.hidden && e.key === \"Escape\") { closeSheet(); return; }",
+          "note": "single Escape handler closes one stack level"
+        }
+      ]
+    },
+    {
+      "id": "toast-live",
+      "title": {
+        "zh": "结果播报不刷屏",
+        "en": "Live result announcement"
+      },
+      "trigger": [
+        "action-success",
+        "action-failure"
+      ],
+      "states": [
+        "hidden",
+        "showing"
+      ],
+      "components": [
+        "toast"
+      ],
+      "actions": [
+        "star",
+        "fork",
+        "follow",
+        "comment"
+      ],
+      "a11y": {
+        "keyboard": [],
+        "announcements": "polite",
+        "focusRestore": false
+      },
+      "reducedMotion": "fade only",
+      "evidence": [
+        {
+          "file": "site/index.html",
+          "contains": "id=\"toast\" role=\"status\" hidden",
+          "note": "polite status region"
+        }
+      ]
+    },
+    {
+      "id": "copy-feedback",
+      "title": {
+        "zh": "复制成功/失败都有回执",
+        "en": "Copy receipt and fallback"
+      },
+      "trigger": [
+        "pointer",
+        "keyboard"
+      ],
+      "states": [
+        "idle",
+        "copied",
+        "failed"
+      ],
+      "components": [
+        "button",
+        "icon-button"
+      ],
+      "actions": [],
+      "a11y": {
+        "keyboard": [
+          "Enter",
+          "Space"
+        ],
+        "announcements": "polite",
+        "focusRestore": false
+      },
+      "reducedMotion": "unchanged",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "async function copyText(text, okMsg)",
+          "note": "clipboard + fallback + toast"
+        }
+      ]
+    },
+    {
+      "id": "reduced-motion",
+      "title": {
+        "zh": "减弱动效即时生效",
+        "en": "Reduced motion is live"
+      },
+      "trigger": [
+        "media-query-change"
+      ],
+      "states": [
+        "reduced",
+        "full"
+      ],
+      "components": [],
+      "actions": [],
+      "a11y": {
+        "keyboard": [],
+        "announcements": "none",
+        "focusRestore": false
+      },
+      "reducedMotion": "disables positional motion; settle instantly",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "const reducedMotionMq = matchMedia(\"(prefers-reduced-motion: reduce)\")",
+          "note": "live change listener below"
+        }
+      ]
+    },
+    {
+      "id": "in-app-browser-login",
+      "title": {
+        "zh": "应用内浏览器登录提示",
+        "en": "In-app browser sign-in hint"
+      },
+      "trigger": [
+        "login-sheet-open"
+      ],
+      "states": [
+        "in-app",
+        "normal"
+      ],
+      "components": [
+        "sheet"
+      ],
+      "actions": [
+        "login"
+      ],
+      "a11y": {
+        "keyboard": [
+          "Tab"
+        ],
+        "announcements": "none",
+        "focusRestore": true
+      },
+      "reducedMotion": "unchanged",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "const inAppBrowser = /micromessenger|aweme|douyin|toutiao|qq\\/|weibo|alipayclient/i",
+          "note": "guides out to system browser / code login"
+        }
+      ]
+    },
+    {
+      "id": "pressed-toggle",
+      "title": {
+        "zh": "可切换按钮状态同步",
+        "en": "Toggle pressed state sync"
+      },
+      "trigger": [
+        "pointer",
+        "keyboard"
+      ],
+      "states": [
+        "idle",
+        "pending",
+        "pressed"
+      ],
+      "components": [
+        "follow-button",
+        "rail-actions"
+      ],
+      "actions": [
+        "star",
+        "follow"
+      ],
+      "a11y": {
+        "keyboard": [
+          "Enter",
+          "Space"
+        ],
+        "announcements": "none",
+        "focusRestore": false
+      },
+      "reducedMotion": "unchanged",
+      "evidence": [
+        {
+          "file": "site/styles.css",
+          "contains": ".tr-toggle[aria-pressed=\"true\"]",
+          "note": "aria-pressed visual sync"
+        }
+      ]
+    }
+  ]
+}
