@@ -22,7 +22,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 # 2) compile + dex
 mkdir -p "$WORK/classes"
-javac -source 17 -target 17 -cp "$PLATFORM" -d "$WORK/classes" \
+javac -encoding UTF-8 -source 17 -target 17 -cp "$PLATFORM" -d "$WORK/classes" \
   $(find src "$WORK/gen" -name '*.java')
 "$BT/d8" --lib "$PLATFORM" --min-api 26 --output "$WORK" \
   $(find "$WORK/classes" -name '*.class')

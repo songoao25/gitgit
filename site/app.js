@@ -4,6 +4,11 @@
 /* v163 identity-by-uid: logins are renameable/re-registerable, so owner
    and "my comment" checks compare the immutable numeric GitHub id. */
 const OWNER_UID = 269614376; /* songoao25 */
+/* v268 android version single source (松松真机: 安装页还写 1.0.0):
+   install copy, button and download href all derive from this one
+   constant; guards lock it to AndroidManifest + app-version.json +
+   push FILES + the built APK, so a stale version cannot ship. */
+const APK_VERSION = "1.0.41";
 
 /* v137 manual language: system | zh | en, persisted, applies on reload */
 /* v243 DSH native host can pass its own UI language: ?gglang=zh|en (stored pref still wins) */
@@ -64,8 +69,8 @@ const STR = {
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
-    apkBody: "安卓专属安装包，包名 win.songsong.gitgit，全屏打开、深链直达作者主页。下载后点开安装，系统若拦「未知来源」，允许浏览器安装即可。版本 1.0.0，有新版会在这里更新链接。",
-    apkBtn: "下载 gitgit APK · v1.0.0",
+    apkBody: (v) => `安卓专属安装包，包名 win.songsong.gitgit，全屏打开、深链直达作者主页。下载后点开安装，系统若拦「未知来源」，允许浏览器安装即可。当前版本 ${v}，装好后有新版会在 App 里自动提示更新。`,
+    apkBtn: (v) => `下载 gitgit APK · v${v}`,
     xapkSteps: "XAPK 安装教程：先装一个 XAPK 安装器（如 APKPure 客户端或 SAI），用它打开下载的 .xapk 文件，按提示完成；普通 .apk 直接点开装。装完核对包名 com.github.android 再登录。",
     addHomeNow: "现在添加到主屏幕", addHomeDone: "已经在主屏幕上了",
     addHomeIos: "iPhone（Safari）：点底部「分享」按钮 → 向下找到「添加到主屏幕」→ 点「添加」。",
@@ -136,8 +141,8 @@ const STR = {
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
-    apkBody: "Android package win.songsong.gitgit, fullscreen with deep links to author pages. If Android blocks unknown sources, allow your browser to install. Version 1.0.0; new versions will update this link.",
-    apkBtn: "Download gitgit APK · v1.0.0",
+    apkBody: (v) => `Android package win.songsong.gitgit, fullscreen with deep links to author pages. If Android blocks unknown sources, allow your browser to install. Current version ${v}; once installed, the app prompts you when a new version ships.`,
+    apkBtn: (v) => `Download gitgit APK · v${v}`,
     xapkSteps: "XAPK guide: install an XAPK installer first (e.g. the APKPure app or SAI), open the downloaded .xapk with it and follow the prompts; plain .apk files install directly. Verify package com.github.android before signing in.",
     addHomeNow: "Add to Home Screen now", addHomeDone: "Already on your home screen",
     addHomeIos: "iPhone (Safari): tap Share → scroll to “Add to Home Screen” → Add.",
@@ -1880,9 +1885,9 @@ function openInstallSheet() {
       : `<ol class="install-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}
          ${inApp ? `<li>${esc(T.addHomeWechat)}</li>` : ""}</ol>`}
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
-    <p>${esc(T.apkBody)}</p>
+    <p>${esc(T.apkBody(APK_VERSION))}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.40.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-${APK_VERSION}.apk">${esc(T.apkBtn(APK_VERSION))}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -8028,7 +8033,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=267");
+  const { qrMatrix } = await import("/qr.js?v=268");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

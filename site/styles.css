@@ -6589,3 +6589,22 @@ body.view-switching .settings-card,body.view-switching .menu-list{
   .card-info{gap:var(--sp-8)}
   .card-info .topic-row{display:none}
 }
+
+/* v268 android version sync: install sheet copy/button/href derive
+   from APK_VERSION in app.js. Landscape plate density: the v266
+   roomy tier only covered no-command plates; with a command box
+   the short stage still sat at 42% coverage (langfuse gate), so
+   the same roomy type applies with the command present, topics
+   stay hidden (wrap risk), children never flex-shrink. */
+@container (max-height:340px) and (min-width:400px){
+  .info-slide:has(.install-cmd){gap:var(--sp-12);padding:var(--sp-16) var(--sp-24)}
+  .info-slide:has(.install-cmd)>*{flex:none}
+  .info-slide:has(.install-cmd) .smart-does{font-size:20px;line-height:1.45;-webkit-line-clamp:2}
+  .info-slide:has(.install-cmd) .smart-meta{font-size:15px;max-height:23px}
+  .info-slide:has(.install-cmd) .install-cmd{padding:var(--sp-12) var(--sp-76) var(--sp-12) var(--sp-14)}
+  .info-slide:has(.install-cmd) .install-cmd code{font-size:15px;line-height:1.55}
+  /* does deduped against the hook (langfuse): topics return as
+     one nowrap row so the plate is not label+meta+command only */
+  .info-slide:not(:has(.smart-does)) .info-topics{display:flex;flex-wrap:nowrap;overflow:hidden}
+  .info-slide:not(:has(.smart-does)) .topic-chip{white-space:nowrap}
+}

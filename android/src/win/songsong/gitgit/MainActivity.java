@@ -43,6 +43,13 @@ public class MainActivity extends Activity {
     private static final String MIRROR_HOST = "gitgit.pages.dev";
     private boolean mirrorTried = false;
     private WebView web;
+    /* v268 auto-update sync: check on launch AND on return to
+       foreground (throttled), so a long-lived process still learns
+       about new releases; one dialog per version per session. */
+    private long lastUpdateCheckMs = 0;
+    private boolean updateCheckRunning = false;
+    private boolean updateDialogOpen = false;
+    private int updateDismissedCode = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -133,45 +140,93 @@ public class MainActivity extends Activity {
     // Auto-update: site app-version.json is single source, bumped same
     // batch as web+APK. Newer versionCode -> dialog -> DownloadManager
     // -> system installer (REQUEST_INSTALL_PACKAGES, user confirms).
+    // v268: launch + foreground checks, mirror fallback, no-cache,
+    // apk URL pinned to our own download path, no repeat nagging.
     private void checkUpdate() {
+        long now = System.currentTimeMillis();
+        if (updateCheckRunning || updateDialogOpen) return;
+        if (lastUpdateCheckMs != 0 && now - lastUpdateCheckMs < 30L * 60L * 1000L) return;
+        lastUpdateCheckMs = now;
+        updateCheckRunning = true;
         new Thread(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOME + "app-version.json").openConnection();
-                c.setConnectTimeout(5000); c.setReadTimeout(5000);
-                BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
-                StringBuilder sb = new StringBuilder(); String line;
-                while ((line = r.readLine()) != null) sb.append(line);
-                JSONObject j = new JSONObject(sb.toString());
+                JSONObject j = fetchVersionJson(HOME);
+                if (j == null) j = fetchVersionJson(MIRROR);
+                if (j == null) return;
                 int remote = j.getInt("versionCode");
                 int local = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
-                if (remote > local) {
-                    String apk = j.getString("apk"); String name = j.optString("versionName", "");
-                    runOnUiThread(() -> new AlertDialog.Builder(this)
-                        .setTitle("gitgit " + name)
-                        .setMessage(j.optString("notes", ""))
-                        .setPositiveButton("Update", (d, w) -> downloadUpdate(apk))
-                        .setNegativeButton("Later", null).show());
-                }
+                String apk = j.optString("apk", "");
+                String name = j.optString("versionName", "");
+                if (remote <= local || remote == updateDismissedCode) return;
+                if (!isOwnApkUrl(apk, name)) return;
+                String notes = j.optString("notes", "");
+                runOnUiThread(() -> {
+                    if (isFinishing() || updateDialogOpen) return;
+                    updateDialogOpen = true;
+                    new AlertDialog.Builder(this)
+                        .setTitle("gitgit 有新版 " + name)
+                        .setMessage(notes)
+                        .setPositiveButton("更新", (d, w) -> {
+                            updateDialogOpen = false;
+                            downloadUpdate(apk, name);
+                        })
+                        .setNegativeButton("稍后", (d, w) -> {
+                            updateDialogOpen = false;
+                            updateDismissedCode = remote;
+                        })
+                        .setOnCancelListener(d -> {
+                            updateDialogOpen = false;
+                            updateDismissedCode = remote;
+                        })
+                        .show();
+                });
             } catch (Exception ignored) { /* offline: silent, web still works */ }
+            finally { updateCheckRunning = false; }
         }).start();
     }
-    private void downloadUpdate(String apk) {
+    private JSONObject fetchVersionJson(String base) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(
+                base + "app-version.json?t=" + System.currentTimeMillis()).openConnection();
+            c.setConnectTimeout(5000); c.setReadTimeout(5000);
+            c.setUseCaches(false);
+            c.setRequestProperty("Cache-Control", "no-cache");
+            if (c.getResponseCode() != 200) return null;
+            BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
+            StringBuilder sb = new StringBuilder(); String line;
+            while ((line = r.readLine()) != null) sb.append(line);
+            return new JSONObject(sb.toString());
+        } catch (Exception e) { return null; }
+    }
+    private boolean isOwnApkUrl(String apk, String versionName) {
+        try {
+            Uri u = Uri.parse(apk);
+            return "https".equals(u.getScheme())
+                && (HOST.equals(u.getHost()) || MIRROR_HOST.equals(u.getHost()))
+                && ("/download/gitgit-" + versionName + ".apk").equals(u.getPath());
+        } catch (Exception e) { return false; }
+    }
+    private void downloadUpdate(String apk, String versionName) {
         DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
         long id = dm.enqueue(new DownloadManager.Request(Uri.parse(apk))
+            .setTitle("gitgit " + versionName)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "gitgit-update.apk"));
+            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,
+                "gitgit-" + versionName + ".apk"));
         registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context ctx, Intent i) {
-                if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) == id) {
-                    Uri uri = dm.getUriForDownloadedFile(id);
-                    if (uri != null) startActivity(new Intent(Intent.ACTION_VIEW)
+                if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
+                try { unregisterReceiver(this); } catch (Exception ignored) {}
+                Uri uri = dm.getUriForDownloadedFile(id);
+                if (uri == null) return;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW)
                         .setDataAndType(uri, "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
-                    unregisterReceiver(this);
-                }
+                } catch (Exception ignored) { /* installer unavailable: file stays in Downloads */ }
             }
         }, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-           Build.VERSION.SDK_INT >= 33 ? Context.RECEIVER_EXPORTED : 0);
+           Build.VERSION.SDK_INT >= 33 ? Context.RECEIVER_NOT_EXPORTED : 0);
     }
     private void openExternal(Uri url) {
         try {
@@ -213,6 +268,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        checkUpdate(); /* v268 foreground re-check, throttled inside */
     }
 
     @Override
