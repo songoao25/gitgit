@@ -6,7 +6,7 @@
   "owner": "Muse (contracts/implementation) / DSH (schema+audit)",
   "updated": "2026-12-23",
   "generatedFrom": "site/app.js PENDING_INTENTS/PENDING_TTL + site/functions/api @ v255",
-  "$description": "操作库 P5b 种子：登录门控意图注册表 + 核心写/认证操作端点。分享/复制/稍后/屏蔽/翻译等本地动作及全部失败回执/回滚在 P5c 补。",
+  "$description": "操作库 P5c 种子：登录门控意图 + 核心写/认证操作 + 本地/同源操作（分享/复制/稍后看/屏蔽/翻译/主题/语言）。",
   "pending": {
     "ttlMs": 1800000,
     "storageKey": "pendingAction",
@@ -184,11 +184,153 @@
       "optimistic": false,
       "idempotency": "idempotent",
       "description": "清 session cookie 并撤销 token"
+    },
+    {
+      "id": "share",
+      "names": {
+        "zh": "分享",
+        "en": "Share"
+      },
+      "auth": "none",
+      "endpoint": null,
+      "local": true,
+      "pendingIntent": null,
+      "optimistic": false,
+      "idempotency": "n/a",
+      "description": "系统分享失败时回落复制链接，不静默丢失",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "async function shareOrCopy(data)"
+        }
+      ]
+    },
+    {
+      "id": "copy-link",
+      "names": {
+        "zh": "复制链接/文本",
+        "en": "Copy link/text"
+      },
+      "auth": "none",
+      "endpoint": null,
+      "local": true,
+      "pendingIntent": null,
+      "optimistic": false,
+      "idempotency": "n/a",
+      "description": "Clipboard API 优先，失败回落 textarea+execCommand 并如实 toast",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "async function copyText(text, okMsg)"
+        }
+      ]
+    },
+    {
+      "id": "later-toggle",
+      "names": {
+        "zh": "稍后看",
+        "en": "Watch later"
+      },
+      "auth": "none",
+      "endpoint": null,
+      "local": true,
+      "pendingIntent": null,
+      "optimistic": true,
+      "idempotency": "local set toggle",
+      "description": "本地持久化待看列表，上限 500，超限给出回执；不联网",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "function toggleLater(it)"
+        }
+      ]
+    },
+    {
+      "id": "block-author",
+      "names": {
+        "zh": "屏蔽作者",
+        "en": "Block author"
+      },
+      "auth": "none",
+      "endpoint": null,
+      "local": true,
+      "pendingIntent": null,
+      "optimistic": true,
+      "idempotency": "local set add",
+      "description": "本地屏蔽作者上限 500，立即从 feed 移除并持久化；不联网",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "function blockAuthor(it, card)"
+        }
+      ]
+    },
+    {
+      "id": "translate",
+      "names": {
+        "zh": "翻译文本",
+        "en": "Translate text"
+      },
+      "auth": "none",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/translate"
+      },
+      "local": false,
+      "pendingIntent": null,
+      "optimistic": false,
+      "idempotency": "edge cache for public text",
+      "description": "经本站 /api/translate 同源代理翻译（CN 可达），不走访客直连第三方",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "fetchTimeout(\"/api/translate\", { method: \"POST\""
+        }
+      ]
+    },
+    {
+      "id": "theme-set",
+      "names": {
+        "zh": "切换主题",
+        "en": "Set theme"
+      },
+      "auth": "none",
+      "endpoint": null,
+      "local": true,
+      "pendingIntent": null,
+      "optimistic": true,
+      "idempotency": "localStorage overwrite",
+      "description": "system/light/dark 存 gitgit:theme，立即更新 data-theme 与 chrome",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "function applyTheme(pref)"
+        }
+      ]
+    },
+    {
+      "id": "language-set",
+      "names": {
+        "zh": "切换界面语言",
+        "en": "Set UI language"
+      },
+      "auth": "none",
+      "endpoint": null,
+      "local": true,
+      "pendingIntent": null,
+      "optimistic": true,
+      "idempotency": "localStorage overwrite",
+      "description": "system/zh/en 存 gitgit:langPref，跨 tab 同步重载",
+      "evidence": [
+        {
+          "file": "site/app.js",
+          "contains": "localStorage.getItem(\"gitgit:langPref\")"
+        }
+      ]
     }
   ],
   "notYet": [
-    "share/copy/later/block/translate local actions",
-    "full failure receipt & rollback map",
-    "all pending resume handlers"
+    "remaining poster/install/download actions",
+    "full failure receipt & rollback map for every action"
   ]
 }

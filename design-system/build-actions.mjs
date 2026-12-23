@@ -35,8 +35,13 @@ export function loadAndValidate() {
       if (!/^(GET|POST)$/.test(a.endpoint.method) || !/^\/api\//.test(a.endpoint.path)) fail(a.id + ': bad endpoint');
       const file = resolve(API_ROOT, a.endpoint.path.replace(/^\/api\//, '') + '.js');
       if (!existsSync(file)) fail(a.id + ': endpoint file missing ' + relative(HERE, file));
-    } else if (a.pendingIntent === null) fail(a.id + ': endpoint null only allowed for pending view intents');
+    } else if (a.pendingIntent === null && !a.local) fail(a.id + ': endpoint null only allowed for pending view or local actions');
     if (a.pendingIntent !== null && !legacy.types.includes(a.pendingIntent)) fail(a.id + ': pendingIntent not in PENDING_INTENTS: ' + a.pendingIntent);
+    for (const ev of (Array.isArray(a.evidence) ? a.evidence : (a.evidence ? [a.evidence] : []))) {
+      if (!ev.file || !ev.contains || ev.file.includes('..')) fail(a.id + ': bad evidence');
+      const f = resolve(HERE, '..', ev.file);
+      if (!existsSync(f) || !readFileSync(f, 'utf8').includes(ev.contains)) fail(a.id + ': evidence not found in ' + ev.file);
+    }
     if (!a.description) fail(a.id + ': missing description');
   }
   for (const t of legacy.types) if (!m.actions.some((a) => a.pendingIntent === t)) fail('pending intent not mapped to an action: ' + t);

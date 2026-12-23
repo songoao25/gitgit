@@ -184,6 +184,7 @@ design-system/
 - ✅ P3b 动画种子：`libraries/animations/animations.css` 收 live 16 个 `@keyframes` 原文；manifest 登记名称/描述/属性（无 layout 属性）；`build-animations.mjs` 校验清单-源-现行 CSS 逐字节 parity 与属性白名单，生成 `generated/animations.css`；`tests/design-system.mjs` 现 38 项通过。duration/easing token 绑定与 reduced-motion 逐项在 P3c 补。
 - ✅ P5b 操作种子：`libraries/actions/manifest.json` 收 `PENDING_INTENTS` 9 类登录门控意图（TTL 30 分钟、存储键 pendingAction）与 11 个动作（star/fork/follow/comment/login/logout + 5 个登录后回跳视图）；`build-actions.mjs` 校验 TTL/intent 键与 live app.js `PENDING_INTENTS` 一致、API 动作对应 functions/api 文件存在、双向映射闭合，生成 `generated/actions.js`；`tests/design-system.mjs` 33 项全过。分享/复制/稍后/屏蔽/翻译本地动作、完整失败回执/回滚在 P5c 补。
 - ✅ 运行时聚合：`build-runtime.mjs` 把 7 个生成的 JS 库（icons/motion/gestures/actions/files/components/interactions）合成 `generated/runtime.js`（33 KB），`--check` 拒绝漂移；在干净 VM 中执行 runtime.js 冒烟验证 7 个命名空间（25 icons/3 springs/5 ranks/11 actions/11 files/16 components/7 interactions）；`tests/design-system.mjs` 现 59 项通过。
+- ✅ P5c 本地/同源操作：actions 扩到 18 个（新增 share、copy-link、later-toggle、block-author、translate=/api/translate、theme-set、language-set），每条带 live app.js 证据并由 build-actions 校验；`tests/design-system.mjs` 现 60 项通过。
 - ✅ 总登记：`design-system/manifest.json` 以单文件列出 tokens + 九库的 manifest/builder/生成物/状态/版本与统一测试命令；`tests/design-system.mjs` 现 56 项通过并校验登记路径/版本闭合。
 - ⏭️ 未做：真实浏览器 computed/截图 diff（P1b）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标/动效/手势接入站点与运行时（本分支只到源库+生成器+清单+CI 门）、品牌图标、16 keyframes/时长/交互 P3b、组件/文件 P4、轮播/频道/下拉刷新/竖刷手势阈值、P5c 本地动作/失败回滚、旧文档归档 P6。
 

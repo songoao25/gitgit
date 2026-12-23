@@ -130,11 +130,13 @@ const pendingSrc = readFileSync(join(root, 'site/app.js'), 'utf8');
 const pendingBlock = pendingSrc.match(/const PENDING_INTENTS = \{([\s\S]*?)\n\};/)?.[1] || '';
 const pendingKeys = [...pendingBlock.matchAll(/^  ([a-z0-9]+): \{ valid:/gm)].map((m) => m[1]);
 const ttlMatch = pendingSrc.match(/const PENDING_TTL = ([0-9 *]+);/);
-check('P5b: 11 actions, 9 intents, every intent mapped, API endpoints exist', actions.actions.length === 11 && actions.pending.intentTypes.length === 9 && pendingKeys.length === 9 && pendingKeys.every((k) => actions.actions.some((a) => a.pendingIntent === k)) && actions.actions.every((a) => !a.endpoint || existsSync(join(root, 'site/functions/api', a.endpoint.path.replace(/^\/api\//, '') + '.js'))));
+check('P5b: 18 actions, 9 intents, every intent mapped, API endpoints exist', actions.actions.length === 18 && actions.pending.intentTypes.length === 9 && pendingKeys.length === 9 && pendingKeys.every((k) => actions.actions.some((a) => a.pendingIntent === k)) && actions.actions.every((a) => !a.endpoint || existsSync(join(root, 'site/functions/api', a.endpoint.path.replace(/^\/api\//, '') + '.js'))));
 check('P5b: pending TTL and intent types match live app.js PENDING_INTENTS', ttlMatch && Function('return ' + ttlMatch[1])() === actions.pending.ttlMs && [...actions.pending.intentTypes].sort().join(',') === [...pendingKeys].sort().join(','));
 const actionBuild = join(root, 'design-system/build-actions.mjs');
 let ares = spawnSync(node, [actionBuild, '--check'], { encoding: 'utf8' });
-check('P5b: build-actions --check passes (11 actions, 9 intents, endpoints + TTL parity + drift)', ares.status === 0 && /PASS design actions check: 11 actions, 9 intents/.test(ares.stdout), (ares.stderr || ares.stdout).slice(0, 300));
+check('P5b: build-actions --check passes (18 actions, 9 intents, endpoints + TTL parity + drift)', ares.status === 0 && /PASS design actions check: 18 actions, 9 intents/.test(ares.stdout), (ares.stderr || ares.stdout).slice(0, 300));
+const localActs = actions.actions.filter((a) => a.local || a.id === 'translate');
+check('P5c: 7 local/same-origin actions (share/copy/later/block/translate/theme/language) have live evidence', localActs.length === 7 && localActs.every((a) => Array.isArray(a.evidence) && a.evidence.length > 0 && a.evidence.every((e) => existsSync(join(root, e.file)) && readFileSync(join(root, e.file), 'utf8').includes(e.contains))));
 const adir = mkdtempSync(join(tmpdir(), 'gg-ds-actions-'));
 try {
   const out = join(adir, 'actions.js');
