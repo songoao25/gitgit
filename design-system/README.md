@@ -177,7 +177,8 @@ design-system/
 - ⚠️ 待 Muse 接入：`generated/tokens.css` **尚未**放到 `site/design/tokens.css`，`index.html` 未引用；旧变量仍在 `styles.css` 定义。需先做 computed 对拍 + 截图矩阵再切换。
 - ⚠️ 新发现待拍板：系统浅色路径（无 `data-theme`）的 `--muted=#656d76`、`--star=#bf8700` 与显式 `html[data-theme=light]` 的 `#59636e`/`#9a6700` 不同；本种子按显式浅色统一，接入前需真实 computed 采样确认。
 - ✅ P3a 动效种子：`libraries/motion/manifest.json` 收三弹簧（smooth 157.9/25.13、snappy 157.91/21.36、bouncy 157.91/17.59，含积分定义/阻尼比）；`build-motion.mjs` 校验阻尼比、与 live app.js `SPRINGS` 数值 parity，生成 `generated/motion.js`；`tests/design-system.mjs` 共 22 项通过。时长/缓动/transition 配方在 P3b。
-- ⏭️ 未做：真实浏览器 computed/截图 diff（P1b）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标/动效接入站点与运行时（本分支只到源库+生成器+清单+CI 门）、品牌图标、16 keyframes/时长/交互 P3b、组件/文件 P4、手势/动作 P5、旧文档归档 P6。
+- ✅ P5a 手势种子：`libraries/gestures/manifest.json` 收 GestureArbiter 五级优先级（sheet>carousel>channel>ptr>feed）、单指针、方向锁 10px/1.2（与 MOTION.md 12px/1.4 的漂移已注明）、sheet 关闭 120px/700px/s、按压取消 10px、claim 4s 超时、速度 80ms 衰减；`build-gestures.mjs` 与 live app.js 逐项 parity，生成 `generated/gestures.js`；`tests/design-system.mjs` 共 27 项通过。
+- ⏭️ 未做：真实浏览器 computed/截图 diff（P1b）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标/动效/手势接入站点与运行时（本分支只到源库+生成器+清单+CI 门）、品牌图标、16 keyframes/时长/交互 P3b、组件/文件 P4、轮播/频道/下拉刷新/竖刷手势阈值与操作 P5b、旧文档归档 P6。
 
 ---
 本 RFC 由 DSH 起草，Muse 评审；数据来源为 2026-12-23 main `4a1041e` / v255 的只读审计与 P1a 本地验证，无凭据/个人信息入库。

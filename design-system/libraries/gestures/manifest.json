@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "library": "gestures",
+  "version": "0.1.0",
+  "status": "draft-p5-seed",
+  "owner": "Muse (values) / DSH (schema+build)",
+  "updated": "2026-12-23",
+  "generatedFrom": "site/app.js GestureArbiter/Sheet @ v255",
+  "$description": "手势阈值、优先级与单指针仲裁库（P5a 先收 GestureArbiter + sheet close + press slop；轮播/频道/下拉刷新/竖刷行为阈值在 P5b 补）。",
+  "priorities": [
+    "sheet",
+    "carousel",
+    "channel",
+    "ptr",
+    "feed"
+  ],
+  "arbiter": {
+    "ranks": {
+      "sheet": 5,
+      "carousel": 4,
+      "channel": 3,
+      "ptr": 2,
+      "feed": 1
+    },
+    "singlePointer": true,
+    "staleClaimMs": 4000,
+    "velocityStaleMs": 80,
+    "note": "高 rank 手势才可抢先；过期 claim 4s 自动释放；手指停住超过 80ms 速度按 0（不把 stale 速度当甩动）。"
+  },
+  "directionLock": {
+    "distancePx": 10,
+    "ratio": 1.2,
+    "axes": [
+      "x",
+      "y"
+    ],
+    "note": "x/y 主导轴：|dx|>10 且 |dx|>|dy|*1.2；y 轴对称。"
+  },
+  "sheet": {
+    "closeDistancePx": 120,
+    "closeVelocityPxPerSec": 700,
+    "note": "跟手拖动松手：sheetY > 120 或速度 > 700 才关闭"
+  },
+  "press": {
+    "cancelSlopPx": 10,
+    "note": "按下后移动超过 10px 取消 long-press/点击"
+  },
+  "knownDocsDrift": "MOTION.md 写方向锁 12px/1.4；当前实测代码 10px/1.2。P5a 冻结现行值；改阈值需单独行为测试与松松拍板。",
+  "reducedMotion": "不断言手势可跳过；它约束手势驱动的位移/缩放输出走 reduced-motion 策略（瞬时到位），不改变优先级或业务等价按钮。"
+}

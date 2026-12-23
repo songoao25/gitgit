@@ -101,5 +101,24 @@ try {
   mres = spawnSync(node, [motionBuild, '--out', join(mdir, 'out.js')], { encoding: 'utf8' });
   check('P3a: build-motion deterministic', mres.status === 0 && readFileSync(join(mdir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/motion.js'), 'utf8'));
 } finally { rmSync(mdir, { recursive: true, force: true }); }
+
+/* P5a gestures seed */
+const gesture = JSON.parse(readFileSync(join(root, 'design-system/libraries/gestures/manifest.json'), 'utf8'));
+const appSrc = readFileSync(join(root, 'site/app.js'), 'utf8');
+const gRanks = gesture.arbiter?.ranks || {};
+check('P5a: 5 gesture ranks and priority order match', Object.keys(gRanks).length === 5 && JSON.stringify(Object.entries(gRanks).sort((a, b) => b[1] - a[1]).map((x) => x[0])) === JSON.stringify(gesture.priorities) && gesture.priorities[0] === 'sheet' && gesture.arbiter.singlePointer === true);
+check('P5a: direction lock / sheet close / press slop match current app.js constants', appSrc.includes('Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2') && appSrc.includes('Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.2') && appSrc.includes('sheetY > 120 || velocity > 700') && appSrc.includes('Math.hypot(e.clientX - pressX, e.clientY - pressY) > 10') && gesture.directionLock.distancePx === 10 && gesture.directionLock.ratio === 1.2 && gesture.sheet.closeDistancePx === 120 && gesture.sheet.closeVelocityPxPerSec === 700 && gesture.press.cancelSlopPx === 10);
+const gestureBuild = join(root, 'design-system/build-gestures.mjs');
+let gres = spawnSync(node, [gestureBuild, '--check'], { encoding: 'utf8' });
+check('P5a: build-gestures --check passes (rank/lock/sheet/press parity + drift)', gres.status === 0 && /PASS design gestures check/.test(gres.stdout), (gres.stderr || gres.stdout).slice(0, 300));
+const gdir = mkdtempSync(join(tmpdir(), 'gg-ds-gestures-'));
+try {
+  const out = join(gdir, 'gestures.js');
+  writeFileSync(out, readFileSync(join(root, 'design-system/generated/gestures.js'), 'utf8') + '\n/* tampered */\n');
+  gres = spawnSync(node, [gestureBuild, '--check', '--out', out], { encoding: 'utf8' });
+  check('P5a: build-gestures --check rejects drift', gres.status !== 0 && /drift/.test(gres.stderr), (gres.stderr || gres.stdout).slice(0, 200));
+  gres = spawnSync(node, [gestureBuild, '--out', join(gdir, 'out.js')], { encoding: 'utf8' });
+  check('P5a: build-gestures deterministic', gres.status === 0 && readFileSync(join(gdir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/gestures.js'), 'utf8'));
+} finally { rmSync(gdir, { recursive: true, force: true }); }
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');
