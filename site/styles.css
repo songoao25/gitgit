@@ -5344,3 +5344,54 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
 #sheetBody:has(> .sheet-actions) { padding-bottom: 0; }
 .sheet-actions { margin-bottom: 0; }
 .news-actions .btn { flex-wrap: nowrap; }
+/* v224 finalised logo: blue-purple gradient, white serif gitgit.
+   Brand everywhere = gradient pill + white serif wordmark. */
+:root { --logo-a: #0265ff; --logo-b: #2b1ed7; --logo-c: #9144ce; }
+.brand {
+  background: linear-gradient(120deg, var(--logo-a), var(--logo-b) 55%, var(--logo-c));
+  color: var(--c-54922f2e); border-radius: var(--r-pill);
+  padding: var(--sp-2) var(--sp-12) var(--sp-4);
+  line-height: 1.15; text-shadow: none;
+}
+.brand-lg { display: inline-block; }
+.guide-brand { display: inline-block; }
+/* v225 logo clarification (松松): ICON = blue-purple gradient
+   gitgit; everywhere else brand is serif gitgit text ONLY,
+   no blue background. Overview fixes: tablet-portrait group
+   centred as one rhythm (info/action no longer split by a
+   flex-grown inner), 1920 centre column larger stage so
+   gravity sits mid-screen, avatar fallback stays visible
+   under a not-yet-loaded img (was black/empty circle). */
+.brand {
+  background: none; color: var(--text); border-radius: 0;
+  padding: var(--sp-4) var(--sp-2); line-height: 1.2;
+}
+.avatar-wrap:has(> img) > .avatar-fallback,
+.rail-avatar-btn:has(> img) > .avatar-fallback {
+  display: grid !important;
+}
+.avatar-wrap img, .rail-avatar-btn img { background: var(--card-2); }
+@media (min-width: 700px) and (max-width: 1023px) and (orientation: portrait) {
+  .card { justify-content: center; }
+  .card-inner {
+    flex: none; height: auto; width: min(760px, 100%);
+    justify-content: flex-start; gap: var(--sp-20);
+  }
+  .card .media, .news-media {
+    max-height: 51svh; width: min(100%, calc(51svh * 1.6));
+  }
+  .rail-actions { margin-top: var(--sp-20); }
+}
+@media (min-width: 1600px) {
+  .card { justify-content: center; }
+  .card-inner { height: auto; flex: none; }
+  .card .media, .news-media {
+    max-height: 58svh; width: min(100%, calc(58svh * 1.6));
+    margin-inline: auto;
+  }
+}
+@media (min-width: 1900px) {
+  .card .media, .news-media {
+    max-height: 60svh; width: min(100%, calc(60svh * 1.6));
+  }
+}

@@ -592,4 +592,5 @@ check("v222 sensitive-query/rail-optical", (()=>{const rd=(f)=>readFileSync(new 
     css.includes("v222 rail optical centre");})());
 check("v223 tablet-rail/sheet-pin/seal-toctou", (()=>{const dep=readFileSync(new URL("../scripts/deploy-serial.py",import.meta.url),"utf8");
   return css.includes("v223 audit") && dep.includes("v223 seal TOCTOU");})());
+check("v225 logo-serif-only/overview-rhythm/avatar-fallback", (()=>{return css.includes("v225 logo clarification") && css.includes("serif gitgit text ONLY") && app.includes("v225 logo clarification") && !app.includes("gradient pill + white serif") && css.includes("tablet-portrait group") && css.includes("51svh * 1.6") && css.includes("60svh * 1.6");})());
 process.exit(fails ? 1 : 0);

@@ -1702,7 +1702,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.1.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.2.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -6391,8 +6391,7 @@ async function buildNewsPosterBlob(it) {
   const grad = ctx.createLinearGradient(0, 0, 0, 1440);
   grad.addColorStop(0, "#161b22"); grad.addColorStop(0.55, "#0d1117"); grad.addColorStop(1, "#010409");
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 1080, 1440);
-  ctx.fillStyle = "#fff"; ctx.font = "800 56px Georgia, serif";
-  ctx.fillText("gitgit", 72, 108);
+  drawLogoBadge(ctx, 72, 44);
   ctx.font = "600 30px -apple-system, 'PingFang SC', sans-serif";
   ctx.fillStyle = "rgba(255,255,255,0.55)";
   ctx.fillText(copy.brand, 72, 156);
@@ -7194,13 +7193,21 @@ function openCardMenu(it, card) {
 }
 
 
+/* v225 logo clarification: icon = blue-purple gitgit;
+   elsewhere serif gitgit text only, no blue background. */
+function drawLogoBadge(ctx, x, y) {
+  ctx.fillStyle = "#fff"; ctx.font = "400 64px Georgia, 'Times New Roman', serif";
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillText("gitgit", x, y + 42);
+  ctx.textBaseline = "alphabetic";
+}
 /* v208 gitgit-styled QR, ONE drawer for project + news share
    cards: white rounded card, ink modules with soft corners,
    rounded finder rings, tiny centre "g" badge on a white halo.
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=223");
+  const { qrMatrix } = await import("/qr.js?v=225");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
@@ -7233,7 +7240,9 @@ async function drawGitgitQR(ctx, url, right, bottom, box) {
   ctx.beginPath(); ctx.roundRect(bx - 4, by - 4, bw + 8, bw + 8, bw * 0.34);
   ctx.fillStyle = "#fff"; ctx.fill();
   ctx.beginPath(); ctx.roundRect(bx, by, bw, bw, bw * 0.3);
-  ctx.fillStyle = ink; ctx.fill();
+  const lg = ctx.createLinearGradient(bx, by, bx + bw, by + bw);
+  lg.addColorStop(0, "#0265ff"); lg.addColorStop(0.55, "#2b1ed7"); lg.addColorStop(1, "#9144ce");
+  ctx.fillStyle = lg; ctx.fill(); /* v224 logo gradient badge */
   ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = `800 ${Math.round(bw * 0.72)}px Georgia, serif`;
   ctx.fillText("g", x0 + box / 2, y0 + box / 2 + bw * 0.04);
@@ -7276,8 +7285,7 @@ async function buildPosterBlob(it) {
     const grad = ctx.createLinearGradient(0, 0, 0, 1440);
     grad.addColorStop(0, "#161b22"); grad.addColorStop(0.55, "#0d1117"); grad.addColorStop(1, "#010409");
     ctx.fillStyle = grad; ctx.fillRect(0, 0, 1080, 1440);
-    ctx.fillStyle = "#fff"; ctx.font = "800 56px Georgia, serif";
-    ctx.fillText("gitgit", 72, 108);
+    drawLogoBadge(ctx, 72, 44);
     ctx.font = "600 30px -apple-system, 'PingFang SC', sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.55)";
     ctx.fillText(copy.brand, 72, 156);

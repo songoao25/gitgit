@@ -15,3 +15,7 @@
 ## 验收
 - DSH 真实宿主内入口可唤醒、设置可开关、多尺寸适配截图。
 - 按 DSH 官方插件规范打包/安装验证。
+
+## Logo（v225 澄清）
+插件图标用蓝紫渐变底 gitgit；插件内其他地方只衬线体 gitgit 文字，无蓝底。
+SVG 源文件：`site/favicon.svg`（蓝紫渐变底＋白衬线单 g，小尺寸版）；全字母版 `assets/logo-master.jpg`，图标生成脚本 `scripts/make-icons.py`（产出 favicon/PWA/apple-touch/maskable/APK 图标）。DSH 插件旁图标直接用 `site/favicon.svg`，不要另画。
