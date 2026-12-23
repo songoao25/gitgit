@@ -5699,3 +5699,59 @@ html.perf-lite body {
 .menu-row + .menu-row::before { left: var(--sp-48); right: var(--sp-16); }
 .copy-btn { border-radius: var(--r-xs); corner-shape: squircle; }
 .search-tabs, .notif-seg { margin: 0 0 var(--sp-12); }
+
+/* v233 audit batch (v232 screenshots, same-class sweep):
+   1 detail sheet rendered a JS comment as page text (template
+     literal) — removed in app.js, guard bans "> /* vN" leaks.
+   2 avatar empty grey circle: fallback initial existed but the
+     not-yet-loaded img painted card-2 over it. avatar img
+     transparent — initial shows until the real avatar lands,
+     loaded avatar covers it. Same for rail/detail/profile.
+   3 news actions one line: Watch later wrapped to two lines
+     while Comments/Share stayed one — equal height rhythm,
+     nowrap, en columns weighted to the long labels.
+   4 channel strip end padding: landscape strip half-cut the
+     next partition against the login button ("Gi"); end
+     padding + snap keeps a resting strip whole-chip.
+   5 desktop rail summary hard-cut mid-word ("helps you ch"):
+     line clamp with ellipsis, never a raw slice edge. */
+.avatar-wrap img, .rail-avatar-btn img, .profile-avatar-wrap img,
+.detail-rail-head img, .meta-author img { background: transparent; }
+.avatar-wrap:has(> img) > .avatar-fallback,
+.rail-avatar-btn:has(> img) > .avatar-fallback { display: grid !important; }
+.news-actions .btn {
+  white-space: nowrap; flex-wrap: nowrap; height: var(--sp-48);
+  padding-inline: var(--sp-6); overflow: hidden;
+}
+html[lang^="en"] .news-actions { grid-template-columns: 1.3fr 1fr 1.3fr; }
+@media (max-width: 1023px) {
+  /* channel strip end padding */
+  #channels { padding-right: var(--sp-16); scroll-padding-right: var(--sp-16); }
+}
+.detail-rail .readme-summary, .news-rail .readme-summary {
+  display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8; overflow: hidden;
+}
+/* v233 news en fit: Watch later measured overflow at 1.3fr;
+   wider long-label columns, smaller icon/gap, 15px label. */
+html[lang^="en"] .news-actions { grid-template-columns: 1.45fr 0.85fr 1.45fr; }
+html[lang^="en"] .news-actions .btn { font-size: 15px; gap: var(--sp-6); }
+html[lang^="en"] .news-actions .btn .ic { width: var(--sp-16); height: var(--sp-16); }
+
+/* v233 release-gate five (兜兜): copy-scan block / translation
+   complete / topbar safe-area / page-image compare / audit.
+   Topbar: strip flexes inside safe area, chips never shrink
+   or half-cut against auth (AI clip); gallery item width
+   capped inside sheet padding; loading premium restrained:
+   serif brand + thin arc + quiet copy on ambient blend,
+   skeleton lines 6% tint, no big blocks, no shimmer. */
+#channels { flex: 1 1 auto; min-width: 0; }
+#channels .chip { flex: none; }
+#sheetBody .gallery-item { flex-basis: min(86%, 560px); }
+.skeleton .sk { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sk-loading { flex-direction: column; gap: var(--sp-12); color: var(--muted); letter-spacing: 0.02em; }
+.sk-loading::before {
+  content: "gitgit"; font-family: ui-serif, "New York", Georgia, "Songti SC", serif;
+  font-weight: 800; font-size: 28px; letter-spacing: -0.02em; color: var(--text); opacity: 0.85;
+}
+.sk-loading .spinner { width: 20px; height: 20px; border-width: 2px; }

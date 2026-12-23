@@ -1621,7 +1621,17 @@ function wireTranslate(textEl, original, onTranslated, prio = 3) {
         trSetState(textEl, "done"); revealTrToggle(textEl); /* v197 */
         textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated;
         onTranslated?.(); } })
-    .catch(() => { if (textEl.dataset.trGen === String(gen))
+    .catch(() => { if (textEl.dataset.trGen !== String(gen)) return;
+      /* v233 detail summary translation complete: P0 surfaces
+         retry once (engine cooldown race left English summary
+         in zh detail); silent only after the retry fails */
+      if (prio === 0 && !textEl.dataset.trRetried) {
+        textEl.dataset.trRetried = "1";
+        setTimeout(() => { if (textEl.isConnected) {
+          delete textEl.dataset.trOriginal;
+          wireTranslate(textEl, original, onTranslated, 0); } }, 900);
+        return;
+      }
       trSetState(textEl, "failed"); /* silent: original stays */ });
 }
 /* ONE translation toggle component site-wide: same quiet text button, */
@@ -1742,7 +1752,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.8.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.9.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -4872,7 +4882,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
       </figure>`).join("")}</div>`; })()}
     <p class="sheet-label">${LANG === "zh" ? "智能总结" : "Summary"}</p>
     <div id="detailSummary" class="readme-summary">${esc(readmeSummaryText(detail))}</div>
-    <details class="readme-fold" id="detailReadmeFold"><summary>README ${readmeLabelHtml(detail)}</summary><div id="detailReadme" class="readme-summary"></div></details> /* v232 summary first, README folded */
+    <details class="readme-fold" id="detailReadmeFold"><summary>README ${readmeLabelHtml(detail)}</summary><div id="detailReadme" class="readme-summary"></div></details>
     <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).slice(0, 8).map((t) =>
@@ -4913,6 +4923,9 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   }); /* v232 README loads on expand, never default full */
   wireTranslate(sheetBodyEl.querySelector("#detailSummary"), readmeSummaryText(detail),
     null, 0); /* v200 README label only from loadReadmeInto */
+  /* v233 detail hook translation: hook was never wired, stayed
+     English in zh detail; same P0 retry path as summary */
+  wireTranslate(sheetBodyEl.querySelector(".detail-hook"), shortHook(detail), null, 0);
   wireAuthorRow(sheetBodyEl);
   sheetBodyEl.querySelector("#detailStar").addEventListener("click", () => toggleStar(detail, card));
   sheetBodyEl.querySelector("#detailFork").addEventListener("click", () => openForkSheet(detail));
@@ -7337,7 +7350,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=232");
+  const { qrMatrix } = await import("/qr.js?v=233");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

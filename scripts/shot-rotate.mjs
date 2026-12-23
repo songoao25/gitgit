@@ -314,6 +314,12 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     source: "Src", url: "https://example.com/a",
     image: "", article_ok: false }));
   await pg.waitForTimeout(1400);
+  /* v233 wait sheet spring settle before geometry (top varied
+     239-326 across runs, buttons measured mid-animation) */
+  await pg.waitForFunction(() => {
+    const r = document.querySelector("#sheet")?.getBoundingClientRect();
+    return r && r.bottom <= innerHeight + 4;
+  }, null, { timeout: 6000 }).catch(() => {});
   const sheet = await pg.evaluate(() => { const el = document.querySelector("#sheet");
     const r = el.getBoundingClientRect();
     return { full: el.classList.contains("full"), top: r.top, h: r.height }; });
@@ -562,6 +568,27 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   if (!det.title || det.title.includes(" ") && det.title.length > 40 || det.metaWrap !== "wrap" ||
       !det.metaFits || det.overlap || !det.foldClosed || !det.summaryFirst) {
     console.log("V232 DETAIL FAIL"); process.exitCode = 1;
+  }
+  /* v233 DOM full internal scan + topbar chip half-cut probe
+     (logged-out auth state): no internal comment/version text
+     anywhere in rendered DOM; no chip half-cut by auth button */
+  const domScan = await pg.evaluate(() => {
+    const text = document.body.innerText || "";
+    const leak = text.match(/\/\*\s*v\d+|v23\d\s+(summary|audit|detail|news|rail)/);
+    const strip = document.querySelector("#channels")?.getBoundingClientRect();
+    const auth = document.querySelector("#authBtn")?.getBoundingClientRect();
+    const chips = [...document.querySelectorAll("#channels .chip")].map((c) => {
+      const r = c.getBoundingClientRect();
+      return { t: c.textContent.trim(), left: r.left, right: r.right,
+        halfCut: !!(strip && r.left < strip.right - 2 && r.right > strip.right + 2) };
+    });
+    return { leak: leak ? leak[0] : null, chips,
+      authLeft: auth ? auth.left : null, stripRight: strip ? strip.right : null };
+  });
+  console.log("v233 dom-scan:", JSON.stringify(domScan));
+  if (domScan.leak || domScan.chips.some((c) => c.halfCut &&
+      c.right > (domScan.authLeft ?? 1e9))) {
+    console.log("V233 DOM SCAN FAIL"); process.exitCode = 1;
   }
   await pg.screenshot({ path: path.join(shotDir, `v${VER}-detail.png`) });
   await ctx.close();

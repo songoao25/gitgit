@@ -575,6 +575,11 @@ def main():
     # publish (enrichCap ReferenceError escaped exactly this way)
     run(["node", "tests/feed-logic.mjs"], timeout=120, label="feed-logic tests")
     run(["node", "tests/server-behavior.mjs"], timeout=120, label="server behavior tests")
+    # v233 screenshot gate fail-closed (independent audit P0):
+    # geometry/DOM-scan probes must pass BEFORE publish; a red
+    # shot run refuses deploy, never ships then screenshots.
+    run(["node", "scripts/shot-rotate.mjs", "--version", ver],
+        timeout=900, label="screenshot gate")
     check_snapshot(snapshot, "guards")
     refresh_feed()
     scan_site()
