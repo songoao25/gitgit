@@ -16,7 +16,7 @@
 
 ## 登录系统
 - OAuth Authorization Code + PKCE S256 + state；state/verifier 封存在 10 分钟 AES-GCM httpOnly cookie；会话为 AES-GCM 加密 httpOnly+Secure+SameSite=Lax cookie（90 天滑动续期），令牌 JS 不可读、不进日志/localStorage；密钥由 Client Secret 派生。
-- 权限 `public_repo read:user user:follow notifications`（通知中心需 notifications，旧登录需重登一次授权）。失败原因分 state/token/secret/user/denied/soon，前端人话提示+重试 sheet（denied/secret 不自动弹）。
+- 权限 `public_repo read:user user:follow notifications`（通知中心需 notifications，旧登录需重登一次授权）。失败原因分 state/token/secret/user/denied/soon/scope/rate，前端人话提示+重试 sheet（denied/secret 不自动弹）。v238：应用内浏览器（抖音/微信/QQ）跳转授权丢 state cookie 是登录失败主因，登录弹层检测后引导复制链接去系统浏览器；验证码登录（device flow）端点 `/api/auth/device` 已上线，**需松松在 GitHub OAuth App 设置里勾选 Enable Device Flow 后才生效**，未勾选时前端诚实提示未开通。callback 日志分 no-cookie/no-slot/expired。
 - 令牌被撤销/过期：动作接口回 401，前端清登录态并走统一重登录，pending 动作只执行一次（执行前清除）。
 - 密钥轮换：GitHub OAuth App 重新生成 Client Secret → Cloudflare Pages 环境变量 `GITHUB_CLIENT_SECRET` 更新 → 重新部署。轮换会使全部现有会话失效（加密密钥随之变化），用户需重新登录，属预期。Client ID 不变。切勿把 secret 写进仓/日志/聊天。
 

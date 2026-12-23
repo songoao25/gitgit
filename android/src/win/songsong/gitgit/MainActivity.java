@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null); /* v210 */
         s.setOffscreenPreRaster(true);
-        s.setUserAgentString(s.getUserAgentString() + " gitgit-android/1.0.7");
+        s.setUserAgentString(s.getUserAgentString() + " gitgit-android");
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
@@ -74,6 +74,15 @@ public class MainActivity extends Activity {
                 }
                 openExternal(url);
                 return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                // v238: persist cookies (OAuth state/session) to disk
+                // immediately; flush only in onPause lost the session
+                // when the process was killed right after login.
+                CookieManager.getInstance().flush();
             }
         });
 

@@ -15,7 +15,6 @@ jobs:
       - run: node tests/guards.mjs
       - run: node tests/server-behavior.mjs
       - run: node tests/feed-logic.mjs
-      - run: node tests/dsh-plugin.mjs
       # v193 pool CI quality: the committed pool itself must satisfy
       # the same invariants build-feed claims (unique names/ids,
       # channel floors, enrich/media ratios, state fields present).

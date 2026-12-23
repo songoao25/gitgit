@@ -61,7 +61,11 @@ export async function onRequestGet(ctx) {
       pending.verifier.length < 43 ||
       !Number.isSafeInteger(pending.exp) ||
       pending.exp < Math.floor(Date.now() / 1000)) {
-    console.log("oauth state verification failed");
+    /* v238 log the flavour: no-cookie = webview hop / blocked
+       cookies (in-app browsers), no-slot = expired or replayed */
+    console.log("oauth state verification failed:",
+      !request.headers.get("cookie")?.includes("__Host-gg_oauth=")
+        ? "no-cookie" : !pending ? "no-slot" : "expired");
     return fail("state");
   }
   /* v203 fake-code loops burned token-exchange upstream unbounded;

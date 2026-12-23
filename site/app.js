@@ -19,6 +19,13 @@ const STR = {
     pendingStar: (n) => `登录回来会自动帮你星标 ${n}，不用再点一次。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
     loginBtn: "用 GitHub 登录", loginLater: "以后再说",
+    loginInApp: "你现在在应用内浏览器里，跳转授权很容易丢登录状态。推荐复制链接到系统浏览器打开再登录，或者用验证码登录。",
+    loginCopyLink: "复制链接", loginCopied: "链接已复制，去浏览器打开",
+    loginDevice: "用验证码登录",
+    loginDeviceHint: (c) => `在任意浏览器打开 github.com/login/device，输入验证码 ${c} 并授权，这边会自动登录。`,
+    loginDeviceWait: "等待授权中…",
+    loginDeviceOff: "验证码登录还没开通，先用上面的方式登录",
+    loginDeviceFail: "验证码登录没成功，再试一次",
     savedLocal: "已星标到本地，登录后同步到 GitHub",
     starred: "已星标到你的 GitHub", unstarred: "已取消星标", starFail: "星标没成功，稍后再试",
     forkTitle: (n) => `复刻 ${n}？`,
@@ -82,6 +89,13 @@ const STR = {
     pendingStar: (n) => `When you come back, we'll star ${n} for you automatically — no second tap.`,
     pendingFork: (n) => `When you come back, you'll land on this card to confirm forking ${n}.`,
     loginBtn: "Sign in with GitHub", loginLater: "Later",
+    loginInApp: "You're in an in-app browser, where redirect sign-in often loses its state. Copy the link into your system browser, or use a device code.",
+    loginCopyLink: "Copy link", loginCopied: "Link copied — open it in your browser",
+    loginDevice: "Sign in with a code",
+    loginDeviceHint: (c) => `Open github.com/login/device in any browser, enter code ${c} and authorize — this page signs in automatically.`,
+    loginDeviceWait: "Waiting for authorization…",
+    loginDeviceOff: "Code sign-in isn't enabled yet — use the button above",
+    loginDeviceFail: "Code sign-in failed, try again",
     savedLocal: "Saved locally — sign in to sync as a GitHub star",
     starred: "Starred on your GitHub", unstarred: "Star removed", starFail: "Star failed, try again",
     forkTitle: (n) => `Fork ${n}?`,
@@ -1794,7 +1808,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.13.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.14.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -4050,19 +4064,70 @@ function openLoginSheet(it, type) {
   const pendingLine = pendingText
     ? `<p class="sheet-strong">${esc(pendingText)}</p>` : "";
   const loginGen = ++openLoginSheet._gen;
+  /* v238 in-app browsers lose the OAuth state cookie across
+     webview hops (Douyin/WeChat/QQ/Weibo/Alipay) — guide out
+     instead of looping reason=state forever */
+  const inAppBrowser = /micromessenger|aweme|douyin|toutiao|qq\/|weibo|alipayclient/i
+    .test(navigator.userAgent);
   openSheet(`
     <h2 data-login-sheet="${loginGen}">${T.loginTitle}</h2>
     ${pendingLine}
     <p>${T.loginBody}</p>
+    ${inAppBrowser ? `<p class="sheet-strong">${T.loginInApp}</p>` : ""}
     <div class="sheet-actions">
       ${auth.state !== "ready"
         ? `<button class="btn github" id="loginRetry" aria-busy="true">${T.loginLoading}</button>`
         : auth.configured
           ? `<a class="btn github" href="/api/auth/login">${T.loginBtn}</a>`
           : `<button class="btn github" id="loginRetry">${T.loginRetry}</button>`}
+      ${auth.configured && auth.state === "ready"
+        ? `<button class="btn" id="loginDevice">${T.loginDevice}</button>` : ""}
+      ${inAppBrowser
+        ? `<button class="btn" id="loginCopy">${T.loginCopyLink}</button>` : ""}
       <button class="btn danger-ghost" id="sheetLater">${T.loginLater}</button>
-    </div>`);
+    </div>
+    <p id="loginDeviceHint" hidden></p>`);
   $("#sheetLater")?.addEventListener("click", () => { clearPending(); closeSheet(); });
+  $("#loginCopy")?.addEventListener("click", async () => {
+    await copyText("https://gitgit.songsong.win/", T.loginCopied);
+  });
+  $("#loginDevice")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try {
+      const r = await fetchTimeout("/api/auth/device", { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start" }) }, 12000);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.device_code) {
+        toast(d.error === "device_flow_disabled" ? T.loginDeviceOff : T.loginDeviceFail);
+        btn.disabled = false; return;
+      }
+      const hint = $("#loginDeviceHint");
+      if (hint) { hint.hidden = false;
+        hint.textContent = T.loginDeviceHint(d.user_code) + " " + T.loginDeviceWait; }
+      const deadline = Date.now() + (d.expires_in || 900) * 1000;
+      let interval = Math.max(5, d.interval || 5);
+      const poll = async () => {
+        if (sheetEl.hidden ||
+            !sheetBodyEl.querySelector(`[data-login-sheet="${loginGen}"]`)) return;
+        if (Date.now() > deadline) { toast(T.loginDeviceFail); btn.disabled = false; return; }
+        try {
+          const pr = await fetchTimeout("/api/auth/device", { method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "poll", device_code: d.device_code }) }, 12000);
+          const pd = await pr.json().catch(() => ({}));
+          if (pd.ok) { location.href = "/?auth=ok"; return; }
+          if (pd.pending) {
+            if (pd.interval) interval = Math.max(interval, pd.interval);
+            setTimeout(poll, interval * 1000); return;
+          }
+          toast(pd.error === "device_flow_disabled" ? T.loginDeviceOff : T.loginDeviceFail);
+          btn.disabled = false;
+        } catch { setTimeout(poll, interval * 1000); }
+      };
+      setTimeout(poll, interval * 1000);
+    } catch { toast(T.loginDeviceFail); btn.disabled = false; }
+  });
   /* v203 login sheet dead-end: unknown/configured=false used to
      leave a permanently disabled button (one auto-retry, then
      nothing). The button itself now re-checks, every tap. */
@@ -7483,7 +7548,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=237");
+  const { qrMatrix } = await import("/qr.js?v=238");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

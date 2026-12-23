@@ -22,6 +22,7 @@ import { onRequestGet as gitcodeGet, normalizeGitcode }
   from "../site/functions/api/gitcode.js";
 import { onRequestGet as loginGet } from "../site/functions/api/auth/login.js";
 import { onRequestGet as meGet } from "../site/functions/api/auth/me.js";
+import { onRequestPost as devicePost } from "../site/functions/api/auth/device.js";
 
 let fails = 0;
 const check = (label, cond) => {
@@ -451,12 +452,12 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   /* rate: reason=rate + Retry-After after auth bucket drains */
   meData = { login: "someone", id: 424242, avatar_url: "" };
   let last = null, okCount = 0;
-  for (let i = 0; i < 200; i++) { /* v228 cap 120 cost 1; refill during slow runs drifts count */
+  for (let i = 0; i < 400; i++) { /* v238 cap 240 cost 1; refill during slow runs drifts count */
     last = await call("203.0.113.200");
     if ((last.headers.get("location") || "").includes("auth=ok")) okCount++;
   }
   check("audit callback rate contract",
-    okCount >= 110 && okCount <= 160 &&
+    okCount >= 230 && okCount <= 320 &&
     (last.headers.get("location") || "").includes("auth=error&reason=rate") &&
     Number(last.headers.get("retry-after")) > 0);
 }
@@ -756,6 +757,61 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const follow401 = await mutReq(followPost,
     { login: "other", following: true }, "198.51.104.6");
   check("v218 follow upstream 401 surfaces 401", follow401.status === 401);
+
+/* v238 device flow: disabled honest, pending, success sets session */
+{
+  const devReq = (body, ip) => devicePost({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/device",
+    { method: "POST", headers: { "Content-Type": "application/json",
+      "x-gitgit-fetch": "1", "cf-connecting-ip": ip },
+      body: JSON.stringify(body) }) });
+  globalThis.fetch = async () => new Response(JSON.stringify(
+    { error: "device_flow_disabled" }), { status: 400,
+    headers: { "Content-Type": "application/json" } });
+  const dis = await devReq({ action: "start" }, "198.51.105.1");
+  check("v238 device disabled honest 409", dis.status === 409 &&
+    (await dis.json()).error === "device_flow_disabled");
+  let stage = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("login/device/code")) return new Response(JSON.stringify(
+      { device_code: "devcode-0123456789", user_code: "ABCD-1234",
+        verification_uri: "https://github.com/login/device",
+        expires_in: 900, interval: 5 }),
+      { status: 200, headers: { "Content-Type": "application/json" } });
+    if (u.includes("access_token")) {
+      stage++;
+      return new Response(JSON.stringify(stage === 1
+        ? { error: "authorization_pending" }
+        : { access_token: "tok-v238-device-0123456789", token_type: "bearer",
+            scope: "public_repo,read:user,user:follow,notifications" }),
+        { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify(
+      { login: "someone", id: 424242, avatar_url: "" }),
+      { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const st = await devReq({ action: "start" }, "198.51.105.2");
+  const stBody = await st.json();
+  check("v238 device start returns user code",
+    st.status === 200 && stBody.user_code === "ABCD-1234");
+  const pend = await devReq({ action: "poll",
+    device_code: "devcode-0123456789" }, "198.51.105.3");
+  check("v238 device poll pending", (await pend.json()).pending === true);
+  const done = await devReq({ action: "poll",
+    device_code: "devcode-0123456789" }, "198.51.105.4");
+  const doneBody = await done.json();
+  check("v238 device poll success sets session cookie",
+    done.status === 200 && doneBody.ok === true &&
+    done.headers.getSetCookie().some((c) =>
+      c.startsWith("__Host-gg_session=") && c.length > 60));
+  const cross = await devicePost({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/device",
+    { method: "POST", headers: { "Content-Type": "application/json",
+      Origin: "https://evil.example", "cf-connecting-ip": "198.51.105.5" },
+      body: JSON.stringify({ action: "start" }) }) });
+  check("v238 device cross-origin refused", cross.status === 403);
+}
 
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
 process.exit(fails ? 1 : 0);
