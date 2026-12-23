@@ -12,7 +12,7 @@ sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
 from dynamic_credentials import add_surrogate_to_request  # noqa: E402
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.0"
+VERSION = __import__("re").search(r'versionName="([^"]+)"', open(os.path.join(ROOT,"AndroidManifest.xml")).read()).group(1)
 APK = os.path.join(ROOT, f"gitgit-{VERSION}.apk")
 TAG = f"v{VERSION}"
 
@@ -42,7 +42,7 @@ notes = (
     "- 全屏 WebView 套壳 https://gitgit.songsong.win，深链直达作者主页 / Fullscreen shell with deep links\n"
     "- 网页版加主屏幕同样可用，APK 为安卓可选 / Home-screen web app works too\n"
     f"- SHA-256: `{sha}`\n"
-    "- 下载 Download: https://gitgit.songsong.win/download/gitgit-1.0.0.apk\n"
+    f"- 下载 Download: https://gitgit.songsong.win/download/gitgit-{VERSION}.apk\n"
     "- 更新：新版在本页发布，站内「添加到主屏幕」入口同步更新链接 / Updates ship here; the in-site install entry follows\n"
 )
 s, rel = call("GET", f"https://api.github.com/repos/songoao25/gitgit/releases/tags/{TAG}")

@@ -183,6 +183,18 @@ const feedEl = $("#feed");
 /* v140 CSP: no inline handlers; media load/error via capture delegation */
 document.addEventListener("error", (e) => {
   const t = e.target, k = t && t.dataset && t.dataset.err;
+  /* v227 CN fallback: direct GitHub media failed -> retry once
+     via same-origin /api/media proxy before giving up to the
+     typographic/initial fallback. */
+  if (t && (t.tagName === "IMG" || t.tagName === "VIDEO") && !t.dataset.proxied) {
+    const src = t.getAttribute("src") || "";
+    if (/^https:\/\/(avatars\.githubusercontent\.com|raw\.githubusercontent\.com|user-attachments\.githubusercontent\.com|private-user-images\.githubusercontent\.com|opengraph\.githubassets\.com|camo\.githubusercontent\.com)\//.test(src) ||
+        /^https:\/\/github\.com\/[\w-]+\.png/.test(src)) {
+      t.dataset.proxied = "1";
+      t.src = "/api/media?u=" + encodeURIComponent(src);
+      return;
+    }
+  }
   if (!k) return;
   if (k === "remove") t.remove();
   else if (k === "hide") t.style.visibility = "hidden";
@@ -1702,7 +1714,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.3.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.4.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -3128,6 +3140,15 @@ async function ghDirect(path) {
   } catch {
     res = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
   }
+  /* v227 CN fallback also on direct 403/429/5xx: visitor-IP rate
+     limit or flaky direct route must not dead-end when the
+     server proxy (edge cache + token fallback) can answer. */
+  if ([403, 429, 500, 502, 503, 504].includes(res.status)) {
+    try {
+      const proxied = await fetchTimeout(`/api/gh?p=${encodeURIComponent(path)}`, {}, 9000);
+      if (proxied.ok) res = proxied;
+    } catch { /* keep direct answer for error mapping below */ }
+  }
   if (res.status === 403 || res.status === 429) {
     const err = new Error("rate_limited");
     err.rateLimited = true;
@@ -3218,6 +3239,16 @@ function readmeSummaryText(d) {
     || cands[0] || T.noSummary;
   return cleanSummary(raw);
 }
+/* v227 raw README CN fallback: direct raw.githubusercontent,
+   then same-origin /api/media proxy (allowlisted raw host). */
+async function rawTextFetch(url, ms = 6000) {
+  try {
+    const res = await fetchTimeout(url, {}, ms);
+    if (res.ok) return res;
+    if (res.status === 404) return res;
+  } catch { /* proxy below */ }
+  return fetchTimeout("/api/media?u=" + encodeURIComponent(url), {}, 9000);
+}
 const readmeLangCache = new Map();
 async function fetchLocalizedSummary(full, branch) {
   const pref = readmePreferredLang();
@@ -3226,8 +3257,8 @@ async function fetchLocalizedSummary(full, branch) {
   let out = null;
   for (const name of readmeLocalizedCandidates(pref)) {
     try {
-      const res = await fetchTimeout(
-        `https://raw.githubusercontent.com/${full}/${branch}/${name}`, {}, 6000);
+      const res = await rawTextFetch(
+        `https://raw.githubusercontent.com/${full}/${branch}/${name}`, 6000);
       if (!res.ok) continue;
       const md = (await res.text()).slice(0, 300000);
       if (!readmeMeaningful(md)) continue;
@@ -3367,7 +3398,7 @@ async function fetchRepoDetailFresh(full) {
   }
   const item = borrowFromPool(normalizeRepo(await ghDirect(`/repos/${full}`)));
   try {
-    const res = await fetchTimeout(`https://raw.githubusercontent.com/${full}/${item.default_branch}/README.md`, {}, 8000);
+    const res = await rawTextFetch(`https://raw.githubusercontent.com/${full}/${item.default_branch}/README.md`, 8000);
     if (res.ok) {
       const md = (await res.text()).slice(0, 300000);
       const noCode = md.replace(/```[\s\S]*?```/g, "\n\n");
@@ -3462,7 +3493,7 @@ async function loadFeedPool(force = false) {
       return data;
     };
     const fetchFeed = async (url) => {
-      const res = await fetchTimeout(url, { cache: "no-cache" }, 5000);
+      const res = await fetchTimeout(url, { cache: "no-cache" }, url.startsWith("http") ? 2500 : 5000); /* v227 raw slow in CN: fail fast to site copy */
       if (!res.ok) throw new Error(`feed ${res.status}`);
       return validateFeed(await res.json());
     };
@@ -4702,7 +4733,7 @@ function fetchReadmeMd(detail) {
   const p = (async () => {
     for (const name of readmeCandidates()) {
       try {
-        const res = await fetchTimeout(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, {}, 8000);
+        const res = await rawTextFetch(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, 8000);
         if (!res.ok) continue;
         const md = (await res.text()).slice(0, 300000);
         if (!readmeMeaningful(md)) continue;
@@ -7207,7 +7238,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=226");
+  const { qrMatrix } = await import("/qr.js?v=227");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

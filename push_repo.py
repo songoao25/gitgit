@@ -128,7 +128,7 @@ FILES = [
     "site/functions/_lib/enrich.js", "site/functions/_lib/session.js",
     "site/functions/api/star.js", "site/functions/api/fork.js",
     "site/functions/api/follow.js", "site/_redirects",
-    "site/functions/api/gh.js", "site/functions/api/gitcode.js", "site/functions/api/following-feed.js", "site/functions/api/live-feed.js", "site/functions/api/profile.js",
+    "site/functions/api/gh.js", "site/functions/api/media.js", "site/functions/api/gitcode.js", "site/functions/api/following-feed.js", "site/functions/api/live-feed.js", "site/functions/api/profile.js",
     # site/feed.json deliberately excluded: the pool is owned by GitHub
     # Actions (hourly refresh commits it). Pushing the local copy reverted
     # generated_at to the stale local snapshot on every deploy push.
@@ -140,7 +140,7 @@ FILES = [
     "shot-v11.mjs", "shot-v16.mjs",
     "shot-v12.mjs", "shot-v13.mjs",
     "LIQUID-GLASS.md", "DESIGN.md", "COMPONENTS.md", "SYSTEM.md", "shot-v15.mjs", "OPS.md", "shot-v17.mjs", "shot-v18.mjs", "shot-v19.mjs", "shot-v20.mjs", "shot-v21.mjs", "shot-v22.mjs",
-    "site/.well-known/assetlinks.json", "site/download/gitgit-1.0.0.apk", "site/download/gitgit-1.0.1.apk", "site/download/gitgit-1.0.2.apk", "site/download/gitgit-1.0.3.apk",
+    "site/.well-known/assetlinks.json", "site/download/gitgit-1.0.0.apk", "site/download/gitgit-1.0.1.apk", "site/download/gitgit-1.0.2.apk", "site/download/gitgit-1.0.3.apk", "site/download/gitgit-1.0.4.apk",
     "android/AndroidManifest.xml", "android/build.sh", "android/release_apk.py",
     "android/res/values/styles.xml", "android/res/drawable/splash.xml",
     "android/res/mipmap-xxxhdpi/ic_launcher.png",

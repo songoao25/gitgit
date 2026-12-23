@@ -47,3 +47,8 @@
 ## v200 ops
 - quota unknown（.quota-unknown）/状态缺失损坏过期 >2h：deploy 与直推 fail-closed，`--force-after-quota-review` 仅松松审核后。
 - deploy state 损坏/未知 phase 保留文件拒绝执行；FILES 完整性由 guards 对账（site/scripts/tests/comments/.github，显式排除 feed.json 与 quota 状态）。
+
+## v227 国内访问 + 安卓同步定版
+- 国内链路：静态池 raw 2.5s fail-fast→站内 /feed.json；API 直连失败/403/429/5xx→/api/gh 服务端代理（搜索强制代理）；图片/头像/README 直连失败→/api/media 同源代理（GitHub 白名单主机、边缘缓存，非开放代理）；资讯服务端抓取。无第三方镜像站。
+- 登录：GitHub 官方 OAuth 绑定；session 90 天滑动续期、180 天绝对上限，refresh_token 密封自动刷新，瞬时失败不清 cookie。
+- 安卓：perf-lite 关毛玻璃/大阴影/渐变/滤镜。APK 托管站内 /download/ + GitHub Release 资产双挂；每次主站更新同批升 APK 版、构建签名、站内链接同步、Release 同步（android/release_apk.py 读 manifest 版本）。
