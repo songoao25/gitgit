@@ -52,51 +52,9 @@ window.__ModuleLoader__.load({
       'panel.label': 'gitgit',
       'settings.off': '已关闭',
       'settings.on': '已开启',
-      'native.eyebrow': 'DSH 原生信息流',
-      'native.tagline': 'GitHub，一屏一个仓库。',
       'native.loading': '正在加载 gitgit 热榜…',
       'native.loadError': '没能加载 gitgit 热榜',
-      'native.loadErrorDesc': '检查网络后重试，其它 DSH 功能不受影响。',
-      'native.retry': '再试一次',
-      'native.refresh': '刷新',
       'native.openWeb': '打开网页版',
-      'native.searchLabel': '搜索 gitgit 仓库',
-      'native.searchPlaceholder': '搜索仓库、描述、话题…',
-      'native.clear': '清除',
-      'native.results': '个结果',
-      'native.noResults': '没有匹配的仓库',
-      'native.noResultsDesc': '换个关键词，或清除搜索回到热榜。',
-      'native.emptyChannel': '这个频道暂时没有仓库',
-      'native.emptyChannelDesc': '回到热门频道看看。',
-      'native.channels': '频道',
-      'native.channel.all': '全部',
-      'native.channel.recommend': '热门',
-      'native.channel.today': '近日热门',
-      'native.channel.ai': 'AI',
-      'native.channel.tools': '开发工具',
-      'native.channel.selfhosted': '自托管',
-      'native.channel.new': '新项目',
-      'native.channel.fun': '有趣',
-      'native.channel.python': 'Python',
-      'native.channel.typescript': 'TypeScript',
-      'native.channel.rust': 'Rust',
-      'native.channel.go': 'Go',
-      'native.stars': '星标',
-      'native.forks': 'Fork',
-      'native.language': '语言',
-      'native.updated': '最近更新',
-      'native.openGitgit': '网页版看这个',
-      'native.openGithub': '打开 GitHub',
-      'native.install': '安装',
-      'native.copy': '复制',
-      'native.copied': '已复制',
-      'native.summary': '看它怎么用',
-      'native.prev': '上一个',
-      'native.next': '下一个',
-      'native.keys': '↑ ↓ 切换',
-      'native.generated': '热榜生成于',
-      'native.count': '个仓库',
-      'native.rank': '当前第',
       'command.open': '打开 gitgit',
       'command.disabled': 'gitgit 快捷入口已在插件设置中关闭',
       'command.noSession': '先打开一个会话',
@@ -129,51 +87,9 @@ window.__ModuleLoader__.load({
       'panel.label': 'gitgit',
       'settings.off': 'Off',
       'settings.on': 'On',
-      'native.eyebrow': 'DSH native feed',
-      'native.tagline': 'GitHub, one repo per screen.',
       'native.loading': 'Loading the gitgit hot list…',
       'native.loadError': 'Could not load the gitgit hot list',
-      'native.loadErrorDesc': 'Check your connection and retry; the rest of DSH is unaffected.',
-      'native.retry': 'Try again',
-      'native.refresh': 'Refresh',
       'native.openWeb': 'Open web version',
-      'native.searchLabel': 'Search gitgit repositories',
-      'native.searchPlaceholder': 'Search repos, descriptions, topics…',
-      'native.clear': 'Clear',
-      'native.results': 'results',
-      'native.noResults': 'No matching repositories',
-      'native.noResultsDesc': 'Try another keyword, or clear the search to return to the feed.',
-      'native.emptyChannel': 'No repositories in this channel yet',
-      'native.emptyChannelDesc': 'Go back to the Hot channel.',
-      'native.channels': 'Channels',
-      'native.channel.all': 'All',
-      'native.channel.recommend': 'Hot',
-      'native.channel.today': 'Today',
-      'native.channel.ai': 'AI',
-      'native.channel.tools': 'Dev Tools',
-      'native.channel.selfhosted': 'Self-hosted',
-      'native.channel.new': 'New',
-      'native.channel.fun': 'Fun',
-      'native.channel.python': 'Python',
-      'native.channel.typescript': 'TypeScript',
-      'native.channel.rust': 'Rust',
-      'native.channel.go': 'Go',
-      'native.stars': 'Stars',
-      'native.forks': 'Forks',
-      'native.language': 'Language',
-      'native.updated': 'Updated',
-      'native.openGitgit': 'View on gitgit web',
-      'native.openGithub': 'Open GitHub',
-      'native.install': 'Install',
-      'native.copy': 'Copy',
-      'native.copied': 'Copied',
-      'native.summary': 'What it is for',
-      'native.prev': 'Previous',
-      'native.next': 'Next',
-      'native.keys': '↑ ↓ to switch',
-      'native.generated': 'Feed built',
-      'native.count': 'repos',
-      'native.rank': 'Rank',
       'command.open': 'Open gitgit',
       'command.disabled': 'The gitgit shortcut is turned off in the plugin settings',
       'command.noSession': 'Open a session first',
@@ -182,6 +98,11 @@ window.__ModuleLoader__.load({
     const CSS = [
       '.gg-mark{display:block;flex:none}',
       '.gg-brand{font-family:ui-serif,"New York",Georgia,"Songti SC",serif;font-weight:800;letter-spacing:-.02em;line-height:1.25}',
+      '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:0;overflow:hidden;background:#010409}',
+      '.gg-webfeed-view{display:flex;width:100%;height:100%;border:0;background:#010409}',
+      '.gg-webfeed-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:13px;pointer-events:none}',
+      '.gg-webfeed-error{box-sizing:border-box;padding:48px 28px;color:var(--dsw-alias-label-primary)}',
+      '.gg-webfeed-detail{margin:8px 0 14px;font-size:12px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
       '.gg-tb{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer}',
       '.gg-tb:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.gg-tb:active{background:var(--dsw-alias-interactive-bg-active)}',
@@ -219,70 +140,12 @@ window.__ModuleLoader__.load({
       '@container (max-width:640px){.gg-cfg-grid{grid-template-columns:minmax(0,1fr)}}',
       '@media(max-width:1100px){.gg-cfg-grid{grid-template-columns:minmax(0,1fr)}}',
       '@media(max-width:560px){.gg-settings{gap:12px}.gg-settings h2{font-size:18px}.gg-row{gap:10px}.gg-row-desc{font-size:12px}.gg-cfg-grid,.gg-cfg-side{gap:12px}}',
-      ".gg-native{display:flex;flex-direction:column;box-sizing:border-box;width:100%;max-width:980px;min-height:100%;margin:0 auto;padding:24px 32px 44px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.5}",
-      ".gg-native-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}",
-      ".gg-native-headline{min-width:0}",
-      ".gg-native-brandline{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}",
-      ".gg-native-word{margin:0;font-size:30px;line-height:1.15;font-weight:800}",
-      ".gg-native-tagline{font-size:13px;color:var(--dsw-alias-label-secondary)}",
-      ".gg-native-meta{margin:6px 0 0;font-size:12px;color:var(--dsw-alias-label-tertiary)}",
-      ".gg-native-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-      ".gg-channelbar{display:flex;gap:6px;overflow-x:auto;margin-top:18px;padding-bottom:4px;scrollbar-width:thin}",
-      ".gg-channel{flex:none;height:28px;padding:0 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;line-height:1;cursor:pointer}",
-      ".gg-channel:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
-      ".gg-channel[aria-pressed=\"true\"]{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary)}",
-      ".gg-search{display:flex;align-items:center;gap:8px;margin-top:10px;height:38px;padding:0 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}",
-      ".gg-search:focus-within{border-color:var(--dsw-alias-brand-primary)}",
-      ".gg-search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}",
-      ".gg-search input::placeholder{color:var(--dsw-alias-label-tertiary)}",
-      ".gg-search-clear{flex:none;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;cursor:pointer;padding:4px 2px}",
-      ".gg-search-clear:hover{color:var(--dsw-alias-label-primary)}",
-      ".gg-native-body{margin-top:14px;min-height:0}",
-      ".gg-results-line{margin:0 0 10px;font-size:12px;color:var(--dsw-alias-label-tertiary)}",
-      ".gg-repo{border:1px solid var(--dsw-alias-border-l1);border-radius:18px;padding:24px 28px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 16px 36px rgba(0,0,0,.08)}",
-      ".gg-repo-top{display:flex;align-items:flex-start;gap:14px}",
-      ".gg-avatar{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--dsw-alias-border-l1)}",
-      ".gg-avatar-fallback{display:grid;place-items:center;color:var(--dsw-alias-label-secondary);font-weight:700}",
-      ".gg-repo-by{min-width:0;flex:1}",
-      ".gg-repo-owner{margin:0;font-size:12px;line-height:1.3;color:var(--dsw-alias-label-tertiary)}",
-      ".gg-repo-name{margin:2px 0 0;font-size:30px;line-height:1.15;font-weight:650;letter-spacing:-.01em;overflow-wrap:anywhere}",
-      ".gg-repo-rank{flex:none;padding-top:2px;font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}",
-      ".gg-repo-desc{margin:18px 0 0;font-size:16px;line-height:1.6;text-wrap:pretty}",
-      ".gg-repo-hook{margin:14px 0 0;padding:10px 14px;border-left:3px solid var(--dsw-alias-brand-primary);border-radius:0 8px 8px 0;background:var(--dsw-alias-interactive-bg-hover);font-size:14px;line-height:1.6}",
-      ".gg-topics{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}",
-      ".gg-topic{height:24px;padding:0 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:1;cursor:pointer}",
-      ".gg-topic:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
-      ".gg-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0 0;padding-top:16px;border-top:1px solid var(--dsw-alias-border-l1)}",
-      ".gg-stat{margin:0}",
-      ".gg-stat dt{margin:0;font-size:11px;color:var(--dsw-alias-label-tertiary)}",
-      ".gg-stat dd{margin:3px 0 0;font-size:13.5px;font-weight:600;overflow-wrap:anywhere}",
-      ".gg-repo-summary{margin:16px 0 0;font-size:12.5px;color:var(--dsw-alias-label-secondary)}",
-      ".gg-repo-summary summary{cursor:pointer;width:fit-content;font-weight:500}",
-      ".gg-repo-summary p{margin:8px 0 0;white-space:pre-wrap;line-height:1.55}",
-      ".gg-install{display:flex;align-items:center;gap:10px;margin-top:14px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);font-size:12px}",
-      ".gg-install-label{flex:none;color:var(--dsw-alias-label-tertiary)}",
-      ".gg-install code{flex:1;min-width:0;overflow:auto;white-space:nowrap;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}",
-      ".gg-repo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px}",
       ".gg-nbtn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1;cursor:pointer}",
       ".gg-nbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}",
       ".gg-nbtn:active{transform:scale(.98)}",
       ".gg-nbtn-primary{border-color:transparent;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}",
       ".gg-nbtn-primary:hover{background:var(--dsw-alias-button-primary-hover)}",
       ".gg-nbtn[disabled]{opacity:.4;cursor:default}",
-      ".gg-pager{display:flex;align-items:center;gap:10px;margin-top:14px}",
-      ".gg-pager-count{margin:0;flex:1;text-align:center;font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}",
-      ".gg-pager-hint{font-size:11.5px;color:var(--dsw-alias-label-tertiary)}",
-      ".gg-native-state{margin:18px 0 0;padding:56px 20px;border:1px dashed var(--dsw-alias-border-l2);border-radius:18px;text-align:center;color:var(--dsw-alias-label-secondary)}",
-      ".gg-state-title{margin:0;font-size:15px;color:var(--dsw-alias-label-primary)}",
-      ".gg-state-desc{margin:6px 0 14px;font-size:12px;color:var(--dsw-alias-label-tertiary)}",
-      ".gg-state-detail{margin:-8px 0 14px;font-size:11px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}",
-      ".gg-spinner{display:inline-block;width:18px;height:18px;margin-bottom:8px;border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dsw-alias-brand-primary);border-radius:50%;animation:gg-spin .8s linear infinite}",
-      "@keyframes gg-spin{to{transform:rotate(360deg)}}",
-      ".gg-channel,.gg-topic,.gg-nbtn,.gg-search-clear{transition:background-color .15s ease,border-color .15s ease,color .15s ease}",
-      ".gg-channel:focus-visible,.gg-topic:focus-visible,.gg-nbtn:focus-visible,.gg-search-clear:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:2px}",
-      "@media(max-width:900px){.gg-native{padding:70px 20px 32px}.gg-repo{padding:20px}.gg-repo-name{font-size:26px}.gg-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.gg-pager-hint{display:none}}",
-      "@media(max-width:600px){.gg-native{padding:56px 14px 28px}.gg-native-word{font-size:25px}.gg-repo-name{font-size:22px}.gg-repo{border-radius:14px}.gg-repo-desc{font-size:14.5px}.gg-repo-actions .gg-nbtn{flex:1 1 calc(50% - 4px);min-width:0}}",
-      "@media(prefers-reduced-motion:reduce){.gg-spinner{animation-duration:3s}.gg-nbtn:active{transform:none}.gg-channel,.gg-topic,.gg-nbtn,.gg-search-clear{transition:none}}",
     ].join('');
 
     function defaultPrefs() {
@@ -516,236 +379,73 @@ window.__ModuleLoader__.load({
         return h(Logo, { size: (props && typeof props.size === 'number') ? props.size : 20 });
       }
 
-      const NATIVE_CHANNELS = ['recommend', 'today', 'ai', 'tools', 'selfhosted', 'new', 'fun', 'python', 'typescript', 'rust', 'go'];
-      let ggFeedCache = null;
-
-      function uiLocale() {
-        try { return (document.documentElement.lang || undefined); } catch (error) { return undefined; }
-      }
-
-      function fmtCount(value) {
-        const n = Number(value) || 0;
-        try { return new Intl.NumberFormat(uiLocale(), { notation: n >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n); }
-        catch (error) { return String(n); }
-      }
-
-      function padTwo(n) { return String(n).padStart(2, '0'); }
-
-      function fmtDay(iso) {
-        const date = new Date(iso || '');
-        if (Number.isNaN(date.getTime())) return '—';
-        return date.getFullYear() + '-' + padTwo(date.getMonth() + 1) + '-' + padTwo(date.getDate());
-      }
-
-      function fmtWhen(date) {
-        return padTwo(date.getMonth() + 1) + '-' + padTwo(date.getDate()) + ' ' + padTwo(date.getHours()) + ':' + padTwo(date.getMinutes());
-      }
-
       function GitgitHome(props) {
         const tr = (props && props.t) ? props.t : t;
-        const [feed, setFeed] = React.useState(() => ggFeedCache ? { status: 'ready', data: ggFeedCache } : { status: 'loading' });
-        const [reload, setReload] = React.useState(0);
-        const [channel, setChannel] = React.useState('recommend');
-        const [query, setQuery] = React.useState('');
-        const [index, setIndex] = React.useState(0);
-        const [copied, setCopied] = React.useState(false);
+        const hostRef = React.useRef(null);
+        const [problem, setProblem] = React.useState(null);
+        const [loading, setLoading] = React.useState(true);
 
         React.useEffect(() => {
-          if (reload === 0 && ggFeedCache) return undefined;
-          const controller = new AbortController();
-          let finished = false;
-          setFeed({ status: 'loading' });
-          const fail = (error) => {
-            if (finished || controller.signal.aborted) return;
-            finished = true;
-            console.error('[dsh-gitgit] feed load failed', error);
-            setFeed({ status: 'error', detail: error && error.message ? String(error.message) : String(error) });
-          };
-          try {
-            const xhr = new XMLHttpRequest();
-            xhr.open('GET', SITE_URL + 'feed.json?t=' + Date.now(), true);
-            xhr.timeout = 20000;
-            xhr.onload = () => {
-              if (finished || controller.signal.aborted) return;
-              if (xhr.status < 200 || xhr.status >= 300) { fail(new Error('HTTP ' + xhr.status)); return; }
-              let data;
-              try { data = JSON.parse(xhr.responseText); } catch (error) { fail(error); return; }
-              if (!data || !Array.isArray(data.items)) { fail(new Error('invalid gitgit feed')); return; }
-              finished = true;
-              ggFeedCache = data;
-              setFeed({ status: 'ready', data });
-            };
-            xhr.onerror = () => fail(new Error('network error'));
-            xhr.ontimeout = () => fail(new Error('request timed out'));
-            xhr.onabort = () => { finished = true; };
-            controller.signal.addEventListener('abort', () => { try { xhr.abort(); } catch (error) { /* already closed */ } }, { once: true });
-            xhr.send();
-          } catch (error) { fail(error); }
-          return () => controller.abort();
-        }, [reload]);
-
-        const items = feed.status === 'ready' ? feed.data.items : [];
-        const q = query.trim().toLowerCase();
-        const channelItems = React.useMemo(() => {
-          if (channel === 'all') return items;
-          return items.filter((it) => Array.isArray(it.channels) && it.channels.includes(channel));
-        }, [items, channel]);
-        const visible = React.useMemo(() => {
-          if (!q) return channelItems;
-          return items.filter((it) => {
-            if (Array.isArray(it.topics) && it.topics.some((topic) => String(topic).toLowerCase().includes(q))) return true;
-            return [it.full_name, it.description, it.hook, it.language, it.summary].some((field) => typeof field === 'string' && field.toLowerCase().includes(q));
-          });
-        }, [items, channelItems, q]);
-        const at = visible.length ? Math.min(index, visible.length - 1) : 0;
-        const item = visible[at] || null;
-
-        function go(delta) {
-          if (!visible.length) return;
-          setCopied(false);
-          setIndex((old) => Math.max(0, Math.min(visible.length - 1, Math.min(old, visible.length - 1) + delta)));
-        }
-
-        React.useEffect(() => {
-          const onKey = (event) => {
-            if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-            const target = event.target;
-            const tag = target && target.tagName;
-            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable)) return;
-            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-            event.preventDefault();
-            setIndex((old) => {
-              const max = visible.length - 1;
-              if (max < 0) return 0;
-              return Math.max(0, Math.min(max, Math.min(old, max) + (event.key === 'ArrowDown' ? 1 : -1)));
-            });
-          };
-          window.addEventListener('keydown', onKey);
-          return () => window.removeEventListener('keydown', onKey);
-        }, [visible.length]);
-
-        const generatedAt = feed.status === 'ready' && feed.data.generated_at ? new Date(feed.data.generated_at) : null;
-        let generatedText = '';
-        if (generatedAt && !Number.isNaN(generatedAt.getTime())) generatedText = fmtWhen(generatedAt);
-        const count = feed.status === 'ready' ? (feed.data.count || items.length) : 0;
-
-        const head = h('header', { className: 'gg-native-head' },
-          h('div', { className: 'gg-native-headline' },
-            h('div', { className: 'gg-native-brandline' },
-              h('h1', { className: 'gg-brand gg-native-word' }, 'gitgit'),
-              h('span', { className: 'gg-native-tagline' }, tr('native.tagline'))
-            ),
-            h('p', { className: 'gg-native-meta' },
-              feed.status === 'ready'
-                ? tr('native.generated') + ' ' + generatedText + ' · ' + count + ' ' + tr('native.count')
-                : tr('native.eyebrow')
-            )
-          ),
-          h('div', { className: 'gg-native-tools' },
-            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { setReload((n) => n + 1); setIndex(0); setCopied(false); } }, tr('native.refresh')),
-            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (!wakeGitgit()) notifyFailure(tr); } }, tr('native.openWeb'))
-          )
-        );
-
-        const channelIds = NATIVE_CHANNELS.filter((id) => items.some((it) => Array.isArray(it.channels) && it.channels.includes(id)));
-        const channelBar = feed.status === 'ready' && items.length > 0
-          ? h('div', { className: 'gg-channelbar', role: 'group', 'aria-label': tr('native.channels') },
-              h('button', { type: 'button', className: 'gg-channel', 'aria-pressed': channel === 'all', onClick: () => { setChannel('all'); setIndex(0); setCopied(false); } }, tr('native.channel.all')),
-              channelIds.map((id) => h('button', {
-                key: id, type: 'button', className: 'gg-channel', 'aria-pressed': channel === id,
-                onClick: () => { setChannel(id); setIndex(0); setCopied(false); },
-              }, tr('native.channel.' + id)))
-            )
-          : null;
-
-        const searchBar = feed.status === 'ready' && items.length > 0
-          ? h('div', { className: 'gg-search', role: 'search' },
-              h('input', {
-                type: 'search', value: query, placeholder: tr('native.searchPlaceholder'), 'aria-label': tr('native.searchLabel'),
-                autoComplete: 'off', spellCheck: false,
-                onChange: (event) => { setQuery(event.target.value); setIndex(0); setCopied(false); },
-              }),
-              query ? h('button', { type: 'button', className: 'gg-search-clear', onClick: () => { setQuery(''); setIndex(0); setCopied(false); } }, tr('native.clear')) : null
-            )
-          : null;
-
-        let body;
-        if (feed.status === 'loading') {
-          body = h('div', { className: 'gg-native-state', role: 'status' },
-            h('span', { className: 'gg-spinner', 'aria-hidden': 'true' }),
-            h('p', { className: 'gg-state-title' }, tr('native.loading')),
-            feed.detail ? h('p', { className: 'gg-state-detail' }, feed.detail) : null
-          );
-        } else if (feed.status === 'error') {
-          body = h('div', { className: 'gg-native-state', role: 'alert' },
-            h('p', { className: 'gg-state-title' }, tr('native.loadError')),
-            h('p', { className: 'gg-state-desc' }, tr('native.loadErrorDesc')),
-            feed.detail ? h('p', { className: 'gg-state-detail' }, feed.detail) : null,
-            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { setReload((n) => n + 1); setIndex(0); } }, tr('native.retry'))
-          );
-        } else if (!visible.length) {
-          body = h('div', { className: 'gg-native-state' },
-            h('p', { className: 'gg-state-title' }, q ? tr('native.noResults') : tr('native.emptyChannel')),
-            h('p', { className: 'gg-state-desc' }, q ? tr('native.noResultsDesc') : tr('native.emptyChannelDesc')),
-            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (q) setQuery(''); else setChannel('recommend'); setIndex(0); } }, q ? tr('native.clear') : tr('native.channel.recommend'))
-          );
-        } else {
-          const repoTags = item.topics && item.topics.length ? h('div', { className: 'gg-topics' },
-            item.topics.slice(0, 8).map((topic) => h('button', { key: topic, type: 'button', className: 'gg-topic', onClick: () => { setQuery(topic); setIndex(0); } }, topic))
-          ) : null;
-          const copyInstall = () => {
-            if (!item.install || !navigator.clipboard || !navigator.clipboard.writeText) return;
+          const host = hostRef.current;
+          const bridge = typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser;
+          if (!host || !bridge) { setLoading(false); setProblem('DSH desktop browser bridge is unavailable'); return undefined; }
+          let cancelled = false;
+          let lease = null;
+          let view = null;
+          let unsubscribe = null;
+          let onResize = null;
+          (async () => {
             try {
-              const result = navigator.clipboard.writeText(item.install);
-              if (result && typeof result.then === 'function') result.then(() => setCopied(true)).catch(() => {});
-              else setCopied(true);
-            } catch (error) { console.error('[dsh-gitgit] clipboard failed', error); }
+              const reservation = await bridge.acquire('dsh-gitgit:main');
+              if (cancelled) { await bridge.release(reservation.lease); return; }
+              lease = reservation.lease;
+              view = document.createElement('webview');
+              view.className = 'gg-webfeed-view';
+              view.setAttribute('name', reservation.lease);
+              view.setAttribute('partition', reservation.partition);
+              view.setAttribute('allowpopups', '');
+              view.setAttribute('src', 'about:blank#' + reservation.lease);
+              view.addEventListener('dom-ready', () => {
+                if (cancelled) return;
+                try { view.loadURL(SITE_URL); } catch (error) { setProblem(error && error.message ? error.message : 'load failed'); }
+              }, { once: true });
+              view.addEventListener('did-start-loading', () => { if (!cancelled) setLoading(true); });
+              view.addEventListener('did-stop-loading', () => { if (!cancelled) { setLoading(false); setProblem(null); } });
+              view.addEventListener('did-fail-load', (event) => {
+                if (!event.isMainFrame || event.errorCode === -3) return;
+                if (!cancelled) setLoading(false);
+                setProblem(event.errorDescription || ('ERR ' + event.errorCode));
+              });
+              try { unsubscribe = bridge.onOpenRequested(reservation.lease, (url) => { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (error) { /* popup blocked */ } }); } catch (error) { /* optional */ }
+              host.appendChild(view);
+              const fit = () => {
+                const top = host.getBoundingClientRect().top;
+                host.style.height = Math.max(320, Math.ceil(window.innerHeight - top)) + 'px';
+              };
+              fit();
+              onResize = () => { fit(); };
+              window.addEventListener('resize', onResize);
+            } catch (error) {
+              if (!cancelled) { setLoading(false); setProblem(error && error.message ? error.message : String(error)); }
+            }
+          })();
+          return () => {
+            cancelled = true;
+            if (onResize) window.removeEventListener('resize', onResize);
+            if (unsubscribe) { try { unsubscribe(); } catch (error) { /* already gone */ } }
+            if (view) view.remove();
+            if (lease && bridge && bridge.release) { try { Promise.resolve(bridge.release(lease)).catch(() => {}); } catch (error) { /* already gone */ } }
           };
-          const repo = h('article', { className: 'gg-repo', 'aria-label': item.full_name },
-            h('div', { className: 'gg-repo-top' },
-              item.avatar ? h('img', { className: 'gg-avatar', src: item.avatar, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onError: (event) => { event.currentTarget.style.visibility = 'hidden'; } }) : h('span', { className: 'gg-avatar gg-avatar-fallback', 'aria-hidden': 'true' }, (item.owner || '?').slice(0, 1).toUpperCase()),
-              h('div', { className: 'gg-repo-by' },
-                h('p', { className: 'gg-repo-owner' }, item.owner || ''),
-                h('h2', { className: 'gg-repo-name' }, item.name || item.full_name)
-              ),
-              h('span', { className: 'gg-repo-rank', 'aria-hidden': 'true' }, '#' + (at + 1))
-            ),
-            item.description ? h('p', { className: 'gg-repo-desc' }, item.description) : null,
-            item.hook ? h('blockquote', { className: 'gg-repo-hook' }, item.hook) : null,
-            repoTags,
-            h('dl', { className: 'gg-stats' },
-              h('div', { className: 'gg-stat' }, h('dt', null, tr('native.stars')), h('dd', null, fmtCount(item.stars))),
-              h('div', { className: 'gg-stat' }, h('dt', null, tr('native.forks')), h('dd', null, fmtCount(item.forks))),
-              h('div', { className: 'gg-stat' }, h('dt', null, tr('native.language')), h('dd', null, item.language || '—')),
-              h('div', { className: 'gg-stat' }, h('dt', null, tr('native.updated')), h('dd', null, fmtDay(item.pushed_at)))
-            ),
-            item.summary ? h('details', { className: 'gg-repo-summary' },
-              h('summary', null, tr('native.summary')),
-              h('p', null, item.summary)
-            ) : null,
-            item.install ? h('div', { className: 'gg-install' },
-              h('span', { className: 'gg-install-label' }, tr('native.install')),
-              h('code', null, item.install),
-              h('button', { type: 'button', className: 'gg-search-clear', onClick: copyInstall, 'aria-live': 'polite' }, copied ? tr('native.copied') : tr('native.copy'))
-            ) : null,
-            h('div', { className: 'gg-repo-actions' },
-              h('button', { type: 'button', className: 'gg-nbtn gg-nbtn-primary', onClick: () => { if (!wakeGitgit(SITE_URL + '?repo=' + encodeURIComponent(item.full_name))) notifyFailure(tr); } }, tr('native.openGitgit')),
-              h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { try { window.open('https://github.com/' + item.full_name, '_blank', 'noopener,noreferrer'); } catch (error) { notifyFailure(tr); } } }, tr('native.openGithub'))
-            )
-          );
-          body = h('div', { className: 'gg-native-body' },
-            q ? h('p', { className: 'gg-results-line', role: 'status' }, visible.length + ' ' + tr('native.results')) : null,
-            repo,
-            h('div', { className: 'gg-pager' },
-              h('button', { type: 'button', className: 'gg-nbtn', disabled: at <= 0, onClick: () => go(-1) }, '← ' + tr('native.prev')),
-              h('p', { className: 'gg-pager-count', 'aria-live': 'polite' }, (at + 1) + ' / ' + visible.length),
-              h('button', { type: 'button', className: 'gg-nbtn', disabled: at >= visible.length - 1, onClick: () => go(1) }, tr('native.next') + ' →'),
-              h('span', { className: 'gg-pager-hint' }, tr('native.keys'))
-            )
-          );
-        }
+        }, []);
 
-        return h('div', { className: 'gg-native', 'aria-busy': feed.status === 'loading' }, head, channelBar, searchBar, body);
+        return h('div', { className: 'gg-webfeed', ref: hostRef },
+          !problem && loading ? h('div', { className: 'gg-webfeed-loading', role: 'status' }, tr('native.loading')) : null,
+          problem ? h('div', { className: 'gg-webfeed-error', role: 'alert' },
+            h('p', null, tr('native.loadError')),
+            h('p', { className: 'gg-webfeed-detail' }, problem),
+            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (!wakeGitgit()) notifyFailure(tr); } }, tr('native.openWeb'))
+          ) : null
+        );
       }
 
       ctx.slots.inject('main', () => ctx.slots.register({

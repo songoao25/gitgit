@@ -105,19 +105,29 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
 });
 
 
-check('native gitgit feed UI contract', () => {
+check('native gitgit page is the live site in DSH main', () => {
   const js = read('client.js');
-  assert.ok(js.includes("new XMLHttpRequest"), 'native feed should load via XHR');
-  assert.ok(js.includes("feed.json?t="), 'native feed loads the live feed.json with a cache buster');
-  assert.ok(!js.includes('styles.css?v='), 'old HTML quick home must be gone');
-  assert.ok(js.includes('gg-native') && js.includes('gg-repo'));
-  assert.ok(js.includes("role: 'group', 'aria-label': tr('native.channels')"), 'channels are labelled buttons');
-  assert.ok(js.includes('ArrowUp') && js.includes('ArrowDown'), 'arrow-key paging');
-  assert.ok(js.includes('event.key') && js.includes('event.preventDefault()'));
-  assert.ok(js.includes('prefers-reduced-motion'), 'reduced motion design');
-  assert.ok(js.includes('?repo=') && js.includes('encodeURIComponent(item.full_name)'), 'repo deep link');
-  assert.ok(js.includes("aria-live") && js.includes('aria-busy'), 'feed state is announced');
-  assert.ok(js.includes('gg-search') && js.includes('topics'), 'search covers name/description/topics');
+  assert.ok(js.includes('window.dshDesktop') && js.includes('.browser'), 'uses the desktop browser bridge');
+  assert.ok(js.includes('bridge.acquire(') && js.includes('bridge.release('));
+  assert.ok(js.includes("createElement('webview')"));
+  assert.ok(js.includes("setAttribute('partition', reservation.partition)"));
+  assert.ok(js.includes("setAttribute('name', reservation.lease)"));
+  assert.ok(js.includes('view.loadURL(SITE_URL)'));
+  assert.ok(js.includes('bridge.onOpenRequested'));
+  assert.ok(js.includes('gg-webfeed'));
+  assert.ok(!js.includes('new XMLHttpRequest'), 'old fork of the feed UI must be gone');
+  assert.ok(!js.includes('gg-channel') && !js.includes('gg-repo'));
+});
+
+check('first-run guide has no binary choice', () => {
+  const src = readFileSync(path.join(root, 'site/app.js'), 'utf8');
+  const css = readFileSync(path.join(root, 'site/styles.css'), 'utf8');
+  assert.ok(src.includes('guideDismiss'));
+  assert.ok(!src.includes('guideStart') && !src.includes('guideSkip'));
+  assert.ok(!src.includes('id="guideStart"') && !src.includes('id="guideSkip"'));
+  assert.ok(src.includes('sheetEl.addEventListener("click", guideDismiss)'));
+  assert.ok(src.includes('store.set("guideSeen", true)'));
+  assert.ok(css.includes('.guide-dismiss'));
 });
 
 check('host tool schema and no own sensitive-word list', () => {

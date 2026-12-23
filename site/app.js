@@ -77,7 +77,7 @@ const STR = {
     guideStar: "点星星「星标」就是给它 Star；双击图也可以。详情里「复刻」是把仓库复制到自己账号。",
     guideAuthor: "点头像看作者主页和 TA 的全部作品；英文简介会自动译成中文。",
     guideTerms: "仓库＝一个开源项目 · 星标 Star＝存进星标列表 · 复刻 Fork＝复制一份到自己账号",
-    guideStart: "开始刷", guideSkip: "跳过",
+    guideDismiss: "轻点任意处，开始刷",
     srcMentioned: "与你相关", srcFollowing: "关注的人更新", srcRelated: "星标相关", srcLiveNew: "实时新项目",
   },
   en: {
@@ -147,7 +147,7 @@ const STR = {
     guideStar: "Tap the star to Star it (save it); double-tap the picture works too. Fork in detail copies it to your account.",
     guideAuthor: "Tap an avatar for the author's page and all their works; tap Translate on hooks you can't read.",
     guideTerms: "Glossary: repo = one open-source project · Star = save it · Fork = copy it to your account",
-    guideStart: "Start swiping", guideSkip: "Skip",
+    guideDismiss: "Tap anywhere to start swiping",
     srcMentioned: "For you", srcFollowing: "From people you follow", srcRelated: "Starred-related", srcLiveNew: "Live new",
   },
 };
@@ -1097,6 +1097,7 @@ function openSheet(html, mode = "", reopen = null, opts = {}) {
 }
 function closeSheet(velocity = 0) {
   if (!sheetOpen) return;
+  if (guideDismiss) { sheetEl.removeEventListener("click", guideDismiss); guideDismiss = null; }
   sheetGen++; bumpAuthIntent(); /* v183 close invalidates async writers */
   pauseVideosIn(sheetBodyEl); /* v183 detail gallery stops on close/pop */
   const prev = sheetStack.pop();
@@ -1847,6 +1848,7 @@ function openInstallSheet() {
 }
 
 /* first-visit guide (one screen, skippable) ---------- */
+let guideDismiss = null;
 function openGuide() {
   const desk = matchMedia("(min-width: 1024px)").matches;
   const row = (icon, text) =>
@@ -1863,18 +1865,15 @@ function openGuide() {
       ${row(ICONS.person, T.guideAuthor)}
     </div>
     <p class="guide-terms">${esc(T.guideTerms)}</p>
-    <div class="sheet-actions">
-      <button class="btn primary" id="guideStart">${desk ? (LANG === "zh" ? "开始浏览" : "Start browsing") : T.guideStart}</button>
-      <button class="btn danger-ghost" id="guideSkip">${T.guideSkip}</button>
-    </div>`, "guide");
+    <p class="guide-dismiss">${esc(T.guideDismiss)}</p>`, "guide");
   /* v243 guide once: ANY dismissal (X/backdrop/drag/back) marks
      seen via closeSheet sheetMode check; webapp storage is a
      separate container from Safari, so logged-in/returning
      users never re-see it there either */
   store.set("guideSeen", true);
-  const done = () => { store.set("guideSeen", true); closeSheet(); };
-  $("#guideStart").addEventListener("click", done);
-  $("#guideSkip").addEventListener("click", done);
+  if (guideDismiss) sheetEl.removeEventListener("click", guideDismiss);
+  guideDismiss = () => closeSheet();
+  sheetEl.addEventListener("click", guideDismiss);
 }
 function maybeShowGuide() {
   if (store.get("guideSeen", false) === true) return;

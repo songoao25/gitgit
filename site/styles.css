@@ -1714,6 +1714,8 @@ body.squircle-fallback .card .media, body.squircle-fallback .work-tile { box-sha
   background: var(--card-2); border: 1px solid var(--border);
   font-size: 14px; line-height: 1.6;
 }
+.guide-dismiss { margin: var(--sp-14) 0 0; text-align: center; font-size: 14px; line-height: 1.5; color: var(--muted); }
+/* v238 first-visit guide: one-tap dismiss, no Start/Skip choice */
 .install-steps { margin: var(--sp-8) 0 var(--sp-4); padding-left: var(--sp-22); line-height: 1.75; }
 .install-sub { margin: var(--sp-22) 0 var(--sp-6); font-size: 17px; font-weight: 800; color: var(--text); }
 .mirror-list { display: flex; flex-direction: column; gap: var(--sp-8); margin: var(--sp-12) 0; }
