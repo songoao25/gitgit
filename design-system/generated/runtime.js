@@ -179,6 +179,44 @@
       },
       "auth": "required",
       "pendingIntent": null
+    },
+    "share": {
+      "endpoint": null,
+      "auth": "none",
+      "pendingIntent": null
+    },
+    "copy-link": {
+      "endpoint": null,
+      "auth": "none",
+      "pendingIntent": null
+    },
+    "later-toggle": {
+      "endpoint": null,
+      "auth": "none",
+      "pendingIntent": null
+    },
+    "block-author": {
+      "endpoint": null,
+      "auth": "none",
+      "pendingIntent": null
+    },
+    "translate": {
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/translate"
+      },
+      "auth": "none",
+      "pendingIntent": null
+    },
+    "theme-set": {
+      "endpoint": null,
+      "auth": "none",
+      "pendingIntent": null
+    },
+    "language-set": {
+      "endpoint": null,
+      "auth": "none",
+      "pendingIntent": null
     }
   }
 };
