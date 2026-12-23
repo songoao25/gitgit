@@ -568,4 +568,15 @@ check("v218 audit batch system", (()=>{const rd=(f)=>readFileSync(new URL("../"+
     push.includes('"site/functions/_lib/sensitive.js"') &&
     push.includes('"scripts/shot-rotate.mjs"') &&
     !push.includes('"site/feed.json",');})());
+check("v219 landscape/real-cover/auth-refresh/search-contract", (()=>{const rd=(f)=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
+  const me=rd("site/functions/api/auth/me.js"), gh=rd("site/functions/api/gh.js"),
+    gc=rd("site/functions/api/gitcode.js"), shot=rd("scripts/shot-rotate.mjs"),
+    fl=rd("scripts/feed-logic.mjs");
+  return css.includes("v219 landscape phone OWN layout") &&
+    css.includes("grid-template-columns: minmax(0, 1.35fr)") &&
+    shot.includes("REAL COVERS ONLY") && shot.includes("COVER NOT LOADED") &&
+    shot.includes("proxyImageFor") &&
+    me.includes("invalid_grant") && me.includes("transient: cookie survives") &&
+    gh.includes("filtered_count") && !gh.includes("data.total_count = data.items.length") &&
+    gc.includes("v219 relevance") && fl.includes("v219: sensitive fail");})());
 process.exit(fails ? 1 : 0);

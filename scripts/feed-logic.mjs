@@ -523,6 +523,12 @@ export function quarantineCandidateItems(feed, { now = Date.now() } = {}) {
             f === `bad full_name ${fn}`)) bad.add(fn);
       }
       if (f === "non-object item") bad.add(null);
+    /* v219: sensitive fail is pool-level with no name; drop the
+       sensitive items themselves or one enrich-injected summary
+       freezes the pool every hour forever */
+    if (f.startsWith("sensitive items"))
+      for (const it of feed.items)
+        if (it && sensitiveItemDropped(it)) bad.add(it.full_name);
     }
     if (!bad.size) break; /* pool-level fail: gate still blocks */
     const before = feed.items.length;

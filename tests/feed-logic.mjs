@@ -448,5 +448,16 @@ ok("v218 composition gate: lane floors, share, median, zh", () => {
     base(), 3600000);
   assert.ok(noZh.block.some((b) => b.includes("zh coverage")));
 });
+ok("v219 quarantine drops sensitive-summary item, pool survives", () => {
+  const feed = { generated_at: new Date(now).toISOString(),
+    schema_version: 1, build_kind: "full", errors: [], count: 60,
+    items: Array.from({ length: 60 }, (_, i) => ({
+      full_name: `o${i}/r${i}`, owner: `o${i}`, name: `r${i}`,
+      stars: 1, forks: 0, channels: ["ai"], last_seen: now })) };
+  feed.items[5].summary = "\u4e2d\u56fd\u5171\u4ea7\u515a";
+  const dropped = quarantineCandidateItems(feed, { now });
+  assert.deepEqual(dropped, ["o5/r5"]);
+  assert.deepEqual(validatePool(feed, { now }).fail, []);
+});
 console.log(`feed-logic: ${n} PASS`);
 

@@ -48,7 +48,7 @@ export function normalizeGitcode(data) {
 export async function onRequestGet({ request }) {
   if (!privateGetAllowed(request)) return json({ error: "cross-origin" }, 403);
   const q = strictQuery(request, { q: {}, p: "plain" });
-  const kw = (q?.get("q") || "").trim().slice(0, 60);
+  const kw = [...(q?.get("q") || "").trim()].slice(0, 60).join(""); /* v219 codepoints */
   const page = q?.has("p") ? Number(q.get("p")) : 1;
   if (!q || !kw || !Number.isInteger(page) || page < 1 || page > 5)
     return json({ error: "bad q" }, 400);
@@ -72,9 +72,25 @@ export async function onRequestGet({ request }) {
         const data = await r.json().catch(() => null);
         const items = normalizeGitcode(data);
         if (items === null) { lastStatus = 502; continue; }
-        const filtered = filterSensitiveItems(items);
+        const seenNames = new Set();
+        const deduped = items.filter((i) =>
+          !seenNames.has(i.full_name) && seenNames.add(i.full_name));
+        /* v219 relevance: exact name > prefix > name contains >
+           description contains, stars only tiebreak (搜啥出啥) */
+        const needle = kw.toLowerCase();
+        const rank = (i) => {
+          const n = i.name.toLowerCase(), f = i.full_name.toLowerCase();
+          if (n === needle || f === needle) return 0;
+          if (n.startsWith(needle)) return 1;
+          if (n.includes(needle) || f.includes(needle)) return 2;
+          if ((i.description || "").toLowerCase().includes(needle)) return 3;
+          return 4;
+        };
+        const filtered = filterSensitiveItems(deduped)
+          .sort((a, b) => rank(a) - rank(b) || b.stars - a.stars);
         return json({ items: filtered, page,
-          has_more: items.length >= 20 && page < 5, source: "gitcode" },
+          has_more: (Array.isArray(data.content) &&
+            data.content.length >= 20) && page < 5, source: "gitcode" },
           200, [["Cache-Control",
             "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600"]]);
       }

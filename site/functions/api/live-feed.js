@@ -118,7 +118,6 @@ async function liveFeed(sess) {
   const items = filterSensitiveItems([...byName.values()]
     .sort((a, b) => PRIORITY[a.source] - PRIORITY[b.source] ||
       Date.parse(b.repo.pushed_at || 0) - Date.parse(a.repo.pushed_at || 0))
-    .slice(0, 36)
     .map(({ repo, source }) => {
       const it = normalizeRepo(repo);
       it.hook = cleanDescription(it.description);
@@ -126,7 +125,7 @@ async function liveFeed(sess) {
       it.channels = channelTags(it);
       it.source_label = source;
       return it;
-    })); /* v218 sensitive guard */
+    })).slice(0, 36); /* v219 filter before truncate: backfill */
   /* v200 counts removed: post-truncation sample counts with no
      consumer, precise-looking under partial */
   /* v183 dead token / total failure is an error, not empty feed.

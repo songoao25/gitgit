@@ -22,8 +22,12 @@ const PRIVATE_CACHE = "private, no-store";
 
 function shapeFilter(p, data) {
   if (p.startsWith("/search/") && Array.isArray(data?.items)) {
+    const rawCount = data.items.length;
     data.items = filterSensitiveItems(data.items);
-    data.total_count = data.items.length;
+    /* v219: never rewrite upstream total (client paging died);
+       report filtered/has_more separately */
+    data.filtered_count = rawCount - data.items.length;
+    data.has_more = rawCount >= 30;
     return data;
   }
   if (Array.isArray(data)) return filterSensitiveItems(data);

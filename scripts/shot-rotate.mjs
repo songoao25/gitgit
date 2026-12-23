@@ -10,8 +10,10 @@
    news half-sheet + English action buttons uncropped + sticky.
    Old screenshots for the version are cleaned first; temp-then-
    rename so a failed run never leaves half evidence.
-   External images may be blocked in sandbox: cover state logged
-   honestly (loaded vs typographic fallback), never faked. */
+   REAL COVERS ONLY (2026-12-23 user order): external images are
+   proxied through node fetch; a shot whose settled cover did not
+   actually load (naturalWidth=0) HARD FAILS and writes no image.
+   Typographic-fallback screenshots must never be presented. */
 import { createRequire } from "node:module";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,7 +57,8 @@ await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 const port = srv.address().port;
 const feedReal = fs.readFileSync(path.join(root, "feed.json"), "utf8");
 const feed = JSON.parse(feedReal);
-const withMedia = feed.items.filter((i) => (i.media_list || []).length);
+const withMedia = feed.items.filter((i) =>
+  (i.media_list || []).some((m) => m.t === "img" && m.u));
 const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const targets = [];
 for (let k = 0; targets.length < 4; k++) {
@@ -70,13 +73,33 @@ for (const f of fs.readdirSync(shotDir))
     fs.unlinkSync(path.join(shotDir, f)); /* clean this version's old shots */
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
 const seen = [];
+const imgCache = new Map();
+function proxyImageFor(target) { return async (route) => {
+  const url = route.request().url();
+  /* only the settled target's real cover (+avatars) is fetched;
+     neighbour preloads 404 fast instead of proxying the pool */
+  if (!url.includes(target) && !url.includes("avatars.githubusercontent.com")
+      && !url.includes("feed.json"))
+    return route.fulfill({ status: 404, body: "404" });
+  if (url.includes("feed.json"))
+    return route.fulfill({ contentType: "application/json", body: feedReal });
+  try {
+    if (!imgCache.has(url)) {
+      const r = await fetch(url, { redirect: "follow",
+        signal: AbortSignal.timeout(12000) });
+      if (!r.ok) throw new Error(String(r.status));
+      imgCache.set(url, { ct: r.headers.get("content-type") || "image/png",
+        body: Buffer.from(await r.arrayBuffer()) });
+    }
+    const hit = imgCache.get(url);
+    return route.fulfill({ contentType: hit.ct, body: hit.body });
+  } catch { return route.fulfill({ status: 404, body: "404" }); }
+}; }
+const IMG_RE = /raw\.githubusercontent\.com|avatars\.githubusercontent\.com|opengraph\.githubassets\.com|user-images\.githubusercontent\.com|camo\.githubusercontent\.com|github\.com\/.*\.(png|jpe?g|gif|webp)/;
 async function shot(name, viewport, theme, lang, target) {
   const ctx = await browser.newContext({ viewport, colorScheme: theme });
   const pg = await ctx.newPage();
-  await pg.route(/raw\.githubusercontent\.com/, (r) =>
-    r.request().url().includes("feed.json")
-      ? r.fulfill({ contentType: "application/json", body: feedReal })
-      : r.fulfill({ status: 404, body: "404" }));
+  await pg.route(IMG_RE, proxyImageFor(target));
   await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType: "application/json", body: feedReal }));
   await pg.route(/\/api\//, (r) => {
     /* v218 ?repo= deep link must land ON the target: serve the
@@ -123,6 +146,12 @@ async function shot(name, viewport, theme, lang, target) {
   });
   await pg.evaluate(() => document.querySelector(".card.settled")
     ?.scrollIntoView({ block: "start", behavior: "instant" }));
+  /* real cover must load; carousel may start on intro page, so
+     wait for any settled media img with naturalWidth>0 */
+  await pg.waitForFunction(() => {
+    const img = document.querySelector(".card.settled .media img");
+    return img && img.naturalWidth > 0 && img.complete;
+  }, null, { timeout: 12000 }).catch(() => {});
   await pg.waitForTimeout(700);
   const info = await pg.evaluate(() => {
     const card = document.querySelector(".card.settled");
@@ -176,6 +205,9 @@ async function shot(name, viewport, theme, lang, target) {
     info.corner.mediaTop < info.corner.topbarBottom + 4 ||
     info.corner.mediaBottom - info.corner.mediaTop < 120 || info.corner.mediaBottom > viewport.height - 4 || info.corner.mediaLeft < 8 || info.corner.mediaRight > viewport.width - 8 ||
     parseFloat(info.corner.radius) < 12);
+  if (!info.coverLoaded) {
+    console.log("COVER NOT LOADED (no typographic shot)", name, info.settled);
+    process.exitCode = 1; await ctx.close(); return; }
   if (cornerBad) { console.log("CORNER GEOMETRY FAIL", name, JSON.stringify(info.corner)); process.exitCode=1; await ctx.close(); return; }
   if (railBad) { console.log("RAIL GEOMETRY FAIL", name, JSON.stringify(info.rail)); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;

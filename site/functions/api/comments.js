@@ -321,7 +321,11 @@ async function commentsPost({ request, env }) {
   const proof = await verifyGitHubToken(sess, makeDeadline(HANDLER_BUDGET_MS.comments));
   if (!proof.ok) {
     if (proof.response.status === 401)
-      return json({ error: "unauthorized", status: 401 }, 401,
+      /* v219: expired access token may still refresh via /me;
+         clearing here destroys the only refresh_token copy. */
+      return json({ error: "unauthorized", status: 401,
+        refreshable: !!sess.refresh }, 401,
+        sess.refresh ? [] :
         [["Set-Cookie", sessionCookie("", 0)],
          ["Set-Cookie", legacySessionCookieClear()]]);
     return proof.response;

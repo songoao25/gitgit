@@ -67,10 +67,16 @@ async function refreshSession(env, sess, deadline) {
     }
     console.log("oauth refresh failed:", r.status,
       String(data?.error || "").slice(0, 64).replace(/[^\w.-]/g, ""));
+    /* v219: only invalid_grant proves the refresh token is dead.
+       5xx/429/network = transient: keep cookie (refresh token may
+       still work next open), never clear on a GitHub hiccup. */
+    if (data?.error === "invalid_grant" && sess.token_exp <= now)
+      return { state: "dead" };
+    return { state: "kept" };
   } catch (e) {
     console.log("oauth refresh network error:", String(e).slice(0, 80));
   }
-  return { state: sess.token_exp <= now ? "dead" : "kept" };
+  return { state: "kept" }; /* v219 transient: cookie survives */
 }
 
 async function meResponse(env, sess, configured) {
@@ -85,7 +91,11 @@ async function meResponse(env, sess, configured) {
     renewalIdentity(sess, deadline),
     followingEcho(sess, deadline),
   ]);
-  if (starredPart.dead || renewal.dead || followingPart.dead) {
+  if (renewal.dead || (starredPart.dead && followingPart.dead)) {
+    /* v219: one leg 401 while another succeeded = transient/
+       scoped failure, not a dead token; identity leg or ALL
+       legs must confirm before clearing (and never throw away
+       a just-refreshed token on a single leg). */
     /* v200 ANY leg's 401 = dead token: clear, never re-seal. The
        old renewal returned due:true on every /user failure, so a
        token revoked between the parallel legs got 90 more days. */
