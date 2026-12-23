@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:57:16+08:00",
+  "method": "ego-browser 2.3.1 on deployed https://gitgit.songsong.win/; getComputedStyle(document.documentElement).getPropertyValue(--t-*) for 8 typography tokens",
+  "servedHref": "https://gitgit.songsong.win/styles.css?v=259",
+  "vars": {
+    "caption": "13px",
+    "meta": "14px",
+    "body-s": "15px",
+    "body": "16px",
+    "body-l": "17px",
+    "title-s": "18px",
+    "title": "21px",
+    "display": "30px"
+  },
+  "cardLoaded": true,
+  "conclusion": "Deployed v259 now serves styles.css?v=259; all 8 --t-* computed values equal tokens.fontSize (13/14/15/16/17/18/21/30 px). Previous v258 deploy-lag evidence is historical and superseded by this capture for computed verification."
+}
