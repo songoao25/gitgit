@@ -114,7 +114,7 @@ if os.environ.get("GITGIT_DEPLOY_LOCK_HELD") != "1" and \
         sys.exit(3)
 FILES = [
     "README.md", "README.zh-CN.md", "LICENSE", ".gitignore",
-    "DSH-PLUGIN-HANDOFF.md",
+    "DSH-PLUGIN-HANDOFF.md", "COLLABORATION-DSH.md",
     "ALGORITHM.md", "ALGORITHM.zh-CN.md",
     "site/index.html", "site/styles.css", "site/app.js",
     "site/robots.txt", "site/favicon.svg", "site/manifest.webmanifest",
