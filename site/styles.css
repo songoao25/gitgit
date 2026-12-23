@@ -5055,3 +5055,39 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 }
 
 /* v206 audit batch: first paint never waits on supplements */
+
+/* v206 rail geometry contract: ONE final layer wins over every
+   historical rail rule. Root cause of the乱 rail: .circle stayed
+   54 while .rail-btn height was fixed 58/48, so icon+label
+   overflowed the button and counts visually landed above the
+   NEXT icon / got clipped. Contract: avatar 48, then each action
+   = 3var(--sp-2) icon box + var(--sp-2) gap + var(--sp-16) label, button height auto,
+   equal var(--sp-14) rhythm, no disc/mask, label always BELOW icon. */
+.rail-actions { width: var(--sp-56); gap: var(--sp-14); align-items: center; }
+.rail-avatar { margin-bottom: var(--sp-2); }
+.rail-btn {
+  display: flex !important; flex-direction: column !important;
+  align-items: center; justify-content: flex-start;
+  width: var(--sp-56); min-width: var(--sp-56); height: auto !important;
+  min-height: 0; gap: var(--sp-2); padding: 0;
+}
+.rail-btn .circle {
+  width: 3var(--sp-2) !important; height: 3var(--sp-2) !important;
+  margin: 0 auto; display: grid; place-items: center;
+  transform: none !important; background: transparent !important;
+  border: 0 !important; box-shadow: none !important;
+}
+.rail-btn:active .circle { transform: scale(0.88) !important; }
+.rail-btn .rail-icon { width: var(--sp-28); height: var(--sp-28); display: grid; place-items: center; }
+.rail-btn .label {
+  display: block; height: var(--sp-16); line-height: var(--sp-16);
+  font-size: 1var(--sp-2); font-weight: 700; text-align: center;
+  white-space: nowrap;
+}
+@media (orientation: landscape) and (max-height: 500) and (max-width: 1023) {
+  .rail-actions { gap: var(--sp-6) !important; }
+  .rail-btn .circle { width: var(--sp-28) !important; height: var(--sp-28) !important; }
+  .rail-btn .rail-icon { width: var(--sp-24); height: var(--sp-24); }
+}
+
+/* v207 audit batch: rail contract, news click, loading copy, poster lang, twitch */

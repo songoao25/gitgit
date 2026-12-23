@@ -12,7 +12,7 @@ document.documentElement.lang = LANG==="zh" ? "zh-CN" : "en";
 const STR = {
   zh: {
     channels: { following: "关注", recommend: "热门", news: "资讯", today: "近期热门", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "正在为你挑仓库…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
+    loading: "正在为你挑仓库…", loadingFollowing: "正在看你关注作者的新作…", loadingNews: "正在为你整理资讯…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。申请的权限用于星标/复刻公开仓库、关注作者和处理你的 GitHub 通知；不申请私有仓库权限。登录凭证加密保存在你浏览器里，你随时可以在 GitHub 设置里撤销授权。",
@@ -75,7 +75,7 @@ const STR = {
   },
   en: {
     channels: { following: "Following", recommend: "Hot", news: "News", today: "Recent hits", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "Picking repos for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
+    loading: "Picking repos for you…", loadingFollowing: "Checking new work from authors you follow…", loadingNews: "Gathering the latest news for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Scopes are used to star/fork public repos, follow authors, and handle your GitHub notifications. No private-repo scope. Your credential is stored encrypted in your browser; revoke anytime in GitHub settings.",
@@ -2346,7 +2346,7 @@ function skeletonCard() {
   card.setAttribute("aria-label", T.loading);
   card.innerHTML = `
     <div class="card-inner" aria-hidden="true">
-      <div class="sk sk-media"><span class="sk-loading"><span class="spinner"></span><span>${esc(T.loading)}</span></span></div>
+      <div class="sk sk-media"><span class="sk-loading"><span class="spinner"></span><span>${esc(channel === "news" ? T.loadingNews : channel === "following" ? T.loadingFollowing : T.loading)}</span></span></div>
       <div class="card-info">
         <span class="sk sk-author"></span>
         <span class="sk sk-title"></span>
@@ -2801,6 +2801,8 @@ const observer = new IntersectionObserver((entries) => {
         trPromote(el.dataset.trKey, 2));
     kickCarousel(60); /* v184 new settled card: dwell starts now */
     ambFromCard(card);
+    /* v207 settle heavy work (rail rebuild/counts) deferred past
+       the snap frame; stale settle never paints */
     /* v118c prefetch neighbour palettes so swipe interpolation */
     for (const near of [cards[idx - 1], cards[idx + 1], cards[idx + 2]])
       if (near) ambFromCard(near, true);
@@ -2839,10 +2841,14 @@ const observer = new IntersectionObserver((entries) => {
     ticking = true;
     requestAnimationFrame(() => {
       ticking = false;
-      const h = feedEl.clientHeight || 1;
-      const spacerH = feedEl.querySelector(".feed-spacer")?.offsetHeight || 0;
-      const pos = (feedEl.scrollTop - spacerH) / h;
       const cards = [...feedEl.querySelectorAll(".card[data-full]")];
+      /* v207 twitch root: pos divided by clientHeight while cards
+         are 100svh — residual d at snap point left scale<1, then
+         scroll-end cleared it in one frame = visible抽搐. Measure
+         the real card box; settled pos is exactly integer. */
+      const cardH = cards[0]?.offsetHeight || feedEl.clientHeight || 1;
+      const spacerH = feedEl.querySelector(".feed-spacer")?.offsetHeight || 0;
+      const pos = (feedEl.scrollTop - spacerH) / cardH;
       for (let i = Math.max(0, Math.floor(pos) - 1);
            i <= Math.min(cards.length - 1, Math.ceil(pos) + 1); i++) {
         const inner = cards[i].querySelector(".card-inner");
@@ -3485,7 +3491,7 @@ async function loadFeed(reset, opts = {}) {
     return true;
   };
   const loadingTimer = setTimeout(() => { if (loadingFeed && !reset) $("#loading").hidden = false; }, 700);
-  $("#loadingText").textContent = T.loading;
+  $("#loadingText").textContent = chan === "news" ? T.loadingNews : chan === "following" ? T.loadingFollowing : T.loading; /* v207 per-channel loading copy */
   if (reset) {
     page = 0; hasMore = true; rendered.clear();
     localQueue = []; localQueueKey = "";
@@ -6202,6 +6208,13 @@ function wireNewsCard(card, it) {
   if (nimg?.complete) setAr(); else nimg?.addEventListener("load", setAr);
   card.querySelectorAll('[data-act="news"]').forEach((el) =>
     el.addEventListener("click", () => openNewsPost(it)));
+  /* v207 whole news info (title+summary+source) opens detail,
+     same contract as project cards; buttons/tr-toggle excluded */
+  card.querySelector(".news-info")?.addEventListener("click", (e) => {
+    if (e.target.closest("button, a, .tr-toggle")) return;
+    if (performance.now() - (window.__chanSwipedAt || 0) < 350) return;
+    openNewsPost(it);
+  });
   card.querySelector(".act-share")?.addEventListener("click", () =>
     openNewsSharePreview(it));
   card.querySelector(".act-comment")?.addEventListener("click", () =>
@@ -6781,7 +6794,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=206") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=207") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -6830,7 +6843,14 @@ async function buildPosterBlob(it) {
     while (ctx.measureText(it.name).width > 936 && nameSize > 30) {
       nameSize -= 4; ctx.font = `800 ${nameSize}px -apple-system, 'PingFang SC', sans-serif`; }
     ctx.fillText(it.name, 72, 824); /* v180 long names shrink, never overflow */
-    const hook = shortHook(it);
+    /* v207 poster speaks the user's content language: zh summary
+       first, else translate the hook, never raw English for zh */
+    let hook = shortHook(it);
+    const pref = contentLang();
+    if (pref === "zh" && it.summary_zh) hook = it.summary_zh;
+    else if (textLang(hook) && textLang(hook) !== pref) {
+      try { hook = await translateText(hook, { prio: 0 }); } catch { /* keep hook */ }
+    }
     ctx.font = "500 40px -apple-system, 'PingFang SC', sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.82)";
     let line = "", y = 896;
