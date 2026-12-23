@@ -6060,3 +6060,5 @@ body{background:radial-gradient(180% 90% at 50% -30%,color-mix(in srgb,var(--amb
   .info-stat-grid b { font-size: clamp(var(--sp-24), 6cqw, var(--sp-36)); }
   .info-hook p { font-size: clamp(var(--sp-20), 5cqw, var(--sp-32)); }
 }
+
+/* v252 title/description label typography + install quick copy (DSH PR #4) */
