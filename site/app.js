@@ -4798,7 +4798,7 @@ function summaryRows(d) {
     rows.push([zh ? "它做什么" : "What it does", trim(hook)]);
   if (who.length) rows.push([zh ? "适合谁" : "Who it's for",
     who.join(zh ? "、" : ", ")]);
-  if (installCmd(d)) rows.push([zh ? "上手" : "Get started", installCmd(d)]);
+  if (installCmd(d)) rows.push([zh ? "上手" : "Get started", installCmd(d), "code"]);
   return rows;
 }
 function smartSummaryText(d) {
@@ -4808,11 +4808,11 @@ function smartSummaryText(d) {
 function smartSummaryHTML(d) {
   const rows = summaryRows(d);
   if (!rows.length) return `<p class="sum-empty">${esc(T.noSummary)}</p>`;
-  return rows.map(([k, v]) => `<div class="sum-row"><span class="sum-label">${esc(k)}</span><span class="sum-text">${esc(v)}</span></div>`).join("");
+  return rows.map(([k, v, kind]) => `<div class="sum-row"><span class="sum-label">${esc(k)}</span><span class="sum-text${kind === "code" ? " sum-code" : ""}"${kind === "code" ? " data-no-tr" : ""}>${esc(v)}</span></div>`).join("");
 }
 /* per-row translation: same fields, labels never translated */
 function wireSummaryRows(container) {
-  container?.querySelectorAll(".sum-text").forEach((el) =>
+  container?.querySelectorAll(".sum-text:not([data-no-tr])").forEach((el) =>
     wireTranslate(el, el.textContent, null, 0, { pendingHide: true }));
 }
 /* README label, three accurate states (松松定版): a real Chinese */
@@ -7993,7 +7993,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=261");
+  const { qrMatrix } = await import("/qr.js?v=262");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

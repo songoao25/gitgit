@@ -6395,3 +6395,5 @@ body:not(.view-switching) .settings-wrap{animation:none}
 /* taller flex stage: smart plate content spans it (label top,
    display middle, meta foot) instead of floating centred */
 .info-slide,.slide-fallback{justify-content:space-between}
+/* v262 install command row never translated, mono code text */
+.sum-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14.5px;user-select:text;-webkit-user-select:text}
