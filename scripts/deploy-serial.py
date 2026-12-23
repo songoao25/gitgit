@@ -583,6 +583,13 @@ def main():
     # feed.json + the wrangler runner itself (hash-sealed, copied to
     # staging, never pushed). Everything after this reads staging.
     manifest = site_snapshot(include_feed=True)
+    # v223 seal TOCTOU: sealed tree must equal guarded snapshot
+    # plus refreshed feed only; anything else never passed guards.
+    _expected = dict(snapshot)
+    if "site/feed.json" in manifest:
+        _expected["site/feed.json"] = manifest["site/feed.json"]
+    if manifest != _expected:
+        raise SystemExit("STALE: site changed between guards and seal")
     with open(os.path.join(ROOT, "wrangler_run.py"), "rb") as f:
         manifest["wrangler_run.py"] = sha256_bytes(f.read())
     staging = stage_payload(manifest)
