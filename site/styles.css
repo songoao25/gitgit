@@ -5910,3 +5910,28 @@ body{background:radial-gradient(150% 90% at 12% -18%,color-mix(in srgb,var(--amb
 @media (max-width:699px) and (orientation:portrait){
   .card .media{max-height:calc(100svh - var(--sp-316) - var(--sp-140) - var(--sp-48))}
 }
+/* v243 webapp real-device: no top-left blur blob, no media
+   white letterbox, no bottom void.
+   Blob root: body radial centred 12%/-18% at 86% alpha made a
+   concentrated grey ellipse over the status-bar corner.
+   Ambient is now symmetric, wide and low-alpha — atmosphere,
+   never a localised blob. Topbar gradient likewise even. */
+body{background:radial-gradient(180% 90% at 50% -30%,color-mix(in srgb,var(--amb-a) 42%,transparent),transparent 70%),radial-gradient(170% 85% at 50% 125%,color-mix(in srgb,var(--amb-c) 34%,transparent),transparent 72%),color-mix(in srgb,var(--amb-b) 52%,var(--bg));background-attachment:fixed}
+@media (max-width:1023px){
+  #topbar{background:linear-gradient(180deg,color-mix(in srgb,var(--amb-b) 40%,transparent) 0%,transparent 100%)!important;mask-image:none!important;-webkit-mask-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  #feed{mask-image:none!important;-webkit-mask-image:none!important}
+}
+/* media letterbox: contain foreground over blurred cover fill
+   of the same image (video: ambient stage), never white bands */
+.carousel .slide{background:color-mix(in srgb,var(--amb-c) 55%,var(--card-2))}
+.carousel .slide::before{content:"";position:absolute;inset:calc(var(--sp-24)*-1);background-image:var(--slide-img,none);background-size:cover;background-position:center;filter:blur(var(--sp-28)) saturate(1.2);opacity:.55;pointer-events:none}
+.carousel .slide-media,.carousel .slide-og .slide-media{background:transparent}
+.carousel .slide-fallback{z-index:0}
+.carousel .slide-media{z-index:1}
+/* bottom void: stage absorbs height again (v242 cap too
+   tight), group anchored with small even bottom inset */
+@media (max-width:699px) and (orientation:portrait){
+  .card .media{max-height:calc(100svh - var(--sp-440) - var(--sp-4))}
+  .card-inner::after{flex:0 0 calc(var(--sp-12) + var(--safe-bottom))}
+  .rail-actions{bottom:calc(var(--sp-24) + var(--safe-bottom))}
+}

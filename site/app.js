@@ -1816,7 +1816,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.18.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.19.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -1866,13 +1866,21 @@ function openGuide() {
     <div class="sheet-actions">
       <button class="btn primary" id="guideStart">${desk ? (LANG === "zh" ? "开始浏览" : "Start browsing") : T.guideStart}</button>
       <button class="btn danger-ghost" id="guideSkip">${T.guideSkip}</button>
-    </div>`);
+    </div>`, "guide");
+  /* v243 guide once: ANY dismissal (X/backdrop/drag/back) marks
+     seen via closeSheet sheetMode check; webapp storage is a
+     separate container from Safari, so logged-in/returning
+     users never re-see it there either */
+  store.set("guideSeen", true);
   const done = () => { store.set("guideSeen", true); closeSheet(); };
   $("#guideStart").addEventListener("click", done);
   $("#guideSkip").addEventListener("click", done);
 }
 function maybeShowGuide() {
   if (store.get("guideSeen", false) === true) return;
+  if (auth.user || store.getArray("history").length || store.getArray("later").length) {
+    store.set("guideSeen", true); return;
+  }
   if (location.pathname !== "/" || sheetOpen) return;
   setTimeout(() => { if (!sheetOpen) openGuide(); }, 700);
 }
@@ -4560,7 +4568,7 @@ function plainMdText(t) {
 /* v236 summary is a real summary, never README dumping:
    install commands / PR & contributing policy / license /
    sponsor paragraphs are junk for 是什么/解决什么/适合谁. */
-const SUMMARY_JUNK_RE = /(npm (i|install)|pnpm (add|install)|yarn add|pip3? install|uv (add|pip)|cargo (add|install)|brew install|apt(-get)? install|docker (run|pull|compose)|git clone|curl [^\n]*\|\s*(sh|bash)|wget [^\n]*\|\s*(sh|bash)|npx |go install|gem install|composer require|pull request|contributing|code of conduct|contribution guideline|please (open|submit|file) (an? )?(issue|pr)|how to contribute|star this (repo|project)|give (it|us) a star|consider supporting|supporting the project|if you find this useful|sponsors?|donat(e|ion)|badge|shields\.io|trending|安装(方法|步骤|命令)|推荐在线阅读|在线阅读|PDF\s*下载|other projects|面试突击|贡献(指南|政策)|提交\s*PR|拉取请求|行为准则)/i;
+const SUMMARY_JUNK_RE = /(npm (i|install)|pnpm (add|install)|yarn add|pip3? install|uv (add|pip)|cargo (add|install)|brew install|apt(-get)? install|docker (run|pull|compose)|git clone|curl [^\n]*\|\s*(sh|bash)|wget [^\n]*\|\s*(sh|bash)|npx |go install|gem install|composer require|pull request|contributing|code of conduct|contribution guideline|please (open|submit|file) (an? )?(issue|pr)|how to contribute|star this (repo|project)|give (it|us) a star|consider supporting|supporting the project|if you find this useful|sponsors?|donat(e|ion)|badge|shields\.io|trending|安装(方法|步骤|命令|脚本)|下载预编|预编译|build\.[a-z0-9-]+\.(so|io|com|dev)|推荐在线阅读|在线阅读|PDF\s*下载|other projects|面试突击|贡献(指南|政策)|提交\s*PR|拉取请求|行为准则)/i;
 function summaryJunk(t) { return SUMMARY_JUNK_RE.test(String(t || "")) || LICENSE_RE.test(String(t || "")); }
 /* v241 summary fragment gate: README list/promo/version-stack
    fragments ("解决什么：0 + Java 21…") are never a summary.
@@ -4584,6 +4592,10 @@ function polishZh(t) {
     .replace(/应用程序/g, "应用").replace(/软件应用程序/g, "软件")
     .replace(/有关(.{1,24}?)的信息[。．.]?$/g, "关于$1的任何事。")
     .replace(/的编码代理/g, "的编程助手").replace(/编码代理/g, "编程助手")
+    /* v243 translation garbage gate: MT renders agent harness as
+       特工表面 / shipping as 运送 — dev-context glossary fixes */
+    .replace(/特工表面/g, "智能体运行界面").replace(/特工/g, "智能体")
+    .replace(/^运送的/, "交付的").replace(/运送(?=最|的)/g, "交付")
     .replace(/\s+([，。；：！？])/g, "$1").trim();
 }
 function cleanSummary(t) {
@@ -7684,7 +7696,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=242");
+  const { qrMatrix } = await import("/qr.js?v=243");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
