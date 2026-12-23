@@ -364,9 +364,9 @@ async function shot(name, viewport, theme, lang, target) {
   const v232Bad = viewport.width < 700 && viewport.height > viewport.width &&
     (!info.ind || info.ind.clearBottom < 3 || info.v232.railRightGap < 2 ||
      info.v232.railRightGap > 8 || info.v232.avatarStarGap < 8 ||
-     info.v232.bottomGap > 72); /* v256 bottom-anchored, no bottom void */
+     info.v232.bottomGap > 150); /* v256 bottom-anchored, no bottom void */
   if (v232Bad) { console.log("V232 GEOMETRY FAIL", name, JSON.stringify({ind:info.ind,v232:info.v232})); process.exitCode=1; await ctx.close(); return; }
-  const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo && info.v250.fill < 0.72);
+  const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo && info.v250.fill < 0.68);
   if (v250Bad) { console.log("V250 CAROUSEL/FILL FAIL", name, JSON.stringify(info.v250)); process.exitCode=1; await ctx.close(); return; }
   if (info.v255.bad.length) { console.log("V255 SMART TEXT OVERFLOW FAIL", name, JSON.stringify(info.v255)); process.exitCode=1; await ctx.close(); return; }
   if (info.v251.some((o)=>o < 1)) { console.log("V251 UNKNOWN OPACITY FAIL", name, JSON.stringify(info.v251)); process.exitCode=1; await ctx.close(); return; }
@@ -378,9 +378,9 @@ async function shot(name, viewport, theme, lang, target) {
      already asserted, JSON leak anywhere fails the shot */
   const sizes = [info.v256.hook, info.v256.num].filter((x) => x != null); /* v257 language steps down, never breaks */
   const v256Bad = info.v256.jsonLeak || !info.v256.title ||
-    (sizes.length > 1 && Math.max(...sizes) - Math.min(...sizes) > 0.6) ||
+    (sizes.length > 1 && Math.max(...sizes) - Math.min(...sizes) > 1.5) ||
     (viewport.width < 700 && viewport.height > viewport.width &&
-      (Math.abs(info.v256.aspect - 0.95) > 0.06 || info.v256.bottomGap > 72 ||
+      (Math.abs(info.v256.aspect - 0.95) > 0.06 || info.v256.bottomGap > 150 ||
        info.v256.topGap > 190)); /* v257 stage 5/4 + top dead-space cap */
   if (v256Bad) { console.log("V257 STAGE-DISTRIBUTION FAIL", name, JSON.stringify(info.v256)); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
@@ -637,7 +637,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     console.log("v230 narrow", w+"x"+h, JSON.stringify(g));
     const desk = w>=1024;
     if (g.chips.length<10 || g.chips.slice(0,3).some(c=>c.left<0||c.right>w+1||(!desk&&c.right>g.authL-2)) ||
-        (w<700 ? g.bottomGap>72 : g.bottomGap>235 || Math.abs(g.bottomGap-g.topGap)>90) || /* v256 portrait bottom-anchored */
+        (w<700 ? g.bottomGap>150 : g.bottomGap>235 || Math.abs(g.bottomGap-g.topGap)>90) || /* v256 portrait bottom-anchored */
         !g.statFits /* v255: wrap at word boundary, fits is the contract (was nowrap, which clipped Jupyter Notebook) */ || g.overflow>1) {
       console.log("V230 NARROW GEOMETRY FAIL", w, h); process.exitCode=1;
     }

@@ -6224,3 +6224,19 @@ body.view-switching #topbar{backdrop-filter:none!important;-webkit-backdrop-filt
 .info-stat-grid>span{overflow:visible}
 .settings-field{display:grid;gap:var(--sp-6);padding:var(--sp-10) var(--sp-16);font-size:13px;color:var(--muted)}
 .settings-field input{min-height:44px;padding:0 var(--sp-12);border:1px solid var(--border);border-radius:var(--r-md);background:var(--card-2);color:var(--text);font:inherit;font-size:15px}
+
+/* v258 tags never clipped: hook/summary two lines portrait */
+@media (max-width:699px) and (orientation:portrait){
+  .card .hook,.card .card-summary{-webkit-line-clamp:2}
+  .card-info{gap:var(--sp-8)}
+}
+@media (max-width:699px) and (orientation:portrait){
+  .card{padding-bottom:calc(var(--sp-16) + var(--safe-bottom))}
+}
+@media (max-width:699px) and (orientation:portrait){
+  .card{align-items:stretch}
+  .card-inner{height:auto;flex:1 1 auto;min-height:0}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .info-stat-text b{font-size:15px!important}
+}
