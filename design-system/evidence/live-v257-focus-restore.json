@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:21:07+08:00",
+  "method": "ego-browser 2.3.1; live v257; real click #authBtn opens login sheet; real Escape closes",
+  "observation": {
+    "before": {
+      "tag": "BODY",
+      "id": "",
+      "cls": ""
+    },
+    "opened": true,
+    "openState": {
+      "sheetHidden": false,
+      "sheetRole": "dialog",
+      "active": {
+        "tag": "DIV",
+        "id": "sheetBody",
+        "cls": "",
+        "text": "Sign in with GitHub\n    \n    Y"
+      },
+      "openerAuth": {
+        "tag": "BUTTON",
+        "text": "Sign in"
+      }
+    },
+    "afterEscapeActive": {
+      "tag": "BUTTON",
+      "id": "authBtn",
+      "cls": "glass-btn",
+      "text": "Sign in"
+    },
+    "sheetHiddenAfter": true
+  },
+  "conclusion": "focusRestore true verified: after Escape focus returns to #authBtn (glass-btn), sheet hidden; opener was a keyboard-focusable button. Focus initially lands inside #sheetBody."
+}
