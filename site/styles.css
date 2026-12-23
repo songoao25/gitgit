@@ -5898,7 +5898,7 @@ body{background:radial-gradient(150% 90% at 12% -18%,color-mix(in srgb,var(--amb
 .readme-box{border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-12);background:var(--card-2)}
 .readme-digest{display:grid;gap:var(--sp-10)}
 .rd-row{display:grid;grid-template-columns:var(--sp-64) minmax(0,1fr);gap:var(--sp-10);align-items:start;min-width:0}
-.rd-label{font-size:12px;font-weight:600;color:var(--accent);padding-top:var(--sp-2);white-space:nowrap}
+.rd-label{font-size:12px;font-weight:600;color:var(--accent);padding-top:var(--sp-2);white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.45}
 .rd-row ul{margin:0;padding-left:var(--sp-16);line-height:1.55;display:grid;gap:var(--sp-4);min-width:0;overflow-wrap:anywhere}
 .rd-row li,.readme-box{min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .readme-expand{margin-top:var(--sp-12);min-height:var(--sp-44);padding:0 var(--sp-16);border:1px solid var(--border);border-radius:var(--r-pill);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer}
@@ -6004,3 +6004,5 @@ body{background:radial-gradient(180% 90% at 50% -30%,color-mix(in srgb,var(--amb
 /* v247 guide one-tap dismiss + network route setting */
 
 /* v248 guide one-tap dismiss + network route setting */
+
+/* v249 README digest long labels wrap instead of overlapping text */
