@@ -667,7 +667,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const expiring = (await makeSessionCookie(env, {
     token: "old-tok-long", login: "someone", avatar: "", uid: 424243,
     refresh: "refresh-v218-token",
-    token_exp: Math.floor(Date.now() / 1000) + 3600 })).split(";")[0];
+    token_exp: Math.floor(Date.now() / 1000) + 900 })).split(";")[0];
   let refreshCalls = 0;
   globalThis.fetch = async (url, opts) => {
     if (String(url).includes("access_token")) {
@@ -687,7 +687,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const meBody = await meRes.json();
   const meCookie = meRes.headers.getSetCookie()
     .find((c) => c.startsWith("__Host-gg_session="));
-  check("v218 me refreshes expiring token + rewrites cookie",
+  check("v252 me refreshes only inside 30min window + rewrites cookie",
     meBody.user?.login === "someone" && refreshCalls === 1 && !!meCookie);
 
   /* coalescePrivate: Set-Cookie only for the creator */

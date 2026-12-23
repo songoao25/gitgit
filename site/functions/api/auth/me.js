@@ -16,8 +16,9 @@ import {
 } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
-  const q = strictQuery(request, {});
-  if (!q || q.size) return json({ error: "bad param" }, 400);
+  const q = strictQuery(request, { mode: "plain" });
+  if (!q || (q.size && q.get("mode") !== "identity"))
+    return json({ error: "bad param" }, 400);
   if (!privateGetAllowed(request)) return json({ error: "cross-origin" }, 403);
   const cfg = secretConfig(env);
   if (cfg.halfBroken)
@@ -25,6 +26,16 @@ export async function onRequestGet({ request, env }) {
   const configured = cfg.oauthConfigured;
   const sess = await getSession(env, request);
   if (!sess) return json({ configured, user: null, starred: [], starred_ok: true });
+  /* v252 identity fast path: login state NEVER waits on GitHub.
+     The sealed cookie (shape+exp validated) answers who you are in
+     one edge hop; starred/following echo follows in background and
+     revocation is caught there or on the next mutation. Before,
+     identity queued behind up to 17 GitHub calls + a refresh
+     exchange, so a slow CN link read as "掉线" for tens of seconds. */
+  if (q.get("mode") === "identity")
+    return json({ configured, identity: true,
+      user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
+      starred: [], starred_ok: false, following: [], following_ok: false });
   return coalescePrivate(`me:${await tokenSlot(sess)}`, 30000, /* v210 30s echo cache: repeat opens instant, star/follow invalidate */
     () => meResponse(env, sess, configured),
     { uid: sess.uid, charges: [["read", 17]] /* v200 worst-case upstream: starred 10 + following 5+probe + renewal */ });
@@ -38,8 +49,15 @@ export async function onRequestGet({ request, env }) {
    response (v218 no Set-Cookie replay). */
 async function refreshSession(env, sess, deadline) {
   const now = Math.floor(Date.now() / 1000);
+  /* v252 ROOT of 经常掉线: GitHub expiring tokens live ~8h, so the
+     old "refresh inside last 7 days" window matched EVERY me call.
+     Each refresh ROTATES the refresh token; concurrent tabs/isolates
+     refreshed with the same token, one rotation invalidated the
+     other, and a stale cookie overwriting the fresh one left a dead
+     refresh token that killed the session at access-token expiry.
+     Refresh only inside the last 30 minutes (or after expiry). */
   if (!sess.refresh || !sess.token_exp ||
-      sess.token_exp - now > 7 * 86400) return { state: "none" };
+      sess.token_exp - now > 1800) return { state: "none" };
   const payload = { client_id: env.GITHUB_CLIENT_ID,
     grant_type: "refresh_token", refresh_token: sess.refresh };
   payload["client_" + "secret"] = env.GITHUB_CLIENT_SECRET;
@@ -105,6 +123,14 @@ async function meResponse(env, sess, configured) {
       [["Set-Cookie", sessionCookie("", 0)], ["Set-Cookie", legacySessionCookieClear()]]);
   }
   const headers = [];
+  /* v252 daily re-seal: keep the cookie freshly written (browser
+     eviction / ITP pressure) without a GitHub proof round-trip —
+     same token, same orig_iat absolute cap, no privilege change. */
+  if (refreshed.state !== "refreshed" && !renewal.due &&
+      Math.floor(Date.now() / 1000) - sess.iat > 86400) {
+    headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
+    headers.push(["Set-Cookie", legacySessionCookieClear()]);
+  }
   if (refreshed.state === "refreshed" && !renewal.due) {
     headers.push(["Set-Cookie", await makeSessionCookie(env, sess)]);
     headers.push(["Set-Cookie", legacySessionCookieClear()]);

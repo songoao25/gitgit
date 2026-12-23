@@ -255,6 +255,14 @@ async function shot(name, viewport, theme, lang, target) {
         return els.map((el)=>{ el.classList.add("unknown");
           const o=parseFloat(getComputedStyle(el).opacity);
           el.classList.remove("unknown"); return o; }); })(),
+      /* v252 topbar blur both themes + install cmd full/copy */
+      v252: (() => { const tb=document.querySelector("#topbar");
+        const cs=tb?getComputedStyle(tb):null;
+        const cmd=card?.querySelector("[data-install-cmd]");
+        return { blur: cs?(cs.backdropFilter||cs.webkitBackdropFilter||""):"",
+          cmdWrap: cmd?getComputedStyle(cmd).whiteSpace:null,
+          cmdCopy: !!card?.querySelector("[data-copy-install]"),
+          hasCmd: !!cmd }; })(),
     };
   });
   console.log(name, JSON.stringify(info));
@@ -285,6 +293,9 @@ async function shot(name, viewport, theme, lang, target) {
   const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo && info.v250.fill < 0.72);
   if (v250Bad) { console.log("V250 CAROUSEL/FILL FAIL", name, JSON.stringify(info.v250)); process.exitCode=1; await ctx.close(); return; }
   if (info.v251.some((o)=>o < 1)) { console.log("V251 UNKNOWN OPACITY FAIL", name, JSON.stringify(info.v251)); process.exitCode=1; await ctx.close(); return; }
+  const v252Bad = (viewport.width < 1024 && !String(info.v252.blur).includes("blur")) ||
+    (info.v252.hasCmd && (info.v252.cmdWrap !== "pre-wrap" || !info.v252.cmdCopy));
+  if (v252Bad) { console.log("V252 TOPBAR-BLUR/INSTALL FAIL", name, JSON.stringify(info.v252)); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
   const langOk = lang.startsWith("zh") ? info.lang.startsWith("zh")
     : info.lang.startsWith("en");

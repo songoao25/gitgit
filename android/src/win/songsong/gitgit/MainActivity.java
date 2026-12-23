@@ -37,6 +37,11 @@ import java.net.URL;
 public class MainActivity extends Activity {
     private static final String HOME = "https://gitgit.songsong.win/";
     private static final String HOST = "gitgit.songsong.win";
+    /* v252 CN direct: main host unreachable -> mirror entry, same
+       deployment/functions; device-code login works on either. */
+    private static final String MIRROR = "https://gitgit.pages.dev/";
+    private static final String MIRROR_HOST = "gitgit.pages.dev";
+    private boolean mirrorTried = false;
     private WebView web;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -87,7 +92,7 @@ public class MainActivity extends Activity {
                     String host = url.getHost();
                     // Stay in-app for gitgit itself and the GitHub OAuth pages
                     // (login redirect + authorize), so cookies/session survive.
-                    if (HOST.equals(host) || "github.com".equals(host)
+                    if (HOST.equals(host) || MIRROR_HOST.equals(host) || "github.com".equals(host)
                             || (host != null && host.endsWith(".github.com"))) {
                         return false;
                     }
@@ -96,6 +101,18 @@ public class MainActivity extends Activity {
                 }
                 openExternal(url);
                 return true;
+            }
+
+            @Override
+            public void onReceivedError(WebView view,
+                    android.webkit.WebResourceRequest req,
+                    android.webkit.WebResourceError err) {
+                super.onReceivedError(view, req, err);
+                if (req.isForMainFrame() && !mirrorTried
+                        && HOST.equals(req.getUrl().getHost())) {
+                    mirrorTried = true;
+                    view.loadUrl(MIRROR);
+                }
             }
 
             @Override

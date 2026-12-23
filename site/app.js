@@ -23,6 +23,7 @@ const STR = {
     loginBtn: "用 GitHub 登录", loginLater: "以后再说",
     loginInApp: "你现在在应用内浏览器里，跳转授权很容易丢登录状态。推荐复制链接到系统浏览器打开再登录，或者用验证码登录。",
     loginCopyLink: "复制链接", loginCopied: "链接已复制，去浏览器打开",
+    loginMirror: "国内打不开？用备用入口", loginCnHint: "国内直连打不开 GitHub 时，用验证码登录：在任意能打开 GitHub 的浏览器输码授权，这边自动登录。",
     loginDevice: "用验证码登录",
     loginDeviceHint: (c) => `在任意浏览器打开 github.com/login/device，输入验证码 ${c} 并授权，这边会自动登录。`,
     loginDeviceWait: "等待授权中…",
@@ -75,6 +76,7 @@ const STR = {
     ghAppWarn: "镜像站是第三方网站，不是 GitHub 官方托管；XAPK 格式需要安装器才能装。下载后请核对包名 com.github.android，签名与来源风险自担。",
     guide: "新手引导", guideTitle: "30 秒看懂 gitgit",
     guideWhat: "这里刷的是 GitHub 上的开源项目：一屏一个，图和一句话先告诉你它能干啥。",
+    guideDirect: "不用登录也能刷。国内直连打不开本站时换备用入口 gitgit.pages.dev；打不开 GitHub 时登录选「用验证码登录」，在任意能打开 GitHub 的浏览器输码。微信/抖音里打开的，先用系统浏览器打开再登录。",
     guideSwipe: "上下滑换仓库；标题简介区左右滑切热门/关注/资讯，图上左右滑看项目图片；点图或标题看详情，长按封面出菜单。",
     guideStar: "点星星「星标」就是给它 Star；双击图也可以。详情里「复刻」是把仓库复制到自己账号。",
     guideAuthor: "点头像看作者主页和 TA 的全部作品；英文简介会自动译成中文。",
@@ -93,6 +95,7 @@ const STR = {
     loginBtn: "Sign in with GitHub", loginLater: "Later",
     loginInApp: "You're in an in-app browser, where redirect sign-in often loses its state. Copy the link into your system browser, or use a device code.",
     loginCopyLink: "Copy link", loginCopied: "Link copied — open it in your browser",
+    loginMirror: "Can't reach it? Use the mirror", loginCnHint: "If GitHub won't open on your network, use code sign-in: enter the code in any browser that can reach GitHub.",
     loginDevice: "Sign in with a code",
     loginDeviceHint: (c) => `Open github.com/login/device in any browser, enter code ${c} and authorize — this page signs in automatically.`,
     loginDeviceWait: "Waiting for authorization…",
@@ -145,6 +148,7 @@ const STR = {
     ghAppWarn: "Mirrors are third-party sites, not official GitHub hosting; XAPK files need an installer. Verify the package name com.github.android after downloading; signature and source are at your own risk.",
     guide: "Getting started", guideTitle: "gitgit in 30 seconds",
     guideWhat: "You are swiping open-source projects from GitHub: one per screen, picture and one line first.",
+    guideDirect: "No sign-in needed to browse. If this site won't open on your network, use the mirror gitgit.pages.dev; if GitHub won't open, sign in with a code in any browser that can reach GitHub. Inside WeChat/Douyin, open in your system browser first.",
     guideSwipe: "Swipe up/down for projects; swipe left/right on the title area to switch Hot/Following/News, on the picture for demo shots; tap picture or title for detail, long-press the cover for the menu.",
     guideStar: "Tap the star to Star it (save it); double-tap the picture works too. Fork in detail copies it to your account.",
     guideAuthor: "Tap an avatar for the author's page and all their works; tap Translate on hooks you can't read.",
@@ -587,7 +591,7 @@ function repaintAuthControls() {
      (and logout) instead of keeping the paint from open time */
   if (currentView === "settings") renderSettings();
 }
-async function loadAuth(force = false) {
+async function loadAuth(force = false, echo = false) { /* v252 identity first, echo background */
   if (authPromise && authPromiseEpoch === authEpoch) return authPromise; /* v190 stale-epoch flight never reused */
   /* v186: total auth failure used to leave state unknown, so every
      personal action re-ran ~37s of retries. Degraded for 60s:
@@ -595,11 +599,12 @@ async function loadAuth(force = false) {
   if (!force && auth.state !== "ready" && Date.now() - authFailAt < 60000) return auth;
   const epoch = authEpoch; authPromiseEpoch = epoch; /* v190 */
   authPromise = (async () => {
-    const delays = [0, 400, 1200, 3000];
+    const delays = echo ? [0] : [0, 400, 1200];
     for (const delay of delays) {
       if (delay) await new Promise((r) => setTimeout(r, delay));
       try {
-        const res = await fetchTimeout("/api/auth/me", { cache: "no-store" }, 8000);
+        const res = await fetchTimeout(echo ? "/api/auth/me" : "/api/auth/me?mode=identity",
+          { cache: "no-store" }, echo ? 9000 : 4000);
         /* v191 429/503 are verdicts, not transients: retrying a
            rate limit or a config fault only burns more quota.
            Break into the 60s degraded window below. */
@@ -640,6 +645,10 @@ async function loadAuth(force = false) {
            松松: 内部阈值/里程碑不得原样展示、为什么要提示. The flag
            stays for state logic; tapping star is idempotent. */
         auth.state = "ready"; authFailAt = 0;
+        /* v252 signed-in identity paints now; starred/following
+           echo revalidates behind without blocking any action */
+        if (!echo && auth.user)
+          setTimeout(() => loadAuth(true, true).catch(() => {}), 60);
         break;
       } catch { /* retry with backoff */ }
     }
@@ -1823,7 +1832,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.24.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.25.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -1869,6 +1878,7 @@ function openGuide() {
       ${row(ICONS.swipe, desk ? (LANG === "zh" ? "↑↓ 或 J/K 换仓库，←→ 看项目图片，S 星标、F 复刻、L 稍后看、O 打开 GitHub，/ 搜索、? 引导；右边详情栏跟随当前仓库，不用点开。" : "Up/Down or J/K for repos, Left/Right for project images, S star, F fork, L later, O open GitHub, / search, ? guide; the detail rail follows the current repo.") : T.guideSwipe)}
       ${row(ICONS.starOutline, T.guideStar)}
       ${row(ICONS.person, T.guideAuthor)}
+      ${row(ICONS.compass, T.guideDirect)}
     </div>
     <p class="guide-terms">${esc(T.guideTerms)}</p>
     <p class="guide-dismiss">${esc(T.guideDismiss)}</p>`, "guide");
@@ -2086,7 +2096,9 @@ function infoSlideHTML(x, it) {
     </div>`;
   if (x.k === "install") return `<div class="info-slide info-install">
     <span class="info-label">${ICONS.code}${T.install}</span>
-    <code>${esc(x.text || "")}</code></div>`;
+    <div class="install-cmd"><code data-install-cmd>${esc(x.text || "")}</code>
+    <button class="copy-btn install-copy" type="button" data-copy-install aria-label="${T.copy}">${T.copy}</button></div>
+    <span class="install-hint">${LANG === "zh" ? "长按命令也可复制" : "Long-press the command to copy"}</span></div>`;
   return `<div class="info-slide info-hook">
     <span class="info-label">${ICONS.compass}${LANG === "zh" ? "它能做什么" : "What it does"}</span>
     <p>${esc(x.text || "")}</p></div>`;
@@ -3863,13 +3875,15 @@ async function loadFeed(reset, opts = {}) {
     feedEl.classList.add("feed-enter");
   }
   try {
-    if (chan === "following") await ensureAuth();
-    if (bailIfStale()) return;
-    if (chan === "following" && !auth.user) {
+    /* v252 following never waits on auth echo: the server cookie
+       decides (401 below = signed out). Awaiting ensureAuth here
+       froze the horizontal swipe on a skeleton for the whole
+       retry ladder on slow links — 关注页横滑卡住. */
+    if (chan === "following" && auth.state === "ready" && !auth.user) {
       savePending("following");
       openLoginSheet(null, "following");
       feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-      return;
+      loadOk = true; return true;
     }
     let items;
     if (chan === "gitcode") {
@@ -3898,8 +3912,17 @@ async function loadFeed(reset, opts = {}) {
       }
     } else if (chan === "following") {
       const res = await fetchTimeout("/api/following-feed", {}, 9000);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (bailIfStale()) return;
+      if (res.status === 401) { /* v252 cookie verdict, not echo */
+        auth.user = null; auth.state = "ready";
+        try { localStorage.removeItem("gg-auth-hint"); } catch {}
+        repaintAuthControls();
+        savePending("following");
+        openLoginSheet(null, "following");
+        feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
+        loadOk = true; return true;
+      }
       if (!res.ok) throw new Error(data.error || "following failed");
       /* v198 truncated is internal cap state, never toasted */
       if (data.partial) toast(T.followingPartial);
@@ -4134,6 +4157,7 @@ function openLoginSheet(it, type) {
     ${pendingLine}
     <p>${T.loginBody}</p>
     ${inAppBrowser ? `<p class="sheet-strong">${T.loginInApp}</p>` : ""}
+    <p class="sheet-note">${T.loginCnHint}</p>
     <div class="sheet-actions">
       ${auth.state !== "ready"
         ? `<button class="btn github" id="loginRetry" aria-busy="true">${T.loginLoading}</button>`
@@ -4144,6 +4168,8 @@ function openLoginSheet(it, type) {
         ? `<button class="btn" id="loginDevice">${T.loginDevice}</button>` : ""}
       ${inAppBrowser
         ? `<button class="btn" id="loginCopy">${T.loginCopyLink}</button>` : ""}
+      ${location.hostname === "gitgit.songsong.win"
+        ? `<a class="btn" href="https://gitgit.pages.dev/?auth=mirror">${T.loginMirror}</a>` : ""}
       <button class="btn danger-ghost" id="sheetLater">${T.loginLater}</button>
     </div>
     <p id="loginDeviceHint" hidden></p>`);
@@ -4343,7 +4369,7 @@ function renderDetailRail(it) {
           ${x.t === "video" ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
             : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
-      <div class="detail-rail-sec"><h4>${LANG === "zh" ? "智能总结" : "Summary"}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div><h4 class="readme-digest-title">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(d)}</h4><div id="drReadme" class="readme-box"><p class="readme-empty">${LANG === "zh" ? "正在整理 README…" : "Organising README…"}</p></div></div>
+      <div class="detail-rail-sec"><h4>${LANG === "zh" ? "智能总结" : "Summary"}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div><h4 class="readme-digest-title">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(d)}</h4><div id="drReadme" class="readme-box" aria-busy="true"><div class="rd-skel"><span></span><span></span><span></span></div></div></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
         ${displayTopics(d, smartTagEntries(d).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(d, smartTagEntries(d).map((x) => x.key)).slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>
       ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
@@ -5091,20 +5117,21 @@ function fetchReadmeMd(detail) {
   if (readmeInflight.has(key)) return readmeInflight.get(key);
   const localized = new Set(readmeLocalizedCandidates(pref));
   const p = (async () => {
-    for (const name of readmeCandidates()) {
-      try {
-        const res = await rawTextFetch(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, 8000);
-        if (!res.ok) continue;
-        const md = (await res.text()).slice(0, 300000);
-        if (!readmeMeaningful(md)) continue;
-        const fileLang = readmeContentLang(md);
-        /* v179: contentLang is a FUNCTION — comparing it to pref was
-           always true, so localized READMEs were always skipped and
-           every README was misjudged as a language mismatch. */
-        if (localized.has(name) && fileLang && fileLang !== pref) continue;
-        return { name, md, fileLang, localized: localized.has(name), pref };
-      } catch { /* try next */ }
-    }
+    /* v252 candidates race in parallel, preference order decides:
+       serial probing paid an 8s timeout per missing localized name
+       on CN links before README.md even started. */
+    const names = readmeCandidates();
+    const settled = await Promise.allSettled(names.map(async (name) => {
+      const res = await rawTextFetch(`https://raw.githubusercontent.com/${detail.full_name}/${detail.default_branch||"main"}/${name}`, 8000);
+      if (!res.ok) return null;
+      const md = (await res.text()).slice(0, 300000);
+      if (!readmeMeaningful(md)) return null;
+      const fileLang = readmeContentLang(md);
+      if (localized.has(name) && fileLang && fileLang !== pref) return null;
+      return { name, md, fileLang, localized: localized.has(name), pref };
+    }));
+    for (const s of settled)
+      if (s.status === "fulfilled" && s.value) return s.value;
     return null;
   })();
   readmeInflight.set(key, p);
@@ -5207,26 +5234,35 @@ async function loadReadmeInto(el, detail) {
   updateReadmeLabels(detail, localized.has(name) ? "localized"
     : mismatch ? "original" : (pref === "zh" ? "original" : null));
   let sections = readmeDigestSections(md, detail);
-  if (mismatch && trSettings().auto && sections.length) {
-    /* digest items only: small, fast, Chinese first; the full
-       README translation stays lazy behind the expand tap */
-    try {
-      const flat = sections.flatMap((s) => s.items);
-      const out = await translateText(flat.join("\n§\n"), { prio: 0 });
-      const parts = out.split(/\n?§\n?/).map((x) => x.trim());
-      if (!stale() && parts.length === flat.length && parts.every(Boolean)) {
-        let i = 0;
-        sections = sections.map((s) => ({ ...s,
-          items: s.items.map(() => parts[i++]) }));
-      }
-    } catch { /* original digest stays, label honest */ }
-  }
   if (stale()) return;
+  /* v252 paint-first: digest renders the moment README lands;
+     translation swaps in behind with a fade. Awaiting translation
+     before first paint made 整理 look slow then pop in abruptly. */
   el.dataset.readmeLoaded = detail.full_name;
   el.innerHTML = `${sections.length ? readmeDigestHTML(sections) : ""}
     <button class="readme-expand" type="button" aria-expanded="false">${
       LANG === "zh" ? "展开完整 README" : "Show full README"}</button>
     <div class="readme-full md-body" hidden></div>`;
+  el.classList.add("readme-ready");
+  if (mismatch && trSettings().auto && sections.length) {
+    (async () => {
+      try {
+        const flat = sections.flatMap((s) => s.items);
+        const out = await translateText(flat.join("\n§\n"), { prio: 0 });
+        const parts = out.split(/\n?§\n?/).map((x) => x.trim());
+        if (stale() || parts.length !== flat.length || !parts.every(Boolean)) return;
+        let i = 0;
+        const zhSections = sections.map((s) => ({ ...s,
+          items: s.items.map(() => parts[i++]) }));
+        const digestEl = el.querySelector(".readme-digest");
+        if (digestEl) {
+          digestEl.classList.add("rd-swap");
+          setTimeout(() => { if (!stale() && digestEl.isConnected)
+            digestEl.outerHTML = readmeDigestHTML(zhSections); }, 160);
+        }
+      } catch { /* original digest stays, label honest */ }
+    })();
+  }
   const btn = el.querySelector(".readme-expand");
   const full = el.querySelector(".readme-full");
   let fullLoaded = false;
@@ -5276,14 +5312,14 @@ function renderDetail(detail, keepScroll = false, replace = false) {
     <p class="sheet-label">${LANG === "zh" ? "智能总结" : "Summary"}</p>
     <div id="detailSummary" class="readme-summary">${esc(readmeSummaryText(detail))}</div>
     <p class="sheet-label">README ${LANG === "zh" ? "结构速览" : "at a glance"} ${readmeLabelHtml(detail)}</p>
-    <div id="detailReadme" class="readme-box"><p class="readme-empty">${LANG === "zh" ? "正在整理 README…" : "Organising README…"}</p></div>
+    <div id="detailReadme" class="readme-box" aria-busy="true"><div class="rd-skel"><span></span><span></span><span></span></div></div>
     <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).slice(0, 8).map((t) =>
       `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
     ${detail.install ? `
       <p class="sheet-label">${T.install}</p>
-      <div class="install-row"><code>${esc(detail.install)}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
+      <div class="install-row install-cmd"><code data-install-cmd>${esc(detail.install)}</code><button class="copy-btn" id="copyInstall">${T.copy}</button></div>` : ""}
     ${(detail.homepage || (detail.deploy || []).length) ? `<div class="detail-links">
       ${safeHref(detail.homepage) ? `<a class="topic topic-link" href="${esc(safeHref(detail.homepage))}" target="_blank" rel="noopener">${homepageLabel(detail.homepage)}</a>` : ""}
       ${(detail.deploy || []).filter((d) => safeHref(d.url)).map((d) =>
@@ -7741,6 +7777,25 @@ function openCardMenu(it, card) {
   $("#menuNotInterested").addEventListener("click", () => markNotInterested(it, card));
   $("#menuBlock").addEventListener("click", () => blockAuthor(it, card));
 }
+/* v252 smart-card command: full command always visible (wraps,
+   never truncated), copy button + long-press both copy. One
+   delegated wiring for every card/rail/sheet instance. */
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest?.("[data-copy-install]");
+  if (!btn) return;
+  e.stopPropagation();
+  const code = btn.closest(".install-cmd")?.querySelector("[data-install-cmd]");
+  if (code) copyText(code.textContent.trim());
+});
+let installPressT = 0;
+document.addEventListener("pointerdown", (e) => {
+  const code = e.target.closest?.("[data-install-cmd]");
+  if (!code) return;
+  clearTimeout(installPressT);
+  installPressT = setTimeout(() => copyText(code.textContent.trim()), 550);
+}, { passive: true });
+for (const ev of ["pointerup", "pointercancel", "pointermove"])
+  document.addEventListener(ev, () => clearTimeout(installPressT), { passive: true });
 
 
 /* v230 logo: software icon = blue-purple git; brand text gitgit;
@@ -7757,7 +7812,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=251");
+  const { qrMatrix } = await import("/qr.js?v=252");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

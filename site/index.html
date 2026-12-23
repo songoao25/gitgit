@@ -20,27 +20,28 @@
 <meta name="twitter:image" content="https://gitgit.songsong.win/og.png">
 <meta name="tdm-reservation" content="1">
 <meta name="tdm-policy" content="https://github.com/the-shop/mitnc">
-<link rel="icon" href="/favicon.svg?v=251" type="image/svg+xml">
-<link rel="manifest" href="/manifest.webmanifest?v=251">
-<link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png?v=251">
-<link rel="icon" href="/favicon.ico?v=251" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon.svg?v=252" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest?v=252">
+<link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png?v=252">
+<link rel="icon" href="/favicon.ico?v=252" sizes="16x16 32x32 48x48">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>html{background:#010409;color-scheme:dark}@media(prefers-color-scheme:light){html{background:#fff;color-scheme:light}}</style>
 <script>(function(){var e=document.documentElement;var t="system";try{t=localStorage.getItem("gitgit:theme")||"system";}catch(x){t="system";}if(t!=="dark"&&t!=="light"&&t!=="system")t="system";var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);e.dataset.theme=d?"dark":"light";e.dataset.themePref=t;e.style.backgroundColor=d?"#010409":"#ffffff";e.style.colorScheme=d?"dark":"light";})();</script>
-<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
-<link rel="preconnect" href="https://opengraph.githubassets.com" crossorigin>
-<link rel="preconnect" href="https://avatars.githubusercontent.com" crossorigin>
+<!-- v252 CN direct: no preconnect to GitHub hosts (slow/blocked
+     handshakes steal connections from first paint); DNS only. -->
 <link rel="dns-prefetch" href="https://gitgit.pages.dev">
 <link rel="dns-prefetch" href="https://github.com">
+<link rel="dns-prefetch" href="https://avatars.githubusercontent.com">
+<link rel="dns-prefetch" href="https://opengraph.githubassets.com">
 <!-- v244 CN direct: start the pool + app downloads in parallel with
      CSS from the first head parse — before, feed.json only started
      after app.js (468KB) downloaded AND executed, serialising the
      whole first screen behind three round trips on a slow link. -->
 <link rel="preload" href="/feed.json" as="fetch" crossorigin="anonymous" fetchpriority="high">
-<link rel="preload" href="/app.js?v=251" as="script" fetchpriority="high">
-<link rel="stylesheet" href="/styles.css?v=251">
+<link rel="preload" href="/app.js?v=252" as="script" fetchpriority="high">
+<link rel="stylesheet" href="/styles.css?v=252">
 </head>
 <body>
 <noscript><div class="noscript-msg"><h1>gitgit</h1><p>需要开启 JavaScript 才能刷 GitHub。打开浏览器设置里的 JavaScript 后刷新这一页。</p><p>JavaScript is required to swipe through GitHub. Enable it in your browser settings, then reload this page.</p></div></noscript>
@@ -60,7 +61,13 @@
 <aside id="detailRail" aria-label="Detail"></aside>
 <nav id="deskNav" aria-label="Desktop"></nav>
 
-<main id="feed" tabindex="-1"></main>
+<main id="feed" tabindex="-1"><!-- v252 inline skeleton: HTML alone paints shallow placeholders
+  on a slow CN link before app.js arrives; app clears on first cards. -->
+<section class="card skeleton" aria-hidden="true"><div class="card-inner">
+<div class="sk sk-media"></div><div class="card-info">
+<span class="sk sk-author"></span><span class="sk sk-title"></span>
+<span class="sk sk-hook"></span><span class="sk sk-stats"></span>
+</div></div></section></main>
 <section id="profile" hidden tabindex="-1" aria-label="Profile"></section>
 <section id="discover" hidden tabindex="-1" aria-label="Discover"></section>
 <section id="settings" hidden tabindex="-1" aria-label="Settings"></section>
@@ -79,6 +86,6 @@
   <div id="sheetBody"></div>
 </section>
 
-<script src="/app.js?v=251" defer></script>
+<script src="/app.js?v=252" defer></script>
 </body>
 </html>

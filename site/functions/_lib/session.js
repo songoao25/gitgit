@@ -236,7 +236,7 @@ export async function getSession(env, request) {
    receives. Budgets = client fetchTimeout (app.js) minus ~1.5s
    RTT/parse/serialize headroom; guards assert both sides agree. */
 export const HANDLER_BUDGET_MS = {
-  me: 6500, live: 4500, following: 7500, profile: 7500,
+  me: 4500, live: 4500, following: 7500, profile: 7500, /* v252 echo legs capped, identity separate */
   notifications: 7500, comments: 7500, newsList: 8500,
   newsArticle: 7000, callback: 10000,
 };

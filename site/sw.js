@@ -3,12 +3,16 @@
    the shell sat at v158 while the page moved to v161, so an offline
    load could pair a current index with three-versions-old JS/CSS.
    API requests always go to network; feed.json is network-first below. */
-const CACHE = "gitgit-shell-v251";
+const CACHE = "gitgit-shell-v252";
 const FEED_CACHE = "gitgit-feed"; /* v244 pool SWR, survives shell bumps */
-const SHELL = ["/", "/styles.css?v=251", "/app.js?v=251", "/manifest.webmanifest?v=251", "/favicon.svg?v=251", "/icon-180.png?v=251"];
+const SHELL = ["/", "/styles.css?v=252", "/app.js?v=252", "/manifest.webmanifest?v=252", "/favicon.svg?v=252", "/icon-180.png?v=252"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  /* v252 resilient install: one slow/blocked asset (icon/manifest
+     on a CN link) must not kill the whole offline shell */
+  e.waitUntil(caches.open(CACHE).then((c) =>
+    Promise.allSettled(SHELL.map((u) => c.add(u))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(
@@ -36,6 +40,19 @@ self.addEventListener("fetch", (e) => {
           const hit = await caches.match("/").catch(() => null);
           if (hit) resolve(hit);
         }, 900)),
+        /* v252 CN direct: no cache + network hanging = honest
+           fallback with mirror entry instead of a blank tab */
+        new Promise((resolve) => setTimeout(async () => {
+          const hit = await caches.match("/").catch(() => null);
+          resolve(hit || new Response(
+            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>gitgit</title>" +
+            "<body style='background:#010409;color:#fff;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;text-align:center'>" +
+            "<div><h1 style='font-family:Georgia'>gitgit</h1>" +
+            "<p>网络太慢或打不开，试试备用入口</p>" +
+            "<p><a style='color:#7aa2ff' href='https://gitgit.pages.dev/'>gitgit.pages.dev</a></p>" +
+            "<p><a style='color:#7aa2ff' href='/'>重新加载</a></p></div>",
+            { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+        }, 8000)),
       ]).then(async (res) => {
         if (res.status === 200 && res.type === "basic") {
           /* v179: only write back an index whose ?v= matches THIS
