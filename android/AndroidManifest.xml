@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="win.songsong.gitgit"
-    android:versionCode="15"
-    android:versionName="1.0.14">
+    android:versionCode="16"
+    android:versionName="1.0.15">
 
     <!-- v230 P0: missing uses-sdk made targetSdk<4, anyDensity=false,
          Android screen-compat scaled the whole app up several x -->

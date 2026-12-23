@@ -580,6 +580,7 @@ def main():
     # shot run refuses deploy, never ships then screenshots.
     run(["node", "scripts/shot-rotate.mjs", "--version", ver],
         timeout=900, label="screenshot gate")
+    run(["python3", "scripts/release-evidence.py"], timeout=120, label="release evidence v239")
     check_snapshot(snapshot, "guards")
     refresh_feed()
     scan_site()

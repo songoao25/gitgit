@@ -5883,3 +5883,11 @@ body{background:radial-gradient(150% 90% at 12% -18%,color-mix(in srgb,var(--amb
 
 /* v238 login in-app guidance + device code: sheet-strong reused, no new surface */
 #loginDeviceHint{font-size:15px;line-height:1.6;color:var(--muted);margin:var(--sp-12) 0 0}
+
+/* v239 top-right true circles: auth avatar + info 44x44 logged-in/out, no ellipse */
+.topbar-shell #authBtn:has(img),.topbar-shell #infoBtn{width:44px;height:44px;min-width:44px;min-height:44px;max-width:44px;max-height:44px;aspect-ratio:1;flex:none;flex-shrink:0;padding:0;border-radius:var(--r-circle);corner-shape:round;clip-path:none;display:grid;place-items:center;overflow:hidden}
+.topbar-shell #authBtn img,.topbar-shell #authBtn .avatar-fallback{width:44px;height:44px;min-width:44px;min-height:44px;aspect-ratio:1;flex:none;object-fit:cover;border-radius:var(--r-circle);corner-shape:round}
+
+/* v239 tr-toggle small capsule hugging translated text, not far right */
+.tr-toggle{margin-left:var(--sp-6)!important;padding:var(--sp-2) var(--sp-8);min-height:0;font-size:11px;line-height:1.5;border-radius:var(--r-pill);background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--muted);flex:none;vertical-align:middle}
+@media (max-width:380px){#channels .chip{padding-left:var(--sp-6);padding-right:var(--sp-6);min-width:var(--sp-40)}}

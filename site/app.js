@@ -1259,6 +1259,8 @@ function shortHook(it) {
       .replace(/(^|\s)[\w.@-]+\.(png|jpe?g|gif|webp|svg|mp4|mov|pdf|zip|tar|gz|md|json|ya?ml|toml|txt)\b/gi, " ")
       .replace(/\s+/g, " ").replace(/^[\s\-–—·|/]+|[\s\-–—·|/]+$/g, "").trim();
     if (/^[\w.@/-]+$/.test(t)) t = "";
+    /* v239 hook never changelog fragment */
+    if (/^(v?\d+\.\d+(\.\d+)?\b|what'?s new|changelog|release notes?|更新日志|版本更新|新增|修复了|fixed\b|added\b|changed\b|removed\b|deprecated\b)/i.test(t)) t = "";
     const prefix = new RegExp("^" + String(it.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[:：-]\\s*", "i");
     t = t.replace(prefix, "");
     if (t.includes("…")) t = t.split("…")[0].trim();
@@ -1808,7 +1810,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.14.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.15.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -7548,7 +7550,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=238");
+  const { qrMatrix } = await import("/qr.js?v=239");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

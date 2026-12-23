@@ -11,3 +11,4 @@ scripts/.cf-quota-state.json
 .deploy.lock
 .deploy-state.json
 .deploy-state.json.tmp
+.release-evidence.json

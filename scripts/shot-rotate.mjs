@@ -635,14 +635,14 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
       const badgeRows=new Set(badges.map(y=>Math.round(y))).size;
       const tableScroll=fx.querySelector(".md-table-wrap").scrollWidth>fx.querySelector(".md-table-wrap").clientWidth;
       fx.remove();
-      return {chips,stripRight:strip.right,authLeft:auth.left,
+      const info=document.querySelector('#infoBtn').getBoundingClientRect(); const authImg=document.querySelector('#authBtn img')?.getBoundingClientRect(); return {chips,stripRight:strip.right,authLeft:auth.left,authW:auth.width,authH:auth.height,infoW:info.width,infoH:info.height,authImgW:authImg?.width,authImgH:authImg?.height,
         mediaLeft:media?media.left:-1, avatarRightGap:av?innerWidth-av.right:-1,
         topBg:tb.backgroundImage, shellBg:sh.backgroundColor, badgeRows, tableScroll,
         summary:(()=>{const it=[...itemByFull.values()].find(x=>x.kind!=="news");return it?smartSummaryText({...it,summary:"npm install foo\n\nPull requests welcome, see contributing guide.\n\n"+(it.summary||""),summary_zh:""}):"";})()};
     });
     console.log("v236 geometry",w,JSON.stringify(g));
     const half=g.chips.some(c=>c.left<g.stripRight-2&&c.right>g.stripRight+2);
-    if (half||g.chips[3].right>g.authLeft-2||Math.abs(g.avatarRightGap-g.mediaLeft)>5||
+    if (Math.abs(g.authW-44)>0.6||Math.abs(g.authH-44)>0.6||Math.abs(g.infoW-44)>0.6||Math.abs(g.infoH-44)>0.6){console.log('v239 top circles 44 FAIL',w,g.authW,g.authH,g.infoW,g.infoH);process.exitCode=1;} if (half||g.chips[3].right>g.authLeft-2||Math.abs(g.avatarRightGap-g.mediaLeft)>5||
         !g.topBg.includes("gradient")||g.shellBg!=="rgba(0, 0, 0, 0)"||
         g.badgeRows>2||!g.tableScroll||
         !g.summary.includes("是什么")||/npm install|Pull requests/i.test(g.summary)) {
