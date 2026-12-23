@@ -5893,3 +5893,4 @@ body{background:radial-gradient(150% 90% at 12% -18%,color-mix(in srgb,var(--amb
 @media (max-width:380px){#channels .chip{padding-left:var(--sp-6);padding-right:var(--sp-6);min-width:var(--sp-40)}}
 
 /* v240 android system */
+/* v241 icon cache-bust + english-card/summary-fragment */

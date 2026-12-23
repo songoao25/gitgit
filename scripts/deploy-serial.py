@@ -714,6 +714,17 @@ def _deploy_staged(args, ver, staging, manifest):
                 problems.append("sw sha256")
             if s7 == 200 and sha256_bytes(feed_b) != local_sha("site/feed.json"):
                 problems.append("feed sha256")
+            # v241 icon readback: versioned URLs must serve the new
+            # blue-purple git bytes, manifest must point at them —
+            # an unversioned icon let iOS keep the old fork icon.
+            for rel in ("icon-180.png", "icon-192.png", "icon-512.png",
+                        "icon-maskable-512.png", "favicon.svg", "favicon.ico"):
+                si, _hi, ib = fetch_full(f"{SITE}/{rel}?v={ver}")
+                if si != 200 or sha256_bytes(ib) != local_sha(f"site/{rel}"):
+                    problems.append(f"icon {rel} sha256")
+            sm, _hm, mb = fetch_full(f"{SITE}/manifest.webmanifest?v={ver}")
+            if sm != 200 or sha256_bytes(mb) != local_sha("site/manifest.webmanifest"):
+                problems.append("manifest sha256")
             if '"configured":true' not in auth.replace(" ", ""):
                 problems.append("auth configured")
             if not headers_ok or not csp_ok:

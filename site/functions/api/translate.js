@@ -68,9 +68,30 @@ export async function onRequestPost({ request }) {
   if (hit) return hit;
   const retry = chargeIp(request, "light", 2);
   if (retry !== null) return rateLimitedResponse(retry);
+  /* v241 English-card root fix: engines race in parallel and the
+     whole round retries once; a result in the wrong script is a
+     failure, never a "translation" that leaves the card English.
+     Sequential single-shot used to 502 on transient engine errors
+     (measured live: dokploy hook). */
+  const valid = (s) => {
+    if (!s || s.trim() === text) return false;
+    if (to.startsWith("zh")) return /[\u4e00-\u9fff]/.test(s);
+    if (to === "en") return !/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(s);
+    return true;
+  };
+  const attempt = async (fn) => {
+    const out = await fn(text, src, to);
+    if (!valid(out)) throw new Error("wrong script");
+    return out;
+  };
   let out = null;
-  for (const fn of [googleTr, edgeTr, myMemoryTr]) {
-    try { out = await fn(text, src, to); if (out) break; } catch { /* next engine */ }
+  for (let round = 0; round < 2 && !out; round++) {
+    try {
+      out = await Promise.any([attempt(googleTr), attempt(edgeTr)]);
+    } catch { /* fall through to last-resort engine / retry */ }
+    if (!out) {
+      try { out = await attempt(myMemoryTr); } catch { /* retry round */ }
+    }
   }
   if (!out) return json({ error: "translate failed" }, 502);
   const res = json({ text: out }, 200,

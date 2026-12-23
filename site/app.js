@@ -1671,25 +1671,31 @@ function wireTranslate(textEl, original, onTranslated, prio = 3, opts = {}) {
      honest 正在翻译 placeholder, failure restores original */
   if (opts.pendingPlaceholder) textEl.textContent =
     LANG === "zh" ? "正在翻译…" : "Translating…";
+  /* v241 card summary: reserve its box, never flash English */
+  if (opts.pendingHide) textEl.style.visibility = "hidden";
   translateText(original, { prio,
     alive: () => textEl.isConnected && textEl.dataset.trGen === String(gen) })
     .then((out) => { if (textEl.dataset.trGen !== String(gen) || textEl.dataset.readmeLoaded) return;
       if (out) { textEl.dataset.trTranslated = polishZh(decodeEnt(out));
+        textEl.style.visibility = "";
         trSetState(textEl, "done"); revealTrToggle(textEl); /* v197 */
         textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated;
         onTranslated?.(); } })
     .catch(() => { if (textEl.dataset.trGen !== String(gen)) return;
-      /* v233 detail summary translation complete: P0 surfaces
-         retry once (engine cooldown race left English summary
-         in zh detail); silent only after the retry fails */
-      if (prio === 0 && !textEl.dataset.trRetried) {
-        textEl.dataset.trRetried = "1";
+      /* v233 detail summary translation complete + v241
+         English-card root fix: settled/adjacent (P0/P1)
+         surfaces retry twice — one transient proxy 502 used to
+         strand a settled card in English forever. */
+      const tries = Number(textEl.dataset.trRetried || 0);
+      if (prio <= 1 && tries < 2) {
+        textEl.dataset.trRetried = String(tries + 1);
         setTimeout(() => { if (textEl.isConnected) {
-          delete textEl.dataset.trOriginal;
-          wireTranslate(textEl, original, onTranslated, 0, opts); } }, 900);
+          wireTranslate(textEl, original, onTranslated, prio, opts); } },
+          700 * (tries + 1));
         return;
       }
       trSetState(textEl, "failed");
+      textEl.style.visibility = "";
       if (opts.pendingPlaceholder) textEl.textContent = original; });
 }
 /* ONE translation toggle component site-wide: same quiet text button, */
@@ -1810,7 +1816,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.16.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.17.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2082,8 +2088,8 @@ function summarySources(it) {
      Chinese content, and the summary field itself may be Chinese
      (19/420 pool items) so paragraph language decides, not the field */
   return contentLang() === "zh"
-    ? [it.summary_zh, it.summary, it.description]
-    : [it.summary, it.description];
+    ? [it.summary_zh, it.description, it.summary]
+    : [it.description, it.summary];
 }
 function cardSummary(it) {
   const paras = [];
@@ -2091,7 +2097,7 @@ function cardSummary(it) {
     for (const x of String(raw || "").split(/\n\s*\n/)) {
       const t = plainMdText(x).replace(/\s+/g, " ").trim();
       const minLen = ["zh", "ja", "ko"].includes(textLang(t)) ? 20 : 40; /* CJK density */
-      if (t.length >= minLen && !/https?:|\.io\b|\.com\b|其他项目|discord|learn more|official documentation/i.test(t) && !summaryJunk(t))
+      if (t.length >= minLen && !/https?:|\.io\b|\.com\b|其他项目|discord|learn more|official documentation/i.test(t) && !summaryJunk(t) && !summaryFragment(t))
         paras.push(t);
     }
   }
@@ -2932,7 +2938,9 @@ const observer = new IntersectionObserver((entries) => {
         if (itemByFull.get(full)?.kind === "news")
           wireNewsZh(el, el.dataset.trOriginal,
             el.classList.contains("news-summary"), i ? 1 : 0);
-        else wireTranslate(el, el.dataset.trOriginal, null, i ? 1 : 0);
+        else wireTranslate(el, el.dataset.trOriginal, null, i ? 1 : 0,
+          el.classList.contains("card-summary") ? { pendingHide: true }
+            : { pendingPlaceholder: true });
       }
     });
     /* v232 pre-translate adjacent cards at P1 (next first) and
@@ -2945,7 +2953,9 @@ const observer = new IntersectionObserver((entries) => {
           if (itemByFull.get(nFull)?.kind === "news")
             wireNewsZh(el, el.dataset.trOriginal,
               el.classList.contains("news-summary"), 1);
-          else wireTranslate(el, el.dataset.trOriginal, null, 1);
+          else wireTranslate(el, el.dataset.trOriginal, null, 1,
+            el.classList.contains("card-summary") ? { pendingHide: true }
+              : { pendingPlaceholder: true });
         }
       });
     /* v234 pre-translate detail hook/summary of settled+next into
@@ -4556,6 +4566,22 @@ function plainMdText(t) {
    sponsor paragraphs are junk for 是什么/解决什么/适合谁. */
 const SUMMARY_JUNK_RE = /(npm (i|install)|pnpm (add|install)|yarn add|pip3? install|uv (add|pip)|cargo (add|install)|brew install|apt(-get)? install|docker (run|pull|compose)|git clone|curl [^\n]*\|\s*(sh|bash)|wget [^\n]*\|\s*(sh|bash)|npx |go install|gem install|composer require|pull request|contributing|code of conduct|contribution guideline|please (open|submit|file) (an? )?(issue|pr)|how to contribute|star this (repo|project)|give (it|us) a star|consider supporting|supporting the project|if you find this useful|sponsors?|donat(e|ion)|badge|shields\.io|trending|安装(方法|步骤|命令)|推荐在线阅读|在线阅读|PDF\s*下载|other projects|面试突击|贡献(指南|政策)|提交\s*PR|拉取请求|行为准则)/i;
 function summaryJunk(t) { return SUMMARY_JUNK_RE.test(String(t || "")) || LICENSE_RE.test(String(t || "")); }
+/* v241 summary fragment gate: README list/promo/version-stack
+   fragments ("解决什么：0 + Java 21…") are never a summary.
+   Decimal points (Spring Boot 4.0) must not split sentences. */
+function summaryFragment(t) {
+  const s = String(t || "").trim();
+  if (!s) return true;
+  if (/^[\d+)\]）·•\-–—*]/.test(s)) return true;
+  if (/^[a-z]/.test(s) && !/^(iOS|macOS|e\.g\.|etc\.)\b/.test(s)) return true;
+  const open = (s.match(/[（(\[【]/g) || []).length;
+  const close = (s.match(/[）)\]】]/g) || []).length;
+  if (open !== close) return true;
+  if (/\b\d+(\.\d+)?\s*\+|\+\s*[A-Z][\w.]*\s+\d|基于[^。]{0,60}\+/.test(s)) return true;
+  if (/(实战项目|简历项目|面试突击|在线阅读|精美\s*PDF|⭐|加入(我们|群)|扫码|公众号)/.test(s)) return true;
+  if (/^(note|warning|tip|important|caution)[:：]/i.test(s)) return true;
+  return false;
+}
 function polishZh(t) {
   return String(t || "")
     .replace(/向您(的)?/g, "问你$1").replace(/您/g, "你")
@@ -4567,7 +4593,7 @@ function polishZh(t) {
 function cleanSummary(t) {
   return plainMdText(t)
     .split(/\n{2,}/)
-    .filter((para) => !summaryJunk(para))
+    .filter((para) => !summaryJunk(para) && !summaryFragment(para))
     .join("\n\n").trim();
 }
 function summarySentences(d) {
@@ -4575,16 +4601,19 @@ function summarySentences(d) {
   const seen = new Set();
   const zhFirst = contentLang() === "zh";
   const srcs = zhFirst
-    ? [d.summary_zh, d.hook_zh, d.summary, d.description, d.hook]
-    : [d.summary, d.description, d.hook];
+    ? [d.hook_zh, d.description, d.summary_zh, d.hook, d.summary]
+    : [d.description, d.hook, d.summary];
   for (const raw of srcs) {
     for (const para of String(raw || "").split(/\n{2,}/)) {
       if (summaryJunk(para)) continue;
-      const text = plainMdText(para).replace(/\s+/g, " ").trim();
+      const text = plainMdText(para).replace(/\s+/g, " ").trim()
+        .replace(/(\d)\.(\d)/g, "$1\u0001$2");
       for (const sent of text.match(/[^.!?。！？]+[.!?。！？]?/g) || []) {
-        const t = sent.trim();
+        const t = sent.trim().replace(/\u0001/g, ".")
+          .replace(/^[-–—·•*]\s*/, "").trim();
         const key = t.toLowerCase().slice(0, 60);
-        if (t.length < 18 || t.length > 240 || seen.has(key) || summaryJunk(t)) continue;
+        if (t.length < 18 || t.length > 240 || seen.has(key)
+          || summaryJunk(t) || summaryFragment(t)) continue;
         if (/https?:|www\.|\.com\b|\.io\b/.test(t)) continue;
         seen.add(key); out.push(t);
       }
@@ -4600,8 +4629,10 @@ function smartSummaryText(d) {
   const solveRe = zh
     ? /(解决|帮助|让你|可以|无需|自动|更快|省|替代|生成|管理|搜索|查看|理解|构建|创建)/
     : /\b(helps?|lets?|allows?|without|automat\w*|faster|build|create|manage|search|understand|generate|replace)\b/i;
-  const solve = sents.find((t) => t !== what && solveRe.test(t))
-    || sents.find((t) => t !== what) || "";
+  /* v241: no meaningful solve sentence = omit the line, never
+     promote an arbitrary README fragment into 解决什么 */
+  const solve = sents.find((t) => t !== what && t.length >= 24
+    && solveRe.test(t) && !summaryFragment(t)) || "";
   const who = whoFor(d);
   const whoText = who.length ? who.join(zh ? "、" : ", ")
     : (d.language ? (zh ? `${d.language} 开发者` : `${d.language} developers`) : "");
@@ -5222,11 +5253,13 @@ function wireCard(card, it) {
   });
   wireAuthorRow(card);
   if (!wirePretranslated(card.querySelector(".hook"), shortHook(it), poolZh(it, "hook_zh")))
-    wireTranslate(card.querySelector(".hook"), shortHook(it));
+    wireTranslate(card.querySelector(".hook"), shortHook(it), null, 3,
+      { pendingPlaceholder: true });
   if (!wirePretranslated(card.querySelector(".card-summary"),
         (() => { const c = summarySources(it).find((x) => x && textLang(String(x)) !== "zh"); return c ? cleanSummary(c).slice(0, 420) : cardSummary(it); })(),
         poolZh(it, "summary_zh") && textLang(cardSummary(it)) === "zh" ? cardSummary(it) : ""))
-    wireTranslate(card.querySelector(".card-summary"), cardSummary(it));
+    wireTranslate(card.querySelector(".card-summary"), cardSummary(it), null, 3,
+      { pendingHide: true });
   card.querySelector(".act-star").addEventListener("click", () => toggleStar(it, card));
   card.querySelector(".act-share").addEventListener("click", () => shareRepo(it));
   card.querySelector(".act-comment")?.addEventListener("click", () => openComments(it));
@@ -7550,7 +7583,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=240");
+  const { qrMatrix } = await import("/qr.js?v=241");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
