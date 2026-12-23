@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="win.songsong.gitgit"
-    android:versionCode="16"
-    android:versionName="1.0.15">
+    android:versionCode="17"
+    android:versionName="1.0.16">
 
     <!-- v230 P0: missing uses-sdk made targetSdk<4, anyDensity=false,
          Android screen-compat scaled the whole app up several x -->
-    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
     <supports-screens android:smallScreens="true" android:normalScreens="true"
         android:largeScreens="true" android:xlargeScreens="true"
         android:anyDensity="true" android:resizeable="true" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="gitgit"

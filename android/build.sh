@@ -42,6 +42,6 @@ PASS_FILE="$ROOT/.android-release-keystore.pass"
 # zoomed the whole app several x on real Android — never ship it
 BADGING="$("$BT/aapt2" dump badging "$OUT")"
 echo "$BADGING" | grep -q "supports-any-density: 'true'" || { echo "FAIL anyDensity"; exit 1; }
-echo "$BADGING" | grep -q "targetSdkVersion:'34'" || { echo "FAIL targetSdk"; exit 1; }
+echo "$BADGING" | grep -q "targetSdkVersion:'35'" || { echo "FAIL targetSdk"; exit 1; }
 echo "density guard ok"
 echo "built $OUT"

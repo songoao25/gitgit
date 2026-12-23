@@ -14,6 +14,19 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.net.ConnectivityManager;
+import android.os.Build;
+import android.view.WindowInsets;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 /**
  * gitgit Android shell: a fullscreen WebView over https://gitgit.songsong.win.
@@ -34,6 +47,15 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#010409"));
         setContentView(web);
+        // Android 15 (API35) enforces edge-to-edge; pad WebView by system
+        // insets on API30+ so top bar never hides under status/nav bars.
+        if (Build.VERSION.SDK_INT >= 30) {
+            web.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return insets;
+            });
+        }
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -88,8 +110,52 @@ public class MainActivity extends Activity {
 
         String start = intentUrl(getIntent());
         web.loadUrl(start != null ? start : HOME);
+        checkUpdate();
     }
 
+    // Auto-update: site app-version.json is single source, bumped same
+    // batch as web+APK. Newer versionCode -> dialog -> DownloadManager
+    // -> system installer (REQUEST_INSTALL_PACKAGES, user confirms).
+    private void checkUpdate() {
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(HOME + "app-version.json").openConnection();
+                c.setConnectTimeout(5000); c.setReadTimeout(5000);
+                BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
+                StringBuilder sb = new StringBuilder(); String line;
+                while ((line = r.readLine()) != null) sb.append(line);
+                JSONObject j = new JSONObject(sb.toString());
+                int remote = j.getInt("versionCode");
+                int local = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                if (remote > local) {
+                    String apk = j.getString("apk"); String name = j.optString("versionName", "");
+                    runOnUiThread(() -> new AlertDialog.Builder(this)
+                        .setTitle("gitgit " + name)
+                        .setMessage(j.optString("notes", ""))
+                        .setPositiveButton("Update", (d, w) -> downloadUpdate(apk))
+                        .setNegativeButton("Later", null).show());
+                }
+            } catch (Exception ignored) { /* offline: silent, web still works */ }
+        }).start();
+    }
+    private void downloadUpdate(String apk) {
+        DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+        long id = dm.enqueue(new DownloadManager.Request(Uri.parse(apk))
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "gitgit-update.apk"));
+        registerReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context ctx, Intent i) {
+                if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) == id) {
+                    Uri uri = dm.getUriForDownloadedFile(id);
+                    if (uri != null) startActivity(new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+                    unregisterReceiver(this);
+                }
+            }
+        }, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+           Build.VERSION.SDK_INT >= 33 ? Context.RECEIVER_EXPORTED : 0);
+    }
     private void openExternal(Uri url) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, url));
