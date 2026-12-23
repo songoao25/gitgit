@@ -116,7 +116,7 @@ window.__ModuleLoader__.load({
     const CSS = [
       '.gg-mark{display:block;flex:none}',
       '.gg-brand{font-family:ui-serif,"New York",Georgia,"Songti SC",serif;font-weight:800;letter-spacing:-.02em;line-height:1.25}',
-      '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:56px 0 0;overflow:hidden;border-radius:16px;background:transparent}',
+      '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:0;overflow:hidden;border-radius:16px;background:transparent}',
       '.gg-webfeed-view{display:flex;width:100%;height:100%;border:0;border-radius:16px;overflow:hidden;background:transparent}',
       '.gg-webfeed-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:13px;pointer-events:none}',
       '.gg-webfeed-error{box-sizing:border-box;padding:48px 28px;color:var(--dsw-alias-label-primary)}',
@@ -450,6 +450,7 @@ window.__ModuleLoader__.load({
           let view = null;
           let unsubscribe = null;
           let onResize = null;
+          let resizeObserver = null;
           (async () => {
             try {
               const reservation = await bridge.acquire('dsh-gitgit:main');
@@ -475,12 +476,16 @@ window.__ModuleLoader__.load({
               try { unsubscribe = bridge.onOpenRequested(reservation.lease, (url) => { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (error) { /* popup blocked */ } }); } catch (error) { /* optional */ }
               host.appendChild(view);
               const fit = () => {
-                const top = host.getBoundingClientRect().top;
-                host.style.height = Math.max(320, Math.ceil(window.innerHeight - top)) + 'px';
+                const r = host.getBoundingClientRect();
+                /* Only the collapsed sidebar lets the window buttons overlay the
+                   main area. When the sidebar is open there is no safe-area gap. */
+                host.style.paddingTop = r.left < 96 ? '56px' : '0px';
+                host.style.height = Math.max(320, Math.ceil(window.innerHeight - r.top)) + 'px';
               };
               fit();
               onResize = () => { fit(); };
               window.addEventListener('resize', onResize);
+              if (typeof ResizeObserver !== 'undefined') { resizeObserver = new ResizeObserver(fit); resizeObserver.observe(host); }
             } catch (error) {
               if (!cancelled) { setLoading(false); setProblem(error && error.message ? error.message : String(error)); }
             }
@@ -488,6 +493,7 @@ window.__ModuleLoader__.load({
           return () => {
             cancelled = true;
             if (onResize) window.removeEventListener('resize', onResize);
+            if (resizeObserver) resizeObserver.disconnect();
             if (unsubscribe) { try { unsubscribe(); } catch (error) { /* already gone */ } }
             if (view) view.remove();
             if (lease && bridge && bridge.release) { try { Promise.resolve(bridge.release(lease)).catch(() => {}); } catch (error) { /* already gone */ } }
