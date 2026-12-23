@@ -6573,8 +6573,19 @@ body.view-switching .settings-card,body.view-switching .menu-list{
    38% covered (witr fixture); roomy tier only when no command
    box competes for the height, compact tier unchanged with one. */
 @container (max-height:340px) and (min-width:400px){
-  .info-slide:not(:has(.install-cmd)){gap:var(--sp-14);padding:var(--sp-18) var(--sp-24)}
-  .info-slide:not(:has(.install-cmd)) .smart-does{font-size:21px;line-height:1.5;-webkit-line-clamp:3}
+  .info-slide:not(:has(.install-cmd)){gap:var(--sp-12);padding:var(--sp-16) var(--sp-24)}
+  .info-slide:not(:has(.install-cmd))>*{flex:none}
+  .info-slide:not(:has(.install-cmd)) .smart-does{font-size:20px;line-height:1.45;-webkit-line-clamp:2}
   .info-slide:not(:has(.install-cmd)) .info-topics{display:flex}
-  .info-slide:not(:has(.install-cmd)) .smart-meta{font-size:15px;max-height:none;flex-wrap:wrap}
+  .info-slide:not(:has(.install-cmd)) .smart-meta{font-size:15px;max-height:23px;flex-wrap:nowrap;overflow:hidden}
+}
+/* v267 landscape plate no half-clip (v266 roomy tier overflowed:
+   flex shrink cut the does second line in half on witr);
+   landscape info group: summary one line so the topic row
+   never leaves the short viewport (LLMs-from-scratch 392>390) */
+@media (orientation:landscape) and (max-height:500px) and (max-width:1023px){
+  .card .card-summary{-webkit-line-clamp:1}
+  .card .hook{-webkit-line-clamp:1}
+  .card-info{gap:var(--sp-8)}
+  .card-info .topic-row{display:none}
 }
