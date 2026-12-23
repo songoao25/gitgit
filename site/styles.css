@@ -5306,3 +5306,23 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
   .rail-actions { width: calc(var(--sp-64) + var(--sp-4)); }
   .rail-btn { min-width: calc(var(--sp-64) + var(--sp-4)); }
 }
+
+/* v221 rail alignment ALL sizes <1024 (landscape rail drifted:
+   >=700 width:auto made each button label-width, wide labels
+   shifted icon centres). One fixed 68px column, icon+label
+   centres locked to column centre, wide label never offsets. */
+@media (max-width: 1023px) {
+  .rail-actions { width: calc(var(--sp-64) + var(--sp-4)); align-items: center; }
+  .rail-btn { width: calc(var(--sp-64) + var(--sp-4));
+    min-width: calc(var(--sp-64) + var(--sp-4)); align-items: center; }
+  .rail-btn .circle { margin-inline: auto; }
+  .rail-btn .label { width: 100%; max-width: 100%; text-align: center;
+    font-variant-numeric: tabular-nums; }
+  .rail-avatar, .rail-avatar-btn { margin-inline: auto; }
+}
+/* v221 news/project sheet actions pinned to sheet bottom even
+   when body is short (sticky alone only sticks once reached) */
+#sheetBody { display: flex; flex-direction: column; }
+#sheetBody > * { flex: none; }
+#sheetBody > .sheet-actions { margin-top: auto; }
+#sheetBody { flex: 1 1 auto; min-height: 0; }

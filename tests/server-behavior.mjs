@@ -516,9 +516,20 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   check("v218 sensitive traditional+filler hit",
     sensitiveHit("習近平") && sensitiveHit("习某近平") &&
     sensitiveHit("习x近平") && sensitiveHit("天安門廣場"));
+  check("v221 sensitive deformations blocked, clean kept",
+    sensitiveHit("习进平") && sensitiveHit("习1近平") &&
+    sensitiveHit("习x的近平") && sensitiveHit("共惨党") &&
+    sensitiveHit("天安們") && sensitiveHit("89 64") &&
+    !sensitiveHit("中国美食") && !sensitiveHit("AI审美"));
   check("v218 sensitive short latin/digit whole-word",
     sensitiveHit("ccp") && !sensitiveHit("sccp-dev") &&
     sensitiveHit("8964") && !sensitiveHit("18964"));
+  check("v221 sensitive deformation bypasses blocked",
+    sensitiveHit("习进平") && sensitiveHit("习1近平") &&
+    sensitiveHit("习x的近平") && sensitiveHit("共惨党") &&
+    sensitiveHit("xijinpin\u0433") && sensitiveHit("天安們") &&
+    sensitiveHit("89 64") && sensitiveHit("彭丽媛") &&
+    !sensitiveHit("中国美食") && !sensitiveHit("AI审美"));
   check("v218 sensitive soft tier needs context",
     !sensitiveHit("李强") && sensitiveHit("李强政治") &&
     !sensitiveHit("解放军") && sensitiveLevel("习近平") === 2 &&

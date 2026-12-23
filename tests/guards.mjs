@@ -580,4 +580,10 @@ check("v219 landscape/real-cover/auth-refresh/search-contract", (()=>{const rd=(
     gh.includes("filtered_count") && !gh.includes("data.total_count = data.items.length") &&
     gc.includes("v219 relevance") && fl.includes("v219: sensitive fail");})());
 check("v220 frontend audit P1", (()=>{return css.includes("v220 frontend audit P1") && css.includes("tablet rail container") && app.includes("v220 lock frame") && app.includes("stageFixed") && app.includes("edge zone reachable");})());
+check("v221 sensitive-deform/mutation-idempotent/news-pinned/rail-all-sizes", (()=>{const rd=(f)=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
+  const sen=rd("site/functions/_lib/sensitive.js"), cm=rd("site/functions/api/comments.js");
+  return sen.includes("v221 homophone") && sen.includes("CONFUSE") &&
+    cm.includes("v221 idempotent create") && app.includes("server dedupes identical create") &&
+    css.includes("v221 rail alignment ALL sizes") &&
+    css.includes("#sheetBody > .sheet-actions { margin-top: auto; }");})());
 process.exit(fails ? 1 : 0);

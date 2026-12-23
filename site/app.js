@@ -6781,9 +6781,10 @@ async function openComments(it, opts = {}) {
     const btn = $("#commentSend");
     btn.disabled = true;
     try {
-      const res = await fetchTimeout("/api/comments", { method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repo: commentKey(it), body: text, parent_id: sentReplyTo }) }, 10000);
+      /* v221 server dedupes identical create in 120s, so one
+         weak-network retry is safe and cannot double-post */
+      const res = await mutationFetch("/api/comments",
+        { repo: commentKey(it), body: text, parent_id: sentReplyTo });
       const data = await res.json();
       if (res.status === 429) { /* v203 honest wait from contract */
         const s = Number.isFinite(data.retry_after) && data.retry_after > 0
@@ -7199,7 +7200,7 @@ function openCardMenu(it, card) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=220");
+  const { qrMatrix } = await import("/qr.js?v=221");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

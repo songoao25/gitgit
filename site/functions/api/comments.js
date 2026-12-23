@@ -456,6 +456,21 @@ async function commentsPost({ request, env }) {
        AND status='visible' AND parent_id IS NULL`)
     .bind(parentId, ...parentKeys).first());
   if (!(await parentOk())) return json({ error: "bad parent" }, 400);
+  /* v221 idempotent create: a retry after a dropped response used
+     to double-post. Same uid+repo+parent+body inside 120s returns
+     the existing row; the INSERT re-checks atomically below. */
+  const dup = await env.DB.prepare(
+    `SELECT id, status, created_at FROM comments
+     WHERE uid=? AND lower(repo)=? AND body=? AND status<>'deleted'
+       AND ((parent_id IS NULL AND ? IS NULL) OR parent_id=?)
+       AND created_at > ? ORDER BY id DESC LIMIT 1`)
+    .bind(sess.uid, repo, text, parentId, parentId, now - 120000).first();
+  if (dup) return json({ ok: true, duplicate: true,
+    held: dup.status === "held", id: dup.id,
+    comment: dup.status === "held" ? null : {
+      id: dup.id, parent_id: parentId, uid: sess.uid,
+      login: proof.login, avatar: proof.avatar, body: text,
+      created_at: dup.created_at, replies: [] } });
   const verdict = moderationVerdict(text);
   const status = verdict.held ? "held" : "visible";
   /* Atomic insert: rate limit AND parent still a visible root at
@@ -466,13 +481,25 @@ async function commentsPost({ request, env }) {
      SELECT ?,?,?,?,?,?,?,?
      WHERE (SELECT COUNT(*) FROM comments WHERE uid=? AND created_at > ?) < 3
        AND (SELECT COUNT(*) FROM comments WHERE uid=? AND created_at > ?) < 20
+       AND NOT EXISTS (SELECT 1 FROM comments WHERE uid=? AND lower(repo)=?
+             AND body=? AND status<>'deleted' AND created_at > ?
+             AND ((parent_id IS NULL AND ? IS NULL) OR parent_id=?))
        AND (? IS NULL OR EXISTS (SELECT 1 FROM comments
              WHERE id=? AND lower(repo) IN (${parentMarks})
                AND status='visible' AND parent_id IS NULL))`)
     .bind(repo, parentId, sess.uid, proof.login, proof.avatar, text, status, now,
       sess.uid, now - 60000, sess.uid, now - 3600000,
+      sess.uid, repo, text, now - 120000, parentId, parentId,
       parentId, parentId, ...parentKeys).run();
   if (!ins.meta.changes) {
+    const raced = await env.DB.prepare(
+      `SELECT id, status, created_at FROM comments
+       WHERE uid=? AND lower(repo)=? AND body=? AND status<>'deleted'
+         AND ((parent_id IS NULL AND ? IS NULL) OR parent_id=?)
+         AND created_at > ? ORDER BY id DESC LIMIT 1`)
+      .bind(sess.uid, repo, text, parentId, parentId, now - 120000).first();
+    if (raced) return json({ ok: true, duplicate: true,
+      held: raced.status === "held", id: raced.id, comment: null });
     if (!(await parentOk())) return json({ error: "bad parent" }, 400);
     return rateLimitedResponse(await windowRetry(
       env, "comments", sess.uid, [[3, 60000], [20, 3600000]], now)); /* v203 */

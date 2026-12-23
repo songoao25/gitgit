@@ -28,6 +28,9 @@ const HARD = [
   "gongchandang", "dalailama", "liuxiaobo", "zhaoziyang", "huyaobang",
   "dengxiaoping", "jiangzemin", "hujintao", "zhouenlai",
   "taiwanindependence", "hongkongindependence", "tibetindependence",
+  /* v221 homophone/lookalike deformations actually used to evade */
+  "习进平", "习近评", "习金平", "共惨党", "共铲党", "龚产党",
+  "天安們", "彭丽媛", "习明泽", "王岐山", "曾庆红",
   "freehongkong", "freetibet", "freexinjiang",
 ];
 /* short terms: whole-token only, never substring */
@@ -36,7 +39,7 @@ const SOFT = [
   "中共", "政治局", "中央委员会", "中央军委", "李克强", "李强",
   "天安门", "六四", "文革", "国务院", "全国人大", "全国政协",
   "人民解放军", "解放军", "武警部队", "共产主义青年团", "共青团",
-  "中国政治", "政治敏感", "likeqiang",
+  "中国政治", "政治敏感", "likeqiang", "李鹏", "习仲勋", "6四",
 ];
 const CONTEXT = ["政治", "政权", "政府", "党", "主席", "总书记", "抗议",
   "示威", "镇压", "独裁", "民主运动", "人权", "迫害", "审查", "封锁"];
@@ -64,8 +67,13 @@ const FOLD = {
   "廈": "厦", "壇": "坛",
 };
 const FOLD_RE = new RegExp(`[${[...new Set(Object.keys(FOLD))].join("")}]`, "g");
+const CONFUSE = { "а":"a","е":"e","о":"o","р":"p","с":"c","х":"x","у":"y",
+  "і":"i","ї":"i","ј":"j","ѕ":"s","һ":"h","ԁ":"d","ɡ":"g","ο":"o",
+  "г":"r","п":"n","м":"m","н":"h","т":"t","в":"b","к":"k","г":"g","α":"a","ε":"e","ι":"i","ρ":"p","τ":"t","χ":"x","κ":"k","ν":"v" };
+const CONFUSE_RE = new RegExp(`[${Object.keys(CONFUSE).join("")}]`, "g");
 export function normSensitive(s) {
   return String(s || "").normalize("NFKC").toLowerCase()
+    .replace(CONFUSE_RE, (c) => CONFUSE[c] || c)
     .replace(/[\p{Cf}\p{Mn}\p{Me}]/gu, "")
     .replace(FOLD_RE, (c) => FOLD[c] || c)
     .replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e")
@@ -79,9 +87,10 @@ export function normSensitive(s) {
    normSensitive maps 1->i etc, so 8964 needs its own stream. */
 function streams(text) {
   const raw = String(text || "");
-  const deFiller = raw
-    .replace(/(?<=[\u3400-\u9fff])某(?=[\u3400-\u9fff])/g, "")
-    .replace(/(?<=[\u3400-\u9fff])[a-zA-Z的之了](?=[\u3400-\u9fff])/g, "");
+  let deFiller = raw;
+  for (let i = 0; i < 3; i++) deFiller = deFiller
+    .replace(/(?<=[\u3400-\u9fff])[某的之了](?=[\u3400-\u9fff])/g, "")
+    .replace(/(?<=[\u3400-\u9fff])[^\u3400-\u9fff\s]{1,2}(?=[\u3400-\u9fff])/g, "");
   const digitStream = raw.normalize("NFKC").toLowerCase()
     .replace(/[\s\p{P}\p{S}_]+/gu, "");
   return { norm: normSensitive(raw), filler: normSensitive(deFiller),
@@ -99,7 +108,7 @@ export function sensitiveLevel(text) {
     st.norm.includes(w) || st.filler.includes(w));
   if (hit(HARD_N)) return 2;
   for (const t of HARD_TOKENS) {
-    if (/^\d+$/.test(t)) { if (st.tokens.includes(t)) return 2; }
+    if (/^\d+$/.test(t)) { if (st.tokens.includes(t) || st.digit === t) return 2; }
     else if (st.tokens.includes(t) || st.norm === t) return 2;
   }
   if (hit(SOFT_N)) return 1;

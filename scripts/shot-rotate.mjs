@@ -289,7 +289,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
       bottom: b.getBoundingClientRect().bottom })));
   console.log("news buttons:", JSON.stringify(newsBtns));
   if (!newsBtns.length || newsBtns.some((b) => !b.fits || b.h < 44 ||
-      b.bottom > 845)) {
+      b.bottom > 845 || b.bottom < 760)) { /* v221贴底 */
     console.log("NEWS BUTTON GEOMETRY FAIL"); process.exitCode = 1;
   }
   await pg.screenshot({ path: path.join(shotDir, `v${VER}-news-half.png`) });
