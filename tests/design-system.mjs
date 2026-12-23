@@ -224,5 +224,11 @@ try {
   ires2 = spawnSync(node, [interBuild, '--out', join(idir2, 'out.js')], { encoding: 'utf8' });
   check('P4c: build-interactions deterministic', ires2.status === 0 && readFileSync(join(idir2, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/interactions.js'), 'utf8'));
 } finally { rmSync(idir2, { recursive: true, force: true }); }
+
+/* Umbrella registry */
+const registry = JSON.parse(readFileSync(join(root, 'design-system/manifest.json'), 'utf8'));
+const expectedLibs = ['tokens','components','files','icons','svg-icons','interactions','motion','animations','gestures','actions'];
+check('registry: lists tokens + nine libraries exactly once', registry.name === 'gitgit-design-system' && registry.libraries.length === 10 && expectedLibs.every((id) => registry.libraries.filter((l) => l.id === id).length === 1));
+check('registry: every manifest/builder/generated path exists and versions are SemVer', registry.libraries.every((l) => { const m = JSON.parse(readFileSync(join(root, 'design-system', l.manifest), 'utf8')); return /^\d+\.\d+\.\d+$/.test(m.version || '') && existsSync(join(root, 'design-system', l.builder)) && l.generated.every((g) => existsSync(join(root, 'design-system', g))); }));
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');

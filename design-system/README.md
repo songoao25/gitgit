@@ -183,6 +183,7 @@ design-system/
 - ✅ P4a 文件库种子：`libraries/files/manifest.json` 登记 11 个品牌/应用图标资产（site/favicon+icon-180/192/512/maskable/logo/og、Android launcher、dsh-plugin icon、母版图），逐项 bytes/sha256/尺寸/许可/来源/消费端；`build-files.mjs` 校验文件—登记一致、PNG 尺寸与许可/来源，生成 `generated/files.js`；`tests/design-system.mjs` 现 43 项通过。字体/模板/截图与运行时 cacheClass 在 P4b 补。
 - ✅ P3b 动画种子：`libraries/animations/animations.css` 收 live 16 个 `@keyframes` 原文；manifest 登记名称/描述/属性（无 layout 属性）；`build-animations.mjs` 校验清单-源-现行 CSS 逐字节 parity 与属性白名单，生成 `generated/animations.css`；`tests/design-system.mjs` 现 38 项通过。duration/easing token 绑定与 reduced-motion 逐项在 P3c 补。
 - ✅ P5b 操作种子：`libraries/actions/manifest.json` 收 `PENDING_INTENTS` 9 类登录门控意图（TTL 30 分钟、存储键 pendingAction）与 11 个动作（star/fork/follow/comment/login/logout + 5 个登录后回跳视图）；`build-actions.mjs` 校验 TTL/intent 键与 live app.js `PENDING_INTENTS` 一致、API 动作对应 functions/api 文件存在、双向映射闭合，生成 `generated/actions.js`；`tests/design-system.mjs` 33 项全过。分享/复制/稍后/屏蔽/翻译本地动作、完整失败回执/回滚在 P5c 补。
+- ✅ 总登记：`design-system/manifest.json` 以单文件列出 tokens + 九库的 manifest/builder/生成物/状态/版本与统一测试命令；`tests/design-system.mjs` 现 56 项通过并校验登记路径/版本闭合。
 - ⏭️ 未做：真实浏览器 computed/截图 diff（P1b）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标/动效/手势接入站点与运行时（本分支只到源库+生成器+清单+CI 门）、品牌图标、16 keyframes/时长/交互 P3b、组件/文件 P4、轮播/频道/下拉刷新/竖刷手势阈值、P5c 本地动作/失败回滚、旧文档归档 P6。
 
 ---

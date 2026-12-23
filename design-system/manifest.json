@@ -1,0 +1,133 @@
+{
+  "name": "gitgit-design-system",
+  "schemaVersion": 1,
+  "version": "0.1.0",
+  "status": "draft-rfc-pr14",
+  "updated": "2026-12-23",
+  "singleSourceOfTruth": "design-system/",
+  "owner": "Muse (visual values/contracts) + DSH (schema/tools/audit)",
+  "sourceBaseline": "v256 (5b40268)",
+  "libraries": [
+    {
+      "id": "tokens",
+      "kind": "foundation",
+      "manifest": "tokens/semantic.tokens.json",
+      "builder": "build.mjs",
+      "generated": [
+        "generated/tokens.css"
+      ],
+      "status": "draft-p1-seed"
+    },
+    {
+      "id": "components",
+      "kind": "library",
+      "manifest": "libraries/components/manifest.json",
+      "builder": "build-components.mjs",
+      "generated": [
+        "generated/components.js"
+      ],
+      "status": "draft-p4b-seed"
+    },
+    {
+      "id": "files",
+      "kind": "library",
+      "manifest": "libraries/files/manifest.json",
+      "builder": "build-files.mjs",
+      "generated": [
+        "generated/files.js"
+      ],
+      "status": "draft-p4-seed"
+    },
+    {
+      "id": "icons",
+      "kind": "library",
+      "manifest": "libraries/icons/manifest.json",
+      "builder": "build-icons.mjs",
+      "generated": [
+        "generated/icons.js"
+      ],
+      "status": "draft-p2-seed"
+    },
+    {
+      "id": "svg-icons",
+      "kind": "library",
+      "manifest": "libraries/svg-icons/manifest.json",
+      "builder": "build-icons.mjs",
+      "generated": [
+        "generated/icons.js"
+      ],
+      "status": "draft-p2-seed"
+    },
+    {
+      "id": "interactions",
+      "kind": "library",
+      "manifest": "libraries/interactions/manifest.json",
+      "builder": "build-interactions.mjs",
+      "generated": [
+        "generated/interactions.js"
+      ],
+      "status": "draft-p4c-seed"
+    },
+    {
+      "id": "motion",
+      "kind": "library",
+      "manifest": "libraries/motion/manifest.json",
+      "builder": "build-motion.mjs",
+      "generated": [
+        "generated/motion.js"
+      ],
+      "status": "draft-p3c-seed"
+    },
+    {
+      "id": "animations",
+      "kind": "library",
+      "manifest": "libraries/animations/manifest.json",
+      "builder": "build-animations.mjs",
+      "generated": [
+        "generated/animations.css"
+      ],
+      "status": "draft-p3b-seed"
+    },
+    {
+      "id": "gestures",
+      "kind": "library",
+      "manifest": "libraries/gestures/manifest.json",
+      "builder": "build-gestures.mjs",
+      "generated": [
+        "generated/gestures.js"
+      ],
+      "status": "draft-p5-seed"
+    },
+    {
+      "id": "actions",
+      "kind": "library",
+      "manifest": "libraries/actions/manifest.json",
+      "builder": "build-actions.mjs",
+      "generated": [
+        "generated/actions.js"
+      ],
+      "status": "draft-p5-seed"
+    }
+  ],
+  "checks": [
+    "node design-system/build.mjs --check",
+    "node design-system/build-components.mjs --check",
+    "node design-system/build-files.mjs --check",
+    "node design-system/build-icons.mjs --check",
+    "node design-system/build-icons.mjs --check",
+    "node design-system/build-interactions.mjs --check",
+    "node design-system/build-motion.mjs --check",
+    "node design-system/build-animations.mjs --check",
+    "node design-system/build-gestures.mjs --check",
+    "node design-system/build-actions.mjs --check"
+  ],
+  "test": "node tests/design-system.mjs",
+  "notWired": [
+    "site/design",
+    "site/index.html",
+    "site/app.js",
+    "dsh-plugin/client.js",
+    "android/res/values/design_tokens.xml"
+  ],
+  "note": "所有库为迁移前 draft seed；site 运行时未引用任何生成物。"
+}
