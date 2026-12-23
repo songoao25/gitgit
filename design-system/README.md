@@ -171,7 +171,7 @@ design-system/
 
 ## 11. 当前落地状态（2026-12-23 · P1a 种子）
 
-- ✅ P1a 代码：`tokens/semantic.tokens.json`（22 个语义色 + 7 个圆角；按 live v255 显式 `html[data-theme]` 最终级联取值）；零依赖 `build.mjs` 生成 `generated/tokens.css`（带源哈希 / DO NOT EDIT / 三层主题选择器）；`tests/design-system.mjs` 10 项通过。
+- ✅ P1a 代码：`tokens/semantic.tokens.json`（22 个语义色 + 7 个圆角；按 live v255 显式 `html[data-theme]` 最终级联取值）；零依赖 `build.mjs` 生成 `generated/tokens.css`（带源哈希 / DO NOT EDIT / 三层主题选择器）。自审发现后段 `:root`/`html[data-theme=light]` 覆盖，已把 `--amb-*` 修正为显式浅色 `#d7e5f6/#e9f0f9/#dde9f7`、显式深色 `#10151d/#0d1117/#0a0e14`；`tests/design-system.mjs` 现 28 项通过。
 - ✅ 独立对比度重算：15 组必过对 × 深/浅 = 30 通过；4 组已知缺口（accent/card-2 深 4.06/浅 4.45、star/card-2 浅 4.17、danger/card-2 浅 4.50、success/card-2 浅 4.36）已明示，冻结不改，等待单独视觉修正。
 - ✅ P2a 图标代码：从 live v255 `site/app.js` 的 25 个 Octicons 抽成 `libraries/svg-icons/svg/*.svg`（16 网格、currentColor、sha256/字节/MIT 许可/来源）+ `libraries/icons/manifest.json`（语义中英文名、分类、aliases、runtimeKey）；`build-icons.mjs` 生成 `generated/icons.js`（`window.GGDesign.icons`）并校验 SVG lint、sha256、与现行 `ICONS` **25 个路径逐字一致**；`tests/design-system.mjs` 共 17 项通过。上游 commit 仍标 unrecorded，待锁版。
 - ⚠️ 待 Muse 接入：`generated/tokens.css` **尚未**放到 `site/design/tokens.css`，`index.html` 未引用；旧变量仍在 `styles.css` 定义。需先做 computed 对拍 + 截图矩阵再切换。
