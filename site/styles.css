@@ -6422,3 +6422,62 @@ body:not(.view-switching) .settings-wrap{animation:none}
   .info-install code{font-size:13.5px;line-height:1.45;
     display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 }
+
+/* v264 topbar visual alignment + search button + settings in avatar
+   (松松: 品牌/顶部标签/图标视觉对齐；设置进头像，搜索按钮).
+   Measured root (393px): shell centre 36, brand ink 35, channel
+   label ink 32.3, circles 36 — the channel strip's 6px bottom
+   padding (v232 underline clearance) centred chips in a 46px
+   content box inside the 52px shell, lifting labels ~3px, and
+   the brand's asymmetric 4/6 padding lifted it 1px. System: ONE
+   centre line for the whole bar. Every topbar item is a 44px
+   box flex-centred on the shell centre; the strip keeps no
+   bottom padding (underline rests inside the chip box, 5px
+   clear of its bottom, never clipped by the strip). */
+@media (max-width:1023px){
+  .topbar-shell{align-items:center}
+  .topbar-shell .brand{display:flex;align-items:center;height:44px;
+    padding:0 var(--sp-3);line-height:1}
+  #channels{padding-bottom:0;align-items:center}
+  #channels .chip{display:flex;align-items:center;height:44px}
+  .topbar-shell .topbar-actions{align-items:center}
+}
+.topbar-shell #searchBtn{width:44px;height:44px;min-width:44px;min-height:44px;
+  max-width:44px;max-height:44px;aspect-ratio:1;flex:none;flex-shrink:0;padding:0;
+  border-radius:var(--r-circle);corner-shape:round;clip-path:none;
+  display:grid;place-items:center;overflow:hidden;
+  background:var(--glass);border:1px solid var(--glass-border);
+  box-shadow:var(--edge-hl),var(--drop);color:var(--text)}
+.topbar-shell #searchBtn .ic{width:21px;height:21px;display:block}
+@media (min-width:1024px){
+  /* sidebar: brand ink left edge = channel label left edge */
+  .topbar-shell .brand{padding-left:var(--sp-12);padding-right:var(--sp-12)}
+  #topbar .topbar-shell #searchBtn{order:0}
+  #topbar .topbar-shell #authBtn{order:1}
+}
+.topbar-shell #authBtn .ic{width:21px;height:21px;display:block}
+@media (max-width:1023px){
+  .topbar-shell #authBtn{width:44px;height:44px;min-width:44px;max-width:44px;padding:0}
+}
+@media (max-width:1023px){
+  /* serif ink (g descenders) sits ~2px below the line-box centre;
+     lift the wordmark so its ink, not its box, shares the line */
+  .topbar-shell .brand{transform:translateY(-1.5px)}
+  /* avatar photo fills the full 44 circle, same diameter as search */
+  .topbar-shell #authBtn:has(img){border-color:transparent}
+}
+/* v264 audit follow-up: mask stops in px so safe-top never fades
+   the underline; en phone chips tighter so AI rests whole at 360;
+   landscape strip has no fade (complete chip must look complete) */
+@media (max-width:1023px){
+  #topbar{
+    mask-image:linear-gradient(180deg,var(--c-76a24952) calc(var(--safe-top) + 56px),transparent calc(var(--safe-top) + 68px))!important;
+    -webkit-mask-image:linear-gradient(180deg,var(--c-76a24952) calc(var(--safe-top) + 56px),transparent calc(var(--safe-top) + 68px))!important;
+  }
+}
+@media (max-width:699px){
+  html[lang="en"] #channels .chip{padding-inline:var(--sp-4)}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1023px){
+  #channels{mask-image:none;-webkit-mask-image:none}
+}

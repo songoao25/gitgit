@@ -911,7 +911,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
       const badgeRows=new Set(badges.map(y=>Math.round(y))).size;
       const tableScroll=fx.querySelector(".md-table-wrap").scrollWidth>fx.querySelector(".md-table-wrap").clientWidth;
       fx.remove();
-      const info=document.querySelector('#infoBtn').getBoundingClientRect(); const authImg=document.querySelector('#authBtn img')?.getBoundingClientRect(); return {chips,stripRight:strip.right,authLeft:auth.left,authW:auth.width,authH:auth.height,infoW:info.width,infoH:info.height,authImgW:authImg?.width,authImgH:authImg?.height,
+      const info=document.querySelector('#searchBtn').getBoundingClientRect(); const authImg=document.querySelector('#authBtn img')?.getBoundingClientRect(); return {chips,stripRight:strip.right,authLeft:auth.left,authW:auth.width,authH:auth.height,infoW:info.width,infoH:info.height,authImgW:authImg?.width,authImgH:authImg?.height,
         mediaLeft:media?media.left:-1, avatarRightGap:av?innerWidth-av.right:-1,
         topBg:tb.backgroundImage, shellBg:sh.backgroundColor, badgeRows, tableScroll,
         summary:(()=>{const it=[...itemByFull.values()].find(x=>x.kind!=="news");return it?smartSummaryText({...it,hook_zh:"请赞助作者，捐赠支持本项目继续开发下去。",summary:"npm install foo\n\nPull requests welcome, see contributing guide.\n\nPlease sponsor us on Patreon or buy me a coffee to support development.\n\n"+(it.summary||""),summary_zh:""}):"";})(),
@@ -927,6 +927,58 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     }
     if (/赞助|捐赠|Patreon|buy me a coffee|sponsor/i.test(g.summary) || /Sponsors|donate|Ko-fi/i.test(g.sponsorMd) || !g.sponsorMd.includes("Usage")) {
       console.log("V250 SPONSOR FILTER FAIL",w,JSON.stringify({summary:g.summary,sponsorMd:g.sponsorMd})); process.exitCode=1;
+    }
+    await ctx.close();
+  }
+}
+
+{ /* v264 topbar optical centre + search button + settings in avatar:
+     brand ink / channel ink / search circle / avatar circle share
+     ONE centre line (Δ<=1px) at phone/tablet, zh/en, in/out;
+     search button opens search, avatar opens me menu with settings */
+  for (const [w,h,lang,login] of [[393,762,"zh",1],[360,640,"zh",0],[390,844,"en",0],[820,1180,"zh",1]]) {
+    const ctx = await browser.newContext({ viewport:{width:w,height:h}, colorScheme:"dark" });
+    const pg = await ctx.newPage();
+    await pg.route(/\/api\//, (r)=>r.fulfill({contentType:"application/json",body:JSON.stringify({configured:true,user:null,items:[],comments:[],count:0})}));
+    await pg.route(/\/api\/auth\/me/, (r)=>r.fulfill({contentType:"application/json",body:JSON.stringify(login?{configured:true,user:{login:"probe",id:1,avatar_url:"https://github.com/probe.png"},starred:[],following:[]}:{configured:true,user:null})}));
+    await pg.route(/\/feed\.json/, (r)=>r.fulfill({contentType:"application/json",body:feedReal}));
+    await pg.addInitScript((l)=>{localStorage.setItem("gitgit:guideSeen","true");localStorage.setItem("gitgit:langPref",l);localStorage.setItem("gitgit:theme","dark");}, lang);
+    await pg.goto(`http://127.0.0.1:${port}/`,{waitUntil:"domcontentloaded"});
+    await pg.waitForSelector(".card.settled",{timeout:20000}); await pg.waitForTimeout(700);
+    const g = await pg.evaluate(()=>{
+      const cy=(e)=>{const r=e.getBoundingClientRect();return r.top+r.height/2};
+      const ink=(e)=>{const cs=getComputedStyle(e),ctx=document.createElement("canvas").getContext("2d");
+        ctx.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const m=ctx.measureText(e.textContent.trim());
+        return cy(e)+(m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2-(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2};
+      const chip=document.querySelector("#channels .chip.active");
+      const ind=document.querySelector(".chip-indicator").getBoundingClientRect();
+      const strip=document.querySelector("#channels").getBoundingClientRect();
+      return { shell:cy(document.querySelector(".topbar-shell")),
+        brandInk:ink(document.querySelector(".brand")), chipInk:ink(chip), chipBox:cy(chip),
+        auth:cy(document.querySelector("#authBtn")), search:cy(document.querySelector("#searchBtn")),
+        searchIc:cy(document.querySelector("#searchBtn .ic")),
+        indClear:strip.bottom-ind.bottom,
+        aiRight:document.querySelectorAll("#channels .chip")[3].getBoundingClientRect().right,
+        searchLeft:document.querySelector("#searchBtn").getBoundingClientRect().left };
+    });
+    console.log("v264 topbar",w,lang,login,JSON.stringify(g));
+    const bad=[g.brandInk,g.chipInk,g.chipBox,g.auth,g.search,g.searchIc].some(y=>Math.abs(y-g.shell)>1);
+    if (bad || g.indClear<5 || g.aiRight>g.searchLeft-1.5) {
+      console.log("V264 TOPBAR OPTICAL-CENTER FAIL",w,lang,login); process.exitCode=1;
+    }
+    if (w===393) {
+      await pg.click("#searchBtn"); await pg.waitForTimeout(400);
+      const searchOpen = await pg.evaluate(()=>document.body.dataset.view==="search" && !!document.querySelector("#searchInput"));
+      await pg.click("#searchBack"); await pg.waitForTimeout(400);
+      await pg.click("#authBtn"); await pg.waitForTimeout(600);
+      const menu = await pg.evaluate(()=>({settings:!!document.querySelector("#infoSettings"),me:!!document.querySelector("#infoMe")}));
+      if (menu.settings) { await pg.click("#infoSettings"); await pg.waitForTimeout(500); }
+      const settingsOpen = await pg.evaluate(()=>document.body.dataset.view==="settings");
+      console.log("v264 search/avatar/settings",searchOpen,JSON.stringify(menu),settingsOpen);
+      if (!searchOpen || !menu.settings || !menu.me || !settingsOpen) {
+        console.log("V264 SEARCH/AVATAR-MENU FAIL"); process.exitCode=1;
+      }
     }
     await ctx.close();
   }

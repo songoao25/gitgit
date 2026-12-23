@@ -169,7 +169,7 @@ function applyChromeLabels() {
   const skip = document.querySelector(".skip-link");
   if (skip) skip.textContent = T.skipToFeed;
   setLabel("#channels", T.channelsLabel);
-  setLabel("#infoBtn", T.menu);
+  setLabel("#searchBtn", T.search); /* v264 search button in topbar */
   setLabel("#detailRail", T.detailLabel);
   setLabel("#deskNav", T.desktopNav);
   setLabel("#sheetClose", T.close);
@@ -681,9 +681,16 @@ function renderAuthBtn() {
     btn.setAttribute("aria-busy", "true");
   } else {
     btn.removeAttribute("aria-busy");
-    btn.textContent = T.login;
-    btn.setAttribute("aria-label", T.login);
+    /* v264 logged-out avatar is the person glyph in the same 44px
+       circle (was 登录/Sign in text: cramped zh, 65px pill en that
+       squeezed the AI partition out). Sign-in is the me menu's
+       first row. */
+    btn.innerHTML = ICONS.person + `<span class="auth-name">${T.login}</span>`; /* name shows on desktop pill only */
+    btn.setAttribute("aria-label", T.login + " · " + T.menu);
   }
+  /* v264 auth verdict changes the actions width; refit the channel
+     strip or its snapped width goes stale and half-cuts a chip */
+  requestAnimationFrame(() => { fitChannels(); moveChipIndicator($("#channels"), false); });
 }
 /* Token revoked/expired server-side: drop stale login state and offer */
 function sessionExpired(it, type, quiet) {
@@ -1870,7 +1877,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.33.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.37.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -4541,23 +4548,22 @@ function renderDeskNav() {
   if (!nav || nav.dataset.done) return;
   nav.dataset.done = "1";
   document.querySelector(".topbar-shell .topbar-actions")?.before(nav);
+  /* v264 settings lives in the avatar menu, search is the topbar
+     button — sidebar keeps only the remaining destinations */
   const rows = [
-    ["search", ICONS.search, T.search], ["discover", ICONS.compass, T.navDiscover],
+    ["discover", ICONS.compass, T.navDiscover],
     ["library", ICONS.clock, `${T.history}`], ["later", ICONS.bookmark, T.later],
     ["notifications", ICONS.bell, T.notifications], ["guide", ICONS.book, T.guide],
-    ["settings", ICONS.gear, T.settings],
   ];
   nav.innerHTML = rows.map(([id, ic, label]) =>
     `<button class="desk-nav-btn" data-desk="${id}">${ic}<span>${esc(label)}</span></button>`).join("");
   nav.querySelectorAll("[data-desk]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.desk;
-    if (id === "search") openSearch();
-    else if (id === "discover") { showView("discover"); pushRoute("/discover"); renderDiscover(); }
+    if (id === "discover") { showView("discover"); pushRoute("/discover"); renderDiscover(); }
     else if (id === "library") renderLibrary("history", null);
     else if (id === "later") renderLibrary("later", null);
     else if (id === "notifications") openNotifications();
     else if (id === "guide") openGuide();
-    else openSettings();
   }));
 }
 /* v185 arbiter leak guard: any pointer end anywhere releases a
@@ -5777,16 +5783,19 @@ function renderChannels() {
   feedEl.addEventListener("touchend", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(false, e); }, { passive: true });
   feedEl.addEventListener("touchcancel", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(true, e); }, { passive: true });
 })();
-$("#searchBtn")?.addEventListener("click", () => openSearch());
-$("#infoBtn").addEventListener("click", async () => {
+$("#searchBtn")?.addEventListener("click", () => openSearch()); /* v264 topbar search button */
+/* v264 settings into the avatar: tapping the avatar opens the me
+   menu (profile / notifications / history / settings / about);
+   logged out the first row is sign-in and settings stays reachable
+   for theme/language/translation without an account. */
+async function openMeMenu() {
   const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
   if (!authIntentCurrent(intent)) return;
   openSheet(`
-    <h2 class="brand brand-lg">gitgit</h2>
-    <p>${T.aboutWhat}</p>
+    <h2>${auth.user ? "@" + esc(auth.user.login) : T.navMe}</h2>
     <div class="menu-list">
-      <button class="menu-row" id="infoSearch">${ICONS.search}<span>${T.search}</span><span class="chev" aria-hidden="true">›</span></button>
+      ${auth.user ? "" : `<button class="menu-row" id="infoLogin">${ICONS.person}<span>${T.login}</span><span class="chev" aria-hidden="true">›</span></button>`}
       <button class="menu-row" id="infoDiscover">${ICONS.compass}<span>${T.navDiscover}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoMe">${ICONS.person}<span>${T.navMe}${auth.user ? " · @" + esc(auth.user.login) : ""}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoNotif">${ICONS.bell}<span>${T.notifications}</span><span class="chev" aria-hidden="true">›</span></button>
@@ -5800,7 +5809,7 @@ $("#infoBtn").addEventListener("click", async () => {
     </div>
 `);
   $("#sheetLater")?.addEventListener("click", closeSheet);
-  $("#infoSearch").addEventListener("click", () => { closeSheet(); openSearch(); });
+  $("#infoLogin")?.addEventListener("click", () => { closeSheet(); savePending("me"); openLoginSheet(null, "me"); });
   $("#infoDiscover").addEventListener("click", () => {
     closeSheet(); showView("discover"); pushRoute("/discover"); renderDiscover();
   });
@@ -5815,16 +5824,8 @@ $("#infoBtn").addEventListener("click", async () => {
   $("#infoInstall").addEventListener("click", () => openInstallSheet());
   $("#infoGuide").addEventListener("click", () => openGuide());
   $("#infoAbout").addEventListener("click", () => openAbout());
-});
-$("#authBtn").addEventListener("click", async () => {
-  const intent = captureAuthIntent(); /* v183 */
-  await ensureAuth();
-  if (!authIntentCurrent(intent)) return;
-  /* Avatar = my profile. Logged out: unified login, pending "me" so the */
-  if (auth.user) { openProfile(auth.user.login); return; }
-  savePending("me");
-  openLoginSheet(null, "me");
-});
+}
+$("#authBtn").addEventListener("click", () => openMeMenu()); /* v264 avatar = me menu, settings inside */
 function openAbout() {
   openSheet(`
     <h2 class="brand brand-lg">gitgit</h2>
@@ -7993,7 +7994,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=263");
+  const { qrMatrix } = await import("/qr.js?v=264");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
