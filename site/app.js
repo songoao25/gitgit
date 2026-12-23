@@ -6177,28 +6177,133 @@ function openNewsPost(it) {
   $("#newsLater")?.addEventListener("click", () => toggleLater(it));
 }
 /* Share cards, two types, preview first — never straight to the */
+async function buildNewsPosterBlob(it) {
+  const url = safeHref(it.url) || it.url;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080; canvas.height = 1440;
+  const ctx = canvas.getContext("2d");
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+  const grad = ctx.createLinearGradient(0, 0, 0, 1440);
+  grad.addColorStop(0, "#161b22"); grad.addColorStop(0.55, "#0d1117"); grad.addColorStop(1, "#010409");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 1080, 1440);
+  ctx.fillStyle = "#fff"; ctx.font = "800 56px Georgia, serif";
+  ctx.fillText("gitgit", 72, 108);
+  ctx.font = "600 30px -apple-system, 'PingFang SC', sans-serif";
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.fillText(LANG === "zh" ? "像刷抖音一样刷 GitHub" : "Swipe GitHub like a feed", 72, 156);
+  rr(72, 196, 936, 468, 32); ctx.save(); ctx.clip();
+  ctx.fillStyle = "#21262d"; ctx.fillRect(72, 196, 936, 468);
+  let covered = false;
+  if (it.image) {
+    try {
+      const img = new Image(); img.crossOrigin = "anonymous";
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => { img.onload = img.onerror = null; img.src = ""; reject(new Error("news cover timeout")); }, 8000);
+        img.onload = () => { clearTimeout(timer); resolve(); };
+        img.onerror = () => { clearTimeout(timer); reject(new Error("news cover")); };
+        img.src = mediaSrc(it.image);
+      });
+      const sc = Math.max(936 / img.naturalWidth, 468 / img.naturalHeight);
+      const w = img.naturalWidth * sc, h = img.naturalHeight * sc;
+      ctx.drawImage(img, 72 + (936 - w) / 2, 196 + (468 - h) / 2, w, h);
+      covered = true;
+    } catch { /* typographic fallback */ }
+  }
+  if (!covered) {
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.font = "800 64px Georgia, serif"; ctx.textAlign = "center";
+    ctx.fillText(it.source || "gitgit", 540, 448); ctx.textAlign = "left";
+  }
+  ctx.restore();
+  rr(72, 196, 936, 468, 32);
+  ctx.strokeStyle = "rgba(240,246,252,0.16)"; ctx.lineWidth = 2; ctx.stroke();
+  /* v208 news share speaks the user's content language, same
+     contract as the project poster: translate title+summary */
+  const pref = contentLang();
+  let title = it.title, summary = it.summary || "";
+  if (textLang(title) && textLang(title) !== pref) {
+    try { title = await translateText(title, { prio: 0 }); } catch { /* keep */ }
+  }
+  if (summary && textLang(summary) && textLang(summary) !== pref) {
+    try { summary = await translateText(summary, { prio: 0 }); } catch { /* keep */ }
+  }
+  ctx.fillStyle = "rgba(255,255,255,0.6)";
+  ctx.font = "600 34px -apple-system, 'PingFang SC', sans-serif";
+  ctx.fillText(`${T.newsTag} · ${it.source}`, 72, 748);
+  ctx.fillStyle = "#fff";
+  ctx.font = "800 54px -apple-system, 'PingFang SC', sans-serif";
+  let y = wrapPosterText(ctx, title, 72, 824, 936, 70, 964);
+  ctx.font = "500 38px -apple-system, 'PingFang SC', sans-serif";
+  ctx.fillStyle = "rgba(255,255,255,0.78)";
+  wrapPosterText(ctx, summary, 72, Math.max(y + 24, 1000), 600, 54, 1150);
+  ctx.fillStyle = "#fff"; ctx.font = "700 36px -apple-system, 'PingFang SC', sans-serif";
+  ctx.fillText(LANG === "zh" ? "扫码读这篇资讯" : "Scan to read this story", 72, 1288);
+  ctx.font = "600 30px -apple-system, sans-serif";
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.fillText("gitgit.songsong.win", 72, 1340);
+  await drawGitgitQR(ctx, url, 1080 - 72, 1440 - 72, 252); /* v208 news QR, gitgit style */
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("news_poster_blob");
+  return { blob, title, summary, url };
+}
 function openNewsSharePreview(it) {
+  const url = safeHref(it.url) || it.url;
   openSheet(`
     <h2>${T.posterPreview}</h2>
-    <div class="share-card">
-      ${it.image ? `<img class="share-card-img" src="${esc(mediaSrc(it.image))}" alt="" data-err="remove">` : ""}
-      <div class="share-card-body">
-        <p class="share-card-src">${esc(T.newsTag)} · ${esc(it.source)}</p>
-        <h3>${esc(it.title)}</h3>
-        <p class="share-card-sum">${esc(it.summary || "")}</p>
-        <p class="share-card-brand">gitgit · ${esc(T.newsTag)}</p>
-      </div>
+    <div class="poster-preview" id="posterPreview">
+      <div class="poster-skeleton" aria-label="${T.posterMaking}"></div>
+      <p class="poster-status">${T.posterMaking}</p>
     </div>
     <div class="sheet-actions poster-actions">
-      <button class="btn primary" id="newsShareNow">${ICONS.share}${T.shareNow}</button>
-      <button class="btn" id="newsCopy">${ICONS.check}${T.copyLink}</button>
+      <button class="btn primary" id="posterShare" disabled>${ICONS.share}${T.shareNow}</button>
+      <button class="btn" id="posterSave" disabled>${ICONS.image}${T.saveImage}</button>
+      <button class="btn" id="posterCopy">${ICONS.check}${T.copyLink}</button>
     </div>`);
-  $("#newsShareNow")?.addEventListener("click", async () => {
-    shareOrCopy({ title: it.title, text: it.summary || "", url: safeHref(it.url) || it.url });
+  const box = $("#posterPreview"), shareBtn = $("#posterShare"),
+    saveBtn = $("#posterSave"), copyBtn = $("#posterCopy");
+  const gen = (openNewsSharePreview._gen = (openNewsSharePreview._gen || 0) + 1);
+  const sheetId = sheetGen;
+  const current = () => gen === openNewsSharePreview._gen &&
+    sheetId === sheetGen && box?.isConnected;
+  let built = null, objUrl = null;
+  const fail = () => {
+    if (!current()) return;
+    box.innerHTML = `<p class="poster-status">${T.posterFail}</p>
+      <button class="btn" id="posterRetry">${T.retry}</button>`;
+    box.querySelector("#posterRetry")?.addEventListener("click", () => openNewsSharePreview(it));
+  };
+  (async () => {
+    try {
+      built = await Promise.race([
+        buildNewsPosterBlob(it),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("poster timeout")), 15000)),
+      ]);
+    } catch { fail(); return; }
+    if (!current()) return;
+    objUrl = URL.createObjectURL(built.blob);
+    posterUrls.add(objUrl);
+    box.innerHTML = `<img class="poster-img" src="${objUrl}" alt="${esc(built.title)}">`;
+    if (shareBtn) shareBtn.disabled = false;
+    if (saveBtn) saveBtn.disabled = false;
+  })();
+  shareBtn?.addEventListener("click", async () => {
+    if (!built) return;
+    const file = new File([built.blob], "gitgit-news.png", { type: "image/png" });
+    try {
+      if (navigator.canShare?.({ files: [file] }))
+        await navigator.share({ files: [file], title: built.title, text: built.summary });
+      else if (navigator.share)
+        await navigator.share({ title: built.title, text: built.summary, url });
+      else throw new Error("no_share");
+    } catch (e) { if (e?.name !== "AbortError") copyText(url, T.shareCopied); }
   });
-  $("#newsCopy")?.addEventListener("click", async () => {
-    copyText(it.url, T.shareCopied);
+  saveBtn?.addEventListener("click", () => {
+    if (!built || !objUrl) return;
+    const a = document.createElement("a");
+    a.href = objUrl; a.download = "gitgit-news.png"; a.click();
+    toast(T.savedImage);
   });
+  copyBtn?.addEventListener("click", () => copyText(url, T.shareCopied));
 }
 function wireNewsCard(card, it) {
   const nimg = card.querySelector(".news-img");
@@ -6791,10 +6896,68 @@ function openCardMenu(it, card) {
   $("#menuBlock").addEventListener("click", () => blockAuthor(it, card));
 }
 
+
+/* v208 gitgit-styled QR, ONE drawer for project + news share
+   cards: white rounded card, ink modules with soft corners,
+   rounded finder rings, tiny centre "g" badge on a white halo.
+   Scannability contract: quiet zone kept, modules stay on-grid
+   (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
+async function drawGitgitQR(ctx, url, right, bottom, box) {
+  const { qrMatrix } = await import("/qr.js?v=208");
+  const matrix = qrMatrix(url);
+  const pad = Math.round(box * 0.09);
+  const cell = (box - pad * 2) / matrix.length;
+  const x0 = right - box, y0 = bottom - box;
+  ctx.beginPath(); ctx.roundRect(x0, y0, box, box, Math.round(box * 0.14));
+  ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.strokeStyle = "rgba(13,17,23,0.12)"; ctx.lineWidth = 2; ctx.stroke();
+  const ink = "#0d1117", r = cell * 0.22;
+  const finder = (fx, fy) => {
+    ctx.beginPath(); ctx.roundRect(fx, fy, cell * 7, cell * 7, cell * 1.9);
+    ctx.fillStyle = ink; ctx.fill();
+    ctx.beginPath(); ctx.roundRect(fx + cell, fy + cell, cell * 5, cell * 5, cell * 1.4);
+    ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.beginPath(); ctx.roundRect(fx + cell * 2, fy + cell * 2, cell * 3, cell * 3, cell * 0.9);
+    ctx.fillStyle = ink; ctx.fill();
+  };
+  matrix.forEach((row, ri) => row.forEach((dark, ci) => {
+    if (!dark) return;
+    const inFinder = (ri < 7 && ci < 7) || (ri < 7 && ci >= matrix.length - 7) ||
+      (ri >= matrix.length - 7 && ci < 7);
+    if (inFinder) return;
+    ctx.beginPath();
+    ctx.roundRect(x0 + pad + ci * cell, y0 + pad + ri * cell, cell, cell, r);
+    ctx.fillStyle = ink; ctx.fill();
+  }));
+  finder(x0 + pad, y0 + pad);
+  finder(x0 + pad + (matrix.length - 7) * cell, y0 + pad);
+  finder(x0 + pad, y0 + pad + (matrix.length - 7) * cell);
+  const bw = box * 0.13, bx = x0 + box / 2 - bw / 2, by = y0 + box / 2 - bw / 2;
+  ctx.beginPath(); ctx.roundRect(bx - 4, by - 4, bw + 8, bw + 8, bw * 0.34);
+  ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.beginPath(); ctx.roundRect(bx, by, bw, bw, bw * 0.3);
+  ctx.fillStyle = ink; ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = `800 ${Math.round(bw * 0.72)}px Georgia, serif`;
+  ctx.fillText("g", x0 + box / 2, y0 + box / 2 + bw * 0.04);
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+}
+function wrapPosterText(ctx, text, x, y, maxW, lineH, maxY) {
+  const tokens = String(text || "").match(/[\u2e80-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]|[^\s\u2e80-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]+|\s+/g) || [];
+  let line = "";
+  for (const w of tokens) {
+    if (ctx.measureText(line + w).width > maxW && line.trim()) {
+      ctx.fillText(line.trim(), x, y); y += lineH; line = w.trimStart();
+      if (y > maxY) return y;
+    } else line += w;
+  }
+  if (line.trim() && y <= maxY) { ctx.fillText(line.trim(), x, y); y += lineH; }
+  return y;
+}
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=207") /* v167 versioned like app/css */;
+    /* v208 QR drawn by drawGitgitQR (styled, shared with news) */
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -6879,15 +7042,7 @@ async function buildPosterBlob(it) {
     ctx.font = "600 30px -apple-system, sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.55)";
     ctx.fillText("gitgit.songsong.win", 72, 1340);
-    const matrix = qrMatrix(url);
-    const cell = 6, qSize = matrix.length * cell;
-    const qx = 1080 - 72 - qSize - 24, qy = 1440 - 72 - qSize - 24;
-    rr(qx - 24, qy - 24, qSize + 48, qSize + 48, 28);
-    ctx.fillStyle = "#fff"; ctx.fill();
-    ctx.fillStyle = "#000";
-    matrix.forEach((row, r) => row.forEach((dark, c) => {
-      if (dark) ctx.fillRect(qx + c * cell, qy + r * cell, cell, cell);
-    }));
+    await drawGitgitQR(ctx, url, 1080 - 72, 1440 - 72, 252); /* v208 styled QR */
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("poster_blob");
     return { blob, hook, url };

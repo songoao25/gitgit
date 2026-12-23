@@ -5091,3 +5091,29 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 }
 
 /* v207 audit batch: rail contract, news click, loading copy, poster lang, twitch */
+
+/* v208 card-corner contract: media silhouette fully visible,
+   never under the fixed topbar. Root cause: phone card
+   padding-top was 28px while topbar+safe-area is taller, so
+   top corners slid under the solid bar on real devices. */
+@media (max-width: 699px) {
+  .card { padding-top: calc(var(--sp-88) + var(--safe-top)); }
+}
+@media (min-width: 700px) and (max-width: 1023px) {
+  .card { padding-top: calc(var(--sp-96) + var(--safe-top)); }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  .card { padding-top: calc(var(--sp-88) + var(--safe-top)); }
+}
+.card .media, .news-media {
+  border-radius: var(--r-xl); corner-shape: squircle;
+  overflow: hidden; flex-shrink: 1;
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  .card { padding-bottom: calc(var(--sp-16) + var(--safe-bottom)); }
+  .card .media, .news-media {
+    height: calc(100svh - var(--sp-88) - var(--sp-16) - var(--safe-top) - var(--safe-bottom));
+    max-height: calc(100svh - var(--sp-88) - var(--sp-16) - var(--safe-top) - var(--safe-bottom));
+    flex: 1.15 1 0; min-width: 0; align-self: flex-start;
+  }
+}
