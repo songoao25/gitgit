@@ -248,6 +248,13 @@ async function shot(name, viewport, theme, lang, target) {
             fill=(Math.max(...kids.map(r=>r.bottom))-Math.min(...kids.map(r=>r.top)))/sr.height; }
         return { peek: Math.round(peek*10)/10, fill: Math.round(fill*100)/100,
           hasInfo: !!infoSlide }; })(),
+      /* v251 unknown star/follow must paint fully opaque (real-device:
+         dimmed star + transparent follow read as broken) */
+      v251: (() => { const els=[card?.querySelector(".act-star"),
+          card?.querySelector(".rail-plus")].filter(Boolean);
+        return els.map((el)=>{ el.classList.add("unknown");
+          const o=parseFloat(getComputedStyle(el).opacity);
+          el.classList.remove("unknown"); return o; }); })(),
     };
   });
   console.log(name, JSON.stringify(info));
@@ -277,6 +284,7 @@ async function shot(name, viewport, theme, lang, target) {
   if (v232Bad) { console.log("V232 GEOMETRY FAIL", name, JSON.stringify({ind:info.ind,v232:info.v232})); process.exitCode=1; await ctx.close(); return; }
   const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo && info.v250.fill < 0.72);
   if (v250Bad) { console.log("V250 CAROUSEL/FILL FAIL", name, JSON.stringify(info.v250)); process.exitCode=1; await ctx.close(); return; }
+  if (info.v251.some((o)=>o < 1)) { console.log("V251 UNKNOWN OPACITY FAIL", name, JSON.stringify(info.v251)); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
   const langOk = lang.startsWith("zh") ? info.lang.startsWith("zh")
     : info.lang.startsWith("en");

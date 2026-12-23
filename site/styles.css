@@ -5014,10 +5014,12 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 
 /* v203 unknown-state paint: tri-state logic existed since v200
    but display was binary — unknown star/follow looked exactly
-   like unstarred/unfollowed. Dimmed, no mask/circle added. */
+   like unstarred/unfollowed. Dimmed, no mask/circle added.
+   v251 real-device: dimming read as broken light star + transparent
+   follow. Unknown paints fully opaque like the known state;
+   tri-state lives in logic + aria-pressed="mixed", never opacity. */
 .act-star.unknown, .follow-pill.unknown, .follow-btn.unknown,
-#detailStar.unknown, #drStar.unknown { opacity: 0.55; }
-.rail-plus.unknown { opacity: 0.55; }
+#detailStar.unknown, #drStar.unknown, .rail-plus.unknown { opacity: 1; }
 .search-topic-chips { margin-bottom: var(--sp-16); }
 
 /* v204 audit batch: startup unknown, ensure-star, checker fail-closed */
