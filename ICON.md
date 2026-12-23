@@ -1,44 +1,36 @@
-# gitgit 图标体系（v224 定版，v225 澄清）
+# gitgit 品牌与图标体系（v230 定版，松松拍板）
 
-> 定版：图标 = 蓝紫渐变底 + 白衬线 gitgit（小尺寸单 g）；其他地方只用衬线体 gitgit 文字，无蓝底。DSH 插件图标同此，插件内品牌文字无蓝底。
+> **软件图标 = git**：蓝紫渐变底 + 白衬线 **git**，所有尺寸统一
+> （favicon / PWA / iOS 主屏幕 / 安卓 APK / DSH 插件入口），
+> 连续曲线圆角 squircle（macOS/iOS 规范，约 22.37%），禁直角。
+> **品牌文字 = gitgit**：站内顶栏、关于、引导、分享海报、插件内
+> 只用衬线体 gitgit 文字，无蓝底。两者不要混用、不要互换。
 
-> 状态：**品牌图标未定版**。站内功能图标已定版（Octicons 16 网格
-> 官方路径，见 COMPONENTS.md）；本文件只管品牌层
-> （app icon / favicon / maskable / adaptive），不擅自定版、不改方向。
+## 字体（品牌文字与图标同源）
+- 字体栈：ui-serif, "New York", Georgia, "Songti SC", serif
+- 字重 800，全小写，字距约 −2%，基线对齐，g 下伸部完整不裁切
+- 本地栅格化用 Noto Serif ExtraBold（同粗细），SVG 用同字体栈
 
-## 现状（2026-12-23 实测）
-- 现行字形：三节点 git 图（蓝/白/金），源 `site/favicon.svg`，
-  属 v42 方向 b 的微调版，事实采用、未经定版。
-- v192 缺陷修复（不改方向）：PNG 四角曾烘焙纯白（圆角矩形在
-  白底栅格化），Android/PWA 遮罩会露白角。现由
-  `scripts/make-icons.py` 全幅底色重生成：icon-192/512、
-  icon-180（apple-touch）、icon-maskable-512（字形进中央 80%
-  安全圆）、favicon.ico（16/32/48）、Android launcher。
-  manifest maskable 改指独立文件，background/theme 与图标底
-  `#0d1117` 对齐。图标 URL 无版本，缓存只给 1 天（定版前禁 immutable）。
-- 仍缺：Android adaptive icon（前景/背景/单色层）、各密度
-  mipmap、iOS 深色/tinted 三态、自有 og:image 1200×630。
+## 颜色
+- 渐变 135°：#0265ff → #2b1ed7（55%）→ #9144ce；字白 #ffffff
+- 蓝紫只进软件图标与封面氛围；站内界面保持 GitHub 中性色
 
-## 方向候选（交松松选）
-- A 三节点 git 图精修（现行）：语义=分支/合并，最稳妥。
-- B g 字母形 + 金星：语义=品牌字 + 星标。
-- C 竖刷卡片栈：语义=刷 feed 的产品形态，差异化最强，
-  小尺寸易糊需简化。
-- D Octicons fork 字形品牌化：与站内体系同源，通用感强。
-研究意见：C 产品语义独占性最好，A 最稳妥。仅意见，不定版。
+## 图标规格
+- 源：`site/favicon.svg`（git、800、squircle 透明角已烘焙，
+  容器勿再套方形遮罩、勿直角裁切、1:1、overflow 不裁字）
+- 生成：`scripts/make-icons.py` 单源产出 icon-192/512、logo.png、
+  icon-180（apple-touch 全幅底）、icon-maskable-512（字宽收至
+  安全区）、favicon.ico（16/32/48）、Android launcher、og.png
+  （OG 是品牌面，用 gitgit 全字）
+- 字宽：常规约 66%，maskable 约 52%（80% 安全圆内）
+- 小尺寸 16/20/32px 仍用 git，不用单 g、不用 gitgit 全字
+- 二维码中心徽标同 git 图标（蓝紫底白 git，≤13% 码宽，ECC M）
 
-## 定版规格清单（选定后一次配齐）
-- 源：1024×1024，无 alpha、无预圆角（系统加遮罩），
-  另备深色版与单色/tinted 版。
-- PWA：192/512 any + 独立 512 maskable（安全圆 80%）。
-- Android：adaptive 108dp 前景/背景分离（安全区 66dp）
-  + monochrome 层 + 各密度 mipmap + roundIcon。
-- Web：favicon.svg（prefers-color-scheme 双色）+ .ico +
-  apple-touch 180。分享：自有 og:image 1200×630。
-- 生成脚本单源 + guards 校验（尺寸/四角颜色/manifest 引用）。
+## 禁区
+单字母 g 作图标、gitgit 全字塞进小图标、蓝底进站内品牌文字、
+改品牌色、拉伸变形、描边阴影、Octocat 作品牌、直角容器裁切。
 
-## 验收标准
-1. 16px favicon 可辨识；2. 圆形/squircle/圆角方/水滴四遮罩
-无白角、无关键图形被裁；3. 深/浅/单色三态对比度达标；
-4. 光学中心 Δ≤1px；5. iOS+Android 真机主屏幕截图验收；
-6. 定版后才给 immutable 缓存或版本号 URL。
+## 验收
+16px 可辨识；圆/squircle/圆角方/水滴遮罩无白角无裁字；
+光学中心 Δ≤1px；真机主屏幕与 DSH 侧边栏实装截图。
+设计概览：screenshots/brand-overview-v3.png。

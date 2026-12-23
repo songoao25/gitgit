@@ -52,3 +52,9 @@
 - 国内链路：静态池 raw 2.5s fail-fast→站内 /feed.json；API 直连失败/403/429/5xx→/api/gh 服务端代理（搜索强制代理）；图片/头像/README 直连失败→/api/media 同源代理（GitHub 白名单主机、边缘缓存，非开放代理）；资讯服务端抓取。无第三方镜像站。
 - 登录：GitHub 官方 OAuth 绑定；session 90 天滑动续期、180 天绝对上限，refresh_token 密封自动刷新，瞬时失败不清 cookie。
 - 安卓：perf-lite 关毛玻璃/大阴影/渐变/滤镜。APK 托管站内 /download/ + GitHub Release 资产双挂；每次主站更新同批升 APK 版、构建签名、站内链接同步、Release 同步（android/release_apk.py 读 manifest 版本）。
+
+## v230 窄窗/安卓密度/品牌/顶栏分区
+- 安卓 P0 根因：manifest 缺 uses-sdk → targetSdk<4、anyDensity=false，系统兼容模式整页放大数倍。现 min26/target34 + supports-screens anyDensity=true，build.sh badging 守卫（density guard），WebView overview 关、textZoom 100。APK 1.0.7。
+- 窄高窗：内容组居中一节奏（底部空 353→~200px 上下平衡）、列宽上限 560、数据卡语言不换行。
+- 品牌：软件图标 git（所有尺寸，squircle），品牌文字 gitgit 衬线 800；ICON.md/DSH 交接/设计概览 v3 同步。
+- 顶栏分区：热门/关注/资讯/AI/新项目/有趣/近期/GitCode/自托管/工具/Python/TypeScript/Rust/Go 横滑条，内容区横滑同序切换；GitCode 为列表分区（无令牌无 OG/README，不冒充卡片）。

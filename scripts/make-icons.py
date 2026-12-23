@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""v226 logo final: blue-purple gradient + FULL white serif "gitgit"
-everywhere, no single-g. Type = web brand exactly: ui-serif,
+"""v230 logo final (松松定版): software icon = blue-purple
+gradient + white serif "git" at EVERY size (squircle continuous
+curvature); brand TEXT everywhere else stays serif "gitgit".
+Type = web brand exactly: ui-serif,
 "New York", Georgia, "Songti SC", serif; weight 800 (rendered
 Noto Serif ExtraBold locally). Blue bg only on software icons
 (favicon/PWA/APK/iOS/DSH sidebar); in-site brand = serif text only."""
@@ -24,16 +26,16 @@ def squircle_mask(S):
     a=np.clip((1-(dx**5+dy**5))*S/4+0.5,0,1)
     return Image.fromarray((a*255).astype('uint8'))
 
-def word_icon(px, frac=0.72, squircle=True):
+def word_icon(px, frac=0.66, squircle=True):
     S = 1024
     img = gradient(S, S)
     d = ImageDraw.Draw(img)
     size = 100
-    while d.textlength("gitgit", font=ImageFont.truetype(FONT, size)) < S * frac:
+    while d.textlength("git", font=ImageFont.truetype(FONT, size)) < S * frac:
         size += 4
     f = ImageFont.truetype(FONT, size)
-    bb = d.textbbox((0,0), "gitgit", font=f)  # includes g descender
-    d.text(((S-(bb[2]-bb[0]))/2-bb[0], (S-(bb[3]-bb[1]))/2-bb[1]-S*0.01), "gitgit", font=f, fill=(255,255,255))
+    bb = d.textbbox((0,0), "git", font=f)  # includes g descender
+    d.text(((S-(bb[2]-bb[0]))/2-bb[0], (S-(bb[3]-bb[1]))/2-bb[1]-S*0.01), "git", font=f, fill=(255,255,255))
     if squircle:
         out = Image.new("RGBA",(S,S),(0,0,0,0)); out.paste(img,(0,0),squircle_mask(S)); img=out
     return img.resize((px, px), Image.LANCZOS)
@@ -55,8 +57,8 @@ if __name__ == "__main__":
                      (512,"site/logo.png"),
                      (512,"android/res/mipmap-xxxhdpi/ic_launcher.png")]:
         word_icon(px).save(path)
-    word_icon(512, 0.60, squircle=False).save("site/icon-maskable-512.png")
+    word_icon(512, 0.52, squircle=False).save("site/icon-maskable-512.png")
     word_icon(180, squircle=False).save("site/icon-180.png")
     word_icon(256).save("site/favicon.ico", sizes=[(16,16),(32,32),(48,48)])
     og().save("site/og.png")
-    print("v226 full-word 800 serif icons regenerated")
+    print("v230 git-icon 800 serif icons regenerated")

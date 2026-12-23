@@ -5442,3 +5442,76 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
 }
 
 /* v229 icon squircle continuous curvature, descender-safe padding */
+
+/* v230 narrow-window system (user screenshot ~600px wide tall
+   desktop pane): content group was top-anchored with a 250-353px
+   void under the info block (measured 390/480/560/640 portrait),
+   News could scroll/clip out of the channel row, and the data
+   card broke "TypeScript" mid-word (info-stat-text allowed
+   overflow-wrap:anywhere). One layer, every portrait size:
+   group centred as one rhythm, column capped, channels never
+   scroll, stat text never wraps. */
+@media (max-width: 699px) and (orientation: portrait) {
+  .card { justify-content: center; }
+  .card-inner {
+    flex: none; height: auto; width: min(560px, 100%);
+    margin-inline: auto; justify-content: flex-start;
+  }
+  .card .media, .news-media { margin-inline: auto; flex: none; }
+}
+@media (max-width: 1023px) {
+  /* v230 partition strip: first three rest fully visible,
+     the rest swipe horizontally; no fade mask, no arrow */
+  #channels {
+    overflow-x: auto; overflow-y: hidden;
+    mask-image: none; -webkit-mask-image: none;
+    scrollbar-width: none; scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  #channels::-webkit-scrollbar { display: none; }
+  #channels .chip { flex: none; white-space: nowrap; scroll-snap-align: start; }
+  .channels-wrap { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+}
+.gitcode-feed {
+  height: 100svh; overflow-y: auto; scrollbar-width: none;
+  width: min(720px, 100%); margin: 0 auto;
+  padding: calc(var(--sp-96) + var(--safe-top)) var(--sp-16)
+    calc(var(--sp-40) + var(--safe-bottom));
+  display: flex; flex-direction: column; gap: var(--sp-8);
+}
+.gitcode-feed-title { font-size: 28px; font-weight: 800; }
+.info-stat-grid {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: var(--sp-14) var(--sp-18);
+}
+.info-stat-grid b, .info-stat-text b {
+  white-space: nowrap; overflow: visible; overflow-wrap: normal;
+  word-break: normal; text-overflow: clip;
+}
+.info-stat-text b { font-size: clamp(15px, 4.4cqw, 24px); line-height: 1.2; }
+.info-stat-text { min-width: 0; }
+/* v230 brand: software icon = git (all sizes), brand text gitgit */
+
+/* v231 partition interaction multi-size: phone/tablet top strip
+   horizontal swipe, desktop left sidebar tag list, settings
+   customisation chips. One visible-set system all sizes. */
+.partition-grid { display: flex; flex-wrap: wrap; gap: var(--sp-8); padding: var(--sp-14) var(--sp-16); }
+.partition-chip {
+  min-height: var(--sp-44); padding: 0 var(--sp-16);
+  border-radius: var(--r-pill); corner-shape: round;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--muted); font-size: 14px; font-weight: 650; cursor: pointer;
+  transition: transform 180ms var(--ease-snappy), background-color 160ms var(--ease-smooth), color 160ms var(--ease-smooth);
+}
+.partition-chip.on { background: var(--card-2); color: var(--text); border-color: var(--glass-border); }
+.partition-chip:active { transform: scale(0.96); }
+.partition-chip:disabled { opacity: 0.75; cursor: default; }
+@media (min-width: 700px) and (max-width: 1023px) {
+  #channels { gap: var(--sp-4); }
+  #channels .chip { padding-inline: var(--sp-12); }
+}
+@media (min-width: 1024px) {
+  #channels { flex-direction: column; align-items: stretch; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  #channels::-webkit-scrollbar { display: none; }
+  #channels .chip { justify-content: flex-start; width: 100%; min-height: var(--sp-44); }
+}

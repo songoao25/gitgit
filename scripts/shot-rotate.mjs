@@ -411,12 +411,51 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
       overflow: document.documentElement.scrollWidth - innerWidth };
   });
   console.log("v228 android geometry:", JSON.stringify(g));
-  if (g.chips.length !== 3 || g.chips.some((c) => !c.fits ||
+  if (g.chips.length < 10 || g.chips.slice(0,3).some((c) => !c.fits ||
       c.right > g.authLeft - 2 || c.left < 0) ||
       g.railBottomGap < 20 || g.alert.includes("[!") || g.overflow > 1) {
     console.log("V228 ANDROID GEOMETRY FAIL"); process.exitCode = 1;
   }
   await ctx.close();
+}
+{ /* v230 narrow geometry: tall narrow panes (user screenshot)
+     content group centred (no bottom void), News chip visible,
+     data-card language never wraps mid-word */
+  for (const [w,h] of [[390,844],[560,950],[640,1000],[820,1180]]) {
+    const ctx = await browser.newContext({ viewport:{width:w,height:h}, colorScheme:"dark" });
+    const pg = await ctx.newPage();
+    await pg.route(/\/api\//, (r) => r.fulfill({ contentType:"application/json",
+      body: JSON.stringify({ configured:true, user:null, items:[], comments:[], count:0 }) }));
+    await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType:"application/json", body: feedReal }));
+    await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen","true");
+      localStorage.setItem("gitgit:langPref","en"); localStorage.setItem("gitgit:theme","dark"); });
+    await pg.goto(`http://127.0.0.1:${port}/?repo=firecrawl%2Ffirecrawl`, { waitUntil:"domcontentloaded" });
+    await pg.waitForSelector(".card[data-full]", { timeout:20000 }).catch(()=>{});
+    await pg.waitForTimeout(800);
+    const g = await pg.evaluate(() => {
+      const card = document.querySelector(".card.settled") || document.querySelector(".card[data-full]");
+      const media = card?.querySelector(".media")?.getBoundingClientRect();
+      const info = card?.querySelector(".card-info")?.getBoundingClientRect();
+      const chips = [...document.querySelectorAll("#channels .chip")].map(c=>{const r=c.getBoundingClientRect();
+        return {t:c.textContent.trim(),left:r.left,right:r.right};});
+      const auth = document.querySelector("#authBtn")?.getBoundingClientRect();
+      const stat = card?.querySelector(".info-stat-text b");
+      return { chips, authL: auth?auth.left:0,
+        topGap: media?media.top:0, bottomGap: info?innerHeight-info.bottom:999,
+        statWs: stat?getComputedStyle(stat).whiteSpace:"nowrap",
+        statFits: stat?stat.scrollWidth<=stat.clientWidth+2:true,
+        overflow: document.documentElement.scrollWidth-innerWidth };
+    });
+    console.log("v230 narrow", w+"x"+h, JSON.stringify(g));
+    const desk = w>=1024;
+    if (g.chips.length<10 || g.chips.slice(0,3).some(c=>c.left<0||c.right>w+1||(!desk&&c.right>g.authL-2)) ||
+        g.bottomGap>235 || Math.abs(g.bottomGap-g.topGap)>90 ||
+        g.statWs!=="nowrap" || !g.statFits || g.overflow>1) {
+      console.log("V230 NARROW GEOMETRY FAIL", w, h); process.exitCode=1;
+    }
+    if (w===640) await pg.screenshot({ path: path.join(shotDir, `v${VER}-narrow-en-dark.png`) });
+    await ctx.close();
+  }
 }
 await browser.close(); srv.close();
 console.log("distinct cards:", seen.join(" | "));

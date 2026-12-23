@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setLoadWithOverviewMode(true);
+        s.setLoadWithOverviewMode(false); /* v230 responsive viewport, no overview zoom */
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null); /* v210 */
         s.setOffscreenPreRaster(true);
-        s.setUserAgentString(s.getUserAgentString() + " gitgit-android/1.0.1");
+        s.setUserAgentString(s.getUserAgentString() + " gitgit-android/1.0.7");
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);

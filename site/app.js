@@ -11,7 +11,7 @@ const LANG = LANG_PREF==="zh"||LANG_PREF==="en" ? LANG_PREF : ((navigator.langua
 document.documentElement.lang = LANG==="zh" ? "zh-CN" : "en";
 const STR = {
   zh: {
-    channels: { following: "关注", recommend: "热门", news: "资讯", today: "近期热门", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "好玩的", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "关注", recommend: "热门", news: "资讯", today: "近期热门", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "有趣", gitcode: "GitCode", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "正在为你挑仓库…", loadingFollowing: "正在看你关注作者的新作…", loadingNews: "正在为你整理资讯…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
@@ -50,7 +50,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，通过后公开显示", newsNoArticle: "全文没抓到，先看摘要或阅读原文", commentsTruncated: () => "更早的评论还没显示", followingPartial: "部分关注作者没刷出来，先看这些", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", topChannels: "顶栏分区", topChannelsNote: "热门、关注、资讯固定显示，其余分区自由开关；手机顶栏横滑、桌面左侧栏同步", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，通过后公开显示", newsNoArticle: "全文没抓到，先看摘要或阅读原文", commentsTruncated: () => "更早的评论还没显示", followingPartial: "部分关注作者没刷出来，先看这些", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -74,7 +74,7 @@ const STR = {
     srcMentioned: "与你相关", srcFollowing: "关注的人更新", srcRelated: "星标相关", srcLiveNew: "实时新项目",
   },
   en: {
-    channels: { following: "Following", recommend: "Hot", news: "News", today: "Recent hits", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
+    channels: { following: "Following", recommend: "Hot", news: "News", today: "Recent hits", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", gitcode: "GitCode", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
     loading: "Picking repos for you…", loadingFollowing: "Checking new work from authors you follow…", loadingNews: "Gathering the latest news for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
@@ -113,7 +113,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — public after approval", newsNoArticle: "Full text unavailable — read the summary or the original", commentsTruncated: () => "Earlier comments aren't shown yet", followingPartial: "Some followed authors failed to load", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", topChannels: "Top partitions", topChannelsNote: "Hot, Following and News always show; toggle the rest. Phone strip and desktop sidebar stay in sync", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — public after approval", newsNoArticle: "Full text unavailable — read the summary or the original", commentsTruncated: () => "Earlier comments aren't shown yet", followingPartial: "Some followed authors failed to load", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -174,7 +174,24 @@ function syncThemeColor() {
 }
 syncThemeColor();
 
-const CHANNEL_IDS = ["recommend", "following", "news"];
+/* v230 top partitions: 热门/关注/资讯 first, then discover
+   partitions in one horizontally swipeable strip; content-area
+   horizontal swipe walks the same order. GitCode is a list
+   partition (no OG/README without token, never faked as cards). */
+const CHANNEL_IDS = ["recommend", "following", "news", "ai", "new",
+  "fun", "today", "gitcode", "selfhosted", "tools",
+  "python", "typescript", "rust", "go"];
+const CORE_CHANNEL_IDS = ["recommend", "following", "news"];
+/* v231 partition customisation: settings choose which partitions
+   show in the top strip / desktop sidebar; core three locked.
+   Swipe order = visible order, every size same system. */
+function visibleChannels() {
+  let hidden = [];
+  try { hidden = store.getArray("hiddenChannels"); } catch { hidden = []; }
+  const set = new Set(hidden.filter((id) => CHANNEL_IDS.includes(id) &&
+    !CORE_CHANNEL_IDS.includes(id)));
+  return CHANNEL_IDS.filter((id) => !set.has(id));
+}
 const DISCOVER_CHANNEL_IDS = ["today", "new", "ai", "selfhosted", "tools", "fun", "python", "typescript", "rust", "go"];
 const LANG_COLORS = { Python: "#3572A5", TypeScript: "#3178c6", JavaScript: "#f1e05a", Rust: "#dea584", Go: "#00ADD8", Java: "#b07219", "C++": "#f34b7d", C: "#555555", Swift: "#F05138", Kotlin: "#A97BFF", Ruby: "#701516", PHP: "#4F5D95", Shell: "#89e051", Vue: "#41b883", Dart: "#00B4AB", Zig: "#ec915c", Lua: "#000080", Haskell: "#5e5086", Elixir: "#6e4a7e" };
 
@@ -1717,7 +1734,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.6.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.7.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -3677,7 +3694,7 @@ async function loadFeed(reset, opts = {}) {
     return true;
   };
   const loadingTimer = setTimeout(() => { if (loadingFeed && !reset) $("#loading").hidden = false; }, 700);
-  $("#loadingText").textContent = chan === "news" ? T.loadingNews : chan === "following" ? T.loadingFollowing : T.loading; /* v207 per-channel loading copy */
+  $("#loadingText").textContent = chan === "news" ? T.loadingNews : chan === "following" ? T.loadingFollowing : chan === "gitcode" ? (LANG === "zh" ? "正在看 GitCode…" : "Loading GitCode…") : T.loading; /* v207 per-channel loading copy */
   if (reset) {
     page = 0; hasMore = true; rendered.clear();
     localQueue = []; localQueueKey = "";
@@ -3700,7 +3717,19 @@ async function loadFeed(reset, opts = {}) {
       return;
     }
     let items;
-    if (chan === "news") {
+    if (chan === "gitcode") {
+      /* v230 GitCode partition: real anonymous search rows,
+         attribution + original link; no card impersonation */
+      const data = await fetchGitcode("AI", 1);
+      if (bailIfStale()) return;
+      feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
+      clearFeedCards();
+      feedEl.innerHTML = `<div class="gitcode-feed">
+        <h2 class="gitcode-feed-title">GitCode</h2>
+        <p class="list-note">${LANG === "zh" ? "国产开源平台 GitCode 的项目，点开去原站看" : "Projects from GitCode, tap to open the original"}</p>
+        ${gitcodeRows(data.items || [])}</div>`;
+      page = 1; hasMore = false; loadOk = true; return true;
+    } else if (chan === "news") {
       const all = await loadNews();
       if (bailIfStale()) return;
       const remaining = all.filter((it) => !rendered.has(it.full_name));
@@ -4998,7 +5027,7 @@ function renderChannels() {
   const nav = $("#channels");
   /* v197 discover channels get a temp active chip so the topbar always
      says where you are (was: no active chip, no indicator, no label) */
-  const ids = CHANNEL_IDS.includes(channel) ? CHANNEL_IDS : [...CHANNEL_IDS, channel];
+  const vis = visibleChannels(); const ids = vis.includes(channel) ? vis : [...vis, channel]; /* v231 custom partitions */
   nav.innerHTML = `<span class="chip-indicator" aria-hidden="true"></span>` +
     ids.map((id) =>
     `<button class="chip${id === channel ? " active" : ""}" data-channel="${id}" aria-pressed="${id === channel}">${esc(T.channels[id] || id)}</button>`).join("");
@@ -5099,11 +5128,11 @@ function renderChannels() {
       } else return;
     }
     dx = mx;
-    const idx = CHANNEL_IDS.indexOf(channel);
+    const idx = visibleChannels().indexOf(channel);
     /* v197 discover channels (ai/new/python...) are not in CHANNEL_IDS:
        idx=-1 made left-swipe jump to 热门 and right-swipe dead. Treat
        as edge both ways (rubber band, no jump); chip tap exits. */
-    const atEdge = idx < 0 || (dx > 0 && idx <= 0) || (dx < 0 && idx >= CHANNEL_IDS.length - 1);
+    const atEdge = idx < 0 || (dx > 0 && idx <= 0) || (dx < 0 && idx >= visibleChannels().length - 1);
     feedEl.style.transform = `translateX(${base + dx * (atEdge ? 0.25 : 0.92)}px)`;
   }, { passive: true });
   const end = (cancelled, e) => {
@@ -5119,9 +5148,10 @@ function renderChannels() {
     if (performance.now() - lastT > 80) vel = 0; /* v179 stale-velocity decay */
     if (Math.abs(dx) < 72 && Math.abs(vel) < 0.45) return; /* from where it came, back it goes */
     const dir = Math.abs(dx) >= 72 ? (dx < 0 ? 1 : -1) : (vel < 0 ? 1 : -1);
-    const idx = CHANNEL_IDS.indexOf(channel);
-    if (idx < 0) return; /* v197 discover channel: swipe does not jump */
-    const next = CHANNEL_IDS[idx + dir];
+    const vis = visibleChannels();
+    const idx = vis.indexOf(channel);
+    if (idx < 0) return;
+    const next = vis[idx + dir];
     if (next) document.querySelector(`#channels .chip[data-channel="${next}"]`)?.click();
   };
   feedEl.addEventListener("touchend", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(false, e); }, { passive: true });
@@ -6085,6 +6115,15 @@ function renderSettings() {
           `<button data-trtarget="${id}" class="${trSettings().target === id ? "active" : ""}" aria-pressed="${trSettings().target === id}">${label}</button>`).join("")}
       </div>
     </div>
+    <h3 class="settings-title">${T.topChannels}</h3>
+    <div class="settings-card">
+      <div class="partition-grid" role="group" aria-label="${T.topChannels}">
+        ${CHANNEL_IDS.map((id) => { const core = CORE_CHANNEL_IDS.includes(id);
+          const on = visibleChannels().includes(id);
+          return `<button class="partition-chip${on ? " on" : ""}" data-topchan="${id}" aria-pressed="${on}" ${core ? "disabled" : ""}>${esc(T.channels[id] || id)}</button>`; }).join("")}
+      </div>
+      <p class="legal rec-note">${T.topChannelsNote}</p>
+    </div>
     <h3 class="settings-title">${T.recTitle}</h3>
     <div class="settings-card">
       ${[["explore", T.recExplore], ["fresh", T.recFresh], ["personal", T.recPersonal]].map(([key, label]) => `
@@ -6172,6 +6211,15 @@ function renderSettings() {
       store.set("recPrefs", recPrefs);
       renderSettings();
       markFeedDirty(); /* v183 was background loadFeed under settings */
+    }));
+  settingsEl.querySelectorAll("[data-topchan]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const id = b.dataset.topchan;
+      if (CORE_CHANNEL_IDS.includes(id)) return;
+      const hidden = new Set(store.getArray("hiddenChannels"));
+      if (hidden.has(id)) hidden.delete(id); else hidden.add(id);
+      store.set("hiddenChannels", [...hidden]);
+      renderChannels(); renderSettings();
     }));
   $("#settingsRecReset")?.addEventListener("click", () => {
     for (const o of [langPref, topicPref, authorPref])
@@ -7228,7 +7276,7 @@ function openCardMenu(it, card) {
 }
 
 
-/* v225 logo clarification: icon = blue-purple gitgit;
+/* v230 logo: software icon = blue-purple git; brand text gitgit;
    elsewhere serif gitgit text only, no blue background. */
 function drawLogoBadge(ctx, x, y) {
   ctx.fillStyle = "#fff"; ctx.font = "400 64px Georgia, 'Times New Roman', serif";
@@ -7242,7 +7290,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=229");
+  const { qrMatrix } = await import("/qr.js?v=231");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
@@ -7279,8 +7327,8 @@ async function drawGitgitQR(ctx, url, right, bottom, box) {
   lg.addColorStop(0, "#0265ff"); lg.addColorStop(0.55, "#2b1ed7"); lg.addColorStop(1, "#9144ce");
   ctx.fillStyle = lg; ctx.fill(); /* v224 logo gradient badge */
   ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.font = `800 ${Math.round(bw * 0.72)}px Georgia, serif`;
-  ctx.fillText("g", x0 + box / 2, y0 + box / 2 + bw * 0.04);
+  ctx.font = `800 ${Math.round(bw * 0.36)}px Georgia, serif`; /* v230 git badge */
+  ctx.fillText("git", x0 + box / 2, y0 + box / 2 + bw * 0.04);
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
 }
 /* v218 poster copy speaks ONE language: contentLang() for the

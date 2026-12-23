@@ -38,4 +38,10 @@ PASS_FILE="$ROOT/.android-release-keystore.pass"
   --out "$OUT" "$WORK/aligned.apk"
 "$BT/apksigner" verify --verbose "$OUT" | sed -n "1,5p"
 "$BT/aapt2" dump badging "$OUT" | sed -n "1,5p"
+# v230 P0 guard: compat scaling (anyDensity=false / targetSdk<4)
+# zoomed the whole app several x on real Android — never ship it
+BADGING="$("$BT/aapt2" dump badging "$OUT")"
+echo "$BADGING" | grep -q "supports-any-density: 'true'" || { echo "FAIL anyDensity"; exit 1; }
+echo "$BADGING" | grep -q "targetSdkVersion:'34'" || { echo "FAIL targetSdk"; exit 1; }
+echo "density guard ok"
 echo "built $OUT"
