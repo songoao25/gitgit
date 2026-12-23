@@ -22,3 +22,5 @@
 - A：translate.endpoint.method="GET" → `build-actions` rc=1，报缺少 `onRequestGet`。
 - B：feed-card.selector=".car" → `build-components` rc=1，报 selector not found。
 - C：radius.md=19px 且 computed 证据同步改 19px → `tests/design-system.mjs` rc=1，唯一失败项为 `P1b: independent live CSS parity`。
+
+> 后续独立复核与 4 项残余修复见 `INTERROGATE-VERIFY-2026-12-23.md`。

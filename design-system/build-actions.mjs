@@ -20,6 +20,11 @@ export function legacyIntents() {
   const types = [...block[1].matchAll(/^  ([a-z0-9]+): \{ valid:/gm)].map((m) => m[1]);
   return { ttlMs, types };
 }
+export function hasHandlerExport(src, method) {
+  const clean = String(src).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const fn = method === 'GET' ? 'onRequestGet' : 'onRequestPost';
+  return new RegExp('^[ \\t]*export\\s+(?:async\\s+)?function\\s+' + fn + '\\b|^[ \\t]*export\\s+const\\s+' + fn + '\\b', 'm').test(clean);
+}
 export function loadAndValidate() {
   const m = readJSON(MANIFEST);
   if (m.library !== 'actions' || !Array.isArray(m.actions)) fail('actions manifest shape');
@@ -31,13 +36,16 @@ export function loadAndValidate() {
   for (const a of m.actions) {
     if (!/^[a-z0-9-]+$/.test(a.id) || ids.has(a.id)) fail('bad/duplicate action id: ' + a.id); ids.add(a.id);
     if (!a.names || !a.names.zh || !a.names.en) fail(a.id + ': names.zh/en required');
+    if (!['none', 'required'].includes(a.auth)) fail(a.id + ': auth must be none|required');
+    if (typeof a.optimistic !== 'boolean') fail(a.id + ': optimistic boolean required');
+    if (typeof a.idempotency !== 'string' || !a.idempotency.trim()) fail(a.id + ': idempotency string required');
     if (a.endpoint !== null) {
       if (!/^(GET|POST)$/.test(a.endpoint.method) || !/^\/api\//.test(a.endpoint.path)) fail(a.id + ': bad endpoint');
       const file = resolve(API_ROOT, a.endpoint.path.replace(/^\/api\//, '') + '.js');
       if (!existsSync(file)) fail(a.id + ': endpoint file missing ' + relative(HERE, file));
       const handler = readFileSync(file, 'utf8');
       const fn = a.endpoint.method === 'GET' ? 'onRequestGet' : 'onRequestPost';
-      if (!handler.includes('export async function ' + fn) && !handler.includes('export function ' + fn) && !handler.includes('export const ' + fn)) fail(a.id + ': endpoint file does not export ' + fn + ' for ' + a.endpoint.method);
+      if (!hasHandlerExport(handler, a.endpoint.method)) fail(a.id + ': endpoint file does not export ' + fn + ' for ' + a.endpoint.method);
     } else if (a.pendingIntent === null && !a.local) fail(a.id + ': endpoint null only allowed for pending view or local actions');
     if (a.pendingIntent !== null && !legacy.types.includes(a.pendingIntent)) fail(a.id + ': pendingIntent not in PENDING_INTENTS: ' + a.pendingIntent);
     for (const ev of (Array.isArray(a.evidence) ? a.evidence : (a.evidence ? [a.evidence] : []))) {

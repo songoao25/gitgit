@@ -174,6 +174,7 @@ FILES = [
     "design-system/evidence/INTERROGATE-2026-12-23.md",
     "design-system/evidence/live-v258-multisize.json",
     "design-system/evidence/live-v258-motion-copy.json",
+    "design-system/evidence/INTERROGATE-VERIFY-2026-12-23.md",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)

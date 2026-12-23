@@ -133,8 +133,15 @@ const pendingKeys = [...pendingBlock.matchAll(/^  ([a-z0-9]+): \{ valid:/gm)].ma
 const ttlMatch = pendingSrc.match(/const PENDING_TTL = ([0-9 *]+);/);
 check('P5b: 18 actions, 9 intents, every intent mapped, API endpoints exist', actions.actions.length === 18 && actions.pending.intentTypes.length === 9 && pendingKeys.length === 9 && pendingKeys.every((k) => actions.actions.some((a) => a.pendingIntent === k)) && actions.actions.every((a) => !a.endpoint || existsSync(join(root, 'site/functions/api', a.endpoint.path.replace(/^\/api\//, '') + '.js'))));
 check('P5b: pending TTL and intent types match live app.js PENDING_INTENTS', ttlMatch && Function('return ' + ttlMatch[1])() === actions.pending.ttlMs && [...actions.pending.intentTypes].sort().join(',') === [...pendingKeys].sort().join(','));
-const actionHandlersOk = actions.actions.filter((a) => a.endpoint).every((a) => { const src = readFileSync(join(root, 'site/functions/api', a.endpoint.path.replace(/^\/api\//, '') + '.js'), 'utf8'); const fn = a.endpoint.method === 'GET' ? 'onRequestGet' : 'onRequestPost'; return ['export async function ' + fn, 'export function ' + fn, 'export const ' + fn].some((s) => src.includes(s)); });
-check('P5b: every action HTTP method maps to an exported handler (GET->onRequestGet, POST->onRequestPost)', actionHandlersOk);
+function hasHandlerExportTest(src, method) {
+  const clean = String(src).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const fn = method === 'GET' ? 'onRequestGet' : 'onRequestPost';
+  return new RegExp('^[ \\t]*export\\s+(?:async\\s+)?function\\s+' + fn + '\\b|^[ \\t]*export\\s+const\\s+' + fn + '\\b', 'm').test(clean);
+}
+const actionHandlersOk = actions.actions.filter((a) => a.endpoint).every((a) => { const src = readFileSync(join(root, 'site/functions/api', a.endpoint.path.replace(/^\/api\//, '') + '.js'), 'utf8'); return hasHandlerExportTest(src, a.endpoint.method); });
+const commentOnly = '// export async function onRequestGet() {}\n/* export const onRequestPost = 1; */';
+check('P5b: every action HTTP method maps to an actual export statement (comments ignored)', actionHandlersOk && !hasHandlerExportTest(commentOnly, 'GET') && !hasHandlerExportTest(commentOnly, 'POST'));
+check('P5b: every action declares names/auth/optimistic/idempotency (enforced contract fields)', actions.actions.every((a) => a.names && a.names.zh && a.names.en && ['none', 'required'].includes(a.auth) && typeof a.optimistic === 'boolean' && typeof a.idempotency === 'string' && a.idempotency.trim()));
 const actionBuild = join(root, 'design-system/build-actions.mjs');
 let ares = spawnSync(node, [actionBuild, '--check'], { encoding: 'utf8' });
 check('P5b: build-actions --check passes (18 actions, 9 intents, endpoints + TTL parity + drift)', ares.status === 0 && /PASS design actions check: 18 actions, 9 intents/.test(ares.stdout), (ares.stderr || ares.stdout).slice(0, 300));
@@ -200,7 +207,7 @@ const comps = JSON.parse(readFileSync(join(root, 'design-system/libraries/compon
 const liveCss = readFileSync(join(root, 'site/styles.css'), 'utf8');
 const actionIds = new Set(actions.actions.map((a) => a.id)); const gestureIds = new Set(gesture.priorities);
 const hasTok = (ref) => { const [g, ...r] = ref.split('.'); return !!(data.tokens[g] && data.tokens[g][r.join('.')]); };
-check('P4b: 16 components, unique ids/selectors, every selector class/id-token present in live CSS', comps.library === 'components' && comps.items.length === 16 && new Set(comps.items.map((c) => c.id)).size === 16 && new Set(comps.items.map((c) => c.selector)).size === 16 && hasSelector(liveCss, '.card') && !hasSelector(liveCss, '.car') && comps.items.every((c) => hasSelector(liveCss, c.selector)));
+check('P4b: 16 components, unique ids/selectors, every selector class/id-token present in live CSS', comps.library === 'components' && comps.items.length === 16 && new Set(comps.items.map((c) => c.id)).size === 16 && new Set(comps.items.map((c) => c.selector)).size === 16 && hasSelector(liveCss, '.card') && !hasSelector(liveCss, '.car') && !hasSelector(liveCss, 'card') && comps.items.every((c) => hasSelector(liveCss, c.selector)));
 const buttonComp = comps.items.find((c) => c.id === 'button');
 const cssBtnVariants = new Set([...liveCss.matchAll(/\.btn\.([a-z-]+)/g)].map((m) => m[1]));
 const markupBtnVariants = new Set([...appSrc.matchAll(/class="btn ([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)));
@@ -266,9 +273,48 @@ const liveCssTokens = readFileSync(join(root, 'site/styles.css'), 'utf8');
 const normCssColor = (v) => { const s = String(v).trim().toLowerCase().replace(/\s+/g, ''); if (s.startsWith('#')) return s; const m = s.match(/^rgba?\(([^)]+)\)$/); if (!m) return s; const p = m[1].split(','); if (p.length === 3) return '#' + p.map((x) => Number(x).toString(16).padStart(2, '0')).join(''); return 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + Number(p[3]) + ')'; };
 const legacyMap = { bg: '--bg', 'bg-deep': '--bg-deep', card: '--card', 'card-2': '--card-2', border: '--border', text: '--text', muted: '--muted', accent: '--accent', star: '--star', success: '--success', danger: '--danger', sheet: '--sheet', glass: '--glass', 'glass-border': '--glass-border', 'topic-bg': '--topic-bg', 'topic-fg': '--topic-fg', 'topic-bg-hover': '--topic-bg-hover', 'topic-fg-hover': '--topic-fg-hover', 'status-dot': '--status-dot' };
 const staticKeysExpected = Object.keys(legacyMap);
-const cssDeclValues = (prop) => [...liveCssTokens.matchAll(new RegExp(prop.replace(/-/g, '\\-') + '\\s*:\\s*([^;]+);', 'g'))].map((m) => normCssColor(m[1]));
-const liveRadii = {}; for (const m of liveCssTokens.matchAll(/--r-(xs|sm|md|lg|xl|sheet|pill)\s*:\s*([^;]+);/g)) liveRadii[m[1]] = m[2].trim();
-check('P1b: independent live CSS parity — 7 radii equal last --r-* values; 19 static colors match declared legacy vars in both themes', staticKeysExpected.length === 19 && staticKeysExpected.every((k) => { const v = cssDeclValues(legacyMap[k]); return v.includes(normCssColor(val(colors[k], 'dark'))) && v.includes(normCssColor(val(colors[k], 'light'))); }) && Object.keys(radii).every((k) => liveRadii[k] === radii[k].$value));
+function effectiveRootVar(css, prop, theme) {
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const cmp = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+  let i = 0, order = 0, best = null;
+  while (i < clean.length) {
+    while (i < clean.length && /\s/.test(clean[i])) i++;
+    if (i >= clean.length) break;
+    if (clean[i] === '@') {
+      let j = i; while (j < clean.length && clean[j] !== '{' && clean[j] !== ';') j++;
+      if (clean[j] === ';') { i = j + 1; continue; }
+      let d = 0; while (j < clean.length) { if (clean[j] === '{') d++; else if (clean[j] === '}') { d--; if (d === 0) { j++; break; } } j++; }
+      i = j; continue;
+    }
+    const j = clean.indexOf('{', i); if (j < 0) break;
+    const sel = clean.slice(i, j).trim();
+    let k = j + 1, d = 1; while (k < clean.length && d) { if (clean[k] === '{') d++; else if (clean[k] === '}') d--; k++; }
+    const body = clean.slice(j + 1, k - 1);
+    const declRe = new RegExp(prop.replace(/-/g, '\\-') + '\\s*:\\s*([^;]+?)(?:;|$)', 'g');
+    let m; while ((m = declRe.exec(body))) {
+      const value = m[1].trim().replace(/\s*!important$/, '');
+      for (const raw of sel.split(',')) {
+        const s = raw.trim(); let spec = null;
+        if (s === ':root') spec = [0, 1, 0];
+        else if (s === 'html') spec = [0, 0, 1];
+        else {
+          const mm = s.match(/^(?:(html|:root))?\[data-theme\s*=\s*["']?(dark|light)["']?\]$/);
+          if (!mm || mm[2] !== theme) continue;
+          spec = mm[1] === 'html' ? [0, 1, 1] : mm[1] === ':root' ? [0, 2, 0] : [0, 1, 0];
+        }
+        order++;
+        if (!best || cmp(spec, best.spec) > 0 || (cmp(spec, best.spec) === 0 && order >= best.order)) best = { spec, order, value };
+      }
+    }
+    i = k;
+  }
+  return best ? best.value : null;
+}
+const effectiveColor = (k, theme) => normCssColor(effectiveRootVar(liveCssTokens, legacyMap[k], theme));
+const radiusOk = Object.keys(radii).every((k) => ['dark', 'light'].every((t) => effectiveRootVar(liveCssTokens, '--r-' + k, t) === radii[k].$value));
+check('P1b: independent theme-aware live CSS cascade parity — 19 static colors + 7 radii equal effective root values in dark/light', staticKeysExpected.length === 19 && staticKeysExpected.every((k) => effectiveColor(k, 'dark') === normCssColor(val(colors[k], 'dark')) && effectiveColor(k, 'light') === normCssColor(val(colors[k], 'light'))) && radiusOk);
+const swappedAttackCss = liveCssTokens + '\nhtml[data-theme="dark"]{--muted:#59636e}\nhtml[data-theme="light"]{--muted:#9198a1}\n';
+check('P1b: theme-aware cascade regression — appended swapped overrides are detected', normCssColor(effectiveRootVar(swappedAttackCss, '--muted', 'dark')) === normCssColor('#59636e') && normCssColor(effectiveRootVar(swappedAttackCss, '--muted', 'light')) === normCssColor('#9198a1') && normCssColor(val(colors.muted, 'dark')) !== normCssColor('#59636e'));
 check('P1b: evidence snapshot keeps runtime ambient values null (no conflicting static amb claims)', ['amb-a', 'amb-b', 'amb-c'].every((k) => evidence.dark.colors[k] === null && evidence.light.colors[k] === null));
 check('registry: every manifest/builder/generated path exists and versions are SemVer', registry.libraries.every((l) => { const m = JSON.parse(readFileSync(join(root, 'design-system', l.manifest), 'utf8')); return /^\d+\.\d+\.\d+$/.test(m.version || '') && existsSync(join(root, 'design-system', l.builder)) && l.generated.every((g) => existsSync(join(root, 'design-system', g))); }));
 

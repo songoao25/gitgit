@@ -14,7 +14,7 @@ function fail(m) { throw new Error(m); }
 function readJSON(f) { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { fail('cannot read ' + f + ': ' + e.message); } }
 export function hasSelector(css, selector) {
   const s = String(selector || '').trim();
-  if (!/^[.#][a-zA-Z0-9_-]+$/.test(s)) return css.includes(s);
+  if (!/^[.#][a-zA-Z0-9_-]+$/.test(s)) return false; // class/id tokens only; bare type names must not substring-match
   const esc = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(esc + '(?![a-zA-Z0-9_-])').test(css);
 }
