@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:20+08:00",
+  "method": "ego-browser 2.3.1; open https://gitgit.songsong.win/; set html data-theme=dark/light then read getComputedStyle(document.documentElement).getPropertyValue(legacy var)",
+  "observedHref": "https://gitgit.songsong.win/styles.css?v=257",
+  "excludedDynamic": [
+    {
+      "tokens": [
+        "color.amb-a",
+        "color.amb-b",
+        "color.amb-c"
+      ],
+      "reason": "runtime dynamic: site/app.js L2635 sets root.style --amb-* from ambient/card colors; computed values are JS overrides, not fixed CSS token values. CSS token entries are fallbacks only."
+    }
+  ],
+  "dark": {
+    "colors": {
+      "bg": "#0d1117",
+      "bg-deep": "#010409",
+      "card": "#161b22",
+      "card-2": "#21262d",
+      "border": "rgba(240,246,252,0.12)",
+      "text": "#f0f6fc",
+      "muted": "#9198a1",
+      "accent": "#2f81f7",
+      "star": "#e3b341",
+      "success": "#3fb950",
+      "danger": "#f85149",
+      "sheet": "#161b22",
+      "glass": "rgba(22,27,34,0.84)",
+      "glass-border": "rgba(240,246,252,0.22)",
+      "topic-bg": "#0b1c35",
+      "topic-fg": "#79c0ff",
+      "topic-bg-hover": "#1f6feb",
+      "topic-fg-hover": "#ffffff",
+      "status-dot": "#3fb950",
+      "amb-a": "rgb(215, 229, 246)",
+      "amb-b": "rgb(233, 240, 249)",
+      "amb-c": "rgb(221, 233, 247)"
+    },
+    "radii": {
+      "xs": "10px",
+      "sm": "14px",
+      "md": "18px",
+      "lg": "24px",
+      "xl": "28px",
+      "sheet": "32px",
+      "pill": "999px"
+    }
+  },
+  "light": {
+    "colors": {
+      "bg": "#f6f8fa",
+      "bg-deep": "#ffffff",
+      "card": "#ffffff",
+      "card-2": "#eaeef2",
+      "border": "rgba(31,35,40,0.12)",
+      "text": "#1f2328",
+      "muted": "#59636e",
+      "accent": "#0969da",
+      "star": "#9a6700",
+      "success": "#1a7f37",
+      "danger": "#d1242f",
+      "sheet": "#ffffff",
+      "glass": "rgba(255,255,255,0.9)",
+      "glass-border": "rgba(31,35,40,0.16)",
+      "topic-bg": "#ddf4ff",
+      "topic-fg": "#0550ae",
+      "topic-bg-hover": "#0969da",
+      "topic-fg-hover": "#ffffff",
+      "status-dot": "#1a7f37",
+      "amb-a": "rgb(215, 229, 246)",
+      "amb-b": "rgb(233, 240, 249)",
+      "amb-c": "rgb(221, 233, 247)"
+    },
+    "radii": {
+      "xs": "10px",
+      "sm": "14px",
+      "md": "18px",
+      "lg": "24px",
+      "xl": "28px",
+      "sheet": "32px",
+      "pill": "999px"
+    }
+  }
+}

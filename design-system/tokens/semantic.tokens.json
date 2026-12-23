@@ -9,7 +9,9 @@
     "notWired": "本文件尚未被 site 引用；site/design/tokens.css 集成需 Muse 执行。",
     "defaultMode": "dark",
     "knownSystemDarkDelta": "系统深色（无 data-theme）后期 :root 再把 --amb-a/b/c 改为 #1a2637/#121c2a/#0e1622；显式 html[data-theme=dark] 仍是 #10151d/#0d1117/#0a0e14。本种子按显式深色统一，接入时需真正的 computed 采样。",
-    "knownCascadeProof": "values verified against site/styles.css @ v255: explicit dark v28 L2238-2248, explicit light v28 L2249-2259, danger L5601-5603, light amb L5661-5663, root dark amb L5660 (lower specificity than html[data-theme=dark])"
+    "knownCascadeProof": "values verified against site/styles.css @ v255: explicit dark v28 L2238-2248, explicit light v28 L2249-2259, danger L5601-5603, light amb L5661-5663, root dark amb L5660 (lower specificity than html[data-theme=dark])",
+    "ambientDynamic": "--amb-a/b/c 是运行时动态值：site/app.js L2635 用 root.style.setProperty 按卡片氛围/主题覆盖；tokens 里的值是 CSS fallback。P1b computed 采样（evidence/live-v257-computed.json）验证其余 19 静态色 + 7 圆角在 dark/light 52/52 相等；ambient 三色不入静态等式。",
+    "computedEvidence": "design-system/evidence/live-v257-computed.json (ego-browser, live v257)"
   },
   "tokens": {
     "color": {

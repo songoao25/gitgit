@@ -234,6 +234,11 @@ try {
 const registry = JSON.parse(readFileSync(join(root, 'design-system/manifest.json'), 'utf8'));
 const expectedLibs = ['tokens','components','files','icons','svg-icons','interactions','motion','animations','gestures','actions'];
 check('registry: lists tokens + nine libraries exactly once', registry.name === 'gitgit-design-system' && registry.libraries.length === 10 && expectedLibs.every((id) => registry.libraries.filter((l) => l.id === id).length === 1));
+/* P1b live computed snapshot (ego-browser, live v257) */
+const evidence = JSON.parse(readFileSync(join(root, 'design-system/evidence/live-v257-computed.json'), 'utf8'));
+const normColor = (v) => { if (typeof v !== 'string') return v; if (/^#[0-9a-f]{3,8}$/i.test(v)) return v.toLowerCase(); const m = v.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/); return m ? '#' + m.slice(1, 4).map((x) => Number(x).toString(16).padStart(2, '0')).join('') : v; };
+const staticColorKeys = Object.keys(colors).filter((k) => !k.startsWith('amb-'));
+check('P1b: live v257 computed snapshot matches 19 static colors + 7 radii in both themes (52/52); ambient dynamic documented', staticColorKeys.length === 19 && staticColorKeys.every((k) => normColor(evidence.dark.colors[k]) === normColor(val(colors[k], 'dark')) && normColor(evidence.light.colors[k]) === normColor(val(colors[k], 'light'))) && Object.keys(radii).every((k) => evidence.dark.radii[k] === radii[k].$value && evidence.light.radii[k] === radii[k].$value) && evidence.excludedDynamic.some((x) => x.tokens.includes('color.amb-a')));
 check('registry: every manifest/builder/generated path exists and versions are SemVer', registry.libraries.every((l) => { const m = JSON.parse(readFileSync(join(root, 'design-system', l.manifest), 'utf8')); return /^\d+\.\d+\.\d+$/.test(m.version || '') && existsSync(join(root, 'design-system', l.builder)) && l.generated.every((g) => existsSync(join(root, 'design-system', g))); }));
 
 /* Runtime bundle */
