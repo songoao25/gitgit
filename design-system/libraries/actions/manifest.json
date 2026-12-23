@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "library": "actions",
+  "version": "0.1.0",
+  "status": "draft-p5-seed",
+  "owner": "Muse (contracts/implementation) / DSH (schema+audit)",
+  "updated": "2026-12-23",
+  "generatedFrom": "site/app.js PENDING_INTENTS/PENDING_TTL + site/functions/api @ v255",
+  "$description": "操作库 P5b 种子：登录门控意图注册表 + 核心写/认证操作端点。分享/复制/稍后/屏蔽/翻译等本地动作及全部失败回执/回滚在 P5c 补。",
+  "pending": {
+    "ttlMs": 1800000,
+    "storageKey": "pendingAction",
+    "intentTypes": [
+      "star",
+      "fork",
+      "follow",
+      "following",
+      "me",
+      "comment",
+      "notifications",
+      "settings",
+      "home"
+    ],
+    "note": "登录前用户动作暂存；30 分钟过期；按 PENDING_INTENTS[type].valid 校验后才恢复"
+  },
+  "actions": [
+    {
+      "id": "star",
+      "names": {
+        "zh": "星标仓库",
+        "en": "Star repository"
+      },
+      "auth": "required",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/star"
+      },
+      "pendingIntent": "star",
+      "optimistic": true,
+      "idempotency": "explicit want boolean",
+      "description": "登录后星标/取消星标；登录前意图暂存并在回跳后续做"
+    },
+    {
+      "id": "fork",
+      "names": {
+        "zh": "复刻仓库",
+        "en": "Fork repository"
+      },
+      "auth": "required",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/fork"
+      },
+      "pendingIntent": "fork",
+      "optimistic": false,
+      "idempotency": "already_forked receipt",
+      "description": "复刻到自己的 GitHub；已复刻返回 already_forked 回执"
+    },
+    {
+      "id": "follow",
+      "names": {
+        "zh": "关注作者",
+        "en": "Follow author"
+      },
+      "auth": "required",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/follow"
+      },
+      "pendingIntent": "follow",
+      "optimistic": true,
+      "idempotency": "explicit following boolean",
+      "description": "关注/取关作者；登录前暂存 intent"
+    },
+    {
+      "id": "comment",
+      "names": {
+        "zh": "发表评论",
+        "en": "Post comment"
+      },
+      "auth": "required",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/comments"
+      },
+      "pendingIntent": "comment",
+      "optimistic": false,
+      "idempotency": "server duplicate guard (D1 idx_comments_lower_repo)",
+      "description": "向仓库提交评论；未登录的草稿走 pending 回跳"
+    },
+    {
+      "id": "open-following",
+      "names": {
+        "zh": "打开关注频道",
+        "en": "Open following"
+      },
+      "auth": "required",
+      "endpoint": null,
+      "pendingIntent": "following",
+      "optimistic": false,
+      "idempotency": "n/a",
+      "description": "未登录进入关注频道时登录完成后回到关注"
+    },
+    {
+      "id": "open-me",
+      "names": {
+        "zh": "打开我的主页",
+        "en": "Open my profile"
+      },
+      "auth": "required",
+      "endpoint": null,
+      "pendingIntent": "me",
+      "optimistic": false,
+      "idempotency": "n/a",
+      "description": "登录后回到自己的个人主页"
+    },
+    {
+      "id": "open-notifications",
+      "names": {
+        "zh": "打开通知",
+        "en": "Open notifications"
+      },
+      "auth": "required",
+      "endpoint": null,
+      "pendingIntent": "notifications",
+      "optimistic": false,
+      "idempotency": "n/a",
+      "description": "登录后打开通知页"
+    },
+    {
+      "id": "open-settings",
+      "names": {
+        "zh": "打开设置",
+        "en": "Open settings"
+      },
+      "auth": "required",
+      "endpoint": null,
+      "pendingIntent": "settings",
+      "optimistic": false,
+      "idempotency": "n/a",
+      "description": "登录后回到设置"
+    },
+    {
+      "id": "open-home",
+      "names": {
+        "zh": "回首页",
+        "en": "Back home"
+      },
+      "auth": "required",
+      "endpoint": null,
+      "pendingIntent": "home",
+      "optimistic": false,
+      "idempotency": "n/a",
+      "description": "登录后回到首页并恢复待办"
+    },
+    {
+      "id": "login",
+      "names": {
+        "zh": "GitHub 登录",
+        "en": "GitHub sign in"
+      },
+      "auth": "none",
+      "endpoint": {
+        "method": "GET",
+        "path": "/api/auth/login"
+      },
+      "pendingIntent": null,
+      "optimistic": false,
+      "idempotency": "n/a",
+      "description": "OAuth 跳转；镜像/受限网络可用设备码（/api/auth/device）"
+    },
+    {
+      "id": "logout",
+      "names": {
+        "zh": "退出登录",
+        "en": "Sign out"
+      },
+      "auth": "required",
+      "endpoint": {
+        "method": "POST",
+        "path": "/api/auth/logout"
+      },
+      "pendingIntent": null,
+      "optimistic": false,
+      "idempotency": "idempotent",
+      "description": "清 session cookie 并撤销 token"
+    }
+  ],
+  "notYet": [
+    "share/copy/later/block/translate local actions",
+    "full failure receipt & rollback map",
+    "all pending resume handlers"
+  ]
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Zero-dependency behavior checks for the design-system P1 seed. */
-import { readFileSync, writeFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -121,5 +121,26 @@ try {
   gres = spawnSync(node, [gestureBuild, '--out', join(gdir, 'out.js')], { encoding: 'utf8' });
   check('P5a: build-gestures deterministic', gres.status === 0 && readFileSync(join(gdir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/gestures.js'), 'utf8'));
 } finally { rmSync(gdir, { recursive: true, force: true }); }
+
+/* P5b actions seed */
+const actions = JSON.parse(readFileSync(join(root, 'design-system/libraries/actions/manifest.json'), 'utf8'));
+const pendingSrc = readFileSync(join(root, 'site/app.js'), 'utf8');
+const pendingBlock = pendingSrc.match(/const PENDING_INTENTS = \{([\s\S]*?)\n\};/)?.[1] || '';
+const pendingKeys = [...pendingBlock.matchAll(/^  ([a-z0-9]+): \{ valid:/gm)].map((m) => m[1]);
+const ttlMatch = pendingSrc.match(/const PENDING_TTL = ([0-9 *]+);/);
+check('P5b: 11 actions, 9 intents, every intent mapped, API endpoints exist', actions.actions.length === 11 && actions.pending.intentTypes.length === 9 && pendingKeys.length === 9 && pendingKeys.every((k) => actions.actions.some((a) => a.pendingIntent === k)) && actions.actions.every((a) => !a.endpoint || existsSync(join(root, 'site/functions/api', a.endpoint.path.replace(/^\/api\//, '') + '.js'))));
+check('P5b: pending TTL and intent types match live app.js PENDING_INTENTS', ttlMatch && Function('return ' + ttlMatch[1])() === actions.pending.ttlMs && [...actions.pending.intentTypes].sort().join(',') === [...pendingKeys].sort().join(','));
+const actionBuild = join(root, 'design-system/build-actions.mjs');
+let ares = spawnSync(node, [actionBuild, '--check'], { encoding: 'utf8' });
+check('P5b: build-actions --check passes (11 actions, 9 intents, endpoints + TTL parity + drift)', ares.status === 0 && /PASS design actions check: 11 actions, 9 intents/.test(ares.stdout), (ares.stderr || ares.stdout).slice(0, 300));
+const adir = mkdtempSync(join(tmpdir(), 'gg-ds-actions-'));
+try {
+  const out = join(adir, 'actions.js');
+  writeFileSync(out, readFileSync(join(root, 'design-system/generated/actions.js'), 'utf8') + '\n/* tampered */\n');
+  ares = spawnSync(node, [actionBuild, '--check', '--out', out], { encoding: 'utf8' });
+  check('P5b: build-actions --check rejects drift', ares.status !== 0 && /drift/.test(ares.stderr), (ares.stderr || ares.stdout).slice(0, 200));
+  ares = spawnSync(node, [actionBuild, '--out', join(adir, 'out.js')], { encoding: 'utf8' });
+  check('P5b: build-actions deterministic', ares.status === 0 && readFileSync(join(adir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/actions.js'), 'utf8'));
+} finally { rmSync(adir, { recursive: true, force: true }); }
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');
