@@ -5150,3 +5150,13 @@ html.perf-lite .carousel .slide::before, html.perf-lite .news-media::before { fi
 html.perf-lite #feed, html.perf-lite #topbar { mask-image:none !important; -webkit-mask-image:none !important; }
 html.perf-lite :root { transition:none !important; }
 html.perf-lite * { filter:none !important; text-shadow:none !important; }
+
+/* v214 settings icon slot: every row type shares 20px slot */
+.settings-row > svg { width:20px; height:20px; flex:none; display:block; }
+.settings-row > span { flex:1; min-width:0; }
+.menu-row > svg, .settings-row-btn > svg, .settings-row > svg { align-self:center; }
+/* v214 scroll shadow flicker: shadow constant while scrolling,
+   perf-lite already strips it; toggling none/restore every swipe
+   flashed. Final layer wins over feed-scrolling rules. */
+body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: var(--card-drop); }
+html.perf-lite body.feed-scrolling .card .media, html.perf-lite body.feed-scrolling .news-media { box-shadow:none !important; }

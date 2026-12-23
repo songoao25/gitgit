@@ -4,7 +4,7 @@
    Allowlisted read-only public paths are fetched server-side via
    Cloudflare (reachable) with one retry + edge cache. No token,
    no private data: login/mutations stay on official session APIs. */
-import { json, ghFetch, strictQuery, privateGetAllowed, getSession } from "../_lib/session.js";
+import { json, ghFetch, strictQuery, privateGetAllowed, getSession, chargeIp, rateLimitedResponse } from "../_lib/session.js";
 
 const ALLOW = [
   /^\/repos\/[\w.-]+\/[\w.-]+$/,
@@ -20,6 +20,9 @@ export async function onRequestGet({ request, env }) {
   const p = q?.get("p") || "";
   if (!q || p.length > 600 || p.includes("..") || !ALLOW.some((re) => re.test(p)))
     return json({ error: "bad path" }, 400);
+  /* v214 search限流: proxy had no brake; search costs 6, reads 2 */
+  const retry = chargeIp(request, "light", p.startsWith("/search/") ? 6 : 2);
+  if (retry !== null) return rateLimitedResponse(retry);
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = await ghFetch(sess?.token || null, p, { timeoutMs: 6000 });
     if (r.ok) {

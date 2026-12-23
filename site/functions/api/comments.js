@@ -368,6 +368,13 @@ async function commentsPost({ request, env }) {
         `DELETE FROM comment_reports WHERE comment_id=? AND EXISTS
          (SELECT 1 FROM comments WHERE id=? AND uid=? AND status='deleted')`)
         .bind(id, id, sess.uid),
+      /* v214 orphan cascade: deleting a root purges its replies in
+         the same batch — no invisible orphan rows left counting */
+      env.DB.prepare(
+        `UPDATE comments SET status='deleted', body='', avatar='', reports=0
+         WHERE parent_id=? AND status<>'deleted' AND EXISTS
+         (SELECT 1 FROM comments WHERE id=? AND uid=? AND status='deleted' AND parent_id IS NULL)`)
+        .bind(id, id, sess.uid),
     ]);
     return json({ ok: !!res.meta.changes });
   }

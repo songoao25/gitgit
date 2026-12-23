@@ -795,7 +795,10 @@ export async function coalescePrivate(key, ttlMs, producer, charge = null) {
     promise.then((r) => {
       entry.done = true;
       entry.exp = Date.now() + Math.max(0, ttlMs);
-      if (ttlMs <= 0 || r.status >= 400 || entry.dead) drop();
+      /* v214 coalesce429: a 200 body carrying rate_limited (auth/me
+         legs) must not replay from TTL cache with stale retry_after */
+      if (ttlMs <= 0 || r.status >= 400 || entry.dead ||
+          r.text.includes('"rate_limited":true')) drop();
     }, () => { entry.done = true; drop(); });
     if (privateSlots.size > 512) {
       /* v192 evict only completed+expired entries: deleting an

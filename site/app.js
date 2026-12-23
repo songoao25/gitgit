@@ -4501,11 +4501,13 @@ function renderMarkdown(md, detail, nested = false) {
       const posterAttr=poster?' poster="'+esc(mediaSrc(readmeResolve(poster,detail)))+'"':""; // README video poster (v39 guard is carousel-only)
       if (safe) html.push(`<video class="md-video" src="${esc(safe)}"${posterAttr} controls preload="metadata" playsinline></video>`);
       continue; }
-    const imgTag=line.match(/<img\b[^>]*>/i);
-    if (imgTag && mdAttr(imgTag[0],"src") && line.replace(/<[^>]+>/g,"").trim()==="") {
-      const src=mdAttr(imgTag[0],"src"), badge=/shields\.io|badge/i.test(src);
-      const attrs=mdImgAttrs(imgTag[0]);
-      html.push(`<p class="${badge?"md-badges":""}"><img class="${badge?"md-badge":"md-img"}${attrs.cls}"${attrs.style} src="${esc(mediaSrc(readmeResolve(src,detail)))}" alt="${esc(mdAttr(imgTag[0],"alt"))}" loading="lazy" data-err="remove"></p>`); i++; continue; }
+    const imgTags=[...line.matchAll(/<img\b[^>]*>/gi)].map(m=>m[0]).filter(t=>mdAttr(t,"src"));
+    if (imgTags.length && line.replace(/<[^>]+>/g,"").trim()==="") {
+      /* v214 multi-img line: every img renders with its own alt,
+         old code kept only the first and dropped the rest */
+      const badge=imgTags.every(t=>/shields\.io|badge/i.test(mdAttr(t,"src")));
+      html.push(`<p class="${badge?"md-badges":""}">${imgTags.map(t=>{const src=mdAttr(t,"src"),attrs=mdImgAttrs(t);
+        return `<img class="${/shields\.io|badge/i.test(src)?"md-badge":"md-img"}${attrs.cls}"${attrs.style} src="${esc(mediaSrc(readmeResolve(src,detail)))}" alt="${esc(mdAttr(t,"alt"))}" loading="lazy" data-err="remove">`;}).join("")}</p>`); i++; continue; }
     const alignBlock=line.match(/^\s*<(p|div|h[1-6]|center)\b([^>]*)>([\s\S]*?)(?:<\/\1>\s*)?$/i);
     if (alignBlock && (/align\s*=/i.test(alignBlock[2]) || alignBlock[1].toLowerCase()==="center")) {
       const align=(mdAttr("<x "+alignBlock[2]+">","align")||"center").toLowerCase();
@@ -4920,12 +4922,13 @@ function renderChannels() {
     lastX = x; lastT = now;
     if (!horizontal) {
       const lock = GestureArbiter.lock(mx, my);
-      if (lock === "y" && Math.abs(my) > 24) { tracking = false; feedEl.style.transform = ""; return; }
+      if (lock === "y" && Math.abs(my) > 24 && Math.abs(my) > Math.abs(mx) * 1.5) { tracking = false; feedEl.style.transform = ""; return; } /* v214 diagonal swipe not killed early */
       if (lock === "x" && Math.abs(mx) > 16) {
         if (!GestureArbiter.steal("channel", chanId)) {
           tracking = false; return;
         }
         horizontal = true;
+        sx = x; /* v214 lock compensation: dx starts at 0, no 16px jump */
       } else return;
     }
     dx = mx;
@@ -6926,7 +6929,7 @@ function openCardMenu(it, card) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=213");
+  const { qrMatrix } = await import("/qr.js?v=214");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

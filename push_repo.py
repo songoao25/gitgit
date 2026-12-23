@@ -151,7 +151,7 @@ FILES = [
     # guards CI crashed ENOENT on every push while local runs passed.
     "push_repo.py", "shot-v119.mjs", "shot-v120.mjs", "shot-v121.mjs", "shot-v122.mjs", "shot-v123.mjs", "shot-v124.mjs", "shot-v125.mjs", "shot-v126.mjs", "shot-v127.mjs", "shot-v128.mjs", "shot-v129.mjs", "shot-v130.mjs", "shot-v131.mjs", "shot-v132.mjs", "shot-v133.mjs", "shot-v134.mjs", "shot-v135.mjs",
     "tests/server-behavior.mjs", "scripts/feed-logic.mjs",
-    "tests/feed-logic.mjs", "shot-rotate-v196.mjs", "shot-rotate-v197.mjs", "shot-rotate-v198.mjs", "shot-rotate-v199.mjs", "shot-rotate-v200.mjs", "shot-rotate-v201.mjs", "shot-rotate-v202.mjs", "shot-rotate-v203.mjs", "shot-rotate-v204.mjs", "shot-rotate-v205.mjs", "shot-rotate-v207.mjs", "shot-rotate-v208.mjs", "shot-rotate-v209.mjs", "shot-rotate-v210.mjs", "shot-rotate-v211.mjs",
+    "tests/feed-logic.mjs", "shot-rotate-v196.mjs", "shot-rotate-v197.mjs", "shot-rotate-v198.mjs", "shot-rotate-v199.mjs", "shot-rotate-v200.mjs", "shot-rotate-v201.mjs", "shot-rotate-v202.mjs", "shot-rotate-v203.mjs", "shot-rotate-v204.mjs", "shot-rotate-v205.mjs", "shot-rotate-v207.mjs", "shot-rotate-v208.mjs", "shot-rotate-v209.mjs", "shot-rotate-v210.mjs", "shot-rotate-v211.mjs", "shot-rotate-v214.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)
@@ -405,6 +405,11 @@ for attempt in range(5 if not no_change else 0):
             pushed_commit = commit["sha"]  # v189 lost-response success
             print("ref reconciled: head already at our commit")
             break
+    if s == 404:
+        # v214 push404: transient 404 on ref PATCH (replication lag)
+        # reconciles like 422 instead of aborting the whole push
+        print("ref 404 transient; rebuilding on fresh parent")
+        continue
     if s != 422:
         sys.exit(f"PUSH FAILED ref update {s}: {ref}")
     print("head moved during push (feed bot?); rebuilding on fresh parent")
