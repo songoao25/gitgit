@@ -4,6 +4,7 @@
    load could pair a current index with three-versions-old JS/CSS.
    API requests always go to network; feed.json is network-first below. */
 const CACHE = "gitgit-shell-v244";
+const FEED_CACHE = "gitgit-feed"; /* v244 pool SWR, survives shell bumps */
 const SHELL = ["/", "/styles.css?v=244", "/app.js?v=244", "/manifest.webmanifest?v=244", "/favicon.svg?v=244", "/icon-180.png?v=244"];
 
 self.addEventListener("install", (e) => {
@@ -12,7 +13,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== FEED_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -26,7 +27,16 @@ self.addEventListener("fetch", (e) => {
          index freezes at SW-install time and any index-only change
          (meta/inline theme script) pairs old index with old ?v= assets
          offline, the v162 mismatch through another door. */
-      fetch(e.request).then(async (res) => {
+      /* v244 CN direct: network-first but degrade to the cached shell
+         if the network has not answered in 900ms — a slow CN connect
+         no longer blanks the first screen. */
+      Promise.race([
+        fetch(e.request),
+        new Promise((resolve) => setTimeout(async () => {
+          const hit = await caches.match("/").catch(() => null);
+          if (hit) resolve(hit);
+        }, 900)),
+      ]).then(async (res) => {
         if (res.status === 200 && res.type === "basic") {
           /* v179: only write back an index whose ?v= matches THIS
              shell — a newer index in an older cache pairs v179 HTML
@@ -56,21 +66,48 @@ self.addEventListener("fetch", (e) => {
   /* v176: feed.json (~600KB, hourly) is not a shell asset — caching it
      here bloats the shell cache until the shell itself is evicted.
      Browsers fetch the fresher raw pool first anyway. */
+  /* v244 feed SWR in its OWN cache (supersedes v176 shell exclusion):
+     answer the pool instantly from cache, refresh behind; explicit
+     reload/no-cache (pull-refresh force) goes to network. */
+  if (url.pathname === "/feed.json") {
+    const bypass = e.request.cache === "reload" || e.request.cache === "no-cache";
+    e.respondWith((async () => {
+      const cache = await caches.open(FEED_CACHE);
+      const hit = bypass ? null : await cache.match("/feed.json");
+      const net = fetch(e.request).then((res) => {
+        if (res.status === 200 && res.type === "basic")
+          cache.put("/feed.json", res.clone()).catch(() => {});
+        return res;
+      });
+      if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+      return net.catch(async () =>
+        (await cache.match("/feed.json")) || Response.error());
+    })());
+    return;
+  }
   const cacheable = /\.(?:js|css|webmanifest|svg|png)$/.test(url.pathname)
     && url.pathname !== "/feed.json"
     && !url.pathname.startsWith("/download/")
     && !e.request.headers.has("range");
-  e.respondWith(
-    fetch(e.request).then((res) => {
+  /* v244 cache-first for versioned immutable assets: repeat visits
+     render with zero network wait on a slow CN link (before, every
+     asset fetch went network-first despite immutable caching).
+     Exact-version match only (v179). */
+  e.respondWith((async () => {
+    if (cacheable) {
+      const hit = await caches.match(e.request);
+      if (hit) return hit;
+    }
+    try {
+      const res = await fetch(e.request);
       if (cacheable && res.status === 200 && res.type === "basic") {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       }
       return res;
-    }).catch(() => cacheable
-      /* v179 exact-version match only: ignoreSearch fed old-version
-         app/css to a new index offline */
-      ? caches.match(e.request)
-      : Response.error())
-  );
+    } catch {
+      return cacheable ? (await caches.match(e.request)) || Response.error()
+        : Response.error();
+    }
+  })());
 });
