@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:55:24+08:00",
+  "method": "ego-browser 2.3.1 on https://gitgit.songsong.win/ (deployed)",
+  "servedHref": "https://gitgit.songsong.win/styles.css?v=258",
+  "vars": {
+    "caption": "",
+    "meta": "",
+    "body-s": "",
+    "body": "",
+    "body-l": "",
+    "title-s": "",
+    "title": "",
+    "display": ""
+  },
+  "conclusion": "Deployed site still serves styles.css?v=258 at capture time; :root --t-* computed values are empty and no .card was present. Therefore v259 typography tokens are verified only against origin/main v259 site/styles.css cascade in tests, NOT against deployed computed styles. Re-run computed probe after v259 deployment."
+}

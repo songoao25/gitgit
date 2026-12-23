@@ -1,17 +1,18 @@
 {
-  "$description": "gitgit 语义令牌 P1 种子（draft）。手工值来自 live v255 的 html[data-theme] 最终级联；未接入站点运行时。",
+  "$description": "gitgit 语义令牌种子（draft）：color/radius（P1 seed）+ fontSize（v259 readability system 8 级字号）。未接入站点运行时。",
   "version": "0.1.0",
   "status": "draft-p1-seed",
   "owner": "Muse (values) / DSH (schema+generator)",
   "meta": {
-    "baseline": "site/styles.css @ 4a1041e / v255; src active cascade html[data-theme=\"dark\"] and html[data-theme=\"light\"] (v28) + v14 star/success + :root danger",
+    "baseline": "site/styles.css @ v255/v259; color/radius 来自显式 html[data-theme] 最终级联；fontSize 来自 v259 :root --t-* 字号阶梯",
     "notWired": "本文件尚未被 site 引用；site/design/tokens.css 集成需 Muse 执行。",
     "defaultMode": "dark",
     "knownCascadeProof": "values verified against site/styles.css @ v255: explicit dark v28 L2238-2248, explicit light v28 L2249-2259, danger L5601-5603, light amb L5661-5663, root dark amb L5660 (lower specificity than html[data-theme=dark])",
     "ambientDynamic": "--amb-a/b/c 由 site/app.js L2635 运行时 root.style.setProperty 覆盖；live theme probe 显示仅手动切 data-theme 不会重算 inline amb。tokens 中的值是 CSS fallback，不参与 52 项静态 computed 等式。",
     "computedEvidence": "design-system/evidence/live-v257-computed.json (ego-browser, live v257)",
     "preBootFallbackDelta": "无 data-theme 时 media light 的 --muted/#656d76、--star/#bf8700 与显式 html[data-theme=light] 的 #59636e/#9a6700 不同；live v257 真浏览器首屏实测（OS dark）会写 data-theme=dark、pref=system，因此普通运行走显式主题，差异仅存在于 JS 未写 attribute 的预启动回退。tokens.css 生成物以 :root:not([data-theme=\"dark\"]) 保护 media-light；接入后仍需验证首屏无闪。",
-    "themeProbeEvidence": "design-system/evidence/live-v257-theme-probe.json"
+    "themeProbeEvidence": "design-system/evidence/live-v257-theme-probe.json",
+    "typographyEvidence": "v259 site/styles.css :root --t-caption:13px;--t-meta:14px;--t-body-s:15px;--t-body:16px;--t-body-l:17px;--t-title-s:18px;--t-title:21px;--t-display:30px"
   },
   "tokens": {
     "color": {
@@ -227,6 +228,96 @@
         "$type": "dimension",
         "$value": "999px",
         "$description": "圆角层级 pill（v27 现行值）"
+      }
+    },
+    "fontSize": {
+      "caption": {
+        "$type": "dimension",
+        "$value": "13px",
+        "$description": "说明/次级标签（v259 --t-caption）",
+        "$extensions": {
+          "com.gitgit.source": {
+            "cssVar": "--t-caption",
+            "version": "v259"
+          }
+        }
+      },
+      "meta": {
+        "$type": "dimension",
+        "$value": "14px",
+        "$description": "元信息、标签、统计（v259 --t-meta）",
+        "$extensions": {
+          "com.gitgit.source": {
+            "cssVar": "--t-meta",
+            "version": "v259"
+          }
+        }
+      },
+      "body-s": {
+        "$type": "dimension",
+        "$value": "15px",
+        "$description": "小正文（v259 --t-body-s）",
+        "$extensions": {
+          "com.gitgit.source": {
+            "cssVar": "--t-body-s",
+            "version": "v259"
+          }
+        }
+      },
+      "body": {
+        "$type": "dimension",
+        "$value": "16px",
+        "$description": "正文基准（v259 --t-body）",
+        "$extensions": {
+          "com.gitgit.source": {
+            "cssVar": "--t-body",
+            "version": "v259"
+          }
+        }
+      },
+      "body-l": {
+        "$type": "dimension",
+        "$value": "17px",
+        "$description": "大正文（v259 --t-body-l）",
+        "$extensions": {
+          "com.gitgit.source": {
+            "cssVar": "--t-body-l",
+            "version": "v259"
+          }
+        }
+      },
+      "title-s": {
+        "$type": "dimension",
+        "$value": "18px",
+        "$description": "小标题/卡片 hook（v259 --t-title-s）",
+        "$extensions": {
+          "com.gitgit.source": {
+            "cssVar": "--t-title-s",
+            "version": "v259"
+          }
+        }
+      },
+      "title": {
+        "$type": "dimension",
+        "$value": "21px",
+        "$description": "标题（v259 --t-title）",
+        "$extensions": {
+          "com.gitgit.source": {
+            "cssVar": "--t-title",
+            "version": "v259"
+          }
+        }
+      },
+      "display": {
+        "$type": "dimension",
+        "$value": "30px",
+        "$description": "展示级标题（v259 --t-display）",
+        "$extensions": {
+          "com.gitgit.source": {
+            "cssVar": "--t-display",
+            "version": "v259"
+          }
+        }
       }
     }
   },
