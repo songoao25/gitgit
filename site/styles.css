@@ -6104,4 +6104,21 @@ html[data-theme="light"] .readme-box{background:color-mix(in srgb,var(--amb-b) 7
 /* v254 profile quiet note */
 .list-note.quiet-note{border:0;background:none;padding:var(--sp-4) var(--sp-16);font-size:var(--sp-12);opacity:.65;text-align:center}
 
-/* v254 */
+/* v255 smart-card text never overflows its column (real progress
+   screenshot: "Jupyter Notebook" clipped to "Jupyter No" — v250
+   fill enlargement raised stat type to 56px/40px over the v230
+   no-wrap rule, so a two-word language in a 1/3 column overflowed).
+   System: numeric stats stay display-size but container-capped;
+   text stats step down by container width and wrap at word
+   boundaries (never mid-word, never clipped); every smart-slide
+   text node is width-capped and wraps inside the plate. */
+.info-slide{overflow:hidden}
+.info-slide>*{max-width:100%;min-width:0}
+.info-stat-grid b{max-width:100%}
+.info-stat-grid>span:not(.info-stat-text) b{font-size:clamp(26px,7cqw,48px)}
+.info-stat-text b{font-size:clamp(15px,4.8cqw,26px);line-height:1.15;white-space:normal;overflow-wrap:break-word;word-break:normal;text-wrap:balance}
+.info-hook p,.slide-fallback .fb-name,.slide-fallback .fb-hook{max-width:100%;overflow-wrap:break-word}
+.info-label{max-width:100%;overflow-wrap:break-word}
+.info-meta-row span{max-width:100%;overflow-wrap:break-word}
+.info-topics .topic-chip{flex:none;height:auto;min-height:34px;white-space:normal;overflow-wrap:break-word;text-align:left}
+@media (max-height:500px){.info-stat-text b{font-size:clamp(14px,4.2cqw,22px)}}

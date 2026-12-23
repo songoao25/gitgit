@@ -255,6 +255,33 @@ async function shot(name, viewport, theme, lang, target) {
         return els.map((el)=>{ el.classList.add("unknown");
           const o=parseFloat(getComputedStyle(el).opacity);
           el.classList.remove("unknown"); return o; }); })(),
+      /* v255 smart-card text overflow audit: every text node on
+         every smart slide of the settled card must fit its box
+         (scrollWidth<=clientWidth) and stay inside the slide;
+         plus the exact real-device fixture "Jupyter Notebook"
+         swapped into the language stat and measured, restored. */
+      v255: (() => { const bad=[];
+        const slides=[...(card?.querySelectorAll(".info-slide,.slide-fallback")||[])];
+        const scan=(root,tag)=>{ root.querySelectorAll("b,p,span,code,small").forEach((el)=>{
+          if(!el.textContent.trim()||el.children.length) return;
+          const rg=document.createRange(); rg.selectNodeContents(el);
+          const tw=rg.getBoundingClientRect().width;
+          /* topic-chip ::after touch expansion inflates scrollWidth
+             by design; text range is the overflow truth */
+          if(tw>el.clientWidth+1) bad.push(tag+":"+el.className+":"+el.textContent.trim().slice(0,24)+":"+Math.round(tw)+">"+el.clientWidth); }); };
+        slides.forEach((s)=>scan(s,"real"));
+        const lang=card?.querySelector(".info-stat-text b");
+        let fixture=null;
+        if(lang){ const orig=lang.textContent; lang.textContent="Jupyter Notebook";
+          const grid=lang.closest(".info-stat-grid")?.getBoundingClientRect();
+          const r=lang.getBoundingClientRect();
+          fixture={scrollW:lang.scrollWidth,clientW:lang.clientWidth,
+            insideGrid:grid?r.right<=grid.right+1:null,
+            font:parseFloat(getComputedStyle(lang).fontSize)};
+          if(lang.scrollWidth>lang.clientWidth+1||fixture.insideGrid===false)
+            bad.push("fixture:Jupyter Notebook:"+lang.scrollWidth+">"+lang.clientWidth);
+          lang.textContent=orig; }
+        return { bad, fixture, slides:slides.length }; })(),
       /* v252 topbar blur both themes + install cmd full/copy */
       v252: (() => { const tb=document.querySelector("#topbar");
         const cs=tb?getComputedStyle(tb):null;
@@ -292,6 +319,7 @@ async function shot(name, viewport, theme, lang, target) {
   if (v232Bad) { console.log("V232 GEOMETRY FAIL", name, JSON.stringify({ind:info.ind,v232:info.v232})); process.exitCode=1; await ctx.close(); return; }
   const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo && info.v250.fill < 0.72);
   if (v250Bad) { console.log("V250 CAROUSEL/FILL FAIL", name, JSON.stringify(info.v250)); process.exitCode=1; await ctx.close(); return; }
+  if (info.v255.bad.length) { console.log("V255 SMART TEXT OVERFLOW FAIL", name, JSON.stringify(info.v255)); process.exitCode=1; await ctx.close(); return; }
   if (info.v251.some((o)=>o < 1)) { console.log("V251 UNKNOWN OPACITY FAIL", name, JSON.stringify(info.v251)); process.exitCode=1; await ctx.close(); return; }
   const v252Bad = (viewport.width < 1024 && !String(info.v252.blur).includes("blur")) ||
     (info.v252.hasCmd && (info.v252.cmdWrap !== "pre-wrap" || !info.v252.cmdCopy));
@@ -551,7 +579,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     const desk = w>=1024;
     if (g.chips.length<10 || g.chips.slice(0,3).some(c=>c.left<0||c.right>w+1||(!desk&&c.right>g.authL-2)) ||
         g.bottomGap>235 || Math.abs(g.bottomGap-g.topGap)>90 ||
-        g.statWs!=="nowrap" || !g.statFits || g.overflow>1) {
+        !g.statFits /* v255: wrap at word boundary, fits is the contract (was nowrap, which clipped Jupyter Notebook) */ || g.overflow>1) {
       console.log("V230 NARROW GEOMETRY FAIL", w, h); process.exitCode=1;
     }
     if (w===640) await pg.screenshot({ path: path.join(shotDir, `v${VER}-narrow-en-dark.png`) });
