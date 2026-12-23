@@ -50,7 +50,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", topChannels: "顶栏分区", topChannelsNote: "热门、关注、资讯固定显示，其余分区自由开关；手机顶栏横滑、桌面左侧栏同步", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，通过后公开显示", newsNoArticle: "全文没抓到，先看摘要或阅读原文", commentsTruncated: () => "更早的评论还没显示", followingPartial: "部分关注作者没刷出来，先看这些", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", topChannels: "顶栏分区", topChannelsNote: "热门、关注、资讯固定显示，其余分区自由开关；手机顶栏横滑、桌面左侧栏同步", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，通过后公开显示", newsNoArticle: "全文未抓到，以下为摘要；完整内容见阅读原文", commentsTruncated: () => "更早的评论还没显示", followingPartial: "部分关注作者没刷出来，先看这些", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -113,7 +113,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", topChannels: "Top partitions", topChannelsNote: "Hot, Following and News always show; toggle the rest. Phone strip and desktop sidebar stay in sync", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — public after approval", newsNoArticle: "Full text unavailable — read the summary or the original", commentsTruncated: () => "Earlier comments aren't shown yet", followingPartial: "Some followed authors failed to load", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", topChannels: "Top partitions", topChannelsNote: "Hot, Following and News always show; toggle the rest. Phone strip and desktop sidebar stay in sync", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — public after approval", newsNoArticle: "Full text unavailable — summary below; see the original for the full article", commentsTruncated: () => "Earlier comments aren't shown yet", followingPartial: "Some followed authors failed to load", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -1603,8 +1603,16 @@ function wireTranslate(textEl, original, onTranslated, prio = 3) {
   original = decodeEnt(original);
   if (!textEl || textEl.dataset.readmeLoaded || !needsTranslate(original) || !trSettings().auto) return;
   textEl.dataset.trOriginal = original;
-  const gen = ++trGen; textEl.dataset.trGen = String(gen);
   textEl.dataset.trKey = trCacheKey(textLang(original) || "", trTargetCode(), original);
+  /* v232 cache hit paints translated synchronously — a card
+     pre-translated while adjacent never flashes original then
+     jumps when swiped to */
+  const hit = trCacheGet(textEl.dataset.trKey);
+  if (hit) { textEl.dataset.trTranslated = decodeEnt(hit);
+    trSetState(textEl, "done"); revealTrToggle(textEl);
+    textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated;
+    onTranslated?.(); return; }
+  const gen = ++trGen; textEl.dataset.trGen = String(gen);
   trSetState(textEl, "pending");
   translateText(original, { prio,
     alive: () => textEl.isConnected && textEl.dataset.trGen === String(gen) })
@@ -1696,7 +1704,7 @@ function wireNewsZh(textEl, original, quiet, prio = 3) {
       revealTrToggle(textEl); /* v200 */
       textEl.textContent = trShowOriginal() ? original : textEl.dataset.trTranslated; })
     .catch(() => { if (textEl.dataset.trGen !== String(gen)) return;
-      if (n < 1 && prio <= 1) attempt(n + 1); /* v187 no retry storm */
+      if (n < 2 && prio <= 1) setTimeout(() => attempt(n + 1), 600 * (n + 1)); /* v232 news title/body must land translated */
       else { textEl.classList.remove("tr-pending", "tr-pending-quiet");
         trSetState(textEl, "failed");
         /* v202 failure restores the original, never replaces it
@@ -1734,7 +1742,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.7.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.8.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -2346,6 +2354,10 @@ function wireCarousel(card, it) {
   let drag = null;
   track.addEventListener("touchstart", (e) => {
     if (drag) return; /* v189 second finger never hijacks */
+    /* v232 zone map: screen-edge touches belong to channel swipe,
+       carousel must not also track them (mutual exclusion) */
+    const ex = e.touches[0].clientX;
+    if (ex < 28 || ex > innerWidth - 28) return;
     pauseUntil = Date.now() + 7000;
     const t = e.touches[0];
     drag = { id: t.identifier, x: t.clientX, y: t.clientY, sl: track.scrollLeft, horiz: false, t0: performance.now(), lx: t.clientX, vel: 0 };
@@ -2855,9 +2867,19 @@ const observer = new IntersectionObserver((entries) => {
         else wireTranslate(el, el.dataset.trOriginal, null, i ? 1 : 0);
       }
     });
-    for (const near of [cards[idx - 1], cards[idx + 1]])
-      near?.querySelectorAll("[data-tr-key]").forEach((el) =>
-        trPromote(el.dataset.trKey, 2));
+    /* v232 pre-translate adjacent cards at P1 (next first) and
+       re-enqueue shed/failed ones, so swipe lands already译 */
+    for (const near of [cards[idx + 1], cards[idx - 1], cards[idx + 2]])
+      near?.querySelectorAll("[data-tr-key]").forEach((el, i) => {
+        trPromote(el.dataset.trKey, 1);
+        if (el.dataset.trState === "failed" && el.dataset.trOriginal) {
+          const nFull = near.dataset.full;
+          if (itemByFull.get(nFull)?.kind === "news")
+            wireNewsZh(el, el.dataset.trOriginal,
+              el.classList.contains("news-summary"), 1);
+          else wireTranslate(el, el.dataset.trOriginal, null, 1);
+        }
+      });
     kickCarousel(60); /* v184 new settled card: dwell starts now */
     ambFromCard(card);
     /* v207 settle heavy work (rail rebuild/counts) deferred past
@@ -2934,7 +2956,7 @@ const observer = new IntersectionObserver((entries) => {
   ind.innerHTML = `<span class="spinner"></span>`;
   document.body.appendChild(ind);
   const spin = ind.querySelector(".spinner");
-  let startY = 0, pull = 0, active = false, refreshing = false, armed = false, ptrId = null; /* v189 */
+  let startX = 0, startY = 0, pull = 0, active = false, refreshing = false, armed = false, ptrId = null; /* v189 */
   const setPull = (px) => {
     const prog = Math.min(1, px / 64);
     ind.classList.toggle("visible", px > 0);
@@ -2963,7 +2985,7 @@ const observer = new IntersectionObserver((entries) => {
     if (feedEl.scrollTop <= 0 && !refreshing && currentView === "home" && feedMode === "home" /* v134 PTR never replaces author/topic/list feed */
         && GestureArbiter.claim("ptr", e.touches[0].identifier)) {
       ptrId = e.touches[0].identifier;
-      startY = e.touches[0].clientY; pull = 0; active = true;
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY; pull = 0; active = true;
       ind.classList.remove("settling");
     }
   }, { passive: true });
@@ -2972,6 +2994,10 @@ const observer = new IntersectionObserver((entries) => {
     if (!GestureArbiter.heldBy("ptr")) { active = false; pull = 0; hide(); return; }
     const t = [...e.touches].find((x) => x.identifier === ptrId); if (!t) return; /* v189 */
     const dy = t.clientY - startY;
+    /* v232 diagonal/horizontal: ptr yields, channel/carousel own x */
+    if (Math.abs(t.clientX - startX) > 14 && Math.abs(t.clientX - startX) > Math.abs(dy)) {
+      active = false; pull = 0; GestureArbiter.release("ptr", ptrId); ptrId = null; hide(); return;
+    }
     if (dy <= 0 || feedEl.scrollTop > 0) { pull = 0; setPull(0); return; }
     pull = Math.min(110, dy * 0.45); /* rubber band */
     setPull(pull);
@@ -4137,7 +4163,7 @@ function renderDetailRail(it) {
           ${x.t === "video" ? `<video src="${esc(mediaSrc(x.u))}" muted loop playsinline preload="metadata" data-load="gallery" data-err="gallery"></video>`
             : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
           <figcaption>${esc(mediaKindLabel(x))}</figcaption></figure>`).join("")}</div></div>
-      <div class="detail-rail-sec"><h4>README ${readmeLabelHtml(d)}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div></div>
+      <div class="detail-rail-sec"><h4>${LANG === "zh" ? "智能总结" : "Summary"}</h4><div id="drSummary" class="readme-summary">${esc(readmeSummaryText(d))}</div><details class="readme-fold" id="drReadmeFold"><summary>README ${readmeLabelHtml(d)}</summary><div id="drReadme" class="readme-summary"></div></details></div>
       <div class="detail-rail-sec"><h4>${T.whoFor}</h4><div class="who-tags">${whoFor(d).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
         ${displayTopics(d, smartTagEntries(d).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(d, smartTagEntries(d).map((x) => x.key)).slice(0, 8).map((t) => `<button class="topic topic-link" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}</div>
       ${d.install ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
@@ -4164,7 +4190,10 @@ function renderDetailRail(it) {
     if (keepReadme) rail.querySelector("#drSummary").replaceWith(keepReadme);
     else {
       wireTranslate(rail.querySelector("#drSummary"), readmeSummaryText(d), null, 2); /* v200 summary never drives README label */
-      loadReadmeInto(rail.querySelector("#drSummary"), d); /* v145 desktop rail README full text, same as sheet */
+      rail.querySelector("#drReadmeFold")?.addEventListener("toggle", (e) => {
+        if (e.target.open && !e.target.dataset.loaded) { e.target.dataset.loaded = "1";
+          loadReadmeInto(rail.querySelector("#drReadme"), d); }
+      }); /* v232 rail README folded too */
     }
     if (prevFocusId) rail.querySelector(`#${CSS.escape(prevFocusId)}`)?.focus({ preventScroll: true });
     const cp = rail.querySelector("#drCopy");
@@ -4203,7 +4232,7 @@ function renderNewsRail(it, rail) {
       <a class="btn" id="nrOriginal" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">${T.readOriginal}</a>
     </div>
     <div id="nrGallery">${cover}</div>
-    <div class="detail-rail-sec"><h4>${esc(T.newsBody)}</h4><div class="news-body" id="nrBody">
+    <div class="detail-rail-sec"><h4 id="nrBodyLabel">${esc(LANG === "zh" ? "摘要" : "Summary")}</h4><div class="news-body" id="nrBody">
       ${it.summary ? `<p>${esc(it.summary)}</p>` : ""}
       <p class="news-loading"><span class="spinner"></span><span>${esc(T.newsLoading)}</span></p>
     </div></div>
@@ -4234,6 +4263,7 @@ function renderNewsRail(it, rail) {
       const bodyEl = rail.querySelector("#nrBody");
       const paras = art.paragraphs || [];
       if (bodyEl && paras.length) {
+        const lbl = rail.querySelector("#nrBodyLabel"); if (lbl) lbl.textContent = T.newsBody;
         bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
         bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i], false, i ? 1 : 0));
       } else {
@@ -4488,10 +4518,10 @@ function mdInline(t, detail) {
   const sealed = [];
   const seal = (html) => `\u0001${sealed.push(html) - 1}\u0002`;
   const refUrl = (id) => refs[String(id).trim().toLowerCase().replace(/\s+/g, " ")] || "";
-  const imgTag = (alt, src, badge, attrs = { style: "", cls: "" }) => `<img class="${badge ? "md-badge" : "md-img"}${attrs.cls}"${attrs.style} src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove">`;
+  const imgTag = (alt, src, badge, attrs = { style: "", cls: "" }) => `<img class="${badge ? "md-badge" : "md-img"}${attrs.cls}"${attrs.style} src="${esc(mediaSrc(readmeResolve(String(src).replace(/&amp;/g, "&"), detail)))}" alt="${alt}" loading="lazy" data-err="remove">`;
   const imgHtml = (alt, src, badge) => seal(imgTag(alt, src, badge));
   const linkHtml = (txt, href) => {
-    const raw = String(href || "").trim().replace(/^<|>$/g, "");
+    const raw = String(href || "").trim().replace(/^<|>$/g, "").replace(/&amp;/g, "&"); /* v232 badge &amp; once */
     if (raw.startsWith("#")) {
       let frag = raw.slice(1); try { frag = decodeURIComponent(frag); } catch { /* v186 malformed % anchor must not kill README */ }
       const slug = mdSlug(frag.replace(/-/g, " "));
@@ -4517,17 +4547,17 @@ function mdInline(t, detail) {
     return seal(`<sup class="md-fn-ref"><a href="#md-fn-${esc(mdSlug(key))}" aria-label="${esc(T.footnote(n))}">${n}</a></sup>`); });
   /* safe inline HTML: <a href><img></a>, <a href>text</a>, <img>
      v209 unquoted attrs too: <img src=.github/readme.gif width=100%> */
-  const htmlImgs = (s) => s.replace(/&lt;img\b(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?src=(?:&quot;([^&]*?)&quot;|&#39;([^&]*?)&#39;|([^\s&]+?)(?=[\s&]|&gt;))(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?&gt;/gi,
-    (m, q1, q2, q3) => { const src = q1 ?? q2 ?? q3; const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const htmlImgs = (s) => s.replace(/&lt;img\b(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?src=(?:&quot;((?:[^&]|&amp;)*?)&quot;|&#39;((?:[^&]|&amp;)*?)&#39;|([^\s&]+?)(?=[\s&]|&gt;))(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?&gt;/gi,
+    (m, q1, q2, q3) => { const src = (q1 ?? q2 ?? q3).replace(/&amp;/g, "&"); /* v232 badge & */ const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
       return imgTag(esc(mdAttr(tag, "alt")), src, /shields\.io|badge/i.test(src), mdImgAttrs(tag)); });
-  out = out.replace(/&lt;a\b(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?href=(?:&quot;([^&]*?)&quot;|&#39;([^&]*?)&#39;|([^\s&]+?)(?=[\s&]|&gt;))(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
+  out = out.replace(/&lt;a\b(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?href=(?:&quot;((?:[^&]|&amp;)*?)&quot;|&#39;((?:[^&]|&amp;)*?)&#39;|([^\s&]+?)(?=[\s&]|&gt;))(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
     (m, q1, q2, q3, inner) => linkHtml(htmlImgs(inner).replace(/&lt;\/?(?:strong|b|em|i|code|s|del|u|span)[^&]*?&gt;/gi, ""), q1 ?? q2 ?? q3));
-  out = out.replace(/&lt;img\b(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?src=(?:&quot;([^&]*?)&quot;|&#39;([^&]*?)&#39;|([^\s&]+?)(?=[\s&]|&gt;))(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?&gt;/gi,
-    (m, q1, q2, q3) => { const src = q1 ?? q2 ?? q3; const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  out = out.replace(/&lt;img\b(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?src=(?:&quot;((?:[^&]|&amp;)*?)&quot;|&#39;((?:[^&]|&amp;)*?)&#39;|([^\s&]+?)(?=[\s&]|&gt;))(?:[^&]|&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)*?&gt;/gi,
+    (m, q1, q2, q3) => { const src = (q1 ?? q2 ?? q3).replace(/&amp;/g, "&"); /* v232 badge & */ const tag = m.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
       return seal(imgTag(esc(mdAttr(tag, "alt")), src, /shields\.io|badge/i.test(src), mdImgAttrs(tag))); });
   out = out.replace(/\[!\[([^\]]*)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)(?:\s+(?:&quot;[^&]*&quot;|&#39;[^&]*&#39;))?\)\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()\s]*\))+)\)/g,
     (m, alt, src, href) => { const u = readmeResolve(href, detail, false);
-      return u ? seal(`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(src, detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`) : imgHtml(alt, src, true); });
+      return u ? seal(`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(String(src).replace(/&amp;/g, "&"), detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`) : imgHtml(alt, src, true); });
   out = out.replace(/\[!\[([^\]]*)\]\[([^\]]*)\]\]\[([^\]]+)\]/g,
     (m, alt, sid, hid) => { const s = refUrl(sid || alt), h = refUrl(hid);
       return s && h ? seal(`<a href="${esc(readmeResolve(h, detail, false))}" target="_blank" rel="noopener"><img class="md-badge" src="${esc(mediaSrc(readmeResolve(s, detail)))}" alt="${alt}" loading="lazy" data-err="remove"></a>`) : m; });
@@ -4827,7 +4857,8 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
   const focusCap = replace ? captureFocus(sheetBodyEl) : null; /* v185 */
   openSheet(`
-    <h2 class="detail-title" data-sheet-detail="${esc(detail.full_name)}">${esc(shortHook(detail))}</h2>
+    <h2 class="detail-title" data-sheet-detail="${esc(detail.full_name)}">${esc(detail.name)}</h2>
+    <p class="detail-hook">${esc(shortHook(detail))}</p>
     <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}<span data-star-count="${esc(detail.full_name)}">${fmt(detail.stars)}</span></span><span>${T.fork} <span data-fork-count="${esc(detail.full_name)}">${fmt(detail.forks)}</span></span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
     ${authorRowHTML(detail, "author-card")}
     ${(() => { const slides = carouselSlides(detail).filter((x) => x.u); return `
@@ -4839,8 +4870,9 @@ function renderDetail(detail, keepScroll = false, replace = false) {
           : `<img src="${esc(mediaSrc(x.u))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery">`}
         <figcaption>${esc(mediaKindLabel(x))}</figcaption>
       </figure>`).join("")}</div>`; })()}
-    <p class="sheet-label">README ${readmeLabelHtml(detail)}</p>
+    <p class="sheet-label">${LANG === "zh" ? "智能总结" : "Summary"}</p>
     <div id="detailSummary" class="readme-summary">${esc(readmeSummaryText(detail))}</div>
+    <details class="readme-fold" id="detailReadmeFold"><summary>README ${readmeLabelHtml(detail)}</summary><div id="detailReadme" class="readme-summary"></div></details> /* v232 summary first, README folded */
     <p class="sheet-label sheet-label-tight">${T.whoFor}</p>
     <div class="who-tags">${whoFor(detail).map((t) => `<span class="topic">${esc(t)}</span>`).join("")}</div>
     ${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).length ? `<div class="who-tags">${displayTopics(detail, smartTagEntries(detail).map((x) => x.key)).slice(0, 8).map((t) =>
@@ -4875,7 +4907,10 @@ function renderDetail(detail, keepScroll = false, replace = false) {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openImg(); } });
   });
   const card = feedEl.querySelector(`.card[data-full="${CSS.escape(detail.full_name)}"]`);
-  loadReadmeInto(sheetBodyEl.querySelector("#detailSummary"), detail);
+  sheetBodyEl.querySelector("#detailReadmeFold")?.addEventListener("toggle", (e) => {
+    if (e.target.open && !e.target.dataset.loaded) { e.target.dataset.loaded = "1";
+      loadReadmeInto(sheetBodyEl.querySelector("#detailReadme"), detail); }
+  }); /* v232 README loads on expand, never default full */
   wireTranslate(sheetBodyEl.querySelector("#detailSummary"), readmeSummaryText(detail),
     null, 0); /* v200 README label only from loadReadmeInto */
   wireAuthorRow(sheetBodyEl);
@@ -5018,7 +5053,7 @@ function moveChipIndicator(nav, animate = true) {
     /* underline: text width, 3px, sits under the label */
     ind.style.width = Math.max(16, w - 8) + "px";
     ind.style.height = "3px";
-    ind.style.transform = `translate(${active.offsetLeft + 4}px, ${active.offsetTop + active.offsetHeight - 5}px)`;
+    ind.style.transform = `translate(${active.offsetLeft + 4}px, ${active.offsetTop + active.offsetHeight - 8}px)`; /* v232 underline 5px clear of strip bottom, never clipped */
   }
   nav.classList.add("indicator-ready");
   if (!animate) requestAnimationFrame(() => { ind.style.transition = ""; });
@@ -5099,7 +5134,7 @@ function renderChannels() {
        card area. Carousel drag claims on horizontal direction lock
        in its own handler; vertical pull stays ptr/feed. */
     if (!edge && e.target.closest(".carousel")) return; /* v220 edge zone reachable */
-    if (e.target.closest(".topic-row, .rail-actions, button, a, input")) return;
+    if (!edge && e.target.closest(".topic-row, .rail-actions, button, a, input")) return; /* v232 edge always channel, even over empty-state buttons */
     if (!edge && e.target.closest(".media")) return;
     if (tracking) return; /* v189 second finger */
     if (GestureArbiter.owner && GestureArbiter.owner !== "ptr") return;
@@ -5127,6 +5162,9 @@ function renderChannels() {
         feedEl.style.transform = `translateX(${base}px)`; return;
       } else return;
     }
+    /* v232 one owner: once channel locks horizontal, native
+       vertical feed scroll must not fight the transform */
+    e.preventDefault();
     dx = mx;
     const idx = visibleChannels().indexOf(channel);
     /* v197 discover channels (ai/new/python...) are not in CHANNEL_IDS:
@@ -5134,7 +5172,7 @@ function renderChannels() {
        as edge both ways (rubber band, no jump); chip tap exits. */
     const atEdge = idx < 0 || (dx > 0 && idx <= 0) || (dx < 0 && idx >= visibleChannels().length - 1);
     feedEl.style.transform = `translateX(${base + dx * (atEdge ? 0.25 : 0.92)}px)`;
-  }, { passive: true });
+  }, { passive: false }); /* v232 preventDefault after x-lock */
   const end = (cancelled, e) => {
     if (!tracking) return;
     if (e && ![...e.changedTouches].some((v) => v.identifier === chanId)) return; /* v189 */
@@ -5146,8 +5184,8 @@ function renderChannels() {
     if (horizontal) window.__chanSwipedAt = performance.now(); /* v205 suppress synthetic click */
     if (cancelled || !horizontal) return;
     if (performance.now() - lastT > 80) vel = 0; /* v179 stale-velocity decay */
-    if (Math.abs(dx) < 72 && Math.abs(vel) < 0.45) return; /* from where it came, back it goes */
-    const dir = Math.abs(dx) >= 72 ? (dx < 0 ? 1 : -1) : (vel < 0 ? 1 : -1);
+    if (Math.abs(dx) < 56 && Math.abs(vel) < 0.45) return; /* v232 reachable threshold, from where it came back it goes */
+    const dir = Math.abs(dx) >= 56 ? (dx < 0 ? 1 : -1) : (vel < 0 ? 1 : -1);
     const vis = visibleChannels();
     const idx = vis.indexOf(channel);
     if (idx < 0) return;
@@ -6139,13 +6177,13 @@ function renderSettings() {
     <div class="settings-card">
       ${auth.user
         ? `<div class="settings-row"><img class="settings-avatar" src="${esc(mediaSrc(auth.user.avatar))}" alt="" data-err="hide"><span>@${esc(auth.user.login)}</span></div>
-           <button class="settings-row-btn" id="settingsLogout">${T.logout}</button>`
+           <button class="settings-row-btn row-danger" id="settingsLogout">${T.logout}</button>`
         : auth.state !== "ready"
           /* audit P1: unknown is not "未登录" — say checking, offer re-check */
           ? `<div class="settings-row" aria-busy="true"><span class="spinner"></span><span>${T.loginLoading}</span></div>
              <button class="settings-row-btn" id="settingsAuthRetry">${T.loginRetry}</button>`
           : `<div class="settings-row"><span>${T.notLoggedIn}</span></div>
-             <button class="settings-row-btn" id="settingsLogin">${T.loginBtn}</button>`}
+             <button class="settings-row-btn row-primary" id="settingsLogin">${T.loginBtn}</button>`}
     </div>
     <h3 class="settings-title">${T.blockedManage}</h3>
     <div class="settings-card">
@@ -6401,7 +6439,7 @@ function openNewsPost(it) {
     <h2 class="detail-title" id="newsTitle">${esc(it.title)}</h2>
     <p class="detail-meta"><span class="detail-repo">${esc(it.source)}</span><span>${esc(T.newsTag)}</span>${it.published ? `<span>${esc(relTime(it.published))}</span>` : ""}${trToggleHTML()}</p>
     <div id="newsGallery">${galleryHTML(it.image ? [it.image] : [])}</div>
-    <p class="sheet-label">${esc(T.newsBody)}</p>
+    <p class="sheet-label" id="newsBodyLabel">${esc(LANG === "zh" ? "摘要" : "Summary")}</p>
     <div class="news-body" id="newsBody">
       ${it.summary ? `<p>${esc(it.summary)}</p>` : ""}
       <p class="news-loading"><span class="spinner"></span><span>${esc(T.newsLoading)}</span></p>
@@ -6416,8 +6454,15 @@ function openNewsPost(it) {
     </div>`, "detail");
   /* v209 news opens half-sheet detent v210 like project detail like project detail; drag up expands full, pull down collapses/closes */
   requestAnimationFrame(() => { sheetBodyEl.scrollTop = 0; });
-  wireNewsZh($("#newsTitle"), it.title, false, 0);
-  if (it.summary) wireNewsZh($("#newsBody p"), it.summary, false, 0);
+  /* v232 carry the card's finished translation into detail */
+  const cardEl = feedEl.querySelector(`.card[data-full="${CSS.escape(it.full_name)}"]`);
+  const carry = (sel, el) => { const src = cardEl?.querySelector(sel);
+    if (src?.dataset.trTranslated && el) { el.dataset.trOriginal = src.dataset.trOriginal || el.textContent;
+      el.dataset.trTranslated = src.dataset.trTranslated; el.dataset.trState = "done";
+      el.textContent = trShowOriginal() ? el.dataset.trOriginal : src.dataset.trTranslated;
+      revealTrToggle(el); return true; } return false; };
+  if (!carry(".news-title", $("#newsTitle"))) wireNewsZh($("#newsTitle"), it.title, false, 0);
+  if (it.summary && !carry(".news-summary", $("#newsBody p"))) wireNewsZh($("#newsBody p"), it.summary, false, 0);
   /* Full text in-site: RSS only carries an excerpt ending in [...]; */
   /* v179: was an undefined identifier — mobile news detail threw
      after the sheet opened, killing body fetch + button wiring. */
@@ -6435,6 +6480,8 @@ function openNewsPost(it) {
       if (!bodyEl) return;
       const paras = art.paragraphs || [];
       if (paras.length) {
+        const lbl = document.querySelector("#newsBodyLabel");
+        if (lbl) lbl.textContent = T.newsBody; /* v232 正文 only when full text exists */
         bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
         bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i], false, i ? 1 : 0));
       } else {
@@ -7290,7 +7337,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=231");
+  const { qrMatrix } = await import("/qr.js?v=232");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

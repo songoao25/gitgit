@@ -5515,3 +5515,187 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
   #channels::-webkit-scrollbar { display: none; }
   #channels .chip { justify-content: flex-start; width: 100%; min-height: var(--sp-44); }
 }
+
+/* v232 regression six + content rhythm (user real-device shot):
+   1 underline clipped: #channels overflow-y:hidden + indicator
+     2px from chip bottom = half-flattened by topbar edge.
+     Indicator now rests 5px clear (JS offset -8), strip gets
+     bottom padding, pill heads fully inside the strip.
+   2/3 gesture mutual-exclusion: one owner per touch (JS zone
+     map: edge=channel, media=carousel, info=channel, vertical
+     =feed/ptr); strip itself is native pan-x only.
+   4 loading: shimmer sweep + 32px spinner read cheap; quiet
+     pulse skeleton, 22px Primer arc, copy under it.
+   5 rail edge margin: right 10px crowded the screen edge;
+     16px + safe-right, same rhythm as card padding.
+   6 avatar/star: plus badge hangs 9px below avatar, gap 14
+     left 5px clearance; author slot margin restores >=14px.
+   7 content group: media/info/rail one rhythm, bottom void
+     balanced against top (group centred, rail bottom aligned
+     with info bottom zone, no dead band under tags). */
+@media (max-width: 1023px) {
+  #channels { padding-bottom: var(--sp-6); touch-action: pan-x; }
+  #channels .chip-indicator { border-radius: var(--r-pill); corner-shape: round; }
+  .rail-actions { right: calc(var(--sp-16) + var(--safe-right)); gap: var(--sp-16); }
+  .rail-author { margin-bottom: var(--sp-12); }
+  .rail-plus { bottom: calc(-1 * var(--sp-8)); }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  .rail-actions { gap: var(--sp-8) !important; right: calc(var(--sp-16) + var(--safe-right)); }
+  .rail-author { margin-bottom: var(--sp-6); }
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  /* group centred: free space split above media / below info,
+     rail bottom sits in the info zone not floating over void */
+  .card { justify-content: center; }
+  .card-inner::before { flex: 1 1 0; max-height: none; }
+  .card-inner::after { flex: 1 1 0; }
+  .rail-actions { bottom: calc(var(--sp-36) + var(--safe-bottom)); }
+}
+/* loading: quiet pulse, no shimmer sweep, Primer arc */
+.skeleton .sk::after { animation: none; background: none; }
+.skeleton .sk { animation: skPulse 1.6s ease-in-out infinite; }
+.sk-loading { gap: var(--sp-10); font-size: 13.5px; }
+.sk-loading .spinner { width: 22px; height: 22px; border-width: 2.5px; }
+#loading { border-radius: var(--r-pill); corner-shape: round; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton .sk { animation: none; }
+}
+/* v232 translation no-jump: hook/summary reserve their clamped
+   line box before translation lands; text swaps inside a fixed
+   height, layout never moves. Empty summary keeps its box only
+   while a translation is pending. */
+.card .hook { min-height: calc(var(--d-hook, 16.5px) * 1.45 * 2); }
+.card .card-summary { min-height: calc(var(--d-sum, 15px) * 1.58 * 2); }
+.card .card-summary:empty { display: block; visibility: hidden; }
+.news-title { min-height: 2.6em; }
+.news-summary { min-height: 3.16em; }
+/* v232 detail sheet: title = repo name, hook = subtitle;
+   meta wraps (never truncates stats), gallery and the four
+   action buttons are in flow — sticky actions no longer
+   overlay project images while scrolling. */
+#sheetBody .detail-title { overflow-wrap: anywhere; margin-bottom: var(--sp-4); }
+.detail-hook { font-size: 15px; line-height: 1.5; color: var(--muted); margin: 0 0 var(--sp-10); }
+#sheetBody .detail-meta { flex-wrap: wrap; height: auto; row-gap: var(--sp-6); }
+#sheetBody .detail-meta .detail-repo { flex: 0 1 auto; min-width: 0; }
+#sheetBody .sheet-actions { position: static; margin-top: auto; padding-top: var(--sp-16); }
+#sheetBody .gallery { margin-bottom: var(--sp-16); }
+#sheetBody .gallery-item img, #sheetBody .gallery-item video { max-height: 46dvh; object-fit: contain; }
+.readme-fold { margin-top: var(--sp-14); border-top: 1px solid var(--border); padding-top: var(--sp-12); }
+.readme-fold > summary { cursor: pointer; font-weight: 700; font-size: 14px; min-height: var(--sp-44); display: flex; align-items: center; list-style: none; }
+.readme-fold > summary::-webkit-details-marker { display: none; }
+.readme-fold > summary::after { content: "›"; margin-left: auto; color: var(--muted); transition: transform 200ms var(--ease-snappy); }
+.readme-fold[open] > summary::after { transform: rotate(90deg); }
+
+/* v232 component system audit (radius / divider / button
+   hierarchy / logout / segmented / indent / partition capsule):
+   ONE left edge per card (16px inset), ONE radius ladder
+   (card lg > track sm > selected sm-3, concentric), ONE divider
+   inset both sides, buttons primary>secondary>danger.
+   Segmented bug: flex 1 1 auto made options content-width
+   (125/97/97) and pill track radius clipped the selected
+   shape asymmetrically, worst on the 3-row language grid
+   where the pill corner cut away under the selected cell. */
+:root { --danger: #f85149; }
+html[data-theme="light"] { --danger: #d1242f; }
+@media (prefers-color-scheme: light) { :root { --danger: #d1242f; } }
+.segmented { border-radius: var(--r-sm); corner-shape: squircle; }
+.segmented button {
+  flex: 1 1 0; min-width: 0; white-space: nowrap;
+  border-radius: calc(var(--r-sm) - var(--rad-3)); corner-shape: squircle;
+}
+.settings-card .segmented { margin: var(--sp-12) var(--sp-16); }
+.settings-card .segmented:first-child { margin-top: var(--sp-16); }
+.settings-card .segmented:last-child { margin-bottom: var(--sp-16); }
+.segmented.lang-grid { gap: var(--sp-3); }
+.segmented.lang-grid button.active { background: var(--text); color: var(--bg-deep); }
+/* indent: text rows at card inset 16; icon rows icon 16 label
+   48 (group-internal); no phantom 48 on text-only rows */
+.settings-card .settings-row:not(:has(> svg)),
+.settings-card .settings-row-btn:not(:has(> svg)) { padding-left: var(--sp-16); }
+.settings-card .rec-note { padding: 0 var(--sp-16) var(--sp-14); }
+.partition-grid { padding: var(--sp-16); }
+.settings-title { margin-left: var(--sp-16); margin-right: var(--sp-16); }
+/* divider: symmetric inset, same in settings and menus */
+.settings-card > * + *::before { left: var(--sp-16); right: var(--sp-16); }
+.menu-row + .menu-row::before { left: var(--sp-16); right: var(--sp-16); }
+.settings-card > .partition-grid::before,
+.settings-card > .rec-note::before { display: none; }
+/* button hierarchy: primary solid, secondary bordered,
+   danger red text; logout is the destructive row */
+.btn.danger-ghost { color: var(--danger); font-weight: 700; }
+.settings-card .settings-row-btn.row-danger {
+  justify-content: center; text-align: center;
+  color: var(--danger); font-weight: 700;
+}
+.settings-card .settings-row-btn.row-primary {
+  justify-content: center; text-align: center;
+  color: var(--accent); font-weight: 700;
+}
+.settings-row .spinner { flex: none; width: 22px; height: 22px; }
+/* partition capsule: on = accent topic style (GitHub), off =
+   quiet outline; core partitions stay full-strength */
+.partition-chip.on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  font-weight: 750;
+}
+.partition-chip:disabled { opacity: 1; }
+/* top strip: breathing room before the actions, chips snap so
+   a resting strip never half-cuts a partition against toggle */
+@media (max-width: 1023px) {
+  #channels { margin-right: var(--sp-8); scroll-snap-type: x proximity; scroll-padding-left: var(--sp-2); }
+  #channels .chip { scroll-snap-align: start; padding-inline: var(--sp-10); }
+}
+
+/* v232 ambient restore + skeleton premium: intelligent blend
+   atmosphere both themes, never pure black/white. Base is the
+   cover palette mixed into the theme bg (not bg-deep white/
+   near-black), defaults are tinted blue-grey so first paint
+   already has atmosphere before palette extraction lands.
+   Skeleton sits ON the blend: media = ambient gradient stage,
+   lines = 8% text tint, no big white/grey blocks. */
+:root { --amb-a: #1a2637; --amb-b: #121c2a; --amb-c: #0e1622; }
+html[data-theme="light"] { --amb-a: #d7e5f6; --amb-b: #e9f0f9; --amb-c: #dde9f7; }
+@media (prefers-color-scheme: light) {
+  :root { --amb-a: #d7e5f6; --amb-b: #e9f0f9; --amb-c: #dde9f7; }
+}
+body {
+  background:
+    radial-gradient(150% 90% at 12% -18%, color-mix(in srgb, var(--amb-a) 78%, transparent), transparent 72%),
+    radial-gradient(140% 85% at 95% 2%, color-mix(in srgb, var(--amb-b) 62%, transparent), transparent 74%),
+    radial-gradient(160% 95% at 50% 122%, color-mix(in srgb, var(--amb-c) 52%, transparent), transparent 76%),
+    color-mix(in srgb, var(--amb-b) 46%, var(--bg));
+  background-attachment: fixed;
+}
+html.perf-lite body {
+  background-color: color-mix(in srgb, var(--amb-b) 46%, var(--bg));
+}
+.skeleton .sk {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  opacity: 1; border-radius: var(--r-sm); corner-shape: squircle;
+}
+.skeleton .sk-media {
+  background:
+    radial-gradient(120% 90% at 18% 0%, color-mix(in srgb, var(--amb-a) 82%, transparent), transparent 70%),
+    radial-gradient(120% 90% at 88% 100%, color-mix(in srgb, var(--amb-c) 66%, transparent), transparent 72%),
+    color-mix(in srgb, var(--amb-b) 58%, var(--card));
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl); corner-shape: squircle;
+}
+.skeleton .sk-author { width: 38%; height: 14px; }
+.skeleton .sk-title { width: 72%; height: 30px; }
+.skeleton .sk-hook { width: 88%; height: 15px; }
+.skeleton .sk-stats { width: 54%; height: 15px; }
+.sk-rail .sk-circle {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  border-radius: var(--r-circle);
+}
+.settings-card .segmented button { flex: 1 1 0; min-width: 0; }
+
+/* v232 same-class sweep: divider starts at the label column
+   (menu icon rows label=48), search/notif segmented equal
+   widths inherit the system, copy button on radius ladder. */
+.menu-row + .menu-row::before { left: var(--sp-48); right: var(--sp-16); }
+.copy-btn { border-radius: var(--r-xs); corner-shape: squircle; }
+.search-tabs, .notif-seg { margin: 0 0 var(--sp-12); }

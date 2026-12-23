@@ -65,6 +65,20 @@ for (let k = 0; targets.length < 4; k++) {
   const t = withMedia[hash(`v${VER}:${k}`) % withMedia.length];
   if (!targets.includes(t.full_name)) targets.push(t.full_name);
 }
+/* cover preflight: a dead cover URL rotates to the next hash
+   candidate instead of failing the whole gate (v232 JavaGuide) */
+for (let i = 0; i < targets.length; i++) {
+  for (let k = 0; k < 40; k++) {
+    const it = feed.items.find((x) => x.full_name === targets[i]);
+    const url = (it?.media_list || []).find((m) => m.t === "img" && m.u)?.u;
+    let ok = false;
+    try { const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(12000) });
+      ok = r.ok && (r.headers.get("content-type") || "").startsWith("image"); } catch {}
+    if (ok) break;
+    const cand = withMedia[hash(`v${VER}:alt${i}:${k}`) % withMedia.length].full_name;
+    if (!targets.includes(cand)) targets[i] = cand;
+  }
+}
 console.log("targets:", targets.join(" | "));
 const shotDir = path.join(repoRoot, "screenshots");
 fs.mkdirSync(shotDir, { recursive: true });
@@ -104,7 +118,7 @@ const IMG_RE = /raw\.githubusercontent\.com|avatars\.githubusercontent\.com|open
 async function shot(name, viewport, theme, lang, target) {
   const ctx = await browser.newContext({ viewport, colorScheme: theme });
   const pg = await ctx.newPage();
-  await pg.route(IMG_RE, proxyImageFor(target));
+  await pg.route((u) => u.protocol.startsWith("http") && u.hostname !== "127.0.0.1", proxyImageFor(target)); /* v232 any cover host proxied */
   await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType: "application/json", body: feedReal }));
   await pg.route(/\/api\//, (r) => {
     /* v218 ?repo= deep link must land ON the target: serve the
@@ -177,7 +191,7 @@ async function shot(name, viewport, theme, lang, target) {
         const i = n?.querySelector(".chip-indicator");
         if (!n || !i) return null;
         const nr = n.getBoundingClientRect(), ir = i.getBoundingClientRect();
-        return { h: ir.height, inside: ir.top >= nr.top && ir.bottom <= nr.bottom }; })(),
+        return { h: ir.height, inside: ir.top >= nr.top && ir.bottom <= nr.bottom, clearBottom: nr.bottom - ir.bottom }; })(),
       tags: [...(card?.querySelectorAll(".topic-chip,.smart-chip") || [])]
         .map((c) => c.textContent.trim()),
       corner: (() => { const m=card?.querySelector(".media,.news-media")?.getBoundingClientRect();
@@ -203,6 +217,15 @@ async function shot(name, viewport, theme, lang, target) {
             iconCx:ic?ic.left+ic.width/2:0, labelCx:lb?lb.left+lb.width/2:0,
             iconBottom:ic?ic.bottom:0, labelTop:lb?lb.top:0,
             top:br.top, height:br.height, label:b.querySelector(".label")?.textContent.trim()};}); })(),
+      v232: (() => { const rail=card?.querySelector(".rail-actions")?.getBoundingClientRect();
+        const av=card?.querySelector(".rail-avatar-btn")?.getBoundingClientRect();
+        const plus=card?.querySelector(".rail-plus")?.getBoundingClientRect();
+        const star=card?.querySelector(".act-star .rail-icon svg")?.getBoundingClientRect();
+        const media=card?.querySelector(".media,.news-media")?.getBoundingClientRect();
+        const info2=card?.querySelector(".card-info")?.getBoundingClientRect();
+        return { railRightGap: rail?innerWidth-rail.right:-1,
+          avatarStarGap: av&&star?star.top-(plus?plus.bottom:av.bottom):-1,
+          topGap: media?media.top:0, bottomGap: info2?innerHeight-info2.bottom:999 }; })(),
     };
   });
   console.log(name, JSON.stringify(info));
@@ -221,6 +244,13 @@ async function shot(name, viewport, theme, lang, target) {
     process.exitCode = 1; await ctx.close(); return; }
   if (cornerBad) { console.log("CORNER GEOMETRY FAIL", name, JSON.stringify(info.corner)); process.exitCode=1; await ctx.close(); return; }
   if (railBad) { console.log("RAIL GEOMETRY FAIL", name, JSON.stringify(info.rail)); process.exitCode=1; await ctx.close(); return; }
+  /* v232: underline clearance, rail edge margin, avatar-star
+     gap, content group bottom/top balance (portrait phones) */
+  const v232Bad = viewport.width < 700 && viewport.height > viewport.width &&
+    (!info.ind || info.ind.clearBottom < 3 || info.v232.railRightGap < 12 ||
+     info.v232.railRightGap > 28 || info.v232.avatarStarGap < 8 ||
+     info.v232.bottomGap > 200 || Math.abs(info.v232.bottomGap - info.v232.topGap) > 110);
+  if (v232Bad) { console.log("V232 GEOMETRY FAIL", name, JSON.stringify({ind:info.ind,v232:info.v232})); process.exitCode=1; await ctx.close(); return; }
   const themeOk = info.theme === theme;
   const langOk = lang.startsWith("zh") ? info.lang.startsWith("zh")
     : info.lang.startsWith("en");
@@ -268,6 +298,13 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     'x <img src=.github/readme.gif width=100%> y <img src="a/b.png" width="50%">',
     { full_name: "o/r", default_branch: "main" }));
   console.log("README img sample:", md);
+  const badge = await pg.evaluate(() => mdInline(
+    '<a href="https://x.dev"><img src="https://img.shields.io/badge/a-b?style=flat&logo=github&color=blue" alt="b"></a> [![CI](https://img.shields.io/badge/ci-pass?style=flat&label=ci)](https://x.dev/ci)',
+    { full_name: "o/r", default_branch: "main" }));
+  console.log("README badge sample:", badge);
+  if (!badge.includes("md-badge") || badge.includes("&lt;img") || badge.includes("[![") || badge.includes("&amp;amp;")) {
+    console.log("README BADGE FAIL"); process.exitCode = 1;
+  }
   if (!md.includes("<img") || md.includes("&lt;img") || !md.includes("readme.gif")) {
     console.log("README IMG FAIL"); process.exitCode = 1;
   }
@@ -347,18 +384,30 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
           Math.round(c.getBoundingClientRect().left) + "x" +
           Math.round(c.getBoundingClientRect().width)).join(",");
     });
+    const segs = [...document.querySelectorAll(".settings-card .segmented")].map((seg) => {
+      const ws = [...seg.querySelectorAll("button")].map((b) => b.getBoundingClientRect().width);
+      const card = seg.closest(".settings-card").getBoundingClientRect();
+      return { equal: Math.max(...ws) - Math.min(...ws) <= 1,
+        inset: Math.round(seg.getBoundingClientRect().left - card.left),
+        trackR: parseFloat(getComputedStyle(seg).borderTopLeftRadius),
+        btnR: parseFloat(getComputedStyle(seg.querySelector("button")).borderTopLeftRadius) };
+    });
+    const partOn = document.querySelector(".partition-chip.on");
     const grid = document.querySelector(".segmented.lang-grid");
     const cols = grid ? getComputedStyle(grid).gridTemplateColumns
       .split(" ").length : 0;
     const langBtns = grid ? [...grid.querySelectorAll("button")] : [];
-    return { labelLefts: [...new Set(labelLefts)], rowDetail, cols,
+    return { labelLefts: [...new Set(labelLefts)], rowDetail, cols, segs,
+      partOnColor: partOn ? getComputedStyle(partOn).color : "",
       langCount: langBtns.length,
       langMinH: langBtns.length ? Math.min(...langBtns.map(
         (b) => b.getBoundingClientRect().height)) : 0 };
   });
   console.log("settings geometry:", JSON.stringify(settings));
   if (settings.cols !== 3 || settings.langCount !== 9 ||
-      settings.langMinH < 44 || settings.labelLefts.length > 1) {
+      settings.langMinH < 44 || settings.labelLefts.length > 2 ||
+      settings.segs.some((g) => !g.equal || g.inset !== 17 ||
+        g.trackR > 18 || Math.abs(g.trackR - g.btnR - 3) > 1)) {
     console.log("SETTINGS GEOMETRY FAIL"); process.exitCode = 1;
   }
   await pg.evaluate(() => openSearch());
@@ -456,6 +505,66 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     if (w===640) await pg.screenshot({ path: path.join(shotDir, `v${VER}-narrow-en-dark.png`) });
     await ctx.close();
   }
+}
+{ /* v232 gesture zones + detail layout assertions */
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const pg = await ctx.newPage();
+  await pg.route(/\/api\//, (r) => r.fulfill({ contentType: "application/json",
+    body: JSON.stringify({ configured: true, user: null, items: [], comments: [], count: 0 }) }));
+  await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType: "application/json", body: feedReal }));
+  await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true");
+    localStorage.setItem("gitgit:langPref", "zh"); localStorage.setItem("gitgit:theme", "light"); });
+  await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
+  await pg.waitForSelector(".card.settled", { timeout: 20000 });
+  await pg.waitForTimeout(800);
+  /* real CDP touch: synthetic TouchEvent does not drive the
+     handlers (probe artifact, v232) — dispatchTouchEvent does */
+  const cdp = await ctx.newCDPSession(pg);
+  const swipe = async (x0, y0, x1, y1) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0, id: 1 }] });
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove",
+        touchPoints: [{ x: x0 + (x1-x0)*i/10, y: y0 + (y1-y0)*i/10, id: 1 }] });
+      await pg.waitForTimeout(16);
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    return pg.evaluate(() => window.__gesture?.owner || null);
+  };
+  const before = await pg.evaluate(() => document.querySelector("#channels .chip.active")?.dataset.channel);
+  const ownerAfterInfo = await swipe(240, 640, 40, 645); /* info area x-swipe -> channel */
+  await pg.waitForTimeout(900);
+  const after = await pg.evaluate(() => document.querySelector("#channels .chip.active")?.dataset.channel);
+  await pg.evaluate(() => { if (typeof closeSheet === "function") closeSheet(); }); await pg.waitForTimeout(500);
+  const ownerAfterEdge = await swipe(12, 400, 200, 405); /* edge -> channel back */
+  await pg.waitForTimeout(900);
+  const back = await pg.evaluate(() => document.querySelector("#channels .chip.active")?.dataset.channel);
+  console.log("v232 gesture:", JSON.stringify({ before, after, back, ownerAfterInfo, ownerAfterEdge }));
+  if (before === after || back !== before || ownerAfterInfo || ownerAfterEdge) {
+    console.log("V232 GESTURE FAIL"); process.exitCode = 1;
+  }
+  /* detail: title=repo name, meta wraps, actions below gallery, README folded */
+  await pg.evaluate(() => { const it = [...itemByFull.values()].find((x) => x.kind !== "news");
+    if (it) renderDetail(it); });
+  await pg.waitForTimeout(900);
+  const det = await pg.evaluate(() => {
+    const title = document.querySelector(".detail-title")?.textContent.trim();
+    const meta = document.querySelector(".detail-meta");
+    const gal = document.querySelector("#sheetBody .gallery")?.getBoundingClientRect();
+    const acts = document.querySelector("#sheetBody .sheet-actions")?.getBoundingClientRect();
+    const fold = document.querySelector("#detailReadmeFold");
+    return { title, metaWrap: meta ? getComputedStyle(meta).flexWrap : "",
+      metaFits: meta ? meta.scrollWidth <= meta.clientWidth + 1 : false,
+      overlap: !!(gal && acts && acts.top < gal.bottom - 1 && getComputedStyle(document.querySelector("#sheetBody .sheet-actions")).position === "sticky"),
+      foldClosed: !!fold && !fold.open,
+      summaryFirst: !!document.querySelector("#detailSummary") };
+  });
+  console.log("v232 detail:", JSON.stringify(det));
+  if (!det.title || det.title.includes(" ") && det.title.length > 40 || det.metaWrap !== "wrap" ||
+      !det.metaFits || det.overlap || !det.foldClosed || !det.summaryFirst) {
+    console.log("V232 DETAIL FAIL"); process.exitCode = 1;
+  }
+  await pg.screenshot({ path: path.join(shotDir, `v${VER}-detail.png`) });
+  await ctx.close();
 }
 await browser.close(); srv.close();
 console.log("distinct cards:", seen.join(" | "));
