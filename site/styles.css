@@ -5440,3 +5440,5 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
 @media (max-width: 699px) {
   .repo-title-long { font-size: clamp(23px, 6.4vw, 27px); line-height: 1.2; }
 }
+
+/* v229 icon squircle continuous curvature, descender-safe padding */

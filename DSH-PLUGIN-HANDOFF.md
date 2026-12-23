@@ -25,3 +25,4 @@ SVG 源文件：`site/favicon.svg`（蓝紫渐变底＋白衬线单 g，小尺�
 - 蓝紫渐变底白衬线全字 gitgit 只作软件图标：网站 favicon/PWA、安卓 APK、iOS 主屏幕、DSH 插件图标。
 - **DSH 侧边栏 gitgit 入口旁图标：把旧 fork 图标替换为新 logo 全字 SVG**，源文件 `site/favicon.svg`（全字、800、同字体栈）；PNG 版 `site/icon-512.png`，生成脚本 `scripts/make-icons.py`。
 - 站内左上角衬线 gitgit 保持原样；其他地方只衬线文字，无蓝底。
+- 图标容器规范（v229）：连续曲线圆角 squircle（macOS/iOS 规范，圆角约 22.37%，可用 corner-shape: squircle），**禁止直角裁切**；容器 1:1、overflow 不得裁字，g 下伸部完整可见。源文件 site/favicon.svg 已烘焙 squircle 透明角，直接放行勿再套方形遮罩。
