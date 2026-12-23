@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'gitgit';
     const SITE_URL = 'https://gitgit.songsong.win/';
+    const SITE_MIRROR = 'https://gitgit.pages.dev/';
     const PREFS_KEY = 'dsh-gitgit.prefs.v2';
     const COMMAND_ID = 'gitgit.open';
 
@@ -64,6 +65,8 @@ window.__ModuleLoader__.load({
       'native.loading': '正在加载 gitgit 页面…',
       'native.loadError': '没能加载 gitgit 热榜',
       'native.openWeb': '打开网页版',
+      'native.mirror': '用备用入口重试',
+      'native.mirrorHint': '直连打不开？试下 gitgit.pages.dev 备用入口。',
       'command.open': '打开 gitgit',
       'command.disabled': 'gitgit 快捷入口已在插件设置中关闭',
       'command.noSession': '先打开一个会话',
@@ -108,6 +111,8 @@ window.__ModuleLoader__.load({
       'native.loading': 'Loading gitgit…',
       'native.loadError': 'Could not load the gitgit hot list',
       'native.openWeb': 'Open web version',
+      'native.mirror': 'Retry via mirror',
+      'native.mirrorHint': 'Direct entry not loading? Try the gitgit.pages.dev mirror.',
       'command.open': 'Open gitgit',
       'command.disabled': 'The gitgit shortcut is turned off in the plugin settings',
       'command.noSession': 'Open a session first',
@@ -121,6 +126,7 @@ window.__ModuleLoader__.load({
       '.gg-webfeed-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:13px;pointer-events:none}',
       '.gg-webfeed-error{box-sizing:border-box;padding:48px 28px;color:var(--dsw-alias-label-primary)}',
       '.gg-webfeed-detail{margin:8px 0 14px;font-size:12px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
+      '.gg-webfeed-actions{display:flex;flex-wrap:wrap;gap:8px}',
       '.gg-tb{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer}',
       '.gg-tb:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.gg-tb:active{background:var(--dsw-alias-interactive-bg-active)}',
@@ -436,6 +442,7 @@ window.__ModuleLoader__.load({
         const netRoute = state.netRoute === 'cn' || state.netRoute === 'global' ? state.netRoute : 'auto';
         const siteLang = (typeof document !== 'undefined' && (document.documentElement.lang || '').toLowerCase().startsWith('zh')) ? 'zh' : 'en';
         const hostRef = React.useRef(null);
+        const viewRef = React.useRef(null);
         const [problem, setProblem] = React.useState(null);
         const [loading, setLoading] = React.useState(true);
 
@@ -456,6 +463,7 @@ window.__ModuleLoader__.load({
               if (cancelled) { await bridge.release(reservation.lease); return; }
               lease = reservation.lease;
               view = document.createElement('webview');
+              viewRef.current = view;
               view.className = 'gg-webfeed-view';
               view.setAttribute('name', reservation.lease);
               view.setAttribute('partition', reservation.partition);
@@ -466,7 +474,8 @@ window.__ModuleLoader__.load({
                 try { view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang); } catch (error) { setProblem(error && error.message ? error.message : 'load failed'); }
               }, { once: true });
               view.addEventListener('did-start-loading', () => { if (!cancelled) setLoading(true); });
-              view.addEventListener('did-stop-loading', () => { if (!cancelled) { setLoading(false); setProblem(null); } });
+              view.addEventListener('did-stop-loading', () => { if (!cancelled) setLoading(false); });
+              view.addEventListener('did-finish-load', () => { if (!cancelled) setProblem(null); });
               view.addEventListener('did-fail-load', (event) => {
                 if (!event.isMainFrame || event.errorCode === -3) return;
                 if (!cancelled) setLoading(false);
@@ -489,17 +498,29 @@ window.__ModuleLoader__.load({
             cancelled = true;
             if (onResize) window.removeEventListener('resize', onResize);
             if (unsubscribe) { try { unsubscribe(); } catch (error) { /* already gone */ } }
+            viewRef.current = null;
             if (view) view.remove();
             if (lease && bridge && bridge.release) { try { Promise.resolve(bridge.release(lease)).catch(() => {}); } catch (error) { /* already gone */ } }
           };
         }, [netRoute, siteLang]);
 
+        const retryMirror = () => {
+          const v = viewRef.current;
+          if (!v) return;
+          setProblem(null); setLoading(true);
+          try { v.loadURL(SITE_MIRROR + '?ggnet=' + netRoute + '&gglang=' + siteLang); }
+          catch (error) { setLoading(false); setProblem(error && error.message ? error.message : 'mirror load failed'); }
+        };
         return h('div', { className: 'gg-webfeed', ref: hostRef },
           !problem && loading ? h('div', { className: 'gg-webfeed-loading', role: 'status' }, tr('native.loading')) : null,
           problem ? h('div', { className: 'gg-webfeed-error', role: 'alert' },
             h('p', null, tr('native.loadError')),
             h('p', { className: 'gg-webfeed-detail' }, problem),
-            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (!openGitgitWeb()) notifyFailure(tr); } }, tr('native.openWeb'))
+            h('p', { className: 'gg-webfeed-detail' }, tr('native.mirrorHint')),
+            h('div', { className: 'gg-webfeed-actions' },
+              h('button', { type: 'button', className: 'gg-nbtn gg-nbtn-primary', onClick: retryMirror }, tr('native.mirror')),
+              h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (!openGitgitWeb()) notifyFailure(tr); } }, tr('native.openWeb'))
+            )
           ) : null
         );
       }
