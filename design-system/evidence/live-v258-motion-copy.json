@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T19:43:20+08:00",
+  "method": "ego-browser 2.3.1 on live v258: CDP Emulation.setEmulatedMedia prefers-reduced-motion reduce/no-preference; injected .rail-icon.pop and .rail-btn probe nodes read computed animation/transition; copyText(\"design-system copy probe\") called from page.evaluate and toast read",
+  "normal": {
+    "matchesReduce": false,
+    "animationName": "star-pop",
+    "animationDuration": "0.46s",
+    "railBtnTransitionDuration": "0.18s, 0.16s, 0.16s, 0.16s"
+  },
+  "reduced": {
+    "matchesReduce": true,
+    "animationName": "none",
+    "animationDuration": "0s",
+    "railBtnTransitionDuration": "0s"
+  },
+  "restored": {
+    "matchesReduce": false,
+    "animationName": "star-pop",
+    "animationDuration": "0.46s",
+    "railBtnTransitionDuration": "0.18s, 0.16s, 0.16s, 0.16s"
+  },
+  "copy": {
+    "ok": false,
+    "toast": {
+      "hidden": false,
+      "text": "Copy failed — long-press to select and copy manually",
+      "role": "status"
+    }
+  },
+  "notes": [
+    "normal: .rail-icon.pop animationName=star-pop, duration=0.46s; .rail-btn transitionDuration=0.18s,0.16s,...",
+    "reduced: animationName=none, duration=0s; .rail-btn transitionDuration=0s; restored after no-preference",
+    "copyText from evaluate: clipboard API and execCommand fallback both returned false in this automated context (no user gesture/permission), toast shows honest failure receipt role=status. Copy success path requires real user gesture; NOT verified here."
+  ]
+}
