@@ -5864,3 +5864,19 @@ html:has(body.feed-scrolling){transition:none!important}
    border not big shadow cards, quiet titles */
 .settings-card,.menu-list{box-shadow:none}
 .settings-title{font-size:13px;font-weight:650;color:var(--muted);letter-spacing:.02em}
+
+/* v237 topbar/middle one ambience: dark top was a black slab
+   over tinted middle (amb gradient too weak/transparent).
+   Topbar carries amb-a->amb-b wash fading long into body;
+   body base lifted from bg-deep to amb mix both themes.
+   Smart display card: centred rhythm, clamped type, stats
+   one row, install code wraps safely. */
+body{background:radial-gradient(150% 90% at 12% -18%,color-mix(in srgb,var(--amb-a) 86%,transparent),transparent 72%),radial-gradient(140% 85% at 95% 2%,color-mix(in srgb,var(--amb-b) 70%,transparent),transparent 74%),radial-gradient(160% 95% at 50% 122%,color-mix(in srgb,var(--amb-c) 58%,transparent),transparent 76%),color-mix(in srgb,var(--amb-b) 52%,var(--bg));background-attachment:fixed}
+@media (max-width:1023px){
+  #topbar{background:linear-gradient(180deg,color-mix(in srgb,var(--amb-a) 72%,transparent) 0%,color-mix(in srgb,var(--amb-b) 44%,transparent) 58%,transparent 100%)!important}
+}
+.info-slide{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:var(--sp-14);padding:var(--sp-28);height:100%}
+.info-label{display:inline-flex;align-items:center;gap:var(--sp-6);font-size:13px;font-weight:700;color:var(--muted)}
+.info-hook p{font-size:clamp(17px,4.6vw,20px);line-height:1.55;font-weight:650;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;margin:0}
+.info-stat-grid{width:100%;max-width:420px}
+.info-install code{max-width:100%;overflow-x:auto;white-space:pre;padding:var(--sp-12) var(--sp-16);border-radius:var(--r-md);background:color-mix(in srgb,var(--text) 7%,transparent);font-size:13.5px}
