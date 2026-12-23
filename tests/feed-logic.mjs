@@ -2,10 +2,15 @@
    decisions were substring-guarded only; a logic regression could
    ship green. Run: node tests/feed-logic.mjs (also in guards CI). */
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DAY, nameKey, dedupeByName, applyChannels, mergeFresh,
   slimPool, trimToBudget, selectPool, probeCandidates,
   probeStopStatus, enrichCandidates, validatePool, publishDecision,
-  sanitizePrevItems, recountFeed, quarantineCandidateItems }
+  sanitizePrevItems, recountFeed, quarantineCandidateItems,
+  cleanPrevPool, parsePrevPool, checkpointFeed, POOL_TOP_FIELDS }
   from "../scripts/feed-logic.mjs";
 
 const now = Date.parse("2026-12-23T00:00:00Z");
@@ -247,6 +252,158 @@ ok("v205 quarantine drops poison item, pool survives", () => {
   assert.deepEqual(dropped.sort(), ["o3/r3", "o7/r7"]);
   assert.equal(feed.items.length, 58);
   assert.deepEqual(validatePool(feed, { now }).fail, []);
+});
+
+/* ---- pool audit batch: prev degrade / enrich-only stamp +
+   checkpoint / small-pool floor / cleaned-prev caliber ---- */
+const poolOf = (count, enriched, extra = {}) => ({
+  generated_at: new Date(now).toISOString(), schema_version: 1,
+  build_kind: "full", errors: [], count,
+  enriched_count: enriched, with_media: enriched, with_demo: 0,
+  items: Array.from({ length: count }, (_, i) => ({
+    full_name: `o${i}/r${i}`, owner: `o${i}`, name: `r${i}`, id: i + 1,
+    stars: 10, forks: 1, channels: ["today", "new", "ai", "fun"],
+    last_seen: now,
+    ...(i < enriched ? { summary: "s",
+      media_list: [{ t: "img", u: "https://cdn.example.com/x.png" }] } : {}),
+  })), ...extra });
+
+ok("audit P1-1 enriched_only_at is a declared, validated top field", () => {
+  assert.ok(POOL_TOP_FIELDS.has("enriched_only_at"));
+  const feed = poolOf(60, 60, { build_kind: "enrich-only",
+    enriched_only_at: new Date(now).toISOString() });
+  assert.deepEqual(validatePool(feed, { now }).fail, []);
+  const bad = poolOf(60, 60, { enriched_only_at: "garbage" });
+  assert.ok(validatePool(bad, { now }).fail
+    .some((f) => f.includes("enriched_only_at")));
+  const unknown = poolOf(60, 60, { evil_top: 1 });
+  assert.ok(validatePool(unknown, { now }).fail
+    .some((f) => f.includes("unknown top field")));
+});
+
+ok("audit P1-2 floor blocks zero-enrich prev<200/candidate<100/no-prev", () => {
+  const zero = (count) => poolOf(count, 0);
+  /* prev 150, candidate 60, fresh: relative collapse alone was
+     the only gate and stale-escape disarmed even that */
+  assert.ok(publishDecision(zero(60), poolOf(150, 150), 3600000)
+    .block.some((b) => b.includes("hard floor")));
+  assert.ok(publishDecision(zero(60), poolOf(150, 150), 7 * 3600000)
+    .block.some((b) => b.includes("hard floor")));
+  /* prev 90, candidate 95: no collapse, prev under the worse gate */
+  assert.ok(publishDecision(zero(95), poolOf(90, 90), 3600000)
+    .block.some((b) => b.includes("hard floor")));
+  /* no prev at all (first build / degraded checker review) */
+  assert.ok(publishDecision(zero(60), { items: [] }, Infinity)
+    .block.some((b) => b.includes("hard floor")));
+  assert.ok(publishDecision(zero(420), { items: [] }, Infinity)
+    .block.some((b) => b.includes("hard floor")));
+  /* small but genuinely enriched stale pool still publishes */
+  const bestEffort = publishDecision(poolOf(60, 45), poolOf(150, 150),
+    7 * 3600000);
+  assert.equal(bestEffort.block.length, 0);
+  assert.ok(bestEffort.warn.length);
+});
+
+ok("audit P1-7 cleaned prev is one caliber (sanitize+dedupe+age)", () => {
+  const prev = { generated_at: new Date(now + DAY).toISOString(), items: [
+    { full_name: "Foo/Bar", owner: "evil", name: "x", id: 1, stars: 5,
+      forks: 0, channels: ["AI", "ai", "ai"], summary: "s", last_seen: now },
+    { full_name: "foo/bar", id: 2, stars: 5, forks: 0, last_seen: now },
+    { full_name: "dead/repo", id: 3, stars: 5, forks: 0,
+      archived: true, summary: "s", last_seen: now },
+    { full_name: "bad/stars", id: 4, stars: "many", forks: 0, last_seen: now },
+    ...Array.from({ length: 8 }, (_, i) => ({
+      full_name: `o${i}/r${i}`, id: 10 + i, stars: 5, forks: 0,
+      channels: ["ai"], summary: "s", last_seen: now })),
+  ] };
+  const cleaned = cleanPrevPool(prev, now);
+  assert.equal(cleaned.items.length, 9); /* dup name + dead + bad stars out */
+  const foo = cleaned.items.find((i) => i.full_name === "Foo/Bar");
+  assert.deepEqual([foo.owner, foo.name, foo.channels],
+    ["Foo", "Bar", ["ai"]]); /* dup channels no longer inflate lanes */
+  assert.equal(cleaned.quarantined, 3);
+  assert.equal(cleaned.prevAgeMs, 24 * 3600000 + 1); /* future stamp */
+  const untrusted = cleanPrevPool({ generated_at: new Date(now).toISOString(),
+    items: [...prev.items.slice(0, 4)] }, now);
+  assert.ok(untrusted.untrusted);
+  assert.ok(untrusted.prevAgeMs > 6 * 3600000); /* ages into stale-escape */
+});
+
+ok("audit P0-2 parsePrevPool degrades damaged/missing prev, never throws", () => {
+  for (const raw of [null, "{corrupt", "[]", "{}", '{"items":[]}',
+      '{"items":[{"full_name":"bad"}]}']) {
+    const r = parsePrevPool(raw, now);
+    assert.equal(r.prev, null, String(raw));
+    assert.ok(r.reason, String(raw));
+  }
+  const good = parsePrevPool(JSON.stringify(poolOf(60, 60)), now);
+  assert.equal(good.prev.items.length, 60);
+  assert.equal(good.reason, null);
+});
+
+ok("audit P1-1 checkpointFeed dedupes, strips, validates before write", () => {
+  const prev = { ...poolOf(60, 60), evil_top: "poison", errors: "nope" };
+  const items = structuredClone(prev.items);
+  items.push({ ...structuredClone(items[0]),
+    full_name: items[0].full_name.toUpperCase(), summary: undefined });
+  items[1].homepage = "javascript:alert(1)"; /* poison item */
+  const snap = checkpointFeed(prev, items, now);
+  assert.ok(snap.text, snap.fail.join("; "));
+  const written = JSON.parse(snap.text);
+  assert.equal(written.evil_top, undefined);
+  assert.deepEqual(written.errors, []);
+  assert.equal(written.build_kind, "enrich-only");
+  assert.ok(written.enriched_only_at);
+  assert.equal(written.count, written.items.length);
+  assert.equal(new Set(written.items.map((i) =>
+    i.full_name.toLowerCase())).size, written.items.length);
+  assert.deepEqual(snap.dropped, ["o1/r1"]);
+  assert.deepEqual(validatePool(written, { now }).fail, []);
+  /* zero-enrich snapshot must not land */
+  const dead = checkpointFeed(poolOf(60, 0), poolOf(60, 0).items, now);
+  assert.equal(dead.text, null);
+  assert.ok(dead.fail.some((f) => f.includes("hard floor")));
+  /* pool-level invalid (too small) must not land either */
+  const tiny = checkpointFeed(poolOf(10, 10), poolOf(10, 10).items, now);
+  assert.equal(tiny.text, null);
+  assert.ok(tiny.fail.length);
+});
+
+ok("audit P0-2 checker degrades corrupt/missing prev, floor still blocks", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gitgit-checker-"));
+  const realNow = Date.now();
+  const live = (count, enriched) => {
+    const f = poolOf(count, enriched);
+    f.generated_at = new Date(realNow).toISOString();
+    for (const it of f.items) it.last_seen = realNow;
+    return f;
+  };
+  const cand = join(dir, "cand.json");
+  writeFileSync(cand, JSON.stringify(live(60, 60)));
+  const corrupt = join(dir, "prev.json");
+  writeFileSync(corrupt, "{not json");
+  const checker = new URL("../scripts/check-feed-pool.mjs", import.meta.url).pathname;
+  for (const prevArg of [corrupt, join(dir, "missing.json")]) {
+    const r = spawnSync(process.execPath, [checker, cand, prevArg],
+      { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /WARNING prev unreadable/);
+    assert.match(r.stdout, /degrading to no-prev/);
+  }
+  /* degraded review is not a free pass: zero-enrich still fails */
+  writeFileSync(cand, JSON.stringify(live(60, 0)));
+  const r = spawnSync(process.execPath, [checker, cand, corrupt],
+    { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /WARNING prev unreadable/);
+  assert.match(r.stderr, /hard floor/);
+  /* healthy prev still compares relative to cleaned prev */
+  writeFileSync(cand, JSON.stringify(live(60, 60)));
+  writeFileSync(corrupt, JSON.stringify(live(60, 60)));
+  const okRun = spawnSync(process.execPath, [checker, cand, corrupt],
+    { encoding: "utf8" });
+  assert.equal(okRun.status, 0, okRun.stdout + okRun.stderr);
+  assert.doesNotMatch(okRun.stdout, /prev unreadable/);
 });
 
 console.log(`feed-logic: ${n} PASS`);

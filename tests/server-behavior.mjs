@@ -8,7 +8,11 @@ import { onRequestGet as commentsGet, onRequestPost as commentsPost }
   from "../site/functions/api/comments.js";
 import { onRequestGet as newsGet } from "../site/functions/api/news.js";
 import { extractMediaList, safeHomepage, safeAvatar, normalizeRepo } from "../site/functions/_lib/enrich.js";
-import { chargeIp, maxRetryAfter } from "../site/functions/_lib/session.js";
+import { chargeIp, maxRetryAfter, sealJSON, getSession } from "../site/functions/_lib/session.js";
+import { moderationVerdict } from "../site/functions/_lib/moderation.js";
+import { onRequestPost as starPost } from "../site/functions/api/star.js";
+import { onRequestGet as followingGet } from "../site/functions/api/following-feed.js";
+import { onRequestGet as callbackGet } from "../site/functions/api/auth/callback.js";
 
 let fails = 0;
 const check = (label, cond) => {
@@ -244,6 +248,256 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   for (let i = 0; i < 40; i++)
     if (chargeIp(withIp(), "light", 1, t0) !== null) identifiedOk = false;
   check("v205 identified ip unaffected by unknown drain", identifiedOk);
+}
+
+/* audit 1 moderation filler insertion: high-risk spliced forms
+   held, normal phrases that merely resemble them pass */
+{
+  const held = ["赌x博", "刷x单", "duxbo", "try duxbo now", "shuaxdan",
+    "赌某博", "刷某单", "赌xx博", "casxino", "加x微信赚钱", "洗x钱",
+    "毒x品", "刷x粉", "台某独"];
+  check("audit filler spliced high-risk held",
+    held.every((s) => moderationVerdict(s).held));
+  const pass = ["独播剧更新了", "刷题单做完了", "刷新单测都过了",
+    "多播协议的仓库", "读书笔记分享", "赌气，博主更新了",
+    "刷卡单笔限额", "Dubois wrote this", "包月套餐很划算",
+    "月票到期了", "开黑打游戏", "某人刷了某单", "aduxbo",
+    "这个单刷得好", "Dubbo is a city"];
+  check("audit filler normal phrases pass",
+    pass.every((s) => !moderationVerdict(s).held));
+}
+
+/* audit 2 IPv6 /64: expansion makes spelling variants share a
+   bucket; malformed addresses share the unknown bucket */
+{
+  const t0 = 1800000000000;
+  const req = (ip) => new Request("https://gitgit.songsong.win/api/news",
+    { headers: { "cf-connecting-ip": ip } });
+  check("audit ipv6 drain compressed form",
+    chargeIp(req("2001:db8:abcd:12::1"), "write", 30, t0) === null);
+  check("audit ipv6 expanded same /64 limited",
+    chargeIp(req("2001:0db8:abcd:0012:ffff:ffff:ffff:ffff"), "write", 1, t0) > 0);
+  check("audit ipv6 different /64 unaffected",
+    chargeIp(req("2001:db8:abcd:13::1"), "write", 1, t0) === null);
+  check("audit ipv6 :: drain",
+    chargeIp(req("2001:db8::1"), "d1", 60, t0) === null);
+  check("audit ipv6 zero-expanded same /64 limited",
+    chargeIp(req("2001:0db8:0000:0000:1234::ffff"), "d1", 1, t0) > 0);
+  check("audit ipv6 mapped tail drain",
+    chargeIp(req("::ffff:203.0.113.7"), "light", 120, t0) === null);
+  check("audit ipv6 mapped hex same /64 limited",
+    chargeIp(req("0:0:0:0:0:ffff:cb00:7107"), "light", 1, t0) > 0);
+  check("audit ipv6 malformed unknown bucket drains",
+    chargeIp(req("2001:db8:::1"), "write", 28, t0) === null);
+  check("audit ipv6 malformed shares unknown bucket",
+    chargeIp(req("zzzz::1"), "write", 1, t0) > 0);
+}
+
+/* audit 3 star invalidate narrowed to own uid */
+{
+  const uidA = uid(), uidB = uid();
+  let runsA = 0, runsB = 0;
+  const prodA = async () => json({ n: ++runsA });
+  const prodB = async () => json({ n: ++runsB });
+  await coalescePrivate(`star:${uidA}:fp:owner/repo`, 60000, prodA);
+  await coalescePrivate(`star:${uidB}:fp:owner/repo`, 60000, prodB);
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  const cookieA = await makeSessionCookie(env,
+    { token: "test-token-0123456789", login: "someone", avatar: "", uid: uidA });
+  const res = await starPost({ env, request: new Request(
+    "https://gitgit.songsong.win/api/star", {
+      method: "POST",
+      headers: { Origin: "https://gitgit.songsong.win",
+        "Content-Type": "application/json", Cookie: cookieA.split(";")[0] },
+      body: JSON.stringify({ full_name: "owner/repo", starred: true }),
+    }) });
+  check("audit star post ok", res.status === 200);
+  await coalescePrivate(`star:${uidA}:fp:owner/repo`, 60000, prodA);
+  await coalescePrivate(`star:${uidB}:fp:owner/repo`, 60000, prodB);
+  check("audit star invalidate own uid reruns, other uid cached",
+    runsA === 2 && runsB === 1);
+}
+
+/* audit 4 following-feed no-following contract fields */
+{
+  globalThis.fetch = async () => new Response("[]",
+    { status: 200, headers: { "Content-Type": "application/json" } });
+  const cookieF = await makeSessionCookie(env,
+    { token: "test-token-0123456789", login: "someone", avatar: "", uid: uid() });
+  const res = await followingGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/following-feed",
+    { headers: { "Sec-Fetch-Site": "same-origin",
+        Cookie: cookieF.split(";")[0] } }) });
+  const body = await res.json();
+  check("audit following empty contract unified",
+    res.status === 200 && Array.isArray(body.items) && body.items.length === 0 &&
+    body.partial === false && body.truncated === false &&
+    body.rate_limited === false && body.retry_after === null);
+}
+
+/* audit 5 news future published clamped to now */
+{
+  const future = new Date(Date.now() + 7 * 86400000).toUTCString();
+  let i = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (/rss|feed|hnrss|arxiv/.test(u))
+      return new Response(
+        `<rss><channel><item><title>AI software launch story ${i}</title>` +
+        `<link>https://example.com/f${i++}</link><description>software</description>` +
+        `<pubDate>${future}</pubDate></item></channel></rss>`, { status: 200 });
+    return new Response("nope", { status: 404 });
+  };
+  const before = Date.now();
+  const res = await newsGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/news",
+    { headers: { "cf-connecting-ip": "203.0.113.50" } }) });
+  const body = await res.json();
+  check("audit news future published clamped",
+    res.status === 200 && body.items.length > 0 &&
+    body.items.every((it) => it.published <= Date.now() + 1000 &&
+      it.published >= before - 60000));
+}
+
+/* audit 6 callback scope/token/avatar + soon/rate contract */
+{
+  let tokenData = {}, meData = {}, userFetches = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("login/oauth/access_token"))
+      return new Response(JSON.stringify(tokenData),
+        { status: 200, headers: { "Content-Type": "application/json" } });
+    if (u.includes("api.github.com/user")) {
+      userFetches++;
+      return new Response(JSON.stringify(meData),
+        { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response("nope", { status: 404 });
+  };
+  const sealed = await sealJSON(env, "gitgit-oauth-v1", {
+    state: "state-123", verifier: "v".repeat(64),
+    exp: Math.floor(Date.now() / 1000) + 600 });
+  let ipN = 210;
+  const call = (ip) => callbackGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/callback?code=abc&state=state-123",
+    { headers: { Cookie: `__Host-gg_oauth=${encodeURIComponent(sealed)}`,
+        "cf-connecting-ip": ip || `203.0.113.${ipN++}` } }) });
+  const fullScope = "public_repo,read:user,user:follow,notifications";
+  meData = { login: "someone", id: 424242,
+    avatar_url: "https://avatars.githubusercontent.com/u/424242?v=4" };
+  const badGrants = [
+    { access_token: "gho_" + "a".repeat(36), token_type: "bearer",
+      scope: "public_repo,read:user,user:follow" }, /* no notifications */
+    { access_token: "gho_" + "a".repeat(36), token_type: "bearer", scope: "" },
+    { access_token: "abc", token_type: "bearer", scope: fullScope },
+    { access_token: "a".repeat(600), token_type: "bearer", scope: fullScope },
+    { access_token: "gho_" + "a".repeat(36), token_type: "mac", scope: fullScope },
+  ];
+  let badOk = true;
+  for (const g of badGrants) {
+    tokenData = g; userFetches = 0;
+    const r = await call();
+    const loc = r.headers.get("location") || "";
+    const cookies = r.headers.getSetCookie();
+    if (!loc.includes("auth=error&reason=token") || userFetches !== 0 ||
+        cookies.some((c) => c.startsWith("__Host-gg_session=") &&
+          !c.startsWith("__Host-gg_session=;"))) badOk = false;
+  }
+  check("audit callback bad scope/token rejected pre-user", badOk);
+  /* implied superset scopes accepted; normal avatar preserved */
+  tokenData = { access_token: "gho_" + "a".repeat(36),
+    token_type: "bearer", scope: "repo,user,notifications" };
+  const okRes = await call();
+  const sessCookie = okRes.headers.getSetCookie()
+    .find((c) => c.startsWith("__Host-gg_session="));
+  const sess = sessCookie && await getSession(env, new Request(
+    "https://gitgit.songsong.win/",
+    { headers: { Cookie: sessCookie.split(";")[0] } }));
+  check("audit callback implied scopes ok, avatar kept",
+    (okRes.headers.get("location") || "").includes("auth=ok") &&
+    sess?.avatar === meData.avatar_url);
+  /* over-long avatar dropped, login still succeeds, cookie small */
+  meData = { login: "someone", id: 424242,
+    avatar_url: "https://example.com/" + "a".repeat(2000) };
+  tokenData = { access_token: "gho_" + "a".repeat(36),
+    token_type: "bearer", scope: fullScope };
+  const bigRes = await call();
+  const bigCookie = bigRes.headers.getSetCookie()
+    .find((c) => c.startsWith("__Host-gg_session=")) || "";
+  const bigSess = await getSession(env, new Request(
+    "https://gitgit.songsong.win/",
+    { headers: { Cookie: bigCookie.split(";")[0] } }));
+  check("audit callback oversized avatar dropped",
+    (bigRes.headers.get("location") || "").includes("auth=ok") &&
+    bigCookie.length < 1000 && bigSess?.avatar === "");
+  /* soon: client keys off ?auth=soon exactly */
+  const soon = await callbackGet({ env: {}, request: new Request(
+    "https://gitgit.songsong.win/api/auth/callback?code=abc&state=x") });
+  check("audit callback soon contract",
+    soon.headers.get("location") === "https://gitgit.songsong.win/?auth=soon");
+  /* rate: reason=rate + Retry-After after auth bucket drains */
+  meData = { login: "someone", id: 424242, avatar_url: "" };
+  let last = null, okCount = 0;
+  for (let i = 0; i < 16; i++) {
+    last = await call("203.0.113.200");
+    if ((last.headers.get("location") || "").includes("auth=ok")) okCount++;
+  }
+  check("audit callback rate contract",
+    okCount === 15 &&
+    (last.headers.get("location") || "").includes("auth=error&reason=rate") &&
+    Number(last.headers.get("retry-after")) > 0);
+}
+
+/* audit 7 public coalesce never evicts in-flight (comments+news) */
+{
+  let d1Runs = 0;
+  const slowDb = { prepare: () => { const stmt = {
+    bind: () => stmt,
+    all: async () => { d1Runs++;
+      await new Promise((r) => setTimeout(r, 60)); return { results: [] }; },
+    first: async () => ({ n: 0 }),
+  }; return stmt; } };
+  const envDb = { ...env, DB: slowDb };
+  const flights = [];
+  for (let i = 0; i < 520; i++)
+    flights.push(commentsGet({ env: envDb, request: new Request(
+      `https://gitgit.songsong.win/api/comments?counts=a%2Fb${i}`,
+      { headers: { "cf-connecting-ip": `198.51.${i >> 8}.${i & 255}` } }) }));
+  flights.push(commentsGet({ env: envDb, request: new Request(
+    "https://gitgit.songsong.win/api/comments?counts=a%2Fb0",
+    { headers: { "cf-connecting-ip": "198.51.9.9" } }) }));
+  const results = await Promise.all(flights);
+  check("audit comments coalesce in-flight not evicted",
+    results.every((r) => r.status === 200) && d1Runs === 520);
+
+  let articleFetches = 0;
+  globalThis.fetch = async () => { articleFetches++;
+    await new Promise((r) => setTimeout(r, 60));
+    return new Response(
+      `<html><body><article><p>${"word ".repeat(200)}</p></article></body></html>`,
+      { status: 200, headers: { "Content-Type": "text/html" } }); };
+  const exp = Math.floor(Date.now() / 86400000) * 86400 + 14 * 86400;
+  const key = await crypto.subtle.importKey("raw",
+    new TextEncoder().encode(env.GITHUB_CLIENT_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sign = async (url) => [...new Uint8Array(await crypto.subtle.sign(
+    "HMAC", key, new TextEncoder().encode(
+      `gitgit-news-article\n${exp}\n${url}`)))]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  /* pre-sign, then fire synchronously so every flight is in
+     the map before any producer can settle */
+  const sigs = await Promise.all(Array.from({ length: 260 },
+    (_, i) => sign(`https://example.com/a${i}`)));
+  const articleReq = (i) => newsGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/news?article=" +
+    `${encodeURIComponent(`https://example.com/a${i}`)}&exp=${exp}&sig=${sigs[i]}`,
+    { headers: { "cf-connecting-ip": `192.0.${i >> 8}.${i & 255}` } }) });
+  const newsFlights = [];
+  for (let i = 0; i < 260; i++) newsFlights.push(articleReq(i));
+  newsFlights.push(articleReq(0));
+  const newsResults = await Promise.all(newsFlights);
+  check("audit news coalesce in-flight not evicted",
+    newsResults.every((r) => r.status === 200) && articleFetches === 260);
 }
 
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");

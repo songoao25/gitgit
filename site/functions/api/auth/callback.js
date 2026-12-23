@@ -13,10 +13,18 @@ import { countEventOnce } from "../../_lib/stats.js";
 export async function onRequestGet(ctx) {
   const { request, env } = ctx;
   const url = new URL(request.url);
-  const fail = (reason) => {
+  const fail = (reason, retryAfter = null) => {
+    /* audit soon/rate contract: the client keys the "coming
+       soon" toast off ?auth=soon, so reason=soon under
+       auth=error never reached it; rate keeps its own reason
+       and now carries the bucket's Retry-After instead of
+       discarding it. */
     const headers = new Headers({
-      Location: `https://gitgit.songsong.win/?auth=error&reason=${reason}`,
+      Location: reason === "soon"
+        ? "https://gitgit.songsong.win/?auth=soon"
+        : `https://gitgit.songsong.win/?auth=error&reason=${reason}`,
       "Cache-Control": "no-store",
+      ...(retryAfter !== null ? { "Retry-After": String(retryAfter) } : {}),
     });
     headers.append("Set-Cookie", oauthCookie("", 0));
     headers.append("Set-Cookie", legacyOauthCookieClear()); /* v162 migration */
@@ -49,7 +57,8 @@ export async function onRequestGet(ctx) {
     return fail("state");
   }
   /* v203 fake-code loops burned token-exchange upstream unbounded */
-  if (chargeIp(request, "auth", 2) !== null) return fail("rate");
+  const authRetry = chargeIp(request, "auth", 2);
+  if (authRetry !== null) return fail("rate", authRetry);
 
   const payload = {
     client_id: env.GITHUB_CLIENT_ID,
@@ -74,7 +83,31 @@ export async function onRequestGet(ctx) {
     });
     tokenData = await tokenRes.json().catch(() => ({}));
     if (!tokenData || typeof tokenData !== "object") tokenData = {};
-    if (!tokenRes.ok || typeof tokenData.access_token !== "string" || !tokenData.access_token) {
+    /* Audit token contract: the sealed session is only as good
+       as this response. Token length/charset must satisfy the
+       same bounds getSession enforces (10-512, printable) or
+       login "succeeds" into an instantly-invalid cookie;
+       token_type must be bearer; and the GRANTED scope must
+       cover every required scope (repo implies public_repo,
+       user implies read:user + user:follow) or star/fork/
+       follow/notifications fail later as unexplained 403s.
+       Checked before the /user fetch so a bad grant burns no
+       further upstream. */
+    const granted = new Set(
+      (typeof tokenData.scope === "string" ? tokenData.scope : "")
+        .split(/[,\s]+/).filter(Boolean));
+    const scopeOk =
+      (granted.has("public_repo") || granted.has("repo")) &&
+      (granted.has("read:user") || granted.has("user")) &&
+      (granted.has("user:follow") || granted.has("user")) &&
+      granted.has("notifications");
+    const tokenOk = typeof tokenData.access_token === "string" &&
+      tokenData.access_token.length >= 10 &&
+      tokenData.access_token.length <= 512 &&
+      /^[!-~]+$/.test(tokenData.access_token) &&
+      (tokenData.token_type === undefined ||
+        String(tokenData.token_type).toLowerCase() === "bearer");
+    if (!tokenRes.ok || !tokenOk || !scopeOk) {
       console.log("oauth token exchange failed:", String(tokenData.error || tokenRes.status).slice(0, 64).replace(/[^\w.-]/g, ""));
       return fail(tokenData.error === "incorrect_client_credentials" ? "secret" : "token");
     }
@@ -103,7 +136,13 @@ export async function onRequestGet(ctx) {
   headers.append("Set-Cookie", await makeSessionCookie(env, {
     token: tokenData.access_token,
     login: me.login,
-    avatar: typeof me.avatar_url === "string" ? me.avatar_url : "",
+    /* audit: avatar is sealed into the cookie — an unbounded
+       avatar_url bloats every request's Cookie header (and can
+       push it past browser limits, silently dropping the
+       session). Over-long avatars drop to "" (client falls
+       back to github.com/<login>.png); login never fails on it. */
+    avatar: typeof me.avatar_url === "string" && me.avatar_url.length <= 512
+      ? me.avatar_url : "",
     uid: me.id,
   }));
   headers.append("Set-Cookie", legacySessionCookieClear()); /* v162 migration */

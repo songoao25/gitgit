@@ -31,7 +31,7 @@ const STR = {
     detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
     shareCopied: "链接已复制",
     authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次" }, authSoon: "GitHub 登录即将开放",
-    logout: "退出登录", myStars: "我的 GitHub 星标", loggedInAs: (u) => `已登录 @${u}`,
+    logout: "退出登录", logoutFail: "退出没成功，还保持登录，再试一次", myStars: "我的 GitHub 星标", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和项目图片告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
     aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同项目图片和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
     statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数（同日去重防刷）；去重只存短期过期的不可逆哈希，不保存原始 IP、个人信息、账号或仓库。",
@@ -94,7 +94,7 @@ const STR = {
     detailLoading: "Loading detail…", noSummary: "No README summary here — open it on GitHub.",
     shareCopied: "Link copied",
     authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization" }, authSoon: "GitHub sign-in coming soon",
-    logout: "Sign out", myStars: "My GitHub stars", loggedInAs: (u) => `Signed in as @${u}`,
+    logout: "Sign out", logoutFail: "Sign-out failed — you're still signed in, try again", myStars: "My GitHub stars", loggedInAs: (u) => `Signed in as @${u}`,
     aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and project images first, detail/star/fork when it grabs you.",
     aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with project images and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
     statsNote: "Anonymous stats: only total counts of visits, sign-ins, stars and forks (deduped per day against inflation). Dedupe keeps only an irreversible hash that expires within a day; no personal data, accounts, repos or IPs are stored.",
@@ -534,6 +534,9 @@ function repaintAuthControls() {
   logins.forEach((l) => refreshFollowBtns(l));
   /* v204 profile follow button has no data-follow; repaint it too */
   if (profileCtx?.data && currentView === "profile") renderProfile();
+  /* audit P1: settings account card must follow unknown -> ready
+     (and logout) instead of keeping the paint from open time */
+  if (currentView === "settings") renderSettings();
 }
 async function loadAuth(force = false) {
   if (authPromise && authPromiseEpoch === authEpoch) return authPromise; /* v190 stale-epoch flight never reused */
@@ -609,7 +612,9 @@ function renderAuthBtn() {
     btn.innerHTML = `<span class="avatar-fallback">${esc((auth.user.login||"?")[0].toUpperCase())}</span><img src="${esc(mediaSrc(auth.user.avatar))}" alt="" data-err="remove"><span class="auth-name">${esc(auth.user.login)}</span>`;
     btn.setAttribute("aria-label", T.loggedInAs(auth.user.login));
   } else if (auth.state !== "ready") {
-    btn.textContent = T.login; /* v129 never bare ellipsis */
+    /* audit P1: unknown must not paint as logged out — neutral
+       pending skeleton, no "登录" text until the verdict lands */
+    btn.innerHTML = `<span class="auth-pending" aria-hidden="true"></span>`;
     btn.setAttribute("aria-label", T.loginLoading);
     btn.setAttribute("aria-busy", "true");
   } else {
@@ -869,7 +874,8 @@ const SHEET_BACKGROUND_SEL = "#topbar,#rightRail,#detailRail,#deskNav," +
   "#feed,#profile,#discover,#settings,#search,#library,#notifications,.skip-link";
 function syncSheetInert() {
   document.querySelectorAll(SHEET_BACKGROUND_SEL)
-    .forEach((el) => { el.inert = sheetOpen; });
+    /* audit P1: an exiting view stays inert until it hides */
+    .forEach((el) => { el.inert = sheetOpen || el.classList.contains("view-exit"); });
 }
 function syncCardInert() {
   feedEl.querySelectorAll(".card[data-full]").forEach((c) => {
@@ -1080,6 +1086,13 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
   let drag = null;
   const start = (e, fromHead) => {
     if (!sheetOpen || e.button > 0) return;
+    /* audit P1: body drag must not claim (rank 5, highest) over
+       buttons / inputs / galleries — the claim stole their taps,
+       text selection and horizontal gallery scroll, and a pull
+       starting on them dragged the sheet instead. Head still drags. */
+    if (!fromHead && e.target.closest(
+      "button,a,input,textarea,select,label,[contenteditable]," +
+      "[role='button'],.gallery,.carousel,video")) return;
     if (!GestureArbiter.claim("sheet", e.pointerId)) return;
     drag = { id: e.pointerId, fromHead, startY: e.clientY, startClientY: e.clientY, baseY: sheetY,
       active: fromHead, samples: [{ y: e.clientY, t: performance.now() }] };
@@ -2913,16 +2926,19 @@ const observer = new IntersectionObserver((entries) => {
       freshSeed();
       const chanAtPull = channel;
       try {
-        const ok = await Promise.race([
-          loadFeed(true, { keep: true }),
-          new Promise((r) => setTimeout(() => r(false), 10000)),
-        ]);
+        /* audit P1: no 10s race — it toasted "refresh failed" and
+           hid the indicator while loadFeed kept running, then the
+           cards swapped anyway. Wait for the real verdict (every
+           fetch inside loadFeed carries its own timeout); the
+           indicator stays up until the result is known. */
+        const ok = await loadFeed(true, { keep: true });
         /* v203 PTR failure was silent: cards stayed, user told
            nothing. Toast once, only if still on the pulled feed. */
         if (!ok && currentView === "home" && feedMode === "home" &&
             channel === chanAtPull) toast(T.refreshFail);
       } catch {
-        if (currentView === "home" && feedMode === "home") toast(T.refreshFail);
+        if (currentView === "home" && feedMode === "home" &&
+            channel === chanAtPull) toast(T.refreshFail);
       }
       refreshing = false;
     }
@@ -3522,42 +3538,58 @@ async function loadFeed(reset, opts = {}) {
         loadOk = true; return true; /* v203 */
       }
     } else {
+      /* v206 first paint never waits on supplements: auth echo,
+         live-feed and news used to run SERIALLY before any card
+         rendered — signed-in return from OAuth sat on a black
+         skeleton for 15s+ (news alone ~7s). Pool cards are the
+         product; supplements only join if they land inside a
+         short budget, in parallel. Late auth still repaints star
+         controls via repaintAuthControls; late news fills the
+         cache for the next batch. */
+      const raceMs = (p, ms, fallback) => Promise.race([
+        Promise.resolve(p).catch(() => fallback),
+        new Promise((r) => setTimeout(() => r(fallback), ms))]);
+      const newsP = chan === "recommend" ? loadNews() : null;
       await loadFeedPool();
-      if (auth.state !== "ready") await ensureAuth().catch(() => {});
+      if (auth.state !== "ready")
+        await raceMs(ensureAuth(), 1500, null);
       if (bailIfStale()) return;
       items = nextLocalBatch(chan, 12);
       queueConsumed = true;
       // Signed-in realtime supplement on the user's own GitHub quota:
       // live items interleave 1:3 into the pool batch, source-labeled.
       // Any failure/rate-limit silently keeps the pure pool batch.
-      if (reset && auth.user && ["recommend", "today", "new"].includes(chan)) {
-        try {
-          const res = await fetchTimeout("/api/live-feed", {}, 6000);
-          if (res.ok) {
+      const liveP = (reset && auth.user &&
+        ["recommend", "today", "new"].includes(chan))
+        ? raceMs((async () => {
+            const res = await fetchTimeout("/api/live-feed", {}, 6000);
+            if (!res.ok) return [];
             const data = await res.json();
-            const live = (data.items || []).map(borrowFromPool).filter((it) =>
-              !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
-              !blockedAuthors.has(it.owner.toLowerCase()) &&
-              !auth.starred.has(it.full_name) &&
-              !items.some((x) => x.full_name === it.full_name));
-            if (live.length) {
-              const merged = [];
-              let li = 0;
-              items.forEach((it, i) => {
-                merged.push(it);
-                if (i % 3 === 2 && li < live.length) merged.push(live[li++]);
-              });
-              while (li < Math.min(live.length, 8)) merged.push(live[li++]);
-              items = merged;
-            }
-          }
-        } catch { /* pool only */ }
-        if (bailIfStale()) return;
+            return (data.items || []).map(borrowFromPool);
+          })(), 900, [])
+        : Promise.resolve([]);
+      const [liveAll, loadedNews] = await Promise.all([
+        liveP, newsP ? raceMs(newsP, 900, []) : Promise.resolve([])]);
+      if (bailIfStale()) return;
+      {
+        const live = liveAll.filter((it) =>
+          !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
+          !blockedAuthors.has(it.owner.toLowerCase()) &&
+          !auth.starred.has(it.full_name) &&
+          !items.some((x) => x.full_name === it.full_name));
+        if (live.length) {
+          const merged = [];
+          let li = 0;
+          items.forEach((it, i) => {
+            merged.push(it);
+            if (i % 3 === 2 && li < live.length) merged.push(live[li++]);
+          });
+          while (li < Math.min(live.length, 8)) merged.push(live[li++]);
+          items = merged;
+        }
       }
       /* small news share mixed into Hot, ratio adapts to dwell */
       if (chan === "recommend") {
-        const loadedNews = await loadNews();
-        if (bailIfStale()) return;
         const news = loadedNews.filter((it) =>
           !rendered.has(it.full_name) && !items.some((x) => x.full_name === it.full_name));
         if (news.length) {
@@ -3973,7 +4005,7 @@ function renderNewsRail(it, rail) {
     return;
   }
   fetchTimeout(newsArticleUrl(it), {}, 10000) /* v191 same as mobile */
-    .then((r) => r.json())
+    .then((r) => { if (!r.ok) throw new Error("article " + r.status); return r.json(); })
     .then((art) => {
       if (token !== detailRailToken) return;
       rail.dataset.enriched = "1";
@@ -3983,8 +4015,10 @@ function renderNewsRail(it, rail) {
         bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
         bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i], false, i ? 1 : 0));
       } else {
+        /* audit P1: empty/failed body must say so — the summary
+           sitting under the 正文 heading must not pose as full text */
         bodyEl?.querySelector(".news-loading")?.remove();
-        if (art.article_ok === false && bodyEl) /* v184 */
+        if (bodyEl)
           bodyEl.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
       }
       const imgs = (art.images || []).filter(Boolean);
@@ -3992,7 +4026,11 @@ function renderNewsRail(it, rail) {
       if (gal && imgs.length && (imgs.length > 1 || !it.image))
         gal.innerHTML = `<p class="sheet-label gallery-label">${esc(T.newsImage)}</p><div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item"><img src="${esc(mediaSrc(src))}" alt="" loading="lazy" decoding="async" data-load="gallery" data-err="gallery"><figcaption>${esc(T.newsImage)}</figcaption></figure>`).join("")}</div>`;
     })
-    .catch(() => { if (token === detailRailToken) { rail.dataset.enriched = "1"; /* v180 no refetch loop */ rail.querySelector("#nrBody .news-loading")?.remove(); } });
+    .catch(() => { if (token === detailRailToken) { rail.dataset.enriched = "1"; /* v180 no refetch loop */
+      const b = rail.querySelector("#nrBody");
+      b?.querySelector(".news-loading")?.remove();
+      /* audit P1: fetch failure is stated, summary is not the body */
+      b?.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`); } });
 }
 function renderDeskNav() {
   const nav = $("#deskNav");
@@ -5052,6 +5090,32 @@ let authorCtx = null;  // {login, tab}
 const VIEW_ELS = { home: feedEl, profile: profileEl, discover: discoverEl,
   settings: settingsEl, search: searchEl, library: libraryEl,
   notifications: notifEl }; /* v191 single source (was 3 maps) */
+/* audit P1: view switch had an enter animation but the outgoing
+   view hard-cut (hidden in the same frame). The outgoing view now
+   stays as a fixed, inert, pointer-transparent overlay fading out
+   over the entering view, then hides. Re-entering it mid-exit (or
+   rapid A->B->C switches) cancels/restarts cleanly per element. */
+const viewExitTimers = new Map();
+function cancelViewExit(el) {
+  if (!viewExitTimers.has(el)) return;
+  clearTimeout(viewExitTimers.get(el));
+  viewExitTimers.delete(el);
+  el.classList.remove("view-exit");
+  el.inert = sheetOpen;
+}
+function startViewExit(el) {
+  clearTimeout(viewExitTimers.get(el));
+  el.hidden = false;
+  el.inert = true;
+  el.classList.remove("view-enter");
+  el.classList.add("view-exit");
+  viewExitTimers.set(el, setTimeout(() => {
+    viewExitTimers.delete(el);
+    el.classList.remove("view-exit");
+    el.inert = sheetOpen;
+    if (VIEW_ELS[currentView] !== el) el.hidden = true;
+  }, 260));
+}
 function showView(name) {
   if (name !== currentView) { topicGen++; bumpAuthIntent(); } /* v179+v183 navigation kills late loads/intents */
   const prevView = currentView;
@@ -5064,13 +5128,17 @@ function showView(name) {
     feedDirty = false; queueMicrotask(() => loadFeed(true)); }
   document.body.dataset.view = name;
   document.body.dataset.feedMode = feedMode;
-  feedEl.hidden = name !== "home";
-  profileEl.hidden = name !== "profile";
-  discoverEl.hidden = name !== "discover";
-  settingsEl.hidden = name !== "settings";
-  searchEl.hidden = name !== "search";
-  libraryEl.hidden = name !== "library";
-  notifEl.hidden = name !== "notifications";
+  /* audit P1: outgoing view exits animated, never hard-cut */
+  if (VIEW_ELS[name]) cancelViewExit(VIEW_ELS[name]);
+  for (const [view, el] of Object.entries(VIEW_ELS)) {
+    if (view === name) { el.hidden = false; continue; }
+    if (changed && el === VIEW_ELS[prevView] && !el.hidden && !reducedMotion)
+      startViewExit(el);
+    else if (!viewExitTimers.has(el) || reducedMotion) {
+      cancelViewExit(el); el.hidden = true;
+    }
+    /* else: still exiting from an earlier switch; its timer hides it */
+  }
   if (changed) { /* v183 unified video pause on view switch */
     if (sheetOpen) pauseVideosOutside(sheetEl);
     else { pauseAllVideos(); if (name === "home") resumeSettledVideo(); }
@@ -5792,8 +5860,12 @@ function renderSettings() {
       ${auth.user
         ? `<div class="settings-row"><img class="settings-avatar" src="${esc(mediaSrc(auth.user.avatar))}" alt="" data-err="hide"><span>@${esc(auth.user.login)}</span></div>
            <button class="settings-row-btn" id="settingsLogout">${T.logout}</button>`
-        : `<div class="settings-row"><span>${T.notLoggedIn}</span></div>
-           <button class="settings-row-btn" id="settingsLogin">${T.loginBtn}</button>`}
+        : auth.state !== "ready"
+          /* audit P1: unknown is not "未登录" — say checking, offer re-check */
+          ? `<div class="settings-row" aria-busy="true"><span class="spinner"></span><span>${T.loginLoading}</span></div>
+             <button class="settings-row-btn" id="settingsAuthRetry">${T.loginRetry}</button>`
+          : `<div class="settings-row"><span>${T.notLoggedIn}</span></div>
+             <button class="settings-row-btn" id="settingsLogin">${T.loginBtn}</button>`}
     </div>
     <h3 class="settings-title">${T.blockedManage}</h3>
     <div class="settings-card">
@@ -5831,6 +5903,13 @@ function renderSettings() {
     showView("home"); pushRoute("/");
   });
   $("#settingsLogin")?.addEventListener("click", () => { savePending("settings"); openLoginSheet(null, "settings"); });
+  $("#settingsAuthRetry")?.addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true;
+    e.currentTarget.setAttribute("aria-busy", "true");
+    authFailAt = 0; /* audit P1: bypass degraded cache, real re-check */
+    await loadAuth(true).catch(() => {});
+    if (currentView === "settings") renderSettings();
+  });
   $("#trAutoSwitch")?.addEventListener("click", () => {
     const cur = trSettings();
     store.set("trSettings", { ...cur, auto: !cur.auto });
@@ -5894,11 +5973,25 @@ function renderSettings() {
     notInterested.clear(); persistPrefs(); renderSettings();
     markFeedDirty(); /* v183 */
   });
-  $("#settingsLogout")?.addEventListener("click", async () => {
-    /* v184 consume revoke_failed: local sign-out always happens,
-       but a failed GitHub revocation must be said out loud. */
+  $("#settingsLogout")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
     const lr = await fetchTimeout("/api/auth/logout", { method: "POST" }, 8000).catch(() => null);
-    const ld = lr ? await lr.json().catch(() => null) : null;
+    /* audit P1: a failed logout must not clear local state or pose
+       as success — the session cookie may still be valid, so keep
+       user/starred/following and say it failed. Only a confirmed
+       server logout clears local state below. */
+    if (!lr || !lr.ok) {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+      toast(T.logoutFail);
+      return;
+    }
+    const ld = await lr.json().catch(() => null);
+    /* v184 consume revoke_failed: local sign-out happened, but a
+       failed GitHub revocation must be said out loud. */
     if (ld?.revoke_failed) setTimeout(() => toast(T.revokeFailed), 300);
     clearPending();
     authEpoch++; /* v187 */
@@ -6046,7 +6139,7 @@ function openNewsPost(it) {
     bodyEl0?.querySelector(".news-loading")?.remove();
     bodyEl0?.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
   } else fetchTimeout(newsArticleUrl(it), {}, 10000)
-    .then((r) => r.json())
+    .then((r) => { if (!r.ok) throw new Error("article " + r.status); return r.json(); })
     .then((art) => {
       if (newsToken !== openNewsPost._t || sheetId !== sheetGen) return;
       const bodyEl = bodyEl0?.isConnected ? bodyEl0 : null;
@@ -6056,11 +6149,11 @@ function openNewsPost(it) {
         bodyEl.innerHTML = paras.map((t) => `<p>${esc(t)}</p>`).join("");
         bodyEl.querySelectorAll("p").forEach((el, i) => wireNewsZh(el, paras[i], false, i ? 1 : 0));
       } else {
+        /* audit P1: no full text = say so. The summary (already in
+           the DOM) stays labeled by this note; the title must never
+           be inserted as a body paragraph posing as the article. */
         bodyEl.querySelector(".news-loading")?.remove();
-        if (!it.summary) { bodyEl.innerHTML = `<p></p>`; wireNewsZh(bodyEl.querySelector("p"), it.title, false, 0); }
-        else bodyEl.querySelectorAll("p").forEach((el) => wireNewsZh(el, it.summary, false, 0));
-        if (art.article_ok === false) /* v184 */
-          bodyEl.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
+        bodyEl.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
       }
       const imgs = (art.images || []).filter(Boolean);
       const gal = galEl0?.isConnected ? galEl0 : null;
@@ -6068,7 +6161,10 @@ function openNewsPost(it) {
       else if (gal && !it.image && imgs.length) gal.innerHTML = galleryHTML(imgs);
     })
     .catch(() => {
-      if (sheetId === sheetGen) bodyEl0?.querySelector(".news-loading")?.remove();
+      if (sheetId !== sheetGen || !bodyEl0?.isConnected) return;
+      bodyEl0.querySelector(".news-loading")?.remove();
+      /* audit P1: fetch failure is stated, summary is not the body */
+      bodyEl0.insertAdjacentHTML("beforeend", `<p class="list-note">${esc(T.newsNoArticle)}</p>`);
     });
   $("#newsComment")?.addEventListener("click", () => openComments(it));
   $("#newsShare")?.addEventListener("click", () => openNewsSharePreview(it));
@@ -6234,18 +6330,32 @@ async function openComments(it, opts = {}) {
   if (!authIntentCurrent(intent) ||
       (!opts.skipCardCheck && !authIntentCardCurrent(it))) return;
   let replyTo = null;
+  /* audit P1: unknown auth must not paint as logged out — no
+     "登录后评论" placeholder, no login button; checking + re-check */
+  const authUnknown = !auth.user && auth.state !== "ready";
   /* Douyin-style half sheet: title is just 评论 (+ count once known), */
   openSheet(`
     <h2 class="comments-title" id="commentsTitle">${T.comments}</h2>
     <div class="comment-list" id="commentList"><p class="comment-empty">…</p></div>
     <div class="comment-composer">
       <span class="comment-reply-tag" id="commentReplyTag" hidden></span>
-      <input id="commentInput" maxlength="500" placeholder="${auth.user ? T.commentPlaceholder : T.commentLogin}" ${auth.user ? "" : "disabled"}>
+      <input id="commentInput" maxlength="500" placeholder="${auth.user ? T.commentPlaceholder : authUnknown ? T.loginLoading : T.commentLogin}" ${auth.user ? "" : "disabled"}>
       <button class="btn primary" id="commentSend" ${auth.user ? "" : "disabled"}>${T.commentSend}</button>
     </div>
-    ${auth.user ? "" : `<div class="sheet-actions comment-login"><button class="btn github" id="commentLoginBtn">${T.loginBtn}</button></div>`}`,
+    ${auth.user ? "" : authUnknown
+      ? `<div class="sheet-actions comment-login"><button class="btn github" id="commentAuthRetry" aria-busy="true">${T.loginRetry}</button></div>`
+      : `<div class="sheet-actions comment-login"><button class="btn github" id="commentLoginBtn">${T.loginBtn}</button></div>`}`,
     "comments", () => openComments(it, { replace: true }), opts); /* v183 restore replaces, never re-stacks */
   $("#commentLoginBtn")?.addEventListener("click", () => { savePending("comment", it); openLoginSheet(it, "comment"); });
+  $("#commentAuthRetry")?.addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true;
+    const genAtClick = sheetGen;
+    authFailAt = 0; /* bypass degraded cache, real re-check */
+    await loadAuth(true).catch(() => {});
+    /* sheet closed/replaced meanwhile: never resurrect it */
+    if (sheetGen === genAtClick && sheetMode === "comments")
+      openComments(it, { replace: true, skipCardCheck: true });
+  });
   const listEl = $("#commentList");
   const titleEl = $("#commentsTitle");
   /* v178 generation token: a slow load for repo A used to rewrite
@@ -6671,7 +6781,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=205") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=206") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;
@@ -6931,6 +7041,7 @@ if ("serviceWorker" in navigator) {
 
 /* notifications center (GitHub notifications scope) ---------- */
 let notifFilter = "all", notifItems = [], notifGen = 0, notifMarkedAll = false, notifHasMore = false, notifInflight = null;
+let notifState = "idle"; /* audit P1: idle|loading|ready|error — filter taps during loading must not render the stale list */
 function reasonLabel(r) {
   return { mention: T.reasonMention, team_mention: T.reasonMention,
     participating: T.reasonParticipating, subscribed: T.reasonSubscribed,
@@ -6965,25 +7076,39 @@ async function openNotificationsOnce(push = true) {
         { x.classList.toggle("active", x === btn); x.setAttribute("aria-pressed", String(x === btn)); });
       renderNotifList();
     }));
-  $("#notifMarkAll").addEventListener("click", async () => {
-    const r = await fetchTimeout("/api/notifications", { method: "PATCH",
-      headers: { "Content-Type": "application/json" }, body: "{}" }, 9000).catch(() => null);
-    if (!r || !r.ok) { toast(T.loadFail); return; }
-    notifMarkedAll = true; /* v179 in-flight GET must not resurrect unread */
-    notifItems.forEach((i) => { i.unread = false; });
-    renderNotifList();
+  $("#notifMarkAll").addEventListener("click", async (e) => {
+    /* audit P1: mark-all shows busy and cannot double-fire */
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    try {
+      const r = await fetchTimeout("/api/notifications", { method: "PATCH",
+        headers: { "Content-Type": "application/json" }, body: "{}" }, 9000).catch(() => null);
+      if (!r || !r.ok) { toast(T.loadFail); return; }
+      notifMarkedAll = true; /* v179 in-flight GET must not resurrect unread */
+      notifItems.forEach((i) => { i.unread = false; });
+      renderNotifList();
+    } finally {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+    }
   });
+  notifState = "loading"; /* audit P1 */
   try {
     const res = await fetchTimeout("/api/notifications?all=1", { cache: "no-store" }, 9000);
-    if (res.status === 401) { sessionExpired(null, "me"); return; }
+    if (res.status === 401) { if (gen === notifGen) notifState = "error"; sessionExpired(null, "me"); return; }
     if (!res.ok) throw new Error("notifications " + res.status);
     if (gen !== notifGen) return;
     const nd = await res.json();
+    if (gen !== notifGen) return;
     notifItems = nd.items || [];
     notifHasMore = !!nd.has_more; /* v198 has_more != unread overflow */
     if (notifMarkedAll) notifItems.forEach((i) => { i.unread = false; });
+    notifState = "ready";
   } catch {
     if (gen !== notifGen) return;
+    notifState = "error";
     const l = $("#notifList");
     if (l) { l.innerHTML = errorState(T.loadFail, "notifRetry");
       /* v179 retry must not push another /notifications history entry */
@@ -6995,6 +7120,12 @@ async function openNotificationsOnce(push = true) {
 function renderNotifList() {
   const list = $("#notifList");
   if (!list) return;
+  /* audit P1: during load (or after error) a filter tap only moves
+     the segmented selection — it must not paint the previous
+     visit's items as if they were the fresh result. The pending
+     load renders with the then-current filter when it lands. */
+  if (notifState === "loading") { list.innerHTML = loadingState(); return; }
+  if (notifState !== "ready") return;
   const items = notifItems.filter((i) =>
     notifFilter === "all" ? true
     : notifFilter === "unread" ? i.unread

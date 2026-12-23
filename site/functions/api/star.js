@@ -50,7 +50,10 @@ export async function onRequestPost(ctx) {
   if (res.status !== 204) return githubError(res);
   invalidatePrivate(`profile:${sess.uid}:`);
   invalidatePrivate(`me:${sess.uid}:`); /* v189 starred echo */
-  invalidatePrivate(`star:`); /* v202 own GET flight must not serve pre-write state */
+  /* audit: narrowed to own uid — bare `star:` killed every
+     user's in-flight star check on any one user's write. The
+     GET key is star:${uid}:${tokenFingerprint}:${repo}. */
+  invalidatePrivate(`star:${sess.uid}:`);
   if (want) countEventOnce(env, "star", `${sess.uid}:${body.full_name.toLowerCase()}`, ctx);
   return json({ ok: true, full_name: body.full_name, starred: want });
 }

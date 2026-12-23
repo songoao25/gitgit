@@ -355,7 +355,13 @@ function parseFeed(xml, source, filter) {
       img = cands[0]?.[0] || tagImg.match(/src="([^"]+)"/i)?.[1] || "";
     }
     img = cleanNewsImg(img, link);
-    const date = Date.parse(tag(b, "pubDate") || tag(b, "published") || tag(b, "updated")) || 0;
+    /* audit: clamp feed-claimed dates to [0, now] — a future
+       pubDate (clock skew, embargo typo, year-2999 spam) sorted
+       to the top of every list until real time caught up and
+       rendered as a future timestamp. */
+    const rawDate = Date.parse(tag(b, "pubDate") || tag(b, "published") || tag(b, "updated"));
+    const date = Number.isFinite(rawDate)
+      ? Math.min(Math.max(rawDate, 0), Date.now()) : 0;
     items.push({ title, url: link, summary, image: img, source, published: date });
   }
   /* v191 rawBlocks distinguishes a healthy feed whose items all
@@ -541,7 +547,10 @@ function coalesceNews(key, producer) {
     p = (async () => producer())().finally(() => {
       if (newsFlights.get(key) === p) newsFlights.delete(key);
     });
-    if (newsFlights.size >= 256) newsFlights.delete(newsFlights.keys().next().value);
+    /* audit: never evict an in-flight entry (see comments
+       coalescePublic) — evicting the oldest flight under a
+       distinct-article flood let its twin rerun the 1.5MB
+       article fetch the coalesce exists to prevent. */
     newsFlights.set(key, p);
   }
   return p.then((r) => r.clone());

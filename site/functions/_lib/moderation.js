@@ -166,11 +166,60 @@ const CONTACT_INTENT = new RegExp(
   `|(?:weixin|vxin|vx|wx).{0,4}${INTENT}` +
   `|xiangliao.{0,16}${MONEY}|${MONEY}.{0,16}xiangliao`);
 
+/* Audit filler-insertion system: one junk letter spliced into a
+   high-risk word (赌x博, 刷x单, duxbo, casxino) used to walk past
+   every exact matcher. Tolerance is deliberately LIMITED: only
+   the curated high-risk terms below, exactly one insertion point,
+   1-2 copies of the SAME filler letter, and the filler may not
+   duplicate a neighbouring letter (Dubbo / poprn-style spellings
+   are names, not evasions). Two different fillers or a filler
+   syllable stay unmatched, which is what keeps normal phrases
+   out: 刷题单 (shua#dan), 刷新单测 (shuaxindance), 刷卡单笔
+   (shuakadan), 独播, 多播协议, 赌气博主 all pass. 包夜/约炮 are
+   exact-only: their filler forms collide with 包月 (baoyue) and
+   月票 (yuepiao). The Chinese redaction filler 某 between two
+   CJK characters (赌某博, 刷某单) is removed for a second pass;
+   removal only matters when the surrounding characters actually
+   form a blocked word, so 某人刷了某单 stays clean. */
+const FILLER_TERMS = [...new Set([
+  "赌博", "博彩", "彩票预测", "刷单", "刷粉", "刷赞", "洗钱", "套现",
+  "高利贷", "裸贷", "办证", "刻章", "代开发票", "卖号", "接码", "跑分",
+  "征信修复", "信用卡代还", "删帖", "毒品", "冰毒", "海洛因", "制毒",
+  "买枪", "枪支出售", "援交", "裸聊", "色情", "一夜情", "人肉搜索",
+  "加微信赚钱", "私聊我赚钱", "日赚", "躺赚", "月入过万",
+  "casino", "viagra",
+].map((w) => phoneticStream(w)))]
+  .filter((w) => w.length >= 4 && !w.includes("#"));
+function fillerSpans(stream, term) {
+  const spans = [];
+  for (let i = 1; i < term.length; i++) {
+    const prefix = term.slice(0, i), suffix = term.slice(i);
+    let from = 0, idx;
+    while ((idx = stream.indexOf(prefix, from)) >= 0) {
+      from = idx + 1;
+      const pos = idx + prefix.length, c = stream[pos];
+      if (!c || c < "a" || c > "z" || c === term[i - 1] || c === term[i])
+        continue;
+      for (const run of [1, 2]) {
+        if (run === 2 && stream[pos + 1] !== c) continue;
+        if (stream.startsWith(suffix, pos + run))
+          spans.push([idx, pos + run + suffix.length]);
+      }
+    }
+  }
+  return spans;
+}
+
 export function moderationVerdict(body) {
   const text = String(body || "");
   const norm = normalizeText(text);
+  /* audit: 某-redaction variant (赌某博) checked alongside the raw */
+  const mouText = text.replace(/(?<=[\u3400-\u9fff])某(?=[\u3400-\u9fff])/g, "");
+  const normMou = mouText !== text ? normalizeText(mouText) : "";
   for (const word of BLOCKED) {
-    if (norm.includes(normalizeText(word))) return { held: true, reason: "blocked-word" };
+    const w = normalizeText(word);
+    if (norm.includes(w) || (normMou && normMou.includes(w)))
+      return { held: true, reason: "blocked-word" };
   }
   /* v164: link counting on de-obfuscated text (zero-width inside the
      scheme, hxxp, [.] / 。 dot evasions) */
@@ -182,7 +231,9 @@ export function moderationVerdict(body) {
   /* v165: pinyin / homophone / mixed-script evasions.
      v183: checked on BOTH the tone-number stream and the leet
      stream (dub0, ji4wei, zhuanqi4n). */
-  const streams = [phoneticStream(text), phoneticStream(text, true)];
+  const streams = [phoneticStream(text), phoneticStream(text, true),
+    ...(mouText !== text
+      ? [phoneticStream(mouText), phoneticStream(mouText, true)] : [])];
   const leetClass = { o: "[o0]", i: "[i1!]", e: "[e3]", a: "[a4@]",
     s: "[s5$]", t: "[t7]", b: "[b8]" };
   for (const word of [...PHONETIC_BLOCKED, ...PHONETIC_EXTRA]) {
@@ -200,6 +251,24 @@ export function moderationVerdict(body) {
       const streamBounded = streams.some((p) =>
         new RegExp(`(^|#)${word}(#|$)`).test(p));
       if (!rawBounded && !streamBounded) continue;
+    }
+    return { held: true, reason: "blocked-phonetic" };
+  }
+  /* audit filler insertion: limited tolerance, high-risk terms
+     only (see FILLER_TERMS). Short terms in pure-Latin text keep
+     the bounded-token rule, so a name containing the spliced
+     form (aduxbo) is not held while a standalone duxbo is. */
+  for (const term of FILLER_TERMS) {
+    const hits = streams.flatMap((p) =>
+      fillerSpans(p, term).map(([a, b]) => ({ p, a, b })));
+    if (!hits.length) continue;
+    if (term.length <= 4 && !/[\u3400-\u9fff]/.test(text)) {
+      const streamBounded = hits.some(({ p, a, b }) =>
+        (a === 0 || p[a - 1] === "#") && (b === p.length || p[b] === "#"));
+      const tokenBounded = text.toLowerCase().split(/[^a-z0-9]+/)
+        .some((tok) => fillerSpans(tok, term)
+          .some(([a, b]) => a === 0 && b === tok.length));
+      if (!streamBounded && !tokenBounded) continue;
     }
     return { held: true, reason: "blocked-phonetic" };
   }

@@ -34,7 +34,14 @@ jobs:
         with:
           node-version: 22
       - name: Snapshot previous pool
-        run: cp site/feed.json /tmp/prev-feed.json || true
+        # Missing/damaged prev must not freeze the refresh: the
+        # checker degrades to no-prev candidate review with a
+        # warning. rm first so a stale snapshot from an earlier
+        # run can never pose as this run's prev.
+        run: |
+          rm -f /tmp/prev-feed.json
+          cp site/feed.json /tmp/prev-feed.json \
+            || echo "WARNING prev pool missing; checker will degrade to no-prev candidate review"
       - name: Build feed.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

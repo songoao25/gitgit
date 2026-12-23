@@ -106,7 +106,13 @@ function coalescePublic(key, producer) {
     p = (async () => producer())().finally(() => {
       if (publicFlights.get(key) === p) publicFlights.delete(key);
     });
-    if (publicFlights.size >= 512) publicFlights.delete(publicFlights.keys().next().value);
+    /* audit: never evict an in-flight entry to cap the map —
+       every entry here IS in flight (deleted on settle), so
+       the old oldest-first eviction broke single-flight under
+       exactly the distinct-key flood it capped for: a twin of
+       the evicted key reran the D1 producer. Over-limit
+       flights stay and the map shrinks as they settle, same
+       rule as coalescePrivate. */
     publicFlights.set(key, p);
   }
   return p.then((r) => r.clone());

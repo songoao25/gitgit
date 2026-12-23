@@ -3,13 +3,19 @@
    (validatePool) always block; quality gates are publishDecision
    relative to prev — the old absolute floors repealed build's
    stale-escape anti-freeze design and froze the pool hourly,
-   while the item schema the app rejects the whole pool for went
+   while the item schema the app rejects the WHOLE pool for went
    unchecked. Usage: check-feed-pool.mjs [candidate] [prev]
    feed.yml passes the pre-build pool as prev; guards (committed
-   pool, no prev) enforces schema and prints quality warnings.
+   pool, no prev) enforces schema + absolute quality floor and
+   prints quality warnings. A prev snapshot that is missing or
+   damaged degrades to that same no-prev candidate review with a
+   loud warning — it must never fail the gate by itself, or one
+   corrupt snapshot freezes every refresh behind it. The prev
+   baseline is the CLEANED pool (parsePrevPool/cleanPrevPool),
+   the same caliber build's publishDecision sees, never raw.
    Age is not checked: freshness is patrol/Muse cron's job. */
 import { readFile } from "node:fs/promises";
-import { validatePool, publishDecision } from "./feed-logic.mjs";
+import { validatePool, publishDecision, parsePrevPool } from "./feed-logic.mjs";
 
 const candPath = process.argv[2] || new URL("../site/feed.json", import.meta.url);
 const prevPath = process.argv[3] || null;
@@ -20,23 +26,37 @@ try { feed = JSON.parse(raw); } catch (e) {
 }
 const bytes = new TextEncoder().encode(raw).length; /* v198 bytes, not UTF-16 units */
 const { fail, warn, stats } = validatePool(feed, { bytes });
-let prev = null;
+let prev = null, prevAge = Infinity;
 if (prevPath) {
-  /* v204 prev snapshot given but unreadable = fail, not advisory */
-  try { prev = JSON.parse(await readFile(prevPath, "utf8")); }
-  catch (e) { console.error("feed pool: prev unreadable", e.message); process.exit(1); }
+  let prevRaw = null, readErr = null;
+  try { prevRaw = await readFile(prevPath, "utf8"); }
+  catch (e) { readErr = e; }
+  const resolved = parsePrevPool(prevRaw);
+  if (resolved.prev) {
+    prev = resolved.prev;
+    prevAge = resolved.prevAgeMs;
+    if (resolved.cleaned.quarantined)
+      warn.push(`prev cleaned: ${resolved.cleaned.quarantined}/` +
+        `${resolved.cleaned.rawCount} quarantined before comparison` +
+        `${resolved.cleaned.untrusted ? " (prev untrusted, stale-escape)" : ""}`);
+  } else {
+    warn.push(`prev unreadable (${readErr ? readErr.message : resolved.reason}); ` +
+      "degrading to no-prev candidate review (schema + absolute floor)");
+  }
 }
-if (prev && Array.isArray(prev.items) && prev.items.length) {
-  /* v204 same prevAge correction as build (future stamp = stale);
+if (prev) {
+  /* cleaned prev + build's prevAge correction (future stamp and
+     untrusted prev age into stale-escape, inside parsePrevPool);
      candidate==prev still runs absolute gates, never skipped */
-  let prevAge = Date.now() - (Date.parse(prev.generated_at || "") || 0);
-  if (prevAge < 0) prevAge = 24 * 3600000 + 1;
   const decision = publishDecision(feed, prev, prevAge);
   fail.push(...decision.block);
   warn.push(...decision.warn);
 } else {
-  /* no prev (guards on committed pool): quality is advisory */
+  /* no usable prev (guards on committed pool, or degraded
+     snapshot): relative gates are advisory, but the absolute
+     quality floor still blocks a zero-enrich collapse */
   const d = publishDecision(feed, { items: [] }, Infinity);
+  fail.push(...d.block);
   warn.push(...d.warn.filter((w) => !w.includes("best-effort")));
 }
 for (const w of warn) console.log("WARNING", w);

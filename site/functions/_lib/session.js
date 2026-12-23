@@ -657,13 +657,51 @@ const IP_BUCKETS = {
   rss: { capacity: 40, refillPerSec: 0.5 },
   auth: { capacity: 30, refillPerSec: 0.5 },
 };
+/* Audit IPv6 expansion: the old split-and-slice /64 key read
+   compressed forms literally, so 2001:db8::1 and
+   2001:0db8:0000:0000:ffff::1 — the same /64 — minted separate
+   buckets, and host bits leaked into the key of short forms.
+   Expand to eight hextets first (embedded IPv4 tail and zone id
+   handled), then aggregate the first 64 bits numerically, so
+   spelling variants (compression, leading zeros, case) share
+   one bucket. A malformed address is "unknown", never a fresh
+   bucket per garbage spelling. */
+function expandIpv6(ip) {
+  let s = ip.toLowerCase();
+  const zone = s.indexOf("%");
+  if (zone >= 0) s = s.slice(0, zone);
+  if (s.includes(".")) {
+    const cut = s.lastIndexOf(":");
+    if (cut < 0) return null;
+    const octets = s.slice(cut + 1).split(".");
+    if (octets.length !== 4 ||
+        !octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255))
+      return null;
+    const [a, b, c, d] = octets.map(Number);
+    s = s.slice(0, cut + 1) +
+      ((a << 8) | b).toString(16) + ":" + ((c << 8) | d).toString(16);
+  }
+  const halves = s.split("::");
+  if (halves.length > 2) return null;
+  const parse = (part) => part === "" ? []
+    : part.split(":").map((h) =>
+        /^[0-9a-f]{1,4}$/.test(h) ? parseInt(h, 16) : NaN);
+  const head = parse(halves[0]);
+  const tail = halves.length === 2 ? parse(halves[1]) : null;
+  if (tail !== null && head.length + tail.length > 7) return null;
+  const groups = tail === null ? head
+    : [...head, ...Array(8 - head.length - tail.length).fill(0), ...tail];
+  if (groups.length !== 8 || groups.some((g) => !Number.isInteger(g)))
+    return null;
+  return groups;
+}
 function ipKey(request) {
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   /* v203 IPv6 /64 aggregation: rotating host bits minted buckets */
   if (ip.includes(":")) {
-    const parts = ip.toLowerCase().split(":");
-    const head = parts.slice(0, 4).join(":");
-    return head + "::/64";
+    const groups = expandIpv6(ip);
+    if (!groups) return "unknown";
+    return groups.slice(0, 4).map((g) => g.toString(16)).join(":") + "::/64";
   }
   return ip;
 }

@@ -68,7 +68,7 @@ export async function onRequestPost({ request, env }) {
     invalidatePrivate(`notifications:${sess.uid}:`);
     invalidatePrivate(`me:${sess.uid}:`);
     invalidatePrivate(`follow:${sess.uid}:`); /* v189 */
-    invalidatePrivate(`star:`); /* v202 */
+    invalidatePrivate(`star:${sess.uid}:`); /* audit: own uid only, was bare `star:` */
   } else if (readSessionCookie(request)) {
     /* A session cookie existed but could not be read (half-broken
        secret / corruption): its token was never revoked. */

@@ -271,6 +271,23 @@ export function enrichCandidates(items, now, cap, skipZh = false) {
    = quality gates relative to prev (block only when materially
    worse and not in stale-escape). */
 export const POOL_SCHEMA_VERSION = 1;
+/* Pool top-level field set, ONE source for validatePool, the
+   enrich-only writer and checkpoint snapshots. enriched_only_at
+   belongs here: enrich-only stamps it, and when it was missing
+   from this set every enrich-only final gate failed on its own
+   stamp (after unvalidated checkpoints had already landed). */
+export const POOL_TOP_FIELDS = new Set(["schema_version", "build_kind",
+  "generated_at", "enriched_only_at", "source", "count",
+  "enriched_count", "with_media", "with_demo", "search_ok",
+  "search_incomplete", "search_evicted", "verified_probed",
+  "verified_probe_stopped", "verified_retained", "verified_removed",
+  "enrich_stopped", "errors", "warnings", "items"]);
+export function pickPoolTopFields(feed) {
+  const out = {};
+  for (const k of POOL_TOP_FIELDS)
+    if (k !== "items" && feed?.[k] !== undefined) out[k] = feed[k];
+  return out;
+}
 const FULL_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;
 /* v200 pool URL contract, same host rules as client safeMedia /
    server gates: checker used to pass javascript: homepage,
@@ -359,15 +376,16 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
   /* v203 strong schema: unknown fields / wrong meta types used to
      sail through (poisoned prev re-entered hourly, client rejects
      whole pool for shapes checker never looked at) */
-  const TOP_FIELDS = new Set(["schema_version", "build_kind", "generated_at",
-    "source", "count", "enriched_count", "with_media", "with_demo",
-    "search_ok", "search_incomplete", "search_evicted", "verified_probed",
-    "verified_probe_stopped", "verified_retained", "verified_removed",
-    "enrich_stopped", "errors", "warnings", "items"]);
   for (const k of Object.keys(feed))
-    if (!TOP_FIELDS.has(k)) fail.push(`unknown top field ${k}`);
+    if (!POOL_TOP_FIELDS.has(k)) fail.push(`unknown top field ${k}`);
   if (feed.build_kind != null && !["full", "enrich-only"].includes(feed.build_kind))
     fail.push(`bad build_kind ${feed.build_kind}`);
+  if (feed.enriched_only_at != null) {
+    const t = typeof feed.enriched_only_at === "string"
+      ? Date.parse(feed.enriched_only_at) : NaN;
+    if (!Number.isFinite(t) || t > now + 5 * 60000)
+      fail.push("bad enriched_only_at");
+  }
   for (const f of ["enriched_count", "with_media", "with_demo", "search_ok",
       "search_incomplete", "search_evicted", "verified_probed",
       "verified_retained", "verified_removed"])
@@ -634,14 +652,19 @@ export function publishDecision(candidate, prev, prevAgeMs) {
   if (items.length < minViable && staleEscape && prevItems.length)
     warn.push(`pool shrank to ${items.length}, publishing best-effort (stale prev)`);
   /* v202 absolute hard floor: relative gate alone let quality
-     ratchet down 14%/hour to near zero without ever blocking */
-  const hardFloor = items.length >= 100 && (
+     ratchet down 14%/hour to near zero without ever blocking.
+     The floor is size-independent: gating it on candidate>=100
+     and a non-empty prev let a prev<200 / candidate<100 pool
+     (or a first build with no prev at all) publish zero-enriched
+     and become the new baseline. Small/stale pools still publish
+     best-effort above the floor; below it they never publish. */
+  const hardFloor =
     (!staleEscape && (ratio(stats.enriched, items.length) < 0.3 ||
       ratio(stats.media, items.length) < 0.15)) ||
     /* v204 stale-escape still has an absolute floor */
-    (staleEscape && prevItems.length &&
+    (staleEscape &&
       (ratio(stats.enriched, items.length) < 0.15 ||
-       ratio(stats.media, items.length) < 0.05)));
+       ratio(stats.media, items.length) < 0.05));
   if (hardFloor)
     block.push(`quality below hard floor (enriched=${stats.enriched}/${items.length} media=${stats.media})`);
   if (absoluteBad && worse && !staleEscape)
@@ -649,4 +672,93 @@ export function publishDecision(candidate, prev, prevAgeMs) {
   else if (absoluteBad)
     warn.push(`quality below absolute bar (enriched=${stats.enriched}/${items.length} media=${stats.media}); publishing: ${staleEscape ? "stale prev" : "not worse than prev"}`);
   return { block, warn, staleEscape, minViable, stats };
+}
+
+/* Cleaned-prev caliber, ONE source for build and checker: the
+   checker used to run publishDecision against the RAW prev
+   snapshot (duplicate channels inflating lane counts, dead and
+   duplicate-name stock padding the baseline) while build ran it
+   against sanitizePrevItems output, so the two gates could
+   disagree on the same candidate. Cleaning = sanitize +
+   name dedupe (build's byName caliber); a prev that loses
+   >25% to quarantine is untrusted and ages into stale-escape;
+   a future generated_at is a frozen pool, never fresh. */
+export function cleanPrevPool(prev, now = Date.now()) {
+  const rawItems = Array.isArray(prev?.items) ? prev.items : [];
+  const clean = sanitizePrevItems(rawItems, now);
+  const items = [...dedupeByName(clean.items).values()];
+  const duplicates = clean.items.length - items.length;
+  const reasons = { ...clean.reasons };
+  if (duplicates) reasons["duplicate name"] = duplicates;
+  const quarantined = clean.quarantined + duplicates;
+  const untrusted = rawItems.length > 0 && quarantined / rawItems.length > 0.25;
+  let prevAgeMs = now - (Date.parse(prev?.generated_at || "") || 0);
+  if (prevAgeMs < 0) prevAgeMs = 24 * 3600000 + 1;
+  if (untrusted) prevAgeMs = Math.max(prevAgeMs, 6 * 3600000 + 1);
+  return { items, rawCount: rawItems.length, quarantined, reasons,
+    untrusted, prevAgeMs };
+}
+
+/* Checker prev resolution: a damaged/missing prev snapshot must
+   degrade to no-prev candidate review (schema + absolute floor),
+   never fail the gate outright — one corrupt snapshot file froze
+   every hourly refresh behind it. Returns prev=null plus the
+   degrade reason; the caller warns loudly and still reviews the
+   candidate. A usable prev comes back cleaned (cleanPrevPool),
+   the same caliber build's publishDecision sees. */
+export function parsePrevPool(raw, now = Date.now()) {
+  if (raw == null) return { prev: null, prevAgeMs: Infinity,
+    reason: "prev snapshot missing/unreadable" };
+  let parsed;
+  try { parsed = JSON.parse(raw); }
+  catch (e) { return { prev: null, prevAgeMs: Infinity,
+    reason: `prev snapshot invalid JSON: ${e.message}` }; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
+      !Array.isArray(parsed.items) || !parsed.items.length)
+    return { prev: null, prevAgeMs: Infinity,
+      reason: "prev snapshot bad shape/empty items" };
+  const cleaned = cleanPrevPool(parsed, now);
+  if (!cleaned.items.length)
+    return { prev: null, prevAgeMs: Infinity,
+      reason: `prev snapshot all ${cleaned.rawCount} items quarantined` };
+  return { prev: { generated_at: parsed.generated_at, items: cleaned.items },
+    prevAgeMs: cleaned.prevAgeMs, reason: null, cleaned };
+}
+
+/* Enrich-only checkpoint snapshot, validated BEFORE it may land:
+   checkpoints used to write the raw in-flight pool (duplicate
+   names, unknown top fields inherited from prev, poison items,
+   stale counters) straight over feed.json, so a kill mid-enrich
+   left a pool the app/checker reject, and the final gate then
+   failed on damage already on disk. Dedupe by name, strip to
+   known top fields, slim, recount, quarantine poison items,
+   then require schema + absolute quality floor; on any fail the
+   caller keeps the previous pool and writes nothing. */
+export function checkpointFeed(prev, items, now = Date.now(),
+    { enrichStopped = null } = {}) {
+  const snapItems = structuredClone(
+    [...dedupeByName(items || []).values()]);
+  const prevGen = Date.parse(prev?.generated_at || "") || now;
+  for (const it of snapItems) if (!it.last_seen) it.last_seen = prevGen;
+  slimPool(snapItems);
+  const feed = { ...structuredClone(pickPoolTopFields(prev)),
+    schema_version: POOL_SCHEMA_VERSION, build_kind: "enrich-only",
+    enriched_only_at: new Date(now).toISOString(),
+    /* stale full-build observations must not pose as current */
+    search_ok: null, search_incomplete: null, search_evicted: null,
+    verified_probed: null, verified_probe_stopped: null,
+    verified_retained: null, verified_removed: null,
+    enrich_stopped: enrichStopped, items: snapItems };
+  if (!Array.isArray(feed.errors) ||
+      feed.errors.some((e) => typeof e !== "string")) feed.errors = [];
+  if (feed.warnings != null && (!Array.isArray(feed.warnings) ||
+      feed.warnings.some((e) => typeof e !== "string"))) delete feed.warnings;
+  recountFeed(feed);
+  const dropped = quarantineCandidateItems(feed, { now });
+  const text = JSON.stringify(feed);
+  const schema = validatePool(feed, { now, bytes: byteLen(text) });
+  const floor = publishDecision(feed, { items: [] }, Infinity);
+  const fail = [...schema.fail, ...floor.block];
+  return { feed: fail.length ? null : feed,
+    text: fail.length ? null : text, fail, dropped, warn: floor.warn };
 }

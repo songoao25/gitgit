@@ -28,7 +28,13 @@ async function followingFeed(sess) {
   const following = rawFollowing
     .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
   if (!following.length) {
-    return json({ source: "live", generated_at: new Date().toISOString(), items: [] });
+    /* audit: same contract as the populated path — the empty
+       shape used to omit partial/truncated/rate_limited/
+       retry_after, so clients could not tell "follows nobody"
+       from a truncated/rate-limited read. */
+    return json({ source: "live", generated_at: new Date().toISOString(),
+      items: [], partial: false, truncated: false,
+      rate_limited: false, retry_after: null });
   }
 
   const chunks = [];

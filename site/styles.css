@@ -5023,3 +5023,35 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 /* v204 audit batch: startup unknown, ensure-star, checker fail-closed */
 
 /* v205 audit batch: shot-env repair, bucket eviction honesty, me rate aggregate */
+
+/* audit P1 batch */
+/* auth unknown: neutral pending skeleton, never a "登录" paint */
+#authBtn:has(.auth-pending) {
+  display: inline-flex; align-items: center; justify-content: center;
+}
+#authBtn .auth-pending {
+  display: block; width: 34px; height: 14px; border-radius: var(--r-pill);
+  background: currentColor; opacity: 0.28;
+  animation: auth-pending-pulse 1.2s ease-in-out infinite;
+}
+@keyframes auth-pending-pulse {
+  0%, 100% { opacity: 0.18; }
+  50% { opacity: 0.38; }
+}
+/* view switch exit: outgoing view fades/rises out over the
+   entering one instead of hard-cutting in the same frame */
+@keyframes view-exit {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-8px) scale(0.996); }
+}
+.view-exit {
+  position: fixed; inset: 0; z-index: 5;
+  pointer-events: none;
+  animation: view-exit 240ms var(--ease-smooth) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  #authBtn .auth-pending { animation: none; }
+  .view-exit { animation: none; }
+}
+
+/* v206 audit batch: first paint never waits on supplements */

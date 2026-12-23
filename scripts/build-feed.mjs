@@ -14,7 +14,8 @@ import { parseReadme, cleanDescription, scoreRepo, channelTags, normalizeRepo, r
 import { DAY, nameKey, dedupeByName, applyChannels, mergeFresh, slimPool,
   trimToBudget, QUOTA, selectPool, probeCandidates, probeStopStatus,
   enrichCandidates, validatePool, publishDecision, POOL_SCHEMA_VERSION,
-  sanitizePrevItems, recountFeed, quarantineCandidateItems }
+  recountFeed, quarantineCandidateItems,
+  cleanPrevPool, checkpointFeed, pickPoolTopFields }
   from "./feed-logic.mjs";
 
 const OUT = new URL("../site/feed.json", import.meta.url);
@@ -241,17 +242,18 @@ async function main() {
   if (!prev || typeof prev !== "object" || Array.isArray(prev) ||
       !Array.isArray(prev.items)) prev = { items: [] };
   /* v200 quarantine BEFORE fresh-skip: a fresh-but-poisoned prev
-     must not skip, and one poison item must not freeze the pool */
-  const rawPrevCount = prev.items.length;
-  const clean = sanitizePrevItems(prev.items, now);
+     must not skip, and one poison item must not freeze the pool.
+     cleanPrevPool is the ONE cleaned-prev caliber
+     (sanitizePrevItems + name dedupe + untrusted/future-stamp
+     age correction) shared with the checker, so both gates
+     judge the same baseline. */
+  const clean = cleanPrevPool(prev, now);
+  const rawPrevCount = clean.rawCount;
   prev.items = clean.items;
-  const prevUntrusted = rawPrevCount > 0 &&
-    clean.quarantined / rawPrevCount > 0.25;
+  const prevUntrusted = clean.untrusted;
   /* v181 fresh pool: duplicate dispatch/schedule must not re-run the
      full search+enrich burn; --force overrides for manual rebuilds */
-  let prevAge = now - (Date.parse(prev.generated_at || "") || 0);
-  if (prevAge < 0) prevAge = 24 * 3600000 + 1; /* v185 future stamp = frozen pool, escape */
-  if (prevUntrusted) prevAge = Math.max(prevAge, 6 * 3600000 + 1);
+  const prevAge = clean.prevAgeMs;
   if (!process.argv.includes("--force") && (prev.items || []).length >= 200 &&
       prevAge > 0 && prevAge < 50 * 60000) {
     console.log(`pool fresh (${Math.round(prevAge / 60000)}min); skipping rebuild`);
@@ -287,6 +289,13 @@ async function main() {
     }
   }
   byName = dedupeByName(prev.items || []);
+  /* Publish-decision baseline is the cleaned prev AS LOADED.
+     prev.items objects are the same references search/enrich/
+     slim mutate below, so deciding against prev itself compared
+     the candidate partly against itself; the checker compares
+     against the pre-build snapshot. Clone now, same caliber. */
+  const prevForDecision = { generated_at: prev.generated_at,
+    items: structuredClone(prev.items || []) };
 
   const errors = [];
   let searchOk = 0, searchIncomplete = 0, searchEvicted = 0;
@@ -504,12 +513,11 @@ async function main() {
   /* v198 publish decision single source (feed-logic): build and
      checker now reach the same verdict; hard schema invariants
      validatePool always block. */
-  const prevItems = prev.items || [];
   /* v205 poison item quarantine before gates (see feed-logic) */
   const quarantined = quarantineCandidateItems(feed, { now: Date.now() });
   if (quarantined.length) { const w = `quarantined ${quarantined.length} poison items: ${quarantined.slice(0, 5).join(",")}`;
     warnings.push(w); console.log("WARNING " + w); }
-  const decision = publishDecision(feed, prev, prevAge);
+  const decision = publishDecision(feed, prevForDecision, prevAge);
   for (const w of decision.warn) { warnings.push(w); console.log("WARNING " + w); }
   const schema = validatePool(feed, { now: Date.now() }); /* v202 build-start now rejected >5min builds */
   if (decision.block.length || schema.fail.length) {
@@ -522,7 +530,7 @@ async function main() {
      checker — stale-escape writing over it froze the commit) */
   const { text: finalText, bytes } = trimToBudget(feed, POOL_SOFT_BYTES);
   const postSchema = validatePool(feed, { now: Date.now(), bytes });
-  const postDecision = publishDecision(feed, prev, prevAge);
+  const postDecision = publishDecision(feed, prevForDecision, prevAge);
   if (postSchema.fail.length || postDecision.block.length) {
     console.error("post-trim gate: " +
       [...postDecision.block, ...postSchema.fail].join("; ") +
@@ -544,10 +552,16 @@ async function enrichOnly() {
   if (!prev || typeof prev !== "object" || !Array.isArray(prev.items))
     prev = { items: [] }; /* v185 shape guard */
   /* v200 same quarantine as main: enrich-only must not write
-     poison back under a fresh schema_version */
-  const items = sanitizePrevItems(prev.items).items;
+     poison back under a fresh schema_version. Cleaned-prev
+     caliber also dedupes by name up front: duplicate-name stock
+     used to ride into checkpoints/final, where quarantine then
+     dropped BOTH copies. Seed missing last_seen from the pool's
+     own generated_at (main's migration caliber), never now. */
+  const items = cleanPrevPool(prev).items;
+  const prevGen = Date.parse(prev.generated_at || "") || Date.now();
+  for (const it of items) if (!it.last_seen) it.last_seen = prevGen;
   const queue = [...items];
-  let done = 0;
+  let done = 0, checkpointWarned = false;
   /* v183 intermediate checkpoints are atomic too, and serialized
      through one chain so 24 workers cannot rename over each other
      out of order. */
@@ -558,14 +572,23 @@ async function enrichOnly() {
       await enrichOne(it);
       if (++done % 60 === 0) {
         console.log("enriched", done, "/", items.length);
-        /* v185 checkpoint must be a valid slim pool with fresh
-           counts — a kill here used to leave bloated stale-count
-           feed.json on disk. */
-        const snapItems = JSON.parse(JSON.stringify(items));
-        slimPool(snapItems);
-        const snapshot = JSON.stringify(recountFeed(
-          { ...prev, items: snapItems })); /* v200 incl. with_demo */
-        checkpoint = checkpoint.then(() => writeAtomic(OUT, snapshot)).catch(() => {});
+        /* Checkpoint is validated BEFORE it may land
+           (checkpointFeed: dedupe, known top fields only, slim,
+           recount, poison quarantine, schema + quality floor).
+           An invalid snapshot writes nothing — the previous pool
+           stays on disk instead of damage the final gate then
+           fails on after the fact. */
+        const snap = checkpointFeed(prev, items, Date.now(),
+          { enrichStopped });
+        if (snap.text) {
+          if (snap.dropped.length)
+            console.log(`WARNING checkpoint quarantined ${snap.dropped.length} poison items`);
+          checkpoint = checkpoint.then(() => writeAtomic(OUT, snap.text)).catch(() => {});
+        } else if (!checkpointWarned) {
+          checkpointWarned = true;
+          console.log("WARNING checkpoint skipped (keeping previous pool): " +
+            snap.fail.slice(0, 5).join("; "));
+        }
       }
     }
   }));
@@ -577,7 +600,11 @@ async function enrichOnly() {
   /* v183 enrich-only must not launder generated_at: it did not
      re-search the pool, so the pool's age (patrol, fresh-skip,
      stale-escape) must keep reflecting the last real build. */
-  const feed = { ...prev,
+  /* Known top fields only: unknown fields inherited from prev
+     used to fail the final gate (or worse, ride checkpoints).
+     enriched_only_at is a declared top field (POOL_TOP_FIELDS),
+     stamped here and validated like any other stamp. */
+  const feed = { ...pickPoolTopFields(prev),
     schema_version: POOL_SCHEMA_VERSION, build_kind: "enrich-only",
     /* v198 stale observations from the last full build must not
        pose as current: enrich-only did not search or probe. */
@@ -588,13 +615,23 @@ async function enrichOnly() {
     enriched_only_at: new Date(now).toISOString(),
     count: items.length,
     items };
+  if (!Array.isArray(feed.errors) ||
+      feed.errors.some((e) => typeof e !== "string")) feed.errors = [];
+  if (feed.warnings != null && (!Array.isArray(feed.warnings) ||
+      feed.warnings.some((e) => typeof e !== "string"))) delete feed.warnings;
   recountFeed(feed);
   const quarantined2 = quarantineCandidateItems(feed, { now }); /* v205 */
   if (quarantined2.length) console.log(`WARNING quarantined ${quarantined2.length} poison items (enrich-only)`);
   const { text, bytes } = trimToBudget(feed, POOL_SOFT_BYTES);
   const postSchema = validatePool(feed, { now, bytes }); /* v200 */
-  if (postSchema.fail.length) {
-    console.error("enrich-only post-trim gate: " + postSchema.fail.join("; "));
+  /* Absolute quality floor, same as checkpoint/main: an
+     enrich-only run that ends zero-enriched must not overwrite
+     the previous pool (trim shedding summaries counts too). */
+  const floor = publishDecision(feed, { items: [] }, Infinity);
+  if (postSchema.fail.length || floor.block.length) {
+    console.error("enrich-only post-trim gate: " +
+      [...floor.block, ...postSchema.fail].join("; ") +
+      "; keeping previous feed.json");
     process.exit(1);
   }
   if (bytes > POOL_HARD_BYTES) { /* v185 hard gate like main path */
