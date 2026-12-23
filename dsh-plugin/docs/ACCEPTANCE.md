@@ -22,7 +22,14 @@
 | 设置 → gitgit | 有三个 switch（会话顶栏按钮 / 侧栏入口 / 快捷键）、打开方式与 Agent 工具说明、`现在打开 gitgit`、`恢复默认` |
 | 顶栏开关 | 设为 0 → 关闭设置后真实页面里 `打开 gitgit` 按钮消失；设回 1 → 两个入口（顶栏 + 侧栏）都回来 |
 | 快捷键 | DSH「设置 → 通用设置 → 快捷键」列出 `打开 gitgit`：⌥⇧⌘G（macOS；Windows/Linux 默认 Ctrl+Shift+Alt+G）。**原生键盘端到端触发未验证**：cua 的系统输入审批超时，桌面端 configurable shortcut 只走原生键盘通道。注册、标签、默认键位已确认。 |
-| 多尺寸 | 1280×820、1024×768、760×800 三个窗口尺寸；<1120 顶栏只显示图标（保留 aria-label），760 左栏变抽屉且侧栏入口可达，右侧浏览器自动全屏；见下方截图。 |
+| 多尺寸 | 1280×820、1024×768、760×800 三个窗口尺寸。顶栏标签按顶栏容器宽度（`@container (max-width: 520px)`）收起：1280 开右栏后只留 16px 图标（aria-label/title 保留），1024 同理；760 无右栏、空间够时仍显示 gitgit 文字标签。760 左栏变抽屉、右侧浏览器自动全屏；760 设置页也可用（截图 08）。 |
+
+## 性能取舍
+
+- 插件常驻只注册 slot 组件：不预加载网页、不轮询、不设置定时器、不复制 feed。`grep -n 'setInterval\|setTimeout' client.js` 为 0。
+- 运行时代码 `client.js + index.js`：25,593 B，gzip 7,839 B；主站运行时三件（`app.js` 427,683 B + `styles.css` 249,623 B + `feed.json` 683,109 B）= 1,360,415 B，约为前者的 174 倍。
+- 点入口才让 DSH 内置浏览器加载线上 gitgit；每次打开走的都是主站最新版本，主站部署或每小时 feed 更新后这里即时可见，插件不用重新发版。
+- 以上是结构取舍与静态体积对比，不是微基准，也没有声称毫秒级加速。
 
 ## gitgit_search
 
@@ -39,6 +46,7 @@
 - [窄屏 760×800：gitgit 自动全屏](screenshots/05-narrow-760x800-gitgit-fullscreen.png)
 - [设置 → gitgit 开关页](screenshots/06-settings-gitgit.png)
 - [Plugin Manager 的 dsh-gitgit 详情页：图标、中文标题/描述、详情图](screenshots/07-plugin-detail.png)
+- [窄屏 760×800 的 gitgit 设置页](screenshots/08-settings-narrow-760x800.png)
 
 ## 主站不回退
 

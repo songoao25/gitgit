@@ -60,6 +60,7 @@ each result. If the site returns no items, the tool reports zero matches.
 - [Narrow 760×800: gitgit fullscreen](docs/screenshots/05-narrow-760x800-gitgit-fullscreen.png)
 - [Settings → gitgit](docs/screenshots/06-settings-gitgit.png)
 - [Plugin detail page in Plugin Manager](docs/screenshots/07-plugin-detail.png)
+- [Settings at 760×800](docs/screenshots/08-settings-narrow-760x800.png)
 
 See [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for the real-host verification record (Chinese).
 

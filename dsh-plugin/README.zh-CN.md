@@ -53,6 +53,7 @@ npm pack                # 生成 dsh-gitgit-0.1.0.tgz
 - [窄屏 760×800：gitgit 全屏](docs/screenshots/05-narrow-760x800-gitgit-fullscreen.png)
 - [设置 → gitgit](docs/screenshots/06-settings-gitgit.png)
 - [Plugin Manager 里的插件详情页](docs/screenshots/07-plugin-detail.png)
+- [窄屏 760×800 的设置页](docs/screenshots/08-settings-narrow-760x800.png)
 
 真机验证记录见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
 

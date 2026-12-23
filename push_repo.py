@@ -172,6 +172,7 @@ FILES = [
     "dsh-plugin/docs/screenshots/05-narrow-760x800-gitgit-fullscreen.png",
     "dsh-plugin/docs/screenshots/06-settings-gitgit.png",
     "dsh-plugin/docs/screenshots/07-plugin-detail.png",
+    "dsh-plugin/docs/screenshots/08-settings-narrow-760x800.png",
     "dsh-plugin/icon.svg",
     "dsh-plugin/index.js",
     "dsh-plugin/locale/en.json",

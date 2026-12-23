@@ -67,7 +67,7 @@ check('icon and detail artwork are self-contained and correctly sized', () => {
 });
 
 check('acceptance screenshots are present', () => {
-  for (const name of ['01-wide-1280x820.png', '02-medium-1024x768.png', '03-narrow-760x800-topbar.png', '04-narrow-760x800-sidebar-drawer.png', '05-narrow-760x800-gitgit-fullscreen.png', '06-settings-gitgit.png', '07-plugin-detail.png']) {
+  for (const name of ['01-wide-1280x820.png', '02-medium-1024x768.png', '03-narrow-760x800-topbar.png', '04-narrow-760x800-sidebar-drawer.png', '05-narrow-760x800-gitgit-fullscreen.png', '06-settings-gitgit.png', '07-plugin-detail.png', '08-settings-narrow-760x800.png']) {
     assert.ok(existsSync(path.join(dir, 'docs/screenshots', name)), 'missing screenshot ' + name);
   }
 });
