@@ -5162,3 +5162,6 @@ body.feed-scrolling .card .media, body.feed-scrolling .news-media { box-shadow: 
 html.perf-lite body.feed-scrolling .card .media, html.perf-lite body.feed-scrolling .news-media { box-shadow:none !important; }
 
 /* v215 search relevance + sensitive guard */
+
+/* v216 partition sources GitHub/GitCode */
+a.author-row { text-decoration:none; color:inherit; }

@@ -5762,6 +5762,13 @@ async function renderDiscover(force = false) {
   discoverLoaded = true; discoverAt = Date.now();
   const dgen = ++discoverGen;
   discoverEl.innerHTML = pageShell({ title: T.navDiscover, backId: "discoverBack", actions: `<button class="btn ghost" id="discoverRefresh">${T.refresh}</button>`, body: `
+    <h2 class="discover-title">${LANG === "zh" ? "来源分区" : "Sources"}</h2>
+    <div class="discover-channels">
+      <button class="chip discover-chip active" data-source="github" aria-pressed="true">GitHub</button>
+      ${["AI", "鸿蒙", "国产开源", "开发工具"].map((t) =>
+        `<button class="chip discover-chip" data-gitcode="${t}" aria-pressed="false">GitCode · ${t}</button>`).join("")}
+    </div>
+    <div id="gitcodeList"></div>
     <h2 class="discover-title">${T.browseChannels}</h2>
     <div class="discover-channels">${DISCOVER_CHANNEL_IDS.map((id) =>
       `<button class="chip discover-chip${id === channel ? " active" : ""}" data-channel="${id}" aria-pressed="${id === channel}">${T.channels[id]}</button>`).join("")}</div>
@@ -5775,7 +5782,25 @@ async function renderDiscover(force = false) {
   $("#discoverBack")?.addEventListener("click", () => { showView("home"); pushRoute("/"); });
   $("#discoverRefresh")?.addEventListener("click", () => renderDiscover(true));
   $("#aboutLink")?.addEventListener("click", () => openSettings());
-  discoverEl.querySelectorAll(".discover-chip").forEach((chip) => {
+  discoverEl.querySelectorAll("[data-gitcode]").forEach((chip) => {
+    chip.addEventListener("click", async () => {
+      const box = $("#gitcodeList");
+      box.innerHTML = loadingState();
+      try {
+        const r = await fetchTimeout(`/api/gitcode?q=${encodeURIComponent(chip.dataset.gitcode)}`, {}, 10000);
+        const data = await r.json();
+        const items = data.items || [];
+        box.innerHTML = items.length ? items.map((it) => `
+          <a class="author-row" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">
+            <span class="author-main"><b>${esc(it.full_name)}</b>
+            <small>${esc((it.description || "").slice(0, 80))}</small></span>
+            <span class="author-stars stat-star">${ICONS.star}${fmt(it.stars)}</span>
+          </a>`).join("") : emptyState(ICONS.search, T.searchEmpty);
+      } catch { box.innerHTML = errorState(T.loadFail, "gitcodeRetry");
+        $("#gitcodeRetry")?.addEventListener("click", () => chip.click()); }
+    });
+  });
+  discoverEl.querySelectorAll(".discover-chip[data-channel]").forEach((chip) => {
     chip.addEventListener("click", () => {
       channel = chip.dataset.channel;
       feedMode = "home";
@@ -6986,7 +7011,7 @@ function openCardMenu(it, card) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=215");
+  const { qrMatrix } = await import("/qr.js?v=216");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
