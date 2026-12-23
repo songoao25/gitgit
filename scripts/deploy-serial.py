@@ -96,12 +96,42 @@ def parse_args(argv):
     return set(argv)
 
 
+_current_child = None
+
+
+def _forward_signal(signum, _frame):
+    """v203 signal forwarding: children run in their own session
+    (v185), so SIGINT/SIGTERM to the deploy parent used to kill
+    only the parent — orphan wrangler/push kept publishing after
+    the flock dropped, racing the next deploy. Forward to the
+    child group, wait briefly, then exit with 128+signum. The
+    .deploy-state.json leftover is preserved for reconcile."""
+    proc = _current_child
+    if proc is not None and proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signum)
+        except (ProcessLookupError, PermissionError):
+            pass
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+    print(f"deploy interrupted by signal {signum}; state preserved",
+          file=sys.stderr, flush=True)
+    sys.exit(128 + signum)
+
+
 def run(cmd, cwd=ROOT, env=None, timeout=900, label=None):
     """v183: every child gets a timeout + heartbeat. A hung wrangler
     used to hold the deploy lock forever with zero output, queueing
     every later deploy behind a corpse."""
+    global _current_child
     print("+", " ".join(cmd), flush=True)
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True)  # v185 own pgid
+    _current_child = proc  # v203 signal forwarding target
     start = time.time()
     last_beat = start
     while True:
@@ -124,6 +154,7 @@ def run(cmd, cwd=ROOT, env=None, timeout=900, label=None):
             if now - last_beat >= 30:
                 print(f"  ... {label or cmd[0]} running {int(now - start)}s", flush=True)
                 last_beat = now
+    _current_child = None
     if rc != 0:
         sys.exit(f"FAILED ({rc}): {' '.join(cmd)}")
 
@@ -431,6 +462,8 @@ def acquire_lock():
 
 
 def main():
+    signal.signal(signal.SIGINT, _forward_signal)  # v203
+    signal.signal(signal.SIGTERM, _forward_signal)
     args = parse_args(sys.argv[1:])
     _lock_f = acquire_lock()  # held until process exit
     check_leftover_state()  # v193 deployed-not-pushed must surface

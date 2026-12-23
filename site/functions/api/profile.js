@@ -9,7 +9,7 @@
    survive, in the same shape it already consumes. */
 import {
   json, ghFetch, validLogin, strictQuery, sessionGate, coalescePrivate, tokenSlot,
-  githubError, githubFailure, isRateLimited, retryAfterSeconds,
+  githubError, githubFailure, isRateLimited, maxRetryAfter,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 import { safeHomepage, safeAvatar } from "../_lib/enrich.js"; /* v200 one URL gate */
@@ -162,9 +162,7 @@ async function profile(sess, login) {
   if (dead) return githubError(dead); /* dead token, never partial-empty */
   const rate = failures.find((f) => isRateLimited(f) || f.rateLimited);
   const rateLimited = !!rate;
-  const retryAfter = rate
-    ? (rate.headers ? retryAfterSeconds(rate.headers) : rate.retryAfter ?? null)
-    : null;
+  const retryAfter = maxRetryAfter(failures); /* v203 */
   if (!user && !repos && !starred) {
     /* 404 user / 429 / 422 / 502 — the contract, not blanket 502.
        Client keys its not-found state off the status. */

@@ -23,12 +23,17 @@ export async function onRequestPost(ctx) {
   if (body.full_name.split("/")[0].toLowerCase() === sess.login.toLowerCase()) {
     return json({ error: "own_repo", message: "这是你自己的仓库" }, 400);
   }
-  const retry = chargeUid(sess.uid, [["fork", 1]]); /* v191 bulk-fork brake */
+  const retry = chargeUid(sess.uid, [["fork", 1], ["mutation", 1]]); /* v203 core pool too */
   if (retry !== null) return rateLimitedResponse(retry);
   const res = await ghFetch(sess.token, `/repos/${body.full_name}/forks`, { method: "POST", body: "{}" });
   if (res.status !== 202 && res.status !== 201) return githubError(res);
   invalidatePrivate(`profile:${sess.uid}:`);
-  countEventOnce(env, "fork", `${sess.uid}:${body.full_name.toLowerCase()}`, ctx);
   const fork = await res.json().catch(() => ({}));
-  return json({ ok: true, full_name: body.full_name, fork_url: fork.html_url || `https://github.com/${sess.login}/${body.full_name.split("/")[1]}` });
+  /* v203 GitHub returns the EXISTING fork on re-fork; created_at
+     far in the past = already forked, client must not +1 again */
+  const created = Date.parse(fork.created_at || "");
+  const already = Number.isFinite(created) && Date.now() - created > 120000;
+  if (!already)
+    countEventOnce(env, "fork", `${sess.uid}:${body.full_name.toLowerCase()}`, ctx);
+  return json({ ok: true, already_forked: already, full_name: body.full_name, fork_url: fork.html_url || `https://github.com/${sess.login}/${body.full_name.split("/")[1]}` });
 }

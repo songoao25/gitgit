@@ -474,6 +474,19 @@ export function retryAfterSeconds(headers) {
   if (reset > 0) return Math.max(0, Math.min(86400, Math.ceil(reset - Date.now() / 1000)));
   return null;
 }
+/* v203 partial retry = MAX across rate-limited failures (first
+   found reported early; client retried into the later reset).
+   null retry_after = upstream gave no reset; client must apply
+   its own default backoff. Local buckets always give >=1. */
+export function maxRetryAfter(failures) {
+  let best = null;
+  for (const f of failures || []) {
+    if (!f || !(isRateLimited(f) || f.rateLimited)) continue;
+    const r = f.headers ? retryAfterSeconds(f.headers) : f.retryAfter ?? null;
+    if (r !== null) best = best === null ? r : Math.max(best, r);
+  }
+  return best;
+}
 export function isRateLimited(res) {
   return res?.status === 429 || (res?.status === 403 &&
     (!!res.headers?.get?.("retry-after") ||
@@ -571,12 +584,17 @@ export function chargeUid(uid, charges) {
     const alias = BUCKET_ALIAS[rawName] || rawName;
     merged.set(alias, (merged.get(alias) || 0) + cost);
   }
+  let retryMax = null; /* v203 retry = longest wait, not first */
   for (const [rawName, cost] of merged) {
     const name = BUCKET_ALIAS[rawName] || rawName;
     const spec = BUCKETS[name];
-    if (!spec || !cost) continue;
+    /* v203 unknown bucket / bad cost fail closed, never silently
+       unbraked (typo'd bucket name = no limit, no alarm) */
+    if (!spec || !Number.isFinite(cost) || cost <= 0 || cost > spec.capacity)
+      return 3600;
     const key = `${name}:${uid}`;
     let b = uidBuckets.get(key);
+    if (b) { uidBuckets.delete(key); uidBuckets.set(key, b); } /* v203 LRU touch */
     if (!b) {
       if (uidBuckets.size >= 2048) {
         /* v192 hard cap with oldest-first eviction in one batch:
@@ -595,10 +613,14 @@ export function chargeUid(uid, charges) {
     }
     const tokens = Math.min(spec.capacity,
       b.tokens + ((now - b.at) / 1000) * spec.refillPerSec);
-    if (tokens < cost)
-      return Math.max(1, Math.ceil((cost - tokens) / spec.refillPerSec));
+    if (tokens < cost) {
+      retryMax = Math.max(retryMax || 0,
+        Math.max(1, Math.ceil((cost - tokens) / spec.refillPerSec)));
+      continue; /* v203 check every bucket, deduct none */
+    }
     plan.push([b, tokens - cost]);
   }
+  if (retryMax !== null) return retryMax;
   for (const [b, tokens] of plan) { b.tokens = tokens; b.at = now; }
   return null;
 }
@@ -609,22 +631,50 @@ export function chargeUid(uid, charges) {
    conservative bucket instead of bypassing. Isolate-local brake,
    not a hard boundary. Returns null=allowed, else retry_after. */
 const ipBuckets = new Map();
-export function chargeIp(request, cost = 1) {
+/* v203 IP cost tiers: one shared bucket priced a stats beacon
+   (near-free, deduped) the same as a news-list producer (7 RSS +
+   48 cover fetches) and let endpoints starve each other behind
+   one NAT. Separate buckets, producer-priced costs at call sites:
+   light=invalid/counts, write=stats, d1=comment thread,
+   rss=news article/list, auth=OAuth login/callback. */
+const IP_BUCKETS = {
+  light: { capacity: 120, refillPerSec: 2 },
+  write: { capacity: 30, refillPerSec: 0.5 },
+  d1: { capacity: 60, refillPerSec: 1 },
+  rss: { capacity: 40, refillPerSec: 0.5 },
+  auth: { capacity: 30, refillPerSec: 0.5 },
+};
+function ipKey(request) {
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
-  const CAP = 120, REFILL = 2; /* burst 120, sustained 2/s per IP */
+  /* v203 IPv6 /64 aggregation: rotating host bits minted buckets */
+  if (ip.includes(":")) {
+    const parts = ip.toLowerCase().split(":");
+    const head = parts.slice(0, 4).join(":");
+    return head + "::/64";
+  }
+  return ip;
+}
+export function chargeIp(request, bucket = "light", cost = 1) {
+  if (typeof bucket === "number") { cost = bucket; bucket = "light"; }
+  const spec = IP_BUCKETS[bucket];
+  if (!spec || !Number.isFinite(cost) || cost <= 0 || cost > spec.capacity)
+    return 3600; /* v203 fail closed */
+  const key = `${bucket}:${ipKey(request)}`;
   const now = Date.now();
-  let b = ipBuckets.get(ip);
+  let b = ipBuckets.get(key);
+  if (b) { ipBuckets.delete(key); ipBuckets.set(key, b); } /* v203 LRU */
   if (!b) {
     if (ipBuckets.size >= 4096) {
       let evict = 256;
       for (const k of ipBuckets.keys()) { ipBuckets.delete(k); if (--evict <= 0) break; }
     }
-    b = { tokens: CAP, at: now };
-    ipBuckets.set(ip, b);
+    b = { tokens: spec.capacity, at: now };
+    ipBuckets.set(key, b);
   }
-  const tokens = Math.min(CAP, b.tokens + ((now - b.at) / 1000) * REFILL);
+  const tokens = Math.min(spec.capacity,
+    b.tokens + ((now - b.at) / 1000) * spec.refillPerSec);
   if (tokens < cost) { b.tokens = tokens; b.at = now;
-    return Math.max(1, Math.ceil((cost - tokens) / REFILL)); }
+    return Math.max(1, Math.ceil((cost - tokens) / spec.refillPerSec)); }
   b.tokens = tokens - cost; b.at = now;
   return null;
 }

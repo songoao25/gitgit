@@ -5010,3 +5010,11 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
     padding-left: calc(var(--sp-252) + var(--safe-left));
   }
 }
+
+/* v203 unknown-state paint: tri-state logic existed since v200
+   but display was binary — unknown star/follow looked exactly
+   like unstarred/unfollowed. Dimmed, no mask/circle added. */
+.act-star.unknown, .follow-pill.unknown, .follow-btn.unknown,
+#detailStar.unknown, #drStar.unknown { opacity: 0.55; }
+.rail-plus.unknown { opacity: 0.55; }
+.search-topic-chips { margin-bottom: var(--sp-16); }

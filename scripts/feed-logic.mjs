@@ -350,6 +350,25 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
   if (feed.warnings != null && (!Array.isArray(feed.warnings) ||
       feed.warnings.some((e) => typeof e !== "string"))) fail.push("warnings not string array");
   if (bytes != null && bytes > 900000) fail.push(`pool ${bytes}B over hard budget 900000B`);
+  /* v203 strong schema: unknown fields / wrong meta types used to
+     sail through (poisoned prev re-entered hourly, client rejects
+     whole pool for shapes checker never looked at) */
+  const TOP_FIELDS = new Set(["schema_version", "build_kind", "generated_at",
+    "source", "count", "enriched_count", "with_media", "with_demo",
+    "search_ok", "search_incomplete", "search_evicted", "verified_probed",
+    "verified_probe_stopped", "verified_retained", "verified_removed",
+    "enrich_stopped", "errors", "warnings", "items"]);
+  for (const k of Object.keys(feed))
+    if (!TOP_FIELDS.has(k)) fail.push(`unknown top field ${k}`);
+  if (feed.build_kind != null && !["full", "enrich-only"].includes(feed.build_kind))
+    fail.push(`bad build_kind ${feed.build_kind}`);
+  for (const f of ["enriched_count", "with_media", "with_demo", "search_ok",
+      "search_incomplete", "search_evicted", "verified_probed",
+      "verified_retained", "verified_removed"])
+    if (feed[f] != null && (!Number.isInteger(feed[f]) || feed[f] < 0))
+      fail.push(`bad meta ${f}`);
+  if (Array.isArray(feed.errors) && feed.errors.length > 50)
+    fail.push("errors array unbounded");
   const names = new Set(), ids = new Set();
   const strFields = ["owner", "name", "description", "hook", "summary", "summary_zh",
     "language", "license", "homepage", "avatar", "default_branch", "install", "media"];
@@ -366,15 +385,36 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
       if (!Number.isInteger(it.id) || it.id <= 0) fail.push(`bad id ${fn}:${it.id}`);
       else if (ids.has(it.id)) fail.push(`duplicate id ${it.id} (${fn})`); else ids.add(it.id);
     }
+    const ITEM_FIELDS = new Set(["full_name", "name", "owner", "avatar",
+      "description", "stars", "forks", "language", "topics", "license",
+      "created_at", "pushed_at", "default_branch", "homepage", "channels",
+      "hook", "install", "summary", "summary_zh", "score", "media",
+      "media_list", "last_seen", "enriched_at", "verified_at",
+      "zh_checked_at", "id", "topics_all", "deploy", "url",
+      "archived", "disabled", "private", "fork"]);
+    for (const k of Object.keys(it))
+      if (!ITEM_FIELDS.has(k)) fail.push(`unknown item field ${k} ${fn}`);
     for (const f of ["stars", "forks"])
-      if (!Number.isFinite(it[f]) || it[f] < 0) fail.push(`bad ${f} ${fn}:${it[f]}`);
-    if (it.score != null && !Number.isFinite(it.score)) fail.push(`bad score ${fn}`);
+      if (!Number.isInteger(it[f]) || it[f] < 0) fail.push(`bad ${f} ${fn}:${it[f]}`);
+    if (it.score != null && (!Number.isFinite(it.score) || it.score < 0 || it.score > 1000))
+      fail.push(`bad score ${fn}`);
+    const STR_CAPS = { description: 600, hook: 300, summary: 600,
+      summary_zh: 600, install: 400, language: 40, license: 60,
+      default_branch: 200, homepage: 2048, avatar: 2048, media: 2048 };
     for (const f of strFields)
-      if (it[f] != null && typeof it[f] !== "string") fail.push(`bad ${f} type ${fn}`);
-    for (const f of ["topics", "topics_all", "channels"])
-      if (it[f] != null && (!Array.isArray(it[f]) ||
-          it[f].some((x) => typeof x !== "string" || !x || x.length > 80)))
-        fail.push(`bad ${f} ${fn}`);
+      if (it[f] != null && (typeof it[f] !== "string" ||
+          it[f].length > (STR_CAPS[f] || 2048)))
+        fail.push(`bad ${f} type/length ${fn}`);
+    for (const f of ["topics", "topics_all", "channels"]) {
+      if (it[f] == null) continue;
+      if (!Array.isArray(it[f]) || it[f].length > 40 ||
+          it[f].some((x) => typeof x !== "string" || !x || x.length > 80) ||
+          new Set(it[f].map((x) => String(x).toLowerCase())).size !== it[f].length)
+        fail.push(`bad ${f} ${fn}`); /* v203 dup channels inflated floors */
+    }
+    if (Array.isArray(it.channels) &&
+        it.channels.some((c) => !/^[\w#+ .-]+$/.test(c) || c !== c.toLowerCase()))
+      fail.push(`bad channel name ${fn}`);
     if (it.homepage != null && !poolHomepageOk(it.homepage))
       fail.push(`bad homepage ${fn}`);
     if (it.avatar != null && !poolMediaUrlOk(it.avatar))
@@ -384,7 +424,7 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
     if (it.url != null && it.url !== `https://github.com/${fn}`)
       fail.push(`bad url ${fn}`);
     if (it.deploy != null) {
-      if (!Array.isArray(it.deploy)) fail.push(`bad deploy ${fn}`);
+      if (!Array.isArray(it.deploy) || it.deploy.length > 4) fail.push(`bad deploy ${fn}`);
       else for (const d of it.deploy) {
         let ok = d && typeof d === "object" && typeof d.label === "string" &&
           typeof d.url === "string";
@@ -395,7 +435,7 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
       }
     }
     if (it.media_list != null) {
-      if (!Array.isArray(it.media_list)) fail.push(`bad media_list ${fn}`);
+      if (!Array.isArray(it.media_list) || it.media_list.length > 12) fail.push(`bad media_list ${fn}`);
       else for (const m of it.media_list) {
         if (!m || typeof m !== "object" || !["img", "gif", "video"].includes(m.t) ||
             !poolMediaUrlOk(m.u) ||
@@ -408,7 +448,7 @@ export function validatePool(feed, { now = Date.now(), bytes = null } = {}) {
     if (!Number.isFinite(it.last_seen) || it.last_seen <= 0 || it.last_seen > now + 5 * 60000)
       fail.push(`bad last_seen ${fn}:${it.last_seen}`);
     for (const f of ["enriched_at", "verified_at", "zh_checked_at", "created_at", "pushed_at"])
-      if (it[f] != null) { const t = Date.parse(it[f]);
+      if (it[f] != null) { const t = typeof it[f] === "string" ? Date.parse(it[f]) : NaN;
         if (!Number.isFinite(t) || t > now + 5 * 60000) fail.push(`bad ${f} ${fn}`); }
     if (it.archived || it.disabled || it.private || it.fork)
       fail.push(`dead-state item in pool ${fn}`);
@@ -483,7 +523,38 @@ export function sanitizePrevItems(items, now = Date.now()) {
         if (m.w != null && !(Number.isFinite(m.w) && m.w > 0)) delete m.w;
         if (m.h != null && !(Number.isFinite(m.h) && m.h > 0)) delete m.h;
       }
-    if (it.archived || it.disabled || it.private || it.fork) { drop("dead state"); continue; }
+    /* v203 sanitize strong-schema remainder: unknown fields,
+       dup channels, over-cap strings/lists, float stars */
+    const KNOWN = new Set(["full_name", "name", "owner", "avatar",
+      "description", "stars", "forks", "language", "topics", "license",
+      "created_at", "pushed_at", "default_branch", "homepage", "channels",
+      "hook", "install", "summary", "summary_zh", "score", "media",
+      "media_list", "last_seen", "enriched_at", "verified_at",
+      "zh_checked_at", "id", "topics_all", "deploy", "url"]);
+    for (const k of Object.keys(it)) if (!KNOWN.has(k)) delete it[k];
+    it.stars = Math.floor(it.stars); it.forks = Math.floor(it.forks);
+    if (it.score != null && (!Number.isFinite(it.score) || it.score < 0 || it.score > 1000))
+      delete it.score;
+    for (const [f, cap] of [["description", 600], ["hook", 300],
+        ["summary", 600], ["summary_zh", 600], ["install", 400],
+        ["language", 40], ["license", 60], ["default_branch", 200]])
+      if (typeof it[f] === "string" && it[f].length > cap)
+        it[f] = it[f].slice(0, cap);
+    for (const f of ["topics", "topics_all", "channels"])
+      if (Array.isArray(it[f])) {
+        const seen = new Set();
+        it[f] = it[f].filter((x) => {
+          const k = String(x).toLowerCase();
+          if (seen.has(k)) return false;
+          seen.add(k); return true;
+        }).slice(0, 40);
+        if (f === "channels")
+          it[f] = it[f].map((c) => c.toLowerCase())
+            .filter((c) => /^[\w#+ .-]+$/.test(c));
+      }
+    if (Array.isArray(it.media_list)) it.media_list = it.media_list.slice(0, 12);
+    if (Array.isArray(it.deploy)) it.deploy = it.deploy.slice(0, 4);
+    if (raw.archived || raw.disabled || raw.private || raw.fork) { drop("dead state"); continue; }
     out.push(it);
   }
   return { items: out, quarantined, reasons };

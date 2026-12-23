@@ -2,7 +2,7 @@
    follows on GitHub, queried live (following list + repository search). */
 import {
   json, ghFetch, strictQuery, sessionGate, coalescePrivate, tokenSlot,
-  githubError, isRateLimited, retryAfterSeconds,
+  githubError, isRateLimited, maxRetryAfter,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env }) {
   if (gate.response) return gate.response;
   return coalescePrivate(`following:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => followingFeed(gate.sess),
-    { uid: gate.sess.uid, charges: [["read", 4], ["search", 3]] }); /* v191 */
+    { uid: gate.sess.uid, charges: [["read", 1], ["search", 3]] }); /* v203 core=1 list call, was overcharged 4 */
 }
 
 async function followingFeed(sess) {
@@ -84,6 +84,6 @@ async function followingFeed(sess) {
     items,
     partial: incomplete || chunksOk < chunks.length, truncated: following.length > 30,
     rate_limited: !!rate,
-    retry_after: rate ? retryAfterSeconds(rate.headers) : null,
+    retry_after: maxRetryAfter(failures), /* v203 */
   });
 }

@@ -24,7 +24,7 @@ const STR = {
     forkTitle: (n) => `复刻 ${n}？`,
     forkBody: "复刻（Fork）会把这个仓库复制一份到你的 GitHub 账号下，随时可以在 GitHub 里删掉。",
     forkBtn: "确认复刻", cancel: "取消",
-    forked: "复刻成功", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库",
+    forked: "复刻成功", forkAlready: "你已经复刻过了", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库", refreshFail: "没刷出来，先看现在的，稍后再下拉试试", loginRetry: "重新确认登录状态", commentRateWait: (s) => s > 90 ? `发太快了，约 ${Math.ceil(s / 60)} 分钟后再发` : `发太快了，${s} 秒后再发`,
     copied: "已复制", copyFail: "没复制上，长按选中手动复制", savedImage: "图片已保存", copy: "复制", install: "安装 / 使用",
     whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣",
     notInterestedDone: "好，以后少推这类",
@@ -87,7 +87,7 @@ const STR = {
     forkTitle: (n) => `Fork ${n}?`,
     forkBody: "This forks the repo to your GitHub account. You can delete it on GitHub anytime.",
     forkBtn: "Fork it", cancel: "Cancel",
-    forked: "Forked", forkFail: "Fork failed, try again", ownRepo: "This is your own repo",
+    forked: "Forked", forkAlready: "You already forked this", forkFail: "Fork failed, try again", ownRepo: "This is your own repo", refreshFail: "Refresh failed — showing what you have, pull again in a bit", loginRetry: "Check sign-in status again", commentRateWait: (s) => s > 90 ? `Too fast — try again in about ${Math.ceil(s / 60)} min` : `Too fast — try again in ${s}s`,
     copied: "Copied", copyFail: "Copy failed — long-press to select and copy manually", savedImage: "Image saved", copy: "Copy", install: "Install / use",
     whoFor: "Who it's for", openGithub: "Open on GitHub", notInterested: "Not interested",
     notInterestedDone: "Got it, less like this",
@@ -1958,36 +1958,38 @@ function cardSummary(it) {
 function authorRowHTML(it, cls = "", withFollow = true) {
   const self = auth.user &&
     auth.user.login.toLowerCase() === String(it.owner).toLowerCase();
-  const following = followingSet.has(String(it.owner).toLowerCase());
+  const following = followState(it.owner); /* v203 unknown paints unknown, never false */
   return `<div class="author-line ${cls}">
     <button class="meta-author" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
       <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="remove"></span><span class="author-name">${esc(it.owner)}</span><span class="chev" aria-hidden="true">›</span>
     </button>
-    ${!withFollow || self ? "" : `<button class="follow-pill${following ? " on" : ""}" data-follow="${esc(it.owner)}" aria-pressed="${following}">${following ? T.followingBtn : T.follow}</button>`}
+    ${!withFollow || self ? "" : `<button class="follow-pill${following ? " on" : following === null ? " unknown" : ""}" data-follow="${esc(it.owner)}" aria-pressed="${following === null ? "mixed" : following}">${following ? T.followingBtn : T.follow}</button>`}
   </div>`;
 }
 /* Rail top: author avatar (homepage entry) with Douyin-style + */
 function railAuthorHTML(it) {
   const self = auth.user &&
     auth.user.login.toLowerCase() === String(it.owner).toLowerCase();
-  const following = followingSet.has(String(it.owner).toLowerCase());
+  const following = followState(it.owner); /* v203 */
   return `<div class="rail-author">
     <button class="rail-avatar-btn" data-author="${esc(it.owner)}" aria-label="${esc(it.owner)}">
       <span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="remove">
     </button>
     ${self ? "" :
-      `<button class="rail-plus" data-follow-plus="${esc(it.owner)}" aria-label="${T.follow} ${esc(it.owner)}"${following ? " hidden" : ""}>+</button>`}
+      `<button class="rail-plus${following === null ? " unknown" : ""}" data-follow-plus="${esc(it.owner)}" aria-label="${T.follow} ${esc(it.owner)}"${following ? " hidden" : ""}>+</button>`}
   </div>`;
 }
 function refreshFollowBtns(login) {
-  const following = followingSet.has(String(login).toLowerCase());
+  const following = followState(login); /* v203 tri-state paint */
   document.querySelectorAll(`[data-follow="${CSS.escape(login)}"]`).forEach((b) => {
-    b.classList.toggle("on", following);
-    b.setAttribute("aria-pressed", String(following));
+    b.classList.toggle("on", following === true);
+    b.classList.toggle("unknown", following === null);
+    b.setAttribute("aria-pressed", following === null ? "mixed" : String(following));
     b.textContent = following ? T.followingBtn : T.follow;
   });
   document.querySelectorAll(`[data-follow-plus="${CSS.escape(login)}"]`)
-    .forEach((b) => { b.hidden = following; }); /* v180 unfollow restores + */
+    .forEach((b) => { b.hidden = following === true;
+      b.classList.toggle("unknown", following === null); }); /* v180 unfollow restores + */
 }
 function wireAuthorRow(scope) {
   scope.querySelectorAll("[data-author]").forEach((el) =>
@@ -2055,9 +2057,11 @@ function refreshStarBtn(card) {
   const full = card.dataset.full;
   const btn = card.querySelector(".act-star");
   if (!btn || !full) return;
-  const on = isStarred(full);
+  const state = starState(full); /* v203 unknown != unstarred */
+  const on = state === true;
   btn.classList.toggle("starred", on);
-  btn.setAttribute("aria-pressed", String(on));
+  btn.classList.toggle("unknown", state === null);
+  btn.setAttribute("aria-pressed", state === null ? "mixed" : String(on));
   btn.querySelector(".rail-icon").innerHTML = on ? ICONS.star : ICONS.starOutline;
   const it = itemByFull.get(full);
   const cnt = btn.querySelector(".rail-count");
@@ -2068,15 +2072,18 @@ function refreshStarBtn(card) {
    search/profile/history the repo may not be in the feed, and the
    button used to keep showing the opposite state. */
 function repaintStar(full) {
-  const on = isStarred(full);
+  const state = starState(full); /* v203 */
+  const on = state === true;
   document.querySelectorAll("#drStar, #detailStar").forEach((b) => {
     if (b.dataset.full && b.dataset.full !== full) return;
     b.innerHTML = `${on ? ICONS.star : ICONS.starOutline}${T.save}`;
-    b.setAttribute("aria-pressed", String(on));
+    b.classList.toggle("unknown", state === null);
+    b.setAttribute("aria-pressed", state === null ? "mixed" : String(on));
   });
   document.querySelectorAll(`.card[data-full="${CSS.escape(full)}"] .act-star`).forEach((btn) => {
     btn.classList.toggle("starred", on);
-    btn.setAttribute("aria-pressed", String(on));
+    btn.classList.toggle("unknown", state === null);
+    btn.setAttribute("aria-pressed", state === null ? "mixed" : String(on));
     const icon = btn.querySelector(".rail-icon");
     if (icon) icon.innerHTML = on ? ICONS.star : ICONS.starOutline;
   });
@@ -2894,12 +2901,19 @@ const observer = new IntersectionObserver((entries) => {
       spin.style.transition = "transform 600ms var(--ease-smooth)";
       spin.style.transform = "rotate(360deg)";
       freshSeed();
+      const chanAtPull = channel;
       try {
-        await Promise.race([
+        const ok = await Promise.race([
           loadFeed(true, { keep: true }),
-          new Promise((r) => setTimeout(r, 10000)),
+          new Promise((r) => setTimeout(() => r(false), 10000)),
         ]);
-      } catch { /* keep current cards */ }
+        /* v203 PTR failure was silent: cards stayed, user told
+           nothing. Toast once, only if still on the pulled feed. */
+        if (!ok && currentView === "home" && feedMode === "home" &&
+            channel === chanAtPull) toast(T.refreshFail);
+      } catch {
+        if (currentView === "home" && feedMode === "home") toast(T.refreshFail);
+      }
       refreshing = false;
     }
     pull = 0;
@@ -3432,6 +3446,7 @@ async function loadFeed(reset, opts = {}) {
     return feedReloadQueued.promise;
   }
   loadingFeed = true;
+  let loadOk = false; /* v203 PTR must know failure, not silence */
   const gen = reset ? ++feedGen : feedGen;
   const chan = channel;
   let queueConsumed = false;
@@ -3477,7 +3492,7 @@ async function loadFeed(reset, opts = {}) {
       if (!items.length && reset) {
         feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
         clearFeedCards(); feedEl.innerHTML = emptyState(ICONS.compass, T.newsEmpty);
-        return;
+        loadOk = true; return true; /* v203 empty is a result */
       }
     } else if (chan === "following") {
       const res = await fetchTimeout("/api/following-feed", {}, 9000);
@@ -3494,7 +3509,7 @@ async function loadFeed(reset, opts = {}) {
       if (!items.length && reset) {
         feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
         clearFeedCards(); feedEl.innerHTML = emptyState(ICONS.person, T.followingEmpty);
-        return;
+        loadOk = true; return true; /* v203 */
       }
     } else {
       await loadFeedPool();
@@ -3561,6 +3576,7 @@ async function loadFeed(reset, opts = {}) {
     }
     if (page === 1 && chan === "recommend") renderRightRail(feedPool ? feedPool.items : items);
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard());
+    loadOk = items.length > 0; /* v203 */
   } catch {
     if (!stale()) {
       /* v180 keep-cards refresh failed: rendered was cleared but old
@@ -3578,9 +3594,10 @@ async function loadFeed(reset, opts = {}) {
     if (feedReloadQueued) {
       const q = feedReloadQueued; feedReloadQueued = null;
       if (feedMode === "home") loadFeed(true, q.opts).then(q.resolve, q.resolve);
-      else q.resolve();
+      else q.resolve(false);
     }
   }
+  return loadOk; /* v203 */
 }
 
 /* actions ---------- */
@@ -3602,15 +3619,15 @@ async function toggleStar(it, card) {
   const full = it.full_name;
   const intent = captureAuthIntent(); /* v183 */
   await ensureAuth();
-  if (!authIntentCurrent(intent) || !authIntentCardCurrent(it)) return;
+  if (!authIntentCurrent(intent) || !authIntentCardCurrent(it)) return false;
   if (!auth.user) {
     /* No optimistic starred state before login succeeds: remember the */
     savePending("star", it);
     openLoginSheet(it, "star");
-    return;
+    return false; /* v203 no celebration before login+star succeed */
   }
   const state = starState(full);
-  if (state !== null) { await setStar(it, card, !state); return; }
+  if (state !== null) return setStar(it, card, !state);
   /* v200 unknown: single-check, then toggle from truth */
   let checked = null;
   try {
@@ -3619,13 +3636,13 @@ async function toggleStar(it, card) {
     if (res.ok) { const d = await res.json().catch(() => null);
       if (typeof d?.starred === "boolean") checked = d.starred; }
   } catch { /* unresolved below */ }
-  if (checked === null) await setStar(it, card, true, 0); /* idempotent, no count guess */
-  else await setStar(it, card, !checked);
+  if (checked === null) return setStar(it, card, true, 0); /* idempotent, no count guess */
+  return setStar(it, card, !checked);
 }
 async function setStar(it, card, want, delta = want ? 1 : -1) {
   const key = `star:${it.full_name}`;
-  if (!beginMutation(key)) return;
-  try { await setStarOnce(it, card, want, delta); }
+  if (!beginMutation(key)) return false;
+  try { return await setStarOnce(it, card, want, delta); }
   finally { endMutation(key); }
 }
 async function setStarOnce(it, card, want, delta = want ? 1 : -1) {
@@ -3660,22 +3677,24 @@ async function setStarOnce(it, card, want, delta = want ? 1 : -1) {
       applyDelta(-delta);
       repaintStar(full);
       sessionExpired(want ? it : null, want ? "star" : "me");
-      return;
+      return false;
     }
     if (!res.ok) throw new Error("star failed");
     learnTaste(it, want ? 2 : -1);
     toast(want ? T.starred : T.unstarred);
+    return want; /* v203 celebration only on confirmed star */
   } catch {
     if (want) auth.starred.delete(full); else auth.starred.add(full);
     applyDelta(-delta);
     repaintStar(full);
     toast(T.starFail);
+    return false;
   }
 }
 openLoginSheet._gen = 0;
 function openLoginSheet(it, type) {
   if (auth.user) { closeSheet(); return; } // logged-in: never a login sheet
-  const pendingText = !type ? ""
+  const pendingText = !type || !it ? "" /* v203 null it must not crash sheet */
     : type === "fork" ? T.pendingFork(it.full_name)
     : type === "follow" ? T.pendingFollow(it.login)
     : type === "star" ? T.pendingStar(it.full_name) : "";
@@ -3688,21 +3707,33 @@ function openLoginSheet(it, type) {
     <p>${T.loginBody}</p>
     <div class="sheet-actions">
       ${auth.state !== "ready"
-        ? `<button class="btn github" disabled aria-busy="true">${T.loginLoading}</button>`
+        ? `<button class="btn github" id="loginRetry" aria-busy="true">${T.loginLoading}</button>`
         : auth.configured
           ? `<a class="btn github" href="/api/auth/login">${T.loginBtn}</a>`
-          : `<button class="btn github" disabled>${T.loginSoon}</button>`}
+          : `<button class="btn github" id="loginRetry">${T.loginRetry}</button>`}
       <button class="btn danger-ghost" id="sheetLater">${T.loginLater}</button>
     </div>`);
   $("#sheetLater")?.addEventListener("click", () => { clearPending(); closeSheet(); });
+  /* v203 login sheet dead-end: unknown/configured=false used to
+     leave a permanently disabled button (one auto-retry, then
+     nothing). The button itself now re-checks, every tap. */
+  $("#loginRetry")?.addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true;
+    authFailAt = 0;
+    await loadAuth(true).catch(() => {});
+    if (sheetEl.hidden) return;
+    if (!sheetBodyEl.querySelector(`[data-login-sheet="${loginGen}"]`)) return;
+    if (auth.user) { closeSheet(); return; }
+    openLoginSheet(it, type);
+  });
   if (auth.state !== "ready" && !openLoginSheet._retried) {
     openLoginSheet._retried = true;
     loadAuth().then(() => {
       openLoginSheet._retried = false;
-      if (sheetEl.hidden || auth.state !== "ready") return;
+      if (sheetEl.hidden) return;
       if (!sheetBodyEl.querySelector(`[data-login-sheet="${loginGen}"]`)) return; /* v180 user moved on */
       if (auth.user) { closeSheet(); return; }
-      openLoginSheet(it, type);
+      openLoginSheet(it, type); /* v203 re-render even if still unknown: retry button live */
     });
   }
 }
@@ -3735,12 +3766,15 @@ async function openForkSheet(it, opts = {}) {
       if (res.status === 401) { sessionExpired(it, "fork"); return; }
       if (!res.ok) throw new Error(data.error || "fork failed");
       learnTaste(it, 2.5);
-      if (Number.isFinite(it.forks)) it.forks += 1; /* v200 */
-      const canonF = itemByFull.get(it.full_name);
-      if (canonF && canonF !== it && Number.isFinite(canonF.forks)) canonF.forks += 1;
-      repaintFork(it.full_name);
+      /* v203 re-fork of an existing fork must not +1 again */
+      if (!data.already_forked) {
+        if (Number.isFinite(it.forks)) it.forks += 1; /* v200 */
+        const canonF = itemByFull.get(it.full_name);
+        if (canonF && canonF !== it && Number.isFinite(canonF.forks)) canonF.forks += 1;
+        repaintFork(it.full_name);
+      }
       if (sheetGen === forkSheetGen) closeSheet(); /* v190 */
-      toast(T.forked);
+      toast(data.already_forked ? T.forkAlready : T.forked);
       if (sheetGen === forkSheetGen && safeHref(data.fork_url)) window.open(safeHref(data.fork_url), "_blank", "noopener");
     } catch (err) {
       toast(err.message === "own_repo" ? T.ownRepo : T.forkFail);
@@ -4646,8 +4680,13 @@ function wireCard(card, it) {
       clearTimeout(clickTimer);
       lastTap = 0;
       const rect = card.getBoundingClientRect();
-      starBurst(card, e.clientX - rect.left, e.clientY - rect.top);
-      if (!isStarred(it.full_name)) toggleStar(it, card);
+      const bx = e.clientX - rect.left, by = e.clientY - rect.top;
+      /* v203 burst AFTER server confirms (was: burst, then maybe
+         login sheet / failure toast — celebrating nothing) */
+      if (starState(it.full_name) !== true)
+        toggleStar(it, card).then((ok) => {
+          if (ok && card.isConnected) starBurst(card, bx, by);
+        });
       return;
     }
     lastTap = now;
@@ -5377,9 +5416,16 @@ function renderProfile() {
     (data.sections && data.sections.repos && !data.sections.repos.ok));
   /* v200 获星 = works + forks (forks were split out and silently
      excluded); any incompleteness = —, never a partial sum */
-  const totalStars = (worksPartial || data.user.poolOnly || data.partial && !data.sections) ? null
-    : [...data.works, ...(data.forks || [])]
-        .reduce((sum, it) => sum + (Number.isFinite(it.stars) ? it.stars : 0), 0);
+  const allRepos = [...data.works, ...(data.forks || [])];
+  const totalStars = (worksPartial || data.user.poolOnly || data.partial && !data.sections ||
+      allRepos.some((it) => !Number.isFinite(it.stars))) ? null /* v203 missing stars != 0 */
+    : allRepos.reduce((sum, it) => sum + it.stars, 0);
+  /* v203 作品 count must match the 作品 tab (non-fork repos):
+     public_repos includes forks, so header and tab disagreed.
+     Complete section = exact works length; truncated = derive
+     only when both totals known; else —, never a sample count. */
+  const worksCount = !worksPartial && data.sections?.repos?.ok
+    ? data.works.length : null;
   const sec = data.sections || {};
   const tabSec = tab === "liked" ? sec.starred : sec.repos;
   const sectionNote = tabSec && !tabSec.ok
@@ -5389,7 +5435,7 @@ function renderProfile() {
           tab === "works" ? (sec.repos?.total ?? u.public_repos) : null)}</p>` : "";
   const followBtn = data.is_self
     ? `<a class="follow-btn ghost" href="https://github.com/${esc(u.login)}" target="_blank" rel="noopener">${T.editOnGithub}</a>`
-    : `<button class="follow-btn${data.is_following ? " ghost" : ""}" id="followBtn" aria-pressed="${!!data.is_following}">${data.is_following ? T.followingBtn : T.follow}</button>
+    : `<button class="follow-btn${data.is_following ? " ghost" : data.is_following === null ? " unknown" : ""}" id="followBtn" aria-pressed="${data.is_following === null ? "mixed" : !!data.is_following}">${data.is_following ? T.followingBtn : T.follow}</button>
        <a class="follow-btn ghost slim" href="https://github.com/${esc(u.login)}" target="_blank" rel="noopener">${T.githubHome}</a>`;
   profileEl.innerHTML = pageShell({ title: "@" + u.login, backId: "profileBack", wrap: false,
     actions: `<button class="icon-btn" id="profileShare" aria-label="${T.share}">${ICONS.share}</button><button class="icon-btn" id="profileSettings" aria-label="${T.settings}">${ICONS.gear}</button>` }) + `
@@ -5398,9 +5444,9 @@ function renderProfile() {
       <span class="avatar-wrap profile-avatar-wrap"><span class="avatar-fallback">${esc((u.login||"?")[0].toUpperCase())}</span><img class="profile-avatar" src="${esc(mediaSrc(u.avatar))}" alt="" data-err="remove"></span>
       <div class="profile-counts">
         <span><b>${totalStars == null ? "—" : fmt(totalStars)}</b><small>${T.likesCount}</small></span>
-        <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.following)}</b><small>${T.followingCount}</small></span>
-        <span><b>${data.partial && !u.bio && !u.followers && !u.following ? "—" : fmt(u.followers)}</b><small>${T.followers}</small></span>
-        <span><b>${u.public_repos == null ? "—" : fmt(u.public_repos)}</b><small>${T.works}</small></span>
+        <span><b>${fmt(u.following)}</b><small>${T.followingCount}</small></span>
+        <span><b>${fmt(u.followers)}</b><small>${T.followers}</small></span>
+        <span><b>${worksCount == null ? "—" : fmt(worksCount)}</b><small>${T.works}</small></span>
       </div>
     </div>
     <div class="profile-name">${esc(u.name)}</div>
@@ -6246,7 +6292,9 @@ async function openComments(it, opts = {}) {
             body: JSON.stringify({ action: "report", id: Number(b.dataset.reportComment) }) }, 9000).catch(() => null);
           if (r && r.status === 401) { sessionExpired(it, "comment"); return; }
           const rd = r ? await r.json().catch(() => null) : null;
-          toast(r && r.ok && rd?.counted ? T.commentReported : T.commentFail); /* v181 honest receipt */
+          toast(r && r.status === 429 && Number.isFinite(rd?.retry_after)
+            ? T.commentRateWait(Math.ceil(rd.retry_after)) /* v203 */
+            : r && r.ok && rd?.counted ? T.commentReported : T.commentFail); /* v181 honest receipt */
           if (r && r.ok && rd?.counted) load(); /* v182: 3rd report holds it — thread/count refresh now, not after cache expiry */
         } finally { endMutation(key); b.disabled = false; }
       }));
@@ -6282,7 +6330,11 @@ async function openComments(it, opts = {}) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ repo: commentKey(it), body: text, parent_id: sentReplyTo }) }, 10000);
       const data = await res.json();
-      if (res.status === 429) { toast(T.commentRate); return; }
+      if (res.status === 429) { /* v203 honest wait from contract */
+        const s = Number.isFinite(data.retry_after) && data.retry_after > 0
+          ? Math.ceil(data.retry_after) : null;
+        toast(s ? T.commentRateWait(s) : T.commentRate); return;
+      }
       if (res.status === 401) { sessionExpired(it, null); return; }
       if (!res.ok) throw new Error(data.error || "failed");
       if (input.value.trim() === text) input.value = "";
@@ -6412,9 +6464,20 @@ async function runSearch(q) {
       data = { users: (r.items || []).map((u) => ({ login: u.login, avatar: u.avatar_url, type: u.type, url: u.html_url })),
         total: r.total_count, incomplete: !!r.incomplete_results };
     } else {
-      const ghQ = tab === "topics" ? `topic:${q.toLowerCase().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "")}` : q;
+      /* v203 topics tab: slug-normalize; empty slug (CJK query)
+         used to send topic: and always miss. Fall back to keyword
+         search, and surface matching pool topics as tappable chips
+         (the tab is 话题, not just repos-with-topic). */
+      const slug = q.toLowerCase().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
+      const ghQ = tab === "topics" && slug ? `topic:${slug}` : q;
       const r = await ghDirect(`/search/repositories?q=${encodeURIComponent(ghQ)}&sort=stars&order=desc&per_page=30`);
+      const poolTopics = tab === "topics" && feedPool
+        ? [...new Set(feedPool.items.flatMap((it) => it.topics || []))]
+            .filter((t) => t.includes(slug || q.toLowerCase()))
+            .sort((a, b) => (a === slug ? -1 : b === slug ? 1 : a.length - b.length))
+            .slice(0, 12) : [];
       data = { items: (r.items || []).map((repo) => borrowFromPool(normalizeRepo(repo))),
+        topics: poolTopics,
         total: r.total_count, incomplete: !!r.incomplete_results };
     }
     const searchNote = (shown) => data.incomplete
@@ -6433,11 +6496,16 @@ async function runSearch(q) {
         row.addEventListener("click", () => openProfile(row.dataset.login)));
     } else {
       const items = (data.items || []).filter((it) => !blockedAuthors.has(it.owner.toLowerCase()));
-      box.innerHTML = (items.length
+      const topicChips = (data.topics || []).length
+        ? `<div class="discover-channels search-topic-chips">${data.topics.map((t) =>
+            `<button class="chip discover-chip" data-search-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : "";
+      box.innerHTML = topicChips + (items.length
         ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
-        : emptyState(ICONS.search,
+        : topicChips ? "" : emptyState(ICONS.search,
             (data.items || []).length ? T.searchBlockedAll : T.searchEmpty)) +
         searchNote((data.items || []).length);
+      box.querySelectorAll("[data-search-topic]").forEach((chip) =>
+        chip.addEventListener("click", () => openTopicFeed(chip.dataset.searchTopic)));
       wireWorkTiles(box, items);
       box.querySelectorAll(".work-tile").forEach((tile) =>
         tile.addEventListener("click", () =>
@@ -6580,7 +6648,7 @@ function openCardMenu(it, card) {
 /* Share poster: preview first, then share/save/copy on confirm. */
 async function buildPosterBlob(it) {
   {
-    const { qrMatrix } = await import("/qr.js?v=202") /* v167 versioned like app/css */;
+    const { qrMatrix } = await import("/qr.js?v=203") /* v167 versioned like app/css */;
     const url = `${location.origin}/?repo=${encodeURIComponent(it.full_name)}`;
     const canvas = document.createElement("canvas");
     canvas.width = 1080; canvas.height = 1440;

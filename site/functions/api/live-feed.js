@@ -14,7 +14,7 @@
    keyed by uid. */
 import {
   json, ghFetch, strictQuery, sessionGate, coalescePrivate, tokenSlot,
-  githubError, isRateLimited, retryAfterSeconds,
+  githubError, isRateLimited, maxRetryAfter,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
@@ -141,5 +141,5 @@ async function liveFeed(sess) {
   return json({ source: "live", generated_at: new Date().toISOString(), items,
     partial: failures.length > 0,
     rate_limited: !!rate,
-    retry_after: rate ? retryAfterSeconds(rate.headers) : null });
+    retry_after: maxRetryAfter(failures) }); /* v203 */
 }

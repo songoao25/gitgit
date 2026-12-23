@@ -5,9 +5,12 @@
 import {
   json, REDIRECT_URI, OAUTH_SCOPE, oauthCookie,
   sealJSON, randomToken, pkceChallenge, secretConfig,
+  chargeIp, rateLimitedResponse,
 } from "../../_lib/session.js";
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env }) {
+  const retry = chargeIp(request, "auth", 1); /* v203 OAuth brake */
+  if (retry !== null) return rateLimitedResponse(retry);
   /* v183: absent OR half-broken secret config is the same 503 —
      sealing with a too-short SESSION_SECRET used to throw a 500 */
   const cfg = secretConfig(env);

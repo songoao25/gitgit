@@ -8,7 +8,7 @@ import { onRequestGet as commentsGet, onRequestPost as commentsPost }
   from "../site/functions/api/comments.js";
 import { onRequestGet as newsGet } from "../site/functions/api/news.js";
 import { extractMediaList, safeHomepage, safeAvatar, normalizeRepo } from "../site/functions/_lib/enrich.js";
-import { chargeIp } from "../site/functions/_lib/session.js";
+import { chargeIp, maxRetryAfter } from "../site/functions/_lib/session.js";
 
 let fails = 0;
 const check = (label, cond) => {
@@ -196,6 +196,31 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     "https://gitgit.songsong.win/api/comments?repo=a%2Fb") });
   check("v200 comments thread no-store",
     (r.headers.get("cache-control") || "").includes("no-store"));
+}
+
+/* v203 IP tiers isolated + fail-closed + uid retry max */
+{
+  const req = (ip) => new Request("https://gitgit.songsong.win/api/news",
+    { headers: { "cf-connecting-ip": ip } });
+  let rssLimited = null;
+  for (let i = 0; i < 10 && !rssLimited; i++)
+    rssLimited = chargeIp(req("203.0.113.99"), "rss", 20);
+  check("v203 rss bucket limits list producers", rssLimited > 0);
+  check("v203 stats bucket unaffected by rss drain",
+    chargeIp(req("203.0.113.99"), "write", 1) === null);
+  check("v203 unknown ip bucket fail-closed",
+    chargeIp(req("203.0.113.98"), "nope", 1) === 3600);
+  check("v203 unknown uid bucket fail-closed",
+    chargeUid(uid(), [["nope", 1]]) === 3600);
+  const u3 = uid();
+  chargeUid(u3, [["social", 30]]); /* drain social (refill 1/6s) */
+  const retry = chargeUid(u3, [["mutation", 1], ["social", 1]]);
+  check("v203 uid retry is longest wait", retry >= 5);
+  const f1 = new Response(null, { status: 429,
+    headers: { "retry-after": "30" } });
+  const f2 = new Response(null, { status: 429,
+    headers: { "retry-after": "300" } });
+  check("v203 maxRetryAfter picks max", maxRetryAfter([f1, f2]) === 300);
 }
 
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");

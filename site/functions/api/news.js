@@ -547,10 +547,16 @@ function coalesceNews(key, producer) {
   return p.then((r) => r.clone());
 }
 export async function onRequestGet(ctx) {
-  const retry = chargeIp(ctx.request);
-  if (retry !== null) return rateLimitedResponse(retry);
+  /* v203 charge inside producer after validation, tiered:
+     invalid light/1, article rss/4, list rss/20. Entry charging
+     billed 400/403 garbage and coalesce joiners alike. */
   const key = new URL(ctx.request.url).search || "list";
   return coalesceNews(key, () => newsGet(ctx));
+}
+function badParam(request) {
+  const retry = chargeIp(request, "light", 1);
+  return retry !== null ? rateLimitedResponse(retry)
+    : json({ error: "bad param" }, 400);
 }
 async function newsGet({ request, env }) {
   /* v183 strict query: list mode takes NO params; article mode
@@ -559,7 +565,7 @@ async function newsGet({ request, env }) {
      through into a full list regeneration). */
   const q = strictQuery(request, { article: "encode", exp: "plain", sig: "plain" });
   if (!q || (q.size !== 0 && q.size !== 3))
-    return json({ error: "bad param" }, 400);
+    return badParam(request); /* v203 */
   if (q.size === 3) {
     /* v192 canonical cache key: parameter order + exp spelling are
        part of the edge cache key; 18 variants of one signed URL
@@ -568,13 +574,18 @@ async function newsGet({ request, env }) {
     const rawQuery = new URL(request.url).search.slice(1);
     if (!/^article=[^&]+&exp=\d+&sig=[0-9a-f]{64}$/.test(rawQuery) ||
         q.get("exp") !== String(Number(q.get("exp"))))
-      return json({ error: "bad param" }, 400);
+      return badParam(request);
     const articleUrl = q.get("article");
     if (articleUrl.length > 2048 || !/^\d{1,12}$/.test(q.get("exp")) ||
         !/^[0-9a-f]{64}$/.test(q.get("sig")) || !safePublicHttpsUrl(articleUrl))
-      return json({ error: "bad param" }, 400);
-    if (!(await verifyArticleSig(env, articleUrl, q.get("exp"), q.get("sig"))))
+      return badParam(request);
+    if (!(await verifyArticleSig(env, articleUrl, q.get("exp"), q.get("sig")))) {
+      const sigRetry = chargeIp(request, "light", 1); /* v203 */
+      if (sigRetry !== null) return rateLimitedResponse(sigRetry);
       return json({ error: "bad signature" }, 403);
+    }
+    const artRetry = chargeIp(request, "rss", 4); /* v203 1 upstream fetch */
+    if (artRetry !== null) return rateLimitedResponse(artRetry);
     const art = await fetchArticle(articleUrl,
       makeDeadline(HANDLER_BUDGET_MS.newsArticle)); /* v191 */
     if (!art || !art.paragraphs.length)
@@ -584,6 +595,8 @@ async function newsGet({ request, env }) {
        not pin for a day; s-maxage 21600 already shields origin. */
     return json({ ...art, article_ok: true }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=21600, stale-while-revalidate=3600" });
   }
+  const listRetry = chargeIp(request, "rss", 20); /* v203 7 RSS + covers */
+  if (listRetry !== null) return rateLimitedResponse(listRetry);
   const deadline = makeDeadline(HANDLER_BUDGET_MS.newsList); /* v191 client 10s */
   const settled = await Promise.allSettled(FEEDS.map(async (f) => {
     /* v191 NO cf subrequest cache: bare cacheTtl pinned transient

@@ -6,7 +6,7 @@
 import {
   ghFetch, readOauthCookie, unsealJSON, makeSessionCookie,
   oauthCookie, legacyOauthCookieClear, legacySessionCookieClear, REDIRECT_URI,
-  secretConfig, makeDeadline, HANDLER_BUDGET_MS,
+  secretConfig, makeDeadline, HANDLER_BUDGET_MS, chargeIp,
 } from "../../_lib/session.js";
 import { countEventOnce } from "../../_lib/stats.js";
 
@@ -48,6 +48,8 @@ export async function onRequestGet(ctx) {
     console.log("oauth state verification failed");
     return fail("state");
   }
+  /* v203 fake-code loops burned token-exchange upstream unbounded */
+  if (chargeIp(request, "auth", 2) !== null) return fail("rate");
 
   const payload = {
     client_id: env.GITHUB_CLIENT_ID,

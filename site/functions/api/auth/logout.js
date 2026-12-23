@@ -50,12 +50,17 @@ export async function onRequestPost({ request, env }) {
            which is the same end state */
         revoked = res.status === 204 || res.status === 404;
         revokeFailed = !revoked;
-        if (revokeFailed) revokeFailAt.set(await tokenSlot(sess), Date.now());
+        if (revokeFailed) { /* v203 cap like revokedAt */
+          if (revokeFailAt.size >= 2048) revokeFailAt.delete(revokeFailAt.keys().next().value);
+          revokeFailAt.set(await tokenSlot(sess), Date.now());
+        }
         if (revoked) {
           if (revokedAt.size >= 2048) revokedAt.delete(revokedAt.keys().next().value);
           revokedAt.set(await tokenSlot(sess), Date.now());
         }
-      } catch { revokeFailed = true; revokeFailAt.set(await tokenSlot(sess), Date.now()); }
+      } catch { revokeFailed = true;
+        if (revokeFailAt.size >= 2048) revokeFailAt.delete(revokeFailAt.keys().next().value);
+        revokeFailAt.set(await tokenSlot(sess), Date.now()); }
     }
     invalidatePrivate(`live:${sess.uid}:`);
     invalidatePrivate(`following:${sess.uid}:`);

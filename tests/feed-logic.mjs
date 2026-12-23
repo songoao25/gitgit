@@ -209,4 +209,30 @@ ok("v200 recountFeed single counter", () => {
     [2, 1, 1, 1]);
 });
 
+ok("v203 validatePool strong schema", () => {
+  const base = () => ({ generated_at: new Date(now).toISOString(),
+    schema_version: 1, build_kind: "full", errors: [], count: 60,
+    items: Array.from({ length: 60 }, (_, i) => ({
+      full_name: `o${i}/r${i}`, owner: `o${i}`, name: `r${i}`,
+      stars: 1, forks: 0, channels: ["ai"], last_seen: now })) });
+  assert.deepEqual(validatePool(base(), { now }).fail, []);
+  const unknown = base(); unknown.items[0].evil = 1;
+  assert.ok(validatePool(unknown, { now }).fail.some((f) => f.includes("unknown item")));
+  const dupChan = base(); dupChan.items[0].channels = ["ai", "ai"];
+  assert.ok(validatePool(dupChan, { now }).fail.length);
+  const floatStars = base(); floatStars.items[0].stars = 1.5;
+  assert.ok(validatePool(floatStars, { now }).fail.length);
+  const fatHook = base(); fatHook.items[0].hook = "x".repeat(301);
+  assert.ok(validatePool(fatHook, { now }).fail.length);
+  const badKind = base(); badKind.build_kind = "weird";
+  assert.ok(validatePool(badKind, { now }).fail.length);
+  const { items } = sanitizePrevItems([
+    { full_name: "a/b", stars: 3.7, forks: 1, evil: 1,
+      channels: ["AI", "ai", "fun"], hook: "x".repeat(400) }], now);
+  assert.equal(items[0].evil, undefined);
+  assert.equal(items[0].stars, 3);
+  assert.deepEqual(items[0].channels, ["ai", "fun"]);
+  assert.equal(items[0].hook.length, 300);
+});
+
 console.log(`feed-logic: ${n} PASS`);

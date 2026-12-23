@@ -22,7 +22,7 @@ export async function onRequestPost(ctx) {
      rotating it bypassed the per-IP dedupe; absent header fails
      closed downstream (no key, no count) */
   const ip = request.headers.get("cf-connecting-ip") || "";
-  const retry = chargeIp(request, 1); /* v202 only unbraked write path */
+  const retry = chargeIp(request, "write", 1); /* v203 own bucket: news cannot starve beacon */
   if (retry !== null) return rateLimitedResponse(retry);
   countEventOnce(env, "visit", ip, ctx);
   return json({ ok: true });

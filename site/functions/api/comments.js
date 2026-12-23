@@ -52,6 +52,24 @@ function canonicalCommentKey(k) {
     !LEGACY_NEWS_RE.test(k) && validCommentKey(k);
 }
 
+/* v203 sliding-window retry truth: hardcoded 60 lied both ways
+   (hour window waits up to 3600s; fake 60 made clients retry
+   every minute, each retry burning chargeUid + token verify).
+   retry = when the Nth-newest row leaves its window, max of
+   the windows actually hit, >=1s. */
+async function windowRetry(env, table, uid, windows, now) {
+  let retry = 1;
+  for (const [limit, spanMs] of windows) {
+    const row = await env.DB.prepare(
+      `SELECT created_at FROM ${table} WHERE uid=? AND created_at > ?
+       ORDER BY created_at DESC LIMIT 1 OFFSET ?`)
+      .bind(uid, now - spanMs, limit - 1).first();
+    if (row) retry = Math.max(retry,
+      Math.ceil((row.created_at + spanMs - now) / 1000));
+  }
+  return Math.max(1, retry);
+}
+
 function rowOut(r) {
   return {
     id: r.id, parent_id: r.parent_id, uid: r.uid, login: r.login, avatar: r.avatar,
@@ -103,10 +121,9 @@ async function commentsGetInner({ request, env }) {
   const q = strictQuery(request, { held: "plain", counts: "counts", repo: "encode" });
   if (!q || q.size !== 1) return json({ error: "bad param" }, 400);
   if (!env.DB) return json({ error: "comments unavailable" }, 503);
-  if (!q.has("held")) {
-    const retry = chargeIp(request);
-    if (retry !== null) return rateLimitedResponse(retry);
-  }
+  /* v203 producer-priced tiers after cheap validation: counts
+     light/2 (edge-cached), thread d1/3 (no-store, 2-3 D1 reads),
+     invalid light/1. Joiners ride the coalesce free. */
   /* v191: the v190 cheap-validation block was pasted HERE, where
      action/body do not exist — every comments GET threw
      ReferenceError into the 503 catch. It now lives in
@@ -117,6 +134,8 @@ async function commentsGetInner({ request, env }) {
     const gate = await sessionGate(env, request, { privateGet: true });
     if (gate.response) return gate.response;
     if (!isOwner(gate.sess)) return json({ error: "forbidden" }, 403);
+    const heldRetry = chargeUid(gate.sess.uid, [["read", 2]]); /* v203 verify+2 D1 */
+    if (heldRetry !== null) return rateLimitedResponse(heldRetry);
     /* v183: owner queue needs a live token for the owner uid,
        not just a sealed cookie minted up to 90 days ago */
     const deadline = makeDeadline(HANDLER_BUDGET_MS.comments); /* v191 */
@@ -138,8 +157,13 @@ async function commentsGetInner({ request, env }) {
        sorted, <=30 — variants are rejected before any D1 read */
     if (repos.length > 30 || new Set(repos).size !== repos.length ||
         !repos.every(canonicalCommentKey) ||
-        repos.some((r, i) => i && repos[i - 1] >= r))
+        repos.some((r, i) => i && repos[i - 1] >= r)) {
+      const badRetry = chargeIp(request, "light", 1); /* v203 */
+      if (badRetry !== null) return rateLimitedResponse(badRetry);
       return json({ error: "bad counts" }, 400);
+    }
+    const countsRetry = chargeIp(request, "light", 2); /* v203 */
+    if (countsRetry !== null) return rateLimitedResponse(countsRetry);
     const expanded = repos.flatMap((r) => [r, legacyNewsKey(r)].filter(Boolean));
     const marks = expanded.map(() => "?").join(",");
     const { results } = await env.DB.prepare(
@@ -159,7 +183,13 @@ async function commentsGetInner({ request, env }) {
   }
 
   const repo = q.get("repo");
-  if (!canonicalCommentKey(repo)) return json({ error: "bad repo" }, 400); /* v187 */
+  if (!canonicalCommentKey(repo)) { /* v187 */
+    const badRetry = chargeIp(request, "light", 1); /* v203 */
+    if (badRetry !== null) return rateLimitedResponse(badRetry);
+    return json({ error: "bad repo" }, 400);
+  }
+  const threadRetry = chargeIp(request, "d1", 3); /* v203 no-store thread */
+  if (threadRetry !== null) return rateLimitedResponse(threadRetry);
   const keys = [repo, legacyNewsKey(repo)].filter(Boolean);
   const marks = keys.map(() => "?").join(",");
   /* Roots first (newest 120), then their replies (<=480): a reply
@@ -301,9 +331,9 @@ async function commentsPost({ request, env }) {
     if (state?.status !== "visible")
       return json({ ok: false, counted: false, error: "not_visible" });
     if ((state?.recent_min ?? 0) >= 10 || (state?.recent_hour ?? 0) >= 60)
-      return json({ error: "rate_limited", retry_after: 60 }, 429,
-        { "Retry-After": "60" });
-    return json({ ok: false, counted: false });
+      return rateLimitedResponse(await windowRetry(
+        env, "comment_reports", sess.uid, [[10, 60000], [60, 3600000]], now));
+    return json({ ok: false, counted: false, error: "not_counted" }); /* v203 */
   }
 
   if (action === "delete") {
@@ -385,8 +415,8 @@ async function commentsPost({ request, env }) {
       parentId, parentId, ...parentKeys).run();
   if (!ins.meta.changes) {
     if (!(await parentOk())) return json({ error: "bad parent" }, 400);
-    return json({ error: "rate_limited", retry_after: 60 }, 429,
-      { "Retry-After": "60" });
+    return rateLimitedResponse(await windowRetry(
+      env, "comments", sess.uid, [[3, 60000], [20, 3600000]], now)); /* v203 */
   }
   const id = ins.meta.last_row_id;
   return json({
