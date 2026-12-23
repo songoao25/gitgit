@@ -1,0 +1,7 @@
+# dsh-gitgit bundle patch: insert the Host half (gitgit_search tool).
+# The Client half is loaded from package.json dsh.client and renders
+# the top-bar button, sidebar footer entry and Settings page.
+- insert:
+    - id: gitgit
+      name: dsh-gitgit
+      config: {}

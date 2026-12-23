@@ -38,6 +38,13 @@ gitgit 把 GitHub 变成可以竖着刷的全屏 feed：一屏一个仓库，上
 
 gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系。
 
+## DSH 插件
+
+仓库同附一个 DeepSeek Harness 插件：[`dsh-plugin/`](dsh-plugin/README.zh-CN.md)。
+它有会话顶栏按钮、侧栏入口、桌面快捷键和 `gitgit_search` Agent 工具；
+**设置 → gitgit** 可以分别开关这些入口。按 DSH 官方 bundle 格式制作，
+已在 DSH 0.3.0-rc.4 上验证。
+
 ## 原理
 
 - `site/` — 前端（原生 HTML/CSS/JS，无构建步骤）+ 只在需要令牌处保留的

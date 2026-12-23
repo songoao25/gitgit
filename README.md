@@ -49,6 +49,13 @@ README, so you get it at a glance before deciding to star, fork, or move on.
 gitgit is an independent project, not affiliated with or endorsed by
 GitHub, Inc. or the Git project.
 
+## DSH plugin
+
+The repository also ships a DeepSeek Harness plugin in [`dsh-plugin/`](dsh-plugin/README.md).
+It adds a session top-bar button, a sidebar entry, a desktop shortcut and a
+`gitgit_search` agent tool. **Settings → gitgit** can turn the entry points on
+or off. It is built to DSH's bundle format and tested against DSH 0.3.0-rc.4.
+
 ## How it works
 
 - `site/` — front end (plain HTML/CSS/JS, no build step) + thin Pages
