@@ -83,5 +83,23 @@ try {
   ires = spawnSync(node, [iconBuild, '--out', join(idir, 'out.js')], { encoding: 'utf8' });
   check('P2a: build-icons deterministic', ires.status === 0 && readFileSync(join(idir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/icons.js'), 'utf8'));
 } finally { rmSync(idir, { recursive: true, force: true }); }
+
+/* P3a motion seed: three springs */
+const motion = JSON.parse(readFileSync(join(root, 'design-system/libraries/motion/manifest.json'), 'utf8'));
+const springRows = {}; for (const m of readFileSync(join(root, 'site/app.js'), 'utf8').matchAll(/^  ([a-zA-Z0-9]+): \{ k: ([0-9.]+), c: ([0-9.]+) \},?$/gm)) springRows[m[1]] = { k: Number(m[2]), c: Number(m[3]) };
+check('P3a: exactly 3 spring items with unique runtime keys', motion.library === 'motion' && motion.items.length === 3 && new Set(motion.items.map((x) => x.runtimeKey)).size === 3);
+check('P3a: spring k/c match live app.js and stated damping ratio (zeta = c / 2 sqrt(k))', motion.items.every((s) => springRows[s.runtimeKey] && springRows[s.runtimeKey].k === s.k && springRows[s.runtimeKey].c === s.c && Math.abs((s.c / (2 * Math.sqrt(s.k))) - s.dampingRatio) <= 0.01));
+const motionBuild = join(root, 'design-system/build-motion.mjs');
+let mres = spawnSync(node, [motionBuild, '--check'], { encoding: 'utf8' });
+check('P3a: build-motion --check passes (3 springs, parity, drift)', mres.status === 0 && /PASS design motion check: 3 springs/.test(mres.stdout), (mres.stderr || mres.stdout).slice(0, 200));
+const mdir = mkdtempSync(join(tmpdir(), 'gg-ds-motion-'));
+try {
+  const out = join(mdir, 'motion.js');
+  writeFileSync(out, readFileSync(join(root, 'design-system/generated/motion.js'), 'utf8') + '\n/* tampered */\n');
+  mres = spawnSync(node, [motionBuild, '--check', '--out', out], { encoding: 'utf8' });
+  check('P3a: build-motion --check rejects drift', mres.status !== 0 && /drift/.test(mres.stderr), (mres.stderr || mres.stdout).slice(0, 200));
+  mres = spawnSync(node, [motionBuild, '--out', join(mdir, 'out.js')], { encoding: 'utf8' });
+  check('P3a: build-motion deterministic', mres.status === 0 && readFileSync(join(mdir, 'out.js'), 'utf8') === readFileSync(join(root, 'design-system/generated/motion.js'), 'utf8'));
+} finally { rmSync(mdir, { recursive: true, force: true }); }
 if (fails) { console.error(fails + ' design-system check(s) failed'); process.exit(1); }
 console.log('design-system checks passed');

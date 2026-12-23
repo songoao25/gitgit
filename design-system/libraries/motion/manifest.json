@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "library": "motion",
+  "version": "0.1.0",
+  "status": "draft-p3-seed",
+  "owner": "Muse (values) / DSH (schema+build)",
+  "updated": "2026-12-23",
+  "generatedFrom": "site/app.js SPRINGS @ v255",
+  "$description": "动效物理与时长库（P3a 先收三弹簧；时长/缓动/transition 配方在 P3b 补）。只描述运动性格，不描述哪个元素何时播（animations 管）。",
+  "integrator": {
+    "type": "semi-implicit-euler",
+    "equation": "a = -k * (x - target) - c * v",
+    "step": "dt <= 32ms; h = dt / steps, steps = max(1, round(dt/4ms)); v += a*h; x += v*h",
+    "settle": {
+      "distance": 0.001,
+      "velocity": 0.01
+    },
+    "note": "与 app.js springAnimate 现行实现一致；k 单位 s^-2，c 单位 s^-1"
+  },
+  "items": [
+    {
+      "id": "spring-smooth",
+      "kind": "spring",
+      "runtimeKey": "smooth",
+      "k": 157.9,
+      "c": 25.13,
+      "dampingRatio": 1,
+      "description": "默认过渡/回弹；临界阻尼 ζ≈1（2√k=25.13）"
+    },
+    {
+      "id": "spring-snappy",
+      "kind": "spring",
+      "runtimeKey": "snappy",
+      "k": 157.91,
+      "c": 21.36,
+      "dampingRatio": 0.85,
+      "description": "按压/开关/关闭等快速反馈；ζ≈0.85"
+    },
+    {
+      "id": "spring-bouncy",
+      "kind": "spring",
+      "runtimeKey": "bouncy",
+      "k": 157.91,
+      "c": 17.59,
+      "dampingRatio": 0.7,
+      "description": "庆祝/双击星标；ζ≈0.70"
+    }
+  ],
+  "reducedMotion": {
+    "policy": "apply target immediately",
+    "note": "springAnimate 在 reducedMotion 时 apply(to)"
+  }
+}

@@ -176,7 +176,8 @@ design-system/
 - ✅ P2a 图标代码：从 live v255 `site/app.js` 的 25 个 Octicons 抽成 `libraries/svg-icons/svg/*.svg`（16 网格、currentColor、sha256/字节/MIT 许可/来源）+ `libraries/icons/manifest.json`（语义中英文名、分类、aliases、runtimeKey）；`build-icons.mjs` 生成 `generated/icons.js`（`window.GGDesign.icons`）并校验 SVG lint、sha256、与现行 `ICONS` **25 个路径逐字一致**；`tests/design-system.mjs` 共 17 项通过。上游 commit 仍标 unrecorded，待锁版。
 - ⚠️ 待 Muse 接入：`generated/tokens.css` **尚未**放到 `site/design/tokens.css`，`index.html` 未引用；旧变量仍在 `styles.css` 定义。需先做 computed 对拍 + 截图矩阵再切换。
 - ⚠️ 新发现待拍板：系统浅色路径（无 `data-theme`）的 `--muted=#656d76`、`--star=#bf8700` 与显式 `html[data-theme=light]` 的 `#59636e`/`#9a6700` 不同；本种子按显式浅色统一，接入前需真实 computed 采样确认。
-- ⏭️ 未做：真实浏览器 computed/截图 diff（P1b）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标接入站点/运行时（P2b，本分支只到源库+生成器+清单）、品牌图标、动效/动画/交互/P3、组件/文件/P4、手势/动作/P5、旧文档归档/P6。
+- ✅ P3a 动效种子：`libraries/motion/manifest.json` 收三弹簧（smooth 157.9/25.13、snappy 157.91/21.36、bouncy 157.91/17.59，含积分定义/阻尼比）；`build-motion.mjs` 校验阻尼比、与 live app.js `SPRINGS` 数值 parity，生成 `generated/motion.js`；`tests/design-system.mjs` 共 22 项通过。时长/缓动/transition 配方在 P3b。
+- ⏭️ 未做：真实浏览器 computed/截图 diff（P1b）、JSON Schema 文件（当前校验在 build.mjs 内置）、图标/动效接入站点与运行时（本分支只到源库+生成器+清单+CI 门）、品牌图标、16 keyframes/时长/交互 P3b、组件/文件 P4、手势/动作 P5、旧文档归档 P6。
 
 ---
 本 RFC 由 DSH 起草，Muse 评审；数据来源为 2026-12-23 main `4a1041e` / v255 的只读审计与 P1a 本地验证，无凭据/个人信息入库。
