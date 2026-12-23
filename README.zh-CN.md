@@ -41,9 +41,10 @@ gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系
 ## DSH 插件
 
 仓库同附一个 DeepSeek Harness 插件：[`dsh-plugin/`](dsh-plugin/README.zh-CN.md)。
-它有会话顶栏按钮、侧栏入口、桌面快捷键和 `gitgit_search` Agent 工具；
-**设置 → gitgit** 可以分别开关这些入口。按 DSH 官方 bundle 格式制作，
-已在 DSH 0.3.0-rc.4 上验证。
+它有会话顶栏文字入口、左侧栏底部入口、左侧栏 gitgit 导航页、桌面快捷键和
+`gitgit_search` Agent 工具。四个入口在「插件 → gitgit 快捷入口」页的配置区
+分别开关（`plugins.bundle.config`，不在设置页）；打开方式跟随 DSH 的
+「网页链接默认打开方式」。按 DSH 官方 bundle 格式制作，已在 DSH 0.3.0-rc.4 上验证。
 
 ## 原理
 

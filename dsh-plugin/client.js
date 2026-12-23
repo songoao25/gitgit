@@ -2,9 +2,14 @@
  * Client half of dsh-gitgit.
  *
  * Entry points: conversation.sessions header utilities (top bar),
- * sidebar.footer.action (left sidebar), a global keyboard shortcut, and a
- * Settings → gitgit section. The open action hands the URL to DSH's built-in
- * right-sidebar browser on desktop; other surfaces fall back to a new tab.
+ * sidebar.footer.action (left sidebar), sidebar.panellist (gitgit page), and
+ * a global keyboard shortcut. All four are toggled in the bundle's own
+ * plugins.bundle.config block on the DSH Plugins page.
+ *
+ * Opening follows DSH's own Chat link-opening preference (ui-chat
+ * linkOpening): In-App Sidebar opens DSH's built-in right-sidebar browser,
+ * Default Browser opens the system browser. Link opening is not copied into
+ * a separate plugin preference.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-gitgit',
@@ -21,17 +26,19 @@ window.__ModuleLoader__.load({
 
     const zh = {
       'action.open': '打开 gitgit',
-      'action.failed': '没能打开 gitgit，请到设置里重试。',
+      'action.failed': '没能打开 gitgit，请到「插件 → gitgit 快捷入口」页重试。',
       'settings.nav': 'gitgit',
       'settings.title': 'gitgit 快捷入口',
       'settings.lead': '开发时想找开源项目，不用离开 DSH：一键把 gitgit 叫出来。',
       'settings.entries': '快捷入口',
       'settings.topbar': '会话顶栏按钮',
       'settings.topbarDesc': '在会话顶栏右侧显示 gitgit 按钮。',
-      'settings.sidebar': '侧栏入口',
+      'settings.sidebar': '侧栏底部入口',
       'settings.sidebarDesc': '在左侧栏底部、设置上方显示 gitgit 入口。',
+      'settings.panel': '侧栏导航页',
+      'settings.panelDesc': '在左侧栏顶部导航显示带新 logo 的 gitgit 入口，点开是 gitgit 快捷主页。',
       'settings.shortcut': '快捷键',
-      'settings.shortcutDesc': '默认在桌面端按 ⌘⇧⌥G 直接打开 gitgit（Windows / Linux 为 Ctrl+Shift+Alt+G）。可以在「设置 → 快捷键」里改键。',
+      'settings.shortcutDesc': '默认在桌面端按 ⌘⇧⌥G 直接打开 gitgit（Windows / Linux 为 Ctrl+Shift+Alt+G）。可以在 DSH 的快捷键设置里改键。',
       'settings.opening': '打开方式',
       'settings.openingDesc': '跟随 DSH 的「通用设置 → 网页链接默认打开方式」：选「应用内侧边栏」时在 DSH 内打开，选「默认浏览器」时用系统浏览器打开。',
       'settings.openingNow': '当前：',
@@ -41,7 +48,7 @@ window.__ModuleLoader__.load({
       'settings.agentDesc': '已注册 gitgit_search 工具：Agent 可以通过 gitgit 的服务端搜索接口找仓库，搜索脱敏由 gitgit 服务端完成。',
       'settings.openNow': '现在打开 gitgit',
       'settings.reset': '恢复默认',
-      'settings.note': '这些开关只保存在这台设备上。',
+      'settings.note': '开关立即生效，只保存在这台设备上。',
       'panel.label': 'gitgit',
       'home.eyebrow': 'DSH 快捷入口',
       'home.headline': '像刷短视频一样刷 GitHub。',
@@ -52,24 +59,26 @@ window.__ModuleLoader__.load({
       'home.error': '暂时读不到主站状态，不影响打开。',
       'home.updated': '主站当前版本',
       'home.live': '实时加载',
-      'home.tip': '快捷入口可以在 设置 → gitgit 里分别开关；打开方式跟随 DSH 的「网页链接默认打开方式」。',
+      'home.tip': '快捷入口可以在「插件 → gitgit 快捷入口」页里分别开关；打开方式跟随 DSH 的「网页链接默认打开方式」。',
       'settings.off': '已关闭',
       'settings.on': '已开启',
       'command.open': '打开 gitgit',
-      'command.disabled': 'gitgit 快捷入口已在设置中关闭',
+      'command.disabled': 'gitgit 快捷入口已在插件设置中关闭',
       'command.noSession': '先打开一个会话',
     };
     const en = {
       'action.open': 'Open gitgit',
-      'action.failed': 'Could not open gitgit. Retry from Settings.',
+      'action.failed': 'Could not open gitgit. Retry from the gitgit quick access plugin page.',
       'settings.nav': 'gitgit',
       'settings.title': 'gitgit quick access',
       'settings.lead': 'When you want open-source project ideas during development, bring gitgit up without leaving DSH.',
       'settings.entries': 'Entry points',
       'settings.topbar': 'Session top-bar button',
       'settings.topbarDesc': 'Shows a gitgit button at the right of the session header.',
-      'settings.sidebar': 'Sidebar entry',
+      'settings.sidebar': 'Sidebar footer entry',
       'settings.sidebarDesc': 'Shows a gitgit entry at the bottom of the left sidebar, above Settings.',
+      'settings.panel': 'Sidebar page',
+      'settings.panelDesc': 'Shows the new-logo gitgit page in the left sidebar navigation; opening it gives you a quick launcher panel.',
       'settings.shortcut': 'Keyboard shortcut',
       'settings.shortcutDesc': 'Press ⌘⇧⌥G on desktop to open gitgit (Ctrl+Shift+Alt+G on Windows / Linux). You can rebind it in Settings → Keyboard shortcuts.',
       'settings.opening': 'How it opens',
@@ -81,7 +90,7 @@ window.__ModuleLoader__.load({
       'settings.agentDesc': 'The gitgit_search tool is registered: the agent can search repositories through gitgit\'s server-side search endpoint, where gitgit applies its search filtering.',
       'settings.openNow': 'Open gitgit now',
       'settings.reset': 'Restore defaults',
-      'settings.note': 'These switches are stored on this device only.',
+      'settings.note': 'Switches apply immediately and are stored on this device only.',
       'panel.label': 'gitgit',
       'home.eyebrow': 'DSH quick access',
       'home.headline': 'Swipe through GitHub.',
@@ -92,21 +101,22 @@ window.__ModuleLoader__.load({
       'home.error': 'Could not read the site status now — opening still works.',
       'home.updated': 'Site version',
       'home.live': 'live',
-      'home.tip': 'Each entry point can be switched separately in Settings → gitgit; opening follows DSH\'s link-opening setting.',
+      'home.tip': 'Each entry point can be switched on the Plugins → gitgit quick access page; opening follows DSH\'s link-opening setting.',
       'settings.off': 'Off',
       'settings.on': 'On',
       'command.open': 'Open gitgit',
-      'command.disabled': 'The gitgit shortcut is turned off in Settings',
+      'command.disabled': 'The gitgit shortcut is turned off in the plugin settings',
       'command.noSession': 'Open a session first',
     };
 
     const CSS = [
       '.gg-mark{display:block;flex:none}',
+      '.gg-brand{font-family:ui-serif,"New York",Georgia,"Songti SC",serif;font-weight:800;letter-spacing:-.02em}',
       '.gg-tb{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer}',
       '.gg-tb:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.gg-tb:active{background:var(--dsw-alias-interactive-bg-active)}',
       '.gg-tb:focus-visible,.gg-side:focus-visible,.gg-switch:focus-visible,.gg-btn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:2px}',
-      '@container (max-width: 520px){.gg-tb-label{display:none}.gg-tb{padding:0 5px}}',
+      '@container (max-width: 520px){.gg-tb{padding:0 5px}.gg-tb-label{font-size:12px}}',
       '.gg-tb:hover::after,.gg-tb:focus-visible::after{content:attr(aria-label);position:absolute;top:calc(100% + 6px);right:0;z-index:50;padding:4px 8px;border-radius:6px;background:var(--dsw-alias-bg-overlay);border:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;white-space:nowrap;pointer-events:none}',
       '.gg-card-desc{margin:8px 0 14px;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
       '.gg-card-current{margin:-8px 0 14px;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-primary)}',
@@ -138,6 +148,8 @@ window.__ModuleLoader__.load({
       '.gg-home{display:flex;align-items:center;justify-content:center;min-height:100%;box-sizing:border-box;padding:44px 32px;color:var(--dsw-alias-label-primary)}',
       '.gg-home-shell{width:100%;max-width:620px}',
       '.gg-home-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+      '.gg-home-brand{font-size:20px;line-height:1;color:var(--dsw-alias-label-primary)}',
+      '.gg-home-dot{opacity:.45}',
       '.gg-home h1{margin:16px 0 0;font-size:clamp(34px,6vw,54px);line-height:1.08;letter-spacing:-.02em;font-weight:600;text-wrap:balance}',
       '.gg-home-lead{margin:16px 0 0;max-width:560px;font-size:15px;line-height:1.7;color:var(--dsw-alias-label-secondary)}',
       '.gg-home-actions{margin-top:24px;display:flex;gap:10px;flex-wrap:wrap}',
@@ -148,7 +160,7 @@ window.__ModuleLoader__.load({
     ].join('');
 
     function defaultPrefs() {
-      return { topbar: true, sidebar: true, shortcut: true };
+      return { topbar: true, sidebar: true, panel: true, shortcut: true };
     }
 
     function readPrefs() {
@@ -160,6 +172,7 @@ window.__ModuleLoader__.load({
         if (got && typeof got === 'object') {
           if (typeof got.topbar === 'boolean') base.topbar = got.topbar;
           if (typeof got.sidebar === 'boolean') base.sidebar = got.sidebar;
+          if (typeof got.panel === 'boolean') base.panel = got.panel;
           if (typeof got.shortcut === 'boolean') base.shortcut = got.shortcut;
         }
       } catch (error) {
@@ -192,23 +205,34 @@ window.__ModuleLoader__.load({
       };
     }
 
-    const GITGIT_G_PATH = 'M917 102Q957 64 980 16Q1003 -32 1003 -103Q1003 -174 972 -236.5Q941 -299 878 -345Q811 -392 718 -418Q625 -444 488 -444Q264 -444 153 -378.5Q42 -313 42 -187Q42 -85 122 -26Q202 33 326 38L326 52Q296 61 264 74.5Q232 88 209 106Q183 127 167 155.5Q151 184 151 226Q151 279 188.5 323.5Q226 368 302 400L302 415Q206 460 153 530.5Q100 601 100 694Q100 834 204.5 924Q309 1014 472 1014Q517 1014 561.5 1005Q606 996 652 982L996 982L996 886L764 886L764 880Q801 837 819 785Q837 733 837 683Q837 553 731.5 463Q626 373 486 373L365 373Q342 365 317 344Q292 323 292 287Q292 250 313 230.5Q334 211 364 204Q393 196 431.5 194Q470 192 511 191Q555 190 631.5 185Q708 180 740 179Q786 177 832.5 157Q879 137 917 102ZM647 687Q647 804 599.5 873.5Q552 943 466 943Q419 943 385.5 923.5Q352 904 331 868Q311 835 302.5 788.5Q294 742 294 693Q294 582 342.5 512Q391 442 468 442Q554 442 600.5 511.5Q647 581 647 687ZM839 -140Q839 -84 813 -48Q787 -12 734 1Q706 5 619 10Q532 15 417 15Q309 -6 263.5 -55.5Q218 -105 218 -183Q218 -218 233 -250Q248 -282 285 -309Q320 -335 379 -351.5Q438 -368 523 -368Q670 -368 754.5 -311.5Q839 -255 839 -140Z';
+    // The complete gitgit wordmark, outlined from New York at weight 800 (the
+    // site's ui-serif brand stack). The DSH sidebar entry uses this same
+    // blue-purple software-icon tile as site/favicon.svg; all other plugin UI
+    // uses plain serif brand text with no tile.
+    const WORDMARK_GLYPHS = [
+      { x: 0, d: 'M71 689Q71 783 136.5 851.5Q202 920 315 957.5Q428 995 570 995Q643 995 705 984Q767 973 820 957L1131 979L1131 929L824 955Q938 925 1004 859Q1070 793 1070 703Q1070 610 1004.5 542Q939 474 826.5 436.5Q714 399 571 399Q541 399 512 401Q483 403 455 406Q402 399 369 375.5Q336 352 336 312Q336 268 383 244.5Q430 221 529 221L648 221Q881 221 990 134Q1099 47 1099 -105Q1099 -189 1056.5 -258Q1014 -327 939.5 -377Q865 -427 767.5 -454.5Q670 -482 560 -482Q400 -482 282.5 -457.5Q165 -433 101.5 -387Q38 -341 37 -280Q37 -228 81 -189Q125 -150 227.5 -127.5Q330 -105 504 -103Q301 -108 180 -40Q59 28 59 149Q60 257 158.5 329Q257 401 454 406Q341 420 254.5 456Q168 492 119.5 550.5Q71 609 71 689ZM442 701Q442 566 474.5 484Q507 402 571 402Q641 402 670 477.5Q699 553 699 691Q699 826 667 909Q635 992 570 992Q500 992 471 916Q442 840 442 701ZM332 -281Q332 -369 395 -424Q458 -479 560 -479Q674 -479 748 -424.5Q822 -370 822 -276Q822 -196 769 -149.5Q716 -103 606 -103L506 -103Q424 -107 378 -153Q332 -199 332 -281Z' },
+      { x: 1115, d: 'M507 992L507 125Q507 68 525.5 42.5Q544 17 602 1L602 0L31 0L31 1Q89 17 107 42.5Q125 68 125 125L125 801Q125 862 114 881.5Q103 901 61 919L31 932L31 933ZM302 1086.74Q229.55 1086.74 177.58 1133.46Q125.6 1180.19 125.6 1250.53Q125.6 1320.88 177.58 1367.08Q229.55 1413.28 302 1413.28Q375.5 1413.28 426.95 1367.08Q478.4 1320.88 478.4 1250.53Q478.4 1180.19 426.95 1133.46Q375.5 1086.74 302 1086.74Z' },
+      { x: 1702.67, d: 'M127 281L127 928L37 928L37 929L508 1262L509 1262L509 955L695 978L695 928L509 953L509 234Q509 157 539.5 122Q570 87 617 87Q644 87 666.5 98Q689 109 703 128L703 127Q679 71 605.5 27Q532 -17 428 -17Q337 -16 269.5 16Q202 48 164.5 114Q127 180 127 281Z' },
+      { x: 2347.67, d: 'M71 689Q71 783 136.5 851.5Q202 920 315 957.5Q428 995 570 995Q643 995 705 984Q767 973 820 957L1131 979L1131 929L824 955Q938 925 1004 859Q1070 793 1070 703Q1070 610 1004.5 542Q939 474 826.5 436.5Q714 399 571 399Q541 399 512 401Q483 403 455 406Q402 399 369 375.5Q336 352 336 312Q336 268 383 244.5Q430 221 529 221L648 221Q881 221 990 134Q1099 47 1099 -105Q1099 -189 1056.5 -258Q1014 -327 939.5 -377Q865 -427 767.5 -454.5Q670 -482 560 -482Q400 -482 282.5 -457.5Q165 -433 101.5 -387Q38 -341 37 -280Q37 -228 81 -189Q125 -150 227.5 -127.5Q330 -105 504 -103Q301 -108 180 -40Q59 28 59 149Q60 257 158.5 329Q257 401 454 406Q341 420 254.5 456Q168 492 119.5 550.5Q71 609 71 689ZM442 701Q442 566 474.5 484Q507 402 571 402Q641 402 670 477.5Q699 553 699 691Q699 826 667 909Q635 992 570 992Q500 992 471 916Q442 840 442 701ZM332 -281Q332 -369 395 -424Q458 -479 560 -479Q674 -479 748 -424.5Q822 -370 822 -276Q822 -196 769 -149.5Q716 -103 606 -103L506 -103Q424 -107 378 -153Q332 -199 332 -281Z' },
+      { x: 3462.67, d: 'M507 992L507 125Q507 68 525.5 42.5Q544 17 602 1L602 0L31 0L31 1Q89 17 107 42.5Q125 68 125 125L125 801Q125 862 114 881.5Q103 901 61 919L31 932L31 933ZM302 1086.74Q229.55 1086.74 177.58 1133.46Q125.6 1180.19 125.6 1250.53Q125.6 1320.88 177.58 1367.08Q229.55 1413.28 302 1413.28Q375.5 1413.28 426.95 1367.08Q478.4 1320.88 478.4 1250.53Q478.4 1180.19 426.95 1133.46Q375.5 1086.74 302 1086.74Z' },
+      { x: 4050.33, d: 'M127 281L127 928L37 928L37 929L508 1262L509 1262L509 955L695 978L695 928L509 953L509 234Q509 157 539.5 122Q570 87 617 87Q644 87 666.5 98Q689 109 703 128L703 127Q679 71 605.5 27Q532 -17 428 -17Q337 -16 269.5 16Q202 48 164.5 114Q127 180 127 281Z' },
+    ];
 
-    // Toolbar / settings glyph: the g of the new gitgit wordmark, kept as a
-    // path so it stays readable at 16-20 px. The Plugin Manager icon uses the
-    // full wordmark (see icon.svg).
-    function Mark({ size }) {
-      const s = size || 16;
-      const gradientId = 'gg-' + React.useId().replace(/:/g, '');
+    function Logo({ size }) {
+      const s = size || 18;
+      const gradientId = 'gg-bg-' + React.useId().replace(/:/g, '');
       return h('svg', {
-        className: 'gg-mark', width: s, height: s, viewBox: '0 0 36 36', fill: 'none', 'aria-hidden': 'true', focusable: 'false',
+        className: 'gg-mark', width: s, height: s, viewBox: '0 0 36 36', 'aria-hidden': 'true', focusable: 'false',
       },
-        h('defs', null, h('linearGradient', { id: gradientId, x1: 0, y1: 0, x2: 36, y2: 36, gradientUnits: 'userSpaceOnUse' },
+        h('defs', null, h('linearGradient', { id: gradientId, x1: 0, y1: 0, x2: 1, y2: 1 },
           h('stop', { offset: 0, stopColor: '#0265ff' }),
-          h('stop', { offset: 0.52, stopColor: '#3d1fd8' }),
-          h('stop', { offset: 1, stopColor: '#9144d0' })
+          h('stop', { offset: 0.55, stopColor: '#2b1ed7' }),
+          h('stop', { offset: 1, stopColor: '#9144ce' })
         )),
-        h('path', { d: GITGIT_G_PATH, fill: 'url(#' + gradientId + ')', transform: 'translate(8.682 23.082) scale(0.0178326 -0.0178326)' })
+        h('rect', { width: 36, height: 36, fill: 'url(#' + gradientId + ')' }),
+        h('g', { fill: '#ffffff', transform: 'translate(18 18) scale(0.00514984130859375 -0.00514984130859375) translate(-2497.666666666667 -465.64141845703125)' },
+          WORDMARK_GLYPHS.map((glyph) => h('path', { key: glyph.x, transform: 'translate(' + glyph.x + ' 0)', d: glyph.d }))
+        )
       );
     }
 
@@ -277,11 +301,10 @@ window.__ModuleLoader__.load({
           }
         }
         try {
-          const opened = window.open(SITE_URL, '_blank', 'noopener,noreferrer');
-          if (opened === null) {
-            console.error('[dsh-gitgit] the browser refused to open a new tab');
-            return false;
-          }
+          // `noopener` makes window.open return null by design (spec); Firefox
+          // still opened the tab. Do not treat null as failure here — this is
+          // exactly how DSH's own new-tab link path calls it.
+          window.open(SITE_URL, '_blank', 'noopener,noreferrer');
           return true;
         } catch (error) {
           console.error('[dsh-gitgit] could not open gitgit', error);
@@ -300,7 +323,7 @@ window.__ModuleLoader__.load({
         return h('button', {
           type: 'button', className: 'gg-tb', 'data-gitgit-entry': 'topbar', 'aria-label': label, title: label,
           onClick: () => { if (!wakeGitgit()) notifyFailure((props && props.t) ? props.t : t); },
-        }, h(Mark, { size: 16 }), h('span', { className: 'gg-tb-label' }, 'gitgit'));
+        }, h('span', { className: 'gg-tb-label gg-brand' }, 'gitgit'));
       }
 
       function SidebarAction(props) {
@@ -312,7 +335,7 @@ window.__ModuleLoader__.load({
           type: 'button', className: wide ? 'gg-side' : 'gg-side gg-side-rail', 'data-gitgit-entry': 'sidebar',
           'aria-label': label, title: label,
           onClick: () => { if (!wakeGitgit()) notifyFailure((props && props.t) ? props.t : t); },
-        }, h(Mark, { size: 18 }), wide ? h('span', { className: 'gg-side-label' }, 'gitgit') : null);
+        }, h(Logo, { size: 18 }), wide ? h('span', { className: 'gg-side-label gg-brand' }, 'gitgit') : null);
       }
 
       function Switch({ checked, onChange, label }) {
@@ -322,11 +345,10 @@ window.__ModuleLoader__.load({
         }, h('span', { className: 'gg-switch-knob', 'aria-hidden': 'true' }));
       }
 
-      function SettingsPage(props) {
+      function GitgitConfigPage(props) {
         const state = usePrefs();
         const opening = useLinkOpening();
         const tr = (props && props.t) ? props.t : t;
-        const close = props && props.close ? props.close : () => {};
         const row = (key) => h('div', { className: 'gg-row' },
           h('div', { className: 'gg-row-text' },
             h('div', { className: 'gg-row-title' }, tr('settings.' + key)),
@@ -335,12 +357,12 @@ window.__ModuleLoader__.load({
           h(Switch, { checked: !!state[key], label: tr('settings.' + key), onChange: () => prefs.set({ [key]: !state[key] }) })
         );
         return h('div', { className: 'gg-settings' },
-          h('h2', null, tr('settings.title')),
           h('p', { className: 'gg-lead' }, tr('settings.lead')),
           h('div', { className: 'gg-card' },
             h('div', { className: 'gg-card-label' }, tr('settings.entries')),
             row('topbar'),
             row('sidebar'),
+            row('panel'),
             row('shortcut')
           ),
           h('div', { className: 'gg-card' },
@@ -353,16 +375,15 @@ window.__ModuleLoader__.load({
             h('p', { className: 'gg-card-desc' }, tr('settings.agentDesc'))
           ),
           h('div', { className: 'gg-actions' },
-            h('button', { type: 'button', className: 'gg-btn gg-btn-primary', onClick: () => { close(); if (!wakeGitgit()) notifyFailure(tr); } }, h(Mark, { size: 16 }), tr('settings.openNow')),
+            h('button', { type: 'button', className: 'gg-btn gg-btn-primary', onClick: () => { if (!wakeGitgit()) notifyFailure(tr); } }, tr('settings.openNow')),
             h('button', { type: 'button', className: 'gg-btn', onClick: () => prefs.reset() }, tr('settings.reset'))
           ),
           h('p', { className: 'gg-note' }, tr('settings.note'))
         );
       }
 
-
       function GitgitPanelIcon(props) {
-        return h(Mark, { size: (props && typeof props.size === 'number') ? props.size : 18 });
+        return h(Logo, { size: (props && typeof props.size === 'number') ? props.size : 18 });
       }
 
       function GitgitHome(props) {
@@ -394,7 +415,7 @@ window.__ModuleLoader__.load({
         }
         return h('div', { className: 'gg-home' },
           h('div', { className: 'gg-home-shell' },
-            h('div', { className: 'gg-home-eyebrow' }, h(Mark, { size: 20 }), h('span', null, tr('home.eyebrow'))),
+            h('div', { className: 'gg-home-eyebrow' }, h('span', { className: 'gg-brand gg-home-brand' }, 'gitgit'), h('span', { className: 'gg-home-dot', 'aria-hidden': 'true' }, '·'), h('span', null, tr('home.eyebrow'))),
             h('h1', null, tr('home.headline')),
             h('p', { className: 'gg-home-lead' }, tr('home.lead')),
             h('div', { className: 'gg-actions' },
@@ -411,9 +432,31 @@ window.__ModuleLoader__.load({
         name: 'main', key: 'gitgit', locale: NS,
       }, GitgitHome));
 
-      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-        name: 'sidebar.panellist', id: 'gitgit', order: 20, label: () => t('panel.label'), locale: NS,
-      }, GitgitPanelIcon));
+      // The sidebar nav page is an entry point too, so it has its own switch.
+      // `slots.inject` returns the registration disposer; drop the entry when
+      // the switch is off and re-register it when it comes back on.
+      ctx.effect(() => {
+        let dispose;
+        const sync = () => {
+          const on = prefs.getSnapshot().panel;
+          if (on && dispose === undefined) {
+            try {
+              dispose = ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+                name: 'sidebar.panellist', id: 'gitgit', order: 20, label: () => t('panel.label'), locale: NS,
+              }, GitgitPanelIcon));
+            } catch (error) {
+              console.error('[dsh-gitgit] could not register the sidebar page entry', error);
+              dispose = undefined;
+            }
+          } else if (!on && dispose !== undefined) {
+            try { dispose(); } catch (error) { console.error(error); }
+            dispose = undefined;
+          }
+        };
+        const stop = prefs.subscribe(sync);
+        sync();
+        return () => { stop(); if (dispose !== undefined) dispose(); };
+      }, 'dsh-gitgit: sidebar page entry');
 
       ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
         name: 'conversation.session.header.utilities', id: 'gitgit', order: 20, locale: NS,
@@ -423,16 +466,12 @@ window.__ModuleLoader__.load({
         name: 'sidebar.footer.action', id: 'gitgit', order: 10, locale: NS,
       }, SidebarAction));
 
-      ctx.slots.inject('settings.section', () => ctx.slots.register({
-        name: 'settings.section', id: 'gitgit', order: 60, label: () => t('settings.nav'), locale: NS,
-      }, SettingsPage));
-
-      function SettingsSectionIcon(props) {
-        return h(Mark, { size: (props && props.size) ? props.size : 16 });
-      }
-      ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
-        name: 'settings.section.icon', id: 'gitgit', order: 60,
-      }, SettingsSectionIcon));
+      // DSH's Plugins page renders a bundle's own configuration in its
+      // plugins.bundle.config slot (keyed by the bundle package name). This is
+      // the current DSH home for plugin options; no extra Settings section.
+      ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+        name: 'plugins.bundle.config', key: 'dsh-gitgit', locale: NS,
+      }, GitgitConfigPage));
 
       // The shortcut exists only while the setting is on.
       ctx.effect(() => {

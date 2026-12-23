@@ -6,19 +6,21 @@
 
 ## 做了什么
 
-- **会话顶栏按钮** — 出现在会话标题栏右侧操作区。
-- **侧栏入口** — 在左侧栏底部、设置上方加一行 gitgit。
-- **快捷键** — macOS 桌面端 ⌘⇧⌥G，Windows / Linux 桌面端 Ctrl+Shift+Alt+G；可在「设置 → 快捷键」改键。
-- **设置 → gitgit** — 分别开关顶栏按钮、侧栏入口、快捷键；开关只保存在本机（浏览器 localStorage），「恢复默认」可一次全开。
+- **会话顶栏按钮** — 会话标题栏右侧的衬线体 `gitgit` 文字按钮。
+- **左侧栏底部入口** — 在左侧栏底部、设置上方加一行 gitgit（带 v226 全字 logo）。
+- **左侧栏导航页** — 左侧栏导航里带新 logo 的 `gitgit` 项；点开是一个快捷主页（实时读取主站版本），可从这里打开 gitgit。
+- **快捷键** — macOS 桌面端 ⌘⇧⌥G，Windows / Linux 桌面端 Ctrl+Shift+Alt+G；可在 DSH 的「设置 → 通用设置 → 编辑快捷键」改键。
+- **插件页里的开关** — 在「插件 → gitgit 快捷入口」页的「快捷入口」区，可分别开关上述四个入口；改动立即生效，只保存在本机（localStorage），「恢复默认」一次全开。
+- **打开方式跟随 DSH** — 不另做一套。DSH「通用设置 → 网页链接默认打开方式」选「应用内侧边栏」时，gitgit 在 DSH 右侧栏内置浏览器打开（可以和对话并排）；选「默认浏览器」时走系统浏览器。
 - **gitgit_search 工具** — Agent 可以直接调用 gitgit 服务端的 /api/gh 搜索接口找仓库；搜索过滤在 gitgit 服务端完成，插件不复刻也不绕过词库。
 
-桌面端点入口后，gitgit 在 DSH 内置右侧栏浏览器的新标签页中打开（和 DSH 自己的应用内网页链接是同一个浏览器）；内置浏览器不可用时，退回到新浏览器标签页打开。
+插件不复制、不预加载主站：每次点入口都是 DSH 内置浏览器直接加载 [gitgit.songsong.win](https://gitgit.songsong.win)，主站部署或每小时 feed 更新后这里即时可见。
 
 ## 安装
 
 需要 DeepSeek Harness 0.3.0-rc.4 或兼容的 0.3.x。
 
-在 DSH 的 Plugin Manager 里添加本地插件目录 `dsh-plugin` 即可；底层是 `plugin_manager install_bundle`，target 传这个目录的绝对路径。
+在 DSH 的插件页（Plugin Manager）里添加本地插件目录 `dsh-plugin` 即可；底层是 `plugin_manager install_bundle`，target 传这个目录的绝对路径。
 
 也可以打包：
 
@@ -27,16 +29,16 @@ cd dsh-plugin
 npm pack                # 生成 dsh-gitgit-0.1.0.tgz
 ```
 
-清单使用 DSH 官方 bundle 结构：`cordis.patch.yml` 插入 Host 行，`dsh.client` 加载 `client.js`，`locale/*.json`、`icon.svg`、`docs/DETAIL*.md` 为 Plugin Manager 提供显示信息。
+清单使用 DSH 官方 bundle 结构：`cordis.patch.yml` 插入 Host 行，`dsh.client` 加载 `client.js`，`locale/*.json`、`icon.svg`（v226 全字 logo 的矢量轮廓版）、`docs/DETAIL*.md` 为 Plugin Manager 提供显示信息。配置在插件页 `plugins.bundle.config` 的 slot 里呈现。
 
 ## 用法
 
-1. 在任意会话里点顶栏的 gitgit 按钮，或点左侧栏底部 gitgit 入口。
+1. 在任意会话里点顶栏的 gitgit 按钮，或点左侧栏底部 gitgit 入口；左侧栏导航的 gitgit 页也可打开。
 2. 桌面端也可按 ⌘⇧⌥G（macOS）/ Ctrl+Shift+Alt+G（Windows、Linux）。
 3. gitgit 在右侧栏浏览器里打开，地址栏和工具栏沿用 DSH 内置浏览器的控件。
-4. 在「设置 → gitgit」里分别开关这些入口。
+4. 在「插件 → gitgit 快捷入口」页里分别开关入口；要改打开位置，用 DSH 的「网页链接默认打开方式」设置。
 
-插件不修改 gitgit 主站。Web 环境没有内置浏览器时，入口会改为在新标签页打开 gitgit。
+Web 环境没有内置浏览器时，入口会改为在新标签页打开 gitgit。
 
 ### Agent 工具
 
@@ -51,15 +53,16 @@ npm pack                # 生成 dsh-gitgit-0.1.0.tgz
 - [窄屏 760×800：顶栏](docs/screenshots/03-narrow-760x800-topbar.png)
 - [窄屏 760×800：侧栏抽屉](docs/screenshots/04-narrow-760x800-sidebar-drawer.png)
 - [窄屏 760×800：gitgit 全屏](docs/screenshots/05-narrow-760x800-gitgit-fullscreen.png)
-- [设置 → gitgit](docs/screenshots/06-settings-gitgit.png)
-- [Plugin Manager 里的插件详情页](docs/screenshots/07-plugin-detail.png)
-- [窄屏 760×800 的设置页](docs/screenshots/08-settings-narrow-760x800.png)
+- [插件页里的配置区（四个入口开关）](docs/screenshots/06-plugin-config.png)
+- [Plugin Manager 的 gitgit 详情页](docs/screenshots/07-plugin-detail.png)
+- [窄屏 760×800 的插件配置区](docs/screenshots/08-plugin-config-760x800.png)
+- [左侧栏导航页：gitgit 快捷主页](docs/screenshots/09-sidebar-page.png)
 
 真机验证记录见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
 
 ## 边界
 
-- 设置按浏览器/设备保存，不随 DSH 同步。
+- 入口开关按浏览器/设备保存，不随 DSH 同步。打开方式则复用 DSH 自己的全局设置。
 - 桌面快捷键走 DSH 的原生键盘层。
 - 内置浏览器的 Cookie 存储边界以 DSH 内置浏览器文档为准。
 - 搜索可用性与限流由 gitgit 服务端接口决定。
@@ -67,7 +70,7 @@ npm pack                # 生成 dsh-gitgit-0.1.0.tgz
 ## 开发
 
 - `index.js` — Host 半：`gitgit_search`。
-- `client.js` — Client 半：三个入口、设置页、快捷键。
+- `client.js` — Client 半：四个入口、插件页配置块、快捷键。
 - 仓库根 `tests/dsh-plugin.mjs` 有离线检查：清单、本地化、图标和搜索工具。
 
 MITNC-1.0，同 gitgit 仓库 LICENSE。

@@ -57,29 +57,38 @@ check('locale display metadata and detail documents', () => {
   }
 });
 
-check('icon and detail artwork are self-contained and correctly sized', () => {
+check('v226 wordmark icon and detail artwork are self-contained and correctly sized', () => {
   const icon = read('icon.svg');
   assert.ok(icon.includes('width="36"') && icon.includes('height="36"') && icon.includes('viewBox="0 0 36 36"'));
-  assert.ok(!/<script|<image|href=|<foreignObject/i.test(icon));
+  assert.ok(!/<script|<text|<image|href=|<foreignObject/i.test(icon));
+  assert.ok(icon.includes('linearGradient') && icon.includes('#0265ff') && icon.includes('#9144ce'));
+  assert.ok(icon.includes('translate(18 18) scale('));
   const preview = read('docs/preview.svg');
   assert.ok(preview.includes('width="640"') && preview.includes('height="300"') && preview.includes('viewBox="0 0 640 300"'));
-  assert.ok(!/<script|<text|<foreignObject|<image|href=/i.test(preview));
+  assert.ok(!/<script|<text|<foreignObject|<image/i.test(preview));
+  for (const match of preview.matchAll(/href="([^"]*)"/g)) assert.ok(match[1].startsWith('#'), 'preview href must stay inside the document');
+  assert.ok(preview.includes('#gitgit-logo') && preview.includes('#gitgit-word'));
 });
 
 check('acceptance screenshots are present', () => {
-  for (const name of ['01-wide-1280x820.png', '02-medium-1024x768.png', '03-narrow-760x800-topbar.png', '04-narrow-760x800-sidebar-drawer.png', '05-narrow-760x800-gitgit-fullscreen.png', '06-settings-gitgit.png', '07-plugin-detail.png', '08-settings-narrow-760x800.png']) {
+  for (const name of ['01-wide-1280x820.png', '02-medium-1024x768.png', '03-narrow-760x800-topbar.png', '04-narrow-760x800-sidebar-drawer.png', '05-narrow-760x800-gitgit-fullscreen.png', '06-plugin-config.png', '07-plugin-detail.png', '08-plugin-config-760x800.png', '09-sidebar-page.png']) {
     assert.ok(existsSync(path.join(dir, 'docs/screenshots', name)), 'missing screenshot ' + name);
   }
 });
 
-check('client registers all entry points, settings and shortcut', () => {
+check('client registers entries, plugin-page configuration and shortcut', () => {
   const js = read('client.js');
   assert.ok(js.includes("id: 'dsh-gitgit'"));
-  assert.ok(js.includes("conversation.session.header.utilities"));
-  assert.ok(js.includes("sidebar.footer.action"));
-  assert.ok(js.includes("name: 'settings.section'"));
-  assert.ok(js.includes("name: 'settings.section.icon'"));
-  assert.ok(js.includes("ctx.shortcuts.register"));
+  assert.ok(js.includes('conversation.session.header.utilities'));
+  assert.ok(js.includes('sidebar.footer.action'));
+  assert.ok(js.includes("name: 'plugins.bundle.config'"));
+  assert.ok(js.includes("name: 'sidebar.panellist'"));
+  assert.ok(!js.includes("name: 'settings.section'"), 'plugin options must not add a Settings section');
+  assert.ok(js.includes('linkOpening') && js.includes('ui-chat'));
+  assert.ok(js.includes('linkOpeningSource.getSnapshot'));
+  assert.ok(js.includes('panel: true'));
+  assert.ok(!js.includes('setInterval') && !js.includes('setTimeout'));
+  assert.ok(js.includes('ctx.shortcuts.register'));
   assert.ok(js.includes("role: 'switch'"));
   assert.ok(js.includes("'aria-checked': checked"));
   assert.ok(js.includes('data-gitgit-entry'));

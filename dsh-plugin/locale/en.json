@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "gitgit quick access",
-    "description": "Adds gitgit entry points to DeepSeek Harness: a session top-bar button, a sidebar footer entry, and a keyboard shortcut that open gitgit in the built-in right-sidebar browser (or a new browser tab when that browser is unavailable). Turn each entry on or off in Settings → gitgit. The gitgit_search tool lets the agent search GitHub repositories through gitgit's server-side search.",
+    "description": "Adds gitgit quick access to DeepSeek Harness: a session top-bar button, a left sidebar footer entry, a sidebar page, and a keyboard shortcut. Toggle each in the plugin's own configuration block on the Plugins page (gitgit quick access). Opening follows DSH's link-opening setting: In-App Sidebar or Default Browser. The gitgit_search tool lets the agent search GitHub repositories through gitgit's server-side search.",
     "detail": "docs/DETAIL.md"
   }
 }
