@@ -1794,7 +1794,7 @@ function openInstallSheet() {
     <h3 class="install-sub">${esc(T.apkTitle)}</h3>
     <p>${esc(T.apkBody)}</p>
     <div class="mirror-list">
-      <a class="mirror-link" href="/download/gitgit-1.0.10.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
+      <a class="mirror-link" href="/download/gitgit-1.0.11.apk">${esc(T.apkBtn)}<span aria-hidden="true">↓</span></a>
     </div>
     <h3 class="install-sub">${esc(T.ghAppTitle)}</h3>
     <p>${esc(T.ghAppBody)}</p>
@@ -6488,7 +6488,7 @@ function newsCardHTML(it) {
     : new Date(it.published).toLocaleDateString(LANG === "zh" ? "zh-CN" : "en-US"); /* v171 UI locale, not OS */
   return `
   <div class="card-inner">
-    <div class="media news-media" data-act="news" role="button" tabindex="0" aria-label="${esc(T.detailLabel)}" style="--slide-img:${esc(cssMediaUrl(it.image))}">
+    <div class="media news-media${it.image ? "" : " news-noimg"}" data-act="news" role="button" tabindex="0" aria-label="${esc(T.detailLabel)}" style="--slide-img:${esc(cssMediaUrl(it.image))}">
       <div class="slide-fallback news-fallback"><span class="fb-owner">${esc(it.source)} · ${esc(T.newsTag)}</span><span class="fb-name news-fb-title">${esc(it.title)}</span></div>
       ${it.image ? `<img class="news-img" src="${esc(mediaSrc(it.image))}" alt="" loading="lazy" data-load="news" data-err="remove">` : ""}
       <span class="media-badge">${esc(T.newsTag)}</span>
@@ -6739,6 +6739,8 @@ function wireNewsCard(card, it) {
     openNewsSharePreview(it));
   card.querySelector(".act-comment")?.addEventListener("click", () =>
     openComments(it));
+  /* v235 cover title same language as card title, never raw English big type */
+  wireNewsZh(card.querySelector(".news-fb-title"), it.title, true, 1);
   wireNewsZh(card.querySelector(".news-title"), it.title);
   wireNewsZh(card.querySelector(".news-summary"), it.summary || "", true);
 }
@@ -7419,7 +7421,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=234");
+  const { qrMatrix } = await import("/qr.js?v=235");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

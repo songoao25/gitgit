@@ -5760,3 +5760,25 @@ html[lang^="en"] .news-actions .btn .ic { width: var(--sp-16); height: var(--sp-
 #sheetBody .detail-meta { flex-wrap: wrap; height: auto; row-gap: var(--sp-4); }
 #sheetBody .detail-meta .detail-repo { min-width: 0; }
 #sheetBody .detail-meta .tr-toggle { flex: none; }
+
+/* v235 immersive whole-page ambience restored: topbar melts into
+   the project-tinted ambient wash (prefetched, crossfaded via
+   --amb-* transitions), no solid pure-white/black slab, no hard
+   cut line; dark and light both. News no-image cover back to
+   coordinated 2:1 proportion, title quieter, group centred. */
+#topbar {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--amb-b) 55%, transparent) 0%,
+    color-mix(in srgb, var(--amb-b) 22%, transparent) 62%, transparent 100%);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  border-bottom: none; box-shadow: none;
+}
+.topbar-shell { background: transparent; border-color: transparent; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none; }
+.news-media.news-noimg { aspect-ratio: 2 / 1; flex: none; max-height: 36svh;
+  background: color-mix(in srgb, var(--amb-a) 42%, var(--card-face)); }
+.news-fallback .news-fb-title { font-family: inherit; font-size: clamp(18px, 5vw, 21px);
+  font-weight: 750; line-height: 1.35; -webkit-line-clamp: 3; text-wrap: balance; }
+.news-title { font-size: clamp(20px, 5.4vw, 23px); line-height: 1.32; -webkit-line-clamp: 3; }
+.news-summary { -webkit-line-clamp: 3; }
+.card:has(.news-noimg) .card-inner { justify-content: center; }
