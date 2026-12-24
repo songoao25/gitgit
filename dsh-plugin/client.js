@@ -341,7 +341,13 @@ window.__ModuleLoader__.load({
         // sandboxed browser tab as the compatibility fallback there.
         if (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser
             && tabTypes.get('gitgit') !== undefined) {
-          try { sidebarRight.openTab('gitgit'); return true; }
+          try {
+            // Opening the sidebar must not leave a previously selected gitgit
+            // main panel behind: that produced two gitgit surfaces at once.
+            const layout = ctx.get('layout');
+            if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null);
+            sidebarRight.openTab('gitgit'); return true;
+          }
           catch (error) { console.error('[dsh-gitgit] native right-sidebar tab failed', error); }
         }
         if (tabTypes.get('browser') === undefined) return false;

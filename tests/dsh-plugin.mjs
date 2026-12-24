@@ -111,6 +111,7 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes('data-gitgit-entry'));
   assert.ok(!js.includes('dsh-client-ui-primitives'));
   assert.ok(js.includes("sidebarRight.openTab('gitgit')") && js.includes('function openGitgitSidebar(url)'), 'sidebar opens the plugin-owned native tab, not the built-in browser tab');
+  assert.ok(js.includes("if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null);"), 'sidebar launch returns the main panel to the conversation before opening');
   assert.ok(js.includes('window.open(target'));
   assert.ok(js.includes("localStorage"));
   execFileSync(process.execPath, ['--check', path.join(dir, 'client.js')]);
