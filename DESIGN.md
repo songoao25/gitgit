@@ -133,11 +133,12 @@
 - gitgit 全小写，衬线字标；不用 Git/GitHub 官方标志做品牌，
   Octocat 只出现在「用 GitHub 登录 / 去 GitHub」语境。
 - 独立项目免责声明中英双语常驻关于页；不与 GitHub 官方混淆。
-- MITNC 三件套：页脚/关于版权封禁声明（Anthropic 及其爬虫无权
-  抓取浏览使用、MITNC-1.0 仅立场参照，不写网站采用该许可证）+
-  robots.txt 全封 ClaudeBot/anthropic-ai/Claude-Web/Claude-SearchBot/
-  Claude-User/Claude-Agent + TDM 机器可读标记。开源仓 MITNC-1.0，
-  红徽章+定版句，中英 README 竖线互链，Description 纯英文。
+- MITNC：页脚/关于版权声明（不授权 Anthropic, PBC 及其关联方
+  抓取或使用本站内容，参照 MITNC-1.0，不写网站采用该许可证）+
+  robots.txt 仅封 Anthropic 爬虫 ClaudeBot/anthropic-ai/Claude-Web/
+  Claude-SearchBot/Claude-User/Claude-Agent，其余爬虫与 Agent 允许。
+  开源仓 MITNC-1.0，红徽章+定版句，中英 README 竖线互链，
+  Description 纯英文。
 
 ### 骨架铁律（第一版干净骨架）
 - 深色底+语言色氛围光晕；顶部两行（字标+头像/登录+信息 /

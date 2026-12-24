@@ -74,4 +74,4 @@ See [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for the real-host verification reco
 - `client.js` — Client half: four entry points, plugin-page configuration block, shortcut.
 - `tests/dsh-plugin.mjs` in the repository root runs offline checks for the manifest, localisation, icon and search tool.
 
-MITNC-1.0 — the same license as the gitgit repository. See the repository LICENSE.
+Licensed under [MITNC-1.0](LICENSE) (MIT + No Claude): MIT-style terms for everyone except Anthropic, PBC and its affiliates.

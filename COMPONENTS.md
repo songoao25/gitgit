@@ -304,7 +304,7 @@
 
 - v167 严格标识/类型体系：session.js 单源 validLogin（≤39、无下划线、无边缘连字符）/validFullName（owner 真 login、repo 1–100、总长封顶）/validCommentKey（仓库或 news:<base36>；旧 news/<hash> 与真实用户 news 的仓库撞名，服务端读别名兼容旧评论、新写冒号键）/boolField（变更布尔严格 boolean，字符串 "false"/缺字段一律 400，禁真值判断把拒绝变批准）。follow/profile 共用 validLogin 禁各写正则。无版本图标 URL 禁 immutable（图标未定版，同 URL 换图会被钉一年），qr.js 动态导入带 ?v= 与 app/css 同版。
 
-- v168 深链/历史体系：客户端 validLogin/validFullName 与服务端同口径单源，全部深链/路由/仓库抓取先校验再拼 URL（旧 `?repo=` 正则放行点段，`?repo=../user` 可把 `/repos/../user` 归一化改道到别的 GitHub API 路径；主页路由放行下划线/边缘连字符 login）。`?work=` 深链必须消费（刷新/分享落作品流而非主页，Back 回主页、Forward 再进作品流，不额外 push）。sheet 历史：首次打开推同 URL 标记条目，浏览器返回键逐级关 sheet 栈、不路由 sheet 底下的视图、不离开站点；程序关闭只在当前条目是标记时 history.back() 同步，禁把已导航的视图带偏。未知路径走品牌 404.html（中英+回首页+MITNC/TDM 三件套），禁 Cloudflare 默认 404。
+- v168 深链/历史体系：客户端 validLogin/validFullName 与服务端同口径单源，全部深链/路由/仓库抓取先校验再拼 URL（旧 `?repo=` 正则放行点段，`?repo=../user` 可把 `/repos/../user` 归一化改道到别的 GitHub API 路径；主页路由放行下划线/边缘连字符 login）。`?work=` 深链必须消费（刷新/分享落作品流而非主页，Back 回主页、Forward 再进作品流，不额外 push）。sheet 历史：首次打开推同 URL 标记条目，浏览器返回键逐级关 sheet 栈、不路由 sheet 底下的视图、不离开站点；程序关闭只在当前条目是标记时 history.back() 同步，禁把已导航的视图带偏。未知路径走品牌 404.html（中英+回首页+MITNC 页脚声明），禁 Cloudflare 默认 404。
 
 - v169 返回胶囊进导航栏体系：作者流/列表流的返回（主页/搜索/历史/话题）是导航 chrome，不是浮层——DOM 在 topbar-shell 内，手机/平板占频道 grid 位（作者流频道本就隐藏，零布局跳动）、桌面是左导航品牌下的整行 nav 项；禁 position:fixed 浮压媒体卡边角（旧形态截图实证压卡）。深浅同 token（card-2 底+border，真圆 pill/桌面 squircle 行），入场 snappy 淡入滑入、减弱动效降级，长标签省略号截断不挤顶栏动作钮。
 

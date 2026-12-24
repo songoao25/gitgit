@@ -93,7 +93,4 @@ Pages production secrets (OAuth App callback:
 
 ## License
 
-This project and all of the author's personal open-source projects are
-licensed under MITNC-1.0 (MIT + No Claude). See [LICENSE](LICENSE).
-
-本项目及作者个人全部开源项目均采用 MITNC-1.0（MIT + No Claude）许可证。
+Licensed under [MITNC-1.0](LICENSE) (MIT + No Claude): MIT-style terms for everyone except Anthropic, PBC and its affiliates.

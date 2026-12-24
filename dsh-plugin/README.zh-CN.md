@@ -73,4 +73,4 @@ Web 环境没有内置浏览器时，入口会改为在新标签页打开 gitgit
 - `client.js` — Client 半：四个入口、插件页配置块、快捷键。
 - 仓库根 `tests/dsh-plugin.mjs` 有离线检查：清单、本地化、图标和搜索工具。
 
-MITNC-1.0，同 gitgit 仓库 LICENSE。
+采用 [MITNC-1.0](LICENSE)（MIT + No Claude）许可：除 Anthropic, PBC 及其关联方外，任何人均可按 MIT 式条款使用。

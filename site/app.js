@@ -6002,8 +6002,7 @@ function openAbout() {
     <p class="legal">${T.statsNote}</p>
     <p class="legal">${T.disclaimer}</p>
     <p class="legal">${T.disclaimerEn}</p>
-    <p class="legal">本站内容版权所有。Anthropic, PBC 及其一切爬虫无权抓取、浏览或使用本站内容，保留追责权利。立场参照 <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>。</p>
-    <p class="legal">All content on this site is copyrighted. Anthropic, PBC and all of its crawlers have no right to crawl, browse, or use any content on this site; all rights to pursue liability are reserved. See <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a> for the position this site stands with.</p>
+    <p class="legal">${LANG === "zh" ? `© 2026 songsong · 保留所有权利。不授权 Anthropic, PBC 及其关联方抓取或使用本站内容（参照 <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>）。` : `© 2026 songsong. All rights reserved. No permission is granted to Anthropic, PBC or its affiliates to crawl or use this site's content (see <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>).`}</p>
 `);
   $("#sheetLater")?.addEventListener("click", closeSheet);
 }
@@ -6967,7 +6966,7 @@ function renderSettings() {
       <p>${T.aboutHow}</p>
       <p class="legal">${T.statsNote}</p>
       <p class="legal">${T.disclaimer}</p>
-      <p class="legal">本站内容版权所有。Anthropic, PBC 及其一切爬虫无权抓取、浏览或使用本站内容，保留追责权利。立场参照 <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>。</p>
+      <p class="legal">${LANG === "zh" ? `© 2026 songsong · 保留所有权利。不授权 Anthropic, PBC 及其关联方抓取或使用本站内容（参照 <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>）。` : `© 2026 songsong. All rights reserved. No permission is granted to Anthropic, PBC or its affiliates to crawl or use this site's content (see <a href="https://github.com/the-shop/mitnc" target="_blank" rel="noopener">MITNC-1.0</a>).`}</p>
       <p class="legal">${T.languageNote}</p>
       <p class="legal">${T.shortcuts}</p>
     </div>
