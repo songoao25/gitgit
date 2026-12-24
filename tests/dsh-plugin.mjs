@@ -96,7 +96,7 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes("return { topbar: true, sidebar: false, panel: true, shortcut: false, launch: 'side', netRoute: 'auto' };"), 'defaults: topbar + sidebar page, sidebar launch');
   assert.ok(js.includes("PREFS_KEY = 'dsh-gitgit.prefs.v3'") && js.includes('LEGACY_PREFS_KEYS') && js.includes("got.webOpen ? 'external' : 'main'") && js.includes("got.launch === 'native'"), 'legacy webOpen/native/browser preferences migrate');
   assert.ok(js.includes('data-gitgit-launch') && js.includes("choice('mode'") && js.includes("['side', tr('settings.launchSide')]") && js.includes("['main', tr('settings.launchMain')]") && js.includes("['external', tr('settings.launchExternal')]"), 'sidebar / main / external launch choices');
-  assert.ok(js.includes("data-gitgit-surface': 'plugin'") && js.includes('data-gitgit-open-now') && !js.includes('data-gitgit-open-main') && js.includes("h('details', { className: 'gg-advanced gg-card' }"), 'plugin page has one open action and a collapsed advanced section');
+  assert.ok(js.includes("data-gitgit-surface': 'plugin'") && js.includes('data-gitgit-open-now') && !js.includes('data-gitgit-open-main') && js.includes("choice('seg'") && js.includes('data-gitgit-network') && js.includes("className: 'gg-shortcut-row'"), 'plugin page has one open action, inline network row and native shortcut row');
   assert.ok(js.includes("settings.launchSide': '右侧栏'") && js.includes("settings.launchMain': '主面板'") && js.includes("settings.launchExternal': '系统浏览器'"), 'Chinese launch labels use official DSH terms');
   assert.ok(js.includes('GIT_ICON_CLIP') && js.includes('clipPath'));
   assert.ok(!js.includes('setInterval') && !js.includes('setTimeout'));

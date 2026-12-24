@@ -462,7 +462,7 @@ window.__ModuleLoader__.load({
       '.gg-row-desc{margin-top:4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.gg-mode,.gg-seg{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}',
       '.gg-mode{margin:0 0 16px}',
-      '.gg-seg{margin:10px 0 0}',
+      '.gg-seg{width:280px;max-width:100%;margin:0;flex:none}',
       '.gg-mode-btn,.gg-seg-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:100%;height:28px;min-height:0;padding:0 12px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;line-height:20px;white-space:nowrap;cursor:pointer;transition:background-color 120ms ease,color 120ms ease,box-shadow 120ms ease}',
       '@media (hover:hover){.gg-mode-btn:hover,.gg-seg-btn:hover{background:transparent;color:var(--dsw-alias-label-primary)}}',
       '.gg-mode-btn[aria-pressed="true"],.gg-seg-btn[aria-pressed="true"]{border-color:transparent;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-soft);color:var(--dsw-alias-label-primary);font-weight:500}',
@@ -491,11 +491,12 @@ window.__ModuleLoader__.load({
       '.gg-switch-knob{display:block;width:16px;height:16px;border-radius:50%;corner-shape:round;background:var(--dsw-alias-switch-thumb);transition:transform .12s ease}',
       '.gg-switch[aria-checked=\'true\'] .gg-switch-knob{background:var(--dsw-alias-label-primary-foreground);transform:translateX(16px)}',
       '.gg-note{margin:8px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-      '.gg-shortcut-box{display:flex;flex-direction:column;gap:10px;margin-top:10px}',
+      '.gg-shortcut-row{display:flex;align-items:center;gap:24px;padding:16px 0;border-top:.5px solid var(--dsw-alias-border-l2)}',
+      '.gg-shortcut-row .gg-shortcut-msg{margin:4px 0 0}',
       '.gg-shortcut-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
       '.gg-keys{display:inline-flex;align-items:center;gap:3px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:16px;white-space:nowrap}',
       '.gg-key{display:inline-flex;align-items:center;justify-content:center;min-width:0;height:auto;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit}',
-      '.gg-shortcut-actions{display:flex;flex-wrap:wrap;gap:8px}',
+      '.gg-shortcut-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}',
       '.gg-shortcut-msg{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
       '.gg-shortcut-msg[data-tone="error"]{color:var(--dsw-alias-state-error-primary)}',
       '.gg-shortcut-msg[data-tone="success"]{color:var(--dsw-alias-state-success-primary)}',
@@ -507,7 +508,7 @@ window.__ModuleLoader__.load({
       '.gg-btn-weak{padding:0 8px;box-shadow:none;color:var(--dsw-alias-label-secondary)}',
       '@media (hover:hover){.gg-btn-weak:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}',
       '.gg-btn-recording{--dsh-button-outline-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary);font-weight:500}',
-      '.gg-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:0 2px}',
+      '.gg-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:2px 0 0}',
       '.gg-footnote{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.gg-footlink{color:var(--dsw-alias-link);text-decoration:none}',
       '@media (hover:hover){.gg-footlink:hover{text-decoration:underline}}',
@@ -515,7 +516,7 @@ window.__ModuleLoader__.load({
       '.gg-advanced-summary:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px;border-radius:var(--dsw-radius-sm)}',
       '.gg-footlink:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px;border-radius:var(--dsw-radius-xs)}',
       '@container (max-width:360px){.gg-mode,.gg-seg{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-auto-columns:auto}}',
-      '@media (max-width:560px){.gg-settings{gap:12px}.gg-row{gap:12px}}',
+      '@media (max-width:560px){.gg-settings{gap:12px}.gg-row,.gg-shortcut-row{gap:12px}.gg-seg{width:100%}}',
       '@media (prefers-reduced-motion:reduce){.gg-chevron,.gg-mode-btn,.gg-seg-btn{transition:none}}',
       ".gg-nbtn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1;cursor:pointer}",
       ".gg-nbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}",
@@ -824,14 +825,15 @@ window.__ModuleLoader__.load({
           }).catch(() => { stateRef.current.busy = false; setBusy(false); setMessageKey('settings.shortcutSaveFailed'); });
         };
         const keys = current ? current.keys : [];
-        return h('div', { className: 'gg-shortcut-box', 'data-gitgit-shortcut': current ? (current.modified ? 'modified' : 'default') : 'unavailable' },
-          h('div', { className: 'gg-shortcut-head' },
-            h('span', null, tr('settings.shortcutCurrent')),
-            current
-              ? (keys.length ? h('span', { className: 'gg-keys' }, keys.map((key, index) => h('kbd', { key: index, className: 'gg-key' }, key))) : h('span', null, tr('settings.shortcutNone')))
-              : h('span', null, tr('settings.shortcutDisabled'))
+        return h('div', { className: 'gg-shortcut-row', 'data-gitgit-shortcut': current ? (current.modified ? 'modified' : 'default') : 'unavailable' },
+          h('div', { className: 'gg-row-text' },
+            h('div', { className: 'gg-row-title' }, tr('settings.shortcutCurrent')),
+            messageKey ? h('p', { className: 'gg-shortcut-msg', role: 'status', 'data-tone': messageKey === 'settings.shortcutSaved' ? 'success' : 'error' }, tr(messageKey)) : null
           ),
           h('div', { className: 'gg-shortcut-actions' },
+            current
+              ? (keys.length ? h('span', { className: 'gg-keys' }, keys.map((key, index) => h('kbd', { key: index, className: 'gg-key' }, key))) : h('span', { className: 'gg-row-desc' }, tr('settings.shortcutNone')))
+              : h('span', { className: 'gg-row-desc' }, tr('settings.shortcutDisabled')),
             h('button', {
               type: 'button', className: 'gg-btn' + (recording ? ' gg-btn-recording' : ''), 'data-gitgit-shortcut-record': '',
               disabled: busy || !current, onClick: () => { if (recording) setRecording(false); else startRecording(); },
@@ -839,8 +841,7 @@ window.__ModuleLoader__.load({
             current && current.modified ? h('button', {
               type: 'button', className: 'gg-btn', 'data-gitgit-shortcut-reset': '', disabled: busy, onClick: resetShortcut,
             }, tr('settings.shortcutReset')) : null
-          ),
-          messageKey ? h('p', { className: 'gg-shortcut-msg', role: 'status', 'data-tone': messageKey === 'settings.shortcutSaved' ? 'success' : 'error' }, tr(messageKey)) : null
+          )
         );
       }
 
@@ -892,27 +893,22 @@ window.__ModuleLoader__.load({
             row('topbar'), row('sidebar'), row('panel'), row('shortcut'),
             state.shortcut ? h(ShortcutEditor, { tr }) : h('p', { className: 'gg-card-note' }, tr('settings.shortcutDisabled'))
           ),
-          h('details', { className: 'gg-advanced gg-card' },
-            h('summary', { className: 'gg-advanced-summary' },
-              h('span', { className: 'gg-advanced-title' }, tr('settings.advanced')),
-              h('span', { className: 'gg-advanced-hint' }, tr('settings.advancedHint')),
-              h('span', { className: 'gg-chevron', 'aria-hidden': 'true' }, '▾')
+          h('section', { className: 'gg-card' },
+            h('div', { className: 'gg-row' },
+              h('div', { className: 'gg-row-text' },
+                h('div', { className: 'gg-row-title' }, tr('settings.network')),
+                h('div', { className: 'gg-row-desc' }, tr('settings.networkDesc'))
+              ),
+              choice('seg', [['auto', tr('settings.networkAuto')], ['cn', tr('settings.networkCn')], ['global', tr('settings.networkGlobal')]], state.netRoute, null, 'data-gitgit-network')
             ),
-            h('div', { className: 'gg-advanced-body' },
-              h('div', { className: 'gg-subsection' },
-                h('div', { className: 'gg-subhead' }, tr('settings.network')),
-                h('p', { className: 'gg-subdesc' }, tr('settings.networkDesc')),
-                choice('seg', [['auto', tr('settings.networkAuto')], ['cn', tr('settings.networkCn')], ['global', tr('settings.networkGlobal')]], state.netRoute, null, 'data-gitgit-network'),
-                h('p', { className: 'gg-subnote' }, tr('settings.networkHint'))
-              )
-            )
+            h('p', { className: 'gg-card-note' }, tr('settings.networkHint'))
           ),
           h('div', { className: 'gg-footer' },
-            h('button', { type: 'button', className: 'gg-btn gg-btn-weak', 'data-gitgit-reset': '', onClick: () => prefs.reset() }, tr('settings.reset')),
             h('p', { className: 'gg-footnote' },
-              'dsh-gitgit ' + PLUGIN_VERSION + ' · ',
+              'gitgit ' + PLUGIN_VERSION + ' · ',
               h('a', { className: 'gg-footlink', href: CHANGELOG_URL, target: '_blank', rel: 'noopener noreferrer' }, tr('settings.changelog'))
-            )
+            ),
+            h('button', { type: 'button', className: 'gg-btn', 'data-gitgit-reset': '', onClick: () => prefs.reset() }, tr('settings.reset'))
           )
         );
       }
