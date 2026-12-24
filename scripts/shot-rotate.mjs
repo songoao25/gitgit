@@ -498,8 +498,17 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     (r) => r.fulfill({ status: 404, body: "404" }));
   await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true"); localStorage.setItem("gitgit:qrGuideSeenUids", "[1]");
     localStorage.setItem("gitgit:langPref", "zh"); });
-  await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
+  /* v284: pin the fixture to one deep-linked card. Without ?repo= the feed is
+     ranked with a random sessionSeed (app.js:4049), so .card.settled — and its
+     install command — changed every run (360x640 install-cmd clip was flaky). */
+  const fixtureRepo = "Stirling-Tools/Stirling-PDF";
+  await pg.goto(`http://127.0.0.1:${port}/?repo=${encodeURIComponent(fixtureRepo)}`, { waitUntil: "domcontentloaded" });
   await pg.waitForSelector(".card[data-full]", { timeout: 20000 });
+  await pg.waitForSelector(`.card[data-full="${fixtureRepo}"]`, { timeout: 15000 }).catch(() => {});
+  await pg.evaluate((t) => document.querySelector(`.card[data-full="${t}"]`)
+    ?.scrollIntoView({ block: "start", behavior: "instant" }), fixtureRepo);
+  await pg.waitForFunction((t) => document.querySelector(".card.settled")?.dataset.full === t,
+    fixtureRepo, { timeout: 10000 }).catch(() => {});
   await pg.waitForTimeout(600);
   for (const vp of [{width:393,height:762},{width:390,height:664},
       {width:375,height:667},

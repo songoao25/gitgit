@@ -6954,7 +6954,8 @@ html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;he
    previous compact tier still let install-cmd spill 26–71px. */
 @container (max-height:300px) and (max-width:400px){
   .info-slide{gap:var(--sp-6);padding:var(--sp-10) var(--sp-16)}
-  .info-slide .info-label{font-size:12.5px}
+  /* v284: keep the v259 readability floor — info-label was 12.5px < 13.5px */
+  .info-slide .info-label{font-size:13.5px}
   .info-slide .smart-does{font-size:16px;line-height:1.35;-webkit-line-clamp:2}
   .info-slide .smart-meta{font-size:13px;max-height:20px}
   .info-slide .install-cmd{padding:var(--sp-8) var(--sp-72) var(--sp-8) var(--sp-12)}
