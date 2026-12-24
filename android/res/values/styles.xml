@@ -6,5 +6,10 @@
         <item name="android:statusBarColor">#010409</item>
         <item name="android:navigationBarColor">#010409</item>
         <item name="android:windowLightStatusBar">false</item>
+        <!-- v270: API28-29 notch devices letterboxed in landscape
+             without this; shortEdges matches the API30+ insets path.
+             Bar colours above are only the pre-theme-bridge default;
+             the web theme syncs them at runtime. -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>

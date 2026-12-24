@@ -1,1 +1,1 @@
-{"apk":"https://gitgit.songsong.win/download/gitgit-1.0.41.apk","notes":"安卓自动更新同步：回前台也查新版，主站打不开时查备用入口。","versionCode":42,"versionName":"1.0.41"}
+{"apk": "https://gitgit.songsong.win/download/gitgit-1.0.43.apk", "notes": "安卓稳定版：虚拟导航栏适配、折叠屏/分屏不丢页面、渲染崩溃自动恢复、断网有重试、浅色主题系统栏跟随、自动更新更可靠。", "versionCode": 44, "versionName": "1.0.43"}

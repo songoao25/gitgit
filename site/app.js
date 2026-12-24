@@ -8,7 +8,7 @@ const OWNER_UID = 269614376; /* songoao25 */
    install copy, button and download href all derive from this one
    constant; guards lock it to AndroidManifest + app-version.json +
    push FILES + the built APK, so a stale version cannot ship. */
-const APK_VERSION = "1.0.41";
+const APK_VERSION = "1.0.43";
 
 /* v137 manual language: system | zh | en, persisted, applies on reload */
 /* v243 DSH native host can pass its own UI language: ?gglang=zh|en (stored pref still wins) */
@@ -46,7 +46,7 @@ const STR = {
     detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
     shareCopied: "链接已复制",
     authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次", scope: "GitHub 授权权限不全，重新点一次登录并同意全部权限", rate: "登录的人有点多，稍等一分钟再点登录" }, authSoon: "GitHub 登录即将开放",
-    logout: "退出登录", logoutFail: "退出没成功，还保持登录，再试一次", myStars: "我的 GitHub 星标", loggedInAs: (u) => `已登录 @${u}`,
+    logout: "退出登录", logoutFail: "退出没成功，还保持登录，再试一次", myStars: "我的星标", starsSearch: "搜我的星标", starsRecent: "最近星标", starsMost: "星标最多", starsUpdated: "最近更新", starsLogin: "登录后这里就是你在 GitHub 上的全部星标，能搜、能按语言筛、点开直接刷", starsCount: (n) => `共 ${n} 个`, starsTruncated: "只显示最近 300 个，更早的在 GitHub 上看", starsNoMatch: "没搜到，换个关键词", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和项目图片告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
     aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同项目图片和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
     statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数（同日去重防刷）；去重只存短期过期的不可逆哈希，不保存原始 IP、个人信息、账号或仓库。",
@@ -86,7 +86,7 @@ const STR = {
     guideStar: "点星星「星标」就是给它 Star；双击图也可以。详情里「复刻」是把仓库复制到自己账号。",
     guideAuthor: "点头像看作者主页和 TA 的全部作品；英文简介会自动译成中文。",
     guideTerms: "仓库＝一个开源项目 · 星标 Star＝存进星标列表 · 复刻 Fork＝复制一份到自己账号",
-    guideDismiss: "轻点任意处，开始刷",
+    guideDismiss: "轻点任意处，开始刷", qrTitle: "进群一起聊", qrDouyin: "抖音群", qrWechatGroup: "微信群", qrPersonal: "个人微信", qrValid: "12月31日前有效", qrSave: "长按保存图片，再扫码加入", qrExpired: "群码已过期，待更新", qrFail: "图片没加载出来，刷新试试",
     srcMentioned: "与你相关", srcFollowing: "关注的人更新", srcRelated: "星标相关", srcLiveNew: "实时新项目",
   },
   en: {
@@ -118,7 +118,7 @@ const STR = {
     detailLoading: "Loading detail…", noSummary: "No README summary here — open it on GitHub.",
     shareCopied: "Link copied",
     authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization", scope: "GitHub grant is missing permissions — sign in again and allow all", rate: "Too many sign-ins right now — wait a minute and retry" }, authSoon: "GitHub sign-in coming soon",
-    logout: "Sign out", logoutFail: "Sign-out failed — you're still signed in, try again", myStars: "My GitHub stars", loggedInAs: (u) => `Signed in as @${u}`,
+    logout: "Sign out", logoutFail: "Sign-out failed — you're still signed in, try again", myStars: "My stars", starsSearch: "Search my stars", starsRecent: "Recently starred", starsMost: "Most stars", starsUpdated: "Recently updated", starsLogin: "Sign in and this becomes all your GitHub stars — searchable, filterable, one tap to swipe", starsCount: (n) => `${n} starred`, starsTruncated: "Showing the latest 300 — older ones live on GitHub", starsNoMatch: "No match — try another keyword", loggedInAs: (u) => `Signed in as @${u}`,
     aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and project images first, detail/star/fork when it grabs you.",
     aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with project images and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
     statsNote: "Anonymous stats: only total counts of visits, sign-ins, stars and forks (deduped per day against inflation). Dedupe keeps only an irreversible hash that expires within a day; no personal data, accounts, repos or IPs are stored.",
@@ -158,7 +158,7 @@ const STR = {
     guideStar: "Tap the star to Star it (save it); double-tap the picture works too. Fork in detail copies it to your account.",
     guideAuthor: "Tap an avatar for the author's page and all their works; tap Translate on hooks you can't read.",
     guideTerms: "Glossary: repo = one open-source project · Star = save it · Fork = copy it to your account",
-    guideDismiss: "Tap anywhere to start swiping",
+    guideDismiss: "Tap anywhere to start swiping", qrTitle: "Join the community", qrDouyin: "Douyin group", qrWechatGroup: "WeChat group", qrPersonal: "Personal WeChat", qrValid: "Valid until Dec 31", qrSave: "Long-press to save, then scan to join", qrExpired: "Group code expired, update pending", qrFail: "Image failed to load, try refreshing",
     srcMentioned: "For you", srcFollowing: "From people you follow", srcRelated: "Starred-related", srcLiveNew: "Live new",
   },
 };
@@ -196,6 +196,9 @@ function syncThemeColor() {
   const dark = document.documentElement.dataset.theme !== "light";
   document.querySelectorAll('meta[name="theme-color"]')
     .forEach((m) => { m.content = dark ? "#010409" : "#ffffff"; });
+  /* v270: Android shell bars/root follow the web theme (black bands
+     around a light page otherwise). No-op outside the shell. */
+  try { window.GitgitAndroid?.setTheme(dark); } catch { /* not the shell */ }
 }
 syncThemeColor();
 
@@ -242,6 +245,7 @@ document.addEventListener("error", (e) => {
   else if (k === "hide") t.style.visibility = "hidden";
   else if (k === "slide") t.closest(".slide")?.classList.add("slide-broken");
   else if (k === "gallery") t.closest(".gallery-item")?.remove();
+  else if (k === "qr") { const it = t.closest(".qr-item"); it?.classList.add("qr-broken"); const s = it?.querySelector(".qr-sub"); if (s) s.textContent = T.qrFail; }
 }, true);
 const mediaLoaded = (e) => {
   const t = e.target, k = t && t.dataset && t.dataset.load;
@@ -745,6 +749,7 @@ const PENDING_INTENTS = {
   me: { valid: () => true },
   comment: { valid: (p) => !!p.full_name },
   notifications: { valid: () => true },
+  stars: { valid: () => true },
   settings: { valid: () => true },
   home: { valid: () => true },
 };
@@ -1936,6 +1941,7 @@ function openGuide() {
       ${row(ICONS.compass, T.guideDirect)}
     </div>
     <p class="guide-terms">${esc(T.guideTerms)}</p>
+    ${qrBlock()}
     <p class="guide-dismiss">${esc(T.guideDismiss)}</p>`, "guide");
   /* v243 guide once: ANY dismissal (X/backdrop/drag/back) marks
      seen via closeSheet sheetMode check; webapp storage is a
@@ -1943,8 +1949,49 @@ function openGuide() {
      users never re-see it there either */
   store.set("guideSeen", true);
   if (guideDismiss) sheetEl.removeEventListener("click", guideDismiss);
-  guideDismiss = () => closeSheet();
+  guideDismiss = (e) => { if (e.target.closest(".qr-block")) return; closeSheet(); };
   sheetEl.addEventListener("click", guideDismiss);
+}
+
+/* community QR codes (guide + settings) — system, one place:
+   form: iOS grouped list, big squircle radius, one row per code;
+   places: first-login guide sheet + settings (same block);
+   states: first-login once per uid / seen never again / guest
+   first-visit guide / returning users get it once after launch;
+   fallback: group codes expire 2026-12-31 (Asia/Shanghai) — after
+   that they render dimmed with an expired note instead of a dead
+   code presented as live; renewal = replace the two jpg files and
+   QR_GROUP_EXPIRES below, same filenames, no other change;
+   image failure marks the row (data-err="qr") with a retry note;
+   guards: no group numbers anywhere (images cropped to code only),
+   radius clips white padding only (img padding >= 8px), long-press
+   save kept (-webkit-touch-callout default, no drag). */
+const QR_GROUP_EXPIRES = Date.parse("2027-01-01T00:00:00+08:00");
+function qrBlock(showTitle = true) {
+  const expired = Date.now() >= QR_GROUP_EXPIRES;
+  const item = (src, title, sub, group = false) => `
+    <figure class="qr-item${group && expired ? " qr-expired" : ""}">
+      <img src="${src}" alt="${esc(title)}" loading="lazy" draggable="false" data-err="qr">
+      <figcaption><span class="qr-name">${esc(title)}</span><span class="qr-sub">${esc(group && expired ? T.qrExpired : sub)}</span></figcaption>
+    </figure>`;
+  return `<div class="qr-block">
+    ${showTitle ? `<div class="qr-head"><h3 class="qr-title">${esc(T.qrTitle)}</h3><p class="qr-save">${esc(T.qrSave)}</p></div>` : `<p class="qr-save qr-save-top">${esc(T.qrSave)}</p>`}
+    <div class="qr-grid">
+      ${item("/qr-douyin-group.jpg", T.qrDouyin, T.qrValid, true)}
+      ${item("/qr-wechat-group.jpg", T.qrWechatGroup, T.qrValid, true)}
+      ${item("/qr-wechat-friend.jpg", T.qrPersonal, "SongSong0A0")}
+    </div>
+  </div>`;
+}
+/* first-login guide: once per account (local marker keyed by uid;
+   no server-side flag exists, so a new device/browser may show it
+   once more — settings always has the codes) */
+function maybeShowFirstLoginGuide() {
+  if (!auth.user || location.pathname !== "/" || sheetOpen) return;
+  const seen = store.getArray("qrGuideSeenUids");
+  if (seen.includes(auth.user.id)) return;
+  store.set("qrGuideSeenUids", [...seen, auth.user.id].slice(-20));
+  setTimeout(() => { if (!sheetOpen && currentView === "home") openGuide(); }, 700);
 }
 function maybeShowGuide() {
   if (store.get("guideSeen", false) === true) return;
@@ -2149,7 +2196,11 @@ function infoSlideHTML(x, it) {
   const does = (summaryRows(it).find(([k]) =>
     k === "它做什么" || k === "What it does") || [])[1] || cardSummary(it);
   const hook = hookPaint(it);
-  const showDoes = does && sentOverlap(does, hook) <= 0.5 ? does : "";
+  /* v270 sparse-plate guard: suppressing a hook-like summary is
+     right when the plate has a command to carry it, but with no
+     command the plate collapsed to a label + meta row (parcel,
+     coverage 14% in the screenshot gate). Content beats purity. */
+  const showDoes = does && (sentOverlap(does, hook) <= 0.5 || !installCmd(it)) ? does : "";
   const year = it.created_at ? new Date(it.created_at).getFullYear() : "";
   const home = (() => { try {
     return it.homepage ? new URL(it.homepage).hostname.replace(/^www\./, "") : "";
@@ -2164,7 +2215,7 @@ function infoSlideHTML(x, it) {
   const chips = [...whoFor(it), ...displayTopics(it).slice(0, 5)]
     .filter((v, i, a) => a.indexOf(v) === i).slice(0, 6);
   const cmd = installCmd(it);
-  return `<div class="info-slide info-smart">
+  return `<div class="info-slide info-smart${cmd ? "" : " info-sparse"}">
     <span class="info-label">${ICONS.compass}${LANG === "zh" ? "项目速览" : "At a glance"}</span>
     ${showDoes ? `<p class="smart-does">${esc(showDoes)}</p>` : ""}
     <div class="smart-meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div>
@@ -4585,6 +4636,7 @@ function renderDeskNav() {
      button — sidebar keeps only the remaining destinations */
   const rows = [
     ["discover", ICONS.compass, T.navDiscover],
+    ["stars", ICONS.star, T.myStars],
     ["library", ICONS.clock, `${T.history}`], ["later", ICONS.bookmark, T.later],
     ["notifications", ICONS.bell, T.notifications], ["guide", ICONS.book, T.guide],
   ];
@@ -4595,6 +4647,7 @@ function renderDeskNav() {
     if (id === "discover") { showView("discover"); pushRoute("/discover"); renderDiscover(); }
     else if (id === "library") renderLibrary("history", null);
     else if (id === "later") renderLibrary("later", null);
+    else if (id === "stars") renderLibrary("stars", null);
     else if (id === "notifications") openNotifications();
     else if (id === "guide") openGuide();
   }));
@@ -5838,6 +5891,7 @@ async function openMeMenu() {
       <button class="menu-row" id="infoDiscover">${ICONS.compass}<span>${T.navDiscover}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoMe">${ICONS.person}<span>${T.navMe}${auth.user ? " · @" + esc(auth.user.login) : ""}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoNotif">${ICONS.bell}<span>${T.notifications}</span><span class="chev" aria-hidden="true">›</span></button>
+      <button class="menu-row" id="infoStars">${ICONS.star}<span>${T.myStars}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoLibrary">${ICONS.clock}<span>${T.history}</span><span class="chev" aria-hidden="true">›</span></button>
     </div>
     <div class="menu-list">
@@ -5932,7 +5986,10 @@ document.addEventListener("keydown", (e) => {
    track visualViewport and lift the sheet above it. */
 if (window.visualViewport) {
   const syncKb = () => {
-    const kb = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop);
+    /* v270: pinch-zoom shrinks visualViewport too — that is not a
+       keyboard; without the scale check the sheet floated up. */
+    const kb = visualViewport.scale > 1.01 ? 0
+      : Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop);
     document.documentElement.style.setProperty("--kb", kb + "px");
   };
   visualViewport.addEventListener("resize", syncKb);
@@ -6444,6 +6501,7 @@ function renderProfile() {
     <div class="profile-actions">${followBtn}</div>
     ${data.is_self ? `<div class="profile-actions">
       <button class="follow-btn ghost" id="profileHistory">${T.history}</button>
+      <button class="follow-btn ghost" id="profileStars">${T.myStars}</button>
       <button class="follow-btn ghost" id="profileLater">${T.later}</button>
     </div>` : ""}
   </div>
@@ -6471,6 +6529,7 @@ function renderProfile() {
   $("#profileSettings")?.addEventListener("click", () => openSettings());
   $("#profileHistory")?.addEventListener("click", () => renderLibrary("history"));
   $("#profileLater")?.addEventListener("click", () => renderLibrary("later"));
+  $("#profileStars")?.addEventListener("click", () => renderLibrary("stars"));
   $("#profileBack")?.addEventListener("click", () => {
     feedMode = "home"; showView("home"); pushRoute("/");
   });
@@ -6821,6 +6880,8 @@ function renderSettings() {
       <button class="settings-row-btn" id="settingsInstall">${ICONS.homePlus}${T.addHome}</button>
       <button class="settings-row-btn" id="settingsGuide">${ICONS.book}${T.guide}</button>
     </div>
+    <h3 class="settings-title">${T.qrTitle}</h3>
+    <div class="settings-card">${qrBlock(false)}</div>
     ${auth.user?.id === OWNER_UID ? `
     <h3 class="settings-title">${T.reviewTitle}</h3>
     <div class="settings-card" id="reviewCard">
@@ -7280,6 +7341,16 @@ function openNewsSharePreview(it) {
   });
   saveBtn?.addEventListener("click", () => {
     if (!built || !objUrl) return;
+    /* v270: blob download is a dead tap in the Android shell and
+       used to toast a fake success; go through the native bridge
+       there and only claim saved when it actually saved. */
+    if (window.GitgitAndroid?.saveImage) {
+      const r = new FileReader();
+      r.onload = () => toast(window.GitgitAndroid.saveImage(String(r.result), "gitgit-news.png") ? T.savedImage : T.copyFail);
+      r.onerror = () => toast(T.copyFail);
+      r.readAsDataURL(built.blob);
+      return;
+    }
     const a = document.createElement("a");
     a.href = objUrl; a.download = "gitgit-news.png"; a.click();
     toast(T.savedImage);
@@ -7873,6 +7944,107 @@ async function runSearch(q) {
 }
 
 /* One canonical path to history/later: menu (or desktop nav) -> */
+
+/* v270 star list: my GitHub stars as a first-class list — search,
+   language filter, three sorts, unstar in place, tap to swipe.
+   Data rides the profile proxy (own quota, 300 cap, shaped items);
+   anonymous direct is the fallback and is honestly truncated. */
+let starListCache = null; /* {login, items, truncated, at} */
+async function renderStarList(box, token) {
+  await ensureAuth().catch(() => {});
+  if (token !== libraryRenderToken) return;
+  if (!auth.user) {
+    box.innerHTML = emptyState(ICONS.star, T.starsLogin) +
+      `<button class="btn primary library-more" id="starsLogin">${T.login}</button>`;
+    $("#starsLogin")?.addEventListener("click", () => { savePending("stars"); openLoginSheet(null, "stars"); });
+    return;
+  }
+  const login = auth.user.login;
+  let items, truncated = false;
+  if (starListCache && starListCache.login === login && Date.now() - starListCache.at < 5*60*1000) {
+    items = starListCache.items; truncated = starListCache.truncated;
+  } else {
+    try {
+      const res = await fetchTimeout(`/api/profile?login=${encodeURIComponent(login)}`, {}, 12000);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.starred_ok === false) throw new Error("profile");
+      items = (data.starred || []).map((r) => borrowFromPool(normalizeRepo(r)));
+      truncated = !!data.sections?.starred?.truncated;
+    } catch {
+      try {
+        const raw = await ghDirect(`/users/${login}/starred?per_page=100`);
+        items = raw.map((r) => borrowFromPool(normalizeRepo(r)));
+        truncated = raw.length >= 100;
+      } catch {
+        if (token !== libraryRenderToken) return;
+        box.innerHTML = errorState(T.loadFail, "starsRetry");
+        $("#starsRetry")?.addEventListener("click", () => renderLibrary("stars"));
+        return;
+      }
+    }
+    if (token !== libraryRenderToken) return;
+    starListCache = { login, items, truncated, at: Date.now() };
+    for (const it of items) { auth.starred.add(it.full_name); itemByFull.set(it.full_name, it); }
+  }
+  if (!items.length) { box.innerHTML = emptyState(ICONS.starOutline, T.emptyLiked); return; }
+  const langs = [...new Set(items.map((it) => it.language).filter(Boolean))];
+  let query = "", lang = "", sort = "recent";
+  const paint = () => {
+    let view = items.filter((it) =>
+      (!lang || it.language === lang) &&
+      (!query || `${it.full_name} ${it.description || ""} ${it.language || ""} ${(it.topics || []).join(" ")}`
+        .toLowerCase().includes(query)));
+    if (sort === "most") view = [...view].sort((a, b) => b.stars - a.stars);
+    else if (sort === "updated") view = [...view].sort((a, b) =>
+      Date.parse(b.pushed_at || 0) - Date.parse(a.pushed_at || 0));
+    const grid = box.querySelector("#starsGrid");
+    grid.innerHTML = view.length
+      ? `<div class="work-grid search-grid">${view.map(workTile).join("")}</div>`
+      : emptyState(ICONS.search, T.starsNoMatch);
+    box.querySelector("#starsCount").textContent =
+      T.starsCount(view.length) + (truncated ? ` · ${T.starsTruncated}` : "");
+    wireWorkTiles(grid, view);
+    grid.querySelectorAll(".work-tile").forEach((tile) =>
+      tile.addEventListener("click", () =>
+        openListFeed(view, tile.dataset.full, `← ${T.myStars}`, () => renderLibrary("stars"))));
+  };
+  box.innerHTML = `
+    <div class="stars-tools">
+      <input id="starsQuery" type="search" inputmode="search" autocomplete="off"
+        placeholder="${esc(T.starsSearch)}" aria-label="${esc(T.starsSearch)}">
+      <div class="segmented stars-sort" role="group">
+        ${[["recent", T.starsRecent], ["most", T.starsMost], ["updated", T.starsUpdated]]
+          .map(([id, label]) => `<button data-ssort="${id}" class="${id === "recent" ? "active" : ""}" aria-pressed="${id === "recent"}">${label}</button>`).join("")}
+      </div>
+      ${langs.length > 1 ? `<div class="discover-channels stars-langs">
+        <button class="chip discover-chip active" data-slang="" aria-pressed="true">${LANG === "zh" ? "全部" : "All"}</button>
+        ${langs.map((l) => `<button class="chip discover-chip" data-slang="${esc(l)}" aria-pressed="false">${esc(l)}</button>`).join("")}
+      </div>` : ""}
+      <p class="list-note" id="starsCount"></p>
+    </div>
+    <div id="starsGrid"></div>`;
+  box.querySelector("#starsQuery").addEventListener("input", (e) => {
+    query = e.target.value.trim().toLowerCase(); paint();
+  });
+  box.querySelectorAll("[data-ssort]").forEach((b) => b.addEventListener("click", () => {
+    sort = b.dataset.ssort;
+    box.querySelectorAll("[data-ssort]").forEach((x) => {
+      x.classList.toggle("active", x === b);
+      x.setAttribute("aria-pressed", String(x === b));
+    });
+    paint();
+  }));
+  box.querySelectorAll("[data-slang]").forEach((b) => b.addEventListener("click", () => {
+    lang = b.dataset.slang;
+    box.querySelectorAll("[data-slang]").forEach((x) => {
+      x.classList.toggle("active", x === b);
+      x.setAttribute("aria-pressed", String(x === b));
+    });
+    paint();
+  }));
+  paint();
+}
+
 let libraryBackFn = null;
 let libraryRenderToken = 0;
 async function renderLibrary(tab, backFn, shown = 30) {
@@ -7881,12 +8053,13 @@ async function renderLibrary(tab, backFn, shown = 30) {
   if (backFn !== undefined) libraryBackFn = backFn;
   showView("library");
   if (location.pathname !== "/library") pushRoute("/library");
-  const list = (tab === "later" ? laterList : historyList)
+  const list = tab === "stars" ? [] : (tab === "later" ? laterList : historyList)
     .filter((h) => tab === "later" || !String(h.full_name || "").startsWith("news/"));
   libraryEl.innerHTML = `
   <div class="settings-wrap page-shell">
-    ${pageShell({ title: tab === "later" ? T.later : T.history, backId: "libraryBack", wrap: false, actions: list.length ? `<button class="btn ghost" id="libraryClear">${tab === "later" ? T.clearLater : T.clearHistory}</button>` : "" })}
+    ${pageShell({ title: tab === "stars" ? T.myStars : tab === "later" ? T.later : T.history, backId: "libraryBack", wrap: false, actions: list.length ? `<button class="btn ghost" id="libraryClear">${tab === "later" ? T.clearLater : T.clearHistory}</button>` : "" })}
     <div class="segmented search-tabs" role="group">
+      <button data-ltab="stars" class="${tab === "stars" ? "active" : ""}" aria-pressed="${tab === "stars"}">${T.myStars}</button>
       <button data-ltab="history" class="${tab === "history" ? "active" : ""}" aria-pressed="${tab === "history"}">${T.history}</button>
       <button data-ltab="later" class="${tab === "later" ? "active" : ""}" aria-pressed="${tab === "later"}">${T.later}</button>
     </div>
@@ -7908,6 +8081,7 @@ async function renderLibrary(tab, backFn, shown = 30) {
     persistPrefs(); toast(T.cleared); renderLibrary(tab);
   });
   const box = $("#libraryList");
+  if (tab === "stars") { await renderStarList(box, token); return; }
   if (!list.length) {
     box.innerHTML = emptyState(tab === "later" ? ICONS.bookmark : ICONS.clock,
       tab === "later" ? T.emptyLater : T.emptyHistory);
@@ -8033,7 +8207,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=268");
+  const { qrMatrix } = await import("/qr.js?v=270");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
@@ -8246,6 +8420,16 @@ async function openPosterPreview(it) {
   });
   saveBtn?.addEventListener("click", () => {
     if (!built || !objUrl) return;
+    /* v270: blob download is a dead tap in the Android shell and
+       used to toast a fake success; go through the native bridge
+       there and only claim saved when it actually saved. */
+    if (window.GitgitAndroid?.saveImage) {
+      const r = new FileReader();
+      r.onload = () => toast(window.GitgitAndroid.saveImage(String(r.result), `gitgit-${it.name}.png`) ? T.savedImage : T.copyFail);
+      r.onerror = () => toast(T.copyFail);
+      r.readAsDataURL(built.blob);
+      return;
+    }
     const a = document.createElement("a");
     a.href = objUrl; a.download = `gitgit-${it.name}.png`; a.click();
     toast(T.savedImage);
@@ -8576,6 +8760,7 @@ function renderNotifList() {
       else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
     },
     settings: async () => { if (currentView !== "settings") openSettings(); },
+    stars: async () => { if (auth.user) renderLibrary("stars", null); },
     home: async () => { showView("home"); },
     me: async () => {
       if (auth.user) await openProfile(auth.user.login, false);
@@ -8591,6 +8776,7 @@ function renderNotifList() {
     const routeMatchesPending = homePath ||
       (pending.type === "settings" && location.pathname === "/settings") ||
       (pending.type === "notifications" && location.pathname === "/notifications") ||
+      (pending.type === "stars" && location.pathname === "/library") ||
       (pending.type === "follow" &&
         location.pathname.toLowerCase() === "/@" + String(pending.login || "").toLowerCase()) ||
       (pending.type === "me" && auth.user &&
@@ -8622,7 +8808,7 @@ function renderNotifList() {
     if (hit && !userMoved() && currentView === "home") openNewsPost(hit);
     else if (!userMoved()) toast(T.searchEmpty);
   }
-  if (!authParam && !repoParam && !newsParam && !pending && homePath) maybeShowGuide();
+  if (!repoParam && !newsParam && !pending && homePath) { maybeShowGuide(); maybeShowFirstLoginGuide(); }
   if (authParam === "ok" && !pending && auth.user) toast(T.authOk); /* v199 URL alone is not proof */
   else if (authParam === "soon") toast(T.authSoon);
   else if (authParam === "error") {
@@ -8701,3 +8887,4 @@ function renderNotifList() {
     m.removedNodes.forEach((n) => { if (n.nodeType === 1) unscan(n); });
   })).observe(document.body, { childList: true, subtree: true });
 })();
+window.__gitgitBooted = true; /* v270 boot watchdog handshake */

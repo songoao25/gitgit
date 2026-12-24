@@ -67,3 +67,11 @@
 - 窄高窗：内容组居中一节奏（底部空 353→~200px 上下平衡）、列宽上限 560、数据卡语言不换行。
 - 品牌：软件图标 git（所有尺寸，squircle），品牌文字 gitgit 衬线 800；ICON.md/DSH 交接/设计概览 v3 同步。
 - 顶栏分区：热门/关注/资讯/AI/新项目/有趣/近期/GitCode/自托管/工具/Python/TypeScript/Rust/Go 横滑条，内容区横滑同序切换；GitCode 为列表分区（无令牌无 OG/README，不冒充卡片）。
+
+## 社区二维码体系（2026-12-24 定版，成体系一次定全）
+- 形态：iOS 内嵌分组列表（苹果规范），大圆角 squircle（组 28 / 码图 18），逐行：抖音群、微信群、个人微信（SongSong0A0）；标题 17 semibold、行名 17、副行 13 灰，8pt 网格、分隔线内缩。深浅双主题、多尺寸（≤380 码 64、≥720 码 80）。
+- 位置：首次登录新手教程弹窗底部 + 设置「进群一起聊」卡，同一 qrBlock 共用，不许两处各写一份。
+- 状态：首次登录按 GitHub uid 本地标记 qrGuideSeenUids 只弹一次；已看永不再弹；未登录首次访问走 guideSeen 教程（同样带码）；老用户上线后弹一次（没看过这版）；换设备/清缓存会再弹一次（无服务端标记，如实接受，设置里随时可找）。
+- 回退：群码 2026-12-31 到期（QR_GROUP_EXPIRES=2027-01-01+08:00），过期后群码行自动置灰+「群码已过期，待更新」，个人微信不受影响；换码流程=同名替换 site/qr-douyin-group.jpg、qr-wechat-group.jpg 并改 QR_GROUP_EXPIRES 与副行文案，随串行部署。图片加载失败 data-err="qr" 行内提示刷新，不留破图。
+- 多语言：中英双语文案全在 STR（qrTitle/qrDouyin/qrWechatGroup/qrPersonal/qrValid/qrSave/qrExpired/qrFail），新增文案必须双语同批。
+- 守卫：页面与图片不写群号（防限流，图片只裁码）；码图 padding≥8px，18px 圆角只切白边不切码模块；长按保存保留（-webkit-touch-callout:default、draggable=false）；点码区不误关教程弹窗。

@@ -166,7 +166,7 @@ async function shot(name, viewport, theme, lang, target) {
   });
   await pg.addInitScript(({ theme, lang }) => {
     localStorage.setItem("gitgit:theme", theme);
-    localStorage.setItem("gitgit:guideSeen", "true");
+    localStorage.setItem("gitgit:guideSeen", "true"); localStorage.setItem("gitgit:qrGuideSeenUids", "[1]");
     localStorage.setItem("gitgit:langPref", lang.startsWith("zh") ? "zh" : "en");
     Object.defineProperty(navigator, "language", { get: () => lang });
   }, { theme, lang });
@@ -328,11 +328,18 @@ async function shot(name, viewport, theme, lang, target) {
             bad.push("fixture:Jupyter Notebook:"+lang.scrollWidth+">"+lang.clientWidth);
           lang.textContent=orig; }
         return { bad, fixture, slides:slides.length }; })(),
-      /* v252 topbar blur both themes + install cmd full/copy */
+      /* v252 topbar blur both themes + install cmd full/copy;
+         v270: blur lives on the extended ::before mask layer and
+         must survive feed-scrolling (the old probe read the bar
+         itself, which passed while users saw nothing) */
       v252: (() => { const tb=document.querySelector("#topbar");
-        const cs=tb?getComputedStyle(tb):null;
+        document.body.classList.add("feed-scrolling");
+        const cs=tb?getComputedStyle(tb,"::before"):null;
+        const blur=cs?(cs.backdropFilter||cs.webkitBackdropFilter||""):"";
+        const maskH=cs?parseFloat(cs.height):0;
+        document.body.classList.remove("feed-scrolling");
         const cmd=card?.querySelector("[data-install-cmd]");
-        return { blur: cs?(cs.backdropFilter||cs.webkitBackdropFilter||""):"",
+        return { blur, maskH, barH: tb?tb.getBoundingClientRect().height:0,
           cmdWrap: cmd?getComputedStyle(cmd).whiteSpace:null,
           cmdCopy: !!card?.querySelector("[data-copy-install]"),
           hasCmd: !!cmd }; })(),
@@ -414,7 +421,8 @@ async function shot(name, viewport, theme, lang, target) {
   if (v250Bad) { console.log("V250 CAROUSEL/FILL FAIL", name, JSON.stringify(info.v250)); process.exitCode=1; await ctx.close(); return; }
   if (info.v255.bad.length) { console.log("V255 SMART TEXT OVERFLOW FAIL", name, JSON.stringify(info.v255)); process.exitCode=1; await ctx.close(); return; }
   if (info.v251.some((o)=>o < 1)) { console.log("V251 UNKNOWN OPACITY FAIL", name, JSON.stringify(info.v251)); process.exitCode=1; await ctx.close(); return; }
-  const v252Bad = (viewport.width < 1024 && !String(info.v252.blur).includes("blur")) ||
+  const v252Bad = (viewport.width < 1024 && (!String(info.v252.blur).includes("blur") ||
+      info.v252.maskH < info.v252.barH + 12)) || /* v270 mask extends below bar, blur on while scrolling */
     (info.v252.hasCmd && (info.v252.cmdWrap !== "normal" || !info.v252.cmdCopy)); /* v265 token wrap */
   if (v252Bad) { console.log("V252 TOPBAR-BLUR/INSTALL FAIL", name, JSON.stringify(info.v252)); process.exitCode=1; await ctx.close(); return; }
   /* v256 relevance audit: caption contract = filename surface;
@@ -479,7 +487,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     body: JSON.stringify({ configured: true, user: null, items: [], comments: [], count: 0 }) }));
   await pg.route((u) => u.protocol.startsWith("http") && u.hostname !== "127.0.0.1",
     (r) => r.fulfill({ status: 404, body: "404" }));
-  await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true");
+  await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true"); localStorage.setItem("gitgit:qrGuideSeenUids", "[1]");
     localStorage.setItem("gitgit:langPref", "zh"); });
   await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
   await pg.waitForSelector(".card[data-full]", { timeout: 20000 });
@@ -616,7 +624,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   await pg.route(/\/api\//, (r) => r.fulfill({ contentType: "application/json",
     body: JSON.stringify({ configured: true, user: null, items: [], comments: [], count: 0 }) }));
   await pg.addInitScript(() => {
-    localStorage.setItem("gitgit:guideSeen", "true");
+    localStorage.setItem("gitgit:guideSeen", "true"); localStorage.setItem("gitgit:qrGuideSeenUids", "[1]");
     localStorage.setItem("gitgit:langPref", "en");
   });
   await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
@@ -677,7 +685,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   await pg.route(/\/feed\.json/, (r) => r.fulfill(
     { contentType: "application/json", body: feedReal }));
   await pg.addInitScript(() => {
-    localStorage.setItem("gitgit:guideSeen", "true");
+    localStorage.setItem("gitgit:guideSeen", "true"); localStorage.setItem("gitgit:qrGuideSeenUids", "[1]");
     localStorage.setItem("gitgit:langPref", "en");
   });
   await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
@@ -771,7 +779,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
   await pg.route(/\/feed\.json/, (r) => r.fulfill(
     { contentType: "application/json", body: feedReal }));
   await pg.addInitScript(() => {
-    localStorage.setItem("gitgit:guideSeen", "true");
+    localStorage.setItem("gitgit:guideSeen", "true"); localStorage.setItem("gitgit:qrGuideSeenUids", "[1]");
     localStorage.setItem("gitgit:langPref", "zh");
     localStorage.setItem("gitgit:theme", "light");
   });
@@ -810,7 +818,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     await pg.route(/\/api\//, (r) => r.fulfill({ contentType:"application/json",
       body: JSON.stringify({ configured:true, user:null, items:[], comments:[], count:0 }) }));
     await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType:"application/json", body: feedReal }));
-    await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen","true");
+    await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen","true");localStorage.setItem("gitgit:qrGuideSeenUids","[1]");
       localStorage.setItem("gitgit:langPref","en"); localStorage.setItem("gitgit:theme","dark"); });
     await pg.goto(`http://127.0.0.1:${port}/?repo=firecrawl%2Ffirecrawl`, { waitUntil:"domcontentloaded" });
     await pg.waitForSelector(".card[data-full]", { timeout:20000 }).catch(()=>{});
@@ -865,7 +873,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     headers: { "access-control-allow-origin": "*" },
     body: "# Demo\n\nA demo project that helps developers ship faster with less setup work.\n\n## Features\n\n- Fast startup for every project you open in the browser today.\n- Works offline once the first load has finished completely.\n\n## Installation\n\nInstall the package and run the command to start the local server.\n\n## Usage\n\nOpen the dashboard and pick a project to begin exploring it.\n\n## License\n\nMIT license text that must never appear in the digest at all." }));
   await pg.route(/\/feed\.json/, (r) => r.fulfill({ contentType: "application/json", body: feedReal }));
-  await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true");
+  await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true"); localStorage.setItem("gitgit:qrGuideSeenUids", "[1]");
     localStorage.setItem("gitgit:langPref", "zh"); localStorage.setItem("gitgit:theme", "light"); });
   await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
   await pg.waitForSelector(".card.settled", { timeout: 20000 });
@@ -971,7 +979,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     await pg.route(/\/api\/auth\/me/, (r)=>r.fulfill({contentType:"application/json",body:JSON.stringify({configured:true,user:{login:"probe",id:1,avatar_url:"https://github.com/probe.png"},starred:[],following:[]})}));
     await pg.route(/\/api\//, (r)=>r.fulfill({contentType:"application/json",body:JSON.stringify({configured:true,user:null,items:[],comments:[],count:0,text:"这是中文总结：帮助开发者更快完成工作。"})}));
     await pg.route(/\/feed\.json/, (r)=>r.fulfill({contentType:"application/json",body:feedReal}));
-    await pg.addInitScript(()=>{localStorage.setItem("gitgit:guideSeen","true");localStorage.setItem("gitgit:langPref","zh");localStorage.setItem("gitgit:theme","light");});
+    await pg.addInitScript(()=>{localStorage.setItem("gitgit:guideSeen","true");localStorage.setItem("gitgit:qrGuideSeenUids","[1]");localStorage.setItem("gitgit:langPref","zh");localStorage.setItem("gitgit:theme","light");});
     await pg.goto(`http://127.0.0.1:${port}/`,{waitUntil:"domcontentloaded"});
     await pg.waitForSelector(".card.settled",{timeout:20000}); await pg.waitForTimeout(900);
     const g = await pg.evaluate(()=>{
@@ -993,7 +1001,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
       fx.remove();
       const info=document.querySelector('#searchBtn').getBoundingClientRect(); const authImg=document.querySelector('#authBtn img')?.getBoundingClientRect(); return {chips,stripRight:strip.right,authLeft:auth.left,authW:auth.width,authH:auth.height,infoW:info.width,infoH:info.height,authImgW:authImg?.width,authImgH:authImg?.height,
         mediaLeft:media?media.left:-1, avatarRightGap:av?innerWidth-av.right:-1,
-        topBg:tb.backgroundImage, shellBg:sh.backgroundColor, badgeRows, tableScroll,
+        topBg:getComputedStyle(document.querySelector("#topbar"),"::before").backgroundImage, /* v270 wash on mask layer */ shellBg:sh.backgroundColor, badgeRows, tableScroll,
         summary:(()=>{const it=[...itemByFull.values()].find(x=>x.kind!=="news");return it?smartSummaryText({...it,hook_zh:"请赞助作者，捐赠支持本项目继续开发下去。",summary:"npm install foo\n\nPull requests welcome, see contributing guide.\n\nPlease sponsor us on Patreon or buy me a coffee to support development.\n\n"+(it.summary||""),summary_zh:""}):"";})(),
         sponsorMd: stripSponsorMd("# Demo\n\nReal intro text here.\n\n## Sponsors\n\nThanks to our sponsors, please donate via Ko-fi.\n\n## Usage\n\nOpen the dashboard to begin.")};
     });
@@ -1022,7 +1030,7 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
     await pg.route(/\/api\//, (r)=>r.fulfill({contentType:"application/json",body:JSON.stringify({configured:true,user:null,items:[],comments:[],count:0})}));
     await pg.route(/\/api\/auth\/me/, (r)=>r.fulfill({contentType:"application/json",body:JSON.stringify(login?{configured:true,user:{login:"probe",id:1,avatar_url:"https://github.com/probe.png"},starred:[],following:[]}:{configured:true,user:null})}));
     await pg.route(/\/feed\.json/, (r)=>r.fulfill({contentType:"application/json",body:feedReal}));
-    await pg.addInitScript((l)=>{localStorage.setItem("gitgit:guideSeen","true");localStorage.setItem("gitgit:langPref",l);localStorage.setItem("gitgit:theme","dark");}, lang);
+    await pg.addInitScript((l)=>{localStorage.setItem("gitgit:guideSeen","true");localStorage.setItem("gitgit:qrGuideSeenUids","[1]");localStorage.setItem("gitgit:langPref",l);localStorage.setItem("gitgit:theme","dark");}, lang);
     await pg.goto(`http://127.0.0.1:${port}/`,{waitUntil:"domcontentloaded"});
     await pg.waitForSelector(".card.settled",{timeout:20000}); await pg.waitForTimeout(700);
     const g = await pg.evaluate(()=>{
@@ -1039,11 +1047,23 @@ await shot(`v${VER}-landscape-zh-dark`, { width: 844, height: 390 }, "dark", "zh
         auth:cy(document.querySelector("#authBtn")), search:cy(document.querySelector("#searchBtn")),
         searchIc:cy(document.querySelector("#searchBtn .ic")),
         indClear:strip.bottom-ind.bottom,
+        /* v270 straight-band mask: pill radius on the strip clipped
+           the underline head on an arc (松松真机/进度图) */
+        stripRadius:getComputedStyle(document.querySelector("#channels")).borderTopLeftRadius,
+        wrapRadius:getComputedStyle(document.querySelector(".channels-wrap")).borderTopLeftRadius,
+        maskRadius:getComputedStyle(document.querySelector("#topbar"),"::before").borderTopLeftRadius,
+        maskBg:getComputedStyle(document.querySelector("#topbar"),"::before").backgroundImage,
+        maskMask:getComputedStyle(document.querySelector("#topbar"),"::before").maskImage,
+        indInside:ind.left>=strip.left-0.5&&ind.right<=strip.right+0.5&&ind.top>=strip.top-0.5&&ind.bottom<=strip.bottom-3,
         aiRight:document.querySelectorAll("#channels .chip")[3].getBoundingClientRect().right,
         searchLeft:document.querySelector("#searchBtn").getBoundingClientRect().left };
     });
     console.log("v264 topbar",w,lang,login,JSON.stringify(g));
     const bad=[g.brandInk,g.chipInk,g.chipBox,g.auth,g.search,g.searchIc].some(y=>Math.abs(y-g.shell)>1);
+    const maskBad = parseFloat(g.stripRadius)>0 || parseFloat(g.wrapRadius)>0 ||
+      parseFloat(g.maskRadius)>0 || !g.indInside ||
+      /radial-gradient/.test(g.maskBg+g.maskMask);
+    if (maskBad) { console.log("V270 TOPBAR STRAIGHT-MASK FAIL",w,lang,login,JSON.stringify(g)); process.exitCode=1; }
     if (bad || g.indClear<5 || g.aiRight>g.searchLeft-1.5) {
       console.log("V264 TOPBAR OPTICAL-CENTER FAIL",w,lang,login); process.exitCode=1;
     }

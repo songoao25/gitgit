@@ -218,14 +218,14 @@ a { color: var(--accent); text-decoration: none; }
 #authBtn { color: var(--muted); }
 .glass-btn img { width: 24px; height: 24px; border-radius: var(--r-circle); display: block; }
 #feed {
-  height: 100dvh; overflow-y: auto;
+  height: 100vh;height: 100dvh; overflow-y: auto;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
   overscroll-behavior: contain;
 }
 #feed::-webkit-scrollbar { display: none; }
 .card {
-  position: relative; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always;
+  position: relative; height: 100vh;height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always;
   display: flex; align-items: center; justify-content: center;
   padding: calc(var(--sp-60) + var(--safe-top)) var(--sp-16) calc(var(--sp-28) + var(--safe-bottom));
   background:
@@ -298,7 +298,7 @@ a { color: var(--accent); text-decoration: none; }
 #sheetBackdrop.show { opacity: 1; }
 #sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 41;
-  max-height: 86dvh; overflow-y: auto;
+  max-height: 86vh;max-height: 86dvh; overflow-y: auto;
   background: var(--sheet); color: var(--text);
   border-radius: var(--rad-26) var(--rad-26) 0 0; border-top: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -382,7 +382,7 @@ a { color: var(--accent); text-decoration: none; }
   color: var(--text);
 }
 #profile, #discover {
-  height: 100dvh; overflow-y: auto; scrollbar-width: none;
+  height: 100vh;height: 100dvh; overflow-y: auto; scrollbar-width: none;
   background: linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
   padding: calc(var(--sp-72) + var(--safe-top)) var(--sp-16) calc(var(--sp-110) + var(--safe-bottom));
 }
@@ -470,9 +470,9 @@ button, .chip, .brand, .nav-btn, .stats, .profile-counts, .profile-tabs, .author
   user-select: text; -webkit-user-select: text; -webkit-touch-callout: default;
 }
 ::selection { background: color-mix(in srgb, var(--accent) 32%, transparent); }
-#feed, #profile, #discover, #sheet { touch-action: pan-y; height: 100svh; }
+#feed, #profile, #discover, #sheet { touch-action: pan-y; height: 100vh;height: 100svh; }
 #sheet { height: auto; }
-.card { height: 100svh; }
+.card { height: 100vh;height: 100svh; }
 input, textarea, select { font-size: 16px; }
 /* top: brand + login row, channels on their own row */
 #topbar { flex-direction: column; align-items: stretch; gap: var(--sp-8); padding-bottom: var(--sp-6); }
@@ -523,7 +523,7 @@ input, textarea, select { font-size: 16px; }
 @media (max-height: 500px) {
 .card { padding-top: calc(var(--sp-104) + var(--safe-top)); padding-bottom: calc(var(--sp-78) + var(--safe-bottom)); }
 .card-inner { gap: var(--sp-9); width: min(520px, 100%); }
-.media { max-height: 34svh; margin: 0 auto; width: min(100%, 68svh); }
+.media { max-height: 34vh;max-height: 34svh; margin: 0 auto; width: min(100%, 68vh);width: min(100%, 68svh); }
 .hook { font-size: 21px; }
 .rail-btn .circle { width: 40px; height: 40px; }
 }
@@ -535,7 +535,7 @@ input, textarea, select { font-size: 16px; }
 /* tablet landscape / small desktop: left sidebar nav */
 @media (min-width: 1024px) {
 #topbar {
-    right: auto; width: 236px; height: 100svh;
+    right: auto; width: 236px; height: 100vh;height: 100svh;
     padding: calc(var(--sp-26) + var(--safe-top)) var(--sp-18) var(--sp-20);
     border-right: 1px solid var(--border);
     background: color-mix(in srgb, var(--bg) 72%, transparent);
@@ -824,7 +824,7 @@ body[data-view="profile"] .nav-btn.active, body[data-view="discover"] .nav-btn.a
 /* desktop: left sidebar + centered vertical stage + hot authors */
 @media (min-width: 1024px) {
 #topbar {
-    right: auto; width: 236px; height: 100svh; color: var(--text);
+    right: auto; width: 236px; height: 100vh;height: 100svh; color: var(--text);
     flex-direction: column; align-items: stretch; gap: var(--sp-14);
     padding: calc(var(--sp-26) + var(--safe-top)) var(--sp-18) var(--sp-20);
   }
@@ -882,7 +882,7 @@ html[data-theme="light"] #profile, html[data-theme="light"] #discover, html[data
 :root { --nav-h: 78px; }
 #settings[hidden] { display: none; }
 #settings {
-  height: 100svh; overflow-y: auto; scrollbar-width: none;
+  height: 100vh;height: 100svh; overflow-y: auto; scrollbar-width: none;
   background: linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
   padding: calc(var(--sp-10) + var(--safe-top)) var(--sp-16) calc(var(--nav-h) + var(--sp-34) + var(--safe-bottom));
   touch-action: pan-y;
@@ -950,7 +950,7 @@ body[data-view="settings"] #topbar { display: flex; }
 /* v11 search / library / topics ---------- */
 #search[hidden], #library[hidden] { display: none; }
 #search, #library {
-  height: 100svh; overflow-y: auto; scrollbar-width: none; touch-action: pan-y;
+  height: 100vh;height: 100svh; overflow-y: auto; scrollbar-width: none; touch-action: pan-y;
   background: linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
   padding: calc(var(--sp-10) + var(--safe-top)) var(--sp-16) calc(var(--nav-h) + var(--sp-34) + var(--safe-bottom));
 }
@@ -1128,7 +1128,7 @@ body { background: var(--bg-deep); }
 body[data-view="profile"] #topbar { display: none; }
 #feed { background: var(--bg-deep); padding: 0; }
 .card {
-  position: relative; height: 100svh; scroll-snap-align: start;
+  position: relative; height: 100vh;height: 100svh; scroll-snap-align: start;
   display: flex; align-items: center;
   padding: calc(var(--sp-64) + var(--safe-top)) var(--sp-18) calc(var(--sp-20) + var(--safe-bottom));
   background:
@@ -1227,7 +1227,7 @@ body[data-view="profile"] #topbar { display: none; }
 @media (max-height: 500px) {
 .card { padding-top: calc(var(--sp-58) + var(--safe-top)); }
 .card-inner { gap: var(--sp-10); width: min(520px, 100%); }
-.card .media { max-height: 36svh; margin: 0 auto; width: min(100%, 72svh); }
+.card .media { max-height: 36vh;max-height: 36svh; margin: 0 auto; width: min(100%, 72vh);width: min(100%, 72svh); }
 .repo-title { font-size: 22px; }
 .hook { font-size: 14.5px; -webkit-line-clamp: 2; }
 .rail-btn .circle { width: 44px; height: 44px; }
@@ -1345,7 +1345,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 /* Apple sheet (v15) ---------- */
 #sheet {
   display: flex; flex-direction: column; overflow: hidden;
-  max-height: 88dvh; padding: 0;
+  max-height: 88vh;max-height: 88dvh; padding: 0;
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
 }
 #sheet[hidden] { display: none; }
@@ -1580,7 +1580,7 @@ button, a.rail-btn, .work-tile, .author-row, .topic-chip, .chip-indicator, .tab-
 .work-og img { transform: none; }
 }
 /* v18 perf: offscreen cards skip rendering work, fixed height = no CLS */
-.card { content-visibility: auto; contain-intrinsic-size: auto 100svh; }
+.card { content-visibility: auto; contain-intrinsic-size: auto 100vh;contain-intrinsic-size: auto 100svh; }
 .work-tile { content-visibility: auto; contain-intrinsic-size: auto 320px; }
 .topic, .topic-link { min-height: 36px; display: inline-flex; align-items: center; }
 /* v19 topbar indicator hardening + continuous curvature ---------- */
@@ -2051,7 +2051,7 @@ body {
 .profile-topbar { padding-top: var(--sp-4); }
 #sheet { transition: height 440ms var(--ease-snappy), max-height 440ms var(--ease-snappy), border-radius 440ms var(--ease-snappy); }
 #sheet.full {
-  height: 100dvh; max-height: 100dvh; border-radius: 0;
+  height: 100vh;height: 100dvh; max-height: 100vh;max-height: 100dvh; border-radius: 0;
   padding-top: var(--safe-top);
 }
 .star-group-title {
@@ -2091,7 +2091,7 @@ body {
 .card-inner {
   flex: 1; min-height: 0; gap: var(--sp-20);
   justify-content: flex-start;
-  padding-top: clamp(var(--sp-20), 7svh, var(--sp-68));
+  padding-top: clamp(var(--sp-20), 7vh, var(--sp-68));padding-top: clamp(var(--sp-20), 7svh, var(--sp-68));
 }
 .card-info { gap: var(--sp-11); }
 .hook { font-size: 16.5px; line-height: 1.55; }
@@ -2142,7 +2142,7 @@ html[data-theme="light"] .card .media {
   -webkit-mask-image: linear-gradient(180deg, transparent 0, var(--c-76a24952) 112px);
 }
 @media (min-width: 700px) {
-.card-inner { padding-top: clamp(var(--sp-16), 4svh, var(--sp-48)); }
+.card-inner { padding-top: clamp(var(--sp-16), 4vh, var(--sp-48));padding-top: clamp(var(--sp-16), 4svh, var(--sp-48)); }
 }
 @media (max-height: 500px) {
 .card { padding-top: calc(var(--sp-104) + var(--safe-top)); }
@@ -2420,7 +2420,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 #channels { order: 1; }
 .topbar-shell .topbar-actions { order: 2; }
 .card { width: auto; border-left: none; border-right: none; }
-.card-inner { padding-top: clamp(var(--sp-16), 3svh, var(--sp-36)); }
+.card-inner { padding-top: clamp(var(--sp-16), 3vh, var(--sp-36));padding-top: clamp(var(--sp-16), 3svh, var(--sp-36)); }
 }
 /* v31 breakpoints + no liquid glass (松松定版抛弃) ---------- */
 :root { --edge-hl: 0 0 0 transparent; }
@@ -2433,7 +2433,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 }
 @media (min-width: 1024px) {
 #topbar {
-    inset: 0 auto 0 0; width: 248px; height: 100dvh;
+    inset: 0 auto 0 0; width: 248px; height: 100vh;height: 100dvh;
     padding: var(--sp-20) var(--sp-16);
     background: none; backdrop-filter: none; -webkit-backdrop-filter: none;
     mask-image: none; -webkit-mask-image: none;
@@ -2458,14 +2458,14 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
   }
 #feed, #profile, #discover, #settings, #search, #library { padding-left: var(--sp-264); }
 .card { padding-top: var(--sp-28); }
-.card-inner { width: min(700px, 100%); padding-top: clamp(var(--sp-12), 2svh, var(--sp-28)); }
+.card-inner { width: min(700px, 100%); padding-top: clamp(var(--sp-12), 2vh, var(--sp-28));padding-top: clamp(var(--sp-12), 2svh, var(--sp-28)); }
 .rail-actions { right: var(--sp-24); }
 #feed { mask-image: none; -webkit-mask-image: none; }
 }
 @media (min-width: 1440px) {
 #rightRail {
     display: block; position: fixed; right: var(--sp-24); top: var(--sp-20);
-    width: 300px; max-height: calc(100dvh - 40px); overflow-y: auto;
+    width: 300px; max-height: calc(100vh - 40px);max-height: calc(100dvh - 40px); overflow-y: auto;
     z-index: 20; padding: var(--sp-18);
     background: var(--glass); border: 1px solid var(--glass-border);
     border-radius: var(--r-lg); corner-shape: squircle;
@@ -2687,14 +2687,14 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 }
 /* v34 audit loop 3: empty state centered in feed, desk nav order */
 #feed > .empty-state {
-  min-height: calc(100dvh - var(--sp-76)); display: flex; flex-direction: column;
+  min-height: calc(100vh - var(--sp-76));min-height: calc(100dvh - var(--sp-76)); display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center;
   padding: var(--sp-24); margin: 0 auto;
 }
 @media (min-width: 1024px) {
 #deskNav { order: 2; }
 .topbar-shell .topbar-actions { order: 3; }
-#feed > .empty-state { min-height: calc(100dvh - var(--sp-40)); }
+#feed > .empty-state { min-height: calc(100vh - var(--sp-40));min-height: calc(100dvh - var(--sp-40)); }
 }
 /* v34 audit loop 4: three whole capsules fit phone topbar */
 #channels .chip { padding: 0 var(--sp-9); }
@@ -2703,10 +2703,10 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 }
 /* v34 audit loop 5: rail box, guide height, empty center, ellipsis */
 #detailRail { box-sizing: border-box; }
-#feed > .empty-state { min-height: 100dvh; }
+#feed > .empty-state { min-height: 100vh;min-height: 100dvh; }
 .topbar-shell #authBtn:not(:has(img)) { padding-bottom: 0; width: auto; min-width: var(--sp-44); padding-inline: var(--sp-10); }
 @media (min-width: 1024px) {
-#sheet { max-height: calc(100dvh - var(--sp-48)); }
+#sheet { max-height: calc(100vh - var(--sp-48));max-height: calc(100dvh - var(--sp-48)); }
 #sheetBody { overflow-y: auto; }
 }
 /* v34 audit loop 6: detail rail never expands past its column */
@@ -3264,7 +3264,7 @@ input, textarea { font-size: 16px; }
 .btn:active, .chip:active, .work-tile:active, .rail-btn:active .circle { transform: none; }
 }
 /* v46 swipe perf: offscreen cards skip paint; inner layer contained */
-.card { content-visibility: auto; contain-intrinsic-size: auto 100svh; } /* v176: card height is 100svh; dvh placeholder drifted snap points as toolbars collapsed */
+.card { content-visibility: auto; contain-intrinsic-size: auto 100vh;contain-intrinsic-size: auto 100svh; } /* v176: card height is 100svh; dvh placeholder drifted snap points as toolbars collapsed */
 .card-inner { contain: layout paint; }
 #feed { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 /* v47 topbar no-overlap system (松松 2026-12-22 截图: brand g 左下 */
@@ -3359,7 +3359,7 @@ input, textarea { font-size: 16px; }
 .rail-btn .circle { width: 42px; height: 42px; }
 .card-info { min-height: var(--sp-354); }
 }
-.comment-list { display: flex; flex-direction: column; gap: var(--sp-16); padding-bottom: var(--sp-16); min-height: calc(86dvh - 220px); }
+.comment-list { display: flex; flex-direction: column; gap: var(--sp-16); padding-bottom: var(--sp-16); min-height: calc(86vh - 220px);min-height: calc(86dvh - 220px); }
 .comment { display: flex; gap: var(--sp-10); margin-left: calc(var(--depth, 0) * var(--sp-20)); }
 .comment-avatar { width: 32px; height: 32px; border-radius: var(--r-circle); corner-shape: round; flex: none; background: var(--card-2); }
 .comment-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
@@ -3418,9 +3418,9 @@ input, textarea { font-size: 16px; }
 .news-read span { font-size: 17px; line-height: 1; }
 .news-read:active { opacity: 0.6; }
 #sheet.sheet-comments {
-  height: 64dvh; max-height: 64dvh;
+  height: 64vh;height: 64dvh; max-height: 64vh;max-height: 64dvh;
 }
-#sheet.sheet-comments.full { height: 64dvh; max-height: 64dvh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding-top: 0; }
+#sheet.sheet-comments.full { height: 64vh;height: 64dvh; max-height: 64vh;max-height: 64dvh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding-top: 0; }
 #sheet.sheet-comments #sheetBody {
   display: flex; flex-direction: column; overflow: hidden;
   flex: 1; min-height: 0;
@@ -3442,7 +3442,7 @@ input, textarea { font-size: 16px; }
 #sheet.sheet-comments .comment-composer { flex: none; }
 #sheet.sheet-comments .comment-login { flex: none; margin-top: var(--sp-8); }
 @media (min-width: 1024px) {
-#sheet.sheet-comments { height: min(64dvh, 620px); max-height: min(64dvh, 620px); }
+#sheet.sheet-comments { height: min(64vh, 620px);height: min(64dvh, 620px); max-height: min(64vh, 620px);max-height: min(64dvh, 620px); }
 }
 /* GitHub Primer-style spinner: one arc on a muted track, 1s linear; */
 .spinner {
@@ -3577,7 +3577,7 @@ body[data-view="discover"] #topbar, body[data-view="notifications"] #topbar { di
 .card .media { flex: 1 1 auto; min-height: var(--sp-244); }
 .card-info { margin-top: auto; }
 @media (max-width: 1023px) {
-.card-info { min-height: min(var(--sp-354), 44svh); justify-content: flex-end; }
+.card-info { min-height: min(var(--sp-354), 44vh);min-height: min(var(--sp-354), 44svh); justify-content: flex-end; }
 .card-summary { -webkit-line-clamp: 3; }
 }
 @media (max-height: 700px) {
@@ -3932,13 +3932,13 @@ html[data-theme="light"] .carousel .slide::before, html[data-theme="light"] .new
 .card .media {
   flex: none; width: 100%; height: auto;
   aspect-ratio: var(--stage-ar, 1.6);
-  max-height: 46svh; min-height: 0;
+  max-height: 46vh;max-height: 46svh; min-height: 0;
 }
 @media (min-width: 700px) {
-.card .media { max-height: 50svh; }
+.card .media { max-height: 50vh;max-height: 50svh; }
 }
 @media (max-height: 700px) {
-.card .media { max-height: 40svh; }
+.card .media { max-height: 40vh;max-height: 40svh; }
 }
 /* news pending: ONE placeholder per card (title); summary stays */
 .news-summary.tr-pending-quiet {
@@ -3949,11 +3949,11 @@ html[data-theme="light"] .carousel .slide::before, html[data-theme="light"] .new
   animation: trPulse 1.6s ease-in-out infinite;
 }
 /* v117 content-density ONE system (replaces v116 spacer split): */
-.card { --d-ar: 1; --d-stage-max: 46svh; --d-title: 32px; --d-hook: 16.5px;
+.card { --d-ar: 1; --d-stage-max: 46vh;--d-stage-max: 46svh; --d-title: 32px; --d-hook: 16.5px;
   --d-sum: 15px; --d-gap: var(--sp-10); --d-info-top: var(--sp-18); --d-sum-lines: 2; }
-.card.density-sparse { --d-ar: 0.78; --d-stage-max: 54svh; --d-title: 37px;
+.card.density-sparse { --d-ar: 0.78; --d-stage-max: 54vh;--d-stage-max: 54svh; --d-title: 37px;
   --d-hook: 19px; --d-sum: 16.5px; --d-gap: var(--sp-14); --d-info-top: var(--sp-26); --d-sum-lines: 4; }
-.card.density-dense { --d-ar: 1.12; --d-stage-max: 40svh; --d-title: 28px;
+.card.density-dense { --d-ar: 1.12; --d-stage-max: 40vh;--d-stage-max: 40svh; --d-title: 28px;
   --d-hook: 15.5px; --d-sum: 14.5px; --d-gap: var(--sp-8); --d-info-top: var(--sp-14); --d-sum-lines: 2; }
 .card-inner { height: 100%; justify-content: flex-end; padding-top: 0; gap: 0; }
 .card-inner::before { content: ""; flex: 1 1 0; min-height: 0; max-height: var(--sp-56); }
@@ -3969,16 +3969,16 @@ html[data-theme="light"] .carousel .slide::before, html[data-theme="light"] .new
 .density-sparse .topic-chip, .density-sparse .smart-chip { height: 30px; font-size: 13.5px; }
 .rail-actions { bottom: calc(var(--sp-24) + var(--safe-bottom)); }
 @media (max-height: 700px) {
-.card.density-sparse { --d-stage-max: 44svh; --d-title: 32px; --d-hook: 17px; }
+.card.density-sparse { --d-stage-max: 44vh;--d-stage-max: 44svh; --d-title: 32px; --d-hook: 17px; }
 }
 /* v117b density fill: stage absorbs leftover height (contain + */
-.card { --d-stage-max: 54svh; }
-.card.density-sparse { --d-stage-max: 56svh; }
-.card.density-dense { --d-stage-max: 50svh; }
+.card { --d-stage-max: 54vh;--d-stage-max: 54svh; }
+.card.density-sparse { --d-stage-max: 56vh;--d-stage-max: 56svh; }
+.card.density-dense { --d-stage-max: 50vh;--d-stage-max: 50svh; }
 .card-inner::before { flex: 0 0 var(--sp-12); max-height: var(--sp-12); }
 .card .media { flex: 1 1 0; min-height: 0; height: auto; }
 @media (max-height: 700px) {
-.card.density-sparse { --d-stage-max: 50svh; }
+.card.density-sparse { --d-stage-max: 50vh;--d-stage-max: 50svh; }
 }
 /* v118 circle system ONE source (松松: 右上登录/info一个椭圆一个正圆): */
 .topbar-shell #authBtn, .topbar-shell #infoBtn, .icon-btn, .sheet-close, .ptr-indicator {
@@ -4060,17 +4060,17 @@ html[data-theme="light"] .card .media, html[data-theme="light"] .news-media {
 .card.cover-typo.density-dense { --d-gap: var(--sp-14); --d-sum-lines: 4; --d-title: 32px; --d-hook: 17px; }
 .card.cover-typo .card-inner::before { flex: 2 1 0; max-height: var(--sp-132); }
 .card.cover-typo .card-inner::after { flex: 1 1 0; min-height: 0; max-height: var(--sp-64); }
-.card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 38svh; }
+.card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 38vh;max-height: 38svh; }
 .cover-typo .slide-fallback { gap: var(--sp-12); padding: var(--sp-20) var(--sp-28); }
 .cover-typo .slide-fallback .fb-name { font-size: clamp(30px, 7.5vw, 42px); }
 .cover-typo .slide-fallback .fb-hook { font-size: 16px; }
 .cover-typo .info-slide { padding: var(--sp-24) var(--sp-28); gap: var(--sp-14); }
 .cover-typo .info-hook p { font-size: 21px; }
 @media (min-width: 700px) {
-.card.cover-typo .media { max-height: 40svh; }
+.card.cover-typo .media { max-height: 40vh;max-height: 40svh; }
 }
 @media (max-height: 700px) {
-.card.cover-typo .media { max-height: 32svh; }
+.card.cover-typo .media { max-height: 32vh;max-height: 32svh; }
 }
 /* v122 review batch (松松反回顾+追加): */
 @media (max-width: 1023px) {
@@ -4144,7 +4144,7 @@ body { background-attachment: scroll; }
     border-right: 1px solid var(--border);
   }
 .topbar-shell {
-    height: 100dvh; max-width: none; margin: 0;
+    height: 100vh;height: 100dvh; max-width: none; margin: 0;
     flex-direction: column; align-items: stretch; justify-content: flex-start;
     gap: var(--sp-4); padding: var(--sp-22) var(--sp-16) var(--sp-16);
     background: transparent !important; border: none; border-radius: 0;
@@ -4202,11 +4202,11 @@ button, a, .chip, .topic-link, .gallery-item img { cursor: pointer; }
 /* centered dialog, not a phone sheet */
 #sheet {
     inset: 0; margin: auto; height: fit-content;
-    width: min(var(--sp-664), calc(100vw - var(--sp-64))); max-height: calc(100dvh - var(--sp-64));
+    width: min(var(--sp-664), calc(100vw - var(--sp-64))); max-height: calc(100vh - var(--sp-64));max-height: calc(100dvh - var(--sp-64));
     border-radius: var(--rad-26); corner-shape: squircle;
     padding: var(--sp-8) var(--sp-28) var(--sp-26);
   }
-#sheet.sheet-comments { height: min(72dvh, var(--sp-664)); max-height: min(72dvh, var(--sp-664)); }
+#sheet.sheet-comments { height: min(72vh, var(--sp-664));height: min(72dvh, var(--sp-664)); max-height: min(72vh, var(--sp-664));max-height: min(72dvh, var(--sp-664)); }
 .sheet-handle { display: none; }
 .sheet-head { min-height: var(--sp-36); }
 .guide-list { grid-template-columns: 1fr 1fr; gap: var(--sp-4) var(--sp-22); }
@@ -4231,7 +4231,7 @@ button, a, .chip, .topic-link, .gallery-item img { cursor: pointer; }
 @media (min-width: 1024px) {
 .card-inner { justify-content: center; }
 .card-inner::before { flex: 0 0 0; max-height: 0; }
-.card .media, .news-media { max-height: 62svh; }
+.card .media, .news-media { max-height: 62vh;max-height: 62svh; }
 }
 /* v127 松松紧急真修: 图片横滑 + 顶栏遮罩删除. */
 .carousel { touch-action: pan-y; }
@@ -4264,7 +4264,7 @@ button, a, .chip, .topic-link, .gallery-item img { cursor: pointer; }
 .info-meta-row { display: flex; flex-wrap: wrap; gap: var(--sp-8) var(--sp-18);
   font-size: 14px; font-weight: 650; color: var(--muted); }
 @media (min-width: 700px) {
-.card .media, .news-media { flex: none; max-height: 48svh; }
+.card .media, .news-media { flex: none; max-height: 48vh;max-height: 48svh; }
 .card-inner { justify-content: center; }
 .card-inner::before { flex: 0 0 var(--sp-12); max-height: var(--sp-12); }
 .slide-fallback .fb-name { font-size: clamp(34px, 4.5vw, 52px); }
@@ -4284,7 +4284,7 @@ html[lang="en"] .topbar-shell #authBtn:not(:has(img)) {
 }
 @media (min-width: 700px) and (max-width: 1023px) {
 .card-inner { width: min(600px, 100%); }
-.card .media, .news-media { max-height: 42svh; }
+.card .media, .news-media { max-height: 42vh;max-height: 42svh; }
 }
 .info-stats { justify-content: space-evenly; }
 @media (max-width: 1023px) {
@@ -4317,7 +4317,7 @@ html[lang="en"] .topbar-actions { gap: var(--sp-6); }
 .card-inner::before, .card-inner::after { display: none; }
 .card .media, .news-media {
     flex: 1 1 auto; min-height: 0; height: auto;
-    aspect-ratio: auto; max-height: 58svh; width: 100%;
+    aspect-ratio: auto; max-height: 58vh;max-height: 58svh; width: 100%;
   }
 .card-info { flex: none; justify-content: flex-start; padding-right: 0; }
 .card-summary { -webkit-line-clamp: 6; }
@@ -4426,7 +4426,7 @@ button.topic-chip:hover, button.topic-link:hover, .discover-chip[data-topic]:hov
   background: var(--topic-bg-hover); color: var(--topic-fg-hover);
 }
 @media (min-width: 1024px) {
-.card.cover-typo .news-media { aspect-ratio: 2 / 1; max-height: 46svh; }
+.card.cover-typo .news-media { aspect-ratio: 2 / 1; max-height: 46vh;max-height: 46svh; }
 }
 .news-fallback .news-fb-title { -webkit-line-clamp: 4; }
 /* v133 full-site audit batch: desktop secondary pages never under */
@@ -4436,7 +4436,7 @@ body:not([data-view="home"]) #detailRail { display: none !important; }
 .settings-card .segmented { flex-wrap: wrap; overflow-x: visible; row-gap: var(--sp-4); }
 .settings-card .segmented button { flex: 1 1 auto; }
 @media (min-width: 700px) {
-.card.cover-typo .media { max-height: 42svh; }
+.card.cover-typo .media { max-height: 42vh;max-height: 42svh; }
 }
 /* v133 motion system (apple-motion): no hard cuts anywhere. */
 @keyframes rail-in {
@@ -4520,7 +4520,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: flex-start !import
    pill + segmented selected contrast (松松: 多端一起改/密度低) */
 @media (min-width: 700px) {
   .card.cover-typo .card-inner { justify-content: center; }
-  .card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 46svh; }
+  .card.cover-typo .media { flex: none; aspect-ratio: 1.6; max-height: 46vh;max-height: 46svh; }
   .cover-typo .slide-fallback .fb-name { font-size: clamp(38px, 4.6vw, 56px); }
   .cover-typo .slide-fallback .fb-hook { font-size: 18px; max-width: 34em; }
 }
@@ -4560,12 +4560,12 @@ body[data-view="discover"] .discover-chip[data-topic] {
    derived from height cap, never stretched) + discover chips pill */
 .card.cover-typo .media {
   flex: none; aspect-ratio: 1.6; height: auto;
-  width: min(100%, calc(38svh * 1.6)); max-height: 38svh;
+  width: min(100%, calc(38vh * 1.6));width: min(100%, calc(38svh * 1.6)); max-height: 38vh;max-height: 38svh;
   margin-inline: auto;
 }
 @media (min-width: 700px) {
   .card.cover-typo .media {
-    width: min(100%, calc(42svh * 1.6)); max-height: 42svh;
+    width: min(100%, calc(42vh * 1.6));width: min(100%, calc(42svh * 1.6)); max-height: 42vh;max-height: 42svh;
   }
 }
 .discover-channels .chip {
@@ -4579,7 +4579,7 @@ body[data-view="discover"] .discover-chip[data-topic] {
   .card .card-inner { justify-content: center; }
   .card .media {
     flex: none; aspect-ratio: 1.6; height: auto;
-    width: min(100%, calc(48svh * 1.6)); max-height: 48svh;
+    width: min(100%, calc(48vh * 1.6));width: min(100%, calc(48svh * 1.6)); max-height: 48vh;max-height: 48svh;
     margin-inline: auto;
   }
 }
@@ -4626,7 +4626,7 @@ body[data-view="discover"] .discover-chip[data-topic] {
 .md-body .md-math-block { font-family: Georgia, "Times New Roman", serif; font-style: italic;
   text-align: center; overflow-x: auto; padding: var(--sp-12); margin: var(--sp-8) 0;
   background: var(--card-2); border: 1px solid var(--border); border-radius: var(--r-md); }
-.md-body .md-video { display: block; width: 100%; max-height: 70svh; margin: var(--sp-8) 0;
+.md-body .md-video { display: block; width: 100%; max-height: 70vh;max-height: 70svh; margin: var(--sp-8) 0;
   background: var(--card-2); border: 1px solid var(--card-edge); border-radius: var(--r-md); }
 .md-body img.md-img-left { float: left; margin: 0 var(--sp-12) var(--sp-8) 0; }
 .md-body img.md-img-right { float: right; margin: 0 0 var(--sp-8) var(--sp-12); }
@@ -4849,17 +4849,17 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 /* v185 audit batch: gesture watchdog, keyboard, focusable media */
 /* v185 keyboard + focusable media */
 :root { --kb: 0px; }
-#sheet { bottom: var(--kb); max-height: calc(88dvh - var(--kb)); }
+#sheet { bottom: var(--kb); max-height: calc(88vh - var(--kb));max-height: calc(88dvh - var(--kb)); }
 .media[role="button"]:focus-visible, .repo-title[role="button"]:focus-visible,
 .gallery-item img:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* v186 audit batch: keyboard sheet specificity (v185 rule lost to
    .sheet-comments/.full (1,1,0) and pushed title off-screen) */
 #sheet.sheet-comments, #sheet.sheet-comments.full {
-  height: min(64dvh, 620px, calc(100dvh - var(--kb) - var(--safe-top, 0px)));
-  max-height: min(64dvh, 620px, calc(100dvh - var(--kb) - var(--safe-top, 0px)));
+  height: min(64vh, 620px, calc(100vh - var(--kb) - var(--safe-top, 0px)));height: min(64dvh, 620px, calc(100dvh - var(--kb) - var(--safe-top, 0px)));
+  max-height: min(64vh, 620px, calc(100vh - var(--kb) - var(--safe-top, 0px)));max-height: min(64dvh, 620px, calc(100dvh - var(--kb) - var(--safe-top, 0px)));
 }
-#sheet.full { height: calc(100dvh - var(--kb)); max-height: calc(100dvh - var(--kb)); }
+#sheet.full { height: calc(100vh - var(--kb));height: calc(100dvh - var(--kb)); max-height: calc(100vh - var(--kb));max-height: calc(100dvh - var(--kb)); }
 @media (min-width: 1024px) { #sheet { bottom: 0; } }
 
 /* v187 audit batch: profile section note reuses .list-note; no new visual surface. */
@@ -4878,7 +4878,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
    height, so >1 screen of notifications was unreachable (body
    overflow hidden). Selector list must mirror VIEW_ELS. */
 #profile, #discover, #settings, #search, #library, #notifications {
-  height: 100svh; overflow-y: auto; scrollbar-width: none; touch-action: pan-y;
+  height: 100vh;height: 100svh; overflow-y: auto; scrollbar-width: none; touch-action: pan-y;
 }
 
 /* v193 landscape safe-area system: --safe-left/right existed but
@@ -4903,7 +4903,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
      rail vertical at the safe right edge — never portrait stacked
      into 390px of height (media cropped, info clipped). */
   .card { flex-direction: row; align-items: stretch; padding-top: calc(var(--sp-58) + var(--safe-top)); padding-bottom: calc(var(--sp-12) + var(--safe-bottom)); }
-  .card-inner { flex: 1 1 auto; flex-direction: row; align-items: stretch; gap: var(--sp-20); width: 100%; height: calc(100svh * 0.82); max-height: calc(100svh * 0.82); min-height: 0; padding-right: 0; }
+  .card-inner { flex: 1 1 auto; flex-direction: row; align-items: stretch; gap: var(--sp-20); width: 100%; height: calc(100vh * 0.82);height: calc(100svh * 0.82); max-height: calc(100vh * 0.82);max-height: calc(100svh * 0.82); min-height: 0; padding-right: 0; }
   .card-inner::before, .card-inner::after { content: none; }
   .card .media { flex: 1.15 1 0; width: auto; min-width: 0; height: auto; max-height: none; aspect-ratio: auto; align-self: stretch; }
   .card-info { flex: 1 1 0; width: auto; min-width: 0; margin-top: 0; gap: var(--sp-6); min-height: 0; justify-content: center; padding-right: calc(var(--sp-64) + var(--safe-right)); }
@@ -4913,7 +4913,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
   .rail-actions { position: absolute; flex-direction: column; width: auto; margin: 0; right: calc(var(--sp-10) + var(--safe-right)); bottom: calc(var(--sp-12) + var(--safe-bottom)); gap: var(--sp-2); }
   .rail-btn { height: auto; min-height: 0; }
   .rail-btn .label { display: block; font-size: 11px; }
-  #sheet.sheet-comments, #sheet.sheet-comments.full { height: min(86dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); max-height: min(86dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); }
+  #sheet.sheet-comments, #sheet.sheet-comments.full { height: min(86vh, calc(100vh - var(--kb) - var(--safe-top, 0px)));height: min(86dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); max-height: min(86vh, calc(100vh - var(--kb) - var(--safe-top, 0px)));max-height: min(86dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); }
 }
 
 /* v194 internal thresholds never surface: starred-echo cap toast removed (logic only) */
@@ -4927,7 +4927,7 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 .sheet-close { right: calc(var(--sp-10) + var(--safe-right)); }
 #detailRail { padding-right: calc(var(--sp-20) + var(--safe-right)); }
 @media (min-width: 700px) and (max-width: 1023px) and (max-height: 700px) and (min-height: 501px) {
-  .card .media { max-height: min(48svh, calc(100svh - var(--sp-316))); }
+  .card .media { max-height: min(48vh, calc(100vh - var(--sp-316)));max-height: min(48svh, calc(100svh - var(--sp-316))); }
   .card-summary { -webkit-line-clamp: 2; }
 }
 
@@ -4976,7 +4976,7 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
    - topbar return to home was a display hard cut */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
   .card { padding-top: calc(var(--sp-76) + var(--safe-top)); }
-  .card-inner { height: calc(100svh - var(--sp-88) - var(--safe-top)); max-height: calc(100svh - var(--sp-88) - var(--safe-top)); }
+  .card-inner { height: calc(100vh - var(--sp-88) - var(--safe-top));height: calc(100svh - var(--sp-88) - var(--safe-top)); max-height: calc(100vh - var(--sp-88) - var(--safe-top));max-height: calc(100svh - var(--sp-88) - var(--safe-top)); }
   .rail-actions { gap: var(--sp-2) !important; }
   .rail-btn { height: auto !important; min-height: 0; }
 }
@@ -5114,8 +5114,8 @@ html[lang="en"] .topbar-shell { padding-left: calc(var(--sp-10) + var(--safe-lef
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
   .card { padding-bottom: calc(var(--sp-16) + var(--safe-bottom)); }
   .card .media, .news-media {
-    height: calc(100svh - var(--sp-88) - var(--sp-16) - var(--safe-top) - var(--safe-bottom));
-    max-height: calc(100svh - var(--sp-88) - var(--sp-16) - var(--safe-top) - var(--safe-bottom));
+    height: calc(100vh - var(--sp-88) - var(--sp-16) - var(--safe-top) - var(--safe-bottom));height: calc(100svh - var(--sp-88) - var(--sp-16) - var(--safe-top) - var(--safe-bottom));
+    max-height: calc(100vh - var(--sp-88) - var(--sp-16) - var(--safe-top) - var(--safe-bottom));max-height: calc(100svh - var(--sp-88) - var(--sp-16) - var(--safe-top) - var(--safe-bottom));
     flex: 1.15 1 0; min-width: 0; align-self: flex-start;
   }
 }
@@ -5140,8 +5140,8 @@ html.perf-lite .card .media, html.perf-lite #sheet, html.perf-lite .news-media {
 html.perf-lite body { background-image: none !important; }
 
 /* v210 sheet detent: detail/news open half (72dvh), drag up full */
-#sheet.sheet-detail:not(.full) { height: min(72dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); max-height: min(72dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); }
-@media (min-width: 1024px) { #sheet.sheet-detail:not(.full) { height: auto; max-height: calc(100dvh - var(--sp-64)); } }
+#sheet.sheet-detail:not(.full) { height: min(72vh, calc(100vh - var(--kb) - var(--safe-top, 0px)));height: min(72dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); max-height: min(72vh, calc(100vh - var(--kb) - var(--safe-top, 0px)));max-height: min(72dvh, calc(100dvh - var(--kb) - var(--safe-top, 0px))); }
+@media (min-width: 1024px) { #sheet.sheet-detail:not(.full) { height: auto; max-height: calc(100vh - var(--sp-64));max-height: calc(100dvh - var(--sp-64)); } }
 @media (min-width: 700px) { .rail-actions { width: auto; } .rail-btn { width: auto; min-width: 0; } }
 
 /* v211 audit batch: install gate, homepage gate, retry max, pool collapse */
@@ -5186,10 +5186,10 @@ a.author-row { text-decoration:none; color:inherit; }
      the cover (that pushed media bottom back onto the avatar) */
   .card-inner::before { flex: 0 0 0; max-height: 0; }
   .card-inner::after { flex: 1 1 0; }
-  .card .media { max-height: calc(100svh - var(--sp-316) - var(--sp-140) - var(--sp-16)); }
+  .card .media { max-height: calc(100vh - var(--sp-316) - var(--sp-140) - var(--sp-16));max-height: calc(100svh - var(--sp-316) - var(--sp-140) - var(--sp-16)); }
 }
 @media (max-width: 699px) and (max-height: 700px) {
-  .card .media { max-height: 32dvh; }
+  .card .media { max-height: 32vh;max-height: 32dvh; }
   .rail-actions { gap: var(--sp-8); }
   .rail-btn .circle { width: var(--sp-44); height: var(--sp-44); }
   .rail-avatar-btn { width: var(--sp-40); height: var(--sp-40); }
@@ -5235,7 +5235,7 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
 }
 /* poster detent: image capped so actions stay on screen */
 .poster-img, .poster-skeleton {
-  max-height: 52dvh; width: auto; max-width: min(100%, 340px);
+  max-height: 52vh;max-height: 52dvh; width: auto; max-width: min(100%, 340px);
 }
 /* settings: every row reserves the 20px icon slot */
 .settings-row, .settings-row-btn { display: flex; align-items: center; }
@@ -5284,8 +5284,8 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
     align-items: center; }
   .card-inner::before, .card-inner::after { content: none; }
   .card .media { width: 100%; min-width: 0; justify-self: stretch;
-    height: min(100%, calc(100svh - var(--sp-104)));
-    max-height: calc(100svh - var(--sp-104)); aspect-ratio: auto;
+    height: min(100%, calc(100vh - var(--sp-104)));height: min(100%, calc(100svh - var(--sp-104)));
+    max-height: calc(100vh - var(--sp-104));max-height: calc(100svh - var(--sp-104)); aspect-ratio: auto;
     align-self: center; }
   .card-info { padding-right: var(--sp-76); margin-top: 0;
     justify-content: center; gap: var(--sp-8); min-width: 0; }
@@ -5302,7 +5302,7 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
 
 /* v220 frontend audit P1 */
 @media (max-width: 699px) and (orientation: portrait) {
-  .card .media { min-height: min(34svh, calc((100vw - var(--sp-32)) / 2.2)); }
+  .card .media { min-height: min(34vh, calc((100vw - var(--sp-32)) / 2.2));min-height: min(34svh, calc((100vw - var(--sp-32)) / 2.2)); }
 }
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
   .rail-actions { width: calc(var(--sp-64) + var(--sp-4)); }
@@ -5380,7 +5380,7 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
     justify-content: flex-start; gap: var(--sp-20);
   }
   .card .media, .news-media {
-    max-height: 51svh; width: min(100%, calc(51svh * 1.6));
+    max-height: 51vh;max-height: 51svh; width: min(100%, calc(51vh * 1.6));width: min(100%, calc(51svh * 1.6));
   }
   .rail-actions { margin-top: var(--sp-20); }
 }
@@ -5388,13 +5388,13 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
   .card { justify-content: center; }
   .card-inner { height: auto; flex: none; }
   .card .media, .news-media {
-    max-height: 58svh; width: min(100%, calc(58svh * 1.6));
+    max-height: 58vh;max-height: 58svh; width: min(100%, calc(58vh * 1.6));width: min(100%, calc(58svh * 1.6));
     margin-inline: auto;
   }
 }
 @media (min-width: 1900px) {
   .card .media, .news-media {
-    max-height: 60svh; width: min(100%, calc(60svh * 1.6));
+    max-height: 60vh;max-height: 60svh; width: min(100%, calc(60vh * 1.6));width: min(100%, calc(60svh * 1.6));
   }
 }
 /* v226 logo full-word 800 serif everywhere, no single-g */
@@ -5430,7 +5430,7 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
   .card { padding-bottom: calc(var(--sp-28) + var(--safe-bottom)); }
 }
 @media (max-width: 699px) and (orientation: portrait) {
-  .card .media { max-height: calc(100svh - var(--sp-316) - var(--sp-140) - var(--sp-32)); }
+  .card .media { max-height: calc(100vh - var(--sp-316) - var(--sp-140) - var(--sp-32));max-height: calc(100svh - var(--sp-316) - var(--sp-140) - var(--sp-32)); }
 }
 @media (max-width: 380px) {
   #channels .chip { padding-inline: var(--sp-6); font-size: 13.5px; }
@@ -5475,7 +5475,7 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
   .channels-wrap { min-width: 0; flex: 1 1 auto; overflow: hidden; }
 }
 .gitcode-feed {
-  height: 100svh; overflow-y: auto; scrollbar-width: none;
+  height: 100vh;height: 100svh; overflow-y: auto; scrollbar-width: none;
   width: min(720px, 100%); margin: 0 auto;
   padding: calc(var(--sp-96) + var(--safe-top)) var(--sp-16)
     calc(var(--sp-40) + var(--safe-bottom));
@@ -5582,7 +5582,7 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
 #sheetBody .detail-meta .detail-repo { flex: 0 1 auto; min-width: 0; }
 #sheetBody .sheet-actions { position: static; margin-top: auto; padding-top: var(--sp-16); }
 #sheetBody .gallery { margin-bottom: var(--sp-16); }
-#sheetBody .gallery-item img, #sheetBody .gallery-item video { max-height: 46dvh; object-fit: contain; }
+#sheetBody .gallery-item img, #sheetBody .gallery-item video { max-height: 46vh;max-height: 46dvh; object-fit: contain; }
 .readme-fold { margin-top: var(--sp-14); border-top: 1px solid var(--border); padding-top: var(--sp-12); }
 .readme-fold > summary { cursor: pointer; font-weight: 700; font-size: 14px; min-height: var(--sp-44); display: flex; align-items: center; list-style: none; }
 .readme-fold > summary::-webkit-details-marker { display: none; }
@@ -5777,7 +5777,7 @@ html[lang^="en"] .news-actions .btn .ic { width: var(--sp-16); height: var(--sp-
 }
 .topbar-shell { background: transparent; border-color: transparent; box-shadow: none;
   backdrop-filter: none; -webkit-backdrop-filter: none; }
-.news-media.news-noimg { aspect-ratio: 2 / 1; flex: none; max-height: 36svh;
+.news-media.news-noimg { aspect-ratio: 2 / 1; flex: none; max-height: 36vh;max-height: 36svh;
   background: color-mix(in srgb, var(--amb-a) 42%, var(--card-face)); }
 .news-fallback .news-fb-title { font-family: inherit; font-size: clamp(18px, 5vw, 21px);
   font-weight: 750; line-height: 1.35; -webkit-line-clamp: 3; text-wrap: balance; }
@@ -6410,7 +6410,7 @@ body:not(.view-switching) .settings-wrap{animation:none}
 }
 @media (orientation:landscape) and (min-width:600px) and (max-width:1023px) and (min-height:501px) and (max-height:900px){
   .card-inner{display:flex;flex-direction:column;height:100%;min-height:0}
-  .card .media,.news-media{flex:none;aspect-ratio:auto;height:42svh;min-height:180px}
+  .card .media,.news-media{flex:none;aspect-ratio:auto;height:42vh;height:42svh;min-height:180px}
   .card-info{flex:none;margin-top:auto}
   .card .hook,.card .card-summary{-webkit-line-clamp:2}
 }
@@ -6608,3 +6608,237 @@ body.view-switching .settings-card,body.view-switching .menu-list{
   .info-slide:not(:has(.smart-does)) .info-topics{display:flex;flex-wrap:nowrap;overflow:hidden}
   .info-slide:not(:has(.smart-does)) .topic-chip{white-space:nowrap}
 }
+
+/* v270 potential-bug adaptation sweep (lesson of the v269 3-button
+   nav bar: the environment you did not test is the one that breaks).
+   - Short portrait (SE-class Safari svh~553, split-screen half,
+     Slide Over): media min-height:150px beat the max-height budget
+     and the info rows clipped off the bottom with no scroll path.
+     Media floor now yields; below 700px the summary drops to one
+     line so stats/tags/share always stay on screen.
+   - Sheet heights move dvh->svh: Safari toolbar shrink/grow was
+     resizing the sheet live while reading comments.
+   - iPad/fold landscape (>=1024 coarse pointer) keeps the keyboard
+     lift; width alone no longer decides.
+   - Toast/loading ride above the keyboard; composer drops the
+     home-indicator gap while the keyboard is up.
+   - Landscape sheet safe-area counted once (padding), not twice
+     (margin + padding).
+   - forced-colors and a global reduced-motion floor; hover only
+     where hover exists. */
+@media (max-width:1023px) and (orientation:portrait){
+  .card .media,.news-media{min-height:min(150px,calc(100vh - var(--safe-top) - var(--safe-bottom) - 450px));min-height:min(150px,calc(100svh - var(--safe-top) - var(--safe-bottom) - 450px))}
+}
+@media (max-width:1023px) and (orientation:portrait) and (max-height:700px){
+  .card .card-summary{-webkit-line-clamp:1}
+  .card .media,.news-media{min-height:min(110px,calc(100vh - var(--safe-top) - var(--safe-bottom) - 430px));min-height:min(110px,calc(100svh - var(--safe-top) - var(--safe-bottom) - 430px))}
+}
+#sheet{max-height:calc(88vh - var(--kb));max-height:calc(88svh - var(--kb))}
+#sheet.sheet-comments,#sheet.sheet-comments.full{height:min(64vh,620px,calc(100vh - var(--kb) - var(--safe-top,0px)));height:min(64svh,620px,calc(100svh - var(--kb) - var(--safe-top,0px)));max-height:min(64vh,620px,calc(100vh - var(--kb) - var(--safe-top,0px)));max-height:min(64svh,620px,calc(100svh - var(--kb) - var(--safe-top,0px)))}
+#sheet.full{height:calc(100vh - var(--kb));height:calc(100svh - var(--kb));max-height:calc(100vh - var(--kb));max-height:calc(100svh - var(--kb))}
+#sheet.sheet-detail:not(.full){max-height:min(72vh,calc(100vh - var(--kb) - var(--safe-top,0px)));max-height:min(72svh,calc(100svh - var(--kb) - var(--safe-top,0px)))}
+@media (min-width:1024px) and (pointer:coarse){#sheet{bottom:var(--kb)}}
+@media (max-width:1023px){#sheet{margin-left:0;margin-right:0}}
+@media (min-width:760px) and (max-width:1023px){#sheet{margin-left:calc(var(--sp-280) * -1)}}
+#toast{bottom:calc(var(--nav-h) + var(--sp-26) + var(--safe-bottom) + var(--kb))}
+#loading{bottom:calc(var(--nav-h) + var(--sp-18) + var(--safe-bottom) + var(--kb))}
+.comment-composer{padding-bottom:calc(var(--sp-10) + max(0px,calc(var(--safe-bottom) - var(--kb))))}
+@media (hover:none){
+  .topic-chip:hover,.follow-pill:hover,.rail-btn:hover,.channel:hover{filter:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .spin,.spinner{animation-duration:1s!important;animation-iteration-count:infinite!important}
+}
+@media (forced-colors:active){
+  .topic-chip,.follow-pill,.channel,.rail-btn,.segmented button{border:1px solid ButtonText}
+  .channel[aria-selected="true"],.segmented button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
+  #sheet,.card{border:1px solid CanvasText}
+}
+
+/* v270 wave2 (desktop/content audit): short desktop windows clip the
+   same way short phones did; 1024-1279 detail rail was resurrected
+   over its own hide rule squeezing the card; print/RTL/long-word/
+   color-mix fallbacks were absent entirely. */
+@media (min-width:1024px) and (max-height:820px){
+  .card .media,.news-media{min-height:min(160px,calc(100vh - 430px));min-height:min(160px,calc(100svh - 430px))}
+}
+@media (min-width:1024px) and (max-height:560px){
+  .card-summary{display:none}
+  .card .media,.news-media{min-height:0}
+  .topbar-shell{overflow-y:auto}
+}
+@media (min-width:1024px) and (max-width:1279px){
+  #detailRail{display:none}
+  #feed{padding-right:var(--sp-24)}
+}
+.detail-rail-title{overflow-wrap:anywhere}
+.hook,.card-summary,.news-title,.news-summary,.profile-bio,.work-desc{overflow-wrap:break-word}
+.hook,.card-summary,.detail-rail-hook,.comment-body,.news-summary,.md-body p,.md-body li{unicode-bidi:plaintext}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC","Microsoft YaHei","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+@supports not (color:color-mix(in srgb,red,blue)){
+  body{background:var(--bg-deep)}
+  .card{background:var(--card)}
+  #sheet{background:var(--sheet)}
+  #detailRail{background:var(--bg-deep)}
+  .topbar-shell{background:var(--bg)}
+}
+@media print{
+  #topbar,#deskNav,#detailRail,.rail-actions,#sheetBackdrop,.sheet-close,#toast,#loading{display:none!important}
+  body{overflow:visible;background:white;color:black}
+  #feed{display:none}
+  #sheet{position:static;max-height:none;overflow:visible;box-shadow:none;background:white;color:black}
+  #sheetBody{overflow:visible}
+  #sheetBody h2,#sheetBody h3,.md-body img{break-inside:avoid}
+}
+/* v270 wave2 density: desktop smart plate with sparse content sat at
+   41% coverage (screenshot gate, parcel card) — type and rhythm step
+   up on wide containers instead of leaving the plate half empty. */
+@container (min-width:560px){
+  .info-smart .smart-does{font-size:40px;line-height:1.5}
+  .smart-meta{font-size:20px}
+  .info-slide{gap:var(--sp-40)}
+  .info-smart .topic-chip{min-height:48px;height:48px;font-size:17px}
+  .install-cmd code{font-size:16px}
+}
+
+/* v270 star list tools: search + sort + language chips above the
+   same work-tile grid history/later use. */
+.stars-tools{display:flex;flex-direction:column;gap:var(--sp-12);margin-bottom:var(--sp-16)}
+.stars-tools input[type="search"]{width:100%;min-height:48px;padding:0 var(--sp-16);
+  border-radius:var(--r-lg);border:1px solid var(--border);background:var(--card);
+  color:var(--text);font-size:16px}
+.stars-langs{margin:0}
+.stars-sort{width:100%}
+
+/* v270 fixture clip: a tall smart plate on a short phone overflowed
+   both edges (centered flex). Safe centering + a mid-height tier
+   keep every row inside the plate. */
+.info-slide{justify-content:safe center;overflow:hidden}
+@container (max-height:460px) and (max-width:560px){
+  .info-slide{gap:var(--sp-10);padding:var(--sp-16) var(--sp-20)}
+  .info-smart .smart-does{font-size:18px;line-height:1.45;-webkit-line-clamp:3}
+  .info-smart .info-topics{display:none}
+  .smart-meta{font-size:14px;max-height:22px;flex-wrap:nowrap;overflow:hidden}
+  .install-cmd{padding:var(--sp-10) var(--sp-76) var(--sp-10) var(--sp-14)}
+  .install-cmd code{font-size:14px;line-height:1.5}
+}
+
+/* v270 sparse smart plate (no install command): the plate carries
+   itself with bigger type and visible topics instead of collapsing
+   to a label and a meta row. */
+.info-slide.info-sparse{gap:var(--sp-20)}
+.info-slide.info-sparse .smart-does{font-size:24px;line-height:1.55;-webkit-line-clamp:6}
+.info-slide.info-sparse .info-topics{display:flex}
+@container (min-width:560px){
+  .info-slide.info-sparse .smart-does{font-size:44px}
+}
+/* v270 skip-link: hidden by visibility too, not transform alone —
+   a settled/focused state could leave the white pill on screen. */
+.skip-link{visibility:hidden}
+.skip-link:focus-visible{visibility:visible}
+
+/* v270 topbar blur mask, visible edition (松松: 顶栏模糊遮罩
+   怎么还没加回来). It WAS in the code since v252, but nobody
+   could ever see it: at rest the bar floats over flat ambient
+   (blurring a uniform wash is invisible), and the one moment
+   content passes underneath — feed scrolling — body.feed-
+   scrolling switched the blur OFF for frame rate. The mask also
+   ended at the bar's own bottom edge, so there was no fade zone
+   below it. System now: the blur lives on a dedicated mask
+   layer (#topbar::before) extending 108px from the top (safe-
+   top included), solid through the bar, fading out below it;
+   scrolling never disables it; perf-lite (Android) keeps the
+   gradient fade and drops only the backdrop blur. The bar
+   itself carries no background/mask/backdrop anymore — its own
+   mask would clip the extended layer. Desktop sidebar (>1023)
+   untouched. */
+@media (max-width:1023px){
+  #topbar{background:none!important;backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+    mask-image:none!important;-webkit-mask-image:none!important}
+  #topbar::before{content:"";position:absolute;left:0;right:0;top:0;
+    height:calc(var(--safe-top) + 108px);z-index:-1;pointer-events:none;
+    background:linear-gradient(180deg,
+      color-mix(in srgb,var(--amb-b) 74%,transparent) 0%,
+      color-mix(in srgb,var(--amb-b) 50%,transparent) 55%,
+      transparent 100%);
+    backdrop-filter:blur(24px) saturate(1.5);
+    -webkit-backdrop-filter:blur(24px) saturate(1.5);
+    mask-image:linear-gradient(180deg,var(--c-76a24952) calc(var(--safe-top) + 58px),transparent 100%);
+    -webkit-mask-image:linear-gradient(180deg,var(--c-76a24952) calc(var(--safe-top) + 58px),transparent 100%)}
+  html[data-theme="light"] #topbar{background:none!important}
+  html[data-theme="light"] #topbar::before{
+    background:linear-gradient(180deg,
+      color-mix(in srgb,var(--amb-b) 62%,transparent) 0%,
+      color-mix(in srgb,var(--amb-b) 38%,transparent) 55%,
+      transparent 100%)}
+  html.perf-lite #topbar::before{backdrop-filter:none;
+    -webkit-backdrop-filter:none}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1023px){
+  #topbar::before{height:calc(var(--safe-top) + 96px);
+    mask-image:linear-gradient(180deg,var(--c-76a24952) calc(var(--safe-top) + 46px),transparent 100%);
+    -webkit-mask-image:linear-gradient(180deg,var(--c-76a24952) calc(var(--safe-top) + 46px),transparent 100%)}
+}
+
+/* v270 topbar mask straight band, underline unclipped (松松:
+   一加模糊小横条就被裁切，遮罩做成椭圆的). Measured root:
+   the blur layer itself was already a full-width linear band,
+   but #channels still carried pill-era border-radius:999px
+   (v48 list) with overflow-x:auto/overflow-y:hidden, so its
+   clip region was a stadium/ellipse-ended box. The active
+   underline rests 4px from the strip's left edge and 9px from
+   its bottom — outside the 26px end-cap circle — so its left
+   head was sliced diagonally by the arc. System: every topbar
+   clip/mask surface is a straight rectangle. Channel strip and
+   its wrap have zero radius, the blur mask layer is explicitly
+   square-cornered full-width linear-only (no radial, no
+   ellipse), and the underline sits above the mask layer. */
+@media (max-width:1023px){
+  #channels,.channels-wrap{border-radius:0;corner-shape:square}
+  #topbar::before{border-radius:0;corner-shape:square}
+  #channels .chip-indicator{z-index:2}
+}
+
+/* v270 short-stage sparse plate: topics yield before anything
+   clips (screenshot gate fixture, pool rotation exposed it:
+   info-topics 43px past the slide bottom at 360x640). The
+   sparse-plate topics rule out-specified the short-container
+   hide rule; same specificity here, later wins. */
+@container (max-height:460px) and (max-width:560px){
+  .info-slide.info-sparse{gap:var(--sp-12);padding:var(--sp-16) var(--sp-20)}
+  .info-slide.info-sparse .smart-does{font-size:22px;line-height:1.5;-webkit-line-clamp:3}
+  .info-slide.info-sparse .topic-chip{min-height:40px;height:40px}
+  .info-slide.info-sparse .info-topics{display:flex;flex-wrap:nowrap;overflow:hidden}
+}
+@container (max-height:340px){
+  .info-slide.info-sparse{gap:var(--sp-10);padding:var(--sp-14) var(--sp-20)}
+  .info-slide.info-sparse .smart-does{font-size:19px;line-height:1.45;-webkit-line-clamp:2}
+  .info-slide.info-sparse .info-topics{display:flex;flex-wrap:nowrap;overflow:hidden}
+}
+/* community QR codes: guide + settings — Apple HIG inset grouped list
+   (松松: 按照苹果规范审美). 8pt grid, 16pt margins, grouped material
+   (light white / dark #1c1c1e), 10pt group radius, hairline separators
+   inset to the text column, type 17 semibold / 17 body / 13 footnote. */
+html[data-theme="dark"] { --qr-group: #1c1c1e; --qr-code-bg: #ffffff; --qr-sep: rgba(84,84,88,0.65); }
+html[data-theme="light"] { --qr-group: #ffffff; --qr-code-bg: #ffffff; --qr-sep: rgba(60,60,67,0.18); }
+.qr-block { margin-top: var(--sp-24); text-align: left; letter-spacing: 0; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang SC", sans-serif; }
+html[data-theme] .settings-card:has(> .qr-block) { padding: 0; border: 0; background: transparent; box-shadow: none; overflow: visible; border-radius: var(--r-xl); corner-shape: squircle; }
+.settings-card .qr-block { margin-top: 0; }
+.qr-head { padding: 0 var(--sp-16); margin-bottom: var(--sp-8); }
+.qr-title { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; color: var(--text); letter-spacing: 0; }
+.qr-save { margin: var(--sp-4) 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); letter-spacing: 0; }
+.qr-save-top { padding: 0 var(--sp-16); margin: 0 0 var(--sp-8); }
+.qr-grid { overflow: hidden; border: 1px solid var(--qr-sep); border-radius: var(--r-xl); corner-shape: squircle; background: var(--qr-group); }
+.qr-item { position: relative; display: flex; align-items: center; gap: var(--sp-16); margin: 0; padding: var(--sp-12) var(--sp-16); }
+.qr-item + .qr-item::before { content: ""; position: absolute; top: 0; right: 0; left: calc(var(--sp-16) + var(--sp-72) + var(--sp-16)); height: 1px; background: var(--qr-sep); }
+/* padding 8px guard: 18px radius clips white padding only, never code modules */
+.qr-item img { flex: none; display: block; width: 72px; height: 72px; object-fit: contain; padding: var(--sp-8); box-sizing: border-box; background: var(--qr-code-bg); border-radius: var(--r-md); corner-shape: squircle; -webkit-touch-callout: default; -webkit-user-select: none; user-select: none; }
+.qr-item.qr-expired img { opacity: 0.35; filter: grayscale(1); }
+.qr-item.qr-broken img { visibility: hidden; }
+.qr-item figcaption { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.qr-name { font-size: 17px; font-weight: 400; line-height: 1.35; color: var(--text); letter-spacing: 0; white-space: nowrap; }
+.qr-sub { font-size: 13px; line-height: 1.45; color: var(--muted); letter-spacing: 0; white-space: nowrap; }
+@media (max-width: 380px) { .qr-item { gap: var(--sp-12); padding: var(--sp-12); } .qr-item + .qr-item::before { left: calc(var(--sp-12) + var(--sp-64) + var(--sp-12)); } .qr-item img { width: 64px; height: 64px; } .qr-head, .qr-save-top { padding: 0 var(--sp-12); } }
+@media (min-width: 720px) { .qr-item { padding: var(--sp-16); } .qr-item img { width: 80px; height: 80px; } .qr-item + .qr-item::before { left: calc(var(--sp-16) + var(--sp-72) + var(--sp-8) + var(--sp-16)); } }

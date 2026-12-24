@@ -3,9 +3,9 @@
    the shell sat at v158 while the page moved to v161, so an offline
    load could pair a current index with three-versions-old JS/CSS.
    API requests always go to network; feed.json is network-first below. */
-const CACHE = "gitgit-shell-v268";
+const CACHE = "gitgit-shell-v270";
 const FEED_CACHE = "gitgit-feed"; /* v244 pool SWR, survives shell bumps */
-const SHELL = ["/", "/styles.css?v=268", "/app.js?v=268", "/manifest.webmanifest?v=268", "/favicon.svg?v=268", "/icon-180.png?v=268", "/apple-touch-icon.png"];
+const SHELL = ["/", "/styles.css?v=270", "/app.js?v=270", "/manifest.webmanifest?v=270", "/favicon.svg?v=270", "/icon-180.png?v=270", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
   /* v252 resilient install: one slow/blocked asset (icon/manifest
@@ -45,7 +45,7 @@ self.addEventListener("fetch", (e) => {
         new Promise((resolve) => setTimeout(async () => {
           const hit = await caches.match("/").catch(() => null);
           resolve(hit || new Response(
-            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>gitgit</title>" +
+            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'><title>gitgit</title>" +
             "<body style='background:#010409;color:#fff;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;text-align:center'>" +
             "<div><h1 style='font-family:Georgia'>gitgit</h1>" +
             "<p>网络太慢或打不开，试试备用入口</p>" +
@@ -54,6 +54,12 @@ self.addEventListener("fetch", (e) => {
             { headers: { "Content-Type": "text/html; charset=utf-8" } }));
         }, 8000)),
       ]).then(async (res) => {
+        /* v270: a fast 5xx used to win the race and replace the app
+           with an error page even when a good shell was cached. */
+        if (!res.ok) {
+          const hit = await caches.match("/").catch(() => null);
+          if (hit) return hit;
+        }
         if (res.status === 200 && res.type === "basic") {
           /* v179: only write back an index whose ?v= matches THIS
              shell — a newer index in an older cache pairs v179 HTML

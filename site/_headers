@@ -4,12 +4,12 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   X-Frame-Options: DENY
   Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-sivEsTSHk+29DIributzIn7TBzdnKb71uzNLRFvv08I='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-yJsDjXKmwJ+5KTlw9VWkOPrstifnByt9i24IgXy+tDw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'; upgrade-insecure-requests
 
 # v244: Early Hints (103) preloads — CF sends these before the HTML
 # body on a slow link, so pool/app/css start one round trip earlier.
 /
-  Link: </feed.json>; rel=preload; as=fetch; crossorigin=anonymous, </app.js?v=268>; rel=preload; as=script, </styles.css?v=268>; rel=preload; as=style
+  Link: </feed.json>; rel=preload; as=fetch; crossorigin=anonymous, </app.js?v=270>; rel=preload; as=script, </styles.css?v=270>; rel=preload; as=style
 
 /styles.css
   Cache-Control: public, max-age=31536000, immutable
@@ -17,7 +17,7 @@
 /app.js
   Cache-Control: public, max-age=31536000, immutable
 
-# v241: icon URLs are versioned (?v=268, guard-locked to the site
+# v241: icon URLs are versioned (?v=270, guard-locked to the site
 # version) — immutable is safe and an icon change bumps the URL,
 # so no device can keep the old fork icon from cache.
 # v266 exception: iOS probes the DEFAULT apple-touch paths; a

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="win.songsong.gitgit"
-    android:versionCode="42"
-    android:versionName="1.0.41">
+    android:versionCode="44"
+    android:versionName="1.0.43">
 
     <!-- v230 P0: missing uses-sdk made targetSdk<4, anyDensity=false,
          Android screen-compat scaled the whole app up several x -->
@@ -25,8 +25,10 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
-            android:windowSoftInputMode="adjustResize">
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode|fontScale|density|layoutDirection"
+            android:windowSoftInputMode="adjustResize"
+            android:resizeableActivity="true"
+            android:enableOnBackInvokedCallback="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
