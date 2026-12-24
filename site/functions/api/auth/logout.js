@@ -10,6 +10,7 @@ import {
   legacySessionCookieClear, legacyOauthCookieClear, sameOrigin,
   secretConfig, invalidatePrivate, tokenSlot,
 } from "../../_lib/session.js";
+import { revokeClientGrantById } from "../../_lib/client-grant.js";
 
 /* v200 revocation is exempt from the mutation bucket: a security
    action must never be blocked because the user starred 30 repos
@@ -23,6 +24,10 @@ const revokeFailAt = new Map(); /* v202 failure brake: no hammering GitHub with 
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return new Response(JSON.stringify({ error: "cross-origin" }), { status: 403, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   const sess = await getSession(env, request);
+  /* #18: a session minted by a DSH client grant revokes that
+     grant on logout, so the Host cannot silently hand off a
+     fresh session after the user logged out in the webview. */
+  if (sess?.grant_id) await revokeClientGrantById(env, sess.grant_id);
   let revoked = false;
   let revokeFailed = false;
   if (sess?.token) {

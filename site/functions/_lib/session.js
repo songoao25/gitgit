@@ -177,7 +177,7 @@ export async function pkceChallenge(verifier) {
 
 /* ---------- session ---------- */
 export async function makeSessionCookie(env,
-  { token, login, avatar, uid, orig_iat, refresh, token_exp }) {
+  { token, login, avatar, uid, orig_iat, refresh, token_exp, grant_id }) {
   const now = Math.floor(Date.now() / 1000);
   const orig = Number.isSafeInteger(orig_iat) && orig_iat <= now ? orig_iat : now;
   const exp = Math.min(now + SESSION_MAX_AGE, orig + SESSION_ABSOLUTE_MAX);
@@ -193,6 +193,12 @@ export async function makeSessionCookie(env,
        refresh is due, so the session died at access expiry. */
     ...(Number.isSafeInteger(token_exp) && token_exp > now - 180 * 86400
         ? { token_exp } : {}),
+    /* #18: sessions minted by a client grant carry its id so
+       webview logout revokes the grant (no silent re-handoff).
+       Survives refresh re-seals because refreshSessionToken
+       passes the whole sess object through here. */
+    ...(typeof grant_id === "string" &&
+        /^[A-Za-z0-9_-]{16,64}$/.test(grant_id) ? { grant_id } : {}),
   });
   return sessionCookie(sealed, Math.max(0, exp - now));
 }
@@ -221,7 +227,10 @@ export async function getSession(env, request) {
     refresh: typeof sess.refresh === "string" &&
       sess.refresh.length >= 10 && sess.refresh.length <= 512
       ? sess.refresh : undefined,
-    token_exp: Number.isSafeInteger(sess.token_exp) ? sess.token_exp : undefined };
+    token_exp: Number.isSafeInteger(sess.token_exp) ? sess.token_exp : undefined,
+    grant_id: typeof sess.grant_id === "string" &&
+      /^[A-Za-z0-9_-]{16,64}$/.test(sess.grant_id)
+      ? sess.grant_id : undefined };
 }
 
 /* v161 upstream-failure system: ghFetch NEVER throws. A GitHub
