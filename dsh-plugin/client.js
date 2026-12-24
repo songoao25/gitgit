@@ -449,6 +449,9 @@ window.__ModuleLoader__.load({
       '.gg-settings{display:flex;flex-direction:column;gap:16px;width:100%;padding-bottom:0;container-type:inline-size;color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}',
       '.gg-card{border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);padding:0 16px;background:var(--dsw-alias-settings-card-fill)}',
       '.gg-card-title{margin:16px 0 0;font-size:14px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary)}',
+      '.gg-card-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0 4px}',
+      '.gg-card-head .gg-card-title{margin:0}',
+      '.gg-card-head .gg-btn{flex:none}',
       '.gg-card-desc{margin:4px 0 12px;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}',
       '.gg-card-note{margin:8px 0 16px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.gg-row{display:flex;align-items:center;gap:24px;padding:16px 0}',
@@ -458,7 +461,7 @@ window.__ModuleLoader__.load({
       '.gg-row-title{font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary)}',
       '.gg-row-desc{margin-top:4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.gg-mode,.gg-seg{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}',
-      '.gg-mode{margin:0}',
+      '.gg-mode{margin:0 0 16px}',
       '.gg-seg{margin:10px 0 0}',
       '.gg-mode-btn,.gg-seg-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:100%;height:28px;min-height:0;padding:0 12px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;line-height:20px;white-space:nowrap;cursor:pointer;transition:background-color 120ms ease,color 120ms ease,box-shadow 120ms ease}',
       '@media (hover:hover){.gg-mode-btn:hover,.gg-seg-btn:hover{background:transparent;color:var(--dsw-alias-label-primary)}}',
@@ -877,12 +880,12 @@ window.__ModuleLoader__.load({
         );
         return h('div', { className: 'gg-settings', 'data-gitgit-surface': 'plugin', ref: rootRef },
           h('section', { className: 'gg-card' },
-            h('div', { className: 'gg-card-title' }, tr('settings.opening')),
-            h('p', { className: 'gg-card-desc' }, tr('settings.openingDesc')),
-            choice('mode', [['side', tr('settings.launchSide')], ['main', tr('settings.launchMain')], ['external', tr('settings.launchExternal')]], state.launch, null, 'data-gitgit-launch'),
-            h('div', { className: 'gg-card-actions' },
+            h('div', { className: 'gg-card-head' },
+              h('div', { className: 'gg-card-title' }, tr('settings.opening')),
               h('button', { type: 'button', className: 'gg-btn gg-btn-primary', 'data-gitgit-open-now': '', onClick: launchNow }, tr('settings.openNow'))
-            )
+            ),
+            h('p', { className: 'gg-card-desc' }, tr('settings.openingDesc')),
+            choice('mode', [['side', tr('settings.launchSide')], ['main', tr('settings.launchMain')], ['external', tr('settings.launchExternal')]], state.launch, null, 'data-gitgit-launch')
           ),
           h('section', { className: 'gg-card' },
             h('div', { className: 'gg-card-title' }, tr('settings.entries')),
