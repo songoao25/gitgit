@@ -65,7 +65,7 @@ check('v230 git squircle icon and real DSH-window preview screenshot', () => {
   assert.ok(icon.includes('width="36"') && icon.includes('height="36"') && icon.includes('viewBox="0 0 512 512"'));
   assert.ok(!/<script|<image|href=|<foreignObject/i.test(icon));
   assert.ok(icon.includes('linearGradient') && icon.includes('#0265ff') && icon.includes('#9144ce'));
-  assert.ok(icon.includes('clipPath') && icon.includes('font-weight="800"') && icon.includes('>git</text>'));
+  assert.ok(icon.includes('clipPath') && icon.includes('<g fill="#fff"><path transform='), 'updated favicon outlines the git wordmark as paths');
   assert.ok(!icon.includes('>gitgit</text>'));
   assert.equal(icon.replace(/^<svg[^>]*>/, ''), site.replace(/^<svg[^>]*>/, ''), 'icon geometry must be the site favicon source');
   assert.ok(!existsSync(path.join(dir, 'docs/preview.svg')), 'old wireframe preview.svg is gone');
