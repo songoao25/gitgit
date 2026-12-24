@@ -638,7 +638,7 @@ window.__ModuleLoader__.load({
           let safeCssKey = null;
           let safeCssBusy = false;
           let safeReady = false;
-          const EMBED_FALLBACK_CSS = 'html,html *{scrollbar-width:none!important;-ms-overflow-style:none}html *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}';
+          const EMBED_FALLBACK_CSS = 'html,html *{scrollbar-width:none!important;-ms-overflow-style:none}html *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}@media (min-width:1024px) and (max-width:1279px){#detailRail{display:block!important;width:var(--sp-320)!important}#feed{padding-right:var(--sp-320)!important}}';
           const applyEmbedFallback = () => {
             if (!view || cancelled) return;
             try { Promise.resolve(view.insertCSS(EMBED_FALLBACK_CSS)).catch(() => {}); } catch (error) { /* old webview */ }
