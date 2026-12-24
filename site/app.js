@@ -13,6 +13,9 @@ const APK_VERSION = "1.0.43";
 /* v137 manual language: system | zh | en, persisted, applies on reload */
 /* v243 DSH native host can pass its own UI language: ?gglang=zh|en (stored pref still wins) */
 const GGLANG = (()=>{try{return new URLSearchParams(location.search).get("gglang")||""}catch{return ""}})();
+/* DSH embedded webview: hide host-redundant scrollbars and skip first-run onboarding. */
+const GGEMBED = (()=>{try{return new URLSearchParams(location.search).get("ggembed")==="1"}catch{return false}})();
+if (GGEMBED) { try { document.documentElement.classList.add("gg-embed"); } catch {} }
 const LANG_PREF = (()=>{try{return localStorage.getItem("gitgit:langPref")||"system"}catch{return "system"}})();
 const LANG = LANG_PREF==="zh"||LANG_PREF==="en" ? LANG_PREF : (GGLANG==="zh"||GGLANG==="en" ? GGLANG : ((navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en"));
 document.documentElement.lang = LANG==="zh" ? "zh-CN" : "en";
@@ -2054,6 +2057,7 @@ function maybeShowFirstLoginGuide() {
   setTimeout(() => { if (!sheetOpen && currentView === "home") openGuide(); }, 700);
 }
 function maybeShowGuide() {
+  if (GGEMBED) { store.set("guideSeen", true); return; }
   if (store.get("guideSeen", false) === true) return;
   if (auth.user || store.getArray("history").length || store.getArray("later").length) {
     store.set("guideSeen", true); return;
@@ -8286,7 +8290,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=272");
+  const { qrMatrix } = await import("/qr.js?v=274");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
