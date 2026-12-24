@@ -6907,18 +6907,18 @@ html[data-theme="light"] {
   #feed { mask-image: none !important; -webkit-mask-image: none !important; }
 }
 
-/* v282 DSH embed: host-redundant scrollbars hidden; onboarding is skipped in app.js */
+/* v283 DSH embed: host-redundant scrollbars hidden; onboarding is skipped in app.js */
 html.gg-embed *{scrollbar-width:none !important;-ms-overflow-style:none}
 html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important}
 
-/* v282 README digest: one full-width flow. Labels sit above their bullets;
+/* v283 README digest: one full-width flow. Labels sit above their bullets;
    no fixed label column and no dead space on narrow sidebars. */
 .readme-digest{display:flex;flex-direction:column;gap:var(--sp-14)}
 .rd-row{display:block;min-width:0}
 .rd-label{display:block;margin:0 0 var(--sp-4);padding-top:0;font-size:12px;font-weight:600;line-height:1.45;color:var(--accent);white-space:normal;overflow-wrap:anywhere}
 .rd-row ul{display:grid;gap:var(--sp-4);margin:0;padding-left:var(--sp-18);min-width:0;line-height:1.65}
 
-/* v282 smart overview fit: wide-but-short cards (e.g. right Sidebar) used
+/* v283 smart overview fit: wide-but-short cards (e.g. right Sidebar) used
    the 40px display scale and clipped the fourth headline line. Fit the
    type to the container height; no line is cut by the media boundary. */
 @container (min-width:560px) and (max-width:820px) and (max-height:620px){
@@ -6932,7 +6932,7 @@ html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;he
   .info-slide .install-cmd code{font-size:14px;line-height:1.55}
 }
 
-/* v282 700–1023 tablet breakpoint repair:
+/* v283 700–1023 tablet breakpoint repair:
    - portrait: keep the mobile-style right rail column instead of static row
      pushed below the 100svh card (700–760 × 600–820 clipping);
    - landscape: restore the two-column tablet grid for 700–1023 so the
@@ -6951,10 +6951,10 @@ html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;he
   .card-summary{-webkit-line-clamp:8;font-size:15px}
 }
 
-/* v282 short media stage: keep every smart-slide child inside its box.
+/* v283 short media stage: keep every smart-slide child inside its box.
    At 360–390×640–667 the media container is ~190–214px tall; the
    previous compact tier still let install-cmd spill 26–71px. */
-@container (max-height:300px) and (max-width:560px){
+@container (max-height:300px) and (max-width:400px){
   .info-slide{gap:var(--sp-6);padding:var(--sp-10) var(--sp-16)}
   .info-slide .info-label{font-size:12.5px}
   .info-slide .smart-does{font-size:16px;line-height:1.35;-webkit-line-clamp:2}
@@ -6962,11 +6962,11 @@ html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;he
   .info-slide .install-cmd{padding:var(--sp-8) var(--sp-72) var(--sp-8) var(--sp-12)}
   .info-slide .install-cmd code{font-size:13px;line-height:1.4}
 }
-@container (max-height:260px) and (max-width:560px){
+@container (max-height:260px) and (max-width:400px){
   .info-slide .smart-meta{display:none}
 }
 
-/* v282 secondary-page motion: animate the persistent view container once.
+/* v283 secondary-page motion: animate the persistent view container once.
    The old target (.page-shell inside search/profile) was replaced on every
    cache->pool->network render, replaying the entry animation and twitching. */
 body.view-switching .page-shell, body.view-switching .settings-wrap,
