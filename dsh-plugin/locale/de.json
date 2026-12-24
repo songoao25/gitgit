@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "gitgit-Schnellzugriff",
-    "description": "Fügt DeepSeek Harness einen gitgit-Schnellzugriff hinzu: Unterhaltungsleiste, unterer Bereich der linken Seitenleiste, Navigation der linken Seitenleiste und Tastenkürzel. Einstellungen liegen unter Plugins → gitgit-Schnellzugriff. Standard ist die rechte Seitenleiste; auch Hauptpanel und Systembrowser sind möglich.",
+    "title": "gitgit",
+    "description": "Schnellzugriff auf den gitgit-Feed in DSH.",
     "detail": "docs/DETAIL.md"
   }
 }

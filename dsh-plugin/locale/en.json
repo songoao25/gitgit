@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "gitgit quick access",
-    "description": "Adds gitgit quick access to DeepSeek Harness: Conversation top bar, left sidebar footer, left sidebar navigation, and a keyboard shortcut. Entry switches, open location, and the custom shortcut live in the plugin configuration block on the Plugins page (gitgit quick access). Right sidebar is the default (no browser address bar); Main panel and System browser are also available. The gitgit_search tool lets the agent search GitHub repositories through gitgit.",
+    "title": "gitgit",
+    "description": "Quick access to the gitgit feed inside DSH.",
     "detail": "docs/DETAIL.md"
   }
 }

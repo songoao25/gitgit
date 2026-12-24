@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Acceso rápido a gitgit",
-    "description": "Añade acceso rápido a gitgit en DeepSeek Harness: barra de conversación, pie de la barra lateral izquierda, navegación izquierda y atajo de teclado. La configuración está en Plugins → acceso rápido a gitgit. Por defecto abre en la barra lateral derecha; también puede abrir en el panel principal o el navegador del sistema.",
+    "title": "gitgit",
+    "description": "Acceso rápido al feed de gitgit dentro de DSH.",
     "detail": "docs/DETAIL.md"
   }
 }
