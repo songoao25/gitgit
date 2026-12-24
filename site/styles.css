@@ -6906,3 +6906,7 @@ html[data-theme="light"] {
   /* The old scroll mask faded the whole card, including its top boundary. */
   #feed { mask-image: none !important; -webkit-mask-image: none !important; }
 }
+
+/* v274 DSH embed: host-redundant scrollbars hidden; onboarding is skipped in app.js */
+html.gg-embed *{scrollbar-width:none !important;-ms-overflow-style:none}
+html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important}
