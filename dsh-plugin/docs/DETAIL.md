@@ -1,1 +1,1 @@
-![The gitgit quick-access button in the session top bar and gitgit open in the right-sidebar browser](preview.svg)
+![A proportional, centered DSH-window screenshot with every gitgit entry point enabled: the gitgit button in the session top bar, the gitgit item in the sidebar navigation, and the gitgit entry at the bottom of the sidebar. Private sidebar names are mosaicked.](preview.png)

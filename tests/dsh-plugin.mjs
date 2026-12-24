@@ -30,7 +30,9 @@ check('dsh-gitgit manifest basics', () => {
   assert.equal(pkg.engines.dsh, '^0.3.0-rc.4');
   assert.equal(pkg.exports['./client'], './client.js');
   assert.equal(pkg.exports['./icon'], './icon.svg');
-  assert.ok(pkg.files.includes('client.js') && pkg.files.includes('index.js') && pkg.files.includes('docs'));
+  assert.ok(pkg.files.includes('client.js') && pkg.files.includes('index.js'));
+  for (const f of ['docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/preview.png', 'docs/ACCEPTANCE.md']) assert.ok(pkg.files.includes(f), 'package must ship ' + f);
+  assert.ok(!pkg.files.includes('docs'), 'stale repo-only screenshots stay out of the npm package');
 });
 
 check('bundle patch inserts the gitgit row', () => {
@@ -39,7 +41,7 @@ check('bundle patch inserts the gitgit row', () => {
   assert.ok(patch.includes('id: gitgit'));
   assert.ok(patch.includes('name: dsh-gitgit'));
   assert.equal(count(patch, 'name: dsh-gitgit'), 1);
-  for (const f of ['index.js', 'client.js', 'locale/en.json', 'locale/zh.json', 'icon.svg', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/preview.svg']) {
+  for (const f of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/en.json', 'locale/zh.json', 'icon.svg', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/preview.png']) {
     assert.ok(existsSync(path.join(dir, f)), 'missing ' + f);
   }
 });
@@ -52,12 +54,12 @@ check('locale display metadata and detail documents', () => {
     assert.equal(locale.meta.detail, detail);
     const doc = read(detail).trim();
     assert.equal(doc.split('\n').length, 1);
-    assert.match(doc, /^!\[.+\]\(preview\.svg\)$/);
-    assert.ok(existsSync(path.join(dir, 'docs/preview.svg')));
+    assert.match(doc, /^!\[.+\]\(preview\.png\)$/);
+    assert.ok(existsSync(path.join(dir, 'docs/preview.png')));
   }
 });
 
-check('v230 git squircle icon and detail artwork are self-contained and correctly sized', () => {
+check('v230 git squircle icon and real DSH-window preview screenshot', () => {
   const icon = read('icon.svg');
   const site = readFileSync(path.join(root, 'site/favicon.svg'), 'utf8');
   assert.ok(icon.includes('width="36"') && icon.includes('height="36"') && icon.includes('viewBox="0 0 512 512"'));
@@ -66,11 +68,12 @@ check('v230 git squircle icon and detail artwork are self-contained and correctl
   assert.ok(icon.includes('clipPath') && icon.includes('font-weight="800"') && icon.includes('>git</text>'));
   assert.ok(!icon.includes('>gitgit</text>'));
   assert.equal(icon.replace(/^<svg[^>]*>/, ''), site.replace(/^<svg[^>]*>/, ''), 'icon geometry must be the site favicon source');
-  const preview = read('docs/preview.svg');
-  assert.ok(preview.includes('width="640"') && preview.includes('height="300"') && preview.includes('viewBox="0 0 640 300"'));
-  assert.ok(!/<script|<foreignObject|<image/i.test(preview));
-  for (const match of preview.matchAll(/href="([^"]*)"/g)) assert.ok(match[1].startsWith('#'), 'preview href must stay inside the document');
-  assert.ok(preview.includes('#gitgit-logo') && preview.includes('#gitgit-word') && preview.includes('>git</text>'));
+  assert.ok(!existsSync(path.join(dir, 'docs/preview.svg')), 'old wireframe preview.svg is gone');
+  const png = readFileSync(path.join(dir, 'docs/preview.png'));
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], 'preview.png signature');
+  assert.equal(png.readUInt32BE(16), 960, 'preview fills the 960px detail column without horizontal scrolling');
+  assert.equal(png.readUInt32BE(20), 468, 'preview fits inside the detail document viewport without vertical scrolling');
+  assert.ok(png.length > 20_000 && png.length < 5 * 1024 * 1024, 'preview is a real screenshot under the 5 MiB Host cap');
 });
 
 check('acceptance screenshots are present', () => {
@@ -86,19 +89,28 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes('sidebar.footer.action'));
   assert.ok(js.includes("name: 'plugins.bundle.config'"));
   assert.ok(js.includes("name: 'sidebar.panellist'"));
-  assert.ok(!js.includes("name: 'settings.section'"), 'plugin options must not add a Settings section');
-  assert.ok(js.includes('linkOpening') && js.includes('ui-chat'));
-  assert.ok(js.includes('linkOpeningSource.getSnapshot'));
+  assert.ok(!js.includes("name: 'settings.section'"), 'DSH plugins must not add a top-level Settings entry');
+  assert.ok(!js.includes("settings.section.icon"), 'no Settings icon registration either');
+  assert.ok(!js.includes('linkOpening') && !js.includes('ui-chat'), 'launch modes do not depend on chat link-opening');
   assert.ok(js.includes('panel: true'));
-  assert.ok(js.includes("return { topbar: true, sidebar: false, panel: true, shortcut: false, webOpen: false, netRoute: 'auto' };"), 'defaults: only topbar + sidebar page, web opt-in');
+  assert.ok(js.includes("return { topbar: true, sidebar: false, panel: true, shortcut: false, launch: 'side', netRoute: 'auto' };"), 'defaults: topbar + sidebar page, sidebar launch');
+  assert.ok(js.includes("PREFS_KEY = 'dsh-gitgit.prefs.v3'") && js.includes('LEGACY_PREFS_KEYS') && js.includes("got.webOpen ? 'external' : 'main'") && js.includes("got.launch === 'native'"), 'legacy webOpen/native/browser preferences migrate');
+  assert.ok(js.includes('data-gitgit-launch') && js.includes("['side', tr('settings.launchSide')], ['main', tr('settings.launchMain')], ['external', tr('settings.launchExternal')]"), 'sidebar / main / external launch choices');
+  assert.ok(js.includes("data-gitgit-surface': 'plugin'") && js.includes('data-gitgit-open-now') && js.includes('data-gitgit-open-main') && js.includes('const launchMain = () => {'), 'plugin page owns mode, open-now and open-in-main actions');
+  assert.ok(js.includes("settings.launchSide': '侧栏启动'") && js.includes("settings.launchMain': '主区启动'") && js.includes("settings.launchExternal': '浏览器启动'"), 'Chinese launch labels are user-facing');
   assert.ok(js.includes('GIT_ICON_CLIP') && js.includes('clipPath'));
   assert.ok(!js.includes('setInterval') && !js.includes('setTimeout'));
   assert.ok(js.includes('ctx.shortcuts.register'));
+  assert.ok(js.includes("inject: ['slots', 'locale', 'shortcuts', 'sidebarRight', 'sidebarRightTabs']"), 'sidebar launch declares the right-sidebar services it uses');
+  assert.ok(js.includes('node.scrollTop = 0') && js.includes('rootRef.current'), 'entering plugin settings resets the DSH scroll container to screen one');
+  assert.ok(js.includes('function ShortcutEditor') && js.includes('shortcuts.describeBinding(candidate)') && js.includes('shortcuts.edit(operation, config.revision)'));
+  assert.ok(js.includes("type: 'set', id: COMMAND_ID, binding: candidate") && js.includes("type: 'reset', id: COMMAND_ID") && js.includes('shortcuts.recording(true)') && js.includes('shortcuts.recording(false)'), 'shortcut recorder validates, saves and resets via DSH shortcut service');
+  assert.ok(js.includes('data-gitgit-shortcut-record') && js.includes('data-gitgit-shortcut-reset') && js.includes("'settings.shortcutNeedModifier': '请至少按住"), 'custom shortcut UI is localized and visible');
   assert.ok(js.includes("role: 'switch'"));
   assert.ok(js.includes("'aria-checked': checked"));
   assert.ok(js.includes('data-gitgit-entry'));
   assert.ok(!js.includes('dsh-client-ui-primitives'));
-  assert.ok(js.includes('sidebarRight.openTab') && js.includes("'browser'"));
+  assert.ok(js.includes('sidebarRight.openTab') && js.includes("'browser'") && js.includes('function openGitgitSidebar(url)'));
   assert.ok(js.includes('window.open(target'));
   assert.ok(js.includes("localStorage"));
   execFileSync(process.execPath, ['--check', path.join(dir, 'client.js')]);
@@ -132,13 +144,18 @@ check('first-run guide has no binary choice', () => {
 });
 
 
-check('native-first entries, web opt-in, safe area and network route', () => {
+check('sidebar-first entries, explicit main/browser modes, token safe area and network route', () => {
   const js = read('client.js');
-  assert.ok(js.includes('function wakeGitgit(url)') && js.includes("layout.selectPanel('gitgit')"));
-  assert.ok(js.includes('function openGitgitWeb(url)'));
-  assert.ok(js.includes("webOpen: false") && js.includes("netRoute: 'auto'"));
+  assert.ok(js.includes('function wakeGitgit(url, forcedMode)') && js.includes("if (mode === 'side' && openGitgitSidebar()) return true;") && js.includes("if (mode === 'main' && openGitgitMain()) return true;"));
+  assert.ok(js.includes('function openGitgitSidebar(url)') && js.includes('function openGitgitMain()') && js.includes('function openGitgitExternal(url)'));
+  assert.ok(js.includes("launch: 'side'") && js.includes("prefs.getSnapshot().launch") && js.includes("netRoute: 'auto'"));
+  assert.ok(js.includes("sidebarRight.openTab('browser', { params: { url: target } })") && js.includes("layout.selectPanel('gitgit')") && js.includes("window.open(target, '_blank', 'noopener,noreferrer')"), 'each launch mode uses its own verified surface');
   assert.ok(js.includes("'?ggnet=' + netRoute + '&gglang=' + siteLang"));
-  assert.ok(js.includes("host.style.paddingTop = r.left < 96 ? '56px' : '0px'") && js.includes('border-radius:16px') && js.includes('ResizeObserver'));
+  assert.ok(js.includes("const SAFE_CSS = ':root{--safe-top:56px !important;}'"), 'collapsed safe area shifts the page token');
+  assert.ok(js.includes('view.insertCSS(SAFE_CSS)') && js.includes('removeInsertedCSS') && js.includes('syncSafeArea'), 'safe area is injected and removed with sidebar state');
+  assert.ok(js.includes('ResizeObserver') && js.includes('rect.left < 96 && rect.top < 48'), 'sidebar collapse and resize are observed');
+  assert.ok(!js.includes('padding:56px 0 0'), 'no unconditional blank strip at the top of main');
+  assert.ok(js.includes('border-radius:16px'));
   assert.ok(js.includes("SITE_MIRROR = 'https://gitgit.pages.dev/'") && js.includes('retryMirror'));
   assert.ok(js.includes('did-finish-load') && !js.includes("did-stop-loading', () => { if (!cancelled) { setLoading(false); setProblem(null); } }"));
   assert.ok(js.includes("siteLang = (typeof document !== 'undefined' && (document.documentElement.lang || '').toLowerCase().startsWith('zh')) ? 'zh' : 'en'"));
@@ -148,6 +165,10 @@ check('native-first entries, web opt-in, safe area and network route', () => {
   assert.ok(app.includes('get("gglang")'));
   const css = readFileSync(path.join(root, 'site/styles.css'), 'utf8');
   assert.ok(css.includes('grid-template-columns:var(--sp-64) minmax(0,1fr)'));
+  const defaults = js.match(/defaults: \{[\s\S]*?\n\s*\},\n\s*regions:/);
+  assert.ok(defaults, 'desktop shortcut defaults exist');
+  assert.ok((defaults[0].match(/modifiers: \['primary', 'shift'\]/g) || []).length === 3, 'default shortcut is the simpler Mod+Shift+G');
+  assert.ok(!defaults[0].includes("'alt'"), 'default no longer needs four keys');
 });
 
 check('host tool schema and no own sensitive-word list', () => {

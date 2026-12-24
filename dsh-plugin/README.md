@@ -1,44 +1,51 @@
 # dsh-gitgit
 
-A DeepSeek Harness plugin that makes [gitgit](https://gitgit.songsong.win) one click away while you develop.
+A DeepSeek Harness plugin that puts [gitgit](https://gitgit.songsong.win) one click away: browse beside your chat in DSH's sidebar by default, or deliberately switch to a focused main view.
 
 English | [简体中文](README.zh-CN.md)
 
 ## What it adds
 
-- **Session top-bar button** — a serif `gitgit` text button in the conversation header.
-- **Left sidebar footer entry** — a gitgit row above Settings, with the v230 git-app icon (same as site/favicon.svg).
-- **Sidebar page / native feed** — the `gitgit` item in the left sidebar navigation opens a native gitgit feed in DSH's main area: one repo per screen, channel chips, search, ↑↓ paging, install command, expandable summary and a `?repo=` web deep link.
-- **Keyboard shortcut** — ⌘⇧⌥G on macOS Desktop, Ctrl+Shift+Alt+G on Windows / Linux Desktop. Rebind it in Settings → General → shortcut settings.
-- **Plugin-page switches** — the "快捷入口" block on the Plugins → gitgit quick access page switches all four entry points independently. Changes apply immediately and live in localStorage on this device. Restore defaults turns all four back on.
-- **Opening follows DSH itself** — there is no second preference. DSH's General → Open chat links in drives it: In-App Sidebar opens gitgit in DSH's right-sidebar browser beside your conversation; Default Browser opens the system browser.
-- **gitgit_search tool** — lets the agent search GitHub repositories through gitgit's server-side /api/gh endpoint. gitgit applies its own search filtering there, so the plugin does not carry or bypass that list.
+- **Session top-bar button** — a serif `gitgit` text button at the right of the conversation header.
+- **Left sidebar footer entry** — a git-icon `gitgit` row above Settings (optional).
+- **Sidebar navigation entry** — a git-icon `gitgit` item in the left sidebar navigation that opens the immersive main view (optional).
+- **Keyboard shortcut** — default ⌘⇧G on macOS desktop and Ctrl+Shift+G on Windows / Linux desktop. The plugin page has **Change shortcut** to record a new combination and **Reset shortcut** to restore the default; DSH's own shortcut settings also work (optional).
+- **Three launch modes** — all in the **Plugins → gitgit quick access** configuration block:
+  - **Sidebar (default)** opens gitgit in DSH's built-in right-sidebar browser beside the current conversation. Drag to resize, split, or use the panel's fullscreen control. It is meant for taking a break during development without replacing the chat.
+  - **Main view** opens gitgit in DSH main and replaces the chat view for a focused scroll. **Open in main view** in the plugin page does the same on demand without changing the default, and clicking the left-sidebar `gitgit` navigation item always opens the main view.
+  - **Browser** opens gitgit in the system default browser for a separate window or browser environment.
+- **Plugin settings page** — **Plugins → gitgit quick access** owns the four entry switches, launch mode, shortcut recorder, network route (Auto / Domestic relay / Global direct), **Open gitgit now**, **Open in main view**, and **Restore defaults**. New DSH releases keep plugin configuration on the plugin's own page instead of adding an entry to system Settings.
+- **gitgit_search tool** — lets the agent search GitHub repositories through gitgit's server-side `/api/gh` endpoint. gitgit applies its own search filtering there, so the plugin neither copies nor bypasses that list.
 
-The native feed fetches `https://gitgit.songsong.win/feed.json` once per mount (`no-store` + timestamp, 20 s timeout) — no polling, no timers; Refresh fetches it again. Other entry points still ask DSH's built-in browser to load the live [gitgit.songsong.win](https://gitgit.songsong.win). Nothing is copied or bundled as a static site.
+The sidebar and main views load the live `gitgit.songsong.win` site; no static copy is bundled. On a main-view load error it offers a retry through the `gitgit.pages.dev` mirror or opening a browser. If the right sidebar cannot be opened, Sidebar launch falls back to the system browser.
 
 ## Install
 
-Requirements: DeepSeek Harness 0.3.0-rc.4 or a compatible 0.3.x release.
+Requires DeepSeek Harness 0.3.0-rc.4 or a compatible 0.3.x release (this release was verified on 0.3.0-rc.5).
 
-From this checkout, add the local plugin directory `dsh-plugin` in the DSH Plugins page. The equivalent tool call is `plugin_manager install_bundle` with the directory's absolute path as target.
+Install into a profile from npm:
 
-Or build a distributable archive:
+```sh
+dsh plugin --profile <profile> add dsh-gitgit
+```
+
+You can also add the local `dsh-plugin` directory from DSH's Plugins page, or install a tarball:
 
 ```sh
 cd dsh-plugin
-npm pack                # produces dsh-gitgit-0.1.0.tgz
+npm pack                         # produces dsh-gitgit-<version>.tgz
+dsh plugin --profile <profile> add ./dsh-gitgit-<version>.tgz
 ```
 
-The package uses the standard DSH bundle layout: `cordis.patch.yml` inserts the Host row, `dsh.client` loads `client.js`, and `locale/*.json`, `icon.svg` (the v230 git squircle from site/favicon.svg), and `docs/DETAIL*.md` feed the Plugin Manager display. Configuration is rendered in the plugin page's `plugins.bundle.config` slot.
+The package uses the standard DSH bundle layout: `cordis.patch.yml` inserts the Host row and `dsh.client` loads `client.js`. Locale files, `icon.svg` (the git app icon from `site/favicon.svg`) and `docs/DETAIL*.md` feed the Plugins page. The configuration block renders through `plugins.bundle.config` (key `dsh-gitgit`). The detail illustration is a real DSH-window screenshot, proportionally scaled and centered, with private sidebar names mosaicked.
 
 ## Use
 
-1. The top-bar and sidebar-footer gitgit entries open the gitgit site in the right-sidebar browser. The gitgit item in the left sidebar navigation opens the native feed in DSH's main area.
-2. Native feed: channel chips, search across repo/description/topics, Previous/Next buttons or ↑↓ keys, an expandable summary, a copyable install command and a "View on gitgit web" deep link (`?repo=`).
-3. On Desktop press ⌘⇧⌥G (macOS) / Ctrl+Shift+Alt+G (Windows, Linux).
-4. Switch entries on the Plugins → gitgit quick access page. To change where links open, use DSH's own Open chat links in setting.
-
-On a Web surface without the built-in browser, an entry falls back to a new tab.
+1. Click the session top-bar `gitgit` button, the sidebar footer entry, or use the shortcut. By default gitgit opens in DSH's right-sidebar browser while the current conversation stays in place. Drag the divider to resize; the panel controls handle fullscreen and splitting. Narrow windows use DSH's automatic fullscreen presentation.
+2. To replace the chat view, choose **Main view** as the launch mode, click **Open in main view**, or click the `gitgit` item in the left sidebar navigation.
+3. To use a standalone browser, choose **Browser** as the launch mode.
+4. To change the shortcut, click **Change shortcut** in the configuration block and press a combination containing Ctrl, Command, or Alt (F1–F24 also work). It saves immediately for this device; **Reset shortcut** restores the default.
+5. If the main view cannot load, use **Retry via mirror** (`gitgit.pages.dev`) or **Open in browser**. The route selector lives in the same configuration block.
 
 ### Agent tool
 
@@ -47,25 +54,19 @@ On a Web surface without the built-in browser, an entry falls back to a new tab.
 `full_name`, `url`, `stars`, `description`, `language`, `topics` and `updated_at` for
 each result. If the site returns no items, the tool reports zero matches.
 
-## Screenshots
+## Verification and development
 
-- [Wide 1280×820](docs/screenshots/01-wide-1280x820.png)
-- [Medium 1024×768](docs/screenshots/02-medium-1024x768.png)
-- [Narrow 760×800: top bar](docs/screenshots/03-narrow-760x800-topbar.png)
-- [Narrow 760×800: sidebar drawer](docs/screenshots/04-narrow-760x800-sidebar-drawer.png)
-- [Narrow 760×800: gitgit fullscreen](docs/screenshots/05-narrow-760x800-gitgit-fullscreen.png)
-- [Plugin-page configuration block](docs/screenshots/06-plugin-config.png)
-- [Plugin detail page in the Plugins page](docs/screenshots/07-plugin-detail.png)
-- [Plugin configuration at 760×800](docs/screenshots/08-plugin-config-760x800.png)
-- [Sidebar page: native gitgit feed](docs/screenshots/09-sidebar-page.png)
-
-See [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for the real-host verification record (Chinese).
+- Real-host record and unverified limits: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) (Chinese).
+- `index.js` — Host half: `gitgit_search`.
+- `client.js` — Client half: entries, launch modes, sidebar/main pages, plugin settings block, shortcut recorder.
+- `tests/dsh-plugin.mjs` in the repository root runs offline contract checks for the manifest, locale, icon, preview dimensions, launch modes, shortcut recording and host tool.
 
 ## Limits
 
-- Entry switches are per browser/device; they are not synced by DSH. The link-opening choice reuses DSH's own global setting.
-- The Desktop shortcut is handled by DSH's native keyboard layer.
-- The built-in browser has its own cookie storage limits (DSH's browser documentation applies).
+- Entry switches, launch mode, and shortcut preferences are stored on this device (localStorage / DSH's per-device shortcut store); they do not sync across devices.
+- Main view relies on DSH Desktop's browser bridge; on a web surface use the default Sidebar launch or Browser launch.
+- Sidebar resize, split, and fullscreen are provided by DSH's right sidebar; cookie storage in its built-in browser follows DSH's own browser documentation.
+- Shortcuts use DSH's native shortcut service. macOS / Windows Desktop record and dispatch through the native layer; accepted combinations on the web depend on the browser.
 - Search availability and rate limiting are governed by gitgit's server-side endpoint.
 
 ## Development
