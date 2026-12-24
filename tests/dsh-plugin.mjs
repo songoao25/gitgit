@@ -95,9 +95,9 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes('panel: true'));
   assert.ok(js.includes("return { topbar: true, sidebar: false, panel: true, shortcut: false, launch: 'side', netRoute: 'auto' };"), 'defaults: topbar + sidebar page, sidebar launch');
   assert.ok(js.includes("PREFS_KEY = 'dsh-gitgit.prefs.v3'") && js.includes('LEGACY_PREFS_KEYS') && js.includes("got.webOpen ? 'external' : 'main'") && js.includes("got.launch === 'native'"), 'legacy webOpen/native/browser preferences migrate');
-  assert.ok(js.includes('data-gitgit-launch') && js.includes("['side', tr('settings.launchSide')], ['main', tr('settings.launchMain')], ['external', tr('settings.launchExternal')]"), 'sidebar / main / external launch choices');
-  assert.ok(js.includes("data-gitgit-surface': 'plugin'") && js.includes('data-gitgit-open-now') && js.includes('data-gitgit-open-main') && js.includes('const launchMain = () => {'), 'plugin page owns mode, open-now and open-in-main actions');
-  assert.ok(js.includes("settings.launchSide': '右侧 Sidebar'") && js.includes("settings.launchMain': '主面板'") && js.includes("settings.launchExternal': '系统浏览器'"), 'Chinese launch labels use official DSH terms');
+  assert.ok(js.includes('data-gitgit-launch') && js.includes("choice('mode'") && js.includes("['side', tr('settings.launchSide')]") && js.includes("['main', tr('settings.launchMain')]") && js.includes("['external', tr('settings.launchExternal')]"), 'sidebar / main / external launch choices');
+  assert.ok(js.includes("data-gitgit-surface': 'plugin'") && js.includes('data-gitgit-open-now') && !js.includes('data-gitgit-open-main') && js.includes("h('details', { className: 'gg-advanced gg-card' }"), 'plugin page has one open action and a collapsed advanced section');
+  assert.ok(js.includes("settings.launchSide': '右侧栏'") && js.includes("settings.launchMain': '主面板'") && js.includes("settings.launchExternal': '系统浏览器'"), 'Chinese launch labels use official DSH terms');
   assert.ok(js.includes('GIT_ICON_CLIP') && js.includes('clipPath'));
   assert.ok(!js.includes('setInterval') && !js.includes('setTimeout'));
   assert.ok(js.includes('ctx.shortcuts.register'));
@@ -105,7 +105,7 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes('node.scrollTop = 0') && js.includes('rootRef.current'), 'entering plugin settings resets the DSH scroll container to screen one');
   assert.ok(js.includes('function ShortcutEditor') && js.includes('shortcuts.describeBinding(candidate)') && js.includes('shortcuts.edit(operation, config.revision)'));
   assert.ok(js.includes("type: 'set', id: COMMAND_ID, binding: candidate") && js.includes("type: 'reset', id: COMMAND_ID") && js.includes('shortcuts.recording(true)') && js.includes('shortcuts.recording(false)'), 'shortcut recorder validates, saves and resets via DSH shortcut service');
-  assert.ok(js.includes('data-gitgit-shortcut-record') && js.includes('data-gitgit-shortcut-reset') && js.includes("'settings.shortcutNeedModifier': '请至少按住"), 'custom shortcut UI is localized and visible');
+  assert.ok(js.includes('data-gitgit-shortcut-record') && js.includes('data-gitgit-shortcut-reset') && js.includes("'settings.shortcutNeedModifier': '请至少按住") && js.includes("data-tone': messageKey === 'settings.shortcutSaved' ? 'success' : 'error'"), 'custom shortcut UI is localized, has status tones, and is visible');
   assert.ok(js.includes("role: 'switch'"));
   assert.ok(js.includes("'aria-checked': checked"));
   assert.ok(js.includes('data-gitgit-entry'));
@@ -116,6 +116,20 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes("localStorage"));
   execFileSync(process.execPath, ['--check', path.join(dir, 'client.js')]);
   execFileSync(process.execPath, ['--check', path.join(dir, 'index.js')]);
+});
+
+check('all eight DSH locales are registered, complete and shipped', () => {
+  const js = read('client.js');
+  const codes = ['zh', 'en', 'de', 'es', 'fr', 'ja', 'pt', 'ru'];
+  assert.ok(js.includes('ctx.locale.register(NS, { zh, en, de, es, fr, ja, pt, ru })'), 'registers every locale DSH ships');
+  for (const code of codes) {
+    const m = js.match(new RegExp('    const ' + code + ' = \\{([\\s\\S]*?)\\n    \\};'));
+    assert.ok(m, code + ' dictionary is present');
+    assert.equal((m[1].match(/^      '/gm) || []).length, 48, code + ' has all 48 UI strings');
+    const meta = JSON.parse(readFileSync(path.join(dir, 'locale', code + '.json'), 'utf8'));
+    assert.ok(meta.meta && meta.meta.title && meta.meta.description, code + ' metadata locale is present');
+  }
+  assert.ok(!js.includes('settings.lead') && !js.includes('settings.modeSide'), 'removed duplicate/legacy settings copy is not referenced');
 });
 
 

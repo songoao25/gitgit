@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Accès rapide gitgit",
+    "description": "Ajoute un accès rapide à gitgit dans DeepSeek Harness : barre de conversation, bas de la barre latérale gauche, navigation gauche et raccourci clavier. Les réglages se trouvent dans Plugins → accès rapide gitgit. La barre latérale droite est choisie par défaut ; le panneau principal et le navigateur système sont aussi disponibles.",
+    "detail": "docs/DETAIL.md"
+  }
+}

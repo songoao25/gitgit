@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "gitgit 快捷入口",
-    "description": "在 DeepSeek Harness 里加入 gitgit 快捷入口：会话顶栏、左侧栏底部、侧栏导航和快捷键。入口开关、启动方式与自定义快捷键都在「插件 → gitgit 快捷入口」的配置区。默认侧栏启动：在 DSH 原生右侧栏打开 gitgit（无浏览器地址栏），保留当前对话，可拖拽调宽或全屏；也可选主区启动替换聊天界面，或用浏览器启动去系统默认浏览器。gitgit_search 工具让 Agent 通过 gitgit 的服务端搜索查找 GitHub 仓库。",
+    "description": "在 DeepSeek Harness 中加入 gitgit 快捷入口：会话顶栏、左侧栏底部、左侧栏导航和快捷键。入口开关、打开位置和自定义快捷键都在「插件 → gitgit 快捷入口」配置区。默认在右侧栏打开 gitgit（无浏览器地址栏），也可在主面板或系统浏览器打开；gitgit_search 让 Agent 搜索 GitHub 仓库。",
     "detail": "docs/DETAIL.zh.md"
   }
 }
