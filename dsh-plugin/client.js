@@ -340,13 +340,13 @@ window.__ModuleLoader__.load({
         // DSH Web profile has no desktop browser bridge, so keep its built-in
         // sandboxed browser tab as the compatibility fallback there.
         if (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser
-            && tabTypes.get('gitgit') !== undefined) {
+            && tabTypes.get(GITGIT_SIDEBAR_KIND) !== undefined) {
           try {
             // Opening the sidebar must not leave a previously selected gitgit
             // main panel behind: that produced two gitgit surfaces at once.
             const layout = ctx.get('layout');
             if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null);
-            sidebarRight.openTab('gitgit'); return true;
+            sidebarRight.openTab(GITGIT_SIDEBAR_KIND); return true;
           }
           catch (error) { console.error('[dsh-gitgit] native right-sidebar tab failed', error); }
         }
@@ -776,7 +776,9 @@ window.__ModuleLoader__.load({
       }
 
       const GITGIT_SIDEBAR_ID = 'dsh-gitgit:native-sidebar';
-      const GITGIT_SIDEBAR_KIND = 'gitgit';
+      // Distinct from the main panel id (`gitgit`): sharing the id made the
+      // main view and the right-sidebar tab interfere with each other.
+      const GITGIT_SIDEBAR_KIND = 'gitgit-sidebar';
       if (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser) {
         ctx.effect(() => ctx.sidebarRightTabs.register({
           id: GITGIT_SIDEBAR_ID,
