@@ -7,7 +7,7 @@
  * plugins.bundle.config page in Plugins. DSH keeps plugin configuration out
  * of the top-level Settings panel.
  *
- * Launch mode: Sidebar (default) opens DSH's built-in right-sidebar browser
+ * Launch mode: Sidebar (default) opens a DSH-native gitgit right-sidebar tab
  * beside the current conversation; Main replaces the chat view; Browser opens
  * the system default browser. Main can also be chosen explicitly per click.
  */
@@ -40,11 +40,11 @@ window.__ModuleLoader__.load({
       'settings.shortcut': '快捷键',
       'settings.shortcutDesc': '默认 ⌘⇧G（Windows / Linux 为 Ctrl+Shift+G）。可点下面「修改快捷键」直接录制新组合，也能在 DSH 快捷键设置里修改。',
       'settings.opening': '启动方式',
-      'settings.openingDesc': '默认「侧栏启动」：在 DSH 右侧栏浏览器打开 gitgit，保留当前对话，可拖拽调宽或全屏。也可切到「主区启动」主动替换聊天界面，或用「浏览器启动」去系统默认浏览器。',
+      'settings.openingDesc': '默认「侧栏启动」：在 DSH 原生右侧栏打开 gitgit，没有浏览器地址栏，保留当前对话，可拖拽调宽或全屏。也可切到「主区启动」主动替换聊天界面，或用「浏览器启动」去系统默认浏览器。',
       'settings.launchSide': '侧栏启动',
       'settings.launchMain': '主区启动',
       'settings.launchExternal': '浏览器启动',
-      'settings.modeSide': 'DSH 右侧栏浏览器（与对话并排，可调宽 / 全屏）',
+      'settings.modeSide': 'DSH 原生右侧栏（与对话并排，可调宽 / 全屏）',
       'settings.modeMain': 'DSH 主区（替换聊天界面）',
       'settings.modeExternal': '系统默认浏览器',
       'settings.network': '网络线路',
@@ -97,11 +97,11 @@ window.__ModuleLoader__.load({
       'settings.shortcut': 'Keyboard shortcut',
       'settings.shortcutDesc': 'Default: ⌘⇧G (Ctrl+Shift+G on Windows / Linux). Use Change shortcut below to record a new combination, or rebind it in DSH shortcut settings.',
       'settings.opening': 'Launch mode',
-      'settings.openingDesc': 'Sidebar (default) opens gitgit in DSH\'s right-sidebar browser beside your chat, resizable and fullscreen-capable. Main replaces the chat view. Browser uses the system default browser.',
+      'settings.openingDesc': 'Sidebar (default) opens gitgit in DSH\'s native right-sidebar tab, with no browser address bar, beside your chat; resize or go fullscreen. Main replaces the chat view. Browser uses the system default browser.',
       'settings.launchSide': 'Sidebar',
       'settings.launchMain': 'Main view',
       'settings.launchExternal': 'Browser',
-      'settings.modeSide': 'DSH right-sidebar browser (side by side; resize / fullscreen)',
+      'settings.modeSide': 'DSH native right sidebar (side by side; resize / fullscreen)',
       'settings.modeMain': 'DSH main view (replaces the chat view)',
       'settings.modeExternal': 'System default browser',
       'settings.network': 'Network route',
@@ -146,6 +146,8 @@ window.__ModuleLoader__.load({
       '.gg-brand{font-family:ui-serif,"New York",Georgia,"Songti SC",serif;font-weight:800;letter-spacing:-.02em;line-height:1.25}',
       '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:0;overflow:hidden;border-radius:0;background:transparent}',
       '.gg-webfeed-view{display:flex;width:100%;height:100%;border:0;border-radius:0;overflow:hidden;background:transparent}',
+      '.gg-sidefeed{display:flex;flex:1 1 auto;min-height:0;width:100%;height:100%}',
+      '.gg-webfeed.gg-webfeed-side{flex:1 1 auto;height:100%;min-height:0}',
       '.gg-webfeed-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:13px;pointer-events:none}',
       '.gg-webfeed-error{box-sizing:border-box;padding:48px 28px;color:var(--dsw-alias-label-primary)}',
       '.gg-webfeed-detail{margin:8px 0 14px;font-size:12px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
@@ -328,21 +330,23 @@ window.__ModuleLoader__.load({
         return () => { window.removeEventListener('storage', onChange); };
       }, 'dsh-gitgit: settings sync');
 
-      /** Keep the conversation: open gitgit in DSH's resizable right-sidebar browser. */
+      /** Keep the conversation: open the DSH-native gitgit right-sidebar tab. */
       function openGitgitSidebar(url) {
         const target = (typeof url === 'string' && url) ? url : SITE_URL;
         const sidebarRight = ctx.get('sidebarRight');
         const tabTypes = ctx.get('sidebarRightTabs');
-        let browserType;
-        try { browserType = tabTypes && typeof tabTypes.get === 'function' ? tabTypes.get('browser') : undefined; } catch (error) { browserType = undefined; }
-        if (!sidebarRight || browserType === undefined) return false;
-        try {
-          sidebarRight.openTab('browser', { params: { url: target } });
-          return true;
-        } catch (error) {
-          console.error('[dsh-gitgit] right-sidebar browser failed', error);
-          return false;
+        if (!sidebarRight || !tabTypes || typeof tabTypes.get !== 'function') return false;
+        // DSH Desktop: a native plugin tab with no browser address bar. The
+        // DSH Web profile has no desktop browser bridge, so keep its built-in
+        // sandboxed browser tab as the compatibility fallback there.
+        if (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser
+            && tabTypes.get('gitgit') !== undefined) {
+          try { sidebarRight.openTab('gitgit'); return true; }
+          catch (error) { console.error('[dsh-gitgit] native right-sidebar tab failed', error); }
         }
+        if (tabTypes.get('browser') === undefined) return false;
+        try { sidebarRight.openTab('browser', { params: { url: target } }); return true; }
+        catch (error) { console.error('[dsh-gitgit] fallback right-sidebar browser failed', error); return false; }
       }
 
       /** Deliberately immersive: replace the chat view with gitgit in DSH main. */
@@ -705,11 +709,12 @@ window.__ModuleLoader__.load({
               });
               try { unsubscribe = bridge.onOpenRequested(reservation.lease, (url) => { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (error) { /* popup blocked */ } }); } catch (error) { /* optional */ }
               host.appendChild(view);
-              const fit = () => {
-                const top = host.getBoundingClientRect().top;
-                host.style.height = Math.max(320, Math.ceil(window.innerHeight - top)) + 'px';
-                syncSafeArea();
-              };
+          const fit = () => {
+            if (props && props.fitSidebar) { host.style.height = '100%'; syncSafeArea(); return; }
+            const top = host.getBoundingClientRect().top;
+            host.style.height = Math.max(320, Math.ceil(window.innerHeight - top)) + 'px';
+            syncSafeArea();
+          };
               fit();
               onResize = () => { fit(); };
               window.addEventListener('resize', onResize);
@@ -737,7 +742,7 @@ window.__ModuleLoader__.load({
           try { v.loadURL(SITE_MIRROR + '?ggnet=' + netRoute + '&gglang=' + siteLang); }
           catch (error) { setLoading(false); setProblem(error && error.message ? error.message : 'mirror load failed'); }
         };
-        return h('div', { className: 'gg-webfeed', ref: hostRef },
+        return h('div', { className: 'gg-webfeed' + (props && props.fitSidebar ? ' gg-webfeed-side' : ''), ref: hostRef },
           !problem && loading ? h('div', { className: 'gg-webfeed-loading', role: 'status' }, tr('native.loading')) : null,
           problem ? h('div', { className: 'gg-webfeed-error', role: 'alert' },
             h('p', null, tr('native.loadError')),
@@ -749,6 +754,25 @@ window.__ModuleLoader__.load({
             )
           ) : null
         );
+      }
+
+      /** DSH-native right-sidebar tab: same gitgit webview, no browser chrome. */
+      function GitgitSidebarBody(props) {
+        return h('div', { className: 'gg-sidefeed' }, h(GitgitHome, Object.assign({}, props, { fitSidebar: true })));
+      }
+
+      const GITGIT_SIDEBAR_ID = 'dsh-gitgit:native-sidebar';
+      const GITGIT_SIDEBAR_KIND = 'gitgit';
+      if (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser) {
+        ctx.effect(() => ctx.sidebarRightTabs.register({
+          id: GITGIT_SIDEBAR_ID,
+          kind: GITGIT_SIDEBAR_KIND,
+          title: () => t('panel.label'),
+          keepMounted: true,
+        }), 'dsh-gitgit: native sidebar tab type');
+        ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab', key: GITGIT_SIDEBAR_ID, locale: NS,
+        }, GitgitSidebarBody)), 'dsh-gitgit: native sidebar tab body');
       }
 
       ctx.slots.inject('main', () => ctx.slots.register({

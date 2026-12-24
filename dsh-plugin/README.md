@@ -11,13 +11,13 @@ English | [简体中文](README.zh-CN.md)
 - **Sidebar navigation entry** — a git-icon `gitgit` item in the left sidebar navigation that opens the immersive main view (optional).
 - **Keyboard shortcut** — default ⌘⇧G on macOS desktop and Ctrl+Shift+G on Windows / Linux desktop. The plugin page has **Change shortcut** to record a new combination and **Reset shortcut** to restore the default; DSH's own shortcut settings also work (optional).
 - **Three launch modes** — all in the **Plugins → gitgit quick access** configuration block:
-  - **Sidebar (default)** opens gitgit in DSH's built-in right-sidebar browser beside the current conversation. Drag to resize, split, or use the panel's fullscreen control. It is meant for taking a break during development without replacing the chat.
+  - **Sidebar (default)** opens gitgit in a DSH-native gitgit right-sidebar tab (no browser address bar) beside the current conversation. Drag to resize, split, or use the panel's fullscreen control. It is meant for taking a break during development without replacing the chat.
   - **Main view** opens gitgit in DSH main and replaces the chat view for a focused scroll. **Open in main view** in the plugin page does the same on demand without changing the default, and clicking the left-sidebar `gitgit` navigation item always opens the main view.
   - **Browser** opens gitgit in the system default browser for a separate window or browser environment.
 - **Plugin settings page** — **Plugins → gitgit quick access** owns the four entry switches, launch mode, shortcut recorder, network route (Auto / Domestic relay / Global direct), **Open gitgit now**, **Open in main view**, and **Restore defaults**. New DSH releases keep plugin configuration on the plugin's own page instead of adding an entry to system Settings.
 - **gitgit_search tool** — lets the agent search GitHub repositories through gitgit's server-side `/api/gh` endpoint. gitgit applies its own search filtering there, so the plugin neither copies nor bypasses that list.
 
-The sidebar and main views load the live `gitgit.songsong.win` site; no static copy is bundled. On a main-view load error it offers a retry through the `gitgit.pages.dev` mirror or opening a browser. If the right sidebar cannot be opened, Sidebar launch falls back to the system browser.
+The native sidebar tab and main view load the live `gitgit.songsong.win` site; no static copy is bundled. On a main-view load error it offers a retry through the `gitgit.pages.dev` mirror or opening a browser. If the right sidebar cannot be opened, Sidebar launch falls back to the system browser.
 
 ## Install
 
@@ -41,7 +41,7 @@ The package uses the standard DSH bundle layout: `cordis.patch.yml` inserts the 
 
 ## Use
 
-1. Click the session top-bar `gitgit` button, the sidebar footer entry, or use the shortcut. By default gitgit opens in DSH's right-sidebar browser while the current conversation stays in place. Drag the divider to resize; the panel controls handle fullscreen and splitting. Narrow windows use DSH's automatic fullscreen presentation.
+1. Click the session top-bar `gitgit` button, the sidebar footer entry, or use the shortcut. By default gitgit opens in the DSH-native gitgit right-sidebar tab while the current conversation stays in place. Drag the divider to resize; the panel controls handle fullscreen and splitting. Narrow windows use DSH's automatic fullscreen presentation.
 2. To replace the chat view, choose **Main view** as the launch mode, click **Open in main view**, or click the `gitgit` item in the left sidebar navigation.
 3. To use a standalone browser, choose **Browser** as the launch mode.
 4. To change the shortcut, click **Change shortcut** in the configuration block and press a combination containing Ctrl, Command, or Alt (F1–F24 also work). It saves immediately for this device; **Reset shortcut** restores the default.

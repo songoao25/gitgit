@@ -110,7 +110,7 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes("'aria-checked': checked"));
   assert.ok(js.includes('data-gitgit-entry'));
   assert.ok(!js.includes('dsh-client-ui-primitives'));
-  assert.ok(js.includes('sidebarRight.openTab') && js.includes("'browser'") && js.includes('function openGitgitSidebar(url)'));
+  assert.ok(js.includes("sidebarRight.openTab('gitgit')") && js.includes('function openGitgitSidebar(url)'), 'sidebar opens the plugin-owned native tab, not the built-in browser tab');
   assert.ok(js.includes('window.open(target'));
   assert.ok(js.includes("localStorage"));
   execFileSync(process.execPath, ['--check', path.join(dir, 'client.js')]);
@@ -149,7 +149,10 @@ check('sidebar-first entries, explicit main/browser modes, token safe area and n
   assert.ok(js.includes('function wakeGitgit(url, forcedMode)') && js.includes("if (mode === 'side' && openGitgitSidebar()) return true;") && js.includes("if (mode === 'main' && openGitgitMain()) return true;"));
   assert.ok(js.includes('function openGitgitSidebar(url)') && js.includes('function openGitgitMain()') && js.includes('function openGitgitExternal(url)'));
   assert.ok(js.includes("launch: 'side'") && js.includes("prefs.getSnapshot().launch") && js.includes("netRoute: 'auto'"));
-  assert.ok(js.includes("sidebarRight.openTab('browser', { params: { url: target } })") && js.includes("layout.selectPanel('gitgit')") && js.includes("window.open(target, '_blank', 'noopener,noreferrer')"), 'each launch mode uses its own verified surface');
+  assert.ok(js.includes("sidebarRight.openTab('gitgit')") && js.includes("layout.selectPanel('gitgit')") && js.includes("window.open(target, '_blank', 'noopener,noreferrer')"), 'each launch mode uses its own verified surface');
+  assert.ok(js.includes('ctx.sidebarRightTabs.register') && js.includes("name: 'sidebar.right.pane.tab', key: GITGIT_SIDEBAR_ID") && js.includes('keepMounted: true') && js.includes('function GitgitSidebarBody') && js.includes('fitSidebar: true'), 'sidebar is a DSH-native tab type with the same webview and no browser chrome');
+  assert.ok(js.includes("sidebarRight.openTab('browser', { params: { url: target } })") && js.includes('DSH Web profile has no desktop browser bridge'), 'DSH Web keeps the sandboxed browser tab as fallback');
+  assert.ok(js.includes("window.dshDesktop.browser") && js.includes("tabTypes.get('gitgit') !== undefined"), 'DSH Desktop prefers the native tab only when its bridge and type exist');
   assert.ok(js.includes("'?ggnet=' + netRoute + '&gglang=' + siteLang"));
   assert.ok(js.includes("const SAFE_CSS = ':root{--safe-top:56px !important;}'"), 'collapsed safe area shifts the page token');
   assert.ok(js.includes('view.insertCSS(SAFE_CSS)') && js.includes('removeInsertedCSS') && js.includes('syncSafeArea'), 'safe area is injected and removed with sidebar state');
