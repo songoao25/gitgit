@@ -3,13 +3,13 @@
  *
  * Entry points: conversation.sessions header utilities (top bar),
  * sidebar.footer.action (left sidebar), sidebar.panellist (gitgit page), and
- * a global keyboard shortcut. All four are toggled in the bundle's own
- * plugins.bundle.config block on the DSH Plugins page.
+ * a global keyboard shortcut. All four are toggled on the bundle's own
+ * plugins.bundle.config page in Plugins. DSH keeps plugin configuration out
+ * of the top-level Settings panel.
  *
- * Opening follows DSH's own Chat link-opening preference (ui-chat
- * linkOpening): In-App Sidebar opens DSH's built-in right-sidebar browser,
- * Default Browser opens the system browser. Link opening is not copied into
- * a separate plugin preference.
+ * Launch mode: Sidebar (default) opens a DSH-native gitgit right-sidebar tab
+ * beside the current conversation; Main replaces the chat view; Browser opens
+ * the system default browser. Main can also be chosen explicitly per click.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-gitgit',
@@ -21,29 +21,32 @@ window.__ModuleLoader__.load({
 
     const NS = 'gitgit';
     const SITE_URL = 'https://gitgit.songsong.win/';
-    const PREFS_KEY = 'dsh-gitgit.prefs.v2';
+    const SITE_MIRROR = 'https://gitgit.pages.dev/';
+    const PREFS_KEY = 'dsh-gitgit.prefs.v3';
+    const LEGACY_PREFS_KEYS = ['dsh-gitgit.prefs.v2', 'dsh-gitgit.prefs.v1'];
     const COMMAND_ID = 'gitgit.open';
 
     const zh = {
       'action.open': '打开 gitgit',
       'action.failed': '没能打开 gitgit，请到「插件 → gitgit 快捷入口」页重试。',
-      'settings.nav': 'gitgit',
-      'settings.title': 'gitgit 快捷入口',
-      'settings.lead': '开发时想找开源项目，不用离开 DSH：一键把 gitgit 叫出来。',
+      'settings.lead': '开发时想找开源项目，不用离开 DSH：默认在右侧栏边聊边刷，也能主动切到主区沉浸刷。',
       'settings.entries': '快捷入口',
       'settings.topbar': '会话顶栏按钮',
       'settings.topbarDesc': '在会话顶栏右侧显示 gitgit 按钮。',
       'settings.sidebar': '侧栏底部入口',
       'settings.sidebarDesc': '在左侧栏底部、设置上方显示 gitgit 入口。',
       'settings.panel': '侧栏导航页',
-      'settings.panelDesc': '在左侧栏顶部导航显示带 logo 的 gitgit 入口，点开在 DSH main 区显示完整 gitgit 网页版（同一套交互与多尺寸适配）。',
+      'settings.panelDesc': '在左侧栏导航显示带图标的 gitgit 入口，点开在主区沉浸打开（替换聊天界面）。',
       'settings.shortcut': '快捷键',
-      'settings.shortcutDesc': '默认在桌面端按 ⌘⇧⌥G 直接打开 gitgit（Windows / Linux 为 Ctrl+Shift+Alt+G）。可以在 DSH 的快捷键设置里改键。',
-      'settings.opening': '打开方式',
-      'settings.openingDesc': '默认所有入口都在 DSH 原生界面打开。开启「网页版打开」后，改为跟随 DSH 的「通用设置 → 网页链接默认打开方式」：应用内侧边栏或默认浏览器。',
-      'settings.webOpen': '网页版打开',
-      'settings.webOpenDesc': '默认关闭。关闭时点入口一律在 DSH main 区打开完整 gitgit 页面；开启后改为按 DSH 的链接打开方式去侧边栏浏览器或系统浏览器。',
-      'settings.modeNative': 'DSH 原生界面',
+      'settings.shortcutDesc': '默认 ⌘⇧G（Windows / Linux 为 Ctrl+Shift+G）。可点下面「修改快捷键」直接录制新组合，也能在 DSH 快捷键设置里修改。',
+      'settings.opening': '启动方式',
+      'settings.openingDesc': '默认「侧栏启动」：在 DSH 原生右侧栏打开 gitgit，没有浏览器地址栏，保留当前对话，可拖拽调宽或全屏。也可切到「主区启动」主动替换聊天界面，或用「浏览器启动」去系统默认浏览器。',
+      'settings.launchSide': '侧栏启动',
+      'settings.launchMain': '主区启动',
+      'settings.launchExternal': '浏览器启动',
+      'settings.modeSide': 'DSH 原生右侧栏（与对话并排，可调宽 / 全屏）',
+      'settings.modeMain': 'DSH 主区（替换聊天界面）',
+      'settings.modeExternal': '系统默认浏览器',
       'settings.network': '网络线路',
       'settings.networkDesc': 'GitHub API、README 和 feed 的线路。自动：API/README 直连失败后回落同源；feed 同源优先。国内通道：直接走同源中转。国际通道：优先 GitHub 直连。',
       'settings.networkAuto': '自动',
@@ -51,43 +54,56 @@ window.__ModuleLoader__.load({
       'settings.networkGlobal': '国际通道',
       'settings.networkHint': '改线路会重载当前 gitgit 页面。',
       'settings.openingNow': '当前：',
-      'settings.modeSidebar': '应用内侧边栏',
-      'settings.modeBrowser': '默认浏览器',
       'settings.agent': '给 Agent 的直接调用',
       'settings.agentDesc': '已注册 gitgit_search 工具：Agent 可以通过 gitgit 的服务端搜索接口找仓库，搜索脱敏由 gitgit 服务端完成。',
       'settings.openNow': '现在打开 gitgit',
+      'settings.openMain': '在主区沉浸打开',
       'settings.reset': '恢复默认',
       'settings.note': '开关立即生效，只保存在这台设备上。',
+      'settings.shortcutCurrent': '当前快捷键：',
+      'settings.shortcutNone': '未设置',
+      'settings.shortcutRecord': '修改快捷键',
+      'settings.shortcutRecording': '请按新组合…（Esc 取消）',
+      'settings.shortcutReset': '恢复默认快捷键',
+      'settings.shortcutHint': '录制后立即生效，只保存在这台设备上。',
+      'settings.shortcutNeedModifier': '请至少按住 Ctrl、Command 或 Alt 之一（F1–F24 除外）。',
+      'settings.shortcutUnsupported': '这个按键不支持，换一个组合试试。',
+      'settings.shortcutConflict': '这个组合已被其他命令占用，换一个组合。',
+      'settings.shortcutSaved': '快捷键已更新。',
+      'settings.shortcutSaveFailed': '保存失败，请重试。',
+      'settings.shortcutNativeFailed': '当前环境无法录制快捷键。',
+      'settings.shortcutDisabled': '打开右侧快捷键开关后可自定义。',
       'panel.label': 'gitgit',
-      'settings.off': '已关闭',
-      'settings.on': '已开启',
       'native.loading': '正在加载 gitgit 页面…',
       'native.loadError': '没能加载 gitgit 热榜',
-      'native.openWeb': '打开网页版',
+      'native.openWeb': '用浏览器打开',
+      'native.mirror': '用备用入口重试',
+      'native.mirrorHint': '直连打不开？试下 gitgit.pages.dev 备用入口。',
       'command.open': '打开 gitgit',
       'command.disabled': 'gitgit 快捷入口已在插件设置中关闭',
       'command.noSession': '先打开一个会话',
     };
     const en = {
       'action.open': 'Open gitgit',
-      'action.failed': 'Could not open gitgit. Retry from the gitgit quick access plugin page.',
-      'settings.nav': 'gitgit',
-      'settings.title': 'gitgit quick access',
-      'settings.lead': 'When you want open-source project ideas during development, bring gitgit up without leaving DSH.',
+      'action.failed': 'Could not open gitgit. Retry from Plugins → gitgit quick access.',
+      'settings.lead': 'Find open-source projects without leaving DSH: browse beside your chat in the sidebar by default, or switch to the main view for a focused scroll.',
       'settings.entries': 'Entry points',
       'settings.topbar': 'Session top-bar button',
       'settings.topbarDesc': 'Shows a gitgit button at the right of the session header.',
       'settings.sidebar': 'Sidebar footer entry',
       'settings.sidebarDesc': 'Shows a gitgit entry at the bottom of the left sidebar, above Settings.',
       'settings.panel': 'Sidebar page',
-      'settings.panelDesc': 'Shows the gitgit item (with its logo) in the left sidebar navigation; opens the full gitgit web app inside DSH main (same interactions, same responsive layout).',
+      'settings.panelDesc': 'Shows the gitgit item (with its icon) in the left sidebar navigation; opens gitgit in the main view and replaces the chat view.',
       'settings.shortcut': 'Keyboard shortcut',
-      'settings.shortcutDesc': 'Press ⌘⇧⌥G on desktop to open gitgit (Ctrl+Shift+Alt+G on Windows / Linux). You can rebind it in Settings → Keyboard shortcuts.',
-      'settings.opening': 'How it opens',
-      'settings.openingDesc': 'By default every entry opens the DSH native view. Turn on “Open web version” to instead follow DSH → General settings → Open chat links in (In-App Sidebar or Default Browser).',
-      'settings.webOpen': 'Open web version',
-      'settings.webOpenDesc': 'Off by default: every entry opens the full gitgit page inside DSH main. When on, entries follow DSH\'s link-opening setting and use the sidebar browser or system browser.',
-      'settings.modeNative': 'DSH native view',
+      'settings.shortcutDesc': 'Default: ⌘⇧G (Ctrl+Shift+G on Windows / Linux). Use Change shortcut below to record a new combination, or rebind it in DSH shortcut settings.',
+      'settings.opening': 'Launch mode',
+      'settings.openingDesc': 'Sidebar (default) opens gitgit in DSH\'s native right-sidebar tab, with no browser address bar, beside your chat; resize or go fullscreen. Main replaces the chat view. Browser uses the system default browser.',
+      'settings.launchSide': 'Sidebar',
+      'settings.launchMain': 'Main view',
+      'settings.launchExternal': 'Browser',
+      'settings.modeSide': 'DSH native right sidebar (side by side; resize / fullscreen)',
+      'settings.modeMain': 'DSH main view (replaces the chat view)',
+      'settings.modeExternal': 'System default browser',
       'settings.network': 'Network route',
       'settings.networkDesc': 'Route for GitHub API, README and feed. Auto: API/README fall back to the same-origin relay, feed uses same-origin first. Domestic: same-origin relay first. Global: GitHub direct first.',
       'settings.networkAuto': 'Auto',
@@ -95,19 +111,31 @@ window.__ModuleLoader__.load({
       'settings.networkGlobal': 'Global direct',
       'settings.networkHint': 'Changing the route reloads the gitgit page.',
       'settings.openingNow': 'Now: ',
-      'settings.modeSidebar': 'In-App Sidebar',
-      'settings.modeBrowser': 'Default Browser',
       'settings.agent': 'Direct call for the agent',
       'settings.agentDesc': 'The gitgit_search tool is registered: the agent can search repositories through gitgit\'s server-side search endpoint, where gitgit applies its search filtering.',
       'settings.openNow': 'Open gitgit now',
+      'settings.openMain': 'Open in main view (replace chat)',
       'settings.reset': 'Restore defaults',
       'settings.note': 'Switches apply immediately and are stored on this device only.',
+      'settings.shortcutCurrent': 'Current shortcut: ',
+      'settings.shortcutNone': 'Not set',
+      'settings.shortcutRecord': 'Change shortcut',
+      'settings.shortcutRecording': 'Press a new combination… (Esc to cancel)',
+      'settings.shortcutReset': 'Reset shortcut',
+      'settings.shortcutHint': 'Applies immediately and is stored on this device only.',
+      'settings.shortcutNeedModifier': 'Hold Ctrl, Command, or Alt as well (except F1–F24).',
+      'settings.shortcutUnsupported': 'That key is not supported. Try another combination.',
+      'settings.shortcutConflict': 'Another command uses that combination. Try another one.',
+      'settings.shortcutSaved': 'Shortcut updated.',
+      'settings.shortcutSaveFailed': 'Could not save. Try again.',
+      'settings.shortcutNativeFailed': 'Shortcut recording is unavailable in this environment.',
+      'settings.shortcutDisabled': 'Turn on the shortcut switch to customize it.',
       'panel.label': 'gitgit',
-      'settings.off': 'Off',
-      'settings.on': 'On',
       'native.loading': 'Loading gitgit…',
       'native.loadError': 'Could not load the gitgit hot list',
-      'native.openWeb': 'Open web version',
+      'native.openWeb': 'Open in browser',
+      'native.mirror': 'Retry via mirror',
+      'native.mirrorHint': 'Direct entry not loading? Try the gitgit.pages.dev mirror.',
       'command.open': 'Open gitgit',
       'command.disabled': 'The gitgit shortcut is turned off in the plugin settings',
       'command.noSession': 'Open a session first',
@@ -116,11 +144,14 @@ window.__ModuleLoader__.load({
     const CSS = [
       '.gg-mark{display:block;flex:none}',
       '.gg-brand{font-family:ui-serif,"New York",Georgia,"Songti SC",serif;font-weight:800;letter-spacing:-.02em;line-height:1.25}',
-      '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:56px 0 0;overflow:hidden;border-radius:16px;background:transparent}',
-      '.gg-webfeed-view{display:flex;width:100%;height:100%;border:0;border-radius:16px;overflow:hidden;background:transparent}',
+      '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:0;overflow:hidden;border-radius:0;background:transparent}',
+      '.gg-webfeed-view{display:flex;width:100%;height:100%;border:0;border-radius:0;overflow:hidden;background:transparent}',
+      '.gg-sidefeed{display:flex;flex:1 1 auto;min-height:0;width:100%;height:100%}',
+      '.gg-webfeed.gg-webfeed-side{flex:1 1 auto;height:100%;min-height:0}',
       '.gg-webfeed-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:13px;pointer-events:none}',
       '.gg-webfeed-error{box-sizing:border-box;padding:48px 28px;color:var(--dsw-alias-label-primary)}',
       '.gg-webfeed-detail{margin:8px 0 14px;font-size:12px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
+      '.gg-webfeed-actions{display:flex;flex-wrap:wrap;gap:8px}',
       '.gg-tb{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer}',
       '.gg-tb:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.gg-tb:active{background:var(--dsw-alias-interactive-bg-active)}',
@@ -129,6 +160,19 @@ window.__ModuleLoader__.load({
       '.gg-tb:hover::after,.gg-tb:focus-visible::after{content:attr(aria-label);position:absolute;top:calc(100% + 6px);right:0;z-index:50;padding:4px 8px;border-radius:6px;background:var(--dsw-alias-bg-overlay);border:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;white-space:nowrap;pointer-events:none}',
       '.gg-card-desc{margin:8px 0 14px;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
       '.gg-card-current{margin:-8px 0 14px;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-primary)}',
+      '.gg-mode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 10px}',
+      '.gg-mode-btn{display:flex;align-items:center;justify-content:center;min-height:34px;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;line-height:1.3;cursor:pointer;transition:background .12s,border-color .12s,color .12s}',
+      '.gg-mode-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.gg-mode-btn[aria-pressed="true"]{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.gg-mode-btn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:2px}',
+      '.gg-shortcut-box{margin:0 0 14px;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
+      '.gg-shortcut-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+      '.gg-keys{display:inline-flex;align-items:center;gap:4px}',
+      '.gg-key{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace}',
+      '.gg-shortcut-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}',
+      '.gg-btn-recording{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.gg-shortcut-msg{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+      '.gg-shortcut-msg[data-tone="error"]{color:var(--dsw-alias-state-error-primary)}',
       '.gg-side{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:1;text-align:left;cursor:pointer;box-sizing:border-box}',
       '.gg-side:hover{background:var(--dsw-alias-interactive-bg-hover)}',
       '.gg-side:active{background:var(--dsw-alias-interactive-bg-active)}',
@@ -137,7 +181,6 @@ window.__ModuleLoader__.load({
       '.gg-settings{display:flex;flex-direction:column;gap:16px;width:100%;max-width:920px;margin:0 auto;padding-bottom:24px;container-type:inline-size;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.5}',
       '.gg-cfg-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:16px;align-items:start}',
       '.gg-cfg-side{display:flex;flex-direction:column;gap:16px}',
-      '.gg-settings h2{margin:0;font-size:20px;font-weight:600;line-height:1.3}',
       '.gg-lead{margin:0;color:var(--dsw-alias-label-secondary)}',
       '.gg-card{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;padding:0 16px;background:var(--dsw-alias-bg-layer-1)}',
       '.gg-card-label{margin:14px 0 0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);letter-spacing:.02em}',
@@ -161,8 +204,9 @@ window.__ModuleLoader__.load({
       '.gg-seg-btn[aria-pressed="true"]{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.gg-seg-btn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:2px}',
       '@container (max-width:640px){.gg-cfg-grid{grid-template-columns:minmax(0,1fr)}}',
+      '@container (max-width:360px){.gg-mode{grid-template-columns:minmax(0,1fr)}}',
       '@media(max-width:1100px){.gg-cfg-grid{grid-template-columns:minmax(0,1fr)}}',
-      '@media(max-width:560px){.gg-settings{gap:12px}.gg-settings h2{font-size:18px}.gg-row{gap:10px}.gg-row-desc{font-size:12px}.gg-cfg-grid,.gg-cfg-side{gap:12px}}',
+      '@media(max-width:560px){.gg-settings{gap:12px}.gg-row{gap:10px}.gg-row-desc{font-size:12px}.gg-cfg-grid,.gg-cfg-side{gap:12px}}',
       ".gg-nbtn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1;cursor:pointer}",
       ".gg-nbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}",
       ".gg-nbtn:active{transform:scale(.98)}",
@@ -172,13 +216,17 @@ window.__ModuleLoader__.load({
     ].join('');
 
     function defaultPrefs() {
-      return { topbar: true, sidebar: false, panel: true, shortcut: false, webOpen: false, netRoute: 'auto' };
+      return { topbar: true, sidebar: false, panel: true, shortcut: false, launch: 'side', netRoute: 'auto' };
     }
 
     function readPrefs() {
       const base = defaultPrefs();
       try {
-        const raw = window.localStorage.getItem(PREFS_KEY);
+        let raw = null;
+        for (const key of [PREFS_KEY].concat(LEGACY_PREFS_KEYS)) {
+          raw = window.localStorage.getItem(key);
+          if (raw) break;
+        }
         if (!raw) return base;
         const got = JSON.parse(raw);
         if (got && typeof got === 'object') {
@@ -186,7 +234,10 @@ window.__ModuleLoader__.load({
           if (typeof got.sidebar === 'boolean') base.sidebar = got.sidebar;
           if (typeof got.panel === 'boolean') base.panel = got.panel;
           if (typeof got.shortcut === 'boolean') base.shortcut = got.shortcut;
-          if (typeof got.webOpen === 'boolean') base.webOpen = got.webOpen;
+          if (got.launch === 'side' || got.launch === 'main' || got.launch === 'external') base.launch = got.launch;
+          else if (got.launch === 'native') base.launch = 'main';
+          else if (got.launch === 'browser') base.launch = 'external';
+          else if (typeof got.webOpen === 'boolean') base.launch = got.webOpen ? 'external' : 'main';
           if (got.netRoute === 'cn' || got.netRoute === 'global' || got.netRoute === 'auto') base.netRoute = got.netRoute;
         }
       } catch (error) {
@@ -212,7 +263,9 @@ window.__ModuleLoader__.load({
         },
         reset() {
           snapshot = defaultPrefs();
-          try { window.localStorage.removeItem(PREFS_KEY); } catch (error) { /* memory only */ }
+          try {
+            for (const key of [PREFS_KEY].concat(LEGACY_PREFS_KEYS)) window.localStorage.removeItem(key);
+          } catch (error) { /* memory only */ }
           emit();
         },
         reload() { snapshot = readPrefs(); emit(); },
@@ -254,29 +307,15 @@ window.__ModuleLoader__.load({
       const prefs = createPrefs();
       const usePrefs = () => useSyncExternalStore(prefs.subscribe, prefs.getSnapshot, prefs.getSnapshot);
 
-      // DSH's own link-opening preference is the single source of truth: the
-      // same choice that controls chat links (In-App Sidebar / Default Browser)
-      // controls gitgit. Read its config form live so changing it in DSH applies
-      // on the next open without reloading the plugin.
-      const configForms = ctx.get('configForms');
-      let chatSettings;
-      try { chatSettings = configForms && typeof configForms.get === 'function' ? configForms.get('ui-chat') : undefined; } catch (error) { chatSettings = undefined; }
-      const linkOpeningSource = {
-        getSnapshot() {
-          try {
-            const snapshot = chatSettings && typeof chatSettings.getSnapshot === 'function' ? chatSettings.getSnapshot() : undefined;
-            const value = snapshot && snapshot.value ? snapshot.value.linkOpening : undefined;
-            return value === 'new-tab' ? 'new-tab' : 'sidebar';
-          } catch (error) { return 'sidebar'; }
-        },
-        subscribe(listener) {
-          if (chatSettings && typeof chatSettings.subscribe === 'function') {
-            try { return chatSettings.subscribe(listener); } catch (error) { /* no preference source */ }
-          }
-          return () => {};
-        },
-      };
-      const useLinkOpening = () => useSyncExternalStore(linkOpeningSource.subscribe, linkOpeningSource.getSnapshot, linkOpeningSource.getSnapshot);
+      // DSH's shortcut service owns per-device bindings for gitgit.open. The
+      // plugin only contributes defaults and lets this page record a new
+      // combination through the same revision-checked editor path.
+      const shortcuts = ctx.shortcuts;
+      const useShortcutCatalog = () => useSyncExternalStore(
+        listener => shortcuts.catalog.subscribe(listener),
+        () => shortcuts.catalog.getSnapshot(),
+        () => shortcuts.catalog.getSnapshot(),
+      );
 
       ctx.effect(() => {
         const tag = document.createElement('style');
@@ -291,23 +330,36 @@ window.__ModuleLoader__.load({
         return () => { window.removeEventListener('storage', onChange); };
       }, 'dsh-gitgit: settings sync');
 
-      /** Open gitgit as a web page: DSH's right-sidebar browser or a new tab. */
-      function openGitgitWeb(url) {
+      /** Keep the conversation: open the DSH-native gitgit right-sidebar tab. */
+      function openGitgitSidebar(url) {
         const target = (typeof url === 'string' && url) ? url : SITE_URL;
-        if (linkOpeningSource.getSnapshot() === 'sidebar') {
-          const sidebarRight = ctx.get('sidebarRight');
-          const tabTypes = ctx.get('sidebarRightTabs');
-          let browserType;
-          try { browserType = tabTypes && typeof tabTypes.get === 'function' ? tabTypes.get('browser') : undefined; } catch (error) { browserType = undefined; }
-          if (sidebarRight && browserType !== undefined) {
-            try {
-              sidebarRight.openTab('browser', { params: { url: target } });
-              return true;
-            } catch (error) {
-              console.error('[dsh-gitgit] right-sidebar browser failed, falling back to a new tab', error);
-            }
-          }
+        const sidebarRight = ctx.get('sidebarRight');
+        const tabTypes = ctx.get('sidebarRightTabs');
+        if (!sidebarRight || !tabTypes || typeof tabTypes.get !== 'function') return false;
+        // DSH Desktop: a native plugin tab with no browser address bar. The
+        // DSH Web profile has no desktop browser bridge, so keep its built-in
+        // sandboxed browser tab as the compatibility fallback there.
+        if (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser
+            && tabTypes.get('gitgit') !== undefined) {
+          try { sidebarRight.openTab('gitgit'); return true; }
+          catch (error) { console.error('[dsh-gitgit] native right-sidebar tab failed', error); }
         }
+        if (tabTypes.get('browser') === undefined) return false;
+        try { sidebarRight.openTab('browser', { params: { url: target } }); return true; }
+        catch (error) { console.error('[dsh-gitgit] fallback right-sidebar browser failed', error); return false; }
+      }
+
+      /** Deliberately immersive: replace the chat view with gitgit in DSH main. */
+      function openGitgitMain() {
+        const layout = ctx.get('layout');
+        if (!layout || typeof layout.selectPanel !== 'function') return false;
+        try { layout.selectPanel('gitgit'); return true; }
+        catch (error) { console.error('[dsh-gitgit] main view switch failed', error); return false; }
+      }
+
+      /** Standalone: open gitgit in the system browser. */
+      function openGitgitExternal(url) {
+        const target = (typeof url === 'string' && url) ? url : SITE_URL;
         try {
           // `noopener` makes window.open return null by design (spec); Firefox
           // still opened the tab. Do not treat null as failure here — this is
@@ -320,16 +372,14 @@ window.__ModuleLoader__.load({
         }
       }
 
-      /** Default: open in the DSH native main view; web opening is opt-in. */
-      function wakeGitgit(url) {
-        if (!url && !prefs.getSnapshot().webOpen) {
-          const layout = ctx.get('layout');
-          if (layout && typeof layout.selectPanel === 'function') {
-            try { layout.selectPanel('gitgit'); return true; }
-            catch (error) { console.error('[dsh-gitgit] native panel switch failed', error); }
-          }
+      /** Quick entries follow launch mode; an explicit URL always goes to the browser. */
+      function wakeGitgit(url, forcedMode) {
+        if (!url) {
+          const mode = forcedMode || prefs.getSnapshot().launch;
+          if (mode === 'side' && openGitgitSidebar()) return true;
+          if (mode === 'main' && openGitgitMain()) return true;
         }
-        return openGitgitWeb(url);
+        return openGitgitExternal(url);
       }
 
       function notifyFailure(tr) {
@@ -365,10 +415,131 @@ window.__ModuleLoader__.load({
         }, h('span', { className: 'gg-switch-knob', 'aria-hidden': 'true' }));
       }
 
-      function GitgitConfigPage(props) {
+      function ShortcutEditor(props) {
+        const tr = props.tr;
+        const catalog = useShortcutCatalog();
+        const current = catalog.find(item => item.id === COMMAND_ID) || null;
+        const [recording, setRecording] = React.useState(false);
+        const [busy, setBusy] = React.useState(false);
+        const [messageKey, setMessageKey] = React.useState('');
+        const stateRef = React.useRef({ busy: false });
+        React.useEffect(() => {
+          if (!recording) return undefined;
+          let active = true;
+          const fail = (key) => { if (!active) return; setMessageKey(key); setRecording(false); };
+          const saveEdit = (operation) => {
+            if (!active || stateRef.current.busy) return;
+            const config = shortcuts.config.getSnapshot();
+            if (config.status !== 'ready') { fail('settings.shortcutSaveFailed'); return; }
+            stateRef.current.busy = true; setBusy(true);
+            Promise.resolve(shortcuts.edit(operation, config.revision)).then((result) => {
+              if (!active) return;
+              stateRef.current.busy = false; setBusy(false);
+              if (result && result.status === 'saved') { setMessageKey('settings.shortcutSaved'); setRecording(false); }
+              else setMessageKey('settings.shortcutSaveFailed');
+            }).catch(() => {
+              if (!active) return;
+              stateRef.current.busy = false; setBusy(false); setMessageKey('settings.shortcutSaveFailed');
+            });
+          };
+          try { Promise.resolve(shortcuts.recording(true)).catch(() => fail('settings.shortcutNativeFailed')); }
+          catch (error) { fail('settings.shortcutNativeFailed'); }
+          const onKeyDown = (event) => {
+            if (!active || event.repeat) return;
+            const modifierOnly = /^(Control|Alt|Shift|Meta)(Left|Right)$/.test(event.code)
+              || event.key === 'Control' || event.key === 'Alt' || event.key === 'Shift' || event.key === 'Meta';
+            if (modifierOnly) return;
+            if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+              event.preventDefault(); event.stopPropagation(); setRecording(false); return;
+            }
+            event.preventDefault(); event.stopPropagation();
+            if (stateRef.current.busy) return;
+            if (typeof event.getModifierState === 'function' && event.getModifierState('AltGraph')) return;
+            const modifiers = [];
+            if (event.ctrlKey) modifiers.push('control');
+            if (event.altKey) modifiers.push('alt');
+            if (event.shiftKey) modifiers.push('shift');
+            if (event.metaKey) modifiers.push('meta');
+            const isFunctionKey = /^F([1-9]|1[0-9]|2[0-4])$/.test(event.code);
+            if (!isFunctionKey && !modifiers.some(name => name === 'control' || name === 'alt' || name === 'meta')) {
+              setMessageKey('settings.shortcutNeedModifier'); return;
+            }
+            const candidate = { code: event.code, modifiers };
+            let described;
+            try { described = shortcuts.describeBinding(candidate); }
+            catch (error) { setMessageKey('settings.shortcutUnsupported'); return; }
+            if (described.issue) {
+              const key = described.issue === 'modifier-required' ? 'settings.shortcutNeedModifier'
+                : described.issue === 'reserved' ? 'settings.shortcutConflict' : 'settings.shortcutUnsupported';
+              setMessageKey(key); return;
+            }
+            if (described.conflicts.some(id => id !== COMMAND_ID)) { setMessageKey('settings.shortcutConflict'); return; }
+            saveEdit({ type: 'set', id: COMMAND_ID, binding: candidate });
+          };
+          window.addEventListener('keydown', onKeyDown, true);
+          return () => {
+            active = false;
+            window.removeEventListener('keydown', onKeyDown, true);
+            try { Promise.resolve(shortcuts.recording(false)).catch(() => {}); } catch (error) { /* window already closed */ }
+          };
+        }, [recording, shortcuts]);
+
+        const startRecording = () => { if (!current || busy) return; setMessageKey(''); setRecording(true); };
+        const resetShortcut = () => {
+          if (!current || busy) return;
+          const config = shortcuts.config.getSnapshot();
+          if (config.status !== 'ready') { setMessageKey('settings.shortcutSaveFailed'); return; }
+          setMessageKey(''); stateRef.current.busy = true; setBusy(true);
+          Promise.resolve(shortcuts.edit({ type: 'reset', id: COMMAND_ID }, config.revision)).then((result) => {
+            stateRef.current.busy = false; setBusy(false);
+            setMessageKey(result && result.status === 'saved' ? 'settings.shortcutSaved' : 'settings.shortcutSaveFailed');
+          }).catch(() => { stateRef.current.busy = false; setBusy(false); setMessageKey('settings.shortcutSaveFailed'); });
+        };
+        const keys = current ? current.keys : [];
+        return h('div', { className: 'gg-shortcut-box', 'data-gitgit-shortcut': current ? (current.modified ? 'modified' : 'default') : 'unavailable' },
+          h('div', { className: 'gg-shortcut-head' },
+            h('span', null, tr('settings.shortcutCurrent')),
+            current
+              ? (keys.length ? h('span', { className: 'gg-keys' }, keys.map((key, index) => h('kbd', { key: index, className: 'gg-key' }, key))) : h('span', null, tr('settings.shortcutNone')))
+              : h('span', null, tr('settings.shortcutDisabled'))
+          ),
+          h('div', { className: 'gg-shortcut-actions' },
+            h('button', {
+              type: 'button', className: 'gg-btn' + (recording ? ' gg-btn-recording' : ''), 'data-gitgit-shortcut-record': '',
+              disabled: busy || !current, onClick: () => { if (recording) setRecording(false); else startRecording(); },
+            }, recording ? tr('settings.shortcutRecording') : tr('settings.shortcutRecord')),
+            current && current.modified ? h('button', {
+              type: 'button', className: 'gg-btn', 'data-gitgit-shortcut-reset': '', disabled: busy, onClick: resetShortcut,
+            }, tr('settings.shortcutReset')) : null
+          ),
+          messageKey ? h('p', { className: 'gg-shortcut-msg', role: 'status' }, tr(messageKey)) : null,
+          h('p', { className: 'gg-card-note' }, tr('settings.shortcutHint'))
+        );
+      }
+
+      function GitgitSettings(props) {
         const state = usePrefs();
-        const opening = useLinkOpening();
         const tr = (props && props.t) ? props.t : t;
+        const rootRef = React.useRef(null);
+        React.useEffect(() => {
+          // DSH's Plugins page keeps its scroll container between the installed
+          // list and a detail page. Start the gitgit settings page on screen one.
+          let node = rootRef.current;
+          while (node) {
+            const style = typeof window !== 'undefined' && window.getComputedStyle ? window.getComputedStyle(node) : null;
+            if (node.scrollHeight > node.clientHeight + 1 && style && /(auto|scroll)/.test(style.overflowY)) {
+              node.scrollTop = 0;
+              break;
+            }
+            node = node.parentElement;
+          }
+        }, []);
+        const launchNow = () => {
+          if (!wakeGitgit()) notifyFailure(tr);
+        };
+        const launchMain = () => {
+          if (!wakeGitgit(undefined, 'main')) notifyFailure(tr);
+        };
         const row = (key) => h('div', { className: 'gg-row' },
           h('div', { className: 'gg-row-text' },
             h('div', { className: 'gg-row-title' }, tr('settings.' + key)),
@@ -376,7 +547,9 @@ window.__ModuleLoader__.load({
           ),
           h(Switch, { checked: !!state[key], label: tr('settings.' + key), onChange: () => prefs.set({ [key]: !state[key] }) })
         );
-        return h('div', { className: 'gg-settings' },
+        const launchStatus = state.launch === 'main' ? tr('settings.modeMain')
+          : state.launch === 'external' ? tr('settings.modeExternal') : tr('settings.modeSide');
+        return h('div', { className: 'gg-settings', 'data-gitgit-surface': 'plugin', ref: rootRef },
           h('p', { className: 'gg-lead' }, tr('settings.lead')),
           h('div', { className: 'gg-cfg-grid' },
             h('div', { className: 'gg-card' },
@@ -384,20 +557,21 @@ window.__ModuleLoader__.load({
               row('topbar'),
               row('sidebar'),
               row('panel'),
-              row('shortcut')
+              row('shortcut'),
+              state.shortcut ? h(ShortcutEditor, { tr }) : h('p', { className: 'gg-card-note' }, tr('settings.shortcutDisabled'))
             ),
             h('div', { className: 'gg-cfg-side' },
               h('div', { className: 'gg-card' },
                 h('div', { className: 'gg-card-label' }, tr('settings.opening')),
                 h('p', { className: 'gg-card-desc' }, tr('settings.openingDesc')),
-                h('div', { className: 'gg-row' },
-                  h('div', { className: 'gg-row-text' },
-                    h('div', { className: 'gg-row-title' }, tr('settings.webOpen')),
-                    h('div', { className: 'gg-row-desc' }, tr('settings.webOpenDesc'))
-                  ),
-                  h(Switch, { checked: !!state.webOpen, label: tr('settings.webOpen'), onChange: () => prefs.set({ webOpen: !state.webOpen }) })
+                h('div', { className: 'gg-mode', role: 'group', 'aria-label': tr('settings.opening') },
+                  [['side', tr('settings.launchSide')], ['main', tr('settings.launchMain')], ['external', tr('settings.launchExternal')]].map(([value, label]) => h('button', {
+                    key: value, type: 'button', className: 'gg-mode-btn', 'data-gitgit-launch': value,
+                    'aria-pressed': state.launch === value,
+                    onClick: () => prefs.set({ launch: value }),
+                  }, label))
                 ),
-                h('p', { className: 'gg-card-current' }, tr('settings.openingNow') + (!state.webOpen ? tr('settings.modeNative') : (opening === 'new-tab' ? tr('settings.modeBrowser') : tr('settings.modeSidebar'))))
+                h('p', { className: 'gg-card-current', 'data-gitgit-launch-status': state.launch }, tr('settings.openingNow') + launchStatus)
               ),
               h('div', { className: 'gg-card' },
                 h('div', { className: 'gg-card-label' }, tr('settings.network')),
@@ -417,14 +591,17 @@ window.__ModuleLoader__.load({
             )
           ),
           h('div', { className: 'gg-actions' },
-            h('button', { type: 'button', className: 'gg-btn gg-btn-primary', onClick: () => { if (!wakeGitgit()) notifyFailure(tr); } }, tr('settings.openNow')),
+            h('button', { type: 'button', className: 'gg-btn gg-btn-primary', 'data-gitgit-open-now': '', onClick: launchNow }, tr('settings.openNow')),
+            h('button', { type: 'button', className: 'gg-btn', 'data-gitgit-open-main': '', onClick: launchMain }, tr('settings.openMain')),
             h('button', { type: 'button', className: 'gg-btn', onClick: () => prefs.reset() }, tr('settings.reset'))
           ),
           h('p', { className: 'gg-note' }, tr('settings.note'))
         );
       }
 
-
+      function GitgitConfigPage(props) {
+        return h(GitgitSettings, { t: (props && props.t) || t });
+      }
 
       function GitgitPanelIcon(props) {
         return h(Logo, { size: (props && typeof props.size === 'number') ? props.size : 20 });
@@ -436,6 +613,7 @@ window.__ModuleLoader__.load({
         const netRoute = state.netRoute === 'cn' || state.netRoute === 'global' ? state.netRoute : 'auto';
         const siteLang = (typeof document !== 'undefined' && (document.documentElement.lang || '').toLowerCase().startsWith('zh')) ? 'zh' : 'en';
         const hostRef = React.useRef(null);
+        const viewRef = React.useRef(null);
         const [problem, setProblem] = React.useState(null);
         const [loading, setLoading] = React.useState(true);
 
@@ -450,12 +628,68 @@ window.__ModuleLoader__.load({
           let view = null;
           let unsubscribe = null;
           let onResize = null;
+          let resizeObserver = null;
+          let safeCssKey = null;
+          let safeCssBusy = false;
+          let safeReady = false;
+          const SAFE_CSS = ':root{--safe-top:56px !important;}';
+          const dropSafeCss = () => {
+            const key = safeCssKey;
+            safeCssKey = null;
+            if (!key || !view || typeof view.removeInsertedCSS !== 'function') return;
+            try { Promise.resolve(view.removeInsertedCSS(key)).catch(() => {}); } catch (error) { /* page already gone */ }
+          };
+          /**
+           * The collapsed DSH sidebar lets macOS window controls overlay the
+           * main view. Shift the page's own topbar through its --safe-top
+           * token so the page background still fills the strip — never a blank
+           * band. Fall back to padding only when the webview has no insertCSS.
+           */
+          const syncSafeArea = () => {
+            if (cancelled || !view) return;
+            const rect = host.getBoundingClientRect();
+            const collapsed = rect.left < 96 && rect.top < 48;
+            if (!collapsed) {
+              host.style.paddingTop = '0px';
+              dropSafeCss();
+              return;
+            }
+            if (!safeReady) return;
+            if (typeof view.insertCSS !== 'function') {
+              host.style.paddingTop = '56px';
+              return;
+            }
+            host.style.paddingTop = '0px';
+            if (safeCssKey || safeCssBusy) return;
+            safeCssBusy = true;
+            try {
+              Promise.resolve(view.insertCSS(SAFE_CSS)).then((key) => {
+                safeCssBusy = false;
+                const r = host.getBoundingClientRect();
+                const stillCollapsed = r.left < 96 && r.top < 48;
+                if (cancelled || !stillCollapsed) {
+                  if (key && typeof view.removeInsertedCSS === 'function') {
+                    try { Promise.resolve(view.removeInsertedCSS(key)).catch(() => {}); } catch (error) { /* page already gone */ }
+                  }
+                  return;
+                }
+                safeCssKey = key;
+              }).catch(() => {
+                safeCssBusy = false;
+                if (!cancelled && host.getBoundingClientRect().left < 96) host.style.paddingTop = '56px';
+              });
+            } catch (error) {
+              safeCssBusy = false;
+              host.style.paddingTop = '56px';
+            }
+          };
           (async () => {
             try {
               const reservation = await bridge.acquire('dsh-gitgit:main');
               if (cancelled) { await bridge.release(reservation.lease); return; }
               lease = reservation.lease;
               view = document.createElement('webview');
+              viewRef.current = view;
               view.className = 'gg-webfeed-view';
               view.setAttribute('name', reservation.lease);
               view.setAttribute('partition', reservation.partition);
@@ -463,10 +697,11 @@ window.__ModuleLoader__.load({
               view.setAttribute('src', 'about:blank#' + reservation.lease);
               view.addEventListener('dom-ready', () => {
                 if (cancelled) return;
-                try { view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang); } catch (error) { setProblem(error && error.message ? error.message : 'load failed'); }
+                try { view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang + '&ggembed=1'); } catch (error) { setProblem(error && error.message ? error.message : 'load failed'); }
               }, { once: true });
-              view.addEventListener('did-start-loading', () => { if (!cancelled) setLoading(true); });
-              view.addEventListener('did-stop-loading', () => { if (!cancelled) { setLoading(false); setProblem(null); } });
+              view.addEventListener('did-start-loading', () => { if (!cancelled) { setLoading(true); safeReady = false; host.style.paddingTop = '0px'; dropSafeCss(); } });
+              view.addEventListener('did-stop-loading', () => { if (!cancelled) setLoading(false); });
+              view.addEventListener('did-finish-load', () => { if (!cancelled) { setProblem(null); safeReady = true; syncSafeArea(); } });
               view.addEventListener('did-fail-load', (event) => {
                 if (!event.isMainFrame || event.errorCode === -3) return;
                 if (!cancelled) setLoading(false);
@@ -474,13 +709,16 @@ window.__ModuleLoader__.load({
               });
               try { unsubscribe = bridge.onOpenRequested(reservation.lease, (url) => { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (error) { /* popup blocked */ } }); } catch (error) { /* optional */ }
               host.appendChild(view);
-              const fit = () => {
-                const top = host.getBoundingClientRect().top;
-                host.style.height = Math.max(320, Math.ceil(window.innerHeight - top)) + 'px';
-              };
+          const fit = () => {
+            if (props && props.fitSidebar) { host.style.height = '100%'; syncSafeArea(); return; }
+            const top = host.getBoundingClientRect().top;
+            host.style.height = Math.max(320, Math.ceil(window.innerHeight - top)) + 'px';
+            syncSafeArea();
+          };
               fit();
               onResize = () => { fit(); };
               window.addEventListener('resize', onResize);
+              if (typeof ResizeObserver !== 'undefined') { resizeObserver = new ResizeObserver(fit); resizeObserver.observe(host); }
             } catch (error) {
               if (!cancelled) { setLoading(false); setProblem(error && error.message ? error.message : String(error)); }
             }
@@ -488,20 +726,53 @@ window.__ModuleLoader__.load({
           return () => {
             cancelled = true;
             if (onResize) window.removeEventListener('resize', onResize);
+            if (resizeObserver) resizeObserver.disconnect();
             if (unsubscribe) { try { unsubscribe(); } catch (error) { /* already gone */ } }
+            dropSafeCss();
+            viewRef.current = null;
             if (view) view.remove();
             if (lease && bridge && bridge.release) { try { Promise.resolve(bridge.release(lease)).catch(() => {}); } catch (error) { /* already gone */ } }
           };
         }, [netRoute, siteLang]);
 
-        return h('div', { className: 'gg-webfeed', ref: hostRef },
+        const retryMirror = () => {
+          const v = viewRef.current;
+          if (!v) return;
+          setProblem(null); setLoading(true);
+          try { v.loadURL(SITE_MIRROR + '?ggnet=' + netRoute + '&gglang=' + siteLang + '&ggembed=1'); }
+          catch (error) { setLoading(false); setProblem(error && error.message ? error.message : 'mirror load failed'); }
+        };
+        return h('div', { className: 'gg-webfeed' + (props && props.fitSidebar ? ' gg-webfeed-side' : ''), ref: hostRef },
           !problem && loading ? h('div', { className: 'gg-webfeed-loading', role: 'status' }, tr('native.loading')) : null,
           problem ? h('div', { className: 'gg-webfeed-error', role: 'alert' },
             h('p', null, tr('native.loadError')),
             h('p', { className: 'gg-webfeed-detail' }, problem),
-            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (!openGitgitWeb()) notifyFailure(tr); } }, tr('native.openWeb'))
+            h('p', { className: 'gg-webfeed-detail' }, tr('native.mirrorHint')),
+            h('div', { className: 'gg-webfeed-actions' },
+              h('button', { type: 'button', className: 'gg-nbtn gg-nbtn-primary', onClick: retryMirror }, tr('native.mirror')),
+            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (!openGitgitExternal()) notifyFailure(tr); } }, tr('native.openWeb'))
+            )
           ) : null
         );
+      }
+
+      /** DSH-native right-sidebar tab: same gitgit webview, no browser chrome. */
+      function GitgitSidebarBody(props) {
+        return h('div', { className: 'gg-sidefeed' }, h(GitgitHome, Object.assign({}, props, { fitSidebar: true })));
+      }
+
+      const GITGIT_SIDEBAR_ID = 'dsh-gitgit:native-sidebar';
+      const GITGIT_SIDEBAR_KIND = 'gitgit';
+      if (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser) {
+        ctx.effect(() => ctx.sidebarRightTabs.register({
+          id: GITGIT_SIDEBAR_ID,
+          kind: GITGIT_SIDEBAR_KIND,
+          title: () => t('panel.label'),
+          keepMounted: true,
+        }), 'dsh-gitgit: native sidebar tab type');
+        ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab', key: GITGIT_SIDEBAR_ID, locale: NS,
+        }, GitgitSidebarBody)), 'dsh-gitgit: native sidebar tab body');
       }
 
       ctx.slots.inject('main', () => ctx.slots.register({
@@ -542,9 +813,9 @@ window.__ModuleLoader__.load({
         name: 'sidebar.footer.action', id: 'gitgit', order: 10, locale: NS,
       }, SidebarAction));
 
-      // DSH's Plugins page renders a bundle's own configuration in its
-      // plugins.bundle.config slot (keyed by the bundle package name). This is
-      // the current DSH home for plugin options; no extra Settings section.
+      // Plugins → gitgit quick access: DSH renders the bundle's own settings
+      // in plugins.bundle.config (keyed by the bundle package name). New DSH
+      // profiles keep plugin options off the top-level Settings panel.
       ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
         name: 'plugins.bundle.config', key: 'dsh-gitgit', locale: NS,
       }, GitgitConfigPage));
@@ -561,9 +832,9 @@ window.__ModuleLoader__.load({
                 label: () => t('command.open'),
                 aliases: ['gitgit', 'github', 'open gitgit', '唤醒 gitgit'],
                 defaults: {
-                  'desktop:macos': { code: 'KeyG', modifiers: ['primary', 'shift', 'alt'] },
-                  'desktop:windows': { code: 'KeyG', modifiers: ['primary', 'shift', 'alt'] },
-                  'desktop:linux': { code: 'KeyG', modifiers: ['primary', 'shift', 'alt'] },
+                  'desktop:macos': { code: 'KeyG', modifiers: ['primary', 'shift'] },
+                  'desktop:windows': { code: 'KeyG', modifiers: ['primary', 'shift'] },
+                  'desktop:linux': { code: 'KeyG', modifiers: ['primary', 'shift'] },
                 },
                 regions: ['page', 'editable', 'terminal'],
                 modals: [],
@@ -591,6 +862,6 @@ window.__ModuleLoader__.load({
       }, 'dsh-gitgit: shortcut');
     }
 
-    return { inject: ['slots', 'locale', 'shortcuts'], apply };
+    return { inject: ['slots', 'locale', 'shortcuts', 'sidebarRight', 'sidebarRightTabs'], apply };
   },
 });

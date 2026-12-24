@@ -1,7 +1,7 @@
 {
   "name": "dsh-gitgit",
-  "version": "0.1.0",
-  "description": "Quick access to gitgit from DeepSeek Harness.",
+  "version": "0.2.0",
+  "description": "Browse gitgit beside your chat in DeepSeek Harness, or switch to a focused main view.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -34,7 +34,11 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "docs",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/preview.png",
+    "docs/ACCEPTANCE.md",
+    "docs/screenshots/10-native-sidebar-open.png",
     "README.md",
     "README.zh-CN.md",
     "LICENSE"
