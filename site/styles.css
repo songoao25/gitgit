@@ -6907,13 +6907,27 @@ html[data-theme="light"] {
   #feed { mask-image: none !important; -webkit-mask-image: none !important; }
 }
 
-/* v275 DSH embed: host-redundant scrollbars hidden; onboarding is skipped in app.js */
+/* v276 DSH embed: host-redundant scrollbars hidden; onboarding is skipped in app.js */
 html.gg-embed *{scrollbar-width:none !important;-ms-overflow-style:none}
 html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important}
 
-/* v275 README digest: one full-width flow. Labels sit above their bullets;
+/* v276 README digest: one full-width flow. Labels sit above their bullets;
    no fixed label column and no dead space on narrow sidebars. */
 .readme-digest{display:flex;flex-direction:column;gap:var(--sp-14)}
 .rd-row{display:block;min-width:0}
 .rd-label{display:block;margin:0 0 var(--sp-4);padding-top:0;font-size:12px;font-weight:600;line-height:1.45;color:var(--accent);white-space:normal;overflow-wrap:anywhere}
 .rd-row ul{display:grid;gap:var(--sp-4);margin:0;padding-left:var(--sp-18);min-width:0;line-height:1.65}
+
+/* v276 smart overview fit: wide-but-short cards (e.g. right Sidebar) used
+   the 40px display scale and clipped the fourth headline line. Fit the
+   type to the container height; no line is cut by the media boundary. */
+@container (min-width:560px) and (max-height:620px){
+  .info-slide{padding:var(--sp-24) var(--sp-32);gap:var(--sp-16)}
+  .info-smart .smart-does{font-size:clamp(22px,4.2cqw,32px);line-height:1.42;-webkit-line-clamp:5}
+  .info-slide.info-sparse .smart-does{font-size:clamp(22px,4.2cqw,32px)}
+  .info-slide.info-thin .smart-does{font-size:clamp(21px,3.8cqw,28px)}
+  .info-slide .smart-meta{font-size:15px}
+  .info-slide .topic-chip{min-height:36px;height:36px;font-size:14px}
+  .info-slide .install-cmd{padding:var(--sp-12) var(--sp-84) var(--sp-12) var(--sp-18)}
+  .info-slide .install-cmd code{font-size:14px;line-height:1.55}
+}

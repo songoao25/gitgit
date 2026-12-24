@@ -9,7 +9,7 @@
 # v244: Early Hints (103) preloads — CF sends these before the HTML
 # body on a slow link, so pool/app/css start one round trip earlier.
 /
-  Link: </feed.json>; rel=preload; as=fetch; crossorigin=anonymous, </app.js?v=275>; rel=preload; as=script, </styles.css?v=275>; rel=preload; as=style
+  Link: </feed.json>; rel=preload; as=fetch; crossorigin=anonymous, </app.js?v=276>; rel=preload; as=script, </styles.css?v=276>; rel=preload; as=style
 
 /styles.css
   Cache-Control: public, max-age=31536000, immutable
@@ -17,7 +17,7 @@
 /app.js
   Cache-Control: public, max-age=31536000, immutable
 
-# v241: icon URLs are versioned (?v=275, guard-locked to the site
+# v241: icon URLs are versioned (?v=276, guard-locked to the site
 # version) — immutable is safe and an icon change bumps the URL,
 # so no device can keep the old fork icon from cache.
 # v266 exception: iOS probes the DEFAULT apple-touch paths; a
