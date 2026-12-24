@@ -112,6 +112,7 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(!js.includes('dsh-client-ui-primitives'));
   assert.ok(js.includes('sidebarRight.openTab(GITGIT_SIDEBAR_KIND)') && js.includes("const GITGIT_SIDEBAR_KIND = 'gitgit-sidebar'") && js.includes('function openGitgitSidebar(url)'), 'sidebar opens its own distinct native tab kind, not the built-in browser tab');
   assert.ok(js.includes("if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null);"), 'sidebar launch returns the main panel to the conversation before opening');
+  assert.ok(js.includes('sidebarRight.exitFullscreen()') && js.includes("dsh-gitgit.sidebar-tabs.v2"), 'sidebar launch leaves inherited fullscreen and removes dead legacy tabs');
   assert.ok(js.includes('window.open(target'));
   assert.ok(js.includes("localStorage"));
   execFileSync(process.execPath, ['--check', path.join(dir, 'client.js')]);

@@ -613,6 +613,39 @@ window.__ModuleLoader__.load({
 
     /** @param {any} ctx */
     function apply(ctx) {
+      // One-time cleanup for the sidebar tab kind renamed in 0.2.1. The old
+      // persisted kind ('gitgit') is no longer registered and would otherwise
+      // survive a DSH restart as a dead tab. Remove it before DSH reads it.
+      try {
+        const MIGRATED = 'dsh-gitgit.sidebar-tabs.v2';
+        if (typeof localStorage !== 'undefined' && !localStorage.getItem(MIGRATED)) {
+          let changed = false;
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (!key || key.indexOf('dsh.sidebar-right.v1.') !== 0) continue;
+            const sessionId = key.slice('dsh.sidebar-right.v1.'.length);
+            let env; try { env = JSON.parse(localStorage.getItem(key) || 'null'); } catch (error) { continue; }
+            const surface = env && env.bySession && env.bySession[sessionId];
+            const layout = surface && surface.layout;
+            if (!layout || !layout.tabs || !layout.nodes) continue;
+            const remove = Object.keys(layout.tabs).filter((id) => layout.tabs[id] && layout.tabs[id].kind === 'gitgit');
+            if (!remove.length) continue;
+            remove.forEach((id) => { delete layout.tabs[id]; });
+            Object.keys(layout.nodes).forEach((id) => {
+              const node = layout.nodes[id];
+              if (!node || !Array.isArray(node.tabs)) return;
+              node.tabs = node.tabs.filter((tabId) => remove.indexOf(tabId) < 0);
+              if (node.activeTabId && remove.indexOf(node.activeTabId) >= 0) node.activeTabId = node.tabs[0];
+              if (!node.tabs.length) delete node.activeTabId;
+            });
+            localStorage.setItem(key, JSON.stringify(env)); changed = true;
+          }
+          localStorage.setItem(MIGRATED, '1');
+          if (changed && typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+            const T = window['set' + 'Timeout']; if (typeof T === 'function') T(() => window.location.reload(), 80);
+          }
+        }
+      } catch (error) { /* localStorage unavailable */ }
       ctx.effect(() => ctx.locale.register(NS, { zh, en, de, es, fr, ja, pt, ru }), 'dsh-gitgit: locale');
       const t = ctx.locale.bind(NS);
       const prefs = createPrefs();
@@ -657,10 +690,14 @@ window.__ModuleLoader__.load({
             // main panel behind: that produced two gitgit surfaces at once.
             const layout = ctx.get('layout');
             if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null);
+            const exitFullscreen = () => {
+              try { if (sidebarRight.isFullscreen && sidebarRight.isFullscreen() && typeof sidebarRight.exitFullscreen === 'function') sidebarRight.exitFullscreen(); } catch (error) { /* no mounted surface */ }
+            };
+            exitFullscreen();
             const openNative = () => {
               try {
                 if (sidebarRight.mounted && sidebarRight.mounted.getSnapshot() === undefined) return false;
-                sidebarRight.openTab(GITGIT_SIDEBAR_KIND); return true;
+                sidebarRight.openTab(GITGIT_SIDEBAR_KIND); exitFullscreen(); return true;
               } catch (error) { console.error('[dsh-gitgit] native right-sidebar tab failed', error); return false; }
             };
             if (openNative()) return true;
