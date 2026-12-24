@@ -646,7 +646,7 @@ check('v285 animation audit: sheet spring/view switch/topbar/profile/star/rail',
   const starOnce = app.slice(app.indexOf('async function setStarOnce'), app.indexOf('openLoginSheet._gen'));
   const repaintAuth = app.slice(app.indexOf('function repaintAuthControls'), app.indexOf('async function loadAuth'));
   const paint = app.slice(app.indexOf('function renderProfile'), app.indexOf('async function toggleFollow'));
-  return css.includes('v285 sheet spring') && css.includes('#sheet { transition: none; }')
+  return /v\d+ sheet spring/.test(css) && css.includes('#sheet { transition: none; }')
     && !css.includes('transition:transform 320ms') && !css.includes('transition: height 440ms')
     && !css.includes('transition: padding 300ms')
     && css.includes('body.view-switching #feed:not(.view-exit)')

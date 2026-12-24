@@ -2045,7 +2045,7 @@ body {
 #profile, #discover, #settings, #search, #library { background: transparent; }
 #profile { padding-top: calc(var(--sp-8) + var(--safe-top)); }
 .profile-topbar { padding-top: var(--sp-4); }
-/* v285 sheet spring: #sheet transform is integrated per-frame by springSheetTo; a CSS
+/* v286 sheet spring: #sheet transform is integrated per-frame by springSheetTo; a CSS
    transition retargeted every frame lagged behind the spring and snapped.
    Detents also change height without a layout-property tween. */
 #sheet { transition: none; }
@@ -6968,7 +6968,7 @@ html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;he
 /* v283 secondary-page motion: animate the persistent view container once.
    The old target (.page-shell inside search/profile) was replaced on every
    cache->pool->network render, replaying the entry animation and twitching.
-   v285: home joins the same 220ms persistent-container entry (no stale
+   v286: home joins the same 220ms persistent-container entry (no stale
    #feed.feed-enter replay); the mobile topbar mask blur pauses for the whole
    switch window, including #topbar::before where v270 moved the filter. */
 body.view-switching .page-shell, body.view-switching .settings-wrap,
@@ -6997,4 +6997,13 @@ body.view-switching #notifications:not(.view-exit){
 
 /* v284 scroll perf: wireFeedDepth caches card list/geometry instead of re-reading layout every frame. */
 
-/* v285 scroll perf: ambient color lerp is time-throttled so root --amb-* writes do not recalc the feed tree every frame. */
+/* v286 scroll perf: ambient color lerp is time-throttled so root --amb-* writes do not recalc the feed tree every frame. */
+
+/* v286 600–699 landscape holes: topbar clearance + shrinking stats. */
+@media (orientation:landscape) and (min-width:600px) and (max-width:699px) and (min-height:501px) and (max-height:900px){
+  .card{padding-top:calc(var(--sp-84) + var(--safe-top))}
+  .card .media{height:auto;flex:1 1 0;min-height:0}
+}
+@media (min-width:600px) and (max-width:699px){
+  .stats{min-width:0}
+}

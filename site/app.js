@@ -593,7 +593,7 @@ let authPromiseEpoch = -1; /* v190 in-flight loadAuth identity */
 function repaintAuthControls() {
   renderAuthBtn();
   document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
-  /* v285: refreshStarBtn only paints its card; repaint the single detail
+  /* v286: refreshStarBtn only paints its card; repaint the single detail
      star once per distinct repo instead of rescanning every card per card. */
   const detailFulls = new Set();
   document.querySelectorAll("#drStar, #detailStar").forEach((b) => detailFulls.add(b.dataset.full || ""));
@@ -984,7 +984,7 @@ function syncCardInert() {
       document.activeElement.closest(".card")?.inert)
     feedEl.focus({ preventScroll: true });
 }
-/* v285: measure once per height epoch (open / detent / drag start). Reading
+/* v286: measure once per height epoch (open / detent / drag start). Reading
    offsetHeight inside every spring frame forced a layout after each style
    write; the base height stays fixed while transform springs. */
 function sheetHeight() {
@@ -2089,7 +2089,7 @@ let feedMode = "home"; // home | author
 let page = 0;
 let hasMore = true;
 let loadingFeed = false;
-let feedEnterTimer = 0; /* v285: one-shot class cleanup; no replay on unhide */
+let feedEnterTimer = 0; /* v286: one-shot class cleanup; no replay on unhide */
 /* v177 feed generation system: every home-feed load captures the
    generation + channel it started for. Entering an author/list feed
    (or a newer reset) bumps the generation, so a slow in-flight
@@ -2479,7 +2479,7 @@ function refreshStarBtn(card) {
   const cnt = btn.querySelector(".rail-count");
   if (cnt && it) cnt.textContent = fmt(it.stars); /* v180 optimistic count visible */
 }
-/* v285: restart the star pop with WAAPI instead of remove-class -> forced
+/* v286: restart the star pop with WAAPI instead of remove-class -> forced
    offsetWidth reflow -> add-class; repeated taps cancel/retarget the one
    animation and leave no persistent .pop class to replay on unhide. */
 function popStarIcon(icon) {
@@ -2842,7 +2842,7 @@ function ambApply(colors, instant) {
 let ambLerpLastAt = -1e9;
 function ambLerpApply(c1, c2, t) {
   if (!c1 || !c2) return false;
-  /* v285: every call writes root --amb-* (whole-tree RecalcStyle). Cap
+  /* v286: every call writes root --amb-* (whole-tree RecalcStyle). Cap
      root writes to ~20Hz; swipe-linked color still steps smoothly, and the
      settle ambApply() supersedes the last step. */
   const now = performance.now();
@@ -4173,7 +4173,7 @@ async function loadFeed(reset, opts = {}) {
       feedEl.appendChild(skeletonCard());
     }
     feedEl.scrollTop = 0;
-    /* v285: feed-enter is a one-shot home-refresh animation. Never leave
+    /* v286: feed-enter is a one-shot home-refresh animation. Never leave
        the class on #feed (hiding/unhiding a secondary view used to replay
        it), never run it under view-switching (view-in owns entry, and
        #feed.feed-enter outranked .view-exit), and never force layout on
@@ -4633,7 +4633,7 @@ function settledItem() {
   return card ? itemByFull.get(card.dataset.full) : null;
 }
 function armRailEnter(rail) {
-  /* v285: rail-enter is one-shot. Leaving it on the persistent .detail-rail
+  /* v286: rail-enter is one-shot. Leaving it on the persistent .detail-rail
      node replayed the 440ms slide whenever #detailRail was unhidden after a
      secondary view; clear the class after the animation has finished. */
   clearTimeout(railEnterTimer);
@@ -6216,8 +6216,8 @@ const notifEl = $("#notifications");
 const backPill = $("#backPill");
 /* currentView declared with sheet/intent state above (v183) */
 let profileCtx = null, profileGen = 0; /* v180 A-B-A race token */ // {login, data, tab, scrollTop}
-let profilePaintedKey = ""; /* v285: skip identical network repaint */
-let profilePaintTimer = 0; /* v285: coalesce renders while view-in runs */
+let profilePaintedKey = ""; /* v286: skip identical network repaint */
+let profilePaintTimer = 0; /* v286: coalesce renders while view-in runs */
 let authorCtx = null;  // {login, tab}
 
 const VIEW_ELS = { home: feedEl, profile: profileEl, discover: discoverEl,
@@ -6308,7 +6308,7 @@ function showView(name) {
     if (stranded) VIEW_ELS[name]?.focus({ preventScroll: true });
   }
   if (changed) {
-    /* v285: one switch window for every entry animation (view-in + mobile
+    /* v286: one switch window for every entry animation (view-in + mobile
        topbar are both 220ms). A new switch must clear the previous timer so
        a rapid A->B->C never strips .view-switching mid-animation. */
     clearTimeout(viewSwitchTimer); viewSwitchTimer = 0;
@@ -6449,7 +6449,7 @@ async function openProfileOnce(login, push = true, tab = "works") {
            cached.data.sections?.starred?.truncated) };
     renderProfile();
   } else {
-    /* v285: paint the pool seed before showView so profile content is what
+    /* v286: paint the pool seed before showView so profile content is what
        slides/fades in; network changes coalesce after the entry finishes. */
     const seed = poolProfile(login);
     if (seed.works.length) {
@@ -6574,7 +6574,7 @@ async function openProfileOnce(login, push = true, tab = "works") {
   const keepScroll = profileEl.scrollTop;
   profileCtx.data = data;
   profileCtx.fetchedAt = Date.now(); profileCtx.authEpoch = authEpoch;
-  renderProfile(); /* v285: coalesces while #profile view-in is running */
+  renderProfile(); /* v286: coalesces while #profile view-in is running */
   profileEl.scrollTop = keepScroll;
   writeProfileCache(login, data); /* v187 gated inside */
 }
@@ -6672,7 +6672,7 @@ function profileViewKey(d) {
 }
 function renderProfile(force = false) {
   if (!profileCtx?.data) return;
-  /* v285: cache/pool/network used to replace the entire page during the
+  /* v286: cache/pool/network used to replace the entire page during the
      220ms view-in (network at ~160ms was the visible twitch). Any render
      requested while #profile is entering coalesces into one paint after
      the animation finishes; identical data paints are skipped. */
@@ -8452,7 +8452,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=285");
+  const { qrMatrix } = await import("/qr.js?v=286");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
