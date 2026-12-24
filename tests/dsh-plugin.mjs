@@ -159,6 +159,7 @@ check('sidebar-first entries, explicit main/browser modes, token safe area and n
   assert.ok(js.includes('view.insertCSS(SAFE_CSS)') && js.includes('removeInsertedCSS') && js.includes('syncSafeArea'), 'safe area is injected and removed with sidebar state');
   assert.ok(js.includes('ResizeObserver') && js.includes('rect.left < 96 && rect.top < 48'), 'sidebar collapse and resize are observed');
   assert.ok(!js.includes('padding:56px 0 0'), 'no unconditional blank strip at the top of main');
+  assert.ok(js.includes('EMBED_FALLBACK_CSS') && js.includes('applyEmbedFallback') && js.includes("localStorage.setItem('gitgit:guideSeen','true')"), 'webview fallback hides scrollbars and dismisses onboarding even before site v274 deploys');
   assert.ok(js.includes('overflow:hidden;border-radius:0;background:transparent}') && js.includes('height:100%;border:0;border-radius:0;overflow:hidden') && !js.includes('border-radius:16px'), 'immersive native main webview uses square corners');
   assert.ok(js.includes("SITE_MIRROR = 'https://gitgit.pages.dev/'") && js.includes('retryMirror'));
   assert.ok(js.includes('did-finish-load') && !js.includes("did-stop-loading', () => { if (!cancelled) { setLoading(false); setProblem(null); } }"));

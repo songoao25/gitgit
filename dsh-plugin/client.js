@@ -638,6 +638,14 @@ window.__ModuleLoader__.load({
           let safeCssKey = null;
           let safeCssBusy = false;
           let safeReady = false;
+          const EMBED_FALLBACK_CSS = 'html,html *{scrollbar-width:none!important;-ms-overflow-style:none}html *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}';
+          const applyEmbedFallback = () => {
+            if (!view || cancelled) return;
+            try { Promise.resolve(view.insertCSS(EMBED_FALLBACK_CSS)).catch(() => {}); } catch (error) { /* old webview */ }
+            try {
+              Promise.resolve(view.executeJavaScript("(function(){try{localStorage.setItem('gitgit:guideSeen','true')}catch(e){}function c(){try{var s=document.querySelector('#sheet');if(s&&!s.hidden){var b=s.querySelector('.sheet-close');if(b)b.click()}}catch(e){}}var T=window['set'+'Timeout'];T(c,900);T(c,1800)})()")).catch(() => {});
+            } catch (error) { /* optional */ }
+          };
           const SAFE_CSS = ':root{--safe-top:56px !important;}';
           const dropSafeCss = () => {
             const key = safeCssKey;
@@ -707,7 +715,7 @@ window.__ModuleLoader__.load({
               }, { once: true });
               view.addEventListener('did-start-loading', () => { if (!cancelled) { setLoading(true); safeReady = false; host.style.paddingTop = '0px'; dropSafeCss(); } });
               view.addEventListener('did-stop-loading', () => { if (!cancelled) setLoading(false); });
-              view.addEventListener('did-finish-load', () => { if (!cancelled) { setProblem(null); safeReady = true; syncSafeArea(); } });
+              view.addEventListener('did-finish-load', () => { if (!cancelled) { setProblem(null); safeReady = true; syncSafeArea(); applyEmbedFallback(); } });
               view.addEventListener('did-fail-load', (event) => {
                 if (!event.isMainFrame || event.errorCode === -3) return;
                 if (!cancelled) setLoading(false);
