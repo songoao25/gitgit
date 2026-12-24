@@ -6672,6 +6672,8 @@ body.view-switching .settings-card,body.view-switching .menu-list{
   #detailRail{display:none}
   #feed{padding-right:var(--sp-24)}
 }
+/* v272 detail interaction follows the visible rail breakpoint: below 1280
+   the hidden rail must never swallow a card click; the sheet owns detail. */
 .detail-rail-title{overflow-wrap:anywhere}
 .hook,.card-summary,.news-title,.news-summary,.profile-bio,.work-desc{overflow-wrap:break-word}
 .hook,.card-summary,.detail-rail-hook,.comment-body,.news-summary,.md-body p,.md-body li{unicode-bidi:plaintext}
