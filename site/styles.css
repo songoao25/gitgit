@@ -6907,18 +6907,18 @@ html[data-theme="light"] {
   #feed { mask-image: none !important; -webkit-mask-image: none !important; }
 }
 
-/* v280 DSH embed: host-redundant scrollbars hidden; onboarding is skipped in app.js */
+/* v281 DSH embed: host-redundant scrollbars hidden; onboarding is skipped in app.js */
 html.gg-embed *{scrollbar-width:none !important;-ms-overflow-style:none}
 html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important}
 
-/* v280 README digest: one full-width flow. Labels sit above their bullets;
+/* v281 README digest: one full-width flow. Labels sit above their bullets;
    no fixed label column and no dead space on narrow sidebars. */
 .readme-digest{display:flex;flex-direction:column;gap:var(--sp-14)}
 .rd-row{display:block;min-width:0}
 .rd-label{display:block;margin:0 0 var(--sp-4);padding-top:0;font-size:12px;font-weight:600;line-height:1.45;color:var(--accent);white-space:normal;overflow-wrap:anywhere}
 .rd-row ul{display:grid;gap:var(--sp-4);margin:0;padding-left:var(--sp-18);min-width:0;line-height:1.65}
 
-/* v280 smart overview fit: wide-but-short cards (e.g. right Sidebar) used
+/* v281 smart overview fit: wide-but-short cards (e.g. right Sidebar) used
    the 40px display scale and clipped the fourth headline line. Fit the
    type to the container height; no line is cut by the media boundary. */
 @container (min-width:560px) and (max-width:820px) and (max-height:620px){
@@ -6932,7 +6932,7 @@ html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;he
   .info-slide .install-cmd code{font-size:14px;line-height:1.55}
 }
 
-/* v280 700–1023 tablet breakpoint repair:
+/* v281 700–1023 tablet breakpoint repair:
    - portrait: keep the mobile-style right rail column instead of static row
      pushed below the 100svh card (700–760 × 600–820 clipping);
    - landscape: restore the two-column tablet grid for 700–1023 so the
@@ -6949,4 +6949,19 @@ html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;he
   .card .media{height:100%;min-height:0;aspect-ratio:auto}
   .card-info{margin-top:0;justify-content:center;gap:var(--sp-12);padding-right:0}
   .card-summary{-webkit-line-clamp:8;font-size:15px}
+}
+
+/* v281 short media stage: keep every smart-slide child inside its box.
+   At 360–390×640–667 the media container is ~190–214px tall; the
+   previous compact tier still let install-cmd spill 26–71px. */
+@container (max-height:300px){
+  .info-slide{gap:6px;padding:10px 16px}
+  .info-slide .info-label{font-size:12.5px}
+  .info-slide .smart-does{font-size:16px;line-height:1.35;-webkit-line-clamp:2}
+  .info-slide .smart-meta{font-size:13px;max-height:20px}
+  .info-slide .install-cmd{padding:8px 72px 8px 12px}
+  .info-slide .install-cmd code{font-size:13px;line-height:1.4}
+}
+@container (max-height:260px){
+  .info-slide .smart-meta{display:none}
 }
