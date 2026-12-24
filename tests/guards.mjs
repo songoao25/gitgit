@@ -641,4 +641,27 @@ check("v271 qr true continuous curvature", (()=>{const tail=css.slice(css.indexO
 check("v271 smart density system", app.includes("v271 density system") && app.includes("info-thin") && css.includes("v271 smart-plate density system") && css.includes(".info-slide.info-thin .smart-does{font-size:23px"));
 check("v273 feed card surface contrast", (()=>{const tail=css.slice(css.indexOf("v273 readable card surface"));return tail.includes("#feed > .card::before")&&tail.includes("inset: var(--sp-12)")&&tail.includes("border-radius: var(--r-sheet)")&&tail.includes("--feed-card-outline: rgba(240, 246, 252, 0.35)")&&tail.includes("--feed-card-surface: linear-gradient(180deg, #172230 0%, #111a25 100%)")&&tail.includes("#feed { mask-image: none !important");})());
 check("v275–v277 README, headline and tablet layout fixes", (()=>{return css.includes(".rd-row{display:block")&&css.includes("font-size:clamp(22px,4.2cqw,32px)")&&css.includes("@media (min-width:700px) and (max-width:1023px) and (orientation:portrait)")&&/function maybeShowFirstLoginGuide\(\) \{\s*if \(GGEMBED\) return;/.test(app);})());
+check('v285 animation audit: sheet spring/view switch/topbar/profile/star/rail', (()=>{
+  const refreshStar = app.slice(app.indexOf('function refreshStarBtn'), app.indexOf('function popStarIcon'));
+  const starOnce = app.slice(app.indexOf('async function setStarOnce'), app.indexOf('openLoginSheet._gen'));
+  const repaintAuth = app.slice(app.indexOf('function repaintAuthControls'), app.indexOf('async function loadAuth'));
+  const paint = app.slice(app.indexOf('function renderProfile'), app.indexOf('async function toggleFollow'));
+  return css.includes('v285 sheet spring') && css.includes('#sheet { transition: none; }')
+    && !css.includes('transition:transform 320ms') && !css.includes('transition: height 440ms')
+    && !css.includes('transition: padding 300ms')
+    && css.includes('body.view-switching #feed:not(.view-exit)')
+    && css.includes('body.view-switching #topbar::before{backdrop-filter:none!important')
+    && css.includes('#topbar { animation: view-enter 220ms')
+    && app.includes('let viewSwitchTimer = 0;') && app.includes('clearTimeout(viewSwitchTimer)')
+    && app.includes('let feedEnterTimer = 0;') && app.includes('feedEnterTimer = setTimeout')
+    && app.includes('function sheetHeight() {') && app.includes('sheetBaseH = 0')
+    && app.includes('let profilePaintTimer = 0;') && app.includes('function profileViewKey(d)')
+    && app.includes('function renderProfile(force = false)')
+    && paint.includes('a.animationName === "view-in"') && paint.includes('profilePaintTimer = setTimeout')
+    && app.includes('function popStarIcon(icon)') && app.includes('icon.animate([')
+    && app.includes('if (card && want) popStarIcon(') && !starOnce.includes('icon.classList.remove("pop")')
+    && !refreshStar.includes('repaintStar(full)') && repaintAuth.includes('detailFulls.forEach((full) => repaintStar(full))')
+    && app.includes('function armRailEnter(rail)') && app.includes('armRailEnter(rail)');
+})());
+
 process.exit(fails ? 1 : 0);

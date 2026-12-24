@@ -593,6 +593,11 @@ let authPromiseEpoch = -1; /* v190 in-flight loadAuth identity */
 function repaintAuthControls() {
   renderAuthBtn();
   document.querySelectorAll(".card[data-full]").forEach((c) => refreshStarBtn(c));
+  /* v285: refreshStarBtn only paints its card; repaint the single detail
+     star once per distinct repo instead of rescanning every card per card. */
+  const detailFulls = new Set();
+  document.querySelectorAll("#drStar, #detailStar").forEach((b) => detailFulls.add(b.dataset.full || ""));
+  detailFulls.forEach((full) => repaintStar(full));
   const logins = new Set();
   document.querySelectorAll("[data-follow]").forEach((b) => logins.add(b.dataset.follow));
   document.querySelectorAll("[data-follow-plus]").forEach((b) => logins.add(b.dataset.followPlus));
@@ -872,7 +877,7 @@ const sheetEl = $("#sheet");
 const backdropEl = $("#sheetBackdrop");
 const sheetBodyEl = $("#sheetBody");
 /* Apple sheet: sticky handle head, independent content scroll, 1:1 drag */
-let sheetY = 0, sheetAnim = 0, sheetOpen = false, sheetFull = false;
+let sheetY = 0, sheetBaseH = 0, sheetAnim = 0, sheetOpen = false, sheetFull = false;
 let topicGen = 0; /* v179 topic-feed generation token */
 let sheetState = "closed";
 /* v183 sheet identity + auth-intent generations (one system):
@@ -979,7 +984,13 @@ function syncCardInert() {
       document.activeElement.closest(".card")?.inert)
     feedEl.focus({ preventScroll: true });
 }
-function sheetHeight() { return sheetEl.offsetHeight || innerHeight * 0.6; }
+/* v285: measure once per height epoch (open / detent / drag start). Reading
+   offsetHeight inside every spring frame forced a layout after each style
+   write; the base height stays fixed while transform springs. */
+function sheetHeight() {
+  if (!sheetBaseH) sheetBaseH = sheetEl.offsetHeight || innerHeight * 0.6;
+  return sheetBaseH;
+}
 function applySheetY(y) {
   sheetY = y;
   const p = Math.min(1, Math.max(0, 1 - y / Math.max(1, sheetHeight())));
@@ -1087,6 +1098,7 @@ function setSheetFull(full) {
   if (sheetMode === "comments") full = false; /* comments: half sheet, never full */
   sheetFull = full;
   sheetEl.classList.toggle("full", full);
+  sheetBaseH = 0; /* detent changed the box: measure once on next apply */
 }
 function openSheet(html, mode = "", reopen = null, opts = {}) {
   sheetGen++; bumpAuthIntent(); /* v183 new sheet identity */
@@ -1125,6 +1137,8 @@ function openSheet(html, mode = "", reopen = null, opts = {}) {
   backdropEl.hidden = false;
   sheetEl.hidden = false;
   document.body.classList.add("sheet-open");
+  sheetBaseH = 0; /* unhidden + current mode: fresh one-shot measurement */
+  sheetHeight();
   if (!wasClosing) applySheetY(sheetHeight()); /* closing: grab live Y */
   syncSheetInert(); syncCardInert(); /* v183 background inert */
   springSheetTo(0, 0, "smooth");
@@ -1191,6 +1205,7 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
       "button,a,input,textarea,select,label,[contenteditable]," +
       "[role='button'],.gallery,.carousel,video")) return;
     if (!GestureArbiter.claim("sheet", e.pointerId)) return;
+    sheetBaseH = 0; /* drag starts a fresh height epoch */
     drag = { id: e.pointerId, fromHead, startY: e.clientY, startClientY: e.clientY, baseY: sheetY,
       active: fromHead, samples: [{ y: e.clientY, t: performance.now() }] };
     if (fromHead) { sheetAnim++; sheetState = "dragging"; } /* v180 body touch must not strand opening spring */
@@ -1201,6 +1216,7 @@ $("#sheetClose").addEventListener("click", () => closeSheet());
     if (!drag.active) {
       if (sheetBodyEl.scrollTop <= 0 && dy > 6) {
         drag.active = true; drag.startY = e.clientY; drag.baseY = sheetY;
+        sheetBaseH = 0;
         sheetAnim++; sheetState = "dragging";
       } else if (dy < -6) {
         GestureArbiter.release("sheet", drag.id); drag = null; return;
@@ -2073,6 +2089,7 @@ let feedMode = "home"; // home | author
 let page = 0;
 let hasMore = true;
 let loadingFeed = false;
+let feedEnterTimer = 0; /* v285: one-shot class cleanup; no replay on unhide */
 /* v177 feed generation system: every home-feed load captures the
    generation + channel it started for. Entering an author/list feed
    (or a newer reset) bumps the generation, so a slow in-flight
@@ -2461,7 +2478,22 @@ function refreshStarBtn(card) {
   const it = itemByFull.get(full);
   const cnt = btn.querySelector(".rail-count");
   if (cnt && it) cnt.textContent = fmt(it.stars); /* v180 optimistic count visible */
-  repaintStar(full);
+}
+/* v285: restart the star pop with WAAPI instead of remove-class -> forced
+   offsetWidth reflow -> add-class; repeated taps cancel/retarget the one
+   animation and leave no persistent .pop class to replay on unhide. */
+function popStarIcon(icon) {
+  if (!icon || reducedMotion) return;
+  if (typeof icon.animate === "function") {
+    icon.getAnimations().forEach((a) => { if (a.id === "gg-star-pop") a.cancel(); });
+    icon.animate([
+      { transform: "scale(0.6)" },
+      { transform: "scale(1.35)", offset: 0.55 },
+      { transform: "scale(1)" },
+    ], { duration: 420, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)", id: "gg-star-pop" });
+    return;
+  }
+  icon.classList.remove("pop"); void icon.offsetWidth; icon.classList.add("pop");
 }
 /* v192 detail/rail star repaint independent of a feed card: from
    search/profile/history the repo may not be in the feed, and the
@@ -4133,8 +4165,21 @@ async function loadFeed(reset, opts = {}) {
       feedEl.appendChild(skeletonCard());
     }
     feedEl.scrollTop = 0;
-    feedEl.classList.remove("feed-enter"); void feedEl.offsetWidth;
-    feedEl.classList.add("feed-enter");
+    /* v285: feed-enter is a one-shot home-refresh animation. Never leave
+       the class on #feed (hiding/unhiding a secondary view used to replay
+       it), never run it under view-switching (view-in owns entry, and
+       #feed.feed-enter outranked .view-exit), and never force layout on
+       the normal first/reset paint. */
+    clearTimeout(feedEnterTimer); feedEnterTimer = 0;
+    const replayFeedEnter = feedEl.classList.contains("feed-enter");
+    feedEl.classList.remove("feed-enter");
+    if (!reducedMotion && !document.body.classList.contains("view-switching")) {
+      if (replayFeedEnter) void feedEl.offsetWidth; /* only restart if still running */
+      feedEl.classList.add("feed-enter");
+      feedEnterTimer = setTimeout(() => {
+        feedEnterTimer = 0; feedEl.classList.remove("feed-enter");
+      }, 400);
+    }
   }
   try {
     /* v252 following never waits on auth echo: the server cookie
@@ -4364,13 +4409,7 @@ async function setStarOnce(it, card, want, delta = want ? 1 : -1) {
   if (want) auth.starred.add(full); else auth.starred.delete(full);
   applyDelta(delta);
   repaintStar(full); /* v192 even with no feed card */
-  if (card) {
-    refreshStarBtn(card);
-    if (want) {
-      const icon = card.querySelector(".act-star .rail-icon");
-      icon.classList.remove("pop"); void icon.offsetWidth; icon.classList.add("pop");
-    }
-  }
+  if (card && want) popStarIcon(card.querySelector(".act-star .rail-icon"));
   try {
     const res = await mutationFetch("/api/star",
       { full_name: full, starred: want });
@@ -4572,7 +4611,7 @@ function shareRepo(it) { if (it.kind === "news") return openNewsSharePreview(it)
 const isDesktop = () => matchMedia("(min-width: 1024px)").matches;
 /* Detail rail is hidden by CSS below 1280 (1024-1279 uses the sheet). */
 const hasDetailRail = () => matchMedia("(min-width: 1280px)").matches;
-let detailRailToken = 0, detailRailFull = "";
+let detailRailToken = 0, detailRailFull = "", railEnterTimer = 0;
 function settledItem() {
   const cards = [...feedEl.querySelectorAll(".card[data-full]")];
   /* v177: fallback index must subtract the virtualization spacer,
@@ -4584,6 +4623,17 @@ function settledItem() {
     Math.round((feedEl.scrollTop - spacerH) / Math.max(1, feedEl.clientHeight))));
   const card = feedEl.querySelector(".card.settled") || cards[idx];
   return card ? itemByFull.get(card.dataset.full) : null;
+}
+function armRailEnter(rail) {
+  /* v285: rail-enter is one-shot. Leaving it on the persistent .detail-rail
+     node replayed the 440ms slide whenever #detailRail was unhidden after a
+     secondary view; clear the class after the animation has finished. */
+  clearTimeout(railEnterTimer);
+  const node = rail.firstElementChild;
+  if (!node || !node.classList.contains("rail-enter")) return;
+  railEnterTimer = setTimeout(() => {
+    railEnterTimer = 0; node.classList.remove("rail-enter");
+  }, 470);
 }
 function renderDetailRail(it) {
   const rail = $("#detailRail");
@@ -4611,7 +4661,7 @@ function renderDetailRail(it) {
       ? document.activeElement.id : "";
     rail.dataset.paintedFull = d.full_name;
     const slides = carouselSlides(d).filter((x) => x.u);
-    rail.innerHTML = `<div class="detail-rail${railSwap ? " rail-enter" : ""}">
+    rail.innerHTML = `<div class="detail-rail${railSwap && !reducedMotion ? " rail-enter" : ""}">
       ${authorRowHTML(d, "detail-rail-head")}
       <h2 class="detail-rail-title">${esc(d.owner)} / ${esc(d.name)}</h2>
       <p class="detail-rail-hook">${esc(hookPaint(d))}</p>
@@ -4644,6 +4694,7 @@ function renderDetailRail(it) {
         <span><kbd>L</kbd>${T.later}</span><span><kbd>/</kbd>${T.search}</span></div>
     </div>`;
     rail.scrollTop = prevScroll; /* v179 enriched repaint must not yank scroll */
+    armRailEnter(rail);
     const card = feedEl.querySelector(`.card[data-full="${CSS.escape(d.full_name)}"]`);
     wireAuthorRow(rail);
     rail.querySelector("#drStar").addEventListener("click", () => toggleStar(d, card));
@@ -4689,7 +4740,7 @@ function renderNewsRail(it, rail) {
     : `<div class="news-smart-cover" role="img" aria-label="${esc(it.source)}"><span class="nsc-source">${esc(it.source)}</span><span class="nsc-title">${esc(it.title)}</span><span class="nsc-tag">${esc(T.newsTag)}</span></div>`;
   const railSwap = rail.dataset.paintedFull !== it.full_name;
   rail.dataset.paintedFull = it.full_name;
-  rail.innerHTML = `<div class="detail-rail news-rail${railSwap ? " rail-enter" : ""}">
+  rail.innerHTML = `<div class="detail-rail news-rail${railSwap && !reducedMotion ? " rail-enter" : ""}">
     <div class="detail-rail-head news-rail-head"><span class="avatar-wrap"><span class="avatar-fallback">${esc((it.source || "?")[0].toUpperCase())}</span></span><span>${esc(it.source)}</span><span class="news-when">${it.published ? esc(relTime(it.published)) : ""}</span>${trToggleHTML()}</div>
     <h2 class="detail-rail-title" id="nrTitle">${esc(it.title)}</h2>
     <div class="detail-rail-actions news-rail-actions">
@@ -4708,6 +4759,7 @@ function renderNewsRail(it, rail) {
       <span><kbd>/</kbd>${T.search}</span></div>
   </div>`;
   rail.scrollTop = 0;
+  armRailEnter(rail);
   wireNewsZh(rail.querySelector("#nrTitle"), it.title, false, 1);
   if (it.summary) wireNewsZh(rail.querySelector("#nrBody p"), it.summary, false, 1);
   rail.querySelector("#nrComment").addEventListener("click", () => openComments(it));
@@ -6156,6 +6208,8 @@ const notifEl = $("#notifications");
 const backPill = $("#backPill");
 /* currentView declared with sheet/intent state above (v183) */
 let profileCtx = null, profileGen = 0; /* v180 A-B-A race token */ // {login, data, tab, scrollTop}
+let profilePaintedKey = ""; /* v285: skip identical network repaint */
+let profilePaintTimer = 0; /* v285: coalesce renders while view-in runs */
 let authorCtx = null;  // {login, tab}
 
 const VIEW_ELS = { home: feedEl, profile: profileEl, discover: discoverEl,
@@ -6167,6 +6221,7 @@ const VIEW_ELS = { home: feedEl, profile: profileEl, discover: discoverEl,
    over the entering view, then hides. Re-entering it mid-exit (or
    rapid A->B->C switches) cancels/restarts cleanly per element. */
 const viewExitTimers = new Map();
+let viewSwitchTimer = 0;
 function cancelViewExit(el) {
   if (!viewExitTimers.has(el)) return;
   clearTimeout(viewExitTimers.get(el));
@@ -6199,6 +6254,10 @@ function showView(name) {
     feedDirty = false; queueMicrotask(() => loadFeed(true)); }
   document.body.dataset.view = name;
   document.body.dataset.feedMode = feedMode;
+  if (changed && prevView === "home" && name !== "home") {
+    clearTimeout(feedEnterTimer); feedEnterTimer = 0;
+    feedEl.classList.remove("feed-enter"); /* let the outgoing fade play */
+  }
   /* audit P1: outgoing view exits animated, never hard-cut */
   if (VIEW_ELS[name]) cancelViewExit(VIEW_ELS[name]);
   for (const [view, el] of Object.entries(VIEW_ELS)) {
@@ -6240,11 +6299,19 @@ function showView(name) {
       (prevView === "profile" && topbar?.contains(activeBefore));
     if (stranded) VIEW_ELS[name]?.focus({ preventScroll: true });
   }
-  if (changed && !reducedMotion) {
-    /* v257 secondary motion: no forced reflow, blur paused
-       during the single page-shell animation */
-    document.body.classList.add("view-switching");
-    setTimeout(() => document.body.classList.remove("view-switching"), 240);
+  if (changed) {
+    /* v285: one switch window for every entry animation (view-in + mobile
+       topbar are both 220ms). A new switch must clear the previous timer so
+       a rapid A->B->C never strips .view-switching mid-animation. */
+    clearTimeout(viewSwitchTimer); viewSwitchTimer = 0;
+    if (!reducedMotion) {
+      document.body.classList.add("view-switching");
+      viewSwitchTimer = setTimeout(() => {
+        viewSwitchTimer = 0; document.body.classList.remove("view-switching");
+      }, 240);
+    } else {
+      document.body.classList.remove("view-switching");
+    }
   }
 }
 function setNavLabels() { backPill.innerHTML = ICONS.back + `<span>${T.backToProfile}</span>`; }
@@ -6374,7 +6441,16 @@ async function openProfileOnce(login, push = true, tab = "works") {
            cached.data.sections?.starred?.truncated) };
     renderProfile();
   } else {
-    profileEl.innerHTML = loadingState(T.profileLoading);
+    /* v285: paint the pool seed before showView so profile content is what
+       slides/fades in; network changes coalesce after the entry finishes. */
+    const seed = poolProfile(login);
+    if (seed.works.length) {
+      profileCtx.data = seed;
+      renderProfile();
+    } else {
+      profileEl.innerHTML = loadingState(T.profileLoading);
+      profilePaintedKey = "";
+    }
   }
   showView("profile");
   profileEl.scrollTop = 0;
@@ -6440,6 +6516,7 @@ async function openProfileOnce(login, push = true, tab = "works") {
   if (notFound && !prev.works.length && !cached) {
     profileEl.innerHTML = pageShell({ title: "@" + login, backId: "profileErrBack",
       body: errorState(T.profileError, "profileRetry") });
+    profilePaintedKey = "";
     $("#profileErrBack")?.addEventListener("click", () => {
       feedMode = "home"; showView("home"); pushRoute("/");
     });
@@ -6489,7 +6566,7 @@ async function openProfileOnce(login, push = true, tab = "works") {
   const keepScroll = profileEl.scrollTop;
   profileCtx.data = data;
   profileCtx.fetchedAt = Date.now(); profileCtx.authEpoch = authEpoch;
-  renderProfile();
+  renderProfile(); /* v285: coalesces while #profile view-in is running */
   profileEl.scrollTop = keepScroll;
   writeProfileCache(login, data); /* v187 gated inside */
 }
@@ -6578,7 +6655,40 @@ function starredGroups(items) {
     .map(([lang, list]) => `<h3 class="star-group-title"><span class="lang-dot" style="--lang:${LANG_COLORS[lang] || "#8b949e"}"></span>${esc(lang === "—" ? (LANG === "zh" ? "未标注语言" : "No language") : lang)}</h3>
       <div class="work-grid">${list.map(workTile).join("")}</div>`).join("");
 }
-function renderProfile() {
+function profileViewKey(d) {
+  const u = d?.user || {};
+  return JSON.stringify([u.login, u.name, u.avatar, u.bio, u.followers,
+    u.following, u.public_repos, u.poolOnly, d.works, d.liked, d.forks,
+    d.is_self, d.is_following, d.follow_unknown, d.partial, d.sections,
+    profileCtx?.tab]);
+}
+function renderProfile(force = false) {
+  if (!profileCtx?.data) return;
+  /* v285: cache/pool/network used to replace the entire page during the
+     220ms view-in (network at ~160ms was the visible twitch). Any render
+     requested while #profile is entering coalesces into one paint after
+     the animation finishes; identical data paints are skipped. */
+  if (!force && currentView === "profile" && typeof profileEl.getAnimations === "function") {
+    const entry = profileEl.getAnimations().find((a) =>
+      a.animationName === "view-in" && a.playState !== "finished" && a.playState !== "idle");
+    if (entry) {
+      if (!profilePaintTimer) {
+        const run = () => {
+          clearTimeout(profilePaintTimer); profilePaintTimer = 0;
+          if (currentView !== "profile") return;
+          const keep = profileEl.scrollTop;
+          renderProfile(true);
+          profileEl.scrollTop = keep;
+        };
+        let done = false;
+        const once = () => { if (done) return; done = true; run(); };
+        try { entry.finished.then(once, once); } catch { once(); }
+        profilePaintTimer = setTimeout(once, 260);
+      }
+      return;
+    }
+  }
+  if (profileViewKey(profileCtx.data) === profilePaintedKey && profileEl.firstElementChild) return;
   const focusCap = currentView === "profile" ? captureFocus(profileEl) : null; /* v183 */
   const { data, tab } = profileCtx;
   const hasContent = data.works.length || data.liked.length || (data.forks || []).length;
@@ -6663,6 +6773,7 @@ function renderProfile() {
     shareOrCopy({ title: `@${u.login} — gitgit`, url });
   });
   restoreFocus(profileEl, focusCap); /* v183 */
+  profilePaintedKey = profileViewKey(profileCtx.data);
   if (currentView === "profile") showView("profile");
 }
 
@@ -8333,7 +8444,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=284");
+  const { qrMatrix } = await import("/qr.js?v=285");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
@@ -8651,6 +8762,7 @@ async function resumePending(pending, execute) {
   }
   feedEl.scrollTop = card.offsetTop;
   refreshStarBtn(card);
+  if (card.dataset.full) repaintStar(card.dataset.full);
   if (!execute) return;
   if (pending.type === "star") {
     /* v200 unknown echo: delta 0, never guess-increment */
@@ -8848,6 +8960,7 @@ function renderNotifList() {
     profileP = openProfile(pending.login, false);
   } else if (pending?.type === "me") {
     profileEl.innerHTML = loadingState(T.profileLoading);
+    profilePaintedKey = "";
     showView("profile");
   } else if (pending?.type === "notifications") {
     notifEl.innerHTML = loadingState();
