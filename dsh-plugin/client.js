@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
 
     const zh = {
       'action.open': '打开 gitgit',
-      'action.failed': '没能打开 gitgit，请到「插件 → gitgit 快捷入口」页重试。',
+      'action.failed': '没能打开 gitgit，请到「插件 → gitgit」页重试。',
       'settings.opening': '打开位置',
       'settings.openingDesc': '会话顶栏按钮、左侧栏底部入口和快捷键都按这里打开。',
       'settings.launchSide': '右侧栏',
@@ -80,7 +80,7 @@ window.__ModuleLoader__.load({
     };
     const en = {
       'action.open': 'Open gitgit',
-      'action.failed': 'Could not open gitgit. Retry from Plugins → gitgit quick access.',
+      'action.failed': 'Could not open gitgit. Retry from Plugins → gitgit.',
       'settings.opening': 'Open in',
       'settings.openingDesc': 'The Conversation top bar button, left sidebar footer entry, and shortcut all open gitgit here.',
       'settings.launchSide': 'Right sidebar',
@@ -131,7 +131,7 @@ window.__ModuleLoader__.load({
 
     const de = {
       'action.open': "gitgit öffnen",
-      'action.failed': "gitgit konnte nicht geöffnet werden. Erneut unter Plugins → gitgit-Schnellzugriff versuchen.",
+      'action.failed': "gitgit konnte nicht geöffnet werden. Erneut unter Plugins → gitgit versuchen.",
       'settings.opening': "Öffnen in",
       'settings.openingDesc': "Schaltfläche in der Unterhaltungsleiste, Eintrag unten in der linken Seitenleiste und Tastenkürzel öffnen gitgit hier.",
       'settings.launchSide': "Rechte Seitenleiste",
@@ -176,12 +176,12 @@ window.__ModuleLoader__.load({
       'native.mirror': "Über Mirror erneut versuchen",
       'native.mirrorHint': "Direktzugriff lädt nicht? Mirror gitgit.pages.dev versuchen.",
       'command.open': "gitgit öffnen",
-      'command.disabled': "gitgit-Schnellzugriff ist in den Plugin-Einstellungen deaktiviert",
+      'command.disabled': "Das gitgit-Tastenkürzel ist in den Plugin-Einstellungen deaktiviert",
       'command.noSession': "Zuerst eine Unterhaltung öffnen",
     };
     const es = {
       'action.open': "Abrir gitgit",
-      'action.failed': "No se pudo abrir gitgit. Reintenta desde Plugins → acceso rápido de gitgit.",
+      'action.failed': "No se pudo abrir gitgit. Reintenta desde Plugins → gitgit.",
       'settings.opening': "Abrir en",
       'settings.openingDesc': "El botón de la barra de la conversación, la entrada inferior de la barra lateral izquierda y el atajo abren gitgit aquí.",
       'settings.launchSide': "Barra lateral derecha",
@@ -226,12 +226,12 @@ window.__ModuleLoader__.load({
       'native.mirror': "Reintentar con el espejo",
       'native.mirrorHint': "¿No carga el acceso directo? Prueba el espejo gitgit.pages.dev.",
       'command.open': "Abrir gitgit",
-      'command.disabled': "El acceso rápido de gitgit está desactivado en los ajustes del plugin",
+      'command.disabled': "El atajo de gitgit está desactivado en los ajustes del plugin",
       'command.noSession': "Abre primero una conversación",
     };
     const fr = {
       'action.open': "Ouvrir gitgit",
-      'action.failed': "Impossible d’ouvrir gitgit. Réessayez depuis Plugins → accès rapide gitgit.",
+      'action.failed': "Impossible d’ouvrir gitgit. Réessayez depuis Plugins → gitgit.",
       'settings.opening': "Ouvrir dans",
       'settings.openingDesc': "Le bouton de la barre de conversation, l’entrée en bas de la barre latérale gauche et le raccourci ouvrent gitgit ici.",
       'settings.launchSide': "Barre latérale droite",
@@ -276,12 +276,12 @@ window.__ModuleLoader__.load({
       'native.mirror': "Réessayer via le miroir",
       'native.mirrorHint': "L’accès direct ne charge pas ? Essayez le miroir gitgit.pages.dev.",
       'command.open': "Ouvrir gitgit",
-      'command.disabled': "L’accès rapide gitgit est désactivé dans les paramètres du plugin",
+      'command.disabled': "Le raccourci gitgit est désactivé dans les paramètres du plugin",
       'command.noSession': "Ouvrez d’abord une conversation",
     };
     const ja = {
       'action.open': "gitgit を開く",
-      'action.failed': "gitgit を開けませんでした。プラグイン → gitgit クイックアクセスから再試行してください。",
+      'action.failed': "gitgit を開けませんでした。プラグイン → gitgit から再試行してください。",
       'settings.opening': "開く場所",
       'settings.openingDesc': "会話トップバーのボタン、左サイドバー下部の入口、ショートカットはすべてここで指定した場所に gitgit を開きます。",
       'settings.launchSide': "右サイドバー",
@@ -326,12 +326,12 @@ window.__ModuleLoader__.load({
       'native.mirror': "ミラーで再試行",
       'native.mirrorHint': "直接開けない場合は gitgit.pages.dev のミラーをお試しください。",
       'command.open': "gitgit を開く",
-      'command.disabled': "gitgit クイックアクセスはプラグイン設定で無効になっています",
+      'command.disabled': "gitgit のショートカットはプラグイン設定で無効になっています",
       'command.noSession': "先に会話を開いてください",
     };
     const pt = {
       'action.open': "Abrir o gitgit",
-      'action.failed': "Não foi possível abrir o gitgit. Tente de novo em Plugins → acesso rápido do gitgit.",
+      'action.failed': "Não foi possível abrir o gitgit. Tente de novo em Plugins → gitgit.",
       'settings.opening': "Abrir em",
       'settings.openingDesc': "O botão da barra da conversa, a entrada inferior da barra lateral esquerda e o atalho abrem o gitgit aqui.",
       'settings.launchSide': "Barra lateral direita",
@@ -376,12 +376,12 @@ window.__ModuleLoader__.load({
       'native.mirror': "Tentar pelo espelho",
       'native.mirrorHint': "A entrada direta não carrega? Tente o espelho gitgit.pages.dev.",
       'command.open': "Abrir gitgit",
-      'command.disabled': "O acesso rápido do gitgit está desativado nas configurações do plugin",
+      'command.disabled': "O atalho do gitgit está desativado nas configurações do plugin",
       'command.noSession': "Abra uma conversa primeiro",
     };
     const ru = {
       'action.open': "Открыть gitgit",
-      'action.failed': "Не удалось открыть gitgit. Повторите в разделе «Плагины → быстрый доступ gitgit».",
+      'action.failed': "Не удалось открыть gitgit. Повторите в разделе «Плагины → gitgit».",
       'settings.opening': "Открывать в",
       'settings.openingDesc': "Кнопка в верхней панели диалога, нижний пункт левой боковой панели и сочетание клавиш открывают gitgit в выбранном месте.",
       'settings.launchSide': "Правая боковая панель",
@@ -426,7 +426,7 @@ window.__ModuleLoader__.load({
       'native.mirror': "Повторить через зеркало",
       'native.mirrorHint': "Прямой адрес не загружается? Попробуйте зеркало gitgit.pages.dev.",
       'command.open': "Открыть gitgit",
-      'command.disabled': "Быстрый доступ gitgit отключён в настройках плагина",
+      'command.disabled': "Сочетание клавиш gitgit отключено в настройках плагина",
       'command.noSession': "Сначала откройте диалог",
     };
     const CSS = [
@@ -1141,7 +1141,7 @@ window.__ModuleLoader__.load({
         name: 'sidebar.footer.action', id: 'gitgit', order: 10, locale: NS,
       }, SidebarAction));
 
-      // Plugins → gitgit quick access: DSH renders the bundle's own settings
+      // Plugins → gitgit: DSH renders the bundle's own settings
       // in plugins.bundle.config (keyed by the bundle package name). New DSH
       // profiles keep plugin options off the top-level Settings panel.
       ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({

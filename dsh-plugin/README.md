@@ -10,11 +10,11 @@ English | [简体中文](README.zh-CN.md)
 - **Left sidebar footer entry** — a git-icon `gitgit` row above Settings (optional).
 - **Sidebar navigation entry** — a git-icon `gitgit` item in the left sidebar navigation that opens the immersive main view (optional).
 - **Keyboard shortcut** — default ⌘⇧G on macOS desktop and Ctrl+Shift+G on Windows / Linux desktop. The plugin page has **Change shortcut** to record a new combination and **Reset shortcut** to restore the default; DSH's own shortcut settings also work (optional).
-- **Three launch modes** — all in the **Plugins → gitgit quick access** configuration block:
+- **Three launch modes** — all in the **Plugins → gitgit** configuration block:
   - **Sidebar (default)** opens gitgit in a DSH-native gitgit right-sidebar tab (no browser address bar) beside the current conversation. Drag to resize, split, or use the panel's fullscreen control. It is meant for taking a break during development without replacing the chat.
   - **Main view** opens gitgit in DSH main and replaces the chat view for a focused scroll. **Open in main view** in the plugin page does the same on demand without changing the default, and clicking the left-sidebar `gitgit` navigation item always opens the main view.
   - **Browser** opens gitgit in the system default browser for a separate window or browser environment.
-- **Plugin settings page** — **Plugins → gitgit quick access** owns the four entry switches, launch mode, shortcut recorder, network route (Auto / Domestic relay / Global direct), **Open gitgit now**, **Open in main view**, and **Restore defaults**. New DSH releases keep plugin configuration on the plugin's own page instead of adding an entry to system Settings.
+- **Plugin settings page** — **Plugins → gitgit** owns the four entry switches, launch mode, shortcut recorder, network route (Auto / Domestic relay / Global direct), **Open gitgit now**, **Open in main view**, and **Restore defaults**. New DSH releases keep plugin configuration on the plugin's own page instead of adding an entry to system Settings.
 - **gitgit_search tool** — lets the agent search GitHub repositories through gitgit's server-side `/api/gh` endpoint. gitgit applies its own search filtering there, so the plugin neither copies nor bypasses that list.
 
 The native sidebar tab and main view load the live `gitgit.songsong.win` site; no static copy is bundled. On a main-view load error it offers a retry through the `gitgit.pages.dev` mirror or opening a browser. If the right sidebar cannot be opened, Sidebar launch falls back to the system browser.
