@@ -2839,8 +2839,15 @@ function ambApply(colors, instant) {
   if (instant) requestAnimationFrame(() => root.classList.remove("amb-instant"));
 }
 /* v114 interpolation in HSL along the shortest hue arc with */
+let ambLerpLastAt = -1e9;
 function ambLerpApply(c1, c2, t) {
-  if (!c1 || !c2) return;
+  if (!c1 || !c2) return false;
+  /* v285: every call writes root --amb-* (whole-tree RecalcStyle). Cap
+     root writes to ~20Hz; swipe-linked color still steps smoothly, and the
+     settle ambApply() supersedes the last step. */
+  const now = performance.now();
+  if (now - ambLerpLastAt < 50) return false;
+  ambLerpLastAt = now;
   const e = t * t * (3 - 2 * t);
   const mix = (a, b) => {
     const [h1, s1, l1] = ambRgbToHsl(a[0], a[1], a[2]);
@@ -2850,6 +2857,7 @@ function ambLerpApply(c1, c2, t) {
     return ambHslToRgb(h1 + dh * e, s1 + (s2 - s1) * e, l1 + (l2 - l1) * e);
   };
   ambApply([0, 1, 2].map((i) => mix(c1[i] || c1[0], c2[i] || c2[0])), true);
+  return true;
 }
 function ambSample(src) {
   const sw = src.videoWidth || src.naturalWidth || src.width;
@@ -3338,7 +3346,7 @@ const observer = new IntersectionObserver((entries) => {
       const p2 = ambCardPalette.get(cards[i0 + 1]?.full);
       if (p1 && p2 && frac > 0.01 && frac < 0.99 &&
           Math.abs(frac - (wireFeedDepth._lf ?? -1)) > 0.03) {
-        wireFeedDepth._lf = frac; ambLerpApply(p1, p2, frac);
+        if (ambLerpApply(p1, p2, frac)) wireFeedDepth._lf = frac;
       }
     });
   }, { passive: true });

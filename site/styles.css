@@ -6995,3 +6995,5 @@ body.view-switching #notifications:not(.view-exit){
 }
 
 /* v284 scroll perf: wireFeedDepth caches card list/geometry instead of re-reading layout every frame. */
+
+/* v285 scroll perf: ambient color lerp is time-throttled so root --amb-* writes do not recalc the feed tree every frame. */
