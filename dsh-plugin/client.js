@@ -144,8 +144,8 @@ window.__ModuleLoader__.load({
     const CSS = [
       '.gg-mark{display:block;flex:none}',
       '.gg-brand{font-family:ui-serif,"New York",Georgia,"Songti SC",serif;font-weight:800;letter-spacing:-.02em;line-height:1.25}',
-      '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:0;overflow:hidden;border-radius:16px;background:transparent}',
-      '.gg-webfeed-view{display:flex;width:100%;height:100%;border:0;border-radius:16px;overflow:hidden;background:transparent}',
+      '.gg-webfeed{position:relative;box-sizing:border-box;width:100%;min-height:320px;margin:0;padding:0;overflow:hidden;border-radius:0;background:transparent}',
+      '.gg-webfeed-view{display:flex;width:100%;height:100%;border:0;border-radius:0;overflow:hidden;background:transparent}',
       '.gg-webfeed-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:13px;pointer-events:none}',
       '.gg-webfeed-error{box-sizing:border-box;padding:48px 28px;color:var(--dsw-alias-label-primary)}',
       '.gg-webfeed-detail{margin:8px 0 14px;font-size:12px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
