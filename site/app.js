@@ -1943,6 +1943,7 @@ function openGuide() {
     <p class="guide-terms">${esc(T.guideTerms)}</p>
     ${qrBlock()}
     <p class="guide-dismiss">${esc(T.guideDismiss)}</p>`, "guide");
+  applyQrSquircle(sheetEl);
   /* v243 guide once: ANY dismissal (X/backdrop/drag/back) marks
      seen via closeSheet sheetMode check; webapp storage is a
      separate container from Safari, so logged-in/returning
@@ -1965,8 +1966,66 @@ function openGuide() {
    image failure marks the row (data-err="qr") with a retry note;
    guards: no group numbers anywhere (images cropped to code only),
    radius clips white padding only (img padding >= 8px), long-press
-   save kept (-webkit-touch-callout default, no drag). */
+   save kept (-webkit-touch-callout default, no drag).
+   v271 true continuous curvature: corner-shape:squircle does not
+   render on iOS Safari (plain circular arc fallback), so the group
+   card and code images get a superellipse clip-path generated from
+   their real pixel size (ResizeObserver keeps it exact at every
+   width); the group hairline is an SVG stroke on the same path. */
 const QR_GROUP_EXPIRES = Date.parse("2027-01-01T00:00:00+08:00");
+/* superellipse (exponent 4) rounded-rect path, Apple continuous
+   corner: curve extent = 1.57 * radius, fuller than a circular arc
+   of the same radius, tangent-continuous into both edges. */
+function squirclePath(w, h, r, ox = 0, oy = 0) {
+  const e = Math.min(r * 1.57, w / 2, h / 2), n = 4, seg = 20;
+  const pt = (cx, cy, t) => {
+    const c = Math.cos(t), s = Math.sin(t);
+    return [cx + e * Math.sign(c) * Math.abs(c) ** (2 / n),
+            cy + e * Math.sign(s) * Math.abs(s) ** (2 / n)];
+  };
+  const corner = (cx, cy, a0) => {
+    const pts = [];
+    for (let i = 1; i <= seg; i++)
+      pts.push(pt(cx, cy, a0 + (i / seg) * Math.PI / 2));
+    return pts;
+  };
+  const f = (v) => Math.round(v * 100) / 100;
+  const pts = [
+    [ox + e, oy], [ox + w - e, oy],
+    ...corner(ox + w - e, oy + e, -Math.PI / 2),
+    [ox + w, oy + h - e],
+    ...corner(ox + w - e, oy + h - e, 0),
+    [ox + e, oy + h],
+    ...corner(ox + e, oy + h - e, Math.PI / 2),
+    [ox, oy + e],
+    ...corner(ox + e, oy + e, Math.PI),
+  ];
+  return "M" + pts.map(([x, y]) => `${f(x)} ${f(y)}`).join("L") + "Z";
+}
+function applyQrSquircle(root) {
+  root.querySelectorAll(".qr-grid, .qr-item img").forEach((el) => {
+    if (el.dataset.squircle) return;
+    el.dataset.squircle = "1";
+    const r = el.classList.contains("qr-grid") ? 28 : 18;
+    const outline = el.querySelector(":scope > .qr-outline");
+    const update = () => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      if (!w || !h) return;
+      el.style.clipPath = `path("${squirclePath(w, h, r)}")`;
+      if (outline) {
+        outline.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        outline.firstElementChild.setAttribute(
+          "d", squirclePath(w - 1, h - 1, r - 0.5, 0.5, 0.5));
+      }
+    };
+    update();
+    const ro = new ResizeObserver(() => {
+      if (!el.isConnected) { ro.disconnect(); return; }
+      update();
+    });
+    ro.observe(el);
+  });
+}
 function qrBlock(showTitle = true) {
   const expired = Date.now() >= QR_GROUP_EXPIRES;
   const item = (src, title, sub, group = false) => `
@@ -1980,6 +2039,7 @@ function qrBlock(showTitle = true) {
       ${item("/qr-douyin-group.jpg", T.qrDouyin, T.qrValid, true)}
       ${item("/qr-wechat-group.jpg", T.qrWechatGroup, T.qrValid, true)}
       ${item("/qr-wechat-friend.jpg", T.qrPersonal, "SongSong0A0")}
+      <svg class="qr-outline" aria-hidden="true"><path d=""/></svg>
     </div>
   </div>`;
 }
@@ -2200,7 +2260,21 @@ function infoSlideHTML(x, it) {
      right when the plate has a command to carry it, but with no
      command the plate collapsed to a label + meta row (parcel,
      coverage 14% in the screenshot gate). Content beats purity. */
-  const showDoes = does && (sentOverlap(does, hook) <= 0.5 || !installCmd(it)) ? does : "";
+  /* v271 density system: pool summaries got shorter, so the
+     plate adapts to CONTENT amount, not just command presence.
+     A hook-overlapping summary swaps in the next distinct real
+     sentence (never an empty plate); a short summary is joined
+     by the hook sentence; thin content gets the info-thin tier
+     (bigger type/rhythm) whether or not a command is present. */
+  const altDoes = summarySentences(it).find((t) => t.length >= 24 &&
+    sentOverlap(t, hook) < 0.55 && sentOverlap(t, does) < 0.45) || "";
+  let showDoes = does && sentOverlap(does, hook) > 0.5 ? (altDoes || does) : does;
+  const wlen = (t) => [...String(t || "")].reduce((n, c) =>
+    n + (c.charCodeAt(0) > 255 ? 1 : 0.5), 0);
+  if (showDoes && wlen(showDoes) < 42 && hook &&
+      sentOverlap(showDoes, hook) < 0.55)
+    showDoes = LANG === "zh" ? hook + showDoes : hook + " " + showDoes;
+  const thin = !installCmd(it) || wlen(showDoes) < 96;
   const year = it.created_at ? new Date(it.created_at).getFullYear() : "";
   const home = (() => { try {
     return it.homepage ? new URL(it.homepage).hostname.replace(/^www\./, "") : "";
@@ -2215,7 +2289,7 @@ function infoSlideHTML(x, it) {
   const chips = [...whoFor(it), ...displayTopics(it).slice(0, 5)]
     .filter((v, i, a) => a.indexOf(v) === i).slice(0, 6);
   const cmd = installCmd(it);
-  return `<div class="info-slide info-smart${cmd ? "" : " info-sparse"}">
+  return `<div class="info-slide info-smart${cmd ? "" : " info-sparse"}${thin ? " info-thin" : ""}">
     <span class="info-label">${ICONS.compass}${LANG === "zh" ? "项目速览" : "At a glance"}</span>
     ${showDoes ? `<p class="smart-does">${esc(showDoes)}</p>` : ""}
     <div class="smart-meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div>
@@ -6898,6 +6972,7 @@ function renderSettings() {
       <p class="legal">${T.shortcuts}</p>
     </div>
   </div>`;
+  applyQrSquircle(settingsEl);
   wireSegmented(settingsEl, "settings");
   settingsEl.querySelectorAll("[data-uilang]").forEach((b)=>b.addEventListener("click",()=>{try{localStorage.setItem("gitgit:langPref",b.dataset.uilang)}catch{} location.reload();}));
   settingsEl.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => { applyTheme(b.dataset.theme); renderSettings(); }));
@@ -8207,7 +8282,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=270");
+  const { qrMatrix } = await import("/qr.js?v=271");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

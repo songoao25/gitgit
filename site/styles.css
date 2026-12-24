@@ -6819,22 +6819,31 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","Ping
 }
 /* community QR codes: guide + settings — Apple HIG inset grouped list
    (松松: 按照苹果规范审美). 8pt grid, 16pt margins, grouped material
-   (light white / dark #1c1c1e), 10pt group radius, hairline separators
-   inset to the text column, type 17 semibold / 17 body / 13 footnote. */
+   (light white / dark #1c1c1e), big radius, hairline separators inset
+   to the text column, type 17 semibold / 17 body / 13 footnote.
+   v271 true continuous curvature: corner-shape:squircle alone does
+   NOT render on iOS Safari (falls back to a plain circular arc —
+   松松: 不是连续曲率太丑), so applyQrSquircle() in app.js sets a
+   superellipse clip-path sized to the element's real pixels and the
+   group outline is an SVG stroke on the SAME path. border-radius
+   below is only the pre-JS / no-JS fallback silhouette. */
 html[data-theme="dark"] { --qr-group: #1c1c1e; --qr-code-bg: #ffffff; --qr-sep: rgba(84,84,88,0.65); }
 html[data-theme="light"] { --qr-group: #ffffff; --qr-code-bg: #ffffff; --qr-sep: rgba(60,60,67,0.18); }
 .qr-block { margin-top: var(--sp-24); text-align: left; letter-spacing: 0; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang SC", sans-serif; }
-html[data-theme] .settings-card:has(> .qr-block) { padding: 0; border: 0; background: transparent; box-shadow: none; overflow: visible; border-radius: var(--r-xl); corner-shape: squircle; }
+html[data-theme] .settings-card:has(> .qr-block) { padding: 0; border: 0; background: transparent; box-shadow: none; overflow: visible; border-radius: var(--r-xl); }
 .settings-card .qr-block { margin-top: 0; }
 .qr-head { padding: 0 var(--sp-16); margin-bottom: var(--sp-8); }
 .qr-title { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; color: var(--text); letter-spacing: 0; }
 .qr-save { margin: var(--sp-4) 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); letter-spacing: 0; }
 .qr-save-top { padding: 0 var(--sp-16); margin: 0 0 var(--sp-8); }
-.qr-grid { overflow: hidden; border: 1px solid var(--qr-sep); border-radius: var(--r-xl); corner-shape: squircle; background: var(--qr-group); }
+.qr-grid { position: relative; overflow: hidden; border-radius: var(--r-xl); background: var(--qr-group); }
+.qr-outline { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.qr-outline path { fill: none; stroke: var(--qr-sep); stroke-width: 1; }
 .qr-item { position: relative; display: flex; align-items: center; gap: var(--sp-16); margin: 0; padding: var(--sp-12) var(--sp-16); }
 .qr-item + .qr-item::before { content: ""; position: absolute; top: 0; right: 0; left: calc(var(--sp-16) + var(--sp-72) + var(--sp-16)); height: 1px; background: var(--qr-sep); }
-/* padding 8px guard: 18px radius clips white padding only, never code modules */
-.qr-item img { flex: none; display: block; width: 72px; height: 72px; object-fit: contain; padding: var(--sp-8); box-sizing: border-box; background: var(--qr-code-bg); border-radius: var(--r-md); corner-shape: squircle; -webkit-touch-callout: default; -webkit-user-select: none; user-select: none; }
+/* padding 8px guard: squircle clip (extent 18*1.57) stays inside the
+   white padding at code-module depth, never clips code modules */
+.qr-item img { flex: none; display: block; width: 72px; height: 72px; object-fit: contain; padding: var(--sp-8); box-sizing: border-box; background: var(--qr-code-bg); border-radius: var(--r-md); -webkit-touch-callout: default; -webkit-user-select: none; user-select: none; }
 .qr-item.qr-expired img { opacity: 0.35; filter: grayscale(1); }
 .qr-item.qr-broken img { visibility: hidden; }
 .qr-item figcaption { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
@@ -6842,3 +6851,32 @@ html[data-theme] .settings-card:has(> .qr-block) { padding: 0; border: 0; backgr
 .qr-sub { font-size: 13px; line-height: 1.45; color: var(--muted); letter-spacing: 0; white-space: nowrap; }
 @media (max-width: 380px) { .qr-item { gap: var(--sp-12); padding: var(--sp-12); } .qr-item + .qr-item::before { left: calc(var(--sp-12) + var(--sp-64) + var(--sp-12)); } .qr-item img { width: 64px; height: 64px; } .qr-head, .qr-save-top { padding: 0 var(--sp-12); } }
 @media (min-width: 720px) { .qr-item { padding: var(--sp-16); } .qr-item img { width: 80px; height: 80px; } .qr-item + .qr-item::before { left: calc(var(--sp-16) + var(--sp-72) + var(--sp-8) + var(--sp-16)); } }
+
+/* v271 smart-plate density system (screenshot gate V250: pool
+   summaries shortened, plate coverage fell to 0.39/0.25).
+   Thin content (short/missing summary, with or without a
+   command) steps type and rhythm UP so the plate carries
+   itself; desktop rhythm caps at 24 so no 80px dead gap.
+   Gate thresholds unchanged. */
+.info-slide.info-thin{gap:var(--sp-16);padding:var(--sp-20) var(--sp-24)}
+.info-slide.info-thin .smart-does{font-size:23px;line-height:1.5;-webkit-line-clamp:4}
+.info-slide.info-thin .smart-meta{font-size:16px}
+.info-slide.info-thin .info-topics{display:flex}
+.info-slide.info-thin .topic-chip{min-height:40px;height:40px}
+.info-slide.info-thin .install-cmd{padding:var(--sp-16) var(--sp-84) var(--sp-16) var(--sp-18)}
+@container (min-width:560px){
+  .info-slide{gap:var(--sp-24)}
+  .info-slide.info-thin .smart-does{font-size:44px}
+}
+@container (max-height:460px) and (max-width:560px){
+  .info-slide.info-thin{gap:var(--sp-12);padding:var(--sp-16) var(--sp-20)}
+  .info-slide.info-thin .smart-does{font-size:20px;line-height:1.45;-webkit-line-clamp:3}
+  .info-slide.info-thin .info-topics{display:flex;flex-wrap:nowrap;overflow:hidden}
+  .info-slide.info-thin .install-cmd{padding-top:var(--sp-12);padding-bottom:var(--sp-12)}
+}
+@container (max-height:340px){
+  .info-slide.info-thin{gap:var(--sp-10);padding:var(--sp-14) var(--sp-20)}
+  .info-slide.info-thin .smart-does{font-size:19px;line-height:1.45;-webkit-line-clamp:2}
+  .info-slide.info-thin .install-cmd{padding-top:var(--sp-10);padding-bottom:var(--sp-10)}
+  .info-slide.info-thin .info-topics{display:none}
+}
