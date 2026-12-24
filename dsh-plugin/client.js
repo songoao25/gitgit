@@ -35,17 +35,17 @@ window.__ModuleLoader__.load({
       'settings.topbarDesc': '在会话顶栏右侧显示 gitgit 按钮。',
       'settings.sidebar': '侧栏底部入口',
       'settings.sidebarDesc': '在左侧栏底部、设置上方显示 gitgit 入口。',
-      'settings.panel': '侧栏导航页',
+      'settings.panel': '左侧 Sidebar 导航入口',
       'settings.panelDesc': '在左侧栏导航显示带图标的 gitgit 入口，点开在主区沉浸打开（替换聊天界面）。',
       'settings.shortcut': '快捷键',
       'settings.shortcutDesc': '默认 ⌘⇧G（Windows / Linux 为 Ctrl+Shift+G）。可点下面「修改快捷键」直接录制新组合，也能在 DSH 快捷键设置里修改。',
       'settings.opening': '启动方式',
-      'settings.openingDesc': '默认「侧栏启动」：在 DSH 原生右侧栏打开 gitgit，没有浏览器地址栏，保留当前对话，可拖拽调宽或全屏。也可切到「主区启动」主动替换聊天界面，或用「浏览器启动」去系统默认浏览器。',
-      'settings.launchSide': '侧栏启动',
-      'settings.launchMain': '主区启动',
-      'settings.launchExternal': '浏览器启动',
-      'settings.modeSide': 'DSH 原生右侧栏（与对话并排，可调宽 / 全屏）',
-      'settings.modeMain': 'DSH 主区（替换聊天界面）',
+      'settings.openingDesc': '默认「右侧 Sidebar」：在 DSH 右侧 Sidebar 的原生 gitgit tab 打开，没有浏览器地址栏，Conversation 保持可见。也可切到「主面板」主动替换 Conversation，或用「系统浏览器」打开。',
+      'settings.launchSide': '右侧 Sidebar',
+      'settings.launchMain': '主面板',
+      'settings.launchExternal': '系统浏览器',
+      'settings.modeSide': 'DSH 右侧 Sidebar（与 Conversation 并排，可调宽 / 全屏）',
+      'settings.modeMain': 'DSH 主面板（替换 Conversation）',
       'settings.modeExternal': '系统默认浏览器',
       'settings.network': '网络线路',
       'settings.networkDesc': 'GitHub API、README 和 feed 的线路。自动：API/README 直连失败后回落同源；feed 同源优先。国内通道：直接走同源中转。国际通道：优先 GitHub 直连。',
@@ -98,9 +98,9 @@ window.__ModuleLoader__.load({
       'settings.shortcutDesc': 'Default: ⌘⇧G (Ctrl+Shift+G on Windows / Linux). Use Change shortcut below to record a new combination, or rebind it in DSH shortcut settings.',
       'settings.opening': 'Launch mode',
       'settings.openingDesc': 'Sidebar (default) opens gitgit in DSH\'s native right-sidebar tab, with no browser address bar, beside your chat; resize or go fullscreen. Main replaces the chat view. Browser uses the system default browser.',
-      'settings.launchSide': 'Sidebar',
-      'settings.launchMain': 'Main view',
-      'settings.launchExternal': 'Browser',
+      'settings.launchSide': 'Right Sidebar',
+      'settings.launchMain': 'Main panel',
+      'settings.launchExternal': 'System browser',
       'settings.modeSide': 'DSH native right sidebar (side by side; resize / fullscreen)',
       'settings.modeMain': 'DSH main view (replaces the chat view)',
       'settings.modeExternal': 'System default browser',
@@ -346,7 +346,19 @@ window.__ModuleLoader__.load({
             // main panel behind: that produced two gitgit surfaces at once.
             const layout = ctx.get('layout');
             if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null);
-            sidebarRight.openTab(GITGIT_SIDEBAR_KIND); return true;
+            const openNative = () => {
+              try {
+                if (sidebarRight.mounted && sidebarRight.mounted.getSnapshot() === undefined) return false;
+                sidebarRight.openTab(GITGIT_SIDEBAR_KIND); return true;
+              } catch (error) { console.error('[dsh-gitgit] native right-sidebar tab failed', error); return false; }
+            };
+            if (openNative()) return true;
+            if (typeof requestAnimationFrame === 'function') {
+              let tries = 0;
+              const retry = () => { if (openNative() || ++tries > 120) return; requestAnimationFrame(retry); };
+              requestAnimationFrame(retry); return true;
+            }
+            return false;
           }
           catch (error) { console.error('[dsh-gitgit] native right-sidebar tab failed', error); }
         }

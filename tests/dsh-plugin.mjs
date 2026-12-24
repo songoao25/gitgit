@@ -97,7 +97,7 @@ check('client registers entries, plugin-page configuration and shortcut', () => 
   assert.ok(js.includes("PREFS_KEY = 'dsh-gitgit.prefs.v3'") && js.includes('LEGACY_PREFS_KEYS') && js.includes("got.webOpen ? 'external' : 'main'") && js.includes("got.launch === 'native'"), 'legacy webOpen/native/browser preferences migrate');
   assert.ok(js.includes('data-gitgit-launch') && js.includes("['side', tr('settings.launchSide')], ['main', tr('settings.launchMain')], ['external', tr('settings.launchExternal')]"), 'sidebar / main / external launch choices');
   assert.ok(js.includes("data-gitgit-surface': 'plugin'") && js.includes('data-gitgit-open-now') && js.includes('data-gitgit-open-main') && js.includes('const launchMain = () => {'), 'plugin page owns mode, open-now and open-in-main actions');
-  assert.ok(js.includes("settings.launchSide': '侧栏启动'") && js.includes("settings.launchMain': '主区启动'") && js.includes("settings.launchExternal': '浏览器启动'"), 'Chinese launch labels are user-facing');
+  assert.ok(js.includes("settings.launchSide': '右侧 Sidebar'") && js.includes("settings.launchMain': '主面板'") && js.includes("settings.launchExternal': '系统浏览器'"), 'Chinese launch labels use official DSH terms');
   assert.ok(js.includes('GIT_ICON_CLIP') && js.includes('clipPath'));
   assert.ok(!js.includes('setInterval') && !js.includes('setTimeout'));
   assert.ok(js.includes('ctx.shortcuts.register'));
