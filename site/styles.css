@@ -6907,6 +6907,13 @@ html[data-theme="light"] {
   #feed { mask-image: none !important; -webkit-mask-image: none !important; }
 }
 
-/* v274 DSH embed: host-redundant scrollbars hidden; onboarding is skipped in app.js */
+/* v275 DSH embed: host-redundant scrollbars hidden; onboarding is skipped in app.js */
 html.gg-embed *{scrollbar-width:none !important;-ms-overflow-style:none}
 html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important}
+
+/* v275 README digest: one full-width flow. Labels sit above their bullets;
+   no fixed label column and no dead space on narrow sidebars. */
+.readme-digest{display:flex;flex-direction:column;gap:var(--sp-14)}
+.rd-row{display:block;min-width:0}
+.rd-label{display:block;margin:0 0 var(--sp-4);padding-top:0;font-size:12px;font-weight:600;line-height:1.45;color:var(--accent);white-space:normal;overflow-wrap:anywhere}
+.rd-row ul{display:grid;gap:var(--sp-4);margin:0;padding-left:var(--sp-18);min-width:0;line-height:1.65}
