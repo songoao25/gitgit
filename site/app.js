@@ -3231,37 +3231,79 @@ const observer = new IntersectionObserver((entries) => {
 
 
 /* Swipe depth: the card leaving the snap point shrinks/fades a touch, */
+/* v284 scroll perf: cache the card list + geometry instead of re-querying /
+   force-reading layout every frame; toggle feed-scrolling only on change. */
 (function wireFeedDepth() {
   let ticking = false;
   let scrollEndT = 0;
+  let scrolling = false;
+  let cards = [];             // cached direct-child cards: { el, inner, full }
+  let cardsDirty = true;
+  let metricsDirty = true;
+  let cardH = 0;
+  let spacerH = 0;
+  let lastKidCount = -1;
+  let lastPruned = -1;
+
+  const rebuildCards = () => {
+    const next = [];
+    for (const el of feedEl.children) {
+      if (el.classList.contains("card") && el.dataset.full) {
+        next.push({ el, inner: el.querySelector(".card-inner"), full: el.dataset.full });
+      }
+    }
+    cards = next;
+    lastKidCount = feedEl.children.length;
+    lastPruned = prunedFeedItems.length;
+    cardsDirty = false;
+    metricsDirty = true;
+  };
+  const refreshMetrics = () => {
+    if (cardsDirty || feedEl.children.length !== lastKidCount || prunedFeedItems.length !== lastPruned) rebuildCards();
+    cardH = cards[0]?.el.offsetHeight || feedEl.clientHeight || 1;
+    const first = feedEl.firstElementChild;
+    spacerH = first && first.classList.contains("feed-spacer") ? first.offsetHeight : 0;
+    metricsDirty = false;
+  };
+  new MutationObserver(() => { cardsDirty = true; }).observe(feedEl, { childList: true });
+  window.addEventListener("resize", () => { metricsDirty = true; });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { metricsDirty = true; }).observe(feedEl);
+
+  const setScrolling = (on) => {
+    if (scrolling === on) return;
+    scrolling = on;
+    document.body.classList.toggle("feed-scrolling", on);
+  };
+
   feedEl.addEventListener("scroll", () => {
     maybeRestorePruned(); /* v183 back-scroll restores pruned cards */
-    document.body.classList.add("feed-scrolling");
+    if (!scrolling) setScrolling(true);
     clearTimeout(scrollEndT);
-    scrollEndT = setTimeout(() => document.body.classList.remove("feed-scrolling"), 140);
+    scrollEndT = setTimeout(() => setScrolling(false), 140);
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(() => {
       ticking = false;
-      const cards = [...feedEl.querySelectorAll(".card[data-full]")];
+      if (metricsDirty || cardsDirty || feedEl.children.length !== lastKidCount || prunedFeedItems.length !== lastPruned) refreshMetrics();
       /* v207 twitch root: pos divided by clientHeight while cards
          are 100svh — residual d at snap point left scale<1, then
          scroll-end cleared it in one frame = visible抽搐. Measure
          the real card box; settled pos is exactly integer. */
-      const cardH = cards[0]?.offsetHeight || feedEl.clientHeight || 1;
-      const spacerH = feedEl.querySelector(".feed-spacer")?.offsetHeight || 0;
       const pos = (feedEl.scrollTop - spacerH) / cardH;
       for (let i = Math.max(0, Math.floor(pos) - 1);
            i <= Math.min(cards.length - 1, Math.ceil(pos) + 1); i++) {
-        const inner = cards[i].querySelector(".card-inner");
-        if (!inner) continue;
+        const c = cards[i];
+        if (!c) continue;
+        let inner = c.inner;
+        if (!inner) { inner = c.inner = c.el.querySelector(".card-inner"); if (!inner) continue; }
         const d = Math.min(1, Math.abs(pos - i));
-        inner.style.transform = reducedMotion ? "" : `scale(${1 - d * 0.02})`; /* v180 */
+        const next = reducedMotion ? "" : `scale(${1 - d * 0.02})`; /* v180 */
+        if (inner.style.transform !== next) inner.style.transform = next;
       }
       if (reducedMotion) return;
       const i0 = Math.floor(pos), frac = pos - i0;
-      const p1 = ambCardPalette.get(cards[Math.max(0,i0)]?.dataset?.full);
-      const p2 = ambCardPalette.get(cards[i0 + 1]?.dataset?.full);
+      const p1 = ambCardPalette.get(cards[Math.max(0,i0)]?.full);
+      const p2 = ambCardPalette.get(cards[i0 + 1]?.full);
       if (p1 && p2 && frac > 0.01 && frac < 0.99 &&
           Math.abs(frac - (wireFeedDepth._lf ?? -1)) > 0.03) {
         wireFeedDepth._lf = frac; ambLerpApply(p1, p2, frac);
@@ -8291,7 +8333,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=283");
+  const { qrMatrix } = await import("/qr.js?v=284");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;

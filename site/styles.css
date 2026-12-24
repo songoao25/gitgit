@@ -6987,3 +6987,5 @@ body.view-switching #notifications:not(.view-exit){
   body.view-switching #library:not(.view-exit),
   body.view-switching #notifications:not(.view-exit){animation:none!important}
 }
+
+/* v284 scroll perf: wireFeedDepth caches card list/geometry instead of re-reading layout every frame. */
