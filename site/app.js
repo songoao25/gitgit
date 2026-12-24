@@ -2050,6 +2050,7 @@ function qrBlock(showTitle = true) {
    no server-side flag exists, so a new device/browser may show it
    once more — settings always has the codes) */
 function maybeShowFirstLoginGuide() {
+  if (GGEMBED) return;
   if (!auth.user || location.pathname !== "/" || sheetOpen) return;
   const seen = store.getArray("qrGuideSeenUids");
   if (seen.includes(auth.user.id)) return;
@@ -8290,7 +8291,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=276");
+  const { qrMatrix } = await import("/qr.js?v=277");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
