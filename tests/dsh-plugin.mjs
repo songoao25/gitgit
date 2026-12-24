@@ -125,7 +125,7 @@ check('native gitgit page is the live site in DSH main', () => {
   assert.ok(js.includes("createElement('webview')"));
   assert.ok(js.includes("setAttribute('partition', reservation.partition)"));
   assert.ok(js.includes("setAttribute('name', reservation.lease)"));
-  assert.ok(js.includes("view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang)"));
+  assert.ok(js.includes("view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang + '&ggembed=1')"));
   assert.ok(js.includes('bridge.onOpenRequested'));
   assert.ok(js.includes('gg-webfeed'));
   assert.ok(!js.includes('new XMLHttpRequest'), 'old fork of the feed UI must be gone');

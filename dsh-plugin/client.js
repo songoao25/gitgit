@@ -697,7 +697,7 @@ window.__ModuleLoader__.load({
               view.setAttribute('src', 'about:blank#' + reservation.lease);
               view.addEventListener('dom-ready', () => {
                 if (cancelled) return;
-                try { view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang); } catch (error) { setProblem(error && error.message ? error.message : 'load failed'); }
+                try { view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang + '&ggembed=1'); } catch (error) { setProblem(error && error.message ? error.message : 'load failed'); }
               }, { once: true });
               view.addEventListener('did-start-loading', () => { if (!cancelled) { setLoading(true); safeReady = false; host.style.paddingTop = '0px'; dropSafeCss(); } });
               view.addEventListener('did-stop-loading', () => { if (!cancelled) setLoading(false); });
@@ -739,7 +739,7 @@ window.__ModuleLoader__.load({
           const v = viewRef.current;
           if (!v) return;
           setProblem(null); setLoading(true);
-          try { v.loadURL(SITE_MIRROR + '?ggnet=' + netRoute + '&gglang=' + siteLang); }
+          try { v.loadURL(SITE_MIRROR + '?ggnet=' + netRoute + '&gglang=' + siteLang + '&ggembed=1'); }
           catch (error) { setLoading(false); setProblem(error && error.message ? error.message : 'mirror load failed'); }
         };
         return h('div', { className: 'gg-webfeed' + (props && props.fitSidebar ? ' gg-webfeed-side' : ''), ref: hostRef },
