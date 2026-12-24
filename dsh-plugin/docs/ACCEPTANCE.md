@@ -23,7 +23,7 @@
 - `tests/dsh-plugin.mjs` 全部通过：清单/打包白名单、bundle patch、本地化、预览 PNG 尺寸、系统设置零注册、偏好迁移、三种启动模式、侧栏/主区/浏览器打开函数、快捷键默认三键与录制/重置 API、第一屏滚动重置、安全区 token 注入、Host 搜索工具。
 - `node --check dsh-plugin/client.js`、`node --check dsh-plugin/index.js` 通过。
 - 真实 DSH 0.3.0-rc.5 配置页：新三选一启动方式、四项开关全开、快捷键当前键帽「⇧ ⌘ G」与「修改快捷键」按钮、当前状态「DSH 原生右侧栏（与对话并排，可调宽 / 全屏）」均出现。
-- **DSH 原生右侧栏实景：** 刷新客户端加载新注册的 `gitgit` tab type 后，从会话顶栏点击 gitgit，右侧出现 DSH 原生 tab（标题 `gitgit`、关闭/新标签/分栏/全屏控件），正文是插件自己的 webview；没有浏览器地址栏/后退/前进/刷新工具栏。已存私有实拍证据 `dsh-native-sidebar-tab.png`，并通过无障碍树确认。
+- **DSH 原生右侧栏实景：** 刷新客户端加载新注册的 `gitgit` tab type 后，从会话顶栏点击 gitgit，右侧出现 DSH 原生 tab（标题 `gitgit`、关闭/新标签/分栏/全屏控件），正文是插件自己的 webview；没有浏览器地址栏/后退/前进/刷新工具栏。已存私有实拍证据 `dsh-native-sidebar-tab.png`，并通过无障碍树确认。原生主区与原生侧栏 tab 都复用 `GitgitHome`，因此调用同一个 `bridge.acquire('dsh-gitgit:main')` 分区：同一次 DSH 进程内两处共享登录态，关闭再开 tab/切换主区不再各自登录。跨 DSH 重启仍会被宿主的进程内分区清空，持久化仍需 Issue #18 的站点 handoff 契约。
 - 重新从插件列表点进 gitgit 快捷入口，第一屏正常显示标题、说明与新图示。
 - 系统设置是无 gitgit 项；插件 active。
 - npm pack 与 tarball 内文件列表检查通过（只带当前文档/预览与原生启动实机图，不带仓库里的旧版历史截图）。
