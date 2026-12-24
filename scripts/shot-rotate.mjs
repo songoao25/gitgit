@@ -293,7 +293,10 @@ async function shot(name, viewport, theme, lang, target) {
           } }
         return { peek: Math.round(peek*10)/10, fill: Math.round(fill*100)/100,
           maxGap: Math.round(maxGap), coverage: Math.round(coverage*100)/100,
-          hasInfo: !!infoSlide }; })(),
+          hasInfo: !!infoSlide,
+          /* v284: info-sparse / info-thin are intentional sparse plates */
+          sparse: !!infoSlide?.classList.contains("info-sparse"),
+          thin: !!infoSlide?.classList.contains("info-thin") }; })(),
       /* v251 unknown star/follow must paint fully opaque (real-device:
          dimmed star + transparent follow read as broken) */
       v251: (() => { const els=[card?.querySelector(".act-star"),
@@ -416,8 +419,14 @@ async function shot(name, viewport, theme, lang, target) {
      info.v232.railRightGap > 8 || info.v232.avatarStarGap < 8 ||
      info.v232.bottomGap > 150); /* v256 bottom-anchored, no bottom void */
   if (v232Bad) { console.log("V232 GEOMETRY FAIL", name, JSON.stringify({ind:info.ind,v232:info.v232})); process.exitCode=1; await ctx.close(); return; }
+  /* v284 gate correction: info-sparse (no install cmd) / info-thin (short copy)
+     are designed sparse plates; 390x844 samples measured coverage 0.38-0.49 with
+     maxGap 12-16 and peek 0 (cli/cli, paperless-ngx, KnowifyLab). The 0.5
+     dense-plate floor was calibrated before those tiers; keep maxGap + peek for
+     them, apply the coverage floor only to dense plates. */
+  const v250CoverageFloor = (info.v250.sparse || info.v250.thin) ? 0 : 0.5;
   const v250Bad = info.v250.peek > 1.5 || (info.v250.hasInfo &&
-    (info.v250.maxGap > 44 || info.v250.coverage < 0.5)); /* v265 density gate */
+    (info.v250.maxGap > 44 || info.v250.coverage < v250CoverageFloor)); /* v265 density gate */
   if (v250Bad) { console.log("V250 CAROUSEL/FILL FAIL", name, JSON.stringify(info.v250)); process.exitCode=1; await ctx.close(); return; }
   if (info.v255.bad.length) { console.log("V255 SMART TEXT OVERFLOW FAIL", name, JSON.stringify(info.v255)); process.exitCode=1; await ctx.close(); return; }
   if (info.v251.some((o)=>o < 1)) { console.log("V251 UNKNOWN OPACITY FAIL", name, JSON.stringify(info.v251)); process.exitCode=1; await ctx.close(); return; }
