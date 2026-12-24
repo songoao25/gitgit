@@ -6954,7 +6954,7 @@ html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;he
 /* v281 short media stage: keep every smart-slide child inside its box.
    At 360–390×640–667 the media container is ~190–214px tall; the
    previous compact tier still let install-cmd spill 26–71px. */
-@container (max-height:300px){
+@container (max-height:300px) and (max-width:560px){
   .info-slide{gap:var(--sp-6);padding:var(--sp-10) var(--sp-16)}
   .info-slide .info-label{font-size:12.5px}
   .info-slide .smart-does{font-size:16px;line-height:1.35;-webkit-line-clamp:2}
@@ -6962,6 +6962,6 @@ html.gg-embed *::-webkit-scrollbar{display:none !important;width:0 !important;he
   .info-slide .install-cmd{padding:var(--sp-8) var(--sp-72) var(--sp-8) var(--sp-12)}
   .info-slide .install-cmd code{font-size:13px;line-height:1.4}
 }
-@container (max-height:260px){
+@container (max-height:260px) and (max-width:560px){
   .info-slide .smart-meta{display:none}
 }
