@@ -6882,3 +6882,27 @@ html[data-theme] .settings-card:has(> .qr-block) { padding: 0; border: 0; backgr
   .info-slide.info-thin .install-cmd{padding-top:var(--sp-10);padding-bottom:var(--sp-10)}
   .info-slide.info-thin .info-topics{display:none}
 }
+
+/* v273 readable card surface: separate the feed card from the dark/light
+   ambient page with an inset panel, a real outline and depth; geometry and
+   scroll-snap stay owned by .card, the visual surface is paint-only. */
+html[data-theme="dark"] {
+  --feed-card-surface: linear-gradient(180deg, #172230 0%, #111a25 100%);
+  --feed-card-outline: rgba(240, 246, 252, 0.35);
+  --feed-card-shadow: 0 22px 64px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+html[data-theme="light"] {
+  --feed-card-surface: linear-gradient(180deg, #ffffff 0%, #fbfcfd 100%);
+  --feed-card-outline: rgba(31, 35, 40, 0.18);
+  --feed-card-shadow: 0 22px 56px rgba(31, 35, 40, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+#feed > .card { isolation: isolate; }
+#feed > .card::before {
+  content: ""; position: absolute; inset: var(--sp-12); z-index: -1; pointer-events: none;
+  border-radius: var(--r-sheet); border: 1px solid var(--feed-card-outline);
+  background: var(--feed-card-surface); box-shadow: var(--feed-card-shadow);
+}
+@media (min-width: 1024px) {
+  /* The old scroll mask faded the whole card, including its top boundary. */
+  #feed { mask-image: none !important; -webkit-mask-image: none !important; }
+}
