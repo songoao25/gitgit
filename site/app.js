@@ -4523,6 +4523,8 @@ function shareRepo(it) { if (it.kind === "news") return openNewsSharePreview(it)
 
 /* v34 desktop detail rail + desk nav + channel boundary ---------- */
 const isDesktop = () => matchMedia("(min-width: 1024px)").matches;
+/* Detail rail is hidden by CSS below 1280 (1024-1279 uses the sheet). */
+const hasDetailRail = () => matchMedia("(min-width: 1280px)").matches;
 let detailRailToken = 0, detailRailFull = "";
 function settledItem() {
   const cards = [...feedEl.querySelectorAll(".card[data-full]")];
@@ -4538,7 +4540,7 @@ function settledItem() {
 }
 function renderDetailRail(it) {
   const rail = $("#detailRail");
-  if (!rail || !it || !isDesktop()) return;
+  if (!rail || !it || !hasDetailRail()) return;
   /* v132 kind split: news NEVER renders project components */
   if (it.kind === "news") return renderNewsRail(it, rail);
   /* v184 rail redraw discipline: same repo already painted (resize
@@ -4776,14 +4778,14 @@ addEventListener("resize", () => {
   }
   if (h) lastFeedH = h;
   clearTimeout(railResizeT);
-  railResizeT = setTimeout(() => { if (isDesktop()) renderDetailRail(settledItem()); }, 180);
+  railResizeT = setTimeout(() => { if (hasDetailRail()) renderDetailRail(settledItem()); }, 180);
 }); /* v135/v185 */
 lastFeedH = feedEl.clientHeight;
 
 let detailToken = 0;
 async function openDetail(it) {
   if (it.kind === "news") return openNewsPost(it);
-  if (isDesktop() && currentView === "home") { renderDetailRail(it); /* v260 no forced rebuild */ $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; } /* v192 rail hidden off-home: sheet instead */
+  if (hasDetailRail() && currentView === "home") { renderDetailRail(it); /* v260 no forced rebuild */ $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; } /* v192 rail hidden off-home: sheet instead */
   learnTaste(it, 0.6);
   const token = ++detailToken;
   const t0 = performance.now();
@@ -6080,7 +6082,10 @@ matchMedia("(min-width: 1024px)").addEventListener?.("change", () => {
   const ae = document.activeElement;
   if (ae && ae !== document.body && ae.offsetParent === null && !sheetOpen)
     VIEW_ELS[currentView]?.focus({ preventScroll: true });
-  if (isDesktop() && currentView === "home") renderDetailRail(settledItem());
+  if (hasDetailRail() && currentView === "home") renderDetailRail(settledItem());
+});
+matchMedia("(min-width: 1280px)").addEventListener?.("change", () => {
+  if (hasDetailRail() && currentView === "home") renderDetailRail(settledItem());
 });
 
 /* v192 one navigation entry: same-path pushes stacked duplicate
@@ -7212,7 +7217,7 @@ function newsCardHTML(it) {
 }
 function openNewsPost(it) {
   tuneNewsRatio(0.01);
-  if (isDesktop() && currentView === "home") { renderDetailRail(it); /* v260 */ $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; }
+  if (hasDetailRail() && currentView === "home") { renderDetailRail(it); /* v260 */ $("#detailRail")?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" }); return; }
   const imgLabel = T.newsImage;
   const galleryHTML = (imgs) => imgs.length ? `<p class="sheet-label gallery-label">${imgLabel}</p>
     <div class="gallery news-gallery">${imgs.map((src) => `<figure class="gallery-item">
@@ -8281,7 +8286,7 @@ function drawLogoBadge(ctx, x, y) {
    Scannability contract: quiet zone kept, modules stay on-grid
    (radius <= 22% of cell), badge <= 13% of QR width (ECC M). */
 async function drawGitgitQR(ctx, url, right, bottom, box) {
-  const { qrMatrix } = await import("/qr.js?v=271");
+  const { qrMatrix } = await import("/qr.js?v=272");
   const matrix = qrMatrix(url);
   const pad = Math.round(box * 0.09);
   const cell = (box - pad * 2) / matrix.length;
