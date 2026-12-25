@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v319 · 2026-12-25
+
+一、频道滑动三修：不再卡在中间等网络、页面追上手指导航、每个页面都能左右滑切换频道。
+二、Channel swipe fixes: no more sticking mid-page waiting on network, the page catches up to the finger, and swiping works from every view.
+
 ### v318 · 2026-12-25
 
 一、桌面端修复：侧边栏不再被手机胶囊样式套成大椭圆，导航恢复干净三栏。

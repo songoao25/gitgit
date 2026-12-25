@@ -8212,3 +8212,5 @@ body.pager-active #feed{animation:none!important}
 #channels{transform:none!important}
 .topbar-shell .topbar-actions{flex-wrap:wrap}
 }
+
+/* v319 pager follow-through */

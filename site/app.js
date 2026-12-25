@@ -4178,8 +4178,8 @@ const observer = new IntersectionObserver((entries) => {
     pull = 0;
     hide();
   };
-  feedEl.addEventListener("touchend", (e) => finish(false, e), { passive: true });
-  feedEl.addEventListener("touchcancel", (e) => finish(true, e), { passive: true });
+  document.addEventListener("touchend", (e) => finish(false, e), { passive: true });
+  document.addEventListener("touchcancel", (e) => finish(true, e), { passive: true });
 })();
 
 /* v243 selectable network route: auto | cn (gitgit same-origin relay) | global (GitHub direct). */
@@ -7862,7 +7862,7 @@ function renderChannels() {
     const from = parseFloat(/translate3d\(([\-\d.]+)px/
       .exec(feedEl.style.transform || "")?.[1] || 0);
     if (reducedMotion) { paint(target); done?.(); return; }
-    const step = springStepper("smooth", from, target, /* v306 */
+    const step = springStepper("snappy", from, target, /* v319 */
       Math.max(-2500, Math.min(2500, velocity * 1000)));
     let last = performance.now(); const t0 = last;
     const frame = (now) => {
@@ -7870,7 +7870,7 @@ function renderChannels() {
       const dt = Math.min(0.032, (now - last) / 1000); last = now;
       const { x, v } = step(dt);
       paint(x);
-      if ((Math.abs(x - target) > 0.5 || Math.abs(v) > 8) && now - t0 < 900)
+      if ((Math.abs(x - target) > 0.5 || Math.abs(v) > 8) && now - t0 < 420)
         requestAnimationFrame(frame);
       else { paint(target); done?.(); }
     };
@@ -7890,8 +7890,8 @@ function renderChannels() {
       moveChipIndicator(nav, false);
       requestAnimationFrame(() => moveChipIndicator(nav, false)); }
   };
-  feedEl.addEventListener("touchstart", (e) => {
-    if (currentView !== "home" || feedMode !== "home") return;
+  document.addEventListener("touchstart", (e) => {
+    if (feedMode !== "home") return; /* v319 swipe works from every view */
     if (sheetOpen || sheetState !== "closed") return; /* v311 */
     const x = e.touches[0].clientX, edge = x < 28 || x > innerWidth - 28;
     /* v308 whole page is the swipe surface (Douyin calibre): the
@@ -7899,7 +7899,7 @@ function renderChannels() {
        carousels still win mid-track via the arbiter; at their
        boundary (or single slide) they decline and the page moves.
        Only true controls are excluded. */
-    if (!edge && e.target.closest(".topic-row, .rail-actions, button, a, input")) return;
+    if (!edge && e.target.closest(".topic-row, .rail-actions, button, a, input, textarea, select, #topbar, #sheet, [data-no-swipe]")) return;
     if (tracking) return;
     if (GestureArbiter.owner && GestureArbiter.owner !== "ptr") return;
     settleAnim++; /* grab mid-settle: finger takes over from here */
@@ -7917,7 +7917,7 @@ function renderChannels() {
       el.style.transition = "none";
     }
   }, { passive: true });
-  feedEl.addEventListener("touchmove", (e) => {
+  document.addEventListener("touchmove", (e) => {
     if (!tracking) return;
     const t = [...e.touches].find((v) => v.identifier === chanId); if (!t) return;
     const x = t.clientX, mx = x - sx, my = t.clientY - sy;
@@ -7939,9 +7939,10 @@ function renderChannels() {
       } else return;
     }
     e.preventDefault();
-    dx = mx;
+    /* v319 slop debt decays to zero: page catches up to the
+       finger instead of trailing it by a constant 10px */
+    dx = mx - Math.sign(mx) * 10 * Math.max(0, 1 - Math.abs(mx) / W());
     const dir = dx < 0 ? 1 : -1;
-    /* no neighbour: rubber band; neighbour exists: exact 1:1 */
     paint(neighbour(dir) ? dx : dx * 0.25);
   }, { passive: false });
   const end = (cancelled, e) => {
@@ -7955,9 +7956,10 @@ function renderChannels() {
     const dir = dx < 0 ? 1 : -1;
     const next = neighbour(dir);
     /* commit: past 1/3 page, or a fling toward the neighbour */
-    const commit = next && (Math.abs(dx) > W() / 3 ||
-      (Math.abs(vel) > 0.45 && Math.sign(vel) === Math.sign(dx) &&
-       Math.abs(dx) > 24));
+    const projected = dx + vel * 160;
+    const commit = next && (Math.abs(projected) > W() / 4 ||
+      (Math.abs(vel) > 0.35 && Math.sign(vel) === Math.sign(dx) &&
+       Math.abs(dx) > 16));
     if (!commit) { settle(0, vel, cleanup); return; }
     settle(-dir * W(), vel, () => {
       /* v308 seamless commit: the preview page the finger just
@@ -7972,6 +7974,7 @@ function renderChannels() {
         pv.style.clipPath = "";
         pv.style.transform = "translate3d(0,0,0)"; }
       window.__pagerHeadItem = item || null;
+      if (currentView !== "home") showView("home");
       cleanup(true);
       document.querySelector(
         `#channels .chip[data-channel="${next}"]`)?.click();
@@ -7979,18 +7982,20 @@ function renderChannels() {
       const drop = () => { committing = false; pv.remove();
         if (preview === pv) { preview = null; previewFor = null;
           previewItem = null; } };
-      if (feedEl.querySelector(".card[data-full], .empty-state")) { drop(); return; }
+      /* v319 any rendered state (card, empty, error, login)
+         replaces the preview; never pin it waiting on network */
+      const rendered = () => feedEl.querySelector(
+        ".card[data-full], .empty-state, .feed-error, .login-prompt");
+      if (rendered()) { drop(); return; }
       const mo = new MutationObserver(() => {
-        if (feedEl.querySelector(".card[data-full], .empty-state")) {
-          mo.disconnect(); drop();
-        }
+        if (rendered()) { mo.disconnect(); drop(); }
       });
-      mo.observe(feedEl, { childList: true });
-      setTimeout(() => { mo.disconnect(); drop(); }, 1200);
+      mo.observe(feedEl, { childList: true, subtree: true });
+      setTimeout(() => { mo.disconnect(); drop(); }, 500);
     });
   };
-  feedEl.addEventListener("touchend", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(false, e); }, { passive: true });
-  feedEl.addEventListener("touchcancel", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(true, e); }, { passive: true });
+  document.addEventListener("touchend", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(false, e); }, { passive: true });
+  document.addEventListener("touchcancel", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(true, e); }, { passive: true });
   /* v304 derived-bug sweep: any interruption (blur/hide/resize/
      chip tap) while not tracking clears preview+transform residue */
   /* v311: a sheet opening mid-pager cancels preview, transforms

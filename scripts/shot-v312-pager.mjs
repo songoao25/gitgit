@@ -88,7 +88,7 @@ const ghost = /发现我的星标历史|稍后看通知新手引导/.test(mid.pr
 const coherent = !mid.ambient && mid.feed && !mid.topbar;
 const ok = !ghost && coherent && after.previews === 0 && !after.feed &&
   mid.apkHidden && mid.apkDisplay === "none" &&
-  mid.cardX === -128 && mid.brandX === 24 &&
+  Math.abs(mid.cardX + 121.282) < 1 && mid.brandX === 24 &&
   mid.indTransform !== "translate(4px, 40px) scaleX(1)" &&
   mid.railCircleBg === "rgba(0, 0, 0, 0)";
 console.log(ok ? "ALL PASS" : "FAIL");
