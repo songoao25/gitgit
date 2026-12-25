@@ -119,9 +119,11 @@ ok("last-good pool persisted and read back with age cap", () => {
 const trustStart = app.indexOf("const THIRD_PARTY_FEED_LINES");
 const trustEnd = app.indexOf("function validPoolBranch");
 assert.ok(trustStart > 0 && trustEnd > trustStart, "trust block present");
-const { feedLineUntrusted, lastGoodShouldReplace } = new Function(
+const { feedLineUntrusted, feedPoolShouldReplace,
+  lastGoodShouldReplace } = new Function(
   app.slice(trustStart, trustEnd) +
-  "\nreturn { feedLineUntrusted, lastGoodShouldReplace };")();
+  "\nreturn { feedLineUntrusted, feedPoolShouldReplace," +
+  " lastGoodShouldReplace };")();
 /* --- one pool contract, byte-identical in app.js and sw.js --- */
 const contractOf = (src, label) => {
   const a = src.indexOf("/* FEED-POOL-CONTRACT-BEGIN");
@@ -152,6 +154,49 @@ ok("last-good never regresses to an older pool", () => {
   assert.equal(lastGoodShouldReplace(1000, "feed-raw", NaN, null), true);
   assert.match(app, /if \(!lastGoodShouldReplace\(Date\.parse\(data\.generated_at\), source,/);
   assert.match(app, /persistLastGood\(raw, "feed-raw"\);/);
+});
+ok("in-memory pool is monotonic: generation, then source trust", () => {
+  /* newer wins whatever the line; older never regresses memory */
+  assert.equal(feedPoolShouldReplace(2000, "feed-jsd", 1000, "feed-raw"), true);
+  assert.equal(feedPoolShouldReplace(1000, "feed-raw", 2000, "feed-jsd"), false);
+  /* equal generation: trusted may upgrade downgraded bytes, never
+     the reverse, and same-trust replays are no-ops */
+  assert.equal(feedPoolShouldReplace(1000, "feed-raw", 1000, "feed-jsd"), true);
+  assert.equal(feedPoolShouldReplace(1000, "feed-jsd", 1000, "feed-raw"), false);
+  assert.equal(feedPoolShouldReplace(1000, "feed-site", 1000, "feed-raw"), false);
+  assert.equal(feedPoolShouldReplace(1000, "feed-jsd", 1000, "feed-ghproxy"), false);
+  /* unknown/absent current source counts as downgraded */
+  assert.equal(feedPoolShouldReplace(1000, "feed-raw", 1000, undefined), true);
+  assert.equal(feedPoolShouldReplace(1000, "feed-jsd", 1000, undefined), false);
+  /* no usable current pool (absent/expired/invalid) always yields;
+     an invalid incoming generation never replaces anything */
+  assert.equal(feedPoolShouldReplace(1000, "feed-jsd", NaN, null), true);
+  assert.equal(feedPoolShouldReplace(NaN, "feed-raw", 1000, "feed-jsd"), false);
+  assert.equal(feedPoolShouldReplace(NaN, "feed-raw", NaN, null), false);
+  /* delayed out-of-order arrivals, simulated through the same
+     verdict applyPool consults: round-2 pool lands first, then
+     round-1's slow raw upgrade and an equal-age mirror replay */
+  let cur = { gen: 3000, source: "feed-site" };
+  const arrive = (gen, source) => {
+    if (feedPoolShouldReplace(gen, source, cur.gen, cur.source))
+      cur = { gen, source };
+  };
+  arrive(2000, "feed-raw"); /* stale raw upgrade: rejected */
+  assert.deepEqual(cur, { gen: 3000, source: "feed-site" });
+  arrive(3000, "feed-jsd"); /* equal-age downgrade: rejected */
+  assert.deepEqual(cur, { gen: 3000, source: "feed-site" });
+  arrive(4000, "feed-jsd"); /* genuinely newer: accepted */
+  assert.deepEqual(cur, { gen: 4000, source: "feed-jsd" });
+  arrive(4000, "feed-raw"); /* equal-age trusted upgrade: accepted */
+  assert.deepEqual(cur, { gen: 4000, source: "feed-raw" });
+  /* one verdict everywhere: applyPool guards on the CURRENT pool
+     before sanitizing, records its source, and no caller keeps a
+     private comparison (closure pool / bare > / bare >=) */
+  assert.match(app, /if \(feedPool && !feedPoolShouldReplace\(newGen, feedLine,/);
+  assert.match(app, /source: feedLine,/);
+  assert.doesNotMatch(app, /Date\.parse\(raw\.generated_at\) > Date\.parse\(pool\.generated_at\)/);
+  assert.doesNotMatch(app, /a degraded race winner must not regress us/);
+  assert.doesNotMatch(app, /older last-good never regresses memory/);
 });
 ok("pool age cap is by generated_at: expired/future/invalid rejected", () => {
   const now = Date.parse("2026-12-26T00:00:00Z");

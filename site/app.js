@@ -699,13 +699,22 @@ const THIRD_PARTY_FEED_LINES = new Set(["feed-ghproxy", "feed-jsd"]);
    own/GitHub lines keep install/deploy/homepage fields. */
 const TRUSTED_FEED_LINES = new Set(["feed-site", "feed-mirror", "feed-raw"]);
 function feedLineUntrusted(id) { return !TRUSTED_FEED_LINES.has(id); }
-/* Last-good is monotonic: a stale pool that merely won a degraded
-   race must never overwrite a fresher stored pool. Equal age may
-   replace only to upgrade mirror bytes to a trusted line. */
-function lastGoodShouldReplace(newGen, newSource, oldGen, oldSource) {
+/* Every pool surface is monotonic under ONE verdict — in-memory
+   feedPool and the stored last-good alike: a stale pool that merely
+   won a degraded race, or a slow background upgrade from an earlier
+   round, must never overwrite a fresher pool. Equal generation may
+   replace only to upgrade downgraded mirror bytes to a trusted
+   line; same-trust replays are no-ops. An absent/expired/invalid
+   current pool (oldGen NaN) always yields; an invalid incoming
+   generation replaces nothing. */
+function feedPoolShouldReplace(newGen, newSource, oldGen, oldSource) {
+  if (!Number.isFinite(newGen)) return false;
   if (!Number.isFinite(oldGen)) return true;
   if (newGen !== oldGen) return newGen > oldGen;
   return feedLineUntrusted(oldSource) && !feedLineUntrusted(newSource);
+}
+function lastGoodShouldReplace(newGen, newSource, oldGen, oldSource) {
+  return feedPoolShouldReplace(newGen, newSource, oldGen, oldSource);
 }
 function validPoolBranch(s) {
   return typeof s === "string" && s.length >= 1 && s.length <= 200 &&
@@ -4923,6 +4932,19 @@ async function loadFeedPool(force = false) {
       return validateFeed(data);
     };
     const applyPool = (data, feedLine) => {
+      /* Monotonic against the CURRENT memory pool, whichever path
+         delivered this one (race winner, last-good, delayed raw
+         upgrade): an older generation, or an equal generation from
+         a downgraded line, keeps the pool already in memory. An
+         expired current pool counts as absent. Guard runs before
+         sanitize so a rejected pool is never mutated into use. */
+      const newGen = Date.parse(data.generated_at);
+      const curGen = feedPool ? Date.parse(feedPool.generated_at) : NaN;
+      if (feedPool && !feedPoolShouldReplace(newGen, feedLine,
+          feedPoolAgeOk(curGen) ? curGen : NaN, feedPool.source))
+        return feedPool;
+      if (!Number.isFinite(newGen))
+        throw taggedFeedError("data", "feed invalid");
       /* auditB P0-1: winning line decides trust — third-party
          mirror pools render downgraded (sanitizePoolItem strips
          install/deploy/homepage); own/GitHub lines keep fields.
@@ -4937,7 +4959,7 @@ async function loadFeedPool(force = false) {
         if (!i.description && i.hook) i.description = i.hook;
       }
       feedPool = { generated_at: data.generated_at, items: data.items,
-        untrustedMirror,
+        source: feedLine, untrustedMirror,
         byName: new Map(data.items.map((i) => [i.full_name, i])) };
       return feedPool;
     };
@@ -5040,18 +5062,19 @@ async function loadFeedPool(force = false) {
     } catch (raceErr) {
       const lastGood = await readLastGood();
       if (!lastGood) throw raceErr;
-      if (feedPool && feedPoolAgeOk(Date.parse(feedPool.generated_at)) &&
-          Date.parse(feedPool.generated_at) >=
-            Date.parse(lastGood.data.generated_at))
-        return feedPool; /* older last-good never regresses memory */
+      /* applyPool's monotonic guard decides: an older last-good, or
+         an equal-age downgraded one, leaves memory untouched and
+         is not flagged as the serving pool. */
+      const before = feedPool;
       const pool = applyPool(lastGood.data, lastGood.source); /* keep mirror downgrade */
-      pool.fromLastGood = true;
+      if (pool !== before) pool.fromLastGood = true;
       return pool;
     }
     const { value: data, id: feedLine } = raced;
-    if (feedPool && feedPoolAgeOk(Date.parse(feedPool.generated_at)) &&
-        Date.parse(feedPool.generated_at) > Date.parse(data.generated_at))
-      return feedPool; /* a degraded race winner must not regress us */
+    /* No private comparison here: persistLastGood and applyPool
+       each apply the shared monotonic verdict against their own
+       current pool, so a degraded race winner cannot regress
+       either surface — including at equal generation. */
     persistLastGood(data, feedLine);
     const pool = applyPool(data, feedLine);
     /* v244 background freshness upgrade: site copy can lag the hourly
@@ -5060,10 +5083,12 @@ async function loadFeedPool(force = false) {
        channel/refresh. Never blocks, never throws. */
     if (Date.now() - Date.parse(data.generated_at) > 90 * 60000) { /* v257 any age upgrades */
       fetchFeed(FEED_URLS[2]).then((raw) => {
-        if (Date.parse(raw.generated_at) > Date.parse(pool.generated_at)) {
-          persistLastGood(raw, "feed-raw");
-          applyPool(raw, "feed-raw");
-        }
+        /* Judge against the pool current at ARRIVAL, not this
+           round's closure pool: a slow upgrade from an earlier
+           round must not overwrite a fresher round that landed
+           meanwhile. persistLastGood/applyPool enforce it. */
+        persistLastGood(raw, "feed-raw");
+        applyPool(raw, "feed-raw");
       }).catch(() => {});
     }
     return pool;
