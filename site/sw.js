@@ -107,23 +107,66 @@ self.addEventListener("fetch", (e) => {
        stamped by an older SW). Unstamped, expired, future-dated or
        unparseable entries are deleted, never served. */
     const FEED_MAX_AGE_MS = 7 * 24 * 3600000;
-    const poolGen = async (res) => {
-      try {
-        const d = await res.clone().json();
-        return Date.parse(d?.generated_at || "");
-      } catch { return NaN; }
-    };
     const poolAgeOk = (gen, now = Date.now()) =>
       Number.isFinite(gen) && gen <= now + 3600000 &&
       now - gen <= FEED_MAX_AGE_MS;
+    /* Same minimum pool contract the app validates (validateFeed):
+       a timestamp alone proves nothing — a newer malformed pool
+       (items=[], bad rows, dup names) must never overwrite or
+       block a good one, on write or on read. Returns the pool's
+       generated_at ms when valid, NaN otherwise. */
+    const poolGen = async (res) => {
+      try {
+        const d = await res.clone().json();
+        if (!d || typeof d !== "object" || Array.isArray(d)) return NaN;
+        const gen = Date.parse(d.generated_at || "");
+        if (!poolAgeOk(gen)) return NaN;
+        if (!Array.isArray(d.items) || d.items.length < 20 ||
+            d.items.length > 5000) return NaN;
+        const seen = new Set();
+        const strArr = (v) => v == null ||
+          (Array.isArray(v) && v.every((x) => typeof x === "string"));
+        for (const i of d.items) {
+          if (!i || typeof i !== "object" ||
+              typeof i.full_name !== "string" ||
+              i.owner !== i.full_name.split("/")[0] ||
+              i.name !== i.full_name.split("/")[1] ||
+              !i.owner || !i.name ||
+              seen.has(i.full_name.toLowerCase()) ||
+              !Number.isFinite(i.stars) || i.stars < 0 ||
+              !Number.isFinite(i.forks) || i.forks < 0 ||
+              !strArr(i.topics) || !strArr(i.channels) ||
+              (i.media_list != null && (!Array.isArray(i.media_list) ||
+                i.media_list.some((m) => !m || typeof m !== "object" ||
+                  !["img", "gif", "video"].includes(m.t) ||
+                  typeof m.u !== "string" ||
+                  !(m.u.startsWith("@") || m.u.startsWith("https://"))))))
+            return NaN;
+          seen.add(i.full_name.toLowerCase());
+        }
+        return gen;
+      } catch { return NaN; }
+    };
     const freshHit = async (cache) => {
       const hit = await cache.match("/feed.json");
       if (!hit) return null;
       const stamped = Date.parse(hit.headers.get("X-GitGit-Cached-At") || "");
       if (Number.isFinite(stamped) && Date.now() - stamped <= FEED_MAX_AGE_MS &&
-          poolAgeOk(await poolGen(hit)))
+          Number.isFinite(await poolGen(hit)))
         return hit;
-      await cache.delete("/feed.json").catch(() => {});
+      /* Delete through the same serialized write queue and
+         re-validate inside it, so a stale read cannot delete a
+         good pool a concurrent fetch just committed. */
+      await queueFeedWrite(async () => {
+        const cur = await cache.match("/feed.json").catch(() => null);
+        if (!cur) return;
+        const curStamp = Date.parse(
+          cur.headers.get("X-GitGit-Cached-At") || "");
+        if (!(Number.isFinite(curStamp) &&
+              Date.now() - curStamp <= FEED_MAX_AGE_MS &&
+              Number.isFinite(await poolGen(cur))))
+          await cache.delete("/feed.json").catch(() => {});
+      }).catch(() => {});
       return null;
     };
     e.respondWith((async () => {

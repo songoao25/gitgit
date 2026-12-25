@@ -4963,10 +4963,16 @@ async function loadFeedPool(force = false) {
         const write = () => caches.open("gitgit-feed").then(async (c) => {
           const old = await c.match("/__last-good/feed.json").catch(() => null);
           if (old) {
-            const oldData = await old.clone().json().catch(() => null);
+            /* A malformed stored pool (bad rows, future stamp) must
+               not block a valid one: only a pool that passes the
+               same validateFeed contract counts for comparison. */
+            let oldGen = NaN;
+            try {
+              oldGen = Date.parse(
+                validateFeed(await old.clone().json()).generated_at);
+            } catch { /* invalid old pool: replaceable */ }
             if (!lastGoodShouldReplace(Date.parse(data.generated_at), source,
-                Date.parse(oldData?.generated_at || ""),
-                old.headers.get("X-GitGit-Source"))) return;
+                oldGen, old.headers.get("X-GitGit-Source"))) return;
           }
           await c.put("/__last-good/feed.json",
             new Response(JSON.stringify(data), { headers: {

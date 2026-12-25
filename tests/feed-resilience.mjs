@@ -208,15 +208,18 @@ ok("wrangler environment gate passes", () => {
 {
   const swSrc = readFileSync(new URL("../site/sw.js", import.meta.url), "utf8");
   const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
-  const poolRes = (genIso, stampIso) => {
-    const r = new Response(JSON.stringify({ generated_at: genIso, items: [] }),
+  const validItems = (tag = "o") => Array.from({ length: 20 }, (_, i) => ({
+    full_name: `${tag}${i}/r${i}`, owner: `${tag}${i}`, name: `r${i}`,
+    stars: 1, forks: 0 }));
+  const poolRes = (genIso, stampIso, items = validItems()) => {
+    const r = new Response(JSON.stringify({ generated_at: genIso, items }),
       { headers: { "Content-Type": "application/json",
         ...(stampIso ? { "X-GitGit-Cached-At": stampIso } : {}) } });
     Object.defineProperty(r, "type", { value: "basic" });
     return r;
   };
-  const runSw = async ({ cached, network, cacheMode = "default" }) => {
-    const store = new Map();
+  const runSw = async ({ cached, network, cacheMode = "default",
+    store = new Map() }) => {
     if (cached) store.set("/feed.json", cached);
     const cache = {
       match: async (k) => store.get(k)?.clone() || null,
@@ -230,7 +233,8 @@ ok("wrangler environment gate passes", () => {
       navigator: { language: "en" },
       caches: { open: async () => cache, match: async () => null,
         keys: async () => [], delete: async () => true },
-      fetch: async () => network,
+      fetch: async () => { if (network instanceof Error) throw network;
+        return network; },
       self: { addEventListener: (t, fn) => { handlers[t] = fn; },
         skipWaiting() {}, clients: { claim() {} } },
     });
@@ -245,8 +249,10 @@ ok("wrangler environment gate passes", () => {
     const res = await responded;
     await Promise.allSettled(waits);
     const stored = store.get("/feed.json");
-    return { body: await res.clone().json(),
-      storedGen: stored ? (await stored.clone().json()).generated_at : null };
+    const storedBody = stored ? await stored.clone().json() : null;
+    return { body: await res.clone().json(), store,
+      storedGen: storedBody?.generated_at ?? null,
+      storedItems: storedBody?.items?.length ?? null };
   };
   const H = 3600000, D = 24 * H;
   /* legacy SW entry: stamped now, generated 8d ago -> never served */
@@ -264,6 +270,39 @@ ok("wrangler environment gate passes", () => {
   for (const gen of [iso(8 * D), iso(-2 * H), "not-a-date"]) {
     r = await runSw({ cached: null, network: poolRes(gen) });
     assert.equal(r.storedGen, null, `pool gen=${gen} not cached`);
+  }
+  /* P0 counterexample: a newer malformed pool (items=[]) must not
+     overwrite the good cached pool nor block a later valid pool,
+     and the good pool must still be served offline afterwards. */
+  const goodGen = iso(2 * H);
+  r = await runSw({ cached: poolRes(goodGen, iso(0)),
+    network: poolRes(iso(H), null, []) });
+  assert.equal(r.body.items.length, 20, "good cached pool served");
+  assert.equal(r.storedGen, goodGen, "malformed newer pool not stored");
+  assert.equal(r.storedItems, 20);
+  r = await runSw({ store: r.store, network: poolRes(iso(90 * 60000),
+    null, validItems("n")) });
+  assert.equal(r.storedItems, 20, "later valid pool still lands");
+  assert.notEqual(r.storedGen, goodGen);
+  const landedGen = r.storedGen;
+  r = await runSw({ store: r.store,
+    network: new TypeError("Failed to fetch") });
+  assert.equal(r.body.generated_at, landedGen, "offline serves good pool");
+  assert.equal(r.body.items.length, 20);
+  /* a bad cached entry (newer empty / future-dated) must not block
+     an older valid pool from replacing it */
+  for (const badGen of [iso(H), iso(-2 * H)]) {
+    r = await runSw({ cached: poolRes(badGen, iso(0), []),
+      network: poolRes(iso(2 * H)), cacheMode: "reload" });
+    assert.equal(r.storedItems, 20, `bad cache gen=${badGen} replaced`);
+    assert.ok(Date.now() - Date.parse(r.storedGen) >= 2 * H - 5000);
+  }
+  /* malformed item shapes are not cached either */
+  for (const items of [validItems().slice(0, 19),
+      [{ full_name: "x" }, ...validItems().slice(1)],
+      [...validItems(), validItems()[0]]]) {
+    r = await runSw({ cached: null, network: poolRes(iso(H), null, items) });
+    assert.equal(r.storedGen, null, "malformed items not cached");
   }
   n++; console.log("PASS SW generated_at cap + monotonic write (fixture)");
 }
