@@ -8254,3 +8254,12 @@ body.pager-active #feed{animation:none!important}
 /* v335 feed watchdog */
 
 /* v336 spring caps */
+/* v337 desktop: right rail visible while loading, round account */
+@media (min-width:1024px){
+  #detailRail:empty{border-left:1px solid var(--line,rgba(128,128,128,.18));min-height:100dvh}
+  #authBtn{width:40px;height:40px;border-radius:50%;padding:0;overflow:hidden;display:grid;place-items:center}
+  #authBtn img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+}
+@media (min-width:1024px){#authBtn{flex:0 0 40px!important;width:40px!important;height:40px!important;aspect-ratio:1;border-radius:50%!important}#authBtn img,#authBtn svg{width:40px!important;height:40px!important;border-radius:50%!important;object-fit:cover}}
+
+/* v338 avatar circle */

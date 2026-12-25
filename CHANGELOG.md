@@ -4,6 +4,16 @@
 
 ## 网页版 / Web
 
+### v338 · 2026-12-25
+
+一、桌面头像强制正圆，不再拉成椭圆。
+二、Desktop avatar forced to a true circle, no longer stretched oval.
+
+### v337 · 2026-12-25
+
+一、桌面右侧栏加载时也展示，账号按钮改圆形头像。
+二、Desktop right rail shows while loading; account button is a round avatar.
+
 ### v336 · 2026-12-25
 
 一、动画弹簧加两秒半上限，Firefox 不再被页面拖慢。
