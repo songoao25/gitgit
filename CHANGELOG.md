@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v334 · 2026-12-25
+
+一、桌面端绑定账号后不再卡死，启动等待有上限。
+二、Desktop no longer hangs after account binding; boot waits are capped.
+
 ### v333 · 2026-12-25
 
 一、桌面版自动更新签名密钥已生成并配置。

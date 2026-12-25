@@ -11749,8 +11749,8 @@ function renderNotifList() {
   const userMoved = () => authIntentGen !== bootIntent &&
     !(pending?.type === "following" && sheetOpen); /* login sheet is ours */
   const authP = loadAuth();
-  await authP;
-  if (feedP) await feedP;
+  await Promise.race([authP, new Promise((r) => setTimeout(r, 6000))]);
+  if (feedP) await Promise.race([feedP, new Promise((r) => setTimeout(r, 8000))]);
   if (profileP) await profileP.catch(() => {});
   /* v289 B2: auth landing re-renders settings; a review section
      kept through the unknown-identity window must now render its
