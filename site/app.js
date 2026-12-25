@@ -4086,13 +4086,20 @@ const observer = new IntersectionObserver((entries) => {
     /* v313 whole page follows the pull (audit P1): ambient,
        feed and topbar move as one page, indicator rides in the
        revealed strip. Reduced motion: indicator only. */
-    if (!reducedMotion) {
-      const tr = px > 0 ? `translate3d(0,${Math.round(px * 0.55)}px,0)` : "";
+    if (!reducedMotion && px > 0) {
+      ptrPageMoved = true;
+      const tr = `translate3d(0,${Math.round(px * 0.55)}px,0)`;
       for (const el of [$("#pageAmbient"), feedEl, $("#topbar")])
         if (el) { el.style.transition = "none"; el.style.transform = tr; }
     }
   };
+  let ptrPageMoved = false;
   const clearPullPage = () => {
+    /* v315 only clear a transform PTR itself set: a horizontal
+       channel swipe yields PTR, and clearing here wiped the
+       pager transform mid-swipe (page clipped but not moved) */
+    if (!ptrPageMoved) return;
+    ptrPageMoved = false;
     for (const el of [$("#pageAmbient"), feedEl, $("#topbar")])
       if (el) { el.style.transition = "transform 320ms var(--ease-smooth)";
         el.style.transform = "";
@@ -7740,7 +7747,8 @@ function renderChannels() {
       previewItem = null, settleAnim = 0, geo = null, samples = [],
       committing = false;
   const topbarEl = $("#topbar");
-  const pageEls = [$("#pageAmbient"), feedEl, topbarEl].filter(Boolean);
+  /* v315 topbar stays still; only the feed page translates */
+  const pageEls = [feedEl].filter(Boolean);
   const W = () => innerWidth;
   const neighbour = (dir) => {
     const vis = visibleChannels(), idx = vis.indexOf(channel);
@@ -7797,29 +7805,8 @@ function renderChannels() {
         + `<span class="load-b-arc"></span></div></section>`;
     }
     preview.appendChild(feed);
-    /* v312 neighbour topbar is built, never cloned. Root cause
-       of the ghost labels: renderDeskNav moves #deskNav inside
-       the topbar shell, and cloning the topbar then stripping
-       ids removed the #deskNav{display:none} rule, so desktop
-       nav painted as naked labels under the phone topbar. The
-       built bar carries only brand, channels and actions, with
-       class-scoped CSS that cannot leak or lose rules. */
-    const bar = document.createElement("header");
-    bar.className = "chan-preview-topbar";
-    const chips = [...document.querySelectorAll("#channels .chip")]
-      .map((c) => `<span class="chip${c.dataset.channel === next ? " active" : ""}">${esc(c.textContent)}</span>`)
-      .join("");
-    const apkBtn = $("#apkTopBtn");
-    const apk = apkBtn && !apkBtn.hidden
-      ? `<span class="glass-btn apk-top-btn">${ICONS.download}</span>` : "";
-    bar.innerHTML = `<div class="topbar-shell">
-      <div class="brand">gitgit</div>
-      <nav class="preview-channels">${chips}</nav>
-      <div class="topbar-actions">${apk}
-        <span class="glass-btn icon-only preview-action">${ICONS.search}</span>
-        <span class="glass-btn preview-action preview-avatar">${$("#authBtn")?.innerHTML || ""}</span>
-      </div></div>`;
-    preview.appendChild(bar);
+    /* v315 no preview topbar: the real topbar stays still,
+       only the feed page translates under it */
     document.body.appendChild(preview);
     return preview;
   };
@@ -7845,8 +7832,7 @@ function renderChannels() {
     /* v312 page seam: each page is clipped to its own column, so
        the outgoing topbar/feed never paint over the incoming
        page and the incoming page never paints under the seam. */
-    const clip = `inset(0 ${Math.max(0, -offset)}px 0 ${Math.max(0, offset)}px)`;
-    for (const el of pageEls) { el.style.transform = tr; el.style.clipPath = clip; }
+    for (const el of pageEls) { el.style.transform = tr; el.style.clipPath = ""; }
     const dir = offset < 0 ? 1 : -1;
     /* v304 residue: crossing back through zero drops the old
        direction preview, never leaves its edge on screen */
@@ -7854,9 +7840,7 @@ function renderChannels() {
     const pv = Math.abs(offset) > 2 ? ensurePreview(dir) : null;
     if (pv) { pv.style.transform =
       `translate3d(${offset + dir * W()}px,0,0)`;
-      pv.style.clipPath = dir > 0
-        ? `inset(0 ${Math.max(0, W() + offset)}px 0 0)`
-        : `inset(0 0 0 ${Math.max(0, W() - offset)}px)`; }
+      pv.style.clipPath = ""; }
     if (geo?.cur) {
       const nxt = dir > 0 ? geo.next : geo.prev;
       if (nxt) {

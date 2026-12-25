@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v315 · 2026-12-25
+
+一、频道横滑改为直接平移：顶栏不动，只有信息流页面跟手滑动，下一频道从侧边滑入。
+二、Channel swipe is now a direct translation: the top bar stays still, only the feed page follows the finger, and the next channel slides in from the side.
+
 ### v314 · 2026-12-25
 
 一、仓库彻底清理：历史截图脚本、截图、内部审议与决策记录全部移出公开仓库，只留源码与公开文档。

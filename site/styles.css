@@ -8197,3 +8197,5 @@ html[data-theme="light"]{--float-shadow:0 1px 2px rgba(0,0,0,.11);--card-drop:0 
 }
 
 /* v314 repository privacy cleanup */
+/* v315 feed-enter animation fill must not override pager transform */
+body.pager-active #feed{animation:none!important}

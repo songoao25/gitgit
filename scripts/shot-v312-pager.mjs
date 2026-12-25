@@ -59,6 +59,9 @@ const mid = await pg.evaluate(() => ({
   previewText: document.querySelector(".chan-preview")?.textContent || "",
   apkHidden: document.querySelector("#apkTopBtn").hidden,
   apkDisplay: getComputedStyle(document.querySelector("#apkTopBtn")).display,
+  feedComputed: getComputedStyle(document.querySelector("#feed")).transform,
+  cardX: document.querySelector("#feed .card")?.getBoundingClientRect().x,
+  brandX: document.querySelector("#topbar .brand")?.getBoundingClientRect().x,
 }));
 console.log("mid", JSON.stringify(mid));
 await pg.screenshot({ path: path.join(repoRoot, "screenshots/v312-pager-mid.png") });
@@ -78,7 +81,7 @@ const after = await pg.evaluate(() => ({
 console.log("after", JSON.stringify(after));
 await pg.screenshot({ path: path.join(repoRoot, "screenshots/v312-pager-after.png") });
 const ghost = /发现我的星标历史|稍后看通知新手引导/.test(mid.previewText);
-const coherent = mid.ambient && mid.ambient === mid.feed && mid.feed === mid.topbar;
+const coherent = !mid.ambient && mid.feed && !mid.topbar;
 const ok = !ghost && coherent && after.previews === 0 && !after.feed &&
   mid.apkHidden && mid.apkDisplay === "none";
 console.log(ok ? "ALL PASS" : "FAIL");
