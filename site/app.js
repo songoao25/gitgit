@@ -720,7 +720,7 @@ const mediaSrc = (u) => {
   } catch {}
   return out;
 };
-const cssMediaUrl = (u) => { const v = safeMedia(u); return v ? `url(${JSON.stringify(v)})` : "none"; };
+const cssMediaUrl = (u) => { const v = mediaSrc(u); return v && v !== MEDIA_FALLBACK ? `url(${JSON.stringify(v)})` : "none"; }; /* v359 CN: CSS media via same proxy route */
 /* v168 deep-link/history system: client mirrors of the server v167
    validLogin/validFullName — one calibre both sides. The old
    ?repo= regex /^[\w.-]+\/[\w.-]+$/ accepted dot segments, so
@@ -4751,6 +4751,11 @@ const FEED_URLS = [
   "https://raw.githubusercontent.com/songoao25/gitgit/main/site/feed.json",
 ];
 let feedPool = null;       // {generated_at, items, byName}
+/* v359 pool self-heal: tab left open across hourly builds must
+   not pin a stale pool; >90min old + visible -> force reload. */
+setInterval(() => { if (feedPool && !document.hidden &&
+  Date.now() - Date.parse(feedPool.generated_at) > 90 * 60000)
+  loadFeedPool(true).then(() => { if (feedMode === "home") loadFeed(true, { keep: true }); }).catch(() => {}); }, 10 * 60000);
 let feedPoolPromise = null, feedPoolForceQueued = false;
 async function loadFeedPool(force = false) {
   if (feedPool && !force) return feedPool;
@@ -11276,7 +11281,7 @@ async function buildPosterBlob(it) {
         }, 8000);
         img.onload = () => { clearTimeout(timer); resolve(); };
         img.onerror = () => { clearTimeout(timer); reject(new Error("poster cover")); };
-        img.src = `https://opengraph.githubassets.com/1/${it.full_name}`;
+        img.src = mediaSrc(`https://opengraph.githubassets.com/1/${it.full_name}`); /* v359 CN direct */
       });
       ctx.drawImage(img, 72, 196, 936, 468);
     } catch { /* typographic fallback below still reads */

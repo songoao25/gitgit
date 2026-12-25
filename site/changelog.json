@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-26",
+     "version": "v359",
+     "items": {
+      "zh": [
+       "推荐池停滞自愈、国内直连图片走同源代理、基础体验修复。"
+      ],
+      "en": [
+       "Feed pool self-heal and CN direct media routing."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-26",
      "version": "v358",
      "items": {
       "zh": [
