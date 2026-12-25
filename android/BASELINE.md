@@ -22,26 +22,75 @@
 - 用本机 Android debug keystore 签名，输出名带 `-test`，打印 INTERNAL TEST BUILD 提示；APK 被 `android/.gitignore` 忽略。
 - 安装前必须先卸载 release 签名的 1.0.64（签名不同，`adb install -r` 会 INSTALL_FAILED_UPDATE_INCOMPATIBLE）。
 - 同一个 debug key 的 versionCode 65 → 66 能 `adb install -r` 覆盖安装并保留数据。
+- 注意：debug keystore 取 `ANDROID_USER_HOME`（默认 `~/.android`）；不同环境可能生成或使用不同 debug 证书。
+  模拟器当前安装的内测包证书 `ED:8D:31:…`，默认 HOME 环境重建的包证书 `C6:75:E3:…`，直接 `adb install -r`
+  会报签名不一致；覆盖安装必须沿用同一 debug keystore 环境，或卸载重装（丢数据并重新走引导）。
 - 发布构建仍用 `bash android/build.sh`（读回原来的 keystore 路径；也可用 `GITGIT_KEYSTORE` / `GITGIT_KEYSTORE_PASS` 覆盖）。
 
-## 模拟器证据（sandbox，API 35 Pixel 7，720x1280；不是真机验收）
+## 可复跑自动化测试（android/tests/）
 
-debug 签名测试包上：
+- `BackNavigationTest.java`：`isAppPage` 的 9 个 URL 边界（同域、大写 host、443、OAuth 回跳、子串伪造、:8080、http、
+  about:blank、非法 URL）。
+- `BackgroundRecoveryAdbTest.sh`：纯 adb 验收，断言真实 `topResumedActivity`、进程 pid、recents task id，不读源码字符串。
+  默认覆盖：冷启动 → HOME 后台 → 返回（同 pid/同 task）→ 根返回（moveTaskToBack、进程/任务保活）→ 再返回。
+  可加 `--with-screen-off`（息屏/亮屏）和 `--with-process-death`（HOME → `am kill` → 重新启动，前台恢复、新 pid）。
+  脚本开始时 force-stop 重启应用，不修改设备设置/网络/导航模式；要求内测包已安装并完成引导。
+
+## 模拟器证据（sandbox，API 35 Pixel 7，720x1280 深色；不是真机验收）
+
+以下模拟器证据均在**已安装的 debug 内测包**（1.0.64，versionCode 65；65→66 升级见“基础路径”）上采集；
+真机、浅色与其他尺寸未验。
+
+### 基础路径与深链
 
 - 全新安装 → 冷启动 → 30 秒引导 → 关闭后信息流有卡片。
-- 主页根按返回：moveTaskToBack，回桌面（任务还在）；再进入还是原卡片。Home 键后再回来也保持原卡片。
 - 同 debug key 的 versionCode 65 → 66 `adb install -r` 成功，启动后仍是 1.0.64 / 66 的数据。
-- 飞行模式冷启动：Service Worker 缓存的页面/数据仍能显示；网络恢复后图片补齐。
 - 上滑切下一张卡：正常。
 - 显式组件深链 `am start -a android.intent.action.VIEW -d https://gitgit.songsong.win/@garrytan -n win.songsong.gitgit/.MainActivity`：
-  先出现加载，随后落回主页，**没有**进到作者页。
+  先出现加载，随后落回主页，**没有**进到作者页（原因见“阻断”）。
 - 不带组件的 https 深链被 Chrome 接管：debug 签名和 site 的 assetlinks 指纹不匹配（预期，只有 release 签名能过 autoVerify）。
+
+### 后台恢复
+
+- 暖后台保卡：Home 键、切到设置再回来、息屏→亮屏解锁，都保持同一张卡且进程 pid 不变（未 reload）。
+- 根返回：`moveTaskToBack` 离开前台；下方有别的任务（例如先开过设置）时回到该任务，否则回桌面；
+  进程存活、任务留在 recents、重新进入还是原卡片。
+- `am kill` 整进程死亡：任务保留，重新进入能恢复页面且不崩；但**不保留原卡**：匿名 feed 每次加载顺序会变，
+  `web.saveState/restoreState` 也不保存 SPA 当前卡/滚动位置。`onRenderProcessGone` 只重建 WebView 并重载 `lastUrl`，
+  是渲染进程死亡恢复，不等价于整进程死亡。
+- 切换导航模式需要重建 Activity，重建后 feed 会重新加载并换一张卡；这也不是“保卡”路径。
+
+### 返回键
+
+- 手势导航：Profile 弹层返回先关弹层；标签列表页返回回主页原卡；搜索页第一次返回收键盘、第二次回主页原卡；
+  根返回离开前台且任务/进程保留。
+- 预测性返回：左侧边缘慢拖时壳的 root 跟手缩放/平移，释放取消后回弹；未在模拟器上稳定复现“手势提交后
+  moveTaskToBack”的完整路径，需真机/后续验证。
+- 三键导航：点返回三角回桌面，任务保留，返回后同一张卡。
+- 搜索图标崩溃观察：连续两次点搜索图标触发 WebView renderer SIGSEGV，`onRenderProcessGone` 自动重建并恢复；
+  第三次正常进入搜索页。未能稳定复现，根因未定（不排除模拟器 WebView/GPU，需真机与后续复现）。
+- head `9d6d23e` 的 `BackNavigation.isAppPage`（精确 host/https/端口）与过期 `evaluateJavascript` 回调保护：
+  `javac` + `BackNavigationTest` PASS；该 head 的模拟器复测未做（见“未验证”）。
+
+### 弱网 / 断网保卡
+
+- 飞行模式冷启动：Service Worker 已缓存 shell/feed 时，页面/数据仍能显示（首装即离线未验）。
+- 会话中开飞行模式：当前卡与轮播位置保持，不白屏、不弹壳层错误遮罩；离线可滑到池内已缓存的下一张卡。
+- GSM 限速 + GPRS 延迟下：下拉刷新成功（提示新项目并更新头部卡）；Home→回前台前后截图字节一致（保卡）；
+  顶栏一次点击实际命中 Following 空态，未测 News 在弱网下的表现。
+- 早期记录里“恢复网络后图片补齐”不成立：当时两张截图只是轮播自动翻页（布局 fallback→信息板），不是媒体补齐；
+  页面 `online` 监听只标记路由过期，不重载页面也不重试失败媒体（代码静态核对），恢复后需刷新/重载；自动补齐未单独实测。
+- 未实测：首装即离线、错误遮罩显示中恢复网络的自动重试、离线切需网络频道后的错误卡/空态、真机弱网。
 
 ## 阻断 / 未验证
 
 - 深链落回主页不是 Android 壳的问题：2026-12-25 线上 site/app.js 里 `showView()` 调用 `hideRefreshNotice()` 时，
   `let refreshNoticeTimer` 还没初始化（TDZ ReferenceError）。同一条 JS 在桌面 WebView 里也复现。
   归 Web 任务修，客户端不碰 site/（见 #29 评论）。Android 的 `intentUrl`/`onNewIntent` → WebView.loadUrl 已发生。
-- 未验：真机（无安卓真机）；三键/手势导航实装；真机弱网；Android 设备码登录实跑；自动更新下载安装；
-  小组件、通知；API 37。
+- head `9d6d23e` 的模拟器复测：默认 HOME 环境重建的内测包与模拟器已安装包 debug 签名不同（`adb install -r` 报
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE`）；未卸载重装（会丢数据并要重新走 30 秒引导）。本轮只完成编译、
+  BackNavigationTest 和旧内测包上的 adb 验收；需在与已安装包一致的 debug keystore 环境重建后再补测返回键/搜索崩溃。
+- 未验：真机（无安卓真机）；API 26-34/37；真机三键/手势导航；真机弱网/NAT/双栈/镜像切换；折叠/分屏/改字体；
+  浅色系统栏、360/390/430/768/1024/1440 与英文界面矩阵；Android 设备码登录实跑；自动更新下载安装；
+  小组件、通知；进程死亡后保留原卡/滚动；搜索渲染进程崩溃根因。
 - 版本没改：仍然 1.0.64 / 65 —— 这不是一个发版包，只是内测基线。
