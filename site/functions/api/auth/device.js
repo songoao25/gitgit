@@ -11,7 +11,7 @@
    falls back to the redirect flow with honest copy. */
 import {
   json, OAUTH_SCOPE, ghFetch, makeSessionCookie,
-  legacySessionCookieClear, secretConfig, chargeIp,
+  legacySessionCookieClear, secretConfig, chargeIp, appEnvironment,
   rateLimitedResponse, sameOrigin, readJsonBody,
 } from "../../_lib/session.js";
 import { countEventOnce } from "../../_lib/stats.js";
@@ -35,7 +35,12 @@ export async function onRequestPost(ctx) {
   const { request, env } = ctx;
   if (!sameOrigin(request)) return json({ error: "cross-origin" }, 403);
   const cfg = secretConfig(env);
-  if (!cfg.oauthConfigured || cfg.halfBroken)
+  /* #30: device flow has no redirect to isolate, so preview may
+     only run it with its own OAuth app (OAUTH_REDIRECT_URI set
+     as the marker of a separate preview app). */
+  if (!cfg.oauthConfigured || cfg.halfBroken ||
+      (appEnvironment(env) !== "production" &&
+       !env.OAUTH_REDIRECT_URI))
     return json({ error: "not_configured" }, 503);
   const body = await readJsonBody(request, 4096);
   const action = body?.action;

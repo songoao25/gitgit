@@ -3,7 +3,7 @@
    nothing is written to KV, so callback verification cannot lose a race
    against KV eventual consistency. */
 import {
-  json, REDIRECT_URI, OAUTH_SCOPE,
+  json, oauthRedirectUri, OAUTH_SCOPE,
   randomToken, pkceChallenge, secretConfig,
   chargeIp, rateLimitedResponse, readOauthSlots, sealOauthSlots,
 } from "../../_lib/session.js";
@@ -14,7 +14,8 @@ export async function onRequestGet({ request, env }) {
   /* v183: absent OR half-broken secret config is the same 503 —
      sealing with a too-short SESSION_SECRET used to throw a 500 */
   const cfg = secretConfig(env);
-  if (!cfg.oauthConfigured || cfg.halfBroken) {
+  const redirectUri = oauthRedirectUri(env);
+  if (!cfg.oauthConfigured || cfg.halfBroken || !redirectUri) {
     return json({ error: "not_configured", message: "GitHub 登录即将开放" }, 503);
   }
   const state = randomToken(32);
@@ -28,7 +29,7 @@ export async function onRequestGet({ request, env }) {
   const cookie = await sealOauthSlots(env, slots);
   const params = new URLSearchParams({
     client_id: env.GITHUB_CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: redirectUri,
     scope: OAUTH_SCOPE,
     state,
     code_challenge: challenge,

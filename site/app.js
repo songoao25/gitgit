@@ -19,7 +19,7 @@ document.documentElement.lang = LANG==="zh" ? "zh-CN" : "en";
 const STR = {
   zh: {
     channels: { following: "关注", recommend: "热门", news: "资讯", today: "近期热门", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "有趣", gitcode: "GitCode", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "正在为你挑仓库…", loadingFollowing: "正在看你关注作者的新作…", loadingNews: "正在为你整理资讯…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
+    loading: "正在为你挑仓库…", loadingFollowing: "正在看你关注作者的新作…", loadingNews: "正在为你整理资讯…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", loadFailRate: "GitHub 限流了，过一会儿再试", loadFailServer: "服务暂时忙，稍后再试", loadFailData: "推荐数据暂时不可用，稍后再试", loadFailRender: "页面显示出了问题，点再试一次", loadStalePool: "网络不稳，先看上次的推荐", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。申请的权限用于星标/复刻公开仓库、关注作者和处理你的 GitHub 通知；不申请私有仓库权限。登录凭证加密保存在你浏览器里，你随时可以在 GitHub 设置里撤销授权。",
@@ -100,7 +100,7 @@ const STR = {
   },
   en: {
     channels: { following: "Following", recommend: "Hot", news: "News", today: "Recent hits", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", gitcode: "GitCode", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "Picking repos for you…", loadingFollowing: "Checking new work from authors you follow…", loadingNews: "Gathering the latest news for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
+    loading: "Picking repos for you…", loadingFollowing: "Checking new work from authors you follow…", loadingNews: "Gathering the latest news for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", loadFailRate: "GitHub rate limit hit — try again in a bit", loadFailServer: "The service is busy — try again shortly", loadFailData: "Recommendations are unavailable right now", loadFailRender: "The page hit a display problem — try again", loadStalePool: "Connection is unstable — showing your last recommendations", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Scopes are used to star/fork public repos, follow authors, and handle your GitHub notifications. No private-repo scope. Your credential is stored encrypted in your browser; revoke anytime in GitHub settings.",
@@ -3482,7 +3482,43 @@ function skeletonCard(hint) {
     </div>`;
   return card;
 }
-function feedErrorCard() {
+/* #28 error taxonomy: a JS render fault, a bad pool and a dead
+   network are different failures and must not all read as
+   "check your connection". Kinds only — no user data, no raw
+   error text ever reaches the UI or logs from here. */
+function feedErrorKind(e) {
+  if (!e || typeof e !== "object") return "network";
+  if (typeof e.feedKind === "string") return e.feedKind;
+  if (e.rateLimited || e.status === 429) return "rate";
+  if (Number.isFinite(e.status) && e.status >= 500) return "server";
+  if (Number.isFinite(e.status) && e.status >= 400) return "server";
+  const m = String(e.message || "");
+  if (/feed invalid|pool exhausted|feed failed/.test(m)) return "data";
+  if (e.name === "AbortError" || e.name === "TimeoutError") return "network";
+  if (e instanceof TypeError && /fetch|network|load failed/i.test(m)) return "network";
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "network";
+  return "render";
+}
+function feedErrorText(e) {
+  const kind = feedErrorKind(e);
+  return kind === "rate" ? T.loadFailRate
+    : kind === "server" ? T.loadFailServer
+    : kind === "data" ? T.loadFailData
+    : kind === "render" ? T.loadFailRender
+    : T.loadFail;
+}
+function taggedFeedError(kind, message, status) {
+  const e = new Error(message);
+  e.feedKind = kind;
+  if (Number.isFinite(status)) e.status = status;
+  if (status === 429) e.rateLimited = true;
+  return e;
+}
+/* #28: declared here, before loadFeed can call showRefreshNotice.
+   These used to sit at the end of the file, so an early refresh
+   receipt touched them in the temporal dead zone. */
+let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
+function feedErrorCard(err) {
   const card = document.createElement("section");
   /* v304 error joins B1: same brand/hint group, theme-token text
      (old error text was fixed white 75% — invisible on light) */
@@ -3490,7 +3526,7 @@ function feedErrorCard() {
   card.innerHTML = `
     <div class="load-b load-b-error" role="alert">
       <span class="load-b-brand" aria-hidden="true">gitgit</span>
-      <span class="load-b-hint load-b-error-hint">${esc(T.loadFail)}</span>
+      <span class="load-b-hint load-b-error-hint">${esc(feedErrorText(err))}</span>
       <button class="load-b-retry" type="button">${esc(T.retry)}</button>
     </div>`;
   card.querySelector(".load-b-retry").addEventListener("click", () => loadFeed(true));
@@ -4775,13 +4811,13 @@ async function loadFeedPool(force = false) {
     const FEED_STALE_MS = 6 * 3600000; /* hourly pool: 6 missed runs */
     const validateFeed = (data) => {
       if (!data || typeof data !== "object" || Array.isArray(data))
-        throw new Error("feed invalid");
+        throw taggedFeedError("data", "feed invalid");
       const gen = Date.parse(data.generated_at || "");
       if (!Number.isFinite(gen) || gen > Date.now() + 3600000)
-        throw new Error("feed invalid generated_at");
+        throw taggedFeedError("data", "feed invalid generated_at");
       if (!Array.isArray(data.items) || data.items.length < 20 ||
           data.items.length > 5000)
-        throw new Error("feed invalid items");
+        throw taggedFeedError("data", "feed invalid items");
       const seenNames = new Set();
       const strArr = (v) => v == null ||
         (Array.isArray(v) && v.every((x) => typeof x === "string"));
@@ -4800,7 +4836,7 @@ async function loadFeedPool(force = false) {
                 !["img", "gif", "video"].includes(m.t) ||
                 typeof m.u !== "string" ||
                 !(m.u.startsWith("@") || safeMedia(m.u))))))
-          throw new Error("feed invalid item");
+          throw taggedFeedError("data", "feed invalid item");
         seenNames.add(i.full_name.toLowerCase());
       }
       return data;
@@ -4813,7 +4849,8 @@ async function loadFeedPool(force = false) {
         { credentials: "omit", cache: force ? "reload" : "default",
           signal },
         url.includes("raw.githubusercontent") ? 4000 : 6000);
-      if (!res.ok) throw new Error(`feed ${res.status}`);
+      if (!res.ok) throw taggedFeedError(
+        res.status === 429 ? "rate" : "server", `feed ${res.status}`, res.status);
       return validateFeed(await res.json());
     };
     const applyPool = (data, feedLine) => {
@@ -4858,7 +4895,34 @@ async function loadFeedPool(force = false) {
       ? ["feed-raw", "feed-site", "feed-mirror"]
       : ["feed-site", "feed-mirror",
          ...routeRank(["feed-raw", "feed-ghproxy", "feed-jsd"])];
-    const { value: data, id: feedLine } = await hedgeRace(
+    /* #28 last-good pool: every validated pool is written to the
+       feed cache (same store the SW serves /feed.json from), so a
+       cold start with all lines down still renders the previous
+       pool instead of an error card. Public pool bytes only. */
+    const LAST_GOOD_MAX_AGE_MS = 7 * 24 * 3600000;
+    const persistLastGood = (data) => {
+      try {
+        if (typeof caches === "undefined") return;
+        caches.open("gitgit-feed").then((c) => c.put("/feed.json",
+          new Response(JSON.stringify(data), { headers: {
+            "Content-Type": "application/json" } }))).catch(() => {});
+      } catch { /* cache is best-effort */ }
+    };
+    const readLastGood = async () => {
+      try {
+        if (typeof caches === "undefined") return null;
+        const cache = await caches.open("gitgit-feed");
+        const hit = await cache.match("/feed.json");
+        if (!hit) return null;
+        const data = validateFeed(await hit.json());
+        if (Date.now() - Date.parse(data.generated_at) > LAST_GOOD_MAX_AGE_MS)
+          return null;
+        return data;
+      } catch { return null; }
+    };
+    let raced;
+    try {
+      raced = await hedgeRace(
       order.map((id) => ({ id,
         run: (signal) => fetchFeed(feedLines[id], signal) })), {
         hedgeMs: weakNet() ? 2500 : 1200, budgetMs: 9000,
@@ -4870,12 +4934,21 @@ async function loadFeedPool(force = false) {
           Date.now() - Date.parse(d.generated_at) < 2 * 3600000,
         fallback: (rej) => {
           const pools = rej.filter((x) => x.value?.items);
-          if (!pools.length) throw new Error("feed failed");
+          if (!pools.length) throw taggedFeedError("network", "feed failed");
           return pools.sort((a, b) =>
             Date.parse(b.value.generated_at) -
             Date.parse(a.value.generated_at))[0];
         },
-      }).catch((e) => { throw e || new Error("feed failed"); });
+      }).catch((e) => { throw e || taggedFeedError("network", "feed failed"); });
+    } catch (raceErr) {
+      const lastGood = await readLastGood();
+      if (!lastGood) throw raceErr;
+      const pool = applyPool(lastGood, "feed-site");
+      pool.fromLastGood = true;
+      return pool;
+    }
+    const { value: data, id: feedLine } = raced;
+    persistLastGood(data);
     const pool = applyPool(data, feedLine);
     /* v244 background freshness upgrade: site copy can lag the hourly
        raw pool between deploys; if >90min old, fetch raw behind the
@@ -5394,7 +5467,11 @@ function freshSeed() {
 }
 let feedReloadQueued = null; /* v189 {opts,promise,resolve} */
 async function loadFeed(reset, opts = {}) {
-  const keepCards = !!(opts.keep && feedEl.querySelector(".card[data-full]"));
+  /* #28: existing cards survive every reset until the replacement
+     batch has rendered. Clearing first meant any failure (network,
+     429, bad pool, render fault) replaced a working feed with an
+     error card — the reported "was fine, then no connection". */
+  const keepCards = !!feedEl.querySelector(".card[data-full]");
   /* v177: a queued reset stales the in-flight load immediately, so
      its late return cannot append the old channel's cards first.
      v189: queue keeps opts (keep!) and the caller promise resolves
@@ -5497,7 +5574,7 @@ async function loadFeed(reset, opts = {}) {
         followingLoginEmpty(); /* v287 A25 same empty state */
         loadOk = true; return true;
       }
-      if (!res.ok) throw new Error(data.error || "following failed");
+      if (!res.ok) throw taggedFeedError(res.status === 429 ? "rate" : "server", "following failed", res.status);
       /* v198 truncated is internal cap state, never toasted */
       if (data.partial) toast(T.followingPartial);
       page = 1;
@@ -5524,6 +5601,9 @@ async function loadFeed(reset, opts = {}) {
         new Promise((r) => setTimeout(() => r(fallback), ms))]);
       const newsP = chan === "recommend" ? loadNews() : null;
       await loadFeedPool();
+      if (feedPool?.fromLastGood) { /* #28 stale pool: say so once */
+        feedPool.fromLastGood = false; toast(T.loadStalePool);
+      }
       if (auth.state !== "ready")
         await raceMs(ensureAuth(), 1500, null);
       if (bailIfStale()) return;
@@ -5605,7 +5685,7 @@ async function loadFeed(reset, opts = {}) {
       }
       page += 1;
       hasMore = localQueue.length > 0;
-      if (!items.length && reset) throw new Error("pool exhausted");
+      if (!items.length && reset) throw taggedFeedError("data", "pool exhausted");
     }
     if (bailIfStale()) return;
     /* v302 refresh drain: silent arrivals head the refreshed
@@ -5617,27 +5697,36 @@ async function loadFeed(reset, opts = {}) {
       drainedNew = freshHead.length;
       if (freshHead.length) items = [...freshHead, ...items];
     }
+    /* #28 atomic swap: build every card first; a makeCard fault
+       must leave the previous feed untouched, not a half-cleared
+       one misreported as a network failure. */
+    const built = items.map((it) => {
+      try { return makeCard(it); }
+      catch (e) { throw taggedFeedError("render", "card render failed"); }
+    });
     feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
     if (keepCards) { resetFeedWindow(); clearFeedCards(); } /* v183+v189 */
-    for (const it of items) {
+    items.forEach((it, i) => {
       rendered.add(it.full_name);
       itemByFull.set(it.full_name, it);
-      feedEl.appendChild(makeCard(it));
-    }
+      feedEl.appendChild(built[i]);
+    });
     /* v260 dead rightRail removed (hidden, never shown) */
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard($("#loadingText").textContent));
     loadOk = items.length > 0; /* v203 */
     /* v302 receipt only after a user refresh has rendered */
     if (reset && loadOk && opts.refreshReceipt && !stale())
       showRefreshNotice(drainedNew, opts.refreshReceipt);
-  } catch {
+  } catch (err) {
     if (!stale()) {
       /* v180 keep-cards refresh failed: rendered was cleared but old
          DOM stayed — rebuild rendered from DOM or next page dupes */
       if (keepCards) feedEl.querySelectorAll(".card[data-full]")
         .forEach((c) => rendered.add(c.dataset.full));
       feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-      if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(feedErrorCard());
+      if (!feedEl.querySelector(".card[data-full]"))
+        feedEl.appendChild(feedErrorCard(err));
+      else if (reset) toast(feedErrorText(err)); /* #28 cards kept, say why */
     }
   } finally {
     loadingFeed = false;
@@ -12088,7 +12177,6 @@ function drainNewQueue(chan, batch) {
   }
   return out;
 }
-let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
 function hideRefreshNotice() {
   /* v308: a feed receipt belongs to the home feed only. Leaving
      for History/any secondary page kills it instantly — it must

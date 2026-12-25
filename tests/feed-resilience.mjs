@@ -1,0 +1,113 @@
+/* #28/#30 regression tests: feed failure taxonomy, card
+   preservation, last-good pool, refresh-notice timer order and
+   preview/production environment isolation.
+   Run: node tests/feed-resilience.mjs (also in guards CI).
+   The classifier is extracted from site/app.js and executed, not
+   substring-matched; structural assertions cover the DOM paths
+   that need a browser (labelled as such in the PR). */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { appEnvironment, oauthRedirectUri, authLandingOrigin,
+  envCacheKey } from "../site/functions/_lib/session.js";
+
+const app = readFileSync(new URL("../site/app.js", import.meta.url), "utf8");
+let n = 0;
+const ok = (name, fn) => { fn(); n++; console.log("PASS", name); };
+
+/* --- classifier: execute the shipped code --- */
+const start = app.indexOf("function feedErrorKind(e)");
+const end = app.indexOf("let refreshNoticeTimer");
+assert.ok(start > 0 && end > start, "classifier block present");
+const T = { loadFail: "net", loadFailRate: "rate", loadFailServer: "server",
+  loadFailData: "data", loadFailRender: "render" };
+const { feedErrorKind, feedErrorText, taggedFeedError } = new Function(
+  "T", "navigator",
+  app.slice(start, end) +
+  "\nreturn { feedErrorKind, feedErrorText, taggedFeedError };")(
+  T, { onLine: true });
+
+ok("429 is rate, never network copy", () => {
+  assert.equal(feedErrorKind(taggedFeedError("rate", "feed 429", 429)), "rate");
+  assert.equal(feedErrorText({ status: 429 }), "rate");
+});
+ok("503 is server", () => {
+  assert.equal(feedErrorKind(taggedFeedError("server", "feed 503", 503)), "server");
+  assert.equal(feedErrorText({ status: 503 }), "server");
+});
+ok("invalid/old pool is data", () => {
+  assert.equal(feedErrorKind(new Error("feed invalid item")), "data");
+  assert.equal(feedErrorKind(taggedFeedError("data", "pool exhausted")), "data");
+});
+ok("fetch TypeError and abort are network", () => {
+  assert.equal(feedErrorKind(new TypeError("Failed to fetch")), "network");
+  const a = new Error("aborted"); a.name = "AbortError";
+  assert.equal(feedErrorKind(a), "network");
+});
+ok("unknown JS fault is render, not network", () => {
+  assert.equal(feedErrorKind(new ReferenceError("x is not defined")), "render");
+  assert.equal(feedErrorText(taggedFeedError("render", "card render failed")), "render");
+});
+
+/* --- structural: preservation / atomicity / last-good / TDZ --- */
+ok("reset preserves existing cards until replacement renders", () => {
+  assert.match(app, /const keepCards = !!feedEl\.querySelector\("\.card\[data-full\]"\);/);
+  assert.doesNotMatch(app, /opts\.keep && feedEl\.querySelector/);
+});
+ok("cards built before old feed is cleared (atomic swap)", () => {
+  const build = app.indexOf("const built = items.map");
+  const clear = app.indexOf("if (keepCards) { resetFeedWindow(); clearFeedCards(); }", build);
+  assert.ok(build > 0 && clear > build, "build precedes clear");
+});
+ok("failure with cards kept toasts classified reason, no error card", () => {
+  assert.match(app, /else if \(reset\) toast\(feedErrorText\(err\)\)/);
+  assert.match(app, /feedEl\.appendChild\(feedErrorCard\(err\)\)/);
+});
+ok("last-good pool persisted and read back with age cap", () => {
+  assert.match(app, /persistLastGood\(data\)/);
+  assert.match(app, /const lastGood = await readLastGood\(\);/);
+  assert.match(app, /LAST_GOOD_MAX_AGE_MS = 7 \* 24 \* 3600000/);
+  assert.match(app, /pool\.fromLastGood = true/);
+});
+ok("refresh notice timers declared before loadFeed (no TDZ)", () => {
+  assert.ok(app.indexOf("let refreshNoticeTimer") <
+            app.indexOf("async function loadFeed("));
+  assert.equal(app.match(/let refreshNoticeTimer/g).length, 1);
+});
+
+/* --- #30 environment isolation: execute session helpers --- */
+ok("preview has no production OAuth redirect by default", () => {
+  assert.equal(appEnvironment({ APP_ENV: "preview" }), "preview");
+  assert.equal(oauthRedirectUri({ APP_ENV: "preview" }), null);
+  assert.equal(oauthRedirectUri({ APP_ENV: "production" }),
+    "https://gitgit.songsong.win/api/auth/callback");
+  assert.equal(oauthRedirectUri({}), 
+    "https://gitgit.songsong.win/api/auth/callback");
+});
+ok("preview with its own OAuth app uses its own redirect", () => {
+  assert.equal(oauthRedirectUri({ APP_ENV: "preview",
+    OAUTH_REDIRECT_URI: "https://staging.gitgit.pages.dev/api/auth/callback" }),
+    "https://staging.gitgit.pages.dev/api/auth/callback");
+  assert.equal(oauthRedirectUri({ APP_ENV: "preview",
+    OAUTH_REDIRECT_URI: "https://evil.example/phish" }), null);
+});
+ok("auth landing stays on preview origin, production canonical", () => {
+  const req = { url: "https://abc123.gitgit.pages.dev/api/auth/callback" };
+  assert.equal(authLandingOrigin({ APP_ENV: "preview" }, req),
+    "https://abc123.gitgit.pages.dev");
+  assert.equal(authLandingOrigin({ APP_ENV: "production" }, req),
+    "https://gitgit.songsong.win");
+});
+ok("edge cache keys namespaced outside production", () => {
+  assert.equal(envCacheKey({ APP_ENV: "production" }, "/api/fresh?v300"),
+    "https://gitgit.songsong.win/api/fresh?v300");
+  assert.equal(envCacheKey({ APP_ENV: "preview" }, "/api/fresh?v300"),
+    "https://gitgit.songsong.win/__env/preview/api/fresh?v300");
+});
+ok("wrangler environment gate passes", () => {
+  const r = spawnSync("python3", ["scripts/env-isolation-check.py"],
+    { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+console.log(`feed-resilience: ${n}/${n} PASS`);

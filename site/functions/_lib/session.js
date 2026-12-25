@@ -18,6 +18,42 @@ export const GH_HEADERS = {
 /* Exact value registered on the GitHub OAuth App — never built from the
    request origin, so preview/host-header tricks cannot alter it. */
 export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
+
+/* #30 environment isolation. APP_ENV comes from wrangler.toml
+   per-environment vars (production / preview / development).
+   Anything unrecognised is treated as production so existing
+   deployments keep their exact behaviour; preview must opt in
+   explicitly and then cannot borrow production identity:
+   - OAuth redirect: preview needs its own OAUTH_REDIRECT_URI
+     (separate OAuth app); without one sign-in is disabled
+     instead of bouncing preview users through production.
+   - Site origin for auth landings: preview stays on the
+     preview origin, production keeps the canonical domain.
+   - Edge cache keys: preview keys are namespaced so preview
+     traffic can neither read nor pollute production cache. */
+export function appEnvironment(env) {
+  return env?.APP_ENV === "preview" ? "preview"
+    : env?.APP_ENV === "development" ? "development" : "production";
+}
+export function oauthRedirectUri(env) {
+  const v = env?.OAUTH_REDIRECT_URI;
+  if (typeof v === "string" &&
+      /^https:\/\/[^/]+\/api\/auth\/callback$/.test(v)) return v;
+  return appEnvironment(env) === "production" ? REDIRECT_URI : null;
+}
+export function authLandingOrigin(env, request) {
+  if (appEnvironment(env) === "production")
+    return "https://gitgit.songsong.win";
+  try { return new URL(request.url).origin; }
+  catch { return "https://gitgit.songsong.win"; }
+}
+export function envCacheKey(env, path) {
+  const clean = path.startsWith("/") ? path : "/" + path;
+  return appEnvironment(env) === "production"
+    ? "https://gitgit.songsong.win" + clean
+    : "https://gitgit.songsong.win/__env/" +
+      appEnvironment(env) + clean;
+}
 export const OAUTH_SCOPE = "public_repo read:user user:follow notifications";
 export const SESSION_MAX_AGE = 90 * 86400; /* sliding: renewed on use, see auth/me */
 export const SESSION_ABSOLUTE_MAX = 180 * 86400; /* v189 orig_iat cap: stolen cookie cannot renew forever */
