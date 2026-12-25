@@ -8448,6 +8448,7 @@ const backPill = $("#backPill");
 let profileCtx = null, profileGen = 0; /* v180 A-B-A race token */ // {login, data, tab, scrollTop}
 let authorCtx = null;  // {login, tab}
 
+const viewExitTimers = new Map(); /* declared before any showView call */
 const VIEW_ELS = { home: feedEl, profile: profileEl, discover: discoverEl,
   settings: settingsEl, search: searchEl, library: libraryEl,
   notifications: notifEl }; /* v191 single source (was 3 maps) */
@@ -8460,7 +8461,6 @@ const viewScroll = {};
    stays as a fixed, inert, pointer-transparent overlay fading out
    over the entering view, then hides. Re-entering it mid-exit (or
    rapid A->B->C switches) cancels/restarts cleanly per element. */
-const viewExitTimers = new Map();
 function cancelViewExit(el) {
   if (!viewExitTimers.has(el)) return;
   clearTimeout(viewExitTimers.get(el));
