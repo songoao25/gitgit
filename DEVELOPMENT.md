@@ -34,3 +34,26 @@ This process makes each change controlled and reversible.
    public repo; old branches are deleted promptly.
 10. Acceptance is the maintainer's real device. Sandbox evidence
     is labelled as such and never reported as acceptance.
+
+## Final refactor plan (IntentLoop adversarial review, 2026-12-25)
+
+Verdict from proposer, red team and acceptance roles: do not
+change language wholesale, change architecture. No stop-the-world
+rewrite, no all-Rust frontend, no framework rewrite.
+
+1. Compute layer: Rust to WASM, expand wiring (pool resident,
+   search index, springs, ambient), JS fallback kept.
+2. Interface layer: TypeScript strict mode, split by view,
+   lazy load non-first-screen surfaces.
+3. Style layer: native CSS layers, split by surface, delete
+   duplicate selectors, mobile rules inside media queries.
+4. Gesture layer: unified Pointer Events plus arbiter table,
+   one state machine for channel, back, pull, carousel, sheet.
+5. Native: Android Kotlin Compose, iOS SwiftUI, UniFFI Rust core.
+6. Guards assert rendered values and geometry; breakpoint
+   matrix screenshots gate every deploy; each step independent
+   and revertible.
+
+100x claims only per measured layer with denominator and daily
+scale; end-to-end targets are first-screen gzip about 552KB to
+about 300KB and deploy stable under 60 seconds.

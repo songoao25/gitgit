@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v322 · 2026-12-25
+
+一、桌面侧边栏排版：安卓下载只留一个入口，搜索与登录一行排齐，不再挤成补丁。
+二、Desktop sidebar layout: one Android download entry, search and sign-in aligned in one row.
+
 ### v321 · 2026-12-25
 
 一、全面审计第一批：频道标签不再被全局描边误伤，桌面右栏去模糊，滑动收尾不再硬截断。
