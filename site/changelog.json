@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v347",
+     "items": {
+      "zh": [
+       "桌面左下角头像强制正圆，不再椭圆拉伸。"
+      ],
+      "en": [
+       "Desktop avatar is now a true circle, no more ellipse."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v346",
      "items": {
       "zh": [
