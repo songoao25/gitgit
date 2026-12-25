@@ -1,1 +1,1 @@
-{"apk": "https://gitgit.songsong.win/download/gitgit-1.0.63.apk", "notes": "登录页手势返回修好：输错密码也能滑回应用，不再卡在登录页。官网重新下载覆盖安装。", "notesEn": "Login back fixed: swipe back from the GitHub login page returns to the app. Re-download to update.", "versionCode": 64, "versionName": "1.0.63"}
+{"apk": "https://gitgit.songsong.win/download/gitgit-1.0.64.apk", "notes": "网页登录不再被 App 截走，回调回网页；登录页返回回应用。覆盖安装。", "notesEn": "Web login callback stays in the browser; login back returns to the app.", "versionCode": 65, "versionName": "1.0.64"}

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="win.songsong.gitgit"
-    android:versionCode="64"
-    android:versionName="1.0.63">
+    android:versionCode="65"
+    android:versionName="1.0.64">
 
     <!-- v230 P0: missing uses-sdk made targetSdk<4, anyDensity=false,
          Android screen-compat scaled the whole app up several x -->
@@ -38,7 +38,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="gitgit.songsong.win" />
+                <data android:scheme="https" android:host="gitgit.songsong.win" android:pathPrefix="/@" />
             </intent-filter>
             <!-- v287 A15: mirror host deep links too. Verified
                  2026-12-24: gitgit.pages.dev/.well-known/assetlinks.json
@@ -48,7 +48,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="gitgit.pages.dev" />
+                <data android:scheme="https" android:host="gitgit.pages.dev" android:pathPrefix="/@" />
             </intent-filter>
         </activity>
         <!-- v274 native settings/about page (Apple design language,

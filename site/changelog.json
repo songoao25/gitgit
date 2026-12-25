@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v348",
+     "items": {
+      "zh": [
+       "安卓 1.0.64：网页登录回调不再被 App 截走。"
+      ],
+      "en": [
+       "Android 1.0.64: web login callback no longer hijacked by the app."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v347",
      "items": {
       "zh": [
@@ -580,6 +592,18 @@
   },
   {
    "entries": [
+    {
+     "date": "2026-12-25",
+     "version": "1.0.64",
+     "items": {
+      "zh": [
+       "深链只认作者页，登录回调回网页。"
+      ],
+      "en": [
+       "Deep links only for author pages; login callback stays on web."
+      ]
+     }
+    },
     {
      "date": "2026-12-25",
      "version": "1.0.63",

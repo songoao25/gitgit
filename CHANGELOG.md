@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v348 · 2026-12-25
+
+一、安卓 1.0.64：网页登录回调不再被 App 截走。
+二、Android 1.0.64: web login callback no longer hijacked by the app.
+
 ### v347 · 2026-12-25
 
 一、桌面左下角头像强制正圆，不再椭圆拉伸。

@@ -8,7 +8,7 @@ const OWNER_UID = 269614376; /* songoao25 */
    install copy, button and download href all derive from this one
    constant; guards lock it to AndroidManifest + app-version.json +
    push FILES + the built APK, so a stale version cannot ship. */
-const APK_VERSION = "1.0.63"; /* v293 v292 review blockers: rail clip/height + settings transform + dots opacity + span font-size cascade; CN routes + clearance sync */
+const APK_VERSION = "1.0.64"; /* v293 v292 review blockers: rail clip/height + settings transform + dots opacity + span font-size cascade; CN routes + clearance sync */
 
 /* v137 manual language: system | zh | en, persisted, applies on reload */
 /* v243 DSH native host can pass its own UI language: ?gglang=zh|en (stored pref still wins) */
