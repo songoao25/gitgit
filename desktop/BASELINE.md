@@ -99,6 +99,18 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
 - 结果：`cargo test --locked` 19 passed（10 policy + 9 LoadWatch）；`node --test desktop/tests/link_bridge.test.mjs` 14 passed；guards 24/24；默认 `cargo build --locked` 过。
 - 真实窗口（重写后）：冷启动 origin down → 8s 后错误页（日志 `navigation did not commit in time; showing retry page`）；data URL 攻击被拒（见上）。**重写后的「重试」路径未及重跑**：本机会话被锁（CUA `sessionLocked=true`），系统点击做不了；重写前同一错误页的「重试→成功」「再失败→错误页再来」已实测。解锁后需补：重写后的 retry、`target=_blank` 一次性/自动弹窗/GitHub 登录不受看门狗影响的复测。
 
+## GPT-REVIEW c9a6a77 后的修正（2026-12-26）
+
+- **导航计时用单调时钟**：`LOAD_ERROR_AFTER: Duration` + `Instant::now()`；墙钟只剩外链 grant 的窗口（`wall_clock_ms`）。单测 `navigation_timing_takes_only_monotonic_instants`。
+- **不再声称 URL 能识别导航代际**：wry 的 `PageLoadPayload.url` 是回调时 `WKWebView.URL()` / `WebView2.Source()`，不回传 navigation id。改为结构性不变量：
+  - 任何正常 `Started`（macOS didCommit）都当作 commit 证据并清 pending（重定向 URL 变了也成立）；`Finished` 不算 commit 证据。
+  - `PendingKind::Blank`（冷启动/从错误页 retry）才显示错误页；`Visible`（已有可交互页面/OAuth 表单）超时只设原生窗口标题提示 `TITLE_SLOW`（「页面加载超时，原页面仍可用，请重新点击重试」），绝不导航走；`ErrorPageRetry` 保留错误页只设标题提示。
+  - 错误页自身加载失败 / 不 commit：`ERROR_PAGE_RETRY_AFTER` 2s、`ERROR_PAGE_MAX_ATTEMPTS` 2，然后 `TITLE_ERROR_FAILED`，不无限循环；`w.navigate` 的 Err 也走同一有界重试/失败提示。
+  - 测试：same-URL reload、真 A→B→A、晚到 Started/Finished、redirect commit（`same_url_reload_keeps_the_visible_page_and_does_not_claim_race_elimination`、`true_a_b_a_navigation_with_stale_events_never_replaces_the_visible_page`、`a_late_started_older_url_can_never_replace_a_visible_page`、`a_redirect_commit_clears_pending_even_when_callback_url_changed` 等）。
+- 测试：`cargo test --locked` **32 passed**（policy 10 + LoadWatch 22）；node 14；guards 24/24；`cargo build --locked` 与 test-origin build 过。
+- 真窗口（test-origin fixture，解锁会话时由队列任务跑的）：可见页面同 URL 慢导航 / OAuth 表单慢提交 → 8s 后日志 `navigation from a visible page still uncommitted after 8s; keeping the page (http://127.0.0.1:8791)`，旧页保留；`app-same` / `app-form` / `app-offline-once` / `app-probe` 也都是只留提示。
+- **未验**（任务在 30 分钟截断）：重写后的「冷启动空白 8s 错误页 / 错误页重试 / 有界重试 / 失败标题」没跑到；标题提示的截图核验；`_blank` 等旧路径本 SHA 独立 QA；Windows。当时本机会话为锁屏态，不能补系统点击。
+
 ## 已知阻断（不是这条分支的代码）
 
 - 登录后 `pending=me`（账号菜单 → Sign in 的正常路径），站点 boot 同步走 `showView('profile')` →
