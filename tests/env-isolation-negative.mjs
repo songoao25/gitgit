@@ -35,3 +35,13 @@ ok("preview auth landing stays on preview origin", () => {
     "https://abc.gitgit.pages.dev");
 });
 console.log(`env-isolation-negative: ${n}/${n} PASS`);
+
+ok("GPT four counterexamples fail closed", () => {
+  assert.equal(oauthRedirectUri({ ...preview,
+    OAUTH_REDIRECT_URI: "https://gitgit.songsong.win/api/auth/callback" }), null);
+  assert.equal(oauthRedirectUri({ APP_ENV: "bogus" }), null);
+  assert.equal(authLandingOrigin(preview, { url: "not a url" }), null);
+  assert.notEqual(envCacheKey({ APP_ENV: "bogus" }, "/api/fresh"),
+    envCacheKey({ APP_ENV: "production" }, "/api/fresh"));
+});
+console.log(`env-isolation-negative total: ${n}/${n} PASS`);
