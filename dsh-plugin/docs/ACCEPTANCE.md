@@ -42,3 +42,11 @@
 - `docs/DETAIL.md`、`docs/DETAIL.zh.md` → `docs/preview.png`
 - `docs/screenshots/10-native-sidebar-open.png`（旧原生主区展开侧栏证据，仅作布局参考）
 - `README.md`、`README.zh-CN.md`、`locale/en.json`、`locale/zh.json` 已同步侧栏优先、主区/浏览器模式与自定义快捷键。
+
+## 2026-12-25 README 截图（插件 0.2.1 / 网页 v349）
+
+- 新增 `docs/screenshots/11-plugin-settings.png`（1280×980）：「插件 → gitgit」设置页完整截图，覆盖「打开位置」「入口」四个开关与快捷键录制、「网络线路」以及恢复默认和版本行。窗口为 1280×820，由四帧滚动截图按重叠行对齐拼接，接缝做 12 行过渡。
+- 新增 `docs/screenshots/12-plugin-page-full.png`（1280×2448）：插件详情页整页截图（标题与插件自带的 `docs/preview.png` 图示 → 设置块 → 包含的组件 → 来源信息），「代码来源」本地路径已马赛克。
+- 中英文 README 新增「Screenshots / 截图」小节，引用上面两张图、`docs/preview.png` 与 `docs/screenshots/10-native-sidebar-open.png`；`package.json` 的 `files` 加入两张新图。清理历史时 `10-native-sidebar-open.png` 被 `.gitignore` 的 `screenshots/` 漏在仓库外（`files` 列了但文件未跟踪），本次一并补入。
+- 实机环境：DSH 0.3.0-rc.5 桌面版（macOS），插件 0.2.1，深色中文界面。截图时本机偏好：四个入口全开、打开位置「右侧栏」、网络「自动」、当前快捷键 ⇧⌘G。
+- 截图是滚动拼接的整页效果，不是浏览器原生整页导出；只改了 README、验收记录与 `package.json` 的打包文件列表，未改运行时逻辑。
