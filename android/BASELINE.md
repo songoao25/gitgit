@@ -82,6 +82,16 @@
   页面 `online` 监听只标记路由过期，不重载页面也不重试失败媒体（代码静态核对），恢复后需刷新/重载；自动补齐未单独实测。
 - 未实测：首装即离线、错误遮罩显示中恢复网络的自动重试、离线切需网络频道后的错误卡/空态、真机弱网。
 
+## v307：原生返回策略 + 隔离 fixture（GPT-REVIEW 774abdd 后，2026-12-26）
+
+- `OriginPolicy.java`（新）：严格 origin 解析/匹配（scheme、host、有效端口；拒绝 userinfo/path/query）。生产只接受 `https://gitgit.songsong.win` / `https://gitgit.pages.dev`；OAuth 只认 `https://github.com` 的 `/login`、`/login/…`、`/session`、`/session/…`、`/sessions`；`/loginx`、别的端口、伪造 host 都不算。测试策略 `forTest` 只接受 `http://10.0.2.2|127.0.0.1|localhost:<显式端口>` 的隔离 fixture origin；生产 host 一律拒绝。
+- `BackNavigation.decide/appFallback` 决策表（纯函数）：APP origin → `ASK_WEB`（只有它才执行 `window.__gitgitNativeBack()`）；OAUTH / 外部 / 伪造 / malformed / about:blank → 不问页面 JS，上一历史项是 APP（OAUTH 还可是 OAUTH）→ `GO_BACK`，否则 `LOAD_HOME`；web 没消费/返回 false/抛错/回调过期 → 只有上一项是 APP 才 `GO_BACK`，否则 `moveTaskToBack`；绝不回退进 OAuth/外站。
+- `MainActivity.handleNativeBack`：每次主 frame 导航开始及 `onPageStarted` 都 `documentEpoch++`；`backRequestSeq` 标识请求，回调必须 `snapshot == web`、仍是当前 in-flight、`epoch == documentEpoch` 且当前页仍是 APP，否则按当前页重新 decide（不再进 JS）；连续按返回只排队一次；`onRenderProcessGone` 清 in-flight/epoch 后换新 WebView。
+- 测试构建（`BuildMode.TEST`，编译期写死）：`build.sh --test` 生成 debuggable + cleartext 的独立 manifest，允许 WebView 调试；fixture origin 只能由 `gitgit.test.app/oauth/external` intent extra 或 SharedPreferences 提供（显式 http loopback 端口），缺配置 fail closed，不回落生产。`android/tests/fixture-server.mjs` 在 8799(app)/8800(oauth)/8801(external) 起三个隔离 origin（受控 feed、SPA back、陷阱 `__gitgitNativeBack`、redirect/503），不碰真站/账号。
+- 发布签名：`build.sh --check-release-cert <apk>` 用 apksigner 读证书（要求恰好 1 个 signer）比对已发布 1.0.64 证书 `c378d4da…`。实测：内测 APK → `FAIL release certificate mismatch`（rc 1）；`site/download/gitgit-1.0.64.apk` → `release certificate ok`（rc 0）。
+- 自动化：`BackNavigationTest` 60 checks passed；`bash android/build.sh --test` 过（APK sha256 `0ff48609079044a12c5d802bc86d422001da5bdf43699532b711f73a3f92ac13`）；guards 24/24。
+- 模拟器场景（独立 AVD `gitgit_d09a6c0_api35` / emulator-5556 + fixture 8799/8800/8801）：headless 任务在 30 分钟预算内跑了若干场景（外站/OAuth 陷阱页 native back、回调期间导航、冷 OAuth 取消、连续返回、503 重试），但任务在汇总结果前超时——这些**没有可复跑的 pass/fail 汇总**，下一轮用 fixture-server + adb 重跑。未验：上述场景的最终确认、本 head 的 25/25 后台恢复重跑、真机。
+
 ## 阻断 / 未验证
 
 - 深链落回主页不是 Android 壳的问题：2026-12-25 线上 site/app.js 里 `showView()` 调用 `hideRefreshNotice()` 时，

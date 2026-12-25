@@ -60,9 +60,13 @@ public class MainActivity extends Activity {
     private static final String MIRROR_HOST = "gitgit.pages.dev";
     private static final int REQ_FILE_CHOOSER = 7001;
     private static final int REQ_SETTINGS = 7002; /* v274 native settings */
+    private static final String WEB_BACK_JS =
+            "(typeof window.__gitgitNativeBack==='function'"
+            + "&&window.__gitgitNativeBack()===true)?'1':'0'";
     private boolean mirrorTried = false;
     private boolean homeTried = false; /* v293 symmetric failback */
     private volatile boolean pageFinished = false; /* v293 probe switch gate */
+    private volatile boolean mainFrameFailed = false;
     private volatile boolean resumed = false;
     private FrameLayout root;
     private LinearLayout errorOverlay;
@@ -82,6 +86,13 @@ public class MainActivity extends Activity {
        wrong language. Defaults follow the system. */
     private boolean shellDark = true;
     private String shellLang = "system"; /* system | zh | en */
+    /* v307: explicit origin policy + back-callback generation tracking.
+       Test builds use isolated fixture origins only (see OriginPolicy). */
+    private OriginPolicy policy;
+    private long documentEpoch = 0;
+    private long backRequestSeq = 0;
+    private long backRequestInFlight = 0; /* 0 = no async back pending */
+    private boolean backRequestQueued = false;
 
     private boolean systemDark() {
         return (getResources().getConfiguration().uiMode
@@ -157,6 +168,15 @@ public class MainActivity extends Activity {
             }
         });
         buildErrorOverlay();
+        policy = configurePolicy(getIntent());
+        if (policy == null) {
+            /* Fail closed: an internal test build must never fall back to the
+               production site when its isolated fixture origin is missing. */
+            showError(t("内测构建缺少隔离 fixture origin 配置。",
+                    "Test build is missing its isolated fixture origin configuration."));
+            return;
+        }
+        lastUrl = policy.homeUrl();
         try {
             web = createWebView();
         } catch (Throwable e) {
@@ -176,6 +196,18 @@ public class MainActivity extends Activity {
            A fresh deep link still wins over the restored state. */
         String start = null;
         try { start = intentUrl(getIntent()); } catch (Throwable ignored) {}
+        if (start == null && BuildMode.TEST && policy.isTest()
+                && getIntent() != null) {
+            /* Test builds only: start directly on an isolated fixture page
+               (OAuth/external) to exercise native policy without history. */
+            try {
+                String testStart =
+                        getIntent().getStringExtra("gitgit.test.start");
+                if (testStart != null && policy.allowsInShell(testStart)) {
+                    start = testStart;
+                }
+            } catch (Throwable ignored) {}
+        }
         boolean restored = false;
         if (start == null && savedInstanceState != null) {
             try { restored = web.restoreState(savedInstanceState) != null; }
@@ -184,31 +216,35 @@ public class MainActivity extends Activity {
         if (start != null) {
             web.loadUrl(start);
         } else if (!restored) {
-            String origin = HOME;
-            try {
-                origin = getSharedPreferences("gitgit", MODE_PRIVATE)
-                        .getString("origin", HOME);
-            } catch (Throwable ignored) {}
-            if (!HOME.equals(origin) && !MIRROR.equals(origin)) origin = HOME;
-            /* v293: remembered origin expires after 7 days — a network
-               that needed the mirror last month may be fine on the
-               main host now (and vice versa). Expired = main first,
-               background probe re-decides for the next cold start. */
-            try {
-                long at = getSharedPreferences("gitgit", MODE_PRIVATE)
-                        .getLong("originAt", 0);
-                if (at > 0 && System.currentTimeMillis() - at
-                        > 7L * 24 * 3600000) origin = HOME;
-            } catch (Throwable ignored) {}
-            if (MIRROR.equals(origin)) mirrorTried = true;
-            web.loadUrl(origin);
-            /* v293: race both own origins in the background (public
-               app-version.json only, no cookies/tokens). First paint
-               is never delayed; the winner is remembered, and if the
-               loading origin is dead while the other answers, switch
-               before the user stares at a blank shell. */
-            final String loading = origin;
-            safeInit(() -> probeOrigins(loading));
+            if (policy.isTest()) {
+                web.loadUrl(policy.homeUrl());
+            } else {
+                String origin = HOME;
+                try {
+                    origin = getSharedPreferences("gitgit", MODE_PRIVATE)
+                            .getString("origin", HOME);
+                } catch (Throwable ignored) {}
+                if (!HOME.equals(origin) && !MIRROR.equals(origin)) origin = HOME;
+                /* v293: remembered origin expires after 7 days — a network
+                   that needed the mirror last month may be fine on the
+                   main host now (and vice versa). Expired = main first,
+                   background probe re-decides for the next cold start. */
+                try {
+                    long at = getSharedPreferences("gitgit", MODE_PRIVATE)
+                            .getLong("originAt", 0);
+                    if (at > 0 && System.currentTimeMillis() - at
+                            > 7L * 24 * 3600000) origin = HOME;
+                } catch (Throwable ignored) {}
+                if (MIRROR.equals(origin)) mirrorTried = true;
+                web.loadUrl(origin);
+                /* v293: race both own origins in the background (public
+                   app-version.json only, no cookies/tokens). First paint
+                   is never delayed; the winner is remembered, and if the
+                   loading origin is dead while the other answers, switch
+                   before the user stares at a blank shell. */
+                final String loading = origin;
+                safeInit(() -> probeOrigins(loading));
+            }
         }
         /* Kernel prompt + update check run from onResume: showing a
            dialog before the activity is resumed is a BadToken crash
@@ -216,8 +252,50 @@ public class MainActivity extends Activity {
         safeInit(this::checkUpdate);
     }
 
+    private OriginPolicy configurePolicy(Intent intent) {
+        if (!BuildMode.TEST) {
+            return OriginPolicy.production(HOME, MIRROR,
+                    OriginPolicy.PROD_OAUTH);
+        }
+        try {
+            android.content.SharedPreferences sp =
+                    getSharedPreferences("gitgit", MODE_PRIVATE);
+            String app = sp.getString("testAppOrigin", null);
+            String oauth = sp.getString("testOAuthOrigin", null);
+            String external = sp.getString("testExternalOrigin", null);
+            if (intent != null) {
+                if (intent.hasExtra("gitgit.test.app")) {
+                    app = intent.getStringExtra("gitgit.test.app");
+                }
+                if (intent.hasExtra("gitgit.test.oauth")) {
+                    oauth = intent.getStringExtra("gitgit.test.oauth");
+                }
+                if (intent.hasExtra("gitgit.test.external")) {
+                    external = intent.getStringExtra("gitgit.test.external");
+                }
+            }
+            OriginPolicy result = OriginPolicy.forTest(app, oauth, external);
+            if (result == null) return null;
+            sp.edit()
+                    .putString("testAppOrigin", app)
+                    .putString("testOAuthOrigin", oauth == null ? "" : oauth)
+                    .putString("testExternalOrigin",
+                            external == null ? "" : external)
+                    .apply();
+            return result;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private WebView createWebView() {
+        if (BuildMode.TEST) {
+            /* Test builds only: lets the fixture driver inspect rendered DOM,
+               geometry and scroll state and inject a renderer crash. */
+            try { WebView.setWebContentsDebuggingEnabled(true); }
+            catch (Throwable ignored) {}
+        }
         WebView w = new WebView(this);
         w.setBackgroundColor(Color.parseColor(shellDark ? "#010409" : "#ffffff"));
         WebSettings s = w.getSettings();
@@ -278,6 +356,7 @@ public class MainActivity extends Activity {
             public void openExternal(final String url) {
                 runOnUiThread(() -> {
                     try {
+                        if (BuildMode.TEST) return; /* isolated fixture only */
                         Uri u = Uri.parse(url);
                         if ("https".equals(u.getScheme())
                                 && "github.com".equals(u.getHost())
@@ -391,13 +470,27 @@ public class MainActivity extends Activity {
         w.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                if (BuildMode.TEST) System.out.println("GITGITDBG shouldOverride " + req.getUrl());
+                /* A main-frame navigation has started. Bump the document
+                   epoch now (before onPageStarted arrives) so an in-flight
+                   back callback from the old document cannot be trusted. */
+                if (req.isForMainFrame()) documentEpoch++;
                 return routeUrl(req.getUrl(), false);
             }
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
-                if (url != null && url.startsWith("https://")) lastUrl = url;
+                if (view == web) {
+                    documentEpoch++;
+                    mainFrameFailed = false;
+                }
+                if (BuildMode.TEST) System.out.println("GITGITDBG onPageStarted " + url + " epoch=" + documentEpoch);
+                if (url != null && policy != null
+                        && (policy.allowsInShell(url)
+                            || url.startsWith("https://"))) {
+                    lastUrl = url;
+                }
             }
 
             @Override
@@ -409,20 +502,10 @@ public class MainActivity extends Activity {
                         || err.getErrorCode() == WebViewClient.ERROR_CONNECT
                         || err.getErrorCode() == WebViewClient.ERROR_TIMEOUT
                         || err.getErrorCode() == WebViewClient.ERROR_IO) {
-                    if (!mirrorTried && HOST.equals(req.getUrl().getHost())) {
-                        mirrorTried = true;
-                        view.loadUrl(mirrorUrl(req.getUrl()));
-                        return;
-                    }
-                    /* v293: mirror dead too -> back to main once,
-                       instead of a dead end on the remembered line. */
-                    if (!homeTried && MIRROR_HOST.equals(req.getUrl().getHost())) {
-                        homeTried = true;
-                        view.loadUrl(HOME);
-                        return;
-                    }
+                    if (tryMirrorOrHome(view, req.getUrl())) return;
                 }
                 if (err.getErrorCode() != WebViewClient.ERROR_UNKNOWN) {
+                    mainFrameFailed = true;
                     showError(t("打不开 gitgit，检查一下网络再重试。", "Can't open gitgit. Check your connection and retry."));
                 }
             }
@@ -434,18 +517,11 @@ public class MainActivity extends Activity {
                 /* Only the entry document: a 5xx there is a dead shell,
                    subresource/API failures are the page's own business. */
                 if (req.isForMainFrame() && resp.getStatusCode() >= 502
-                        && (HOST.equals(req.getUrl().getHost())
-                            || MIRROR_HOST.equals(req.getUrl().getHost()))) {
-                    if (!mirrorTried && HOST.equals(req.getUrl().getHost())) {
-                        mirrorTried = true;
-                        view.loadUrl(mirrorUrl(req.getUrl()));
-                    } else if (!homeTried
-                            && MIRROR_HOST.equals(req.getUrl().getHost())) {
-                        homeTried = true;
-                        view.loadUrl(HOME);
-                    } else {
-                        showError(t("服务器暂时没响应，过一会儿再重试。", "The server isn't responding. Try again in a bit."));
-                    }
+                        && policy != null
+                        && policy.isAppPage(req.getUrl().toString())) {
+                    if (tryMirrorOrHome(view, req.getUrl())) return;
+                    mainFrameFailed = true;
+                    showError(t("服务器暂时没响应，过一会儿再重试。", "The server isn't responding. Try again in a bit."));
                 }
             }
 
@@ -454,6 +530,7 @@ public class MainActivity extends Activity {
                     android.net.http.SslError error) {
                 handler.cancel(); /* never proceed past a bad cert */
                 if (error.getUrl() != null && error.getUrl().startsWith("https://")) {
+                    mainFrameFailed = true;
                     showError(t("连接不安全，已停止打开。换个网络再试。", "Insecure connection; stopped. Try another network."));
                 }
             }
@@ -465,13 +542,19 @@ public class MainActivity extends Activity {
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 String resume = lastUrl;
                 try {
+                    /* A pending back callback belongs to the dead renderer;
+                       later stale callbacks must not touch the new WebView. */
+                    documentEpoch++;
+                    backRequestInFlight = 0;
+                    backRequestQueued = false;
+                    mainFrameFailed = false;
                     root.removeView(view);
                     view.destroy();
                     web = createWebView();
                     root.addView(web, 0, new FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT));
-                    web.loadUrl(resume != null ? resume : HOME);
+                    web.loadUrl(resume != null ? resume : policy.homeUrl());
                 } catch (Throwable e) {
                     web = null;
                     showError(t("页面暂时打不开，稍后再重试。", "This page can't open right now. Try again later."));
@@ -483,20 +566,22 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 pageFinished = true;
-                hideError();
+                if (!mainFrameFailed) hideError();
                 /* v270: native insets already pad the root; pin the CSS
                    safe vars to 0 so a WebView that also reports cutout
                    env() cannot double the padding. Remember the origin
                    that worked so mirror users keep their login. */
-                if (url != null && (url.startsWith(HOME) || url.startsWith(MIRROR))) {
+                if (url != null && policy != null && policy.isAppPage(url)) {
                     view.evaluateJavascript(
                         "document.documentElement.style.setProperty('--safe-top','0px');" +
                         "document.documentElement.style.setProperty('--safe-bottom','0px');" +
                         "document.documentElement.style.setProperty('--safe-left','0px');" +
                         "document.documentElement.style.setProperty('--safe-right','0px')", null);
-                    getSharedPreferences("gitgit", MODE_PRIVATE).edit()
-                        .putString("origin", url.startsWith(MIRROR) ? MIRROR : HOME)
-                        .putLong("originAt", System.currentTimeMillis()).apply();
+                    if (!policy.isTest()) {
+                        getSharedPreferences("gitgit", MODE_PRIVATE).edit()
+                            .putString("origin", url.startsWith(MIRROR) ? MIRROR : HOME)
+                            .putLong("originAt", System.currentTimeMillis()).apply();
+                    }
                 }
                 // v238: persist cookies (OAuth state/session) to disk
                 // immediately; flush only in onPause lost the session
@@ -527,19 +612,16 @@ public class MainActivity extends Activity {
     private boolean routeUrl(Uri url, boolean fromMain) {
         String scheme = url.getScheme();
         if ("https".equals(scheme) || "http".equals(scheme)) {
-            String host = url.getHost();
             // Stay in-app for gitgit itself and the GitHub OAuth pages
             // (login redirect + authorize), so cookies/session survive.
             /* v270: github.com stays in-shell ONLY for the OAuth
                round-trip; repo/README/notification links open in the
                real browser instead of trapping the user in a
                chrome-less GitHub with no address bar. */
-            String path = url.getPath() == null ? "" : url.getPath();
-            boolean githubAuth = "github.com".equals(host)
-                    && (path.startsWith("/login") || path.startsWith("/session"));
-            if (HOST.equals(host) || MIRROR_HOST.equals(host) || githubAuth) {
+            String target = url.toString();
+            if (policy != null && policy.allowsInShell(target)) {
                 if (fromMain) return false; /* let the WebView load it natively */
-                if (web != null) web.loadUrl(url.toString());
+                if (web != null) web.loadUrl(target);
                 return true;
             }
             openExternal(url);
@@ -553,6 +635,29 @@ public class MainActivity extends Activity {
             openExternal(url);
         }
         return true;
+    }
+
+    /* Production-only mirror fallback (test builds have no mirror and must
+       stay on their isolated fixture origin). */
+    private boolean tryMirrorOrHome(WebView view, Uri url) {
+        if (policy == null || policy.mirrorUrl() == null || url == null) {
+            return false;
+        }
+        String target = url.toString();
+        if (!policy.isAppPage(target)) return false;
+        if (!mirrorTried && HOST.equals(url.getHost())) {
+            mirrorTried = true;
+            view.loadUrl(mirrorUrl(url));
+            return true;
+        }
+        /* v293: mirror dead too -> back to main once,
+           instead of a dead end on the remembered line. */
+        if (!homeTried && MIRROR_HOST.equals(url.getHost())) {
+            homeTried = true;
+            view.loadUrl(HOME);
+            return true;
+        }
+        return false;
     }
 
     /* v293 origin race: HEAD the public version pointer on both own
@@ -672,9 +777,11 @@ public class MainActivity extends Activity {
         Button retry = new Button(this);
         retry.setText(t("重试", "Retry"));
         retry.setOnClickListener(v -> {
+            if (policy == null || web == null) return;
             hideError();
+            mainFrameFailed = false;
             mirrorTried = false;
-            if (web != null) web.loadUrl(lastUrl != null ? lastUrl : HOME);
+            web.loadUrl(lastUrl != null ? lastUrl : policy.homeUrl());
         });
         errorOverlay.addView(title);
         errorOverlay.addView(errorText);
@@ -707,10 +814,11 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> {
                         if (errorOverlay != null
                                 && errorOverlay.getVisibility() == View.VISIBLE
-                                && web != null) {
+                                && web != null && policy != null) {
                             hideError();
+                            mainFrameFailed = false;
                             mirrorTried = false;
-                            web.loadUrl(lastUrl != null ? lastUrl : HOME);
+                            web.loadUrl(lastUrl != null ? lastUrl : policy.homeUrl());
                         }
                     });
                 }
@@ -719,39 +827,127 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { /* manual retry still works */ }
     }
 
-    /* v306 predictive back, official Android shape (13+ dispatcher,
+    /* v307 predictive back, official Android shape (13+ dispatcher,
        14+ animation callback, pre-33 onBackPressed): the shell must
-       NOT decide from WebView history alone. Secondary SPA pages
-       (discover/library/history/profile/search/settings/notifications,
-       author feed) and sheets live in web state; a cold restore or
-       deep link lands on them at history depth 0, canGoBack() is
-       false, and the old code finish()ed straight to the launcher
-       (user report 2026-12-25, discover + history). Order per press:
-       1) web layer __gitgitNativeBack (sheet > secondary > author
-          feed; depth 0 replaces to home, never exits);
-       2) WebView history (OAuth round-trip, external in-shell pages
-          where the web handler does not exist);
-       3) home root only: moveTaskToBack (system root behaviour --
-          task and feed position survive, never finish()). */
+       NOT decide from WebView history alone, and must never trust
+       JavaScript from a page it has not verified as an app origin.
+       Order per press:
+       1) classify the current URL first (BackNavigation.decide): only a
+          verified APP origin runs __gitgitNativeBack; OAuth, external,
+          malformed, userinfo and non-default-port URLs take an explicit
+          native route (GO_BACK / LOAD_HOME);
+       2) an APP page's web handler may consume the press only when the
+          callback comes from the same WebView and the same document
+          epoch; stale answers are re-evaluated against the current page
+          (bounded) or fall back to native handling;
+       3) app fallback: GO_BACK only to another APP history entry,
+          otherwise moveTaskToBack (never exit to launcher, never walk
+          back into OAuth/external history);
+       4) rapid presses are serialized with one queued press, so two
+          back events cannot run overlapping JS decisions. */
     private void handleNativeBack() {
+        if (backRequestInFlight != 0) {
+            backRequestQueued = true;
+            return;
+        }
+        dispatchNativeBack();
+    }
+
+    private void dispatchNativeBack() {
         final WebView current = web;
-        if (current == null) { moveTaskToBack(true); return; }
+        if (current == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        final String url = current.getUrl();
+        final boolean canGoBack = current.canGoBack();
+        final String previous = previousPageUrl(current);
+        final BackNavigation.Decision decision =
+                policy.decide(url, canGoBack, previous);
+        if (decision != BackNavigation.Decision.ASK_WEB) {
+            applyBackDecision(current, decision);
+            return;
+        }
+        final long requestId = ++backRequestSeq;
+        final long epoch = documentEpoch;
+        backRequestInFlight = requestId;
+        if (BuildMode.TEST) System.out.println("GITGITDBG askWeb id=" + requestId + " epoch=" + epoch + " url=" + url);
         try {
-            current.evaluateJavascript(
-                    "(window.__gitgitNativeBack&&window.__gitgitNativeBack())?'1':'0'",
-                    v -> {
-                        // A renderer restart can replace the WebView before JS replies.
-                        if (current != web || "\"1\"".equals(v)) return;
-                        String url = current.getUrl();
-                        if (url != null && !BackNavigation.isAppPage(url, HOST, MIRROR_HOST)) {
-                            current.loadUrl(HOME);
-                        } else if (current.canGoBack()) current.goBack();
-                        else moveTaskToBack(true);
-                    });
+            current.evaluateJavascript(WEB_BACK_JS,
+                    result -> onWebBackResult(requestId, current, epoch,
+                            result));
         } catch (Throwable t) {
-            if (current != web) return;
-            if (current.canGoBack()) current.goBack();
-            else moveTaskToBack(true);
+            /* Same decision path as a JS error: never trust the page here. */
+            onWebBackResult(requestId, current, epoch, null);
+        }
+    }
+
+    private void onWebBackResult(long requestId, WebView snapshot, long epoch,
+            String result) {
+        final boolean canGoBack = snapshot != null && snapshot.canGoBack();
+        final String previous = snapshot == null ? null : previousPageUrl(snapshot);
+        if (BuildMode.TEST) System.out.println("GITGITDBG result id=" + requestId + " epoch=" + epoch
+                + " currentEpoch=" + documentEpoch + " result=" + result
+                + " url=" + (snapshot == null ? "null" : snapshot.getUrl())
+                + " sameWeb=" + (snapshot == web)
+                + " canGoBack=" + canGoBack + " prev=" + previous);
+        if (backRequestInFlight != requestId) return; /* superseded/renderer gone */
+        backRequestInFlight = 0;
+        if (snapshot != web) {
+            backRequestQueued = false;
+            return;
+        }
+        String currentUrl = snapshot.getUrl();
+        boolean sameDocument = epoch == documentEpoch
+                && currentUrl != null
+                && policy.isAppPage(currentUrl);
+        if (!sameDocument) {
+            /* A navigation started while the old document's answer was in
+               flight. Never act on that answer; apply the native policy to
+               the current page instead. */
+            BackNavigation.Decision fallback =
+                    policy.decide(currentUrl, canGoBack, previous);
+            if (fallback == BackNavigation.Decision.ASK_WEB) {
+                fallback = policy.appFallback(canGoBack, previous);
+            }
+            applyBackDecision(snapshot, fallback);
+        } else if (!"\"1\"".equals(result)) {
+            applyBackDecision(snapshot, policy.appFallback(canGoBack, previous));
+        }
+        if (backRequestInFlight == 0 && backRequestQueued) {
+            backRequestQueued = false;
+            dispatchNativeBack();
+        }
+    }
+
+    private void applyBackDecision(WebView current,
+            BackNavigation.Decision decision) {
+        if (current != web) return;
+        if (decision == BackNavigation.Decision.GO_BACK) {
+            current.goBack();
+        } else if (decision == BackNavigation.Decision.LOAD_HOME) {
+            current.loadUrl(policy.homeUrl());
+        } else if (decision == BackNavigation.Decision.ASK_WEB) {
+            /* Only reachable if a caller passes ASK_WEB; never run a second
+               JS pass here — use the native app fallback. */
+            applyBackDecision(current,
+                    policy.appFallback(current.canGoBack(),
+                            previousPageUrl(current)));
+        } else {
+            moveTaskToBack(true);
+        }
+    }
+
+    private String previousPageUrl(WebView view) {
+        try {
+            android.webkit.WebBackForwardList list = view.copyBackForwardList();
+            if (list == null) return null;
+            int index = list.getCurrentIndex();
+            if (index <= 0) return null;
+            android.webkit.WebHistoryItem item = list.getItemAtIndex(index - 1);
+            return item == null ? null : item.getUrl();
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -823,6 +1019,7 @@ public class MainActivity extends Activity {
     // this entry only owns the auto-dialog policy. "Later" writes
     // the shared ignored version, so settings stays quiet too.
     private void checkUpdate() {
+        if (policy == null || policy.isTest()) return; /* no production network in test builds */
         if (updateDialogOpen) return;
         final boolean en = shellEn();
         UpdateManager.check(this, false, en, new UpdateManager.Callback() {
@@ -866,8 +1063,8 @@ public class MainActivity extends Activity {
     private String intentUrl(Intent intent) {
         if (intent == null) return null;
         Uri data = intent.getData();
-        if (data != null && "https".equals(data.getScheme()) && (HOST.equals(data.getHost())
-                || MIRROR_HOST.equals(data.getHost()))) return data.toString();
+        if (data != null && policy != null
+                && policy.isAppPage(data.toString())) return data.toString();
         return null;
     }
 
@@ -957,6 +1154,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        backRequestInFlight = 0;
+        backRequestQueued = false;
         if (netCallback != null) {
             try {
                 ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE))
