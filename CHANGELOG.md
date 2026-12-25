@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v324 · 2026-12-25
+
+一、下载页上线：侧边栏只写下载，点开是全平台下载页，安卓可下，其余平台即将推出。
+二、Download page: the sidebar entry opens a full platform download page, Android available, others coming soon.
+
 ### v323 · 2026-12-25
 
 一、智能卡话题标签悬停不再变空白，底色与文字一起变。

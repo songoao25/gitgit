@@ -2569,7 +2569,17 @@ function openInstallSheet() {
     ? [T.addHomeIos, T.addHomeAndroid]
     : [T.addHomeAndroid, T.addHomeIos];
   openSheet(`
-    <h2>${ICONS.download}${T.apkEntry}</h2>
+    <h2>${ICONS.download}${document.documentElement.lang.startsWith("zh") ? "下载 gitgit" : "Download gitgit"}</h2>
+    <div class="platform-grid">
+      ${[["Android", apkHref(), `v${APK_VERSION}`],
+         ["macOS", "", ""], ["Windows", "", ""],
+         ["iOS", "", ""], ["HarmonyOS", "", ""],
+         ["Web", "/", ""]]
+        .map(([name, href, ver]) => href
+          ? `<a class="platform-card" href="${href}" ${name === "Android" ? "download" : ""}><strong>${name}</strong><small>${ver || (document.documentElement.lang.startsWith("zh") ? "打开即用" : "Open in browser")}</small></a>`
+          : `<div class="platform-card soon"><strong>${name}</strong><small>${document.documentElement.lang.startsWith("zh") ? "即将推出" : "Coming soon"}</small></div>`)
+        .join("")}
+    </div>
     ${apkDownloadHTML("apk-download-hero")}
     <p>${esc(T.apkBody(APK_VERSION))}</p>
     <h3 class="install-sub">${esc(T.addHome)}</h3>
@@ -6164,8 +6174,7 @@ function renderDeskNav() {
   ];
   nav.innerHTML = rows.map(([id, ic, label]) =>
     `<button class="desk-nav-btn" data-desk="${id}">${ic}<span>${esc(label)}</span></button>`).join("")
-    + (window.GitgitAndroid ? "" :
-      `<a class="desk-nav-btn apk-desk-btn" href="${apkHref()}" download>${ICONS.download}<span>${esc(T.apkEntry)}</span></a>`);
+    + `<button class="desk-nav-btn" data-desk="download">${ICONS.download}<span>${document.documentElement.lang.startsWith("zh") ? "下载" : "Download"}</span></button>`;
   nav.querySelectorAll("[data-desk]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.desk;
     if (id === "discover") { showView("discover"); pushRoute("/discover"); renderDiscover(); }
@@ -6174,6 +6183,7 @@ function renderDeskNav() {
     else if (id === "stars") renderLibrary("stars", null);
     else if (id === "notifications") openNotifications();
     else if (id === "guide") openGuide();
+    else if (id === "download") openInstallSheet();
   }));
 }
 /* v185 arbiter leak guard: any pointer end anywhere releases a

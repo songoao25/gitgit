@@ -142,23 +142,23 @@ FILES = [
     "site/download/gitgit-1.0.43.apk", "site/download/gitgit-1.0.44.apk", "site/download/gitgit-1.0.45.apk", "site/download/gitgit-1.0.46.apk",
     "site/download/gitgit-1.0.47.apk", "site/download/gitgit-1.0.48.apk", "site/download/gitgit-1.0.49.apk", "site/app-version.json",
     "site/download/gitgit-1.0.50.apk", "site/download/gitgit-1.0.51.apk", "site/download/gitgit-1.0.52.apk", "site/download/gitgit-1.0.54.apk",
-    "site/download/gitgit-1.0.55.apk", "site/download/gitgit-1.0.56.apk", "tests/github-v288.mjs", "scripts/shot-v288-smart.mjs",
-    "site/download/gitgit-1.0.57.apk", "tests/github-v289.mjs", "scripts/shot-v289.mjs", "site/download/gitgit-1.0.58.apk",
-    "tests/github-v290.mjs", "tests/routes-v293.mjs", "scripts/shot-v290.mjs", "site/download/gitgit-1.0.59.apk",
-    "scripts/shot-v291.mjs", "scripts/compare-v291.py", "site/download/gitgit-1.0.60.apk", "scripts/shot-v292.mjs",
-    "scripts/shot-tablet-clip.mjs", "scripts/compare-v292.py", "site/download/gitgit-1.0.61.apk", "site/download/gitgit-1.0.62.apk",
-    "scripts/shot-v293.mjs", "scripts/compare-v293.py", "tests/tree-v293.mjs", "scripts/shot-v293-tree.mjs",
-    "scripts/compare-v293-tree.py", "scripts/shot-v294.mjs", "scripts/shot-v295-search.mjs", "scripts/perf-scroll.mjs",
-    "site/widget.html", "site/widget.js", "scripts/shot-widget.mjs", "android/src/win/songsong/gitgit/FeedWidgetProvider.java",
+    "site/download/gitgit-1.0.55.apk", "site/download/gitgit-1.0.56.apk", "tests/github-v288.mjs", 
+    "site/download/gitgit-1.0.57.apk", "tests/github-v289.mjs", "site/download/gitgit-1.0.58.apk",
+    "tests/github-v290.mjs", "tests/routes-v293.mjs", "site/download/gitgit-1.0.59.apk",
+    "site/download/gitgit-1.0.60.apk", 
+    "site/download/gitgit-1.0.61.apk", "site/download/gitgit-1.0.62.apk",
+    "tests/tree-v293.mjs", 
+    "scripts/perf-scroll.mjs",
+    "site/widget.html", "site/widget.js", "android/src/win/songsong/gitgit/FeedWidgetProvider.java",
     "android/res/layout/widget_feed.xml", "android/res/xml/widget_feed_info.xml", "android/res/drawable/widget_bg.xml", "android/res/drawable/widget_btn_bg.xml",
-    "android/res/values/strings.xml", "scripts/shot-v296-rec.mjs", "scripts/shot-v297-topbar-rec.mjs", "scripts/shot-v298-hairline.mjs",
-    "scripts/shot-v299-pager.mjs", "scripts/shot-v301-moose.mjs", "site/moose-burst-v301.png", "scripts/make-moose-sprite.py",
-    "site/changelog.json", "scripts/shot-v302-refresh-notice.mjs", "CHANGELOG.md", "DEVELOPMENT.md", "scripts/anim-frame-audit.mjs",
+    "android/res/values/strings.xml", 
+    "site/moose-burst-v301.png", "scripts/make-moose-sprite.py",
+    "site/changelog.json", "CHANGELOG.md", "DEVELOPMENT.md", "scripts/anim-frame-audit.mjs",
     "scripts/frame-budget.mjs", "site/core-worker.js", "site/core.wasm", "core/src/lib.rs",
-    "core/Cargo.toml", "core/README.md", "scripts/bench-rust-core.mjs", "scripts/shot-v305-back.mjs",
-    "scripts/make-update-notice-v5.py", "scripts/make-update-notice-v6.py", "scripts/shot-v304-partition.mjs", "scripts/shot-v304-loading-pager.mjs",
-    "scripts/shot-v308-download.mjs", "scripts/shot-v307-floating.mjs", "scripts/shot-v306-scrubber.mjs", "scripts/shot-v298-changelog.mjs",
-    "scripts/shot-v296-search.mjs", "scripts/shot-v296-loading.mjs", "android/src/win/songsong/gitgit/UpdateManager.java", "android/res/values-night/styles.xml",
+    "core/Cargo.toml", "core/README.md", "scripts/bench-rust-core.mjs", 
+    
+    
+    "android/src/win/songsong/gitgit/UpdateManager.java", "android/res/values-night/styles.xml",
     "android/res/values-night/colors.xml", "tests/github-v287.mjs", "tests/github-v286.mjs", "site/download/gitgit-1.0.53.apk",
     "ANDROID.md", "STABILITY.md", "scripts/release-evidence.py", "scripts/rollback.py",
     "android/AndroidManifest.xml", "android/build.sh", "android/release_apk.py", "android/res/values/styles.xml",
@@ -168,9 +168,9 @@ FILES = [
     "tests/guards.mjs", "MOTION.md", "site/_headers", ".github/workflows/guards.yml",
     "site/wrangler.toml", "site/functions/_lib/stats.js", "site/functions/api/stats.js", "site/functions/api/notifications.js",
     "site/functions/api/comments.js", "site/functions/api/news.js", "site/functions/_lib/moderation.js", "site/functions/_lib/search-guard.js",
-    "site/functions/_lib/sensitive.js", "scripts/shot-rotate.mjs", "site/404.html", "push_repo.py",
-    "scripts/shot-v309-topbar.mjs", "scripts/make-progress-v309.py", "scripts/shot-v310-thin-line-preview.mjs", "scripts/make-v310-preview.py",
-    "scripts/shot-v310-thin-line.mjs", "scripts/make-progress-v310.py", "scripts/repro-menu-ghost.mjs", "scripts/shot-v312-pager.mjs",
+    "site/functions/_lib/sensitive.js", "site/404.html", "push_repo.py",
+    "scripts/make-v310-preview.py",
+    
     "tests/server-behavior.mjs", "tests/dsh-plugin.mjs", "scripts/feed-logic.mjs", "tests/feed-logic.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
@@ -178,6 +178,7 @@ FILES = [
 FILES = list(dict.fromkeys(FILES))
 # v181 tombstones: paths deleted locally must leave the repo too
 DELETED = list(dict.fromkeys([
+    "scripts/shot-v288-smart.mjs", "scripts/shot-v289.mjs", "scripts/shot-v290.mjs", "scripts/shot-v291.mjs", "scripts/compare-v291.py", "scripts/shot-v292.mjs", "scripts/shot-tablet-clip.mjs", "scripts/compare-v292.py", "scripts/shot-v293.mjs", "scripts/compare-v293.py", "scripts/shot-v293-tree.mjs", "scripts/compare-v293-tree.py", "scripts/shot-v294.mjs", "scripts/shot-v295-search.mjs", "scripts/shot-widget.mjs", "scripts/shot-v296-rec.mjs", "scripts/shot-v297-topbar-rec.mjs", "scripts/shot-v298-hairline.mjs", "scripts/shot-v299-pager.mjs", "scripts/shot-v301-moose.mjs", "scripts/shot-v302-refresh-notice.mjs", "scripts/shot-v305-back.mjs", "scripts/make-update-notice-v5.py", "scripts/make-update-notice-v6.py", "scripts/shot-v304-partition.mjs", "scripts/shot-v304-loading-pager.mjs", "scripts/shot-v308-download.mjs", "scripts/shot-v307-floating.mjs", "scripts/shot-v306-scrubber.mjs", "scripts/shot-v298-changelog.mjs", "scripts/shot-v296-search.mjs", "scripts/shot-v296-loading.mjs", "scripts/shot-rotate.mjs", "scripts/shot-v309-topbar.mjs", "scripts/make-progress-v309.py", "scripts/shot-v310-thin-line-preview.mjs", "scripts/shot-v310-thin-line.mjs", "scripts/make-progress-v310.py", "scripts/repro-menu-ghost.mjs", "scripts/shot-v312-pager.mjs",
     # 2026-12-25 privacy cleanup: internal reviews, decision
     # logs and personal notes leave the public repo
     "DSH-PLUGIN-HANDOFF.md", "COLLABORATION-DSH.md", "AUDIT-TASKS.md", "LIQUID-GLASS.md",
