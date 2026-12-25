@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v351 · 2026-12-25
+
+一、下载页直达：打开 /download 直接进下载页选平台，不再自动跳 APK 下载。
+二、Download page direct: /download opens the download page on every platform, no automatic APK download.
+
 ### v350 · 2026-12-25
 
 一、下载页统一捐赠入口：微信支付宝口令捐赠备注联系方式，上架后按金额兑换会员。

@@ -78,8 +78,8 @@ const STR = {
     apkTitle: "gitgit 安卓 APK（官方）",
     apkBody: (v) => `安卓专属安装包，包名 win.songsong.gitgit，全屏打开、深链直达作者主页。下载后点开安装，系统若拦「未知来源」，允许浏览器安装即可。当前版本 ${v}，装好后有新版会在 App 里自动提示更新。`,
     apkBtn: (v) => `下载 gitgit APK · v${v}`,
-    apkShort: "安卓版", apkEntry: "下载 gitgit 安卓版",
-    apkEntryNote: (v) => `官方安装包 · v${v} · 点开直接下载，覆盖安装不用卸载`,
+    apkShort: "下载", apkEntry: "下载 gitgit",
+    apkEntryNote: (v) => `安卓版 v${v} · 网页版打开即用 · 进下载页选平台`,
     xapkSteps: "XAPK 安装教程：先装一个 XAPK 安装器（如 APKPure 客户端或 SAI），用它打开下载的 .xapk 文件，按提示完成；普通 .apk 直接点开装。装完核对包名 com.github.android 再登录。",
     addHomeNow: "现在添加到主屏幕", addHomeDone: "已经在主屏幕上了",
     addHomeIos: "iPhone（Safari）：点底部「分享」按钮 → 向下找到「添加到主屏幕」→ 点「添加」。",
@@ -159,8 +159,8 @@ const STR = {
     apkTitle: "gitgit Android APK (official)",
     apkBody: (v) => `Android package win.songsong.gitgit, fullscreen with deep links to author pages. If Android blocks unknown sources, allow your browser to install. Current version ${v}; once installed, the app prompts you when a new version ships.`,
     apkBtn: (v) => `Download gitgit APK · v${v}`,
-    apkShort: "Android", apkEntry: "Download gitgit for Android",
-    apkEntryNote: (v) => `Official package · v${v} · tap to download, install over the old one`,
+    apkShort: "Download", apkEntry: "Download gitgit",
+    apkEntryNote: (v) => `Android v${v} · web version included · pick your platform`,
     xapkSteps: "XAPK guide: install an XAPK installer first (e.g. the APKPure app or SAI), open the downloaded .xapk with it and follow the prompts; plain .apk files install directly. Verify package com.github.android before signing in.",
     addHomeNow: "Add to Home Screen now", addHomeDone: "Already on your home screen",
     addHomeIos: "iPhone (Safari): tap Share → scroll to “Add to Home Screen” → Add.",
@@ -2548,20 +2548,22 @@ addEventListener("appinstalled", () => {
 });
 const isStandaloneApp = () =>
   matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-/* v308 android download entry system (群用户: 不知道在哪下载,
-   藏太深): ONE component, every surface — home topbar pill,
-   desktop sidebar, avatar menu, settings top + about, about
-   sheet, share poster, guide, install sheet first. Href/version
-   derive from APK_VERSION only; hidden inside the Android shell
-   itself (already installed). Stable short links /android and
-   /download/gitgit.apk redirect to the current APK (_redirects,
-   guard-locked to APK_VERSION). */
-const apkHref = () => `/download/gitgit-${APK_VERSION}.apk`;
+/* v351 download page direct: every download entry in the app
+   goes to the /download page first, on every platform. Nothing
+   auto-downloads an APK; the file only downloads when the user
+   taps the Android button on that page. /android and /app also
+   land on the page; /download/gitgit.apk stays the stable file
+   alias for the page's fallback href. */
+const apkHref = () => "/download";
 function apkDownloadHTML(cls = "") {
   if (window.GitgitAndroid) return "";
-  return `<a class="apk-download ${cls}" href="${apkHref()}" download aria-label="${esc(T.apkBtn(APK_VERSION))}">${ICONS.download}<span class="apk-download-text"><strong>${esc(T.apkEntry)}</strong><small>${esc(T.apkEntryNote(APK_VERSION))}</small></span><span class="apk-download-arrow" aria-hidden="true">↓</span></a>`;
+  return `<a class="apk-download ${cls}" href="/download" aria-label="${esc(T.apkEntry)}">${ICONS.download}<span class="apk-download-text"><strong>${esc(T.apkEntry)}</strong><small>${esc(T.apkEntryNote(APK_VERSION))}</small></span><span class="apk-download-arrow" aria-hidden="true">›</span></a>`;
 }
 function openInstallSheet() {
+  location.href = "/download";
+  return;
+  /* legacy sheet below is unreachable since v351; kept one
+     release for rollback, delete next batch. */
   const ua = navigator.userAgent || "";
   const ios = /iphone|ipad|ipod/i.test(ua);
   const inApp = /micromessenger|aweme|douyin|toutiao/i.test(ua);
@@ -8028,12 +8030,11 @@ function renderChannels() {
   $("#channels")?.addEventListener("click", sweep, true);
 })();
 $("#searchBtn")?.addEventListener("click", () => openSearch()); /* v264 topbar search button */
-/* v308 home download pill: point at the versioned APK, localize,
-   hide where it cannot help (inside the Android shell already,
-   or on iPhone/iPad where the APK cannot install). */
+/* v351 home download pill: every platform lands on the
+   /download page; hidden only inside the Android shell. */
 (() => { const b = $("#apkTopBtn"); if (!b) return;
-  if (window.GitgitAndroid || /iphone|ipad|ipod/i.test(navigator.userAgent || "")) { b.hidden = true; return; }
-  b.href = apkHref(); b.setAttribute("aria-label", T.apkBtn(APK_VERSION));
+  if (window.GitgitAndroid) { b.hidden = true; return; }
+  b.href = "/download"; b.removeAttribute("download"); b.setAttribute("aria-label", T.apkEntry);
   const t = b.querySelector(".apk-top-label"); if (t) t.textContent = T.apkShort; })();
 /* v264 settings into the avatar: tapping the avatar opens the me
    menu (profile / notifications / history / settings / about);

@@ -153,7 +153,7 @@ FILES = [
     "android/res/layout/widget_feed.xml", "android/res/xml/widget_feed_info.xml", "android/res/drawable/widget_bg.xml", "android/res/drawable/widget_btn_bg.xml",
     "android/res/values/strings.xml", 
     "site/moose-burst-v301.png", "scripts/make-moose-sprite.py",
-    "site/changelog.json", "CHANGELOG.md", "DEVELOPMENT.md", "scripts/anim-frame-audit.mjs",
+    "site/changelog.json", "site/download.html", "site/download.js", "CHANGELOG.md", "DEVELOPMENT.md", "scripts/anim-frame-audit.mjs",
     "scripts/frame-budget.mjs", "site/core-worker.js", "site/core.wasm", "core/src/lib.rs",
     "core/Cargo.toml", "core/README.md", "scripts/bench-rust-core.mjs", 
     

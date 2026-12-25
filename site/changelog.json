@@ -5,6 +5,30 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v351",
+     "items": {
+      "zh": [
+       "下载页直达：gitgit.songsong.win/download 打开就是下载页。"
+      ],
+      "en": [
+       "Download page direct link."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
+     "version": "v351",
+     "items": {
+      "zh": [
+       "下载页直达：打开 /download 直接进下载页选平台，不再自动跳 APK 下载。"
+      ],
+      "en": [
+       "Download page direct: /download opens the download page on every platform, no automatic APK download."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v350",
      "items": {
       "zh": [

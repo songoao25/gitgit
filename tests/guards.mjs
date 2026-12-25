@@ -29,9 +29,12 @@ check("changelog four platforms", ["web", "android", "dsh", "ios"].every((k) => 
 const apk = (app.match(/APK_VERSION = "([\d.]+)"/) || [])[1];
 const appVer = JSON.parse(read("site/app-version.json"));
 check("apk version sync", !!apk && appVer.versionName === apk && plat.android === apk);
-check("/android redirect to apk", redirects.includes(`/android /download/gitgit-${apk}.apk`));
+check("/android lands on download page", redirects.includes("/android /download 302"));
+check("/download never auto-downloads apk", !/^\/download\s+\/download\/gitgit-[\d.]+\.apk/m.test(redirects)
+  && existsSync(new URL("../site/download.html", import.meta.url))
+  && read("site/download.js").includes("app-version.json"));
 check("apk file exists", existsSync(new URL(`../site/download/gitgit-${apk}.apk`, import.meta.url)));
-check("android download entry visible", app.includes("apk-download") && app.includes("apkHref"));
+check("android download entry visible", app.includes("apk-download") && app.includes('href="/download"'));
 
 // syntax: every shipped JS parses (the enrichCap class of bug).
 // Single-process SourceTextModule when deploy passes
