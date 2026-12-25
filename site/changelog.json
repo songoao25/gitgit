@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v354",
+     "items": {
+      "zh": [
+       "下载页图标排版修复：图标在左文字在右，品牌图标换正版。"
+      ],
+      "en": [
+       "Download page icon layout fixed."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v353",
      "items": {
       "zh": [

@@ -56,24 +56,6 @@ gitgit 是独立项目，与 GitHub, Inc. 及 Git 项目无隶属或背书关系
 用户可调项——写在 [ALGORITHM.zh-CN.md](ALGORITHM.zh-CN.md)
 （[English](ALGORITHM.md)）。口味只在本机学习。
 
-## DSH 插件
-
-仓库里的 [`dsh-plugin/`](dsh-plugin/README.md) 是 DeepSeek Harness 插件 **dsh-gitgit**：在 DSH 的右侧栏或主面板里打开 gitgit 信息流。共有四个入口——会话顶栏、左侧栏底部、左侧栏导航、快捷键；设置页在「插件 → gitgit」。
-
-![gitgit 插件设置页](dsh-plugin/docs/screenshots/11-plugin-settings.png)
-
-*插件设置页：打开位置、四个入口、快捷键与网络线路。*
-
-![DSH 窗口图示：打开全部入口后，侧栏私人名称已打码](dsh-plugin/docs/preview.png)
-
-*插件自带的 DSH 窗口图示。*
-
-![DSH 主面板里的 gitgit 信息流](dsh-plugin/docs/screenshots/10-native-sidebar-open.png)
-
-*DSH 主面板里的 gitgit 信息流。*
-
-插件详情页整页截图见 [dsh-plugin/docs/screenshots/12-plugin-page-full.png](dsh-plugin/docs/screenshots/12-plugin-page-full.png)；安装与使用见 [dsh-plugin/README.zh-CN.md](dsh-plugin/README.zh-CN.md)。
-
 ## 部署
 
 ```sh

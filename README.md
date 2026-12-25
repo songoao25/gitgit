@@ -69,28 +69,6 @@ behaviour weights, diversity re-ranking, exploration slot and user
 controls — is documented in [ALGORITHM.md](ALGORITHM.md)
 ([简体中文](ALGORITHM.zh-CN.md)). Taste is learned on-device only.
 
-## DeepSeek Harness plugin
-
-The repo also ships the DeepSeek Harness plugin **dsh-gitgit** in
-[`dsh-plugin/`](dsh-plugin/README.md). It puts the gitgit feed in DSH's
-right sidebar or main panel and adds four entry points — Conversation top
-bar, left sidebar footer, left sidebar navigation and a keyboard shortcut.
-Its settings page lives under **Plugins → gitgit**.
-
-![gitgit plugin settings page](dsh-plugin/docs/screenshots/11-plugin-settings.png)
-
-*Plugin settings: opening position, the four entry points, shortcut and network route.*
-
-![DSH-window illustration bundled with the plugin, private sidebar names mosaicked](dsh-plugin/docs/preview.png)
-
-*The plugin's bundled DSH-window illustration, with every entry point enabled.*
-
-![gitgit feed in DSH's main panel](dsh-plugin/docs/screenshots/10-native-sidebar-open.png)
-
-*The live gitgit feed in DSH's main panel.*
-
-The full plugin detail page is in [dsh-plugin/docs/screenshots/12-plugin-page-full.png](dsh-plugin/docs/screenshots/12-plugin-page-full.png); install and use are in [dsh-plugin/README.md](dsh-plugin/README.md).
-
 ## Deploy
 
 ```sh
