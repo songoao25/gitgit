@@ -4,6 +4,36 @@
 
 ## 网页版 / Web
 
+### v357 · 2026-12-25
+
+一、详情页可以把仓库存入 GitHub 星标列表；接口加限流和严格校验，只往列表里加、不会误删。
+二、Save a repo into your GitHub star lists from the detail page; the API is rate-limited and add-only, so it never removes a list by accident.
+
+### v356 · 2026-12-25
+
+一、加载圆圈真正转起来，不再是摆设。
+二、Loading spinner actually spins.
+
+### v355 · 2026-12-25
+
+一、捐赠口令发邮件到 eason@songsong.win。
+二、Donation passphrase by email.
+
+### v354 · 2026-12-25
+
+一、下载页图标排版修复：图标在左文字在右，品牌图标换正版。
+二、Download page icon layout fixed.
+
+### v353 · 2026-12-25
+
+一、下载页各平台加品牌 SVG 图标。
+二、Brand SVG icons on the download page.
+
+### v352 · 2026-12-25
+
+一、删掉网站上的价格数字，价格体系确定后再公布。
+二、Removed price figures from the site.
+
 ### v351 · 2026-12-25
 
 一、下载页直达：打开 /download 直接进下载页选平台，不再自动跳 APK 下载。

@@ -3178,6 +3178,15 @@ input, textarea { font-size: 16px; }
 .detail-actions4 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-10); }
 .detail-actions4 .btn { height: var(--sp-48); }
 .detail-actions4 .detail-comment { grid-column: 1 / -1; }
+/* v357 star list rows: one tap target per list, name truncates,
+   private/already tags stay on the right */
+.star-list-rows { display: flex; flex-direction: column; margin-top: var(--sp-10); }
+.star-list-row { display: flex; align-items: center; gap: var(--sp-10); min-height: 48px; padding: var(--sp-6) var(--sp-4); border-bottom: 1px solid var(--border); cursor: pointer; }
+.star-list-row:last-child { border-bottom: none; }
+.star-list-row input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.star-list-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.star-list-tag { flex: none; font-size: 12px; color: var(--muted); }
+.detail-rail-actions .dr-star-lists { grid-column: 1 / -1; }
 .sheet-actions .detail-not-interested {
   height: var(--sp-40); min-height: var(--sp-40);
   background: transparent; border: none; color: var(--muted);

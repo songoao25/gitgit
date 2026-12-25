@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v357",
+     "items": {
+      "zh": [
+       "详情页可以把仓库存入 GitHub 星标列表；接口加限流和严格校验，只往列表里加、不会误删。"
+      ],
+      "en": [
+       "Save a repo into your GitHub star lists from the detail page; the API is rate-limited and add-only, so it never removes a list by accident."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v356",
      "items": {
       "zh": [

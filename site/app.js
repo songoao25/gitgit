@@ -53,7 +53,7 @@ const STR = {
     detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
     shareCopied: "链接已复制",
     authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次", scope: "GitHub 授权权限不全，重新点一次登录并同意全部权限", rate: "登录的人有点多，稍等一分钟再点登录" }, authSoon: "GitHub 登录即将开放",
-    logout: "退出登录", logoutFail: "退出没成功，还保持登录，再试一次", myStars: "我的星标", starsSearch: "搜我的星标", starsRecent: "最近星标", starsMost: "星标最多", starsUpdated: "最近更新", starsLogin: "登录后这里就是你在 GitHub 上的全部星标，能搜、能按语言筛、点开直接刷", starsCount: (n) => `共 ${n} 个`, starsTruncated: "只显示最近 300 个，更早的在 GitHub 上看", starsNoMatch: "没搜到，换个关键词", loggedInAs: (u) => `已登录 @${u}`,
+    logout: "退出登录", logoutFail: "退出没成功，还保持登录，再试一次", myStars: "我的星标", starsSearch: "搜我的星标", starsRecent: "最近星标", starsMost: "星标最多", starsUpdated: "最近更新", starsLogin: "登录后这里就是你在 GitHub 上的全部星标，能搜、能按语言筛、点开直接刷", starsCount: (n) => `共 ${n} 个`, starsTruncated: "只显示最近 300 个，更早的在 GitHub 上看", starsNoMatch: "没搜到，换个关键词", starLists: "存入星标列表", starListsTitle: "存入星标列表", starListsHint: "勾选要存入的列表。这里只往里加，移出列表去 GitHub 操作。", starListsEmpty: "你还没有星标列表，先去 GitHub 建一个，再回来存。", starListsCreate: "去 GitHub 建列表", starListsSave: "存入", starListsSaved: "已存入星标列表", starListsFail: "没存上，稍后再试", starListsLoadFail: "列表没加载出来，稍后再试", starListsReauth: "当前登录授权不够用星标列表，重新登录授权后再试。", starListsPrivate: "私有", starListsAlready: "已在列表里", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和项目图片告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
     aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同项目图片和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
     statsNote: "匿名统计：只记访问、登录完成、星标、复刻的总次数（同日去重防刷）；去重只存短期过期的不可逆哈希，不保存原始 IP、个人信息、账号或仓库。",
@@ -134,7 +134,7 @@ const STR = {
     detailLoading: "Loading detail…", noSummary: "No README summary here — open it on GitHub.",
     shareCopied: "Link copied",
     authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization", scope: "GitHub grant is missing permissions — sign in again and allow all", rate: "Too many sign-ins right now — wait a minute and retry" }, authSoon: "GitHub sign-in coming soon",
-    logout: "Sign out", logoutFail: "Sign-out failed — you're still signed in, try again", myStars: "My stars", starsSearch: "Search my stars", starsRecent: "Recently starred", starsMost: "Most stars", starsUpdated: "Recently updated", starsLogin: "Sign in and this becomes all your GitHub stars — searchable, filterable, one tap to swipe", starsCount: (n) => `${n} starred`, starsTruncated: "Showing the latest 300 — older ones live on GitHub", starsNoMatch: "No match — try another keyword", loggedInAs: (u) => `Signed in as @${u}`,
+    logout: "Sign out", logoutFail: "Sign-out failed — you're still signed in, try again", myStars: "My stars", starsSearch: "Search my stars", starsRecent: "Recently starred", starsMost: "Most stars", starsUpdated: "Recently updated", starsLogin: "Sign in and this becomes all your GitHub stars — searchable, filterable, one tap to swipe", starsCount: (n) => `${n} starred`, starsTruncated: "Showing the latest 300 — older ones live on GitHub", starsNoMatch: "No match — try another keyword", starLists: "Save to star list", starListsTitle: "Save to star list", starListsHint: "Pick lists to add this repo to. Adding only here — remove it from a list on GitHub.", starListsEmpty: "You have no star lists yet. Create one on GitHub, then come back.", starListsCreate: "Create a list on GitHub", starListsSave: "Save", starListsSaved: "Saved to your star list", starListsFail: "Could not save, try again", starListsLoadFail: "Lists did not load, try again", starListsReauth: "Your current sign-in grant cannot use star lists. Sign in again to grant it.", starListsPrivate: "Private", starListsAlready: "Already in this list", loggedInAs: (u) => `Signed in as @${u}`,
     aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and project images first, detail/star/fork when it grabs you.",
     aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with project images and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
     statsNote: "Anonymous stats: only total counts of visits, sign-ins, stars and forks (deduped per day against inflation). Dedupe keeps only an irreversible hash that expires within a day; no personal data, accounts, repos or IPs are stored.",
@@ -5759,6 +5759,78 @@ async function setStarOnce(it, card, want, delta = want ? 1 : -1, opts = {}) {
     return false;
   }
 }
+/* v357 star lists: detail/rail entry into the viewer's GitHub star
+   lists. Additive only (server unions with current membership), so
+   an unchecked box here can never silently remove a list. */
+async function openStarLists(it) {
+  const intent = captureAuthIntent();
+  await ensureAuth();
+  if (!authIntentCurrent(intent)) return;
+  if (!auth.user) { openLoginSheet(null, null); return; }
+  openSheet(`
+    <h2>${T.starListsTitle}</h2>
+    <p class="sheet-strong">${esc(it.full_name)}</p>
+    <div id="starListsBox" aria-busy="true"><p>${T.loadingShort}</p></div>`);
+  const box = $("#starListsBox");
+  let data = null;
+  try {
+    const res = await fetchTimeout(
+      `/api/star-lists?full_name=${encodeURIComponent(it.full_name)}`,
+      { cache: "no-store" });
+    data = await res.json().catch(() => null);
+    if (!res.ok) throw Object.assign(new Error("lists"), { status: res.status, data });
+  } catch (e) {
+    if (!box?.isConnected) return;
+    box.removeAttribute("aria-busy");
+    box.innerHTML = e?.data?.error === "needs_reauth"
+      ? `<p>${T.starListsReauth}</p><div class="sheet-actions"><a class="btn github" href="/api/auth/login">${T.loginBtn}</a></div>`
+      : `<p>${e?.status === 429 ? T.rateLimited : T.starListsLoadFail}</p>`;
+    return;
+  }
+  if (!box?.isConnected) return;
+  box.removeAttribute("aria-busy");
+  const lists = Array.isArray(data?.lists) ? data.lists : [];
+  if (!lists.length) {
+    box.innerHTML = `<p>${T.starListsEmpty}</p>
+      <div class="sheet-actions"><a class="btn" href="https://github.com/stars" target="_blank" rel="noopener">${T.starListsCreate}</a></div>`;
+    return;
+  }
+  box.innerHTML = `
+    <p class="sheet-note">${T.starListsHint}</p>
+    <div class="star-list-rows">${lists.map((l) => `
+      <label class="star-list-row">
+        <input type="checkbox" value="${esc(l.id)}" ${l.selected ? "checked disabled" : ""}>
+        <span class="star-list-name">${esc(l.name)}</span>
+        ${l.isPrivate ? `<span class="star-list-tag">${T.starListsPrivate}</span>` : ""}
+        ${l.selected ? `<span class="star-list-tag">${T.starListsAlready}</span>` : ""}
+      </label>`).join("")}</div>
+    <div class="sheet-actions">
+      <button class="btn primary" id="starListsSave" disabled>${T.starListsSave}</button>
+    </div>`;
+  const saveBtn = box.querySelector("#starListsSave");
+  const picked = () => [...box.querySelectorAll("input[type=checkbox]:checked:not(:disabled)")]
+    .map((c) => c.value);
+  box.addEventListener("change", () => { saveBtn.disabled = !picked().length; });
+  saveBtn.addEventListener("click", async () => {
+    const ids = picked();
+    if (!ids.length || saveBtn.disabled) return;
+    saveBtn.disabled = true;
+    saveBtn.setAttribute("aria-busy", "true");
+    try {
+      const res = await mutationFetch("/api/star-lists",
+        { full_name: it.full_name, list_ids: ids });
+      const d = await res.json().catch(() => null);
+      if (!res.ok) throw Object.assign(new Error("save"), { status: res.status, data: d });
+      toast(T.starListsSaved);
+      closeSheet();
+    } catch (e) {
+      saveBtn.disabled = false;
+      saveBtn.removeAttribute("aria-busy");
+      toast(e?.data?.error === "needs_reauth" ? T.starListsReauth
+        : e?.status === 429 ? T.rateLimited : T.starListsFail);
+    }
+  });
+}
 openLoginSheet._gen = 0;
 function openLoginSheet(it, type) {
   if (auth.user) { closeSheet(); return; } // logged-in: never a login sheet
@@ -6031,6 +6103,7 @@ function renderDetailRail(it) {
         <button class="btn" id="drFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="drShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="drLater">${ICONS.bookmark}${laterLabel(d)}</button>
+        <button class="btn dr-star-lists" id="drStarLists">${ICONS.starOutline}${T.starLists}</button>
       </div>
       <div class="detail-rail-sec gallery-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
         <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
@@ -6058,6 +6131,7 @@ function renderDetailRail(it) {
     rail.querySelector("#drFork").addEventListener("click", () => openForkSheet(d));
     rail.querySelector("#drShare").addEventListener("click", () => shareRepo(d));
     rail.querySelector("#drLater").addEventListener("click", () => toggleLater(d));
+    rail.querySelector("#drStarLists")?.addEventListener("click", () => openStarLists(d));
     rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     wireGalleryImages(rail); /* v287 A23 desktop rail */
     if (keepReadme) rail.querySelector("#drReadme").replaceWith(keepReadme);
@@ -7501,6 +7575,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
         <button class="btn" id="detailFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="detailShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="detailLater">${ICONS.bookmark}${laterLabel(detail)}</button>
+        ${isGitcode(detail) ? "" : `<button class="btn detail-comment" id="detailStarLists">${ICONS.starOutline}${T.starLists}</button>`}
         <button class="btn detail-comment" id="detailComment">${ICONS.comment}${T.comments}</button>
       </div>
       <button class="btn danger-ghost detail-not-interested" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
@@ -7525,6 +7600,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   sheetBodyEl.querySelector("#detailFork").addEventListener("click", () => openForkSheet(detail));
   sheetBodyEl.querySelector("#detailShare").addEventListener("click", () => shareRepo(detail));
   sheetBodyEl.querySelector("#detailLater").addEventListener("click", () => toggleLater(detail));
+  sheetBodyEl.querySelector("#detailStarLists")?.addEventListener("click", () => openStarLists(detail));
   sheetBodyEl.querySelector("#detailComment")?.addEventListener("click", () => openComments(detail));
   sheetBodyEl.querySelectorAll("[data-topic]").forEach((b) =>
     b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
