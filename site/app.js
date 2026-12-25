@@ -634,6 +634,20 @@ document.addEventListener("visibilitychange", () => {
    branch falls back to main — one poisoned row never blanks the
    feed, and never escapes its repo either. */
 const THIRD_PARTY_FEED_LINES = new Set(["feed-ghproxy", "feed-jsd"]);
+/* #28 cache boundary: trust is an allowlist, not a denylist. A
+   last-good pool whose stored source header is missing, unknown or
+   tampered renders downgraded like a third-party mirror — only the
+   own/GitHub lines keep install/deploy/homepage fields. */
+const TRUSTED_FEED_LINES = new Set(["feed-site", "feed-mirror", "feed-raw"]);
+function feedLineUntrusted(id) { return !TRUSTED_FEED_LINES.has(id); }
+/* Last-good is monotonic: a stale pool that merely won a degraded
+   race must never overwrite a fresher stored pool. Equal age may
+   replace only to upgrade mirror bytes to a trusted line. */
+function lastGoodShouldReplace(newGen, newSource, oldGen, oldSource) {
+  if (!Number.isFinite(oldGen)) return true;
+  if (newGen !== oldGen) return newGen > oldGen;
+  return feedLineUntrusted(oldSource) && !feedLineUntrusted(newSource);
+}
 function validPoolBranch(s) {
   return typeof s === "string" && s.length >= 1 && s.length <= 200 &&
     /^(?!.*\.\.)(?!\/)(?!.*\/$)[\w./-]+$/.test(s) &&
@@ -4886,7 +4900,7 @@ async function loadFeedPool(force = false) {
          install/deploy/homepage); own/GitHub lines keep fields.
          @relative expansion + branch validation happen inside
          sanitize for every source. */
-      const untrustedMirror = THIRD_PARTY_FEED_LINES.has(feedLine);
+      const untrustedMirror = feedLineUntrusted(feedLine);
       /* v125 slim pool: derive dropped fields client-side */
       for (const i of data.items) {
         sanitizePoolItem(i, untrustedMirror);
@@ -4930,10 +4944,19 @@ async function loadFeedPool(force = false) {
     const persistLastGood = (data, source) => {
       try {
         if (typeof caches === "undefined") return;
-        caches.open("gitgit-feed").then((c) => c.put("/__last-good/feed.json",
-          new Response(JSON.stringify(data), { headers: {
-            "Content-Type": "application/json",
-            "X-GitGit-Source": source || "unknown" } }))).catch(() => {});
+        caches.open("gitgit-feed").then(async (c) => {
+          const old = await c.match("/__last-good/feed.json").catch(() => null);
+          if (old) {
+            const oldData = await old.clone().json().catch(() => null);
+            if (!lastGoodShouldReplace(Date.parse(data.generated_at), source,
+                Date.parse(oldData?.generated_at || ""),
+                old.headers.get("X-GitGit-Source"))) return;
+          }
+          await c.put("/__last-good/feed.json",
+            new Response(JSON.stringify(data), { headers: {
+              "Content-Type": "application/json",
+              "X-GitGit-Source": source || "unknown" } }));
+        }).catch(() => {});
       } catch { /* cache is best-effort */ }
     };
     const readLastGood = async () => {
@@ -4987,8 +5010,10 @@ async function loadFeedPool(force = false) {
        channel/refresh. Never blocks, never throws. */
     if (Date.now() - Date.parse(data.generated_at) > 90 * 60000) { /* v257 any age upgrades */
       fetchFeed(FEED_URLS[2]).then((raw) => {
-        if (Date.parse(raw.generated_at) > Date.parse(pool.generated_at))
-          applyPool(raw);
+        if (Date.parse(raw.generated_at) > Date.parse(pool.generated_at)) {
+          persistLastGood(raw, "feed-raw");
+          applyPool(raw, "feed-raw");
+        }
       }).catch(() => {});
     }
     return pool;

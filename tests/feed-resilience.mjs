@@ -114,6 +114,36 @@ ok("last-good pool persisted and read back with age cap", () => {
   assert.match(app, /LAST_GOOD_MAX_AGE_MS = 7 \* 24 \* 3600000/);
   assert.match(app, /pool\.fromLastGood = true/);
 });
+/* --- cache boundary: execute the shipped trust/monotonic helpers --- */
+const trustStart = app.indexOf("const THIRD_PARTY_FEED_LINES");
+const trustEnd = app.indexOf("function validPoolBranch");
+assert.ok(trustStart > 0 && trustEnd > trustStart, "trust block present");
+const { feedLineUntrusted, lastGoodShouldReplace } = new Function(
+  app.slice(trustStart, trustEnd) +
+  "\nreturn { feedLineUntrusted, lastGoodShouldReplace };")();
+ok("unknown/tampered last-good source renders downgraded", () => {
+  for (const id of ["feed-site", "feed-mirror", "feed-raw"])
+    assert.equal(feedLineUntrusted(id), false, id);
+  for (const id of ["feed-ghproxy", "feed-jsd", "unknown", "", null, undefined])
+    assert.equal(feedLineUntrusted(id), true, String(id));
+  assert.match(app, /const untrustedMirror = feedLineUntrusted\(feedLine\);/);
+});
+ok("last-good never regresses to an older pool", () => {
+  assert.equal(lastGoodShouldReplace(2000, "feed-jsd", 1000, "feed-raw"), true);
+  assert.equal(lastGoodShouldReplace(1000, "feed-raw", 2000, "feed-jsd"), false);
+  assert.equal(lastGoodShouldReplace(1000, "feed-raw", 1000, "feed-jsd"), true);
+  assert.equal(lastGoodShouldReplace(1000, "feed-jsd", 1000, "feed-raw"), false);
+  assert.equal(lastGoodShouldReplace(1000, "feed-raw", NaN, null), true);
+  assert.match(app, /if \(!lastGoodShouldReplace\(Date\.parse\(data\.generated_at\), source,/);
+  assert.match(app, /persistLastGood\(raw, "feed-raw"\);/);
+});
+ok("SW feed cache stamped with same 7-day cap, legacy entries dropped", () => {
+  const sw = readFileSync(new URL("../site/sw.js", import.meta.url), "utf8");
+  assert.match(sw, /X-GitGit-Cached-At/);
+  assert.match(sw, /FEED_MAX_AGE_MS = 7 \* 24 \* 3600000/);
+  assert.match(sw, /await cache\.delete\("\/feed\.json"\)/);
+  assert.doesNotMatch(sw, /cache\.put\("\/feed\.json", res\.clone\(\)\)/);
+});
 ok("refresh notice timers declared before loadFeed (no TDZ)", () => {
   assert.ok(app.indexOf("let refreshNoticeTimer") <
             app.indexOf("async function loadFeed("));

@@ -94,17 +94,38 @@ self.addEventListener("fetch", (e) => {
      reload/no-cache (pull-refresh force) goes to network. */
   if (url.pathname === "/feed.json") {
     const bypass = e.request.cache === "reload" || e.request.cache === "no-cache";
+    /* #28 cache boundary: same 7-day cap as the app last-good pool.
+       Entries are stamped on write; unstamped legacy entries (age
+       unknowable) and expired ones are deleted, never served — an
+       ancient pool must not pin the feed past the app-side cap. */
+    const FEED_MAX_AGE_MS = 7 * 24 * 3600000;
+    const freshHit = async (cache) => {
+      const hit = await cache.match("/feed.json");
+      if (!hit) return null;
+      const stamped = Date.parse(hit.headers.get("X-GitGit-Cached-At") || "");
+      if (Number.isFinite(stamped) && Date.now() - stamped <= FEED_MAX_AGE_MS)
+        return hit;
+      await cache.delete("/feed.json").catch(() => {});
+      return null;
+    };
     e.respondWith((async () => {
       const cache = await caches.open(FEED_CACHE);
-      const hit = bypass ? null : await cache.match("/feed.json");
-      const net = fetch(e.request).then((res) => {
-        if (res.status === 200 && res.type === "basic")
-          cache.put("/feed.json", res.clone()).catch(() => {});
+      const hit = bypass ? null : await freshHit(cache);
+      const net = fetch(e.request).then(async (res) => {
+        if (res.status === 200 && res.type === "basic") {
+          const headers = new Headers(res.headers);
+          headers.delete("content-encoding");
+          headers.delete("content-length");
+          headers.set("X-GitGit-Cached-At", new Date().toISOString());
+          await cache.put("/feed.json",
+            new Response(res.clone().body, { status: res.status, headers }))
+            .catch(() => {});
+        }
         return res;
       });
       if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
       return net.catch(async () =>
-        (await cache.match("/feed.json")) || Response.error());
+        (await freshHit(cache)) || Response.error());
     })());
     return;
   }
