@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v332 · 2026-12-25
+
+一、仓库清单补齐，推送警告清零。
+二、Repo manifest completed, push warnings cleared.
+
 ### v330 · 2026-12-25
 
 一、桌面版改本地构建，不跑 GitHub Actions，不耗额度。
