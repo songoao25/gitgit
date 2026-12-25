@@ -8277,3 +8277,4 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 /* v343 pwa safe area + android-only apk */
 #scrubber,.scrubber{display:none!important}
 /* v344 remove right progress scrubber */
+/* v345 fresh default */

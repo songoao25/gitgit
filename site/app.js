@@ -966,7 +966,7 @@ const authorPref = cleanTasteMap("authorPref", 300);
 /* Recommendation panel prefs: 0 less / 1 standard / 2 more. */
 const recPrefs = (() => {
   const raw = store.get("recPrefs", {});
-  const out = { explore: 1, fresh: 1, personal: 1, personalized: true };
+  const out = { explore: 1, fresh: 2, personal: 1, personalized: true };
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     for (const k of ["explore", "fresh", "personal"]) if ([0, 1, 2].includes(raw[k])) out[k] = raw[k];
     if (typeof raw.personalized === "boolean") out.personalized = raw.personalized;

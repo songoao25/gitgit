@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v345 · 2026-12-25
+
+一、推荐默认更偏新鲜仓库，少刷旧项目。
+二、Recommendations now favour fresher repos by default.
+
 ### v344 · 2026-12-25
 
 一、删掉右侧无用进度条。
