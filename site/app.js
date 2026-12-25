@@ -2739,7 +2739,6 @@ function qrBlock(showTitle = true) {
     <div class="qr-grid">
       ${item("/qr-douyin-group.jpg", T.qrDouyin, validLabel, true)}
       ${item("/qr-wechat-group.jpg", T.qrWechatGroup, validLabel, true)}
-      ${item("/qr-wechat-friend.jpg", T.qrPersonal, "SongSong0A0")}
       <svg class="qr-outline" aria-hidden="true"><path d=""/></svg>
     </div>
   </div>`;

@@ -183,7 +183,7 @@ public class SettingsActivity extends Activity {
     private static final int T_FIELD_TEXT_SP = 14;
     private static final int T_BRAND_GLYPH_SP = 22;
     private static final int T_BRAND_WORDMARK_SP = 22;
-    /* Radius system (松松 2026-12-25 direction confirmed, keep
+    /* Radius system (maintainer direction confirmed 2026-12-25, keep
        polishing): one ladder 7/8/10/12/14/16/20 by surface size —
        icon tile 32dp r7, segmented inner r8 = outer r10 - inset 2
        (concentric), empty icon 56dp r12, brand 64dp + primary

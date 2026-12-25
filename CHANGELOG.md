@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v329 · 2026-12-25
+
+一、仓库彻底清理：历史安装包移出、隐私扫描门禁上线、多智能体协作协议入仓。
+二、Repo cleanup: old packages removed, privacy scan gate live, agent collaboration protocol in the repo.
+
 ### v325 · 2026-12-25
 
 一、macOS 与 Windows 桌面版立项：Rust 原生壳加自动更新，构建流水线已就绪。

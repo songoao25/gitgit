@@ -128,24 +128,24 @@ FILES = [
     "scripts/deploy-serial.py", "scripts/deploy-lag-check.py", ".github/workflows/feed.yml", ".github/workflows/feed-patrol.yml",
     "site/functions/api/auth/login.js", "site/functions/api/auth/callback.js", "site/functions/api/auth/me.js", "site/functions/api/auth/logout.js",
     "site/functions/api/auth/device.js", "DESIGN.md", "COMPONENTS.md", "SYSTEM.md",
-    "site/.well-known/assetlinks.json", "site/download/gitgit-1.0.0.apk", "site/download/gitgit-1.0.1.apk", "site/download/gitgit-1.0.2.apk",
-    "site/download/gitgit-1.0.3.apk", "site/download/gitgit-1.0.4.apk", "site/download/gitgit-1.0.5.apk", "site/download/gitgit-1.0.6.apk",
-    "site/download/gitgit-1.0.7.apk", "site/download/gitgit-1.0.8.apk", "site/download/gitgit-1.0.9.apk", "site/download/gitgit-1.0.10.apk",
-    "site/download/gitgit-1.0.11.apk", "site/download/gitgit-1.0.12.apk", "site/download/gitgit-1.0.13.apk", "site/download/gitgit-1.0.14.apk",
-    "site/download/gitgit-1.0.15.apk", "site/download/gitgit-1.0.16.apk", "site/download/gitgit-1.0.17.apk", "site/download/gitgit-1.0.18.apk",
-    "site/download/gitgit-1.0.19.apk", "site/download/gitgit-1.0.20.apk", "site/download/gitgit-1.0.21.apk", "site/download/gitgit-1.0.22.apk",
-    "site/download/gitgit-1.0.23.apk", "site/download/gitgit-1.0.24.apk", "site/download/gitgit-1.0.25.apk", "site/download/gitgit-1.0.26.apk",
-    "site/download/gitgit-1.0.27.apk", "site/download/gitgit-1.0.28.apk", "site/download/gitgit-1.0.29.apk", "site/download/gitgit-1.0.30.apk",
-    "site/download/gitgit-1.0.31.apk", "site/download/gitgit-1.0.32.apk", "site/download/gitgit-1.0.33.apk", "site/download/gitgit-1.0.34.apk",
-    "site/download/gitgit-1.0.35.apk", "site/download/gitgit-1.0.36.apk", "site/download/gitgit-1.0.37.apk", "site/download/gitgit-1.0.38.apk",
-    "site/download/gitgit-1.0.39.apk", "site/download/gitgit-1.0.40.apk", "site/download/gitgit-1.0.41.apk", "site/download/gitgit-1.0.42.apk",
-    "site/download/gitgit-1.0.43.apk", "site/download/gitgit-1.0.44.apk", "site/download/gitgit-1.0.45.apk", "site/download/gitgit-1.0.46.apk",
-    "site/download/gitgit-1.0.47.apk", "site/download/gitgit-1.0.48.apk", "site/download/gitgit-1.0.49.apk", "site/app-version.json",
-    "site/download/gitgit-1.0.50.apk", "site/download/gitgit-1.0.51.apk", "site/download/gitgit-1.0.52.apk", "site/download/gitgit-1.0.54.apk",
-    "site/download/gitgit-1.0.55.apk", "site/download/gitgit-1.0.56.apk", "tests/github-v288.mjs", 
-    "site/download/gitgit-1.0.57.apk", "tests/github-v289.mjs", "site/download/gitgit-1.0.58.apk",
-    "tests/github-v290.mjs", "tests/routes-v293.mjs", "site/download/gitgit-1.0.59.apk",
-    "site/download/gitgit-1.0.60.apk", 
+    "site/.well-known/assetlinks.json", 
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    "site/app-version.json",
+    
+    "tests/github-v288.mjs", 
+    
+    "tests/github-v290.mjs", "tests/routes-v293.mjs", 
+    
     "site/download/gitgit-1.0.61.apk", "site/download/gitgit-1.0.62.apk",
     "tests/tree-v293.mjs", 
     "scripts/perf-scroll.mjs",
@@ -159,7 +159,7 @@ FILES = [
     
     
     "android/src/win/songsong/gitgit/UpdateManager.java", "android/res/values-night/styles.xml",
-    "android/res/values-night/colors.xml", "tests/github-v287.mjs", "tests/github-v286.mjs", "site/download/gitgit-1.0.53.apk",
+    "android/res/values-night/colors.xml", 
     "ANDROID.md", "STABILITY.md", "scripts/release-evidence.py", "scripts/rollback.py",
     "android/AndroidManifest.xml", "android/build.sh", "android/release_apk.py", "android/res/values/styles.xml",
     "android/res/drawable/splash.xml", "android/res/mipmap-xxxhdpi/ic_launcher.png", "android/res/mipmap-xxxhdpi/ic_launcher_foreground.png", "android/res/mipmap-xxxhdpi/ic_launcher_monochrome.png",
@@ -171,13 +171,15 @@ FILES = [
     "site/functions/_lib/sensitive.js", "site/404.html", "push_repo.py",
     "scripts/make-v310-preview.py",
     
-    "desktop/README.md", "desktop/src-tauri/Cargo.toml", "desktop/src-tauri/tauri.conf.json", "desktop/src-tauri/src/main.rs", ".github/workflows/desktop.yml", "tests/server-behavior.mjs", "tests/dsh-plugin.mjs", "scripts/feed-logic.mjs", "tests/feed-logic.mjs",
+    "desktop/README.md", "desktop/src-tauri/Cargo.toml", "desktop/src-tauri/tauri.conf.json", "desktop/src-tauri/src/main.rs", ".github/workflows/desktop.yml", "AGENTS.md", "CONTRIBUTING.md", "tests/server-behavior.mjs", "tests/dsh-plugin.mjs", "scripts/feed-logic.mjs", "tests/feed-logic.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)
 FILES = list(dict.fromkeys(FILES))
 # v181 tombstones: paths deleted locally must leave the repo too
 DELETED = list(dict.fromkeys([
+    "tests/github-v289.mjs", "tests/github-v287.mjs", "tests/github-v286.mjs",
+    "site/download/gitgit-1.0.0.apk", "site/download/gitgit-1.0.1.apk", "site/download/gitgit-1.0.2.apk", "site/download/gitgit-1.0.3.apk", "site/download/gitgit-1.0.4.apk", "site/download/gitgit-1.0.5.apk", "site/download/gitgit-1.0.6.apk", "site/download/gitgit-1.0.7.apk", "site/download/gitgit-1.0.8.apk", "site/download/gitgit-1.0.9.apk", "site/download/gitgit-1.0.10.apk", "site/download/gitgit-1.0.11.apk", "site/download/gitgit-1.0.12.apk", "site/download/gitgit-1.0.13.apk", "site/download/gitgit-1.0.14.apk", "site/download/gitgit-1.0.15.apk", "site/download/gitgit-1.0.16.apk", "site/download/gitgit-1.0.17.apk", "site/download/gitgit-1.0.18.apk", "site/download/gitgit-1.0.19.apk", "site/download/gitgit-1.0.20.apk", "site/download/gitgit-1.0.21.apk", "site/download/gitgit-1.0.22.apk", "site/download/gitgit-1.0.23.apk", "site/download/gitgit-1.0.24.apk", "site/download/gitgit-1.0.25.apk", "site/download/gitgit-1.0.26.apk", "site/download/gitgit-1.0.27.apk", "site/download/gitgit-1.0.28.apk", "site/download/gitgit-1.0.29.apk", "site/download/gitgit-1.0.30.apk", "site/download/gitgit-1.0.31.apk", "site/download/gitgit-1.0.32.apk", "site/download/gitgit-1.0.33.apk", "site/download/gitgit-1.0.34.apk", "site/download/gitgit-1.0.35.apk", "site/download/gitgit-1.0.36.apk", "site/download/gitgit-1.0.37.apk", "site/download/gitgit-1.0.38.apk", "site/download/gitgit-1.0.39.apk", "site/download/gitgit-1.0.40.apk", "site/download/gitgit-1.0.41.apk", "site/download/gitgit-1.0.42.apk", "site/download/gitgit-1.0.43.apk", "site/download/gitgit-1.0.44.apk", "site/download/gitgit-1.0.45.apk", "site/download/gitgit-1.0.46.apk", "site/download/gitgit-1.0.47.apk", "site/download/gitgit-1.0.48.apk", "site/download/gitgit-1.0.49.apk", "site/download/gitgit-1.0.50.apk", "site/download/gitgit-1.0.51.apk", "site/download/gitgit-1.0.52.apk", "site/download/gitgit-1.0.54.apk", "site/download/gitgit-1.0.55.apk", "site/download/gitgit-1.0.56.apk", "site/download/gitgit-1.0.57.apk", "site/download/gitgit-1.0.58.apk", "site/download/gitgit-1.0.59.apk", "site/download/gitgit-1.0.60.apk", "site/download/gitgit-1.0.53.apk",
     "scripts/shot-v288-smart.mjs", "scripts/shot-v289.mjs", "scripts/shot-v290.mjs", "scripts/shot-v291.mjs", "scripts/compare-v291.py", "scripts/shot-v292.mjs", "scripts/shot-tablet-clip.mjs", "scripts/compare-v292.py", "scripts/shot-v293.mjs", "scripts/compare-v293.py", "scripts/shot-v293-tree.mjs", "scripts/compare-v293-tree.py", "scripts/shot-v294.mjs", "scripts/shot-v295-search.mjs", "scripts/shot-widget.mjs", "scripts/shot-v296-rec.mjs", "scripts/shot-v297-topbar-rec.mjs", "scripts/shot-v298-hairline.mjs", "scripts/shot-v299-pager.mjs", "scripts/shot-v301-moose.mjs", "scripts/shot-v302-refresh-notice.mjs", "scripts/shot-v305-back.mjs", "scripts/make-update-notice-v5.py", "scripts/make-update-notice-v6.py", "scripts/shot-v304-partition.mjs", "scripts/shot-v304-loading-pager.mjs", "scripts/shot-v308-download.mjs", "scripts/shot-v307-floating.mjs", "scripts/shot-v306-scrubber.mjs", "scripts/shot-v298-changelog.mjs", "scripts/shot-v296-search.mjs", "scripts/shot-v296-loading.mjs", "scripts/shot-rotate.mjs", "scripts/shot-v309-topbar.mjs", "scripts/make-progress-v309.py", "scripts/shot-v310-thin-line-preview.mjs", "scripts/shot-v310-thin-line.mjs", "scripts/make-progress-v310.py", "scripts/repro-menu-ghost.mjs", "scripts/shot-v312-pager.mjs",
     # 2026-12-25 privacy cleanup: internal reviews, decision
     # logs and personal notes leave the public repo
@@ -421,6 +423,18 @@ remote_sha = fetch_tree_sha_map(parent_commit["tree"]["sha"], "remote")
 # lived in the repo forever, unreported. Report extras loudly
 # (never auto-delete: feed.json is Actions-owned, others may be
 # deliberate); add a tombstone to DELETED to remove one.
+# privacy gate: personal or decision-private terms never ship
+_PRIVACY_TERMS = ["松松", "李宜松", "songsong24", "SongSong0A0"]
+for _rel in FILES:
+    if _rel.endswith((".apk", ".png", ".wasm", ".jpg")):
+        continue
+    try:
+        _txt = open(_rel, encoding="utf-8", errors="ignore").read()
+    except OSError:
+        continue
+    for _term in _PRIVACY_TERMS:
+        if _term in _txt and _rel != "push_repo.py":
+            sys.exit(f"PUSH ABORTED: privacy term in {_rel}; fail closed")
 _remote_extra = sorted(set(remote_sha) - set(FILES) - set(DELETED)
                        - {"site/feed.json"})
 if _remote_extra:
