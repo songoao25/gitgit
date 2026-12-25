@@ -80,7 +80,8 @@ def check_leftover_state():
     print(f"clearing leftover pre-publish deploy state {st.get('phase')}")
     os.unlink(STATE)
 SITE = "https://gitgit.songsong.win"
-KNOWN_ARGS = {"--no-push", "--force-after-quota-review", "--allow-downgrade"}
+KNOWN_ARGS = {"--no-push", "--force-after-quota-review", "--allow-downgrade",
+              "--check-only"}
 LOCK_TIMEOUT_S = 30 * 60
 
 
@@ -579,6 +580,24 @@ def main():
     snapshot = site_snapshot(site_only=site_only)
     run(["node", "--experimental-vm-modules", "--no-warnings", "tests/guards.mjs"], timeout=60, label="guards (critical only)")
     check_snapshot(snapshot, "guards") if not site_only else None
+    if "--check-only" in args:
+        # Issue #30: check before deploy. Full behaviour + browser
+        # regression suite, then stop. Nothing is published, pushed
+        # or refreshed; the candidate that passes here is the exact
+        # tree a later deploy seals (snapshot hash printed for the
+        # approval record).
+        run(["node", "tests/browser-regressions.mjs"], timeout=60,
+            label="browser regressions")
+        run(["node", "tests/server-behavior.mjs"], timeout=300,
+            label="server behaviour")
+        run(["node", "tests/feed-logic.mjs"], timeout=120,
+            label="feed logic")
+        digest = hashlib.sha256(json.dumps(
+            snapshot, sort_keys=True).encode()).hexdigest()
+        print(f"CHECK-ONLY PASS v{ver} snapshot sha256={digest}")
+        print("nothing deployed or pushed; approve this snapshot, "
+              "then deploy without --check-only")
+        return
     refresh_feed()
     scan_site()
     # v191 staging seal: manifest = guarded snapshot + refreshed

@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: feed
@@ -59,6 +60,8 @@ jobs:
       - name: Validate pool quality
         run: node scripts/check-feed-pool.mjs site/feed.json /tmp/prev-feed.json
       - name: Commit if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- site/feed.json; then
             echo "feed.json unchanged"
@@ -66,20 +69,21 @@ jobs:
           fi
           git config user.name "gitgit-feed[bot]"
           git config user.email "gitgit-feed@users.noreply.github.com"
+          # Issue #30: feed publishes through its own branch + PR so
+          # main branch protection (PR required) never blocks the
+          # pool refresh and the bot never bypasses the code gate.
+          # Only site/feed.json changes; guards run on the PR and
+          # auto-merge lands it. Rollback = revert the merge commit.
+          git checkout -B feed-pool
           git add site/feed.json
           git commit -m "feed: hourly pool refresh"
-          # main moves often (deploy pushes); rebase+retry instead of
-          # failing the refresh on a non-fast-forward push.
-          # v185: exit inside ( ) only leaves the subshell — success
-          # used to loop 3x and still exit 1 (workflow恒红, real
-          # failures drowned). Break on success in the parent shell.
-          ok=0
-          for i in 1 2 3; do
-            if git pull --rebase origin main && git push; then ok=1; break; fi
-            git rebase --abort 2>/dev/null || true
-            sleep 10
-          done
-          [ "$ok" = 1 ] || exit 1
+          git push --force origin feed-pool
+          if ! gh pr view feed-pool --json number >/dev/null 2>&1; then
+            gh pr create --base main --head feed-pool \
+              --title "feed: hourly pool refresh" \
+              --body "Automated pool refresh. Only site/feed.json changes; guards must pass before auto-merge."
+          fi
+          gh pr merge feed-pool --auto --squash
       # v193 dead-man heartbeat: ping an external monitor (secret
       # FEED_HEARTBEAT_URL, e.g. healthchecks.io period 1h+grace 1h)
       # so a total GitHub-schedule death still alerts — no in-repo
