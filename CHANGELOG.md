@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v330 · 2026-12-25
+
+一、桌面版改本地构建，不跑 GitHub Actions，不耗额度。
+二、Desktop builds run locally, no GitHub Actions minutes used.
+
 ### v329 · 2026-12-25
 
 一、仓库彻底清理：历史安装包移出、隐私扫描门禁上线、多智能体协作协议入仓。
