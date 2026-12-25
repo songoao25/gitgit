@@ -5061,13 +5061,26 @@ async function loadFeedPool(force = false) {
       }).catch((e) => { throw e || taggedFeedError("network", "feed failed"); });
     } catch (raceErr) {
       const lastGood = await readLastGood();
-      if (!lastGood) throw raceErr;
+      /* A healthy pool already in memory is a degraded result, not
+         a failure to throw away: with Cache API / last-good
+         unavailable and every line down, callers that already
+         rebuilt their page (discover refresh) must still render
+         it. Only an absent/expired memory pool with no last-good
+         throws. The serving pool keeps its real generated_at and
+         carries the classified failure, so no caller can mistake
+         this for a fresh success. */
+      const before = feedPool &&
+        feedPoolAgeOk(Date.parse(feedPool.generated_at)) ? feedPool : null;
+      if (!before) feedPool = null; /* expired during the race */
+      if (!lastGood && !before) throw raceErr;
       /* applyPool's monotonic guard decides: an older last-good, or
          an equal-age downgraded one, leaves memory untouched and
          is not flagged as the serving pool. */
-      const before = feedPool;
-      const pool = applyPool(lastGood.data, lastGood.source); /* keep mirror downgrade */
-      if (pool !== before) pool.fromLastGood = true;
+      const pool = lastGood
+        ? applyPool(lastGood.data, lastGood.source) /* keep mirror downgrade */
+        : before;
+      if (lastGood && pool !== before) pool.fromLastGood = true;
+      pool.refreshFailed = { kind: feedErrorKind(raceErr), at: Date.now() };
       return pool;
     }
     const { value: data, id: feedLine } = raced;
@@ -5077,6 +5090,7 @@ async function loadFeedPool(force = false) {
        either surface — including at equal generation. */
     persistLastGood(data, feedLine);
     const pool = applyPool(data, feedLine);
+    delete pool.refreshFailed; /* a landed pool ends the degraded mark */
     /* v244 background freshness upgrade: site copy can lag the hourly
        raw pool between deploys; if >90min old, fetch raw behind the
        already-rendered first screen and swap the pool for the next
@@ -5734,6 +5748,9 @@ async function loadFeed(reset, opts = {}) {
       await loadFeedPool();
       if (feedPool?.fromLastGood) { /* #28 stale pool: say so once */
         feedPool.fromLastGood = false; toast(T.loadStalePool);
+      } else if (feedPool?.refreshFailed && !feedPool.refreshFailed.notified) {
+        /* degraded memory pool: say so once, classified, cards render */
+        feedPool.refreshFailed.notified = true; toast(T.loadStalePool);
       }
       if (auth.state !== "ready")
         await raceMs(ensureAuth(), 1500, null);
@@ -9406,6 +9423,12 @@ async function renderDiscover(force = false) {
   try {
     await loadFeedPool(force);
     if (dgen !== discoverGen) return; /* v180 stale render must not rebind */
+    if (force && feedPool?.refreshFailed && !feedPool.refreshFailed.notified) {
+      /* refresh failed but the memory pool renders below: classified
+         reason, never a silent pretend-fresh page */
+      feedPool.refreshFailed.notified = true;
+      toast(feedErrorText({ feedKind: feedPool.refreshFailed.kind }));
+    }
     const data = { items: feedPool.items };
     const byOwner = new Map();
     for (const it of data.items || []) {

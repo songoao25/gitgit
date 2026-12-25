@@ -119,11 +119,11 @@ ok("last-good pool persisted and read back with age cap", () => {
 const trustStart = app.indexOf("const THIRD_PARTY_FEED_LINES");
 const trustEnd = app.indexOf("function validPoolBranch");
 assert.ok(trustStart > 0 && trustEnd > trustStart, "trust block present");
-const { feedLineUntrusted, feedPoolShouldReplace,
+const { THIRD_PARTY_FEED_LINES, feedLineUntrusted, feedPoolShouldReplace,
   lastGoodShouldReplace } = new Function(
   app.slice(trustStart, trustEnd) +
-  "\nreturn { feedLineUntrusted, feedPoolShouldReplace," +
-  " lastGoodShouldReplace };")();
+  "\nreturn { THIRD_PARTY_FEED_LINES, feedLineUntrusted," +
+  " feedPoolShouldReplace, lastGoodShouldReplace };")();
 /* --- one pool contract, byte-identical in app.js and sw.js --- */
 const contractOf = (src, label) => {
   const a = src.indexOf("/* FEED-POOL-CONTRACT-BEGIN");
@@ -453,6 +453,75 @@ ok("wrangler environment gate passes", () => {
   assert.match(app, /feedPoolValidGen\(data\)/);
   assert.match(swSrcForContract, /feedPoolValidGen\(await res\.clone\(\)\.json\(\)\)/);
   n++; console.log("PASS pool contract matrix (app/SW identical block)");
+}
+
+/* --- degraded refresh: execute the shipped loadFeedPool itself.
+   A healthy pool already in memory must survive a forced refresh
+   where every line fails and Cache API / last-good is unavailable:
+   return that pool as an explicit degraded result (real
+   generated_at, classified failure), never throw it away and
+   never report the failure as a fresh success. --- */
+{
+  const poolStart = app.indexOf("async function loadFeedPool");
+  const poolEnd = app.indexOf("function hashNum", poolStart);
+  assert.ok(poolStart > 0 && poolEnd > poolStart, "loadFeedPool present");
+  const items = (tag) => Array.from({ length: 20 }, (_, k) => ({
+    full_name: `${tag}${k}/r${k}`, owner: `${tag}${k}`, name: `r${k}`,
+    stars: 1, forks: 0 }));
+  const genB = new Date(Date.now() - 10 * 60000).toISOString();
+  let mode = "ok";
+  const fetchTimeout = async () => {
+    if (mode === "down") throw new TypeError("Failed to fetch");
+    if (mode === "rate")
+      return { ok: false, status: 429, json: async () => ({}) };
+    return { ok: true, status: 200,
+      json: async () => ({ generated_at: genB, items: items("b") }) };
+  };
+  const makeLoader = () => new Function(
+    "feedPoolAgeOk", "feedPoolValidGen", "feedPoolShouldReplace",
+    "lastGoodShouldReplace", "feedLineUntrusted", "THIRD_PARTY_FEED_LINES",
+    "taggedFeedError", "pickFeedError", "feedErrorKind", "hedgeRace",
+    "fetchTimeout", "sanitizePoolItem", "netRoutePref", "routeRank",
+    "weakNet", "FEED_URLS", "MIRROR_PREFIXES", "caches", "navigator",
+    "let feedPool = null, feedPoolPromise = null," +
+    " feedPoolForceQueued = false;\n" +
+    app.slice(poolStart, poolEnd) +
+    "\nreturn loadFeedPool;")(
+    feedPoolAgeOk, feedPoolValidGen, feedPoolShouldReplace,
+    lastGoodShouldReplace, feedLineUntrusted, THIRD_PARTY_FEED_LINES,
+    taggedFeedError, pickFeedError, feedErrorKind, hedgeRace,
+    fetchTimeout, () => {}, () => "cn", (ids) => ids, () => false,
+    ["/feed.json", "https://gitgit.pages.dev/feed.json",
+     "https://raw.githubusercontent.com/songoao25/gitgit/main/site/feed.json"],
+    ["https://gh-proxy.com/"], undefined, { onLine: true });
+  const loadFeedPool = makeLoader();
+  const healthy = await loadFeedPool();
+  assert.equal(healthy.generated_at, genB);
+  assert.equal(healthy.refreshFailed, undefined, "success is not degraded");
+  mode = "down";
+  const degraded = await loadFeedPool(true);
+  assert.equal(degraded, healthy, "memory pool retained, not thrown away");
+  assert.equal(degraded.generated_at, genB, "real generated_at kept");
+  assert.equal(degraded.items[0].full_name, "b0/r0");
+  assert.equal(degraded.refreshFailed?.kind, "network",
+    "failure classification preserved");
+  assert.ok(Math.abs(Date.now() - degraded.refreshFailed.at) < 60000,
+    "failure time is the real attempt time");
+  mode = "rate";
+  const degradedRate = await loadFeedPool(true);
+  assert.equal(degradedRate, healthy);
+  assert.equal(degradedRate.refreshFailed?.kind, "rate",
+    "429 stays rate, not network");
+  mode = "ok";
+  const recovered = await loadFeedPool(true);
+  assert.equal(recovered.refreshFailed, undefined,
+    "next success clears the degraded mark");
+  /* cold start, nothing in memory, no last-good: still throws,
+     classified — degraded retention must not invent a pool */
+  mode = "down";
+  await assert.rejects(makeLoader()(true),
+    (e) => feedErrorKind(e) === "network");
+  n++; console.log("PASS forced refresh failure keeps healthy memory pool degraded");
 }
 
 console.log(`feed-resilience: ${n}/${n} PASS`);
