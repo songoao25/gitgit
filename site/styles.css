@@ -8222,7 +8222,7 @@ body.pager-active #feed{animation:none!important}
 @media (min-width:1024px){#detailRail{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--bg-deep)!important}#topbar{border-right:1px solid var(--border)}}
 
 /* v322 desktop sidebar: one download entry, actions in one row */
-@media (min-width:1024px){.topbar-shell .apk-top-btn{display:none!important}.topbar-shell .topbar-actions{display:flex;gap:8px;align-items:center}.topbar-shell #authBtn{flex:1}}
+@media (min-width:1024px){.topbar-shell .apk-top-btn{display:none!important}.topbar-shell .topbar-actions{display:flex;gap:8px;align-items:center}.topbar-shell #authBtn{flex:0 0 40px}}
 
 /* v323 topic hover: bg and fg together, never white on white */
 .topic-chip:hover,.topic-link[data-topic]:hover,.discover-chip[data-topic]:hover{background:var(--topic-bg-hover)!important;color:var(--topic-fg-hover)!important;border-color:transparent!important}
@@ -8263,3 +8263,5 @@ body.pager-active #feed{animation:none!important}
 @media (min-width:1024px){#authBtn{flex:0 0 40px!important;width:40px!important;height:40px!important;aspect-ratio:1;border-radius:50%!important}#authBtn img,#authBtn svg{width:40px!important;height:40px!important;border-radius:50%!important;object-fit:cover}}
 
 /* v338 avatar circle */
+
+/* v339 auth flex */

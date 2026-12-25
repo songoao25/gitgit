@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v339 · 2026-12-25
+
+一、删掉桌面账号椭圆按钮，头像正圆。
+二、Removed the desktop oval account button; avatar is a true circle.
+
 ### v338 · 2026-12-25
 
 一、桌面头像强制正圆，不再拉成椭圆。
