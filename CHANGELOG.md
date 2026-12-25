@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v336 · 2026-12-25
+
+一、动画弹簧加两秒半上限，Firefox 不再被页面拖慢。
+二、Spring animations capped at 2.5s so Firefox is no longer slowed by the page.
+
 ### v335 · 2026-12-25
 
 一、信息流看门狗：加载超过十秒自动恢复热门频道，不再卡死。

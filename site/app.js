@@ -867,10 +867,10 @@ function springAnimate(el, from, to, springName, apply) {
     last = now;
     const { x, v } = step(dt);
     apply(x);
-    if (Math.abs(x - to) > 0.001 || Math.abs(v) > 0.01) requestAnimationFrame(frame);
+    if ((Math.abs(x - to) > 0.001 || Math.abs(v) > 0.01) && now - springAnimate._t0 < 2500) requestAnimationFrame(frame);
     else apply(to);
   }
-  apply(from);
+  apply(from); springAnimate._t0 = performance.now();
   requestAnimationFrame(frame);
 }
 
@@ -1564,11 +1564,11 @@ function springSheetTo(target, velocity, springName, onDone) {
        (JS integrator state is no longer mutated by it) */
     const x = target === 0 && rawX < 0 ? rawX * 0.35 : rawX;
     applySheetY(x);
-    if (Math.abs(x - target) > 1.5 || Math.abs(v) > 30) requestAnimationFrame(frame);
+    if ((Math.abs(x - target) > 1.5 || Math.abs(v) > 30) && now - springSheetTo._t0 < 2500) requestAnimationFrame(frame);
     else { applySheetY(target);
       sheetState = target === 0 ? "open" : "closed"; onDone?.(); }
   }
-  requestAnimationFrame(frame);
+  springSheetTo._t0 = performance.now(); requestAnimationFrame(frame);
 }
 let sheetMode = "";
 let sheetScrollGen = 0; /* v180 keepScroll restore invalidates queued reset */
