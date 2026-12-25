@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v356",
+     "items": {
+      "zh": [
+       "加载圆圈真正转起来，不再是摆设。"
+      ],
+      "en": [
+       "Loading spinner actually spins."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v355",
      "items": {
       "zh": [
