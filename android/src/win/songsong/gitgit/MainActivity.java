@@ -734,20 +734,23 @@ public class MainActivity extends Activity {
        3) home root only: moveTaskToBack (system root behaviour --
           task and feed position survive, never finish()). */
     private void handleNativeBack() {
-        if (web == null) { moveTaskToBack(true); return; }
+        final WebView current = web;
+        if (current == null) { moveTaskToBack(true); return; }
         try {
-            web.evaluateJavascript(
+            current.evaluateJavascript(
                     "(window.__gitgitNativeBack&&window.__gitgitNativeBack())?'1':'0'",
                     v -> {
-                        if ("\"1\"".equals(v)) return;
-                        String u = web != null ? web.getUrl() : null;
-                        if (u != null && !u.contains("gitgit.songsong.win") && !u.contains("gitgit.pages.dev")) {
-                            web.loadUrl("https://gitgit.songsong.win/");
-                        } else if (web != null && web.canGoBack()) web.goBack();
+                        // A renderer restart can replace the WebView before JS replies.
+                        if (current != web || "\"1\"".equals(v)) return;
+                        String url = current.getUrl();
+                        if (url != null && !BackNavigation.isAppPage(url, HOST, MIRROR_HOST)) {
+                            current.loadUrl(HOME);
+                        } else if (current.canGoBack()) current.goBack();
                         else moveTaskToBack(true);
                     });
         } catch (Throwable t) {
-            if (web.canGoBack()) web.goBack();
+            if (current != web) return;
+            if (current.canGoBack()) current.goBack();
             else moveTaskToBack(true);
         }
     }
