@@ -50,11 +50,13 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
 - 隔离测试构建（编译期固定，不走运行时开关）：`GITGIT_TEST_ORIGIN=https://preview.example.test/ cargo build --locked --features test-origin`。
   该值必须 https（仅 loopback 允许 http）、裸 origin（不能带 path/query/userinfo）；test-origin 构建不运行 updater。
   loopback http origin 也必须被 `is_app_origin` 接受（按 home origin 完整比对，不再硬编码 https），否则本地受控 fixture 无法在窗口里实测。
+  `is_app_origin` 同时要求 scheme 与 home 一致，`blob:` 等包装 URL 不放行。
 - `GITGIT_DESKTOP_NO_UPDATE=1` 可关闭更新检查。
 - `on_navigation` 只放行同 origin 站内页 + github.com 的精确登录路径（`/login`、`/login/...`、`/session`、`/sessions`、`/sessions/...`），必须 https 默认端口；
   自动导航到外站一律拒绝，不会打开系统浏览器。外链只有在实际可信链接点击时，由注入脚本把该链接规范化后的精确目标 URL 和点击时间放进闭包（1500ms 内有效、读一次即清空；
   非链接点击、合成 click、页面写 `window.__gitgitTrustedClickAt` 都不产生 grant）；`on_new_window` 通过不可写/不可配置的 `__gitgitTakeExternalClick()` 取一次 grant，
   Rust 侧再用精确 URL + Rust 时钟新鲜度 + 安全外链策略判定，匹配才经 opener 打开。`target=_blank` 外链照常由浏览器默认行为触发并走同一校验；站内页与 GitHub 登录走 InApp 导航，不经系统浏览器。
+  桥接脚本在 document start 捕获原生 `window.open`/`URL`/`Date.now` 与 `Event`/`Node`/`Element`/`HTMLAnchorElement` 的 getter/方法，页面后续改原型不能伪造被点击链接。
   仅 http/https（含 host、无 credentials）；file:/data:/javascript:/自定义 scheme、带 credentials 的 URL、自动 window.open 全部拒绝。
 - 日志只打 origin（或 scheme），不打印 path/query/fragment；更新 / 下载失败也先 redact URL。
 - `tauri.conf.json` 没有 capability，`withGlobalTauri` 默认关：远程页面没有 Tauri 命令权限，插件只在 Rust 侧用。
@@ -70,7 +72,7 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
   `/api/auth/me?mode=identity` 返回 @songoao25。重启应用后仍是登录态（卡片 12 张 + 头像）。
 - 设置 → Sign out → `/api/auth/me` user=null，按钮变 Sign in；再重启应用仍是匿名，首页卡片正常。
 - 更新检查 404：只写日志，应用照常开（失败不挡）。
-- `cargo test --locked`：10 条 URL/环境/外链 grant 策略单测通过（同 origin、伪造 host、非默认端口、github 路径误判、危险 scheme、credentials、自动导航拒绝、new-window 路由、test-origin 隔离、精确一次性外链 grant）；`node --test desktop/tests/link_bridge.test.mjs` 10 条注入脚本行为测试通过。
+- `cargo test --locked`：10 条 URL/环境/外链 grant 策略单测通过（同 origin、伪造 host、非默认端口、github 路径误判、危险 scheme、credentials、blob 包装 URL、自动导航拒绝、new-window 路由、test-origin 隔离、精确一次性外链 grant）；`node --test desktop/tests/link_bridge.test.mjs` 14 条注入脚本行为测试通过（含 DOM/Event 原型篡改反例）。
 
 ## 外链门禁复核（2026-12-26，沙箱：macOS 15.7.1 arm64 / Rust 1.101.0）
 
@@ -78,6 +80,7 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
 - 修复后自动化：`cargo test --locked` 10 passed；`node --test desktop/tests/link_bridge.test.mjs` 10 passed（执行真实注入脚本，覆盖非链接点击/合成点击/写全局/改 Date.now/换 URL 构造器/`_blank` 与普通外链/内部链接/危险 scheme，断言 grant 行为与一次性消费）。
 - 真实窗口（test-origin fixture `http://127.0.0.1:8791`，真实 WKWebView + Rust）：窗口加载 fixture 正常（沙箱截图）；页面无点击写 `__gitgitTrustedClickAt` 并 `window.open` 外站、以及写 `Number.MAX_SAFE_INTEGER` + 冻结 `Date.now` 后 `window.open` 外站，均被 Rust 拒绝（日志 `blocked window.open ... (no click url)`），外部 origin 服务器无请求；页面 `location.href` 去外站被 `on_navigation` 拒绝（日志 `blocked navigation`），外部 origin 无请求。
 - 未验（环境受限）：本机 macOS 会话当时处于锁屏（`CGSessionScreenIsLocked=1`、前台为 loginwindow），OS 级真实鼠标点击矩阵（可信外链点击放行一次、非链接点击拦截、点 A 后开 B 拦截、GitHub 登录链接 InApp 导航、系统浏览器实际打开）未能实跑，需在解锁会话/真机复测；Windows 仍未验证。
+- 已知边界：同进程同 world 的点击门禁无法防点击劫持（透明覆盖链接、pointerdown 时改真实 href 等）；iframe 内链接、`<area>`/SVG 链接、中键 auxclick 不产生 grant（当前站点无这类外链）。
 
 ## 已知阻断（不是这条分支的代码）
 

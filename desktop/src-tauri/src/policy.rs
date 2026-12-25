@@ -72,10 +72,11 @@ impl Policy {
         if !url.username().is_empty() || url.password().is_some() {
             return false;
         }
-        // The home origin carries the scheme (production is https-only; the
-        // isolated test build may use loopback http).  Comparing the full
-        // origin keeps both schemes, hosts and ports exact.
-        url.origin().ascii_serialization() == self.home_origin
+        // Require the same scheme explicitly: url::Url reports an inner
+        // https/http origin for `blob:` URLs, which must never count as the
+        // app origin.  The home origin then keeps host and port exact.
+        url.scheme() == self.home.scheme()
+            && url.origin().ascii_serialization() == self.home_origin
     }
 
     /// Same-origin site pages plus the exact GitHub login/session paths
@@ -210,6 +211,7 @@ mod tests {
         assert!(!p.allows_in_app(&u("https://user:pass@gitgit.songsong.win/")));
         assert!(!p.allows_in_app(&u("https://gitgit.pages.dev/")));
         assert!(!p.allows_in_app(&u("tauri://localhost/")));
+        assert!(!p.allows_in_app(&u("blob:https://gitgit.songsong.win/abc")));
     }
 
     #[test]
@@ -357,6 +359,7 @@ mod tests {
         assert!(loopback.allows_in_app(&u("http://127.0.0.1:8787/@x?y=1")));
         assert!(!loopback.allows_in_app(&u("http://127.0.0.1:8788/")));
         assert!(!loopback.allows_in_app(&u("https://127.0.0.1:8787/")));
+        assert!(!loopback.allows_in_app(&u("blob:http://127.0.0.1:8787/abc")));
         assert!(Policy::for_test("http://localhost:8787/").is_ok());
         assert!(Policy::for_test("http://example.test/").is_err());
         assert!(Policy::for_test("https://example.test/path").is_err());
