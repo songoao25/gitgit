@@ -4900,24 +4900,25 @@ async function loadFeedPool(force = false) {
        cold start with all lines down still renders the previous
        pool instead of an error card. Public pool bytes only. */
     const LAST_GOOD_MAX_AGE_MS = 7 * 24 * 3600000;
-    const persistLastGood = (data) => {
+    const persistLastGood = (data, source) => {
       try {
         if (typeof caches === "undefined") return;
-        caches.open("gitgit-feed").then((c) => c.put("/feed.json",
+        caches.open("gitgit-feed").then((c) => c.put("/__last-good/feed.json",
           new Response(JSON.stringify(data), { headers: {
-            "Content-Type": "application/json" } }))).catch(() => {});
+            "Content-Type": "application/json",
+            "X-GitGit-Source": source || "unknown" } }))).catch(() => {});
       } catch { /* cache is best-effort */ }
     };
     const readLastGood = async () => {
       try {
         if (typeof caches === "undefined") return null;
         const cache = await caches.open("gitgit-feed");
-        const hit = await cache.match("/feed.json");
+        const hit = await cache.match("/__last-good/feed.json");
         if (!hit) return null;
         const data = validateFeed(await hit.json());
         if (Date.now() - Date.parse(data.generated_at) > LAST_GOOD_MAX_AGE_MS)
           return null;
-        return data;
+        return { data, source: hit.headers.get("X-GitGit-Source") || "unknown" };
       } catch { return null; }
     };
     let raced;
@@ -4934,7 +4935,8 @@ async function loadFeedPool(force = false) {
           Date.now() - Date.parse(d.generated_at) < 2 * 3600000,
         fallback: (rej) => {
           const pools = rej.filter((x) => x.value?.items);
-          if (!pools.length) throw taggedFeedError("network", "feed failed");
+          if (!pools.length) { const e = rej.find((x) => x.error)?.error;
+            throw e?.kind ? e : taggedFeedError("network", "feed failed"); }
           return pools.sort((a, b) =>
             Date.parse(b.value.generated_at) -
             Date.parse(a.value.generated_at))[0];
@@ -4943,12 +4945,12 @@ async function loadFeedPool(force = false) {
     } catch (raceErr) {
       const lastGood = await readLastGood();
       if (!lastGood) throw raceErr;
-      const pool = applyPool(lastGood, "feed-site");
+      const pool = applyPool(lastGood.data, lastGood.source); /* keep mirror downgrade */
       pool.fromLastGood = true;
       return pool;
     }
     const { value: data, id: feedLine } = raced;
-    persistLastGood(data);
+    persistLastGood(data, feedLine);
     const pool = applyPool(data, feedLine);
     /* v244 background freshness upgrade: site copy can lag the hourly
        raw pool between deploys; if >90min old, fetch raw behind the
@@ -5471,7 +5473,7 @@ async function loadFeed(reset, opts = {}) {
      batch has rendered. Clearing first meant any failure (network,
      429, bad pool, render fault) replaced a working feed with an
      error card — the reported "was fine, then no connection". */
-  const keepCards = !!feedEl.querySelector(".card[data-full]");
+  const keepCards = reset && !!feedEl.querySelector(".card[data-full]"); /* append never clears */
   /* v177: a queued reset stales the in-flight load immediately, so
      its late return cannot append the old channel's cards first.
      v189: queue keeps opts (keep!) and the caller promise resolves
@@ -5705,7 +5707,7 @@ async function loadFeed(reset, opts = {}) {
       catch (e) { throw taggedFeedError("render", "card render failed"); }
     });
     feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-    if (keepCards) { resetFeedWindow(); clearFeedCards(); } /* v183+v189 */
+    if (reset && keepCards) { resetFeedWindow(); clearFeedCards(); } /* v183+v189 */
     items.forEach((it, i) => {
       rendered.add(it.full_name);
       itemByFull.set(it.full_name, it);
