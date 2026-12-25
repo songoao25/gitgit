@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v323 · 2026-12-25
+
+一、智能卡话题标签悬停不再变空白，底色与文字一起变。
+二、Smart card topic chips no longer go blank on hover; background and text change together.
+
 ### v322 · 2026-12-25
 
 一、桌面侧边栏排版：安卓下载只留一个入口，搜索与登录一行排齐，不再挤成补丁。

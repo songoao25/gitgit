@@ -8223,3 +8223,6 @@ body.pager-active #feed{animation:none!important}
 
 /* v322 desktop sidebar: one download entry, actions in one row */
 @media (min-width:1024px){.topbar-shell .apk-top-btn{display:none!important}.topbar-shell .topbar-actions{display:flex;gap:8px;align-items:center}.topbar-shell #authBtn{flex:1}}
+
+/* v323 topic hover: bg and fg together, never white on white */
+.topic-chip:hover,.topic-link[data-topic]:hover,.discover-chip[data-topic]:hover{background:var(--topic-bg-hover)!important;color:var(--topic-fg-hover)!important;border-color:transparent!important}
