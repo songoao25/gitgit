@@ -4,6 +4,16 @@
 
 ## 网页版 / Web
 
+### v341 · 2026-12-25
+
+一、左上角返回按钮可点区域和层级修复，安卓版同步生效。
+二、Top-left back button tap target and layering fixed, Android included.
+
+### v340 · 2026-12-25
+
+一、桌面右侧栏跟随混色，不再白一块。
+二、Desktop right rail follows the ambient tint instead of staying white.
+
 ### v339 · 2026-12-25
 
 一、删掉桌面账号椭圆按钮，头像正圆。

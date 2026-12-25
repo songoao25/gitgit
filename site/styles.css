@@ -8265,3 +8265,7 @@ body.pager-active #feed{animation:none!important}
 /* v338 avatar circle */
 
 /* v339 auth flex */
+@media (min-width:1024px){#detailRail{background:transparent!important}}
+/* v340 rail ambient */
+#backPill{position:relative;z-index:60;pointer-events:auto!important;min-width:44px;min-height:44px}
+/* v341 back pill tappable */
