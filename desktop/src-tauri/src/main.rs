@@ -109,41 +109,97 @@ fn spawn_update_check(handle: AppHandle) {
 /// watchdog also counts the allowed navigation from `on_navigation`.
 const LOAD_ERROR_AFTER_MS: i64 = 8000;
 
+/// A navigation the policy allowed but that has not committed
+/// (didCommitNavigation = PageLoadEvent::Started) yet. Only uncommitted
+/// navigations may be replaced by the watchdog: once a page has committed
+/// the user can see it, so slow images or subresources must never be
+/// treated as a connection error (that would break OAuth and in-app state).
+#[derive(Default)]
+struct PendingNav {
+    generation: u64,
+    url: String,
+    started_ms: i64,
+}
+
 #[derive(Default)]
 struct LoadWatch {
-    navigating_since: Option<i64>,
-    committing_since: Option<i64>,
-    error_shown: bool,
+    generation: u64,
+    pending: Option<PendingNav>,
+    /// URL of the committed page of the current generation (cleared on finish).
+    committed_url: Option<String>,
+    /// Last generation for which the native error page was shown.
+    error_generation: u64,
+    /// Exact data: URL the watchdog is about to navigate to. Only that exact
+    /// URL is accepted by on_navigation, and only once.
+    error_page: Option<String>,
+}
+
+fn same_url(a: &str, b: &str) -> bool {
+    match (Url::parse(a), Url::parse(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => a == b,
+    }
 }
 
 impl LoadWatch {
-    fn note_navigation(&mut self, now: i64) {
-        self.navigating_since = Some(now);
-        self.committing_since = None;
-        self.error_shown = false;
+    fn note_navigation(&mut self, url: &str, now: i64) {
+        self.generation += 1;
+        self.pending = Some(PendingNav {
+            generation: self.generation,
+            url: url.to_string(),
+            started_ms: now,
+        });
+        self.committed_url = None;
+        self.error_page = None;
     }
-    fn note_commit(&mut self, now: i64) {
-        self.navigating_since = None;
-        self.committing_since = Some(now);
-    }
-    fn note_finished(&mut self) {
-        self.navigating_since = None;
-        self.committing_since = None;
-        self.error_shown = false;
-    }
-    /// True exactly once per failed navigation attempt.
-    fn should_show_error(&mut self, now: i64, budget_ms: i64) -> bool {
-        if self.error_shown {
-            return false;
+    /// PageLoadEvent::Started = didCommitNavigation: the page is now shown.
+    fn note_started(&mut self, url: &str) {
+        if let Some(p) = &self.pending {
+            if same_url(&p.url, url) {
+                self.committed_url = Some(url.to_string());
+                self.pending = None;
+            }
         }
-        let since = self.committing_since.or(self.navigating_since);
-        let overdue = since.map(|t| now.saturating_sub(t) >= budget_ms).unwrap_or(false);
-        if overdue {
-            self.error_shown = true;
-            self.navigating_since = None;
-            self.committing_since = None;
+    }
+    fn note_finished(&mut self, url: &str) {
+        if self.pending.as_ref().is_some_and(|p| same_url(&p.url, url)) {
+            self.pending = None;
         }
-        overdue
+        if self.committed_url.as_deref().is_some_and(|c| same_url(c, url)) {
+            self.committed_url = None;
+        }
+    }
+    /// The generation whose allowed navigation has not committed in time.
+    fn overdue(&self, now: i64, budget_ms: i64) -> Option<u64> {
+        match &self.pending {
+            Some(p) if now.saturating_sub(p.started_ms) >= budget_ms => Some(p.generation),
+            _ => None,
+        }
+    }
+    /// Main-thread re-check right before navigating to the error page. Fails
+    /// if a newer navigation started, the page committed, or it finished.
+    /// Clears pending so the error page load itself cannot re-trigger the watchdog.
+    fn confirm_error(&mut self, generation: u64) -> bool {
+        let same = self
+            .pending
+            .as_ref()
+            .is_some_and(|p| p.generation == generation);
+        if same {
+            self.pending = None;
+            self.error_generation = generation;
+        }
+        same
+    }
+    fn set_error_page(&mut self, url: String) {
+        self.error_page = Some(url);
+    }
+    fn take_error_page(&mut self, url: &Url) -> bool {
+        if self.error_page.as_deref() == Some(url.as_str()) {
+            self.error_page = None;
+            true
+        } else {
+            false
+        }
     }
 }
 
@@ -181,32 +237,42 @@ small{{display:block;color:#64748b;margin-top:16px}}
     format!("data:text/html;charset=utf-8,{}", percent_encode(&page))
 }
 
-/// The only non-app URL the main window may navigate to: our own static
-/// error page (an opaque-origin data: document, no Tauri commands).
-fn is_load_error_page(url: &Url) -> bool {
-    url.scheme() == "data" && url.as_str().contains("gitgit-load-error")
-}
-
-/// Watches for a navigation that never commits or never finishes, and shows
-/// the retry page inside the window (there is no Tauri load-failure event).
+/// Watches allowed navigations that never commit and only then shows the
+/// static retry page. The re-check and the navigation both run on the main
+/// thread, so a just-committed page or a newly started navigation cannot be
+/// raced by the watchdog thread.
 fn spawn_load_watchdog(state: Arc<Mutex<LoadWatch>>, handle: AppHandle, home: Url) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(500));
-        let Some(_) = handle.get_webview_window("main") else {
+        if handle.get_webview_window("main").is_none() {
             break;
-        };
+        }
         let overdue = state
             .lock()
-            .map(|mut s| s.should_show_error(now_ms(), LOAD_ERROR_AFTER_MS))
-            .unwrap_or(false);
-        if overdue {
-            eprintln!("gitgit: load timed out; showing retry page");
-            if let Some(w) = handle.get_webview_window("main") {
+            .map(|s| s.overdue(now_ms(), LOAD_ERROR_AFTER_MS))
+            .unwrap_or(None);
+        let Some(generation) = overdue else { continue };
+        let state = state.clone();
+        let main_handle = handle.clone();
+        let home = home.clone();
+        let _ = handle.run_on_main_thread(move || {
+            let confirmed = state
+                .lock()
+                .map(|mut s| s.confirm_error(generation))
+                .unwrap_or(false);
+            if !confirmed {
+                return;
+            }
+            if let Some(w) = main_handle.get_webview_window("main") {
                 if let Ok(url) = Url::parse(&load_error_page_url(&home)) {
+                    if let Ok(mut s) = state.lock() {
+                        s.set_error_page(url.as_str().to_string());
+                    }
+                    eprintln!("gitgit: navigation did not commit in time; showing retry page");
                     let _ = w.navigate(url);
                 }
             }
-        }
+        });
     });
 }
 
@@ -234,7 +300,7 @@ fn main() {
             let error_home = home.clone();
             let load_state = Arc::new(Mutex::new(LoadWatch::default()));
             if let Ok(mut state) = load_state.lock() {
-                state.note_navigation(now_ms());
+                state.note_navigation(home.as_str(), now_ms());
             }
             let nav_load_state = load_state.clone();
             let page_load_state = load_state.clone();
@@ -245,13 +311,17 @@ fn main() {
                 .min_inner_size(380.0, 600.0)
                 .initialization_script(LINK_BRIDGE_SCRIPT)
                 .on_navigation(move |url| {
-                    let error_page = is_load_error_page(url);
-                    let ok = error_page || navigation_allowed(url, &nav_policy);
+                    let error_page = nav_load_state
+                        .lock()
+                        .map(|mut s| s.take_error_page(url))
+                        .unwrap_or(false);
+                    if error_page {
+                        return true;
+                    }
+                    let ok = navigation_allowed(url, &nav_policy);
                     if ok {
-                        if !error_page {
-                            if let Ok(mut state) = nav_load_state.lock() {
-                                state.note_navigation(now_ms());
-                            }
+                        if let Ok(mut state) = nav_load_state.lock() {
+                            state.note_navigation(url.as_str(), now_ms());
                         }
                     } else {
                         eprintln!("gitgit: blocked navigation to {}", safe_target(url));
@@ -261,12 +331,12 @@ fn main() {
                 .on_page_load(move |_window, payload| match payload.event() {
                     PageLoadEvent::Started => {
                         if let Ok(mut state) = page_load_state.lock() {
-                            state.note_commit(now_ms());
+                            state.note_started(payload.url().as_str());
                         }
                     }
                     PageLoadEvent::Finished => {
                         if let Ok(mut state) = page_load_state.lock() {
-                            state.note_finished();
+                            state.note_finished(payload.url().as_str());
                         }
                     }
                 })
@@ -310,47 +380,121 @@ fn main() {
 #[cfg(test)]
 mod load_watch_tests {
     use super::{LoadWatch, LOAD_ERROR_AFTER_MS};
+    use tauri::Url;
+
+    const APP: &str = "https://gitgit.songsong.win/";
+    const APP2: &str = "https://gitgit.songsong.win/discover";
+    const OAUTH: &str = "https://github.com/login";
 
     #[test]
-    fn normal_navigation_commit_and_finish_within_budget_never_shows_error() {
+    fn a_committed_page_is_never_replaced_even_if_resources_are_slow() {
         let mut w = LoadWatch::default();
-        w.note_navigation(1_000);
-        assert!(!w.should_show_error(1_000 + LOAD_ERROR_AFTER_MS - 1, LOAD_ERROR_AFTER_MS));
-        w.note_commit(2_000);
-        assert!(!w.should_show_error(4_000, LOAD_ERROR_AFTER_MS));
-        w.note_finished();
-        assert!(!w.should_show_error(100_000, LOAD_ERROR_AFTER_MS));
+        w.note_navigation(OAUTH, 1_000);
+        w.note_started(OAUTH);
+        assert_eq!(w.overdue(1_000 + LOAD_ERROR_AFTER_MS * 100, LOAD_ERROR_AFTER_MS), None);
+        w.note_finished(OAUTH);
+        assert_eq!(w.overdue(1_000 + LOAD_ERROR_AFTER_MS * 100, LOAD_ERROR_AFTER_MS), None);
     }
 
     #[test]
-    fn refused_navigation_that_never_commits_shows_error_once() {
+    fn a_navigation_that_never_commits_is_overdue_once_budget_passes() {
         let mut w = LoadWatch::default();
-        w.note_navigation(1_000);
-        assert!(!w.should_show_error(1_000 + LOAD_ERROR_AFTER_MS - 1, LOAD_ERROR_AFTER_MS));
-        assert!(w.should_show_error(1_000 + LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS));
-        assert!(!w.should_show_error(10_000, LOAD_ERROR_AFTER_MS), "shown at most once per attempt");
+        w.note_navigation(APP, 1_000);
+        assert_eq!(w.overdue(1_000 + LOAD_ERROR_AFTER_MS - 1, LOAD_ERROR_AFTER_MS), None);
+        let g = w.overdue(1_000 + LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS).unwrap();
+        assert!(w.confirm_error(g));
+        assert_eq!(w.overdue(10_000_000, LOAD_ERROR_AFTER_MS), None, "shown once");
+        assert!(!w.confirm_error(g), "cannot confirm twice");
     }
 
     #[test]
-    fn commit_without_finish_shows_error_and_retry_rearms() {
+    fn a_late_started_or_finished_from_an_older_url_is_ignored() {
         let mut w = LoadWatch::default();
-        w.note_navigation(0);
-        w.note_commit(50);
-        assert!(!w.should_show_error(50 + LOAD_ERROR_AFTER_MS - 1, LOAD_ERROR_AFTER_MS));
-        assert!(w.should_show_error(50 + LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS));
-        w.note_navigation(100_000);
-        assert!(w.should_show_error(100_000 + LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS), "retry failure shows again");
-        w.note_navigation(200_000);
-        w.note_commit(200_100);
-        w.note_finished();
-        assert!(!w.should_show_error(300_000, LOAD_ERROR_AFTER_MS));
+        w.note_navigation(APP, 1_000);
+        w.note_navigation(APP2, 1_100);
+        w.note_started(APP);
+        assert_eq!(w.overdue(1_100 + LOAD_ERROR_AFTER_MS - 1, LOAD_ERROR_AFTER_MS), None);
+        let g = w.overdue(1_100 + LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS).expect("B is still pending");
+        w.note_finished(APP);
+        assert!(w.confirm_error(g), "old Finished must not clear the new navigation timer");
     }
 
     #[test]
-    fn error_page_shows_when_no_navigation_was_noted_at_all() {
+    fn a_finish_at_the_same_moment_wins_over_the_timeout() {
         let mut w = LoadWatch::default();
-        assert!(!w.should_show_error(0, LOAD_ERROR_AFTER_MS));
-        w.note_navigation(1_000);
-        assert!(w.should_show_error(1_000 + LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS));
+        w.note_navigation(APP, 1_000);
+        w.note_started(APP);
+        w.note_finished(APP);
+        assert_eq!(w.overdue(1_000 + LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS), None);
+        let g = w.generation;
+        assert!(!w.confirm_error(g), "main-thread re-check sees the finished page");
+    }
+
+    #[test]
+    fn an_error_page_is_allowed_exactly_once_by_exact_url() {
+        let mut w = LoadWatch::default();
+        w.note_navigation(APP, 0);
+        let g = w.overdue(LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS).unwrap();
+        assert!(w.confirm_error(g));
+        let data = "data:text/html;charset=utf-8,<html>gitgit-load-error</html>";
+        let url = Url::parse(data).unwrap();
+        assert!(!w.take_error_page(&url), "not allowed before the watchdog sets it");
+        w.set_error_page(url.as_str().to_string());
+        assert!(w.take_error_page(&url), "exact generated page allowed once");
+        assert!(!w.take_error_page(&url), "second use denied");
+        for forged in [
+            "data:text/html;charset=utf-8,<html>gitgit-load-error attacker</html>",
+            "data:text/html,gitgit-load-error",
+            "data:text/html;charset=utf-8,<html>other</html>",
+        ] {
+            assert!(!w.take_error_page(&Url::parse(forged).unwrap()), "marker alone is not enough");
+        }
+    }
+
+    #[test]
+    fn error_page_itself_does_not_rearm_and_a_retry_rearms() {
+        let mut w = LoadWatch::default();
+        w.note_navigation(APP, 0);
+        let g = w.overdue(LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS).unwrap();
+        assert!(w.confirm_error(g));
+        w.note_started("data:text/html;charset=utf-8,x");
+        w.note_finished("data:text/html;charset=utf-8,x");
+        assert_eq!(w.overdue(LOAD_ERROR_AFTER_MS * 5, LOAD_ERROR_AFTER_MS), None, "no recursion");
+        w.note_navigation(APP, 100_000);
+        assert_eq!(w.overdue(100_000 + LOAD_ERROR_AFTER_MS - 1, LOAD_ERROR_AFTER_MS), None);
+        assert!(w.overdue(100_000 + LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS).is_some(), "retry failing again is caught");
+    }
+
+    #[test]
+    fn an_in_app_navigation_after_a_loaded_page_that_never_commits_is_caught() {
+        let mut w = LoadWatch::default();
+        w.note_navigation(APP, 0);
+        w.note_started(APP);
+        w.note_finished(APP);
+        w.note_navigation(APP2, 10_000);
+        assert_eq!(w.overdue(10_000 + LOAD_ERROR_AFTER_MS - 1, LOAD_ERROR_AFTER_MS), None);
+        assert!(w.overdue(10_000 + LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS).is_some());
+        w.note_navigation(APP2, 20_000);
+        w.note_started(APP2);
+        w.note_finished(APP2);
+        assert_eq!(w.overdue(1_000_000, LOAD_ERROR_AFTER_MS), None);
+    }
+
+    #[test]
+    fn a_delayed_commit_inside_the_budget_is_not_an_error() {
+        let mut w = LoadWatch::default();
+        w.note_navigation(OAUTH, 0);
+        assert_eq!(w.overdue(LOAD_ERROR_AFTER_MS - 1, LOAD_ERROR_AFTER_MS), None);
+        w.note_started(OAUTH);
+        assert_eq!(w.overdue(LOAD_ERROR_AFTER_MS * 10, LOAD_ERROR_AFTER_MS), None);
+        w.note_finished(OAUTH);
+    }
+
+    #[test]
+    fn urls_compare_after_normalisation() {
+        let mut w = LoadWatch::default();
+        w.note_navigation("https://gitgit.songsong.win", 0);
+        w.note_started("https://gitgit.songsong.win/");
+        assert_eq!(w.overdue(LOAD_ERROR_AFTER_MS, LOAD_ERROR_AFTER_MS), None);
     }
 }

@@ -22,9 +22,8 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
 - `tauri.conf.json` 的 `app.windows` 置空，窗口改在 `setup` 里用 `WebviewWindowBuilder` 创建，
   `WebviewUrl::External("https://gitgit.songsong.win/")` **加载线上站点 origin**（不是 tauri:// 打包页），
   相对 API、`__Host-` 会话 cookie、OAuth 回调就都活过来了。`frontendDist` 保留只为构建通过。
-- 导航：gitgit.songsong.win / gitgit.pages.dev 和 github.com 的 /login /session 留在应用内（OAuth 要回写 cookie）；
-  其他外部链接走系统浏览器（tauri-plugin-opener）。`target=_blank`：站内链接回主窗口 navigate，站外走系统浏览器。
-- 更新：`download_and_install` 成功后 `app.restart()`；检查和安装失败写 stderr，不挡窗口。
+- 导航（旧版描述，当前策略见下面「环境与 URL 策略」）：in-app 只放 `https://gitgit.songsong.win/` 同 origin + github.com 精确登录路径；`pages.dev` 不再是 in-app。外链只认可信链接点击的一次性 grant 经 tauri-plugin-opener 开系统浏览器；自动导航/自动弹窗拒绝。
+- 更新（旧版描述，当前见下）：检查/安装失败写 stderr（redact）；安装成功不自动重启，只改标题为 `update ready, restart to apply`；test-origin 不跑 updater。
 - `Cargo.lock` 入库；`desktop/.gitignore` 忽略 src-tauri/target 与 src-tauri/gen。
 
 ## 构建
@@ -87,10 +86,18 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
 
 - **`target=_blank` 外链点击曾无反应**（Grok 在 40d3b3f 上复现）：macOS WKWebView 的默认 `_blank` 新窗口路径没有走到 `on_new_window`（stderr 无 open/block）。修法：桥接 click 对所有外链（含 `_blank`）统一 `preventDefault()` → 原生 `window.open(href, "_blank", "noopener")`，与已验过的普通外链同一路径；仍由 Rust 精确 URL + 一次性 grant 校验。
   - 真实窗口验证（test-origin fixture，解锁会话 + CGEvent 真实鼠标点击）：点 `target=_blank` 的 ALLOWED A → 日志 `open external http://127.0.0.1:8792`，ext 服务器收到 `/opened-allowed`。
-- **origin 不可达时白屏无提示** → 新增 `LoadWatch` 看门狗（`main.rs`）：`on_navigation` 放行后计时（Tauri 只在 didCommit 才发 Started；连接被拒不会 commit），8s 内未 commit / 未 Finished → 窗口内显示静态错误页（`无法连接到 gitgit` + 重试按钮）。错误页是 data: URL，`on_navigation` 只对带 `gitgit-load-error` 标记的 data: URL 放行（opaque origin，无 Tauri 命令）；「重试」= `location.href = home`，再失败会再次触发看门狗。成功加载/正常导航时看门狗不动作。
+- **origin 不可达时白屏无提示** → 新增 `LoadWatch` 看门狗（`main.rs`）：`on_navigation` 放行后计时（Tauri 只在 didCommit 才发 Started；连接被拒不会 commit），8s 内未 commit → 窗口内显示静态错误页（`无法连接到 gitgit` + 重试按钮）。错误页是 data: URL；「重试」= `location.href = home`。**初版把「commit 后 8s 未 Finished」也算失败、且只凭 marker 放行 data: URL；GPT-REVIEW e9b6af0 指出这会误伤慢资源和放宽 data URL；已按下一节收紧。**
   - 真实窗口验证：停 8791 冷启动 → 出现错误页（截图）；启 8791 后真实点击「重试」→ fixture 加载成功（server 收到 `/`、`/bridge-probe…`）；再停 8791 点重试 → 8s 后错误页再次出现（两次 `load timed out`）。
   - 自动化：`cargo test --locked` 14 passed（新增 4 条 LoadWatch 单测）；`node --test desktop/tests/link_bridge.test.mjs` 14 passed（`_blank` 改走 window.open 的断言）。
   - 未验：已加载页面上点站内链接时 origin 断开的这条具体路径（同一套看门狗逻辑，未单独实跑）；真机 / Windows。
+
+## GPT-REVIEW e9b6af0 后的修正（2026-12-26）
+
+- **错误页放行只认原生写下的精确 URL**：`on_navigation` 只接受 `LoadWatch.error_page` 中由看门狗在超时那一刻写入的**精确 data: URL**，`take_error_page` 比对 `Url::as_str()` 且用一次即清；任意带 marker 的 data: URL 会被拒。真实窗口负向验证：页面脚本 `location.href='data:text/html;…gitgit-load-error…'` → 日志 `blocked navigation to data: (redacted)`，窗口仍显示原 SAFE PAGE。
+- **看门狗只抓「未 commit 的导航」**：`PendingNav {generation, url, started_ms}`；`on_navigation` 每次放行递增 generation；`PageLoadEvent::Started`（didCommit）必须 URL 匹配才清 pending → 已提交页面（慢图片/子资源、OAuth、站内页）永不被替换；`Finished` 同样按 URL 匹配，旧导航迟到的 Started/Finished 不会清掉新计时；`overdue` 只看 pending 是否超 8s；确认前用 `run_on_main_thread` 在主线程 `confirm_error(generation)` 复核（新导航/完成则放弃），确认后写 error_page 并 `navigate`；错误页自身不再触发（pending 已清），retry 失败会重新计时；`note_navigation` 清掉旧的 error_page 许可。
+- 9 条 LoadWatch 单测：已 commit 慢资源不替换、正常 commit、延迟 commit、快速 A→B（旧 Started/Finished 被 URL 匹配丢弃）、完成/超时同刻主线程复核先到、错误页精确 URL 只许一次（伪 marker 被拒）、错误页不递归、已加载页断网点击→超时→恢复、URL 规范化。
+- 结果：`cargo test --locked` 19 passed（10 policy + 9 LoadWatch）；`node --test desktop/tests/link_bridge.test.mjs` 14 passed；guards 24/24；默认 `cargo build --locked` 过。
+- 真实窗口（重写后）：冷启动 origin down → 8s 后错误页（日志 `navigation did not commit in time; showing retry page`）；data URL 攻击被拒（见上）。**重写后的「重试」路径未及重跑**：本机会话被锁（CUA `sessionLocked=true`），系统点击做不了；重写前同一错误页的「重试→成功」「再失败→错误页再来」已实测。解锁后需补：重写后的 retry、`target=_blank` 一次性/自动弹窗/GitHub 登录不受看门狗影响的复测。
 
 ## 已知阻断（不是这条分支的代码）
 
