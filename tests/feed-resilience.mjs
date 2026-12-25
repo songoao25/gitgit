@@ -51,12 +51,12 @@ ok("unknown JS fault is render, not network", () => {
 
 /* --- structural: preservation / atomicity / last-good / TDZ --- */
 ok("reset preserves existing cards until replacement renders", () => {
-  assert.match(app, /const keepCards = !!feedEl\.querySelector\("\.card\[data-full\]"\);/);
+  assert.match(app, /const keepCards = reset && !!feedEl\.querySelector\("\.card\[data-full\]"\);/);
   assert.doesNotMatch(app, /opts\.keep && feedEl\.querySelector/);
 });
 ok("cards built before old feed is cleared (atomic swap)", () => {
   const build = app.indexOf("const built = items.map");
-  const clear = app.indexOf("if (keepCards) { resetFeedWindow(); clearFeedCards(); }", build);
+  const clear = app.indexOf("if (reset && keepCards) { resetFeedWindow(); clearFeedCards(); }", build);
   assert.ok(build > 0 && clear > build, "build precedes clear");
 });
 ok("failure with cards kept toasts classified reason, no error card", () => {
@@ -81,8 +81,7 @@ ok("preview has no production OAuth redirect by default", () => {
   assert.equal(oauthRedirectUri({ APP_ENV: "preview" }), null);
   assert.equal(oauthRedirectUri({ APP_ENV: "production" }),
     "https://gitgit.songsong.win/api/auth/callback");
-  assert.equal(oauthRedirectUri({}), 
-    "https://gitgit.songsong.win/api/auth/callback");
+  assert.equal(oauthRedirectUri({}), null); /* unknown env fails closed */
 });
 ok("preview with its own OAuth app uses its own redirect", () => {
   assert.equal(oauthRedirectUri({ APP_ENV: "preview",
