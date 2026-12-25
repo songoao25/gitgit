@@ -1,0 +1,194 @@
+# gitgit iOS
+
+GitGit 的原生 iOS 客户端（SwiftUI），最小可运行版本。
+对应 Issue #29「四端客户端」的 iOS 端。
+
+## 现状
+
+- 纯 SwiftUI，iOS 17.0 及以上，Swift 6 语言模式，无第三方依赖。
+- Bundle ID `win.songsong.gitgit`，显示名 `gitgit`。
+- 四条核心路径可用：
+  - **浏览**：首屏直接用打包的 seed 快照渲染（`seed-feed.json`，420 条），后台并行拉
+    `/feed.json` 与 `/api/fresh`；支持下拉刷新；失败有可重试错误态。
+  - **详情**：点卡片进入，展示仓库信息与统计，用 `UIApplication.open` 打开 GitHub 链接。
+  - **搜索**：通过 `/api/gh` 调 GitHub 仓库搜索（按星标排序），有空态和错误态。
+  - **登录**：GitHub 设备码流（start → 显示 user_code / 复制 / 打开 verification_uri →
+    poll → 显示 @login）；POST `/api/auth/logout` 登出。
+- 外观默认为深色；「我的 → 设置 → 外观」可切浅色 / 跟随系统。
+- 界面中文。主题色取自站点令牌（`site/styles.css` 的 `--bg` / `--text` / `--accent` 等）。
+- 登录会话用 `__Host-gg_session` cookie：`URLSession` 配 `HTTPCookieStorage.shared`
+  并显式设 `httpCookieAcceptPolicy = .always`；另把 cookie 快照存到 Keychain
+  （`CookieVault`），下次启动 `HTTPCookieStorage` 里没有时还原。
+- 目前只做浏览 / 详情 / 搜索 / 登录；星标、复刻、评论、频道、个人主页等尚未移植。
+
+## 目录
+
+```
+ios/
+├── project.yml                   XcodeGen 规格（工程唯一来源）
+├── gitgit.xcodeproj/             xcodegen 生成物（已提交，可直接打开）
+├── gitgit/
+│   ├── gitgitApp.swift           @main 入口
+│   ├── Info.plist
+│   ├── Models/
+│   │   ├── Repo.swift            兼容 feed 归一化形状与 GitHub 原始形状的 Repo
+│   │   └── APIResponses.swift    FeedEnvelope / SearchEnvelope / 登录响应等
+│   ├── Services/
+│   │   ├── APIClient.swift       URLSession 客户端与错误映射
+│   │   ├── APIURL.swift          /api/gh 的 p 参数等 URL 构造
+│   │   ├── FeedStore.swift       浏览页状态（seed / 缓存 / 刷新 / 错误）
+│   │   ├── SearchStore.swift     搜索状态
+│   │   ├── SessionStore.swift    设备码登录、登录态、登出
+│   │   └── CookieVault.swift     __Host-gg_session 的 Keychain 快照
+│   ├── Support/Format.swift      数字缩写
+│   ├── Theme/                    颜色令牌、外观偏好
+│   ├── Views/                    RootView / FeedView / RepoCard /
+│   │                             RepoDetailView / SearchView / AccountView / Components
+│   └── Resources/
+│       ├── Assets.xcassets       AppIcon（占位）、AccentColor
+│       └── seed-feed.json        site/feed.json 的 420 条字段快照（首屏兜底）
+└── gitgitTests/                  XCTest：API 解码 + URL 构造（15 条）
+```
+
+`seed-feed.json` 是 `site/feed.json` 当时的 420 条快照，只保留
+`full_name / name / owner / avatar / description / stars / forks / language / topics /
+license / created_at / pushed_at / default_branch / url / homepage / channels / hook /
+summary / score / id` 字段。App 里没有修改它；它是首屏兜底，联网后由 `/feed.json` 与
+`/api/fresh` 覆盖。AppIcon 暂由 `site/icon-maskable-512.png` 放大到 1024 作为占位，
+不是最终图标。
+
+## 生成工程与构建
+
+需要 XcodeGen（本机 2.46.0）与 Xcode 26.3 / iOS SDK 26.2：
+
+```sh
+cd ios
+xcodegen generate
+```
+
+（在仓库根目录也可以用 `xcodegen generate --spec ios/project.yml --project ios`。）
+生成物 `ios/gitgit.xcodeproj` 已提交，里面不含绝对路径。
+
+构建（generic Simulator，不签名）：
+
+```sh
+xcodebuild -project ios/gitgit.xcodeproj -scheme gitgit \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+编译测试（需要能解析到的 iOS Simulator runtime）：
+
+```sh
+xcodebuild -project ios/gitgit.xcodeproj -scheme gitgit \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  CODE_SIGNING_ALLOWED=NO build-for-testing
+xcodebuild -project ios/gitgit.xcodeproj -scheme gitgit \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  CODE_SIGNING_ALLOWED=NO test
+```
+
+## API 契约（只读引用，未改 site）
+
+Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1`
+（服务端 `sameOrigin` / `privateGetAllowed` 在 URLSession 不带 Origin 时认这个头）。
+
+| 接口 | 契约的权威来源 | 客户端用法 |
+| --- | --- | --- |
+| `GET /api/fresh` | `site/functions/api/fresh.js` | 分钟级增量；`{source, generated_at, items[], partial?}` |
+| `GET /feed.json` | `site/feed.json` | 420 条的静态池，首屏兜底 + 刷新 |
+| `GET /api/gh?p=…` | `site/functions/api/gh.js` 的 `ALLOW` | 仓库详情 `/repos/{owner}/{repo}`；搜索 `/search/repositories?q=…&sort=stars&order=desc&per_page=20` |
+| `GET /api/auth/me?mode=identity` | `site/functions/api/auth/me.js` | `{configured, identity, user:{id,login,avatar}|null}` |
+| `POST /api/auth/device` | `site/functions/api/auth/device.js` | `{action:"start"}` → `{device_code,user_code,verification_uri,expires_in,interval}`；`{action:"poll",device_code}` → `{pending:true}` / `{ok:true,user:{id,login}}` / 409 `{error}` |
+| `POST /api/auth/logout` | `site/functions/api/auth/logout.js` | `{ok,revoked,revoke_failed}`；同时清 cookie |
+
+几个容易踩的点，代码里已处理：
+
+- `/api/gh` 的 `p` 必须是 `encodeURIComponent(path)` 的严格形式（`strictQuery` 会重编码比对）。
+  `APIURL.encodeURIComponent` 按 JS 规则编码（保留 `-_.!~*'()`）。
+- `/api/gh` 返回 GitHub 原始 repo 形状（`owner` 对象、`stargazers_count`、`html_url`、
+  `license` 对象）；feed / fresh 是归一化形状（`owner` 字符串、`stars`、`url` 可选）。
+  `Repo.init(from:)` 两种都吃，`html_url` 优先于 `url`。
+- feed 池的 item 没有 `url` 字段，`githubURL` 回退到 `https://github.com/<full_name>`。
+- 搜索响应带 `total_count / incomplete_results / items / filtered_count / has_more`。
+- 登录成功时的 `Set-Cookie` 是 `__Host-gg_session`（Secure、Path=/、HttpOnly、SameSite=Lax）；
+  客户端不清洗，直接交给共享 cookie 存储；登出后清除并删除 Keychain 快照。
+
+## 已验证 / 未验证
+
+环境：Xcode 26.3 (17C529)、Swift 6.2.4、iOS SDK 26.2；`xcrun simctl list runtimes` 为空。
+
+已做：
+
+- `xcrun swiftc -typecheck -swift-version 6 -target arm64-apple-ios17.0-simulator -sdk <iPhoneSimulator26.2.sdk>
+  $(find ios/gitgit -name '*.swift')`：通过，App 目标 Swift 6 类型检查无错误。
+- 用同样的 SDK 单独 `-emit-module -enable-testing` 后再类型检查 `ios/gitgitTests`：通过。
+- `xcodebuild -project ios/gitgit.xcodeproj -target gitgit -sdk iphonesimulator
+  CODE_SIGNING_ALLOWED=NO EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets build`：
+  **BUILD SUCCEEDED**。这是绕过 actool 的编译/链接验证；因为排除了资源目录，不能当交付构建。
+- 同样的排除条件下，`-target gitgitTests` 也能构建出 XCTest bundle（BUILD SUCCEEDED），说明 iOS 测试目标能编译。
+- 同一份 Models / APIClient / APIURL / Format 源码在 macOS SwiftPM 下跑 `swift test`：
+  15 条 XCTest 全过（解码 8 条、URL 与请求 7 条）。
+- 用 App 里同一份 `APIClient` 对一个临时 macOS 探针实跑线上：
+  `/api/fresh` 30 条、`/feed.json` 420 条、`/api/gh` 搜索（`total_count` 有值、20 条）、
+  `/api/gh` 仓库详情、`/api/auth/me?mode=identity`、`/api/auth/device` start（200，含 user_code / verification_uri / interval）、`POST /api/auth/logout` 均能解码。
+  中间有一次被服务端按 IP 限流（429 rate_limited），稍后重试成功——错误也会映射成
+  「请求太频繁，请稍后再试。」的重试态。
+
+没做到 / 未验证：
+
+- 按要求跑的 `xcodebuild ... -scheme gitgit ... -destination 'generic/platform=iOS Simulator' build`
+  在本机卡在 actool：`No available simulator runtimes for platform iphonesimulator.
+  SimServiceContext supportedRuntimes=[]`。原因是这台机器没装 iOS Simulator runtime，不是代码错误。
+- 尝试后台执行 `xcodebuild -downloadPlatform iOS`（8.39 GB）：到本次提交时只 Download 到约 1%，
+  没有装完；因此 **没有在 iOS Simulator 里启动 App，也没有模拟器截图**。
+- 没有在真机上安装 / 运行。
+- 没有做过真实 GitHub 账号的设备码登录全流程（start → 在 github.com/login/device 授权 →
+  poll 成功 → cookie 持久化 → 杀进程重开仍是 @login → 登出），这部分只有代码与线上契约
+  验证；第一次真机验收要手动走完。
+- 没有跑 `xcodebuild test` 的 iOS 测试 bundle（同上，缺 simulator runtime）；XCTest 报告来自
+  macOS SwiftPM 跑同一批源码。
+- 没有做多语言本地化、iPad 适配（`TARGETED_DEVICE_FAMILY=1`，仅 iPhone）、无障碍专项和性能实测。
+
+真实设备验收由维护者完成；以上仅本机静态 / 逻辑验证。
+
+## 尚不具备上架条件
+
+- 没有 Apple Developer Program 团队 / Team ID（`DEVELOPMENT_TEAM` 为空），没有签名证书、
+  provisioning profile、App Store Connect App 记录，也没有做过 Archive / 分发。
+- App Store 要求的内容都还没做：隐私说明（App Privacy 问卷与隐私政策 URL）、支持 URL、
+  审核说明与演示账号（设备码登录的审核路径要写清楚）、App Store 截图与元数据。
+- App 图标只是站点图标放大的占位（缺 1024 正式稿），没有 UX 文案 / 发布说明，也没有
+  出口合规（`ITSAppUsesNonExemptEncryption`）与年龄分级等配置。
+- 功能面只有浏览 / 详情 / 搜索 / 登录四条路径；与 Web 对齐的星标、复刻、评论、
+  频道、个人主页等尚未移植。
+- 没有在真机 / 模拟器上跑过，也没有任何可提交审核的构建产物。
+
+## #29 iOS 签核清单
+
+自动化 / 本机（已完成的部分）：
+
+- [x] XcodeGen 从 `ios/project.yml` 可重新生成 `ios/gitgit.xcodeproj`，无绝对路径。
+- [x] bundle id `win.songsong.gitgit`，显示名 `gitgit`，部署目标 iOS 17.0，Swift 6。
+- [x] App 源码在 iPhoneSimulator 26.2 SDK 下 Swift 6 类型检查通过。
+- [x] 排除资源目录后，iphonesimulator SDK 的目标构建编译 + 链接成功（诊断用）。
+- [x] 解码 / URL 构造 XCTest 共 15 条通过（macOS SwiftPM 跑同一份源码）。
+- [x] 用同一 `APIClient` 实跑线上 fresh / feed / 搜索 / 详情 / identity / device start / logout 解码通过。
+- [x] `ios/README.md` 记录了 API 契约来源、验证边界与上架缺口。
+
+需要 iOS Simulator runtime 或真机才能签：
+
+- [ ] 标准命令 `xcodebuild ... -scheme gitgit -destination 'generic/platform=iOS Simulator' build`
+      （含 Assets）成功。
+- [ ] `xcodebuild test` 的 iOS XCTest target 15 条全过。
+- [ ] iOS Simulator 启动 App：首屏非空白（seed 有内容），下拉刷新成功，失败时有可重试错误态。
+- [ ] 点 repo 卡进详情，显示 repo 信息，`在 GitHub 打开` 能跳转并返回。
+- [ ] 搜索页：输入关键词有结果，空态、错误态和重试正确。
+- [ ] 设备码登录全流程：start → 显示 user_code / 复制 / 打开 verification_uri → poll → @login。
+- [ ] 杀进程重开仍显示 @login（重启 App 会话仍在）。
+- [ ] 登出后回到匿名态，重开后仍是匿名态，且 GitHub 授权撤销结果提示正确。
+- [ ] 深色 / 浅色 / 跟随系统可切且默认深色；中文布局无截断。
+- [ ] 真机（iPhone）上安装启动并完成上述路径，由维护者签核。
+
+上架前另需：Apple Developer Team / 签名 / 描述文件 / App Store Connect 记录；隐私政策与
+App Privacy 问卷；正式 AppIcon 与截图；审核说明（含设备码登录步骤）；出口合规声明。
