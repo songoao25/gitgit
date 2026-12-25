@@ -8269,3 +8269,6 @@ body.pager-active #feed{animation:none!important}
 /* v340 rail ambient */
 #backPill{position:relative;z-index:60;pointer-events:auto!important;min-width:44px;min-height:44px}
 /* v341 back pill tappable */
+.chan-preview{overflow:hidden!important;background:var(--bg,#fff)!important;contain:strict}
+body.pager-active #feed{will-change:transform}
+/* v342 pager preview opaque clipped */

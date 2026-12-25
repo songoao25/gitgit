@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v342 · 2026-12-25
+
+一、频道横滑预览页不透明裁切，不再双影重叠。
+二、Channel swipe preview is opaque and clipped, no more ghost overlap.
+
 ### v341 · 2026-12-25
 
 一、左上角返回按钮可点区域和层级修复，安卓版同步生效。
