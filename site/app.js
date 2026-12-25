@@ -11906,6 +11906,17 @@ function renderNotifList() {
   })).observe(document.body, { childList: true, subtree: true });
 })();
 window.__gitgitBooted = true; /* v270 boot watchdog handshake */
+/* feed watchdog: a skeleton must never sit forever */
+setInterval(() => {
+  const sk = feedEl?.querySelector(".skeleton, .loading-card");
+  if (sk && !feedEl.querySelector(".card[data-full]")) {
+    if (!window.__skSince) window.__skSince = Date.now();
+    else if (Date.now() - window.__skSince > 10000) {
+      window.__skSince = 0; loadingFeed = false; feedReloadQueued = null;
+      channel = "hot"; renderChannels(); loadFeed(true);
+    }
+  } else window.__skSince = 0;
+}, 2000);
 scheduleRouteProbe(); /* v293 idle line probe, never blocks paint */
 /* v293 hot README prewarm: at idle, the two hottest pool repos'
    heading + first prose blocks translate into the shared server

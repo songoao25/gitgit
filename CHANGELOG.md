@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v335 · 2026-12-25
+
+一、信息流看门狗：加载超过十秒自动恢复热门频道，不再卡死。
+二、Feed watchdog: loading over ten seconds recovers to the hot channel instead of hanging.
+
 ### v334 · 2026-12-25
 
 一、桌面端绑定账号后不再卡死，启动等待有上限。
