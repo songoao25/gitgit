@@ -23,8 +23,8 @@ export async function onRequestGet(ctx) {
        discarding it. */
     const headers = new Headers({
       Location: reason === "soon"
-        ? `${authLandingOrigin(env, request)}/?auth=soon`
-        : `${authLandingOrigin(env, request)}/?auth=error&reason=${reason}`,
+        ? `${(authLandingOrigin(env, request) || "")}/?auth=soon`
+        : `${(authLandingOrigin(env, request) || "")}/?auth=error&reason=${reason}`,
       "Cache-Control": "no-store",
       ...(retryAfter !== null ? { "Retry-After": String(retryAfter) } : {}),
     });
@@ -186,7 +186,7 @@ export async function onRequestGet(ctx) {
     console.log("oauth expiring token without refresh_token: check OAuth app token expiration settings");
   countEventOnce(env, "login", String(me.id), ctx); /* v183 waitUntil: redirect never waits on stats */
   const headers = new Headers({
-    Location: `${authLandingOrigin(env, request)}/?auth=ok`,
+    Location: `${(authLandingOrigin(env, request) || "")}/?auth=ok`,
     "Cache-Control": "no-store",
   });
   headers.append("Set-Cookie", await makeSessionCookie(env, {
