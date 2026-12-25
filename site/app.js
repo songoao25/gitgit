@@ -7841,6 +7841,11 @@ function renderChannels() {
     if (pv) { pv.style.transform =
       `translate3d(${offset + dir * W()}px,0,0)`;
       pv.style.clipPath = ""; }
+    /* v317 tab strip follows the finger too: labels translate
+       with the swipe (topbar shell itself stays still) */
+    const navEl = $("#channels");
+    if (navEl) { navEl.style.transition = "none";
+      navEl.style.transform = `translate3d(${offset * 0.12}px,0,0)`; }
     if (geo?.cur) {
       const nxt = dir > 0 ? geo.next : geo.prev;
       if (nxt) {
@@ -7881,7 +7886,8 @@ function renderChannels() {
     }
     geo = null;
     const nav = $("#channels");
-    if (nav) { moveChipIndicator(nav, false);
+    if (nav) { nav.style.transform = ""; nav.style.transition = "";
+      moveChipIndicator(nav, false);
       requestAnimationFrame(() => moveChipIndicator(nav, false)); }
   };
   feedEl.addEventListener("touchstart", (e) => {

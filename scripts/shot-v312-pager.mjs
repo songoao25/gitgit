@@ -62,6 +62,10 @@ const mid = await pg.evaluate(() => ({
   feedComputed: getComputedStyle(document.querySelector("#feed")).transform,
   cardX: document.querySelector("#feed .card")?.getBoundingClientRect().x,
   brandX: document.querySelector("#topbar .brand")?.getBoundingClientRect().x,
+  indX: document.querySelector(".chip-indicator")?.getBoundingClientRect().x,
+  indTransform: document.querySelector(".chip-indicator")?.style.transform,
+  railCircleBg: getComputedStyle(document.querySelector(".rail-btn .circle")).backgroundColor,
+  chips: [...document.querySelectorAll("#channels .chip")].map((c) => [c.dataset.channel, c.offsetLeft, c.offsetWidth]),
 }));
 console.log("mid", JSON.stringify(mid));
 await pg.screenshot({ path: path.join(repoRoot, "screenshots/v312-pager-mid.png") });
@@ -83,7 +87,10 @@ await pg.screenshot({ path: path.join(repoRoot, "screenshots/v312-pager-after.pn
 const ghost = /发现我的星标历史|稍后看通知新手引导/.test(mid.previewText);
 const coherent = !mid.ambient && mid.feed && !mid.topbar;
 const ok = !ghost && coherent && after.previews === 0 && !after.feed &&
-  mid.apkHidden && mid.apkDisplay === "none";
+  mid.apkHidden && mid.apkDisplay === "none" &&
+  mid.cardX === -128 && mid.brandX === 24 &&
+  mid.indTransform !== "translate(4px, 40px) scaleX(1)" &&
+  mid.railCircleBg === "rgba(0, 0, 0, 0)";
 console.log(ok ? "ALL PASS" : "FAIL");
 process.exitCode = ok ? 0 : 1;
 await browser.close(); srv.close();

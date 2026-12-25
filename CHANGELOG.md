@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v317 · 2026-12-25
+
+一、频道标签条和下划线跟手平移，顶栏外壳不动；侧边按钮无底色圆圈。
+二、Channel tab strip and underline follow the finger while the top bar shell stays still; side rail icons have no disc.
+
 ### v316 · 2026-12-25
 
 一、侧边按钮去掉底色圆圈，只留图标和数字。

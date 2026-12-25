@@ -8202,3 +8202,5 @@ body.pager-active #feed{animation:none!important}
 
 /* v316 side rail: no disc behind icons */
 .rail-btn .circle{background:transparent!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+/* v317 tab strip follows finger */
