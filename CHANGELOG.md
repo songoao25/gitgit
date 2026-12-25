@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v333 · 2026-12-25
+
+一、桌面版自动更新签名密钥已生成并配置。
+二、Desktop auto-update signing key generated and configured.
+
 ### v332 · 2026-12-25
 
 一、仓库清单补齐，推送警告清零。
