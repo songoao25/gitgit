@@ -81,7 +81,7 @@ def check_leftover_state():
     os.unlink(STATE)
 SITE = "https://gitgit.songsong.win"
 KNOWN_ARGS = {"--no-push", "--force-after-quota-review", "--allow-downgrade",
-              "--check-only"}
+              "--check-only"}  # --approved-sha=<sha256> parsed separately
 LOCK_TIMEOUT_S = 30 * 60
 
 
@@ -89,7 +89,8 @@ def parse_args(argv):
     """v183 strict CLI: unknown flags fail loudly instead of being
     silently ignored (a typo'd --force-after-quota-review used to
     look like it worked until the quota stop fired)."""
-    unknown = [a for a in argv if a not in KNOWN_ARGS]
+    unknown = [a for a in argv if a not in KNOWN_ARGS
+               and not a.startswith("--approved-sha=")]
     if unknown:
         print(f"unknown argument(s): {' '.join(unknown)} "
               f"(known: {' '.join(sorted(KNOWN_ARGS))})", file=sys.stderr)
@@ -586,8 +587,8 @@ def main():
         # or refreshed; the candidate that passes here is the exact
         # tree a later deploy seals (snapshot hash printed for the
         # approval record).
-        run(["node", "tests/browser-regressions.mjs"], timeout=60,
-            label="browser regressions")
+        run(["node", "tests/static-sentinels.mjs"], timeout=60,
+            label="static sentinels")
         run(["node", "tests/server-behavior.mjs"], timeout=300,
             label="server behaviour")
         run(["node", "tests/feed-logic.mjs"], timeout=120,
@@ -596,8 +597,19 @@ def main():
             snapshot, sort_keys=True).encode()).hexdigest()
         print(f"CHECK-ONLY PASS v{ver} snapshot sha256={digest}")
         print("nothing deployed or pushed; approve this snapshot, "
-              "then deploy without --check-only")
+              "then deploy with --approved-sha=<digest above>")
         return
+    # Issue #30 review: production deploy must present the approved
+    # candidate digest from a prior --check-only run. Unapproved or
+    # changed candidates are refused before wrangler ever runs.
+    digest = hashlib.sha256(json.dumps(
+        snapshot, sort_keys=True).encode()).hexdigest()
+    approved = next((a.split("=",1)[1] for a in args
+                     if a.startswith("--approved-sha=")), None)
+    if approved != digest:
+        sys.exit(f"UNAPPROVED CANDIDATE: deploy requires "
+                 f"--approved-sha={digest} from a --check-only run "
+                 f"(got {approved or 'none'}); wrangler not run")
     refresh_feed()
     scan_site()
     # v191 staging seal: manifest = guarded snapshot + refreshed

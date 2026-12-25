@@ -1,4 +1,4 @@
-// Browser regression guards for issue #28 first batch.
+// Static sentinels (source-pattern checks, NOT browser tests) for issue #28 first batch.
 // No browser binary in CI yet: these assert the computed-style inputs
 // (last winning rule per selector) and the JS caps that caused the
 // real-device bugs. True Chromium/Firefox/WebKit matrix is listed as
@@ -33,5 +33,5 @@ check("springSheetTo cap", /springSheetTo\._t0/.test(app) || /2500/.test(app.sli
 // 5 登录回调: deep links scoped to author pages, callback not hijacked
 check("deep link scoped /@", (manifest.match(/pathPrefix="\/@"/g) || []).length >= 2);
 check("no unscoped host deep link", !/android:host="gitgit\.songsong\.win" \/>/.test(manifest));
-console.log(fail ? `browser-regressions: ${fail} FAIL` : "browser-regressions: all PASS");
+console.log(fail ? `static-sentinels: ${fail} FAIL` : "static-sentinels: all PASS");
 process.exit(fail ? 1 : 0);

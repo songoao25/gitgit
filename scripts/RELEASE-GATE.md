@@ -14,7 +14,7 @@ ran after the fact.
    regressions, server behaviour and feed logic run first, the
    candidate snapshot sha256 is printed for the approval record,
    and nothing is deployed, pushed or refreshed.
-3. guards.yml runs tests/browser-regressions.mjs on every PR.
+3. guards.yml runs tests/static-sentinels.mjs on every PR.
 
 ## Needs maintainer confirmation (not done here)
 Turn on main branch protection after this PR merges and one feed

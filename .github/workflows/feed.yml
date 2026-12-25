@@ -69,21 +69,14 @@ jobs:
           fi
           git config user.name "gitgit-feed[bot]"
           git config user.email "gitgit-feed@users.noreply.github.com"
-          # Issue #30: feed publishes through its own branch + PR so
-          # main branch protection (PR required) never blocks the
-          # pool refresh and the bot never bypasses the code gate.
-          # Only site/feed.json changes; guards run on the PR and
-          # auto-merge lands it. Rollback = revert the merge commit.
-          git checkout -B feed-pool
+          # Issue #30 review: allow_auto_merge=false and GITHUB_TOKEN
+          # PR workflows need manual approval, so the feed-pool PR
+          # path cannot land unattended yet. Keep the original direct
+          # feed commit until branch protection + auto-merge are
+          # configured and two consecutive data PRs are verified.
           git add site/feed.json
           git commit -m "feed: hourly pool refresh"
-          git push --force origin feed-pool
-          if ! gh pr view feed-pool --json number >/dev/null 2>&1; then
-            gh pr create --base main --head feed-pool \
-              --title "feed: hourly pool refresh" \
-              --body "Automated pool refresh. Only site/feed.json changes; guards must pass before auto-merge."
-          fi
-          gh pr merge feed-pool --auto --squash
+          git push origin HEAD:main
       # v193 dead-man heartbeat: ping an external monitor (secret
       # FEED_HEARTBEAT_URL, e.g. healthchecks.io period 1h+grace 1h)
       # so a total GitHub-schedule death still alerts — no in-repo
