@@ -487,7 +487,13 @@ function hedgeRace(entries, opts = {}) {
   return new Promise((resolve, reject) => {
     if (!entries.length) return reject(new Error("no routes"));
     let started = 0, settled = 0, done = false, lastErr = null;
-    const rejected = [], ctls = [], timers = [];
+    const rejected = [], errors = [], ctls = [], timers = [];
+    /* fallback may throw the classified error (feed race); that
+       throw must reject the race, not hang it until the budget. */
+    const runFallback = () => {
+      try { finish(resolve, opts.fallback(rejected, errors)); }
+      catch (e) { finish(reject, e); }
+    };
     /* v293: never abort the WINNER — finish() used to abort every
        controller including the accepted line, so a README whose
        headers won the race had its body stream killed before
@@ -507,8 +513,8 @@ function hedgeRace(entries, opts = {}) {
         () => finish(reject, new Error("aborted")), { once: true });
     }
     timers.push(setTimeout(() => {
-      if (opts.fallback && rejected.length)
-        finish(resolve, opts.fallback(rejected));
+      if (opts.fallback && (rejected.length ||
+          (opts.fallbackOnError && errors.length))) runFallback();
       else finish(reject, lastErr || new Error("route budget"));
     }, budgetMs));
     const startNext = () => {
@@ -525,17 +531,17 @@ function hedgeRace(entries, opts = {}) {
           routeRecord(entry.id, false, Date.now() - t0);
           rejected.push({ value, id: entry.id });
           if (++settled >= entries.length) {
-            if (opts.fallback) finish(resolve, opts.fallback(rejected));
+            if (opts.fallback) runFallback();
             else finish(reject, lastErr || new Error("all routes rejected"));
           } else startNext();
         }
       }, (err) => {
         if (done) return;
         routeRecord(entry.id, false, Date.now() - t0);
-        lastErr = err;
+        lastErr = err; errors.push(err);
         if (++settled >= entries.length) {
-          if (opts.fallback && rejected.length)
-            finish(resolve, opts.fallback(rejected));
+          if (opts.fallback && (rejected.length || opts.fallbackOnError))
+            runFallback();
           else finish(reject, lastErr);
         } else startNext();
       });
@@ -3514,6 +3520,20 @@ function taggedFeedError(kind, message, status) {
   if (status === 429) e.rateLimited = true;
   return e;
 }
+/* When every feed line fails, report the most specific cause,
+   not whichever line settled last: an explicit 429/503/bad pool
+   from any line must not be re-labelled as the user's network
+   just because another line timed out after it. */
+function pickFeedError(errors) {
+  const rank = { rate: 0, server: 1, data: 2, network: 3, render: 4 };
+  let best = null, bestRank = Infinity;
+  for (const e of errors || []) {
+    if (!e) continue;
+    const r = rank[feedErrorKind(e)] ?? 4;
+    if (r < bestRank) { best = e; bestRank = r; }
+  }
+  return best;
+}
 /* #28: declared here, before loadFeed can call showRefreshNotice.
    These used to sit at the end of the file, so an early refresh
    receipt touched them in the temporal dead zone. */
@@ -4851,7 +4871,14 @@ async function loadFeedPool(force = false) {
         url.includes("raw.githubusercontent") ? 4000 : 6000);
       if (!res.ok) throw taggedFeedError(
         res.status === 429 ? "rate" : "server", `feed ${res.status}`, res.status);
-      return validateFeed(await res.json());
+      let data;
+      try { data = await res.json(); }
+      catch (e) {
+        if (e instanceof SyntaxError)
+          throw taggedFeedError("data", "feed invalid json");
+        throw e;
+      }
+      return validateFeed(data);
     };
     const applyPool = (data, feedLine) => {
       /* auditB P0-1: winning line decides trust — third-party
@@ -4933,10 +4960,12 @@ async function loadFeedPool(force = false) {
            the freshest rejected pool still renders, no blank. */
         accept: (d, id) => !THIRD_PARTY_FEED_LINES.has(id) ||
           Date.now() - Date.parse(d.generated_at) < 2 * 3600000,
-        fallback: (rej) => {
+        fallbackOnError: true,
+        fallback: (rej, errors) => {
           const pools = rej.filter((x) => x.value?.items);
-          if (!pools.length) { const e = rej.find((x) => x.error)?.error;
-            throw e?.kind ? e : taggedFeedError("network", "feed failed"); }
+          if (!pools.length)
+            throw pickFeedError(errors) ||
+              taggedFeedError("network", "feed failed");
           return pools.sort((a, b) =>
             Date.parse(b.value.generated_at) -
             Date.parse(a.value.generated_at))[0];

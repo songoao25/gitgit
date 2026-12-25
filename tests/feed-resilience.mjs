@@ -21,10 +21,11 @@ const end = app.indexOf("let refreshNoticeTimer");
 assert.ok(start > 0 && end > start, "classifier block present");
 const T = { loadFail: "net", loadFailRate: "rate", loadFailServer: "server",
   loadFailData: "data", loadFailRender: "render" };
-const { feedErrorKind, feedErrorText, taggedFeedError } = new Function(
+const { feedErrorKind, feedErrorText, taggedFeedError, pickFeedError } =
+  new Function(
   "T", "navigator",
   app.slice(start, end) +
-  "\nreturn { feedErrorKind, feedErrorText, taggedFeedError };")(
+  "\nreturn { feedErrorKind, feedErrorText, taggedFeedError, pickFeedError };")(
   T, { onLine: true });
 
 ok("429 is rate, never network copy", () => {
@@ -48,6 +49,50 @@ ok("unknown JS fault is render, not network", () => {
   assert.equal(feedErrorKind(new ReferenceError("x is not defined")), "render");
   assert.equal(feedErrorText(taggedFeedError("render", "card render failed")), "render");
 });
+ok("all-lines failure keeps most specific cause, any order", () => {
+  const net = new TypeError("Failed to fetch");
+  const rate = taggedFeedError("rate", "feed 429", 429);
+  const server = taggedFeedError("server", "feed 503", 503);
+  const data = taggedFeedError("data", "feed invalid json");
+  assert.equal(pickFeedError([rate, net]), rate);
+  assert.equal(pickFeedError([net, rate]), rate);
+  assert.equal(pickFeedError([net, server]), server);
+  assert.equal(pickFeedError([net, data]), data);
+  assert.equal(pickFeedError([net]), net);
+  assert.equal(pickFeedError([]), null);
+  assert.doesNotMatch(app, /e\?\.kind \? e/);
+});
+
+/* --- fault injection: run the shipped hedgeRace itself --- */
+const raceStart = app.indexOf("function hedgeRace(entries");
+const raceEnd = app.indexOf("/* Idle health probe");
+assert.ok(raceStart > 0 && raceEnd > raceStart, "hedgeRace block present");
+const hedgeRace = new Function("routeRecord",
+  app.slice(raceStart, raceEnd) + "\nreturn hedgeRace;")(() => {});
+const feedFallback = (rej, errors) => {
+  const pools = rej.filter((x) => x.value?.items);
+  if (!pools.length)
+    throw pickFeedError(errors) || taggedFeedError("network", "feed failed");
+  return pools[0];
+};
+const raceFail = async (errs) => {
+  try {
+    await hedgeRace(errs.map((e, i) => ({ id: "l" + i,
+      run: async () => { throw e; } })),
+      { hedgeMs: 1, budgetMs: 5000, fallbackOnError: true,
+        fallback: feedFallback });
+  } catch (e) { return e; }
+  throw new Error("race should have rejected");
+};
+{
+  const net = new TypeError("Failed to fetch");
+  const rate = taggedFeedError("rate", "feed 429", 429);
+  const server = taggedFeedError("server", "feed 503", 503);
+  assert.equal(feedErrorKind(await raceFail([rate, net])), "rate");
+  assert.equal(feedErrorKind(await raceFail([net, server])), "server");
+  assert.equal(feedErrorKind(await raceFail([net, net])), "network");
+  n++; console.log("PASS hedgeRace all-lines failure classification");
+}
 
 /* --- structural: preservation / atomicity / last-good / TDZ --- */
 ok("reset preserves existing cards until replacement renders", () => {
