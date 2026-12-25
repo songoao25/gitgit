@@ -64,7 +64,7 @@ ok("failure with cards kept toasts classified reason, no error card", () => {
   assert.match(app, /feedEl\.appendChild\(feedErrorCard\(err\)\)/);
 });
 ok("last-good pool persisted and read back with age cap", () => {
-  assert.match(app, /persistLastGood\(data\)/);
+  assert.match(app, /persistLastGood\(data, feedLine\)/);
   assert.match(app, /const lastGood = await readLastGood\(\);/);
   assert.match(app, /LAST_GOOD_MAX_AGE_MS = 7 \* 24 \* 3600000/);
   assert.match(app, /pool\.fromLastGood = true/);
