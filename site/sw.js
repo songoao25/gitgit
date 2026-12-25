@@ -5,6 +5,13 @@
    API requests always go to network; feed.json is network-first below. */
 const CACHE = "gitgit-shell-v357";
 const FEED_CACHE = "gitgit-feed"; /* v244 pool SWR, survives shell bumps */
+/* Feed cache writes are serialized inside the worker so concurrent
+   fetch events cannot land an older pool after a fresher one. */
+let feedWriteChain = Promise.resolve();
+const queueFeedWrite = (fn) => {
+  feedWriteChain = feedWriteChain.then(fn, fn);
+  return feedWriteChain;
+};
 const SHELL = ["/", "/styles.css?v=357", "/app.js?v=357", "/manifest.webmanifest?v=357", "/favicon.svg?v=357", "/icon-180.png?v=357", "/apple-touch-icon.png", "/core-worker.js?v=306", "/core.wasm?v=306"];
 
 self.addEventListener("install", (e) => {
@@ -94,16 +101,27 @@ self.addEventListener("fetch", (e) => {
      reload/no-cache (pull-refresh force) goes to network. */
   if (url.pathname === "/feed.json") {
     const bypass = e.request.cache === "reload" || e.request.cache === "no-cache";
-    /* #28 cache boundary: same 7-day cap as the app last-good pool.
-       Entries are stamped on write; unstamped legacy entries (age
-       unknowable) and expired ones are deleted, never served — an
-       ancient pool must not pin the feed past the app-side cap. */
+    /* #28 cache boundary: same 7-day cap as the app, judged by the
+       pool's generated_at — never by cache write time, so an old
+       pool cannot be revived by a fresh stamp (incl. legacy entries
+       stamped by an older SW). Unstamped, expired, future-dated or
+       unparseable entries are deleted, never served. */
     const FEED_MAX_AGE_MS = 7 * 24 * 3600000;
+    const poolGen = async (res) => {
+      try {
+        const d = await res.clone().json();
+        return Date.parse(d?.generated_at || "");
+      } catch { return NaN; }
+    };
+    const poolAgeOk = (gen, now = Date.now()) =>
+      Number.isFinite(gen) && gen <= now + 3600000 &&
+      now - gen <= FEED_MAX_AGE_MS;
     const freshHit = async (cache) => {
       const hit = await cache.match("/feed.json");
       if (!hit) return null;
       const stamped = Date.parse(hit.headers.get("X-GitGit-Cached-At") || "");
-      if (Number.isFinite(stamped) && Date.now() - stamped <= FEED_MAX_AGE_MS)
+      if (Number.isFinite(stamped) && Date.now() - stamped <= FEED_MAX_AGE_MS &&
+          poolAgeOk(await poolGen(hit)))
         return hit;
       await cache.delete("/feed.json").catch(() => {});
       return null;
@@ -113,13 +131,20 @@ self.addEventListener("fetch", (e) => {
       const hit = bypass ? null : await freshHit(cache);
       const net = fetch(e.request).then(async (res) => {
         if (res.status === 200 && res.type === "basic") {
-          const headers = new Headers(res.headers);
-          headers.delete("content-encoding");
-          headers.delete("content-length");
-          headers.set("X-GitGit-Cached-At", new Date().toISOString());
-          await cache.put("/feed.json",
-            new Response(res.clone().body, { status: res.status, headers }))
-            .catch(() => {});
+          const gen = await poolGen(res);
+          if (poolAgeOk(gen))
+            await queueFeedWrite(async () => {
+              const old = await cache.match("/feed.json").catch(() => null);
+              const oldGen = old ? await poolGen(old) : NaN;
+              if (Number.isFinite(oldGen) && oldGen > gen) return;
+              const headers = new Headers(res.headers);
+              headers.delete("content-encoding");
+              headers.delete("content-length");
+              headers.set("X-GitGit-Cached-At", new Date().toISOString());
+              await cache.put("/feed.json",
+                new Response(res.clone().body,
+                  { status: res.status, headers }));
+            }).catch(() => {});
         }
         return res;
       });

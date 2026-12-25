@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import vm from "node:vm";
 import { appEnvironment, oauthRedirectUri, authLandingOrigin,
   envCacheKey } from "../site/functions/_lib/session.js";
 
@@ -111,16 +112,18 @@ ok("failure with cards kept toasts classified reason, no error card", () => {
 ok("last-good pool persisted and read back with age cap", () => {
   assert.match(app, /persistLastGood\(data, feedLine\)/);
   assert.match(app, /const lastGood = await readLastGood\(\);/);
-  assert.match(app, /LAST_GOOD_MAX_AGE_MS = 7 \* 24 \* 3600000/);
+  assert.match(app, /FEED_POOL_MAX_AGE_MS = 7 \* 24 \* 3600000/);
   assert.match(app, /pool\.fromLastGood = true/);
 });
 /* --- cache boundary: execute the shipped trust/monotonic helpers --- */
 const trustStart = app.indexOf("const THIRD_PARTY_FEED_LINES");
 const trustEnd = app.indexOf("function validPoolBranch");
 assert.ok(trustStart > 0 && trustEnd > trustStart, "trust block present");
-const { feedLineUntrusted, lastGoodShouldReplace } = new Function(
+const { feedLineUntrusted, lastGoodShouldReplace, FEED_POOL_MAX_AGE_MS,
+  feedPoolAgeOk } = new Function(
   app.slice(trustStart, trustEnd) +
-  "\nreturn { feedLineUntrusted, lastGoodShouldReplace };")();
+  "\nreturn { feedLineUntrusted, lastGoodShouldReplace," +
+  " FEED_POOL_MAX_AGE_MS, feedPoolAgeOk };")();
 ok("unknown/tampered last-good source renders downgraded", () => {
   for (const id of ["feed-site", "feed-mirror", "feed-raw"])
     assert.equal(feedLineUntrusted(id), false, id);
@@ -136,6 +139,22 @@ ok("last-good never regresses to an older pool", () => {
   assert.equal(lastGoodShouldReplace(1000, "feed-raw", NaN, null), true);
   assert.match(app, /if \(!lastGoodShouldReplace\(Date\.parse\(data\.generated_at\), source,/);
   assert.match(app, /persistLastGood\(raw, "feed-raw"\);/);
+});
+ok("pool age cap is by generated_at: expired/future/invalid rejected", () => {
+  const now = Date.parse("2026-12-26T00:00:00Z");
+  assert.equal(FEED_POOL_MAX_AGE_MS, 7 * 24 * 3600000);
+  assert.equal(feedPoolAgeOk(now - 3600000, now), true);
+  assert.equal(feedPoolAgeOk(now - FEED_POOL_MAX_AGE_MS, now), true);
+  assert.equal(feedPoolAgeOk(now - FEED_POOL_MAX_AGE_MS - 1, now), false);
+  assert.equal(feedPoolAgeOk(now - 8 * 24 * 3600000, now), false);
+  assert.equal(feedPoolAgeOk(now + 3600000, now), true); /* clock skew */
+  assert.equal(feedPoolAgeOk(now + 3600001, now), false);
+  assert.equal(feedPoolAgeOk(NaN, now), false);
+  /* every entry point consults the same cap, not write time */
+  assert.match(app, /if \(!feedPoolAgeOk\(gen\)\)/); /* network validate */
+  assert.match(app, /feedPool && !force &&\s+feedPoolAgeOk/); /* memory */
+  assert.match(app, /x\.value\?\.items &&\s+feedPoolAgeOk/); /* fallback */
+  assert.match(app, /navigator\.locks\.request\("gitgit-last-good"/);
 });
 ok("SW feed cache stamped with same 7-day cap, legacy entries dropped", () => {
   const sw = readFileSync(new URL("../site/sw.js", import.meta.url), "utf8");
@@ -183,5 +202,70 @@ ok("wrangler environment gate passes", () => {
     { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+
+/* --- SW fixture: execute shipped sw.js against a mock Cache API --- */
+{
+  const swSrc = readFileSync(new URL("../site/sw.js", import.meta.url), "utf8");
+  const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
+  const poolRes = (genIso, stampIso) => {
+    const r = new Response(JSON.stringify({ generated_at: genIso, items: [] }),
+      { headers: { "Content-Type": "application/json",
+        ...(stampIso ? { "X-GitGit-Cached-At": stampIso } : {}) } });
+    Object.defineProperty(r, "type", { value: "basic" });
+    return r;
+  };
+  const runSw = async ({ cached, network, cacheMode = "default" }) => {
+    const store = new Map();
+    if (cached) store.set("/feed.json", cached);
+    const cache = {
+      match: async (k) => store.get(k)?.clone() || null,
+      put: async (k, r) => { store.set(k, r); },
+      delete: async (k) => store.delete(k),
+    };
+    const handlers = {};
+    const ctx = vm.createContext({
+      console, URL, Headers, Response, Date, setTimeout, Promise,
+      location: { origin: "https://gitgit.songsong.win" },
+      navigator: { language: "en" },
+      caches: { open: async () => cache, match: async () => null,
+        keys: async () => [], delete: async () => true },
+      fetch: async () => network,
+      self: { addEventListener: (t, fn) => { handlers[t] = fn; },
+        skipWaiting() {}, clients: { claim() {} } },
+    });
+    vm.runInContext(swSrc, ctx);
+    let responded; const waits = [];
+    handlers.fetch({
+      request: { url: "https://gitgit.songsong.win/feed.json", method: "GET",
+        mode: "cors", cache: cacheMode, headers: new Headers() },
+      respondWith(p) { responded = p; },
+      waitUntil(p) { waits.push(p); },
+    });
+    const res = await responded;
+    await Promise.allSettled(waits);
+    const stored = store.get("/feed.json");
+    return { body: await res.clone().json(),
+      storedGen: stored ? (await stored.clone().json()).generated_at : null };
+  };
+  const H = 3600000, D = 24 * H;
+  /* legacy SW entry: stamped now, generated 8d ago -> never served */
+  let r = await runSw({ cached: poolRes(iso(8 * D), iso(0)),
+    network: poolRes(iso(H)) });
+  assert.ok(Date.now() - Date.parse(r.body.generated_at) < 2 * H,
+    "expired-generated cached pool not served");
+  assert.equal(r.storedGen, r.body.generated_at);
+  /* older network pool must not overwrite a fresher cached pool */
+  const freshGen = iso(H);
+  r = await runSw({ cached: poolRes(freshGen, iso(0)),
+    network: poolRes(iso(2 * D)), cacheMode: "reload" });
+  assert.equal(r.storedGen, freshGen, "older write does not regress cache");
+  /* expired / future / invalid network pools are never cached */
+  for (const gen of [iso(8 * D), iso(-2 * H), "not-a-date"]) {
+    r = await runSw({ cached: null, network: poolRes(gen) });
+    assert.equal(r.storedGen, null, `pool gen=${gen} not cached`);
+  }
+  n++; console.log("PASS SW generated_at cap + monotonic write (fixture)");
+}
 
 console.log(`feed-resilience: ${n}/${n} PASS`);

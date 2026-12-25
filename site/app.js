@@ -648,6 +648,16 @@ function lastGoodShouldReplace(newGen, newSource, oldGen, oldSource) {
   if (newGen !== oldGen) return newGen > oldGen;
   return feedLineUntrusted(oldSource) && !feedLineUntrusted(newSource);
 }
+/* #28 cache age is capped by data generation time, never by cache
+   write time: a pool generated over 7 days ago must not be revived
+   by a fresh SW stamp, a memory hit, a mirror fallback or last-good.
+   One hour of future skew tolerates clock drift; beyond that the
+   timestamp itself is untrustworthy. SW mirrors this rule. */
+const FEED_POOL_MAX_AGE_MS = 7 * 24 * 3600000;
+function feedPoolAgeOk(gen, now = Date.now()) {
+  return Number.isFinite(gen) && gen <= now + 3600000 &&
+    now - gen <= FEED_POOL_MAX_AGE_MS;
+}
 function validPoolBranch(s) {
   return typeof s === "string" && s.length >= 1 && s.length <= 200 &&
     /^(?!.*\.\.)(?!\/)(?!.*\/$)[\w./-]+$/.test(s) &&
@@ -4823,7 +4833,10 @@ const FEED_URLS = [
 let feedPool = null;       // {generated_at, items, byName}
 let feedPoolPromise = null, feedPoolForceQueued = false;
 async function loadFeedPool(force = false) {
-  if (feedPool && !force) return feedPool;
+  if (feedPool && !force &&
+      feedPoolAgeOk(Date.parse(feedPool.generated_at))) return feedPool;
+  if (feedPool && !feedPoolAgeOk(Date.parse(feedPool.generated_at)))
+    feedPool = null; /* expired memory pool is never served again */
   /* v198 force during a plain load queues a real refresh after it
      instead of silently returning the in-flight promise. */
   if (feedPoolPromise) {
@@ -4847,7 +4860,7 @@ async function loadFeedPool(force = false) {
       if (!data || typeof data !== "object" || Array.isArray(data))
         throw taggedFeedError("data", "feed invalid");
       const gen = Date.parse(data.generated_at || "");
-      if (!Number.isFinite(gen) || gen > Date.now() + 3600000)
+      if (!feedPoolAgeOk(gen))
         throw taggedFeedError("data", "feed invalid generated_at");
       if (!Array.isArray(data.items) || data.items.length < 20 ||
           data.items.length > 5000)
@@ -4940,11 +4953,14 @@ async function loadFeedPool(force = false) {
        feed cache (same store the SW serves /feed.json from), so a
        cold start with all lines down still renders the previous
        pool instead of an error card. Public pool bytes only. */
-    const LAST_GOOD_MAX_AGE_MS = 7 * 24 * 3600000;
     const persistLastGood = (data, source) => {
       try {
-        if (typeof caches === "undefined") return;
-        caches.open("gitgit-feed").then(async (c) => {
+        if (typeof caches === "undefined" ||
+            !feedPoolAgeOk(Date.parse(data.generated_at))) return;
+        /* Cross-tab read-compare-put is serialized with Web Locks so
+           a late older write from another tab cannot land after a
+           fresher one; without locks the monotonic check still runs. */
+        const write = () => caches.open("gitgit-feed").then(async (c) => {
           const old = await c.match("/__last-good/feed.json").catch(() => null);
           if (old) {
             const oldData = await old.clone().json().catch(() => null);
@@ -4956,7 +4972,10 @@ async function loadFeedPool(force = false) {
             new Response(JSON.stringify(data), { headers: {
               "Content-Type": "application/json",
               "X-GitGit-Source": source || "unknown" } }));
-        }).catch(() => {});
+        });
+        if (typeof navigator !== "undefined" && navigator.locks?.request)
+          navigator.locks.request("gitgit-last-good", write).catch(() => {});
+        else write().catch(() => {});
       } catch { /* cache is best-effort */ }
     };
     const readLastGood = async () => {
@@ -4966,8 +4985,10 @@ async function loadFeedPool(force = false) {
         const hit = await cache.match("/__last-good/feed.json");
         if (!hit) return null;
         const data = validateFeed(await hit.json());
-        if (Date.now() - Date.parse(data.generated_at) > LAST_GOOD_MAX_AGE_MS)
+        if (!feedPoolAgeOk(Date.parse(data.generated_at))) {
+          await cache.delete("/__last-good/feed.json").catch(() => {});
           return null;
+        }
         return { data, source: hit.headers.get("X-GitGit-Source") || "unknown" };
       } catch { return null; }
     };
@@ -4985,7 +5006,8 @@ async function loadFeedPool(force = false) {
           Date.now() - Date.parse(d.generated_at) < 2 * 3600000,
         fallbackOnError: true,
         fallback: (rej, errors) => {
-          const pools = rej.filter((x) => x.value?.items);
+          const pools = rej.filter((x) => x.value?.items &&
+            feedPoolAgeOk(Date.parse(x.value.generated_at)));
           if (!pools.length)
             throw pickFeedError(errors) ||
               taggedFeedError("network", "feed failed");
@@ -4997,11 +5019,18 @@ async function loadFeedPool(force = false) {
     } catch (raceErr) {
       const lastGood = await readLastGood();
       if (!lastGood) throw raceErr;
+      if (feedPool && feedPoolAgeOk(Date.parse(feedPool.generated_at)) &&
+          Date.parse(feedPool.generated_at) >=
+            Date.parse(lastGood.data.generated_at))
+        return feedPool; /* older last-good never regresses memory */
       const pool = applyPool(lastGood.data, lastGood.source); /* keep mirror downgrade */
       pool.fromLastGood = true;
       return pool;
     }
     const { value: data, id: feedLine } = raced;
+    if (feedPool && feedPoolAgeOk(Date.parse(feedPool.generated_at)) &&
+        Date.parse(feedPool.generated_at) > Date.parse(data.generated_at))
+      return feedPool; /* a degraded race winner must not regress us */
     persistLastGood(data, feedLine);
     const pool = applyPool(data, feedLine);
     /* v244 background freshness upgrade: site copy can lag the hourly
