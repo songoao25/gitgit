@@ -2582,7 +2582,7 @@ function openInstallSheet() {
           : `<div class="platform-card soon"><strong>${name}</strong><small>${document.documentElement.lang.startsWith("zh") ? "即将推出" : "Coming soon"}</small></div>`)
         .join("")}
     </div>
-    <div class="donate-box"><h3>捐赠支持 gitgit</h3><p>微信或支付宝口令捐赠，备注你的联系方式（微信号、电话、QQ 均可）。正式上架后按捐赠金额兑换会员：28 元起永久买断，9.9 元起月订。网页永远免费，捐赠自愿。</p></div>
+    <div class="donate-box"><h3>捐赠支持 gitgit</h3><p>微信或支付宝口令捐赠，备注你的联系方式（微信号、电话、QQ 均可）。正式上架后按捐赠金额兑换相应会员权限。网页永远免费，捐赠自愿。</p></div>
     ${apkDownloadHTML("apk-download-hero")}
     <p>${esc(T.apkBody(APK_VERSION))}</p>
     <h3 class="install-sub">${esc(T.addHome)}</h3>

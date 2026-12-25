@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v352",
+     "items": {
+      "zh": [
+       "删掉网站上的价格数字，价格体系确定后再公布。"
+      ],
+      "en": [
+       "Removed price figures from the site."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v351",
      "items": {
       "zh": [

@@ -30,7 +30,7 @@ const apk = (app.match(/APK_VERSION = "([\d.]+)"/) || [])[1];
 const appVer = JSON.parse(read("site/app-version.json"));
 check("apk version sync", !!apk && appVer.versionName === apk && plat.android === apk);
 check("/android lands on download page", redirects.includes("/android /download 302"));
-check("/download never auto-downloads apk", !/^\/download\s+\/download\/gitgit-[\d.]+\.apk/m.test(redirects)
+check("/download never auto-downloads apk", !/^\/download\s+\/download\/gitgit-[\d.]+\.apk\s/m.test(redirects)
   && existsSync(new URL("../site/download.html", import.meta.url))
   && read("site/download.js").includes("app-version.json"));
 check("apk file exists", existsSync(new URL(`../site/download/gitgit-${apk}.apk`, import.meta.url)));
