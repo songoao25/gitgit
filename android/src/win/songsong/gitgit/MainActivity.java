@@ -13,6 +13,8 @@ import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -20,6 +22,8 @@ import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.SslErrorHandler;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
@@ -36,6 +40,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONObject;
+import java.util.List;
 
 /**
  * gitgit Android shell: a fullscreen WebView over https://gitgit.songsong.win.
@@ -60,9 +65,6 @@ public class MainActivity extends Activity {
     private static final String MIRROR_HOST = "gitgit.pages.dev";
     private static final int REQ_FILE_CHOOSER = 7001;
     private static final int REQ_SETTINGS = 7002; /* v274 native settings */
-    private static final String WEB_BACK_JS =
-            "(typeof window.__gitgitNativeBack==='function'"
-            + "&&window.__gitgitNativeBack()===true)?'1':'0'";
     private boolean mirrorTried = false;
     private boolean homeTried = false; /* v293 symmetric failback */
     private volatile boolean pageFinished = false; /* v293 probe switch gate */
@@ -93,6 +95,10 @@ public class MainActivity extends Activity {
     private long backRequestSeq = 0;
     private long backRequestInFlight = 0; /* 0 = no async back pending */
     private boolean backRequestQueued = false;
+    private static final long BACK_REQUEST_TIMEOUT_MS = 600L;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingBackTimeout;
+    private volatile boolean loadingMainFrame = false;
 
     private boolean systemDark() {
         return (getResources().getConfiguration().uiMode
@@ -288,6 +294,73 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String currentUrlSafe() {
+        try { return web == null ? "null" : web.getUrl(); }
+        catch (Throwable t) { return "error"; }
+    }
+
+    /** Main-frame URL must be a verified app origin before a bridge call runs. */
+    private boolean isAppDocumentLive() {
+        WebView w = web;
+        if (w == null || policy == null) return false;
+        try {
+            String url = w.getUrl();
+            return url != null && policy.isAppPage(url);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * JavascriptInterface methods are reachable from every page loaded in the
+     * WebView (including OAuth and external fixture pages). Verify the calling
+     * document's main-frame URL is an app origin before honoring a sensitive
+     * native action. Runs on the UI thread for UI actions; the synchronous
+     * saveImage bridge hops to the UI thread with a bounded wait.
+     */
+    private boolean callerIsAppDocument(String method) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            boolean ok = isAppDocumentLive();
+            if (!ok) TestGuard.log("bridgeRejected " + method + " url=" + currentUrlSafe());
+            return ok;
+        }
+        final boolean[] ok = {false};
+        final String[] url = {null};
+        final java.util.concurrent.CountDownLatch latch =
+                new java.util.concurrent.CountDownLatch(1);
+        try {
+            runOnUiThread(() -> {
+                ok[0] = isAppDocumentLive();
+                url[0] = currentUrlSafe();
+                latch.countDown();
+            });
+            latch.await(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Throwable ignored) {}
+        if (!ok[0]) TestGuard.log("bridgeRejected " + method + " url=" + url[0]);
+        return ok[0];
+    }
+
+    /**
+     * Test-only network choke point. Every WebView request (main frame,
+     * redirect target, subresource, XHR/fetch) reaches here before the
+     * network stack; only configured fixture origins may pass. Production
+     * builds never call this (BuildMode.TEST is a compile-time false).
+     */
+    private WebResourceResponse interceptTestRequest(Uri uri) {
+        if (!BuildMode.TEST) return null;
+        String url = uri == null ? null : uri.toString();
+        if (TestGuard.allowsNetworkUrl(policy, url)) return null;
+        TestGuard.log("blockedRequest " + url);
+        try {
+            return new WebResourceResponse("text/plain", "utf-8", 403,
+                    "Blocked by test isolation",
+                    java.util.Collections.singletonMap("Cache-Control", "no-store"),
+                    new java.io.ByteArrayInputStream(new byte[0]));
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private WebView createWebView() {
         if (BuildMode.TEST) {
@@ -297,6 +370,23 @@ public class MainActivity extends Activity {
             catch (Throwable ignored) {}
         }
         WebView w = new WebView(this);
+        if (BuildMode.TEST) {
+            /* Requests made by a service worker (fixture SWs included) must
+               go through the same allow-list as page requests. */
+            try {
+                ServiceWorkerController.getInstance().setServiceWorkerClient(
+                        new ServiceWorkerClient() {
+                            @Override
+                            public WebResourceResponse shouldInterceptRequest(
+                                    WebResourceRequest request) {
+                                return interceptTestRequest(
+                                        request == null ? null : request.getUrl());
+                            }
+                        });
+            } catch (Throwable t) {
+                TestGuard.log("serviceWorkerClientFailed " + t);
+            }
+        }
         w.setBackgroundColor(Color.parseColor(shellDark ? "#010409" : "#ffffff"));
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
@@ -323,7 +413,9 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setSupportMultipleWindows(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        if (Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(true);
+        /* Test builds disable Safe Browsing: it performs its own network
+           lookups outside the fixture allow-list. */
+        if (Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(!BuildMode.TEST);
         String ua = s.getUserAgentString();
         if (ua != null && !ua.contains("gitgit-android"))
             s.setUserAgentString(ua + " gitgit-android");
@@ -334,6 +426,7 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public void setTheme(final boolean dark) {
                 runOnUiThread(() -> {
+                    if (!callerIsAppDocument("setTheme")) return;
                     shellDark = dark; saveShellPrefs(); /* v287 A16 */
                     applyShellTheme(dark);
                 });
@@ -343,6 +436,7 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public void setLanguage(final String lang) {
                 runOnUiThread(() -> {
+                    if (!callerIsAppDocument("setLanguage")) return;
                     if ("zh".equals(lang) || "en".equals(lang)
                             || "system".equals(lang)) {
                         shellLang = lang; saveShellPrefs();
@@ -356,7 +450,11 @@ public class MainActivity extends Activity {
             public void openExternal(final String url) {
                 runOnUiThread(() -> {
                     try {
-                        if (BuildMode.TEST) return; /* isolated fixture only */
+                        if (!callerIsAppDocument("openExternal")) return;
+                        if (BuildMode.TEST) {
+                            TestGuard.log("blockedExternal " + url);
+                            return; /* isolated fixture only */
+                        }
                         Uri u = Uri.parse(url);
                         if ("https".equals(u.getScheme())
                                 && "github.com".equals(u.getHost())
@@ -374,6 +472,7 @@ public class MainActivity extends Activity {
             public void openSettings(final String stateJson) {
                 runOnUiThread(() -> {
                     try {
+                        if (!callerIsAppDocument("openSettings")) return;
                         Intent i = new Intent(MainActivity.this, SettingsActivity.class);
                         i.putExtra("state", stateJson);
                         startActivityForResult(i, REQ_SETTINGS);
@@ -386,6 +485,7 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public boolean saveImage(String dataUrl, String name) {
                 try {
+                    if (!callerIsAppDocument("saveImage")) return false;
                     String b64 = dataUrl.substring(dataUrl.indexOf(',') + 1);
                     byte[] bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
                     String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
@@ -432,12 +532,18 @@ public class MainActivity extends Activity {
             public boolean onCreateWindow(WebView view, boolean isDialog,
                     boolean isUserGesture, android.os.Message resultMsg) {
                 WebView temp = new WebView(MainActivity.this);
+                temp.getSettings().setJavaScriptEnabled(false);
                 temp.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                         routeUrl(req.getUrl(), false);
                         temp.destroy();
                         return true;
+                    }
+                    @Override
+                    public WebResourceResponse shouldInterceptRequest(
+                            WebView v, WebResourceRequest req) {
+                        return interceptTestRequest(req == null ? null : req.getUrl());
                     }
                 });
                 WebView.WebViewTransport transport =
@@ -469,8 +575,26 @@ public class MainActivity extends Activity {
         });
         w.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(
+                    WebView view, WebResourceRequest req) {
+                if (BuildMode.TEST) {
+                    return interceptTestRequest(req == null ? null : req.getUrl());
+                }
+                return super.shouldInterceptRequest(view, req);
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                if (BuildMode.TEST) {
+                    return interceptTestRequest(url == null ? null : Uri.parse(url));
+                }
+                return super.shouldInterceptRequest(view, url);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                if (BuildMode.TEST) System.out.println("GITGITDBG shouldOverride " + req.getUrl());
+                if (BuildMode.TEST) TestGuard.log("shouldOverride " + req.getUrl());
                 /* A main-frame navigation has started. Bump the document
                    epoch now (before onPageStarted arrives) so an in-flight
                    back callback from the old document cannot be trusted. */
@@ -483,12 +607,14 @@ public class MainActivity extends Activity {
                 super.onPageStarted(view, url, favicon);
                 if (view == web) {
                     documentEpoch++;
-                    mainFrameFailed = false;
+                    loadingMainFrame = true;
+                    navPending = false;
+                    uiHandler.removeCallbacks(clearNavPending);
                 }
-                if (BuildMode.TEST) System.out.println("GITGITDBG onPageStarted " + url + " epoch=" + documentEpoch);
+                if (BuildMode.TEST) TestGuard.log("onPageStarted " + url + " epoch=" + documentEpoch);
                 if (url != null && policy != null
                         && (policy.allowsInShell(url)
-                            || url.startsWith("https://"))) {
+                            || (!BuildMode.TEST && url.startsWith("https://")))) {
                     lastUrl = url;
                 }
             }
@@ -547,7 +673,12 @@ public class MainActivity extends Activity {
                     documentEpoch++;
                     backRequestInFlight = 0;
                     backRequestQueued = false;
+                    loadingMainFrame = false;
+                    navPending = false;
+                    uiHandler.removeCallbacks(clearNavPending);
+                    cancelPendingBackTimeout();
                     mainFrameFailed = false;
+                    web = null; /* detach before destroy: stale callbacks see mismatch */
                     root.removeView(view);
                     view.destroy();
                     web = createWebView();
@@ -566,12 +697,23 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 pageFinished = true;
+                if (view == web) {
+                    loadingMainFrame = false;
+                    navPending = false;
+                    uiHandler.removeCallbacks(clearNavPending);
+                }
                 if (!mainFrameFailed) hideError();
                 /* v270: native insets already pad the root; pin the CSS
                    safe vars to 0 so a WebView that also reports cutout
                    env() cannot double the padding. Remember the origin
                    that worked so mirror users keep their login. */
                 if (url != null && policy != null && policy.isAppPage(url)) {
+                    /* Per-document token: an in-flight back script re-targeted
+                       to a newly committed app document sees a different
+                       token and refuses to run __gitgitNativeBack there. */
+                    view.evaluateJavascript(
+                            "window.__gitgitNativeBackEpoch=" + documentEpoch + ";",
+                            null);
                     view.evaluateJavascript(
                         "document.documentElement.style.setProperty('--safe-top','0px');" +
                         "document.documentElement.style.setProperty('--safe-bottom','0px');" +
@@ -587,10 +729,28 @@ public class MainActivity extends Activity {
                 // immediately; flush only in onPause lost the session
                 // when the process was killed right after login.
                 CookieManager.getInstance().flush();
+                /* A queued back press waits for the navigation it followed
+                   to commit instead of being replayed on the old document. */
+                if (view == web) scheduleQueuedDispatch();
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url,
+                    boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                if (view == web) {
+                    navPending = false;
+                    uiHandler.removeCallbacks(clearNavPending);
+                    if (!loadingMainFrame) scheduleQueuedDispatch();
+                }
             }
         });
         /* v270: downloads (APK, exports) used to be dead taps. */
         w.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+            if (BuildMode.TEST) {
+                TestGuard.log("blockedDownload " + url);
+                return;
+            }
             try {
                 Uri uri = Uri.parse(url);
                 if (!"https".equals(uri.getScheme())) return;
@@ -611,6 +771,22 @@ public class MainActivity extends Activity {
     /* One routing policy for clicks, new windows and deep links. */
     private boolean routeUrl(Uri url, boolean fromMain) {
         String scheme = url.getScheme();
+        String target = url.toString();
+        if (BuildMode.TEST) {
+            /* Test builds stay on the fixture origins or drop the navigation;
+               no browser, market, tel/mailto or other app hand-off is allowed. */
+            if (("https".equals(scheme) || "http".equals(scheme))
+                    && policy != null && policy.allowsInShell(target)) {
+                if (fromMain) return false;
+                if (web != null) {
+                    web.loadUrl(target);
+                    markNavPending();
+                }
+                return true;
+            }
+            TestGuard.log("blockedNavigation " + target);
+            return true;
+        }
         if ("https".equals(scheme) || "http".equals(scheme)) {
             // Stay in-app for gitgit itself and the GitHub OAuth pages
             // (login redirect + authorize), so cookies/session survive.
@@ -618,10 +794,12 @@ public class MainActivity extends Activity {
                round-trip; repo/README/notification links open in the
                real browser instead of trapping the user in a
                chrome-less GitHub with no address bar. */
-            String target = url.toString();
             if (policy != null && policy.allowsInShell(target)) {
                 if (fromMain) return false; /* let the WebView load it natively */
-                if (web != null) web.loadUrl(target);
+                if (web != null) {
+                    web.loadUrl(target);
+                    markNavPending();
+                }
                 return true;
             }
             openExternal(url);
@@ -665,6 +843,7 @@ public class MainActivity extends Activity {
        party — the shell itself only ever loads own origins; public
        mirrors are the web layer's business for pool/media bytes. */
     private long probeOrigin(String base) {
+        if (BuildMode.TEST) return -1;
         long t0 = System.currentTimeMillis();
         java.net.HttpURLConnection c = null;
         try {
@@ -685,6 +864,7 @@ public class MainActivity extends Activity {
     }
 
     private void probeOrigins(String loading) {
+        if (BuildMode.TEST) return;
         new Thread(() -> {
             final long[] ms = new long[2];
             Thread a = new Thread(() -> ms[0] = probeOrigin(HOME));
@@ -713,7 +893,10 @@ public class MainActivity extends Activity {
                     && !winner.equals(loading)) {
                 final String target = winner;
                 runOnUiThread(() -> {
-                    if (!pageFinished && web != null) web.loadUrl(target);
+                    if (!pageFinished && web != null) {
+                        mainFrameFailed = false;
+                        web.loadUrl(target);
+                    }
                 });
             }
         }).start();
@@ -796,11 +979,17 @@ public class MainActivity extends Activity {
             errorText.setText(message);
             errorOverlay.setVisibility(View.VISIBLE);
             errorOverlay.bringToFront();
+            TestGuard.log("errorOverlay visible");
         });
     }
 
     private void hideError() {
-        if (errorOverlay != null) errorOverlay.setVisibility(View.GONE);
+        if (errorOverlay != null) {
+            if (errorOverlay.getVisibility() == View.VISIBLE) {
+                TestGuard.log("errorOverlay hidden");
+            }
+            errorOverlay.setVisibility(View.GONE);
+        }
     }
 
     /* v270: when connectivity returns while the error surface is up,
@@ -837,15 +1026,85 @@ public class MainActivity extends Activity {
           malformed, userinfo and non-default-port URLs take an explicit
           native route (GO_BACK / LOAD_HOME);
        2) an APP page's web handler may consume the press only when the
-          callback comes from the same WebView and the same document
-          epoch; stale answers are re-evaluated against the current page
-          (bounded) or fall back to native handling;
+          callback comes from the same WebView, the same document epoch,
+          and the script itself still sees an app origin + the per-document
+          token. Stale/late answers are cancelled, never replayed on the
+          document that became current;
        3) app fallback: GO_BACK only to another APP history entry,
           otherwise moveTaskToBack (never exit to launcher, never walk
           back into OAuth/external history);
-       4) rapid presses are serialized with one queued press, so two
-          back events cannot run overlapping JS decisions. */
+       4) rapid presses are serialized with one queued press, which waits
+          for an in-flight navigation to commit before being evaluated;
+       5) a request that never calls back times out, is cancelled, and any
+          late callback is ignored by request id / epoch. */
+    private boolean isLiveWebView(WebView view) {
+        if (view == null || view != web) return false;
+        try {
+            return view.isAttachedToWindow() && view.getWindowToken() != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private String currentUrlOrNull(WebView view) {
+        try { return view == null ? null : view.getUrl(); }
+        catch (Throwable t) { return null; }
+    }
+
+    private void cancelPendingBackTimeout() {
+        if (pendingBackTimeout != null) {
+            uiHandler.removeCallbacks(pendingBackTimeout);
+            pendingBackTimeout = null;
+        }
+    }
+
+    private final Runnable clearNavPending = () -> {
+        navPending = false;
+        scheduleQueuedDispatch();
+    };
+    private boolean navPending = false;
+
+    private void markNavPending() {
+        navPending = true;
+        uiHandler.removeCallbacks(clearNavPending);
+        /* Safety valve only: a navigation that never starts/completes (for
+           example a same-document goBack with no callback) must not wedge the
+           back queue forever. Real commits clear it via onPageStarted /
+           doUpdateVisitedHistory / onPageFinished. */
+        uiHandler.postDelayed(clearNavPending, 4000);
+    }
+
+    /**
+     * Queue: dispatch the one queued press only after any navigation it
+     * followed has committed (or failed to start). A short grace window lets
+     * the navigation callbacks set loadingMainFrame/navPending first.
+     */
+    private void scheduleQueuedDispatch() {
+        if (!backRequestQueued) return;
+        uiHandler.postDelayed(() -> {
+            if (backRequestInFlight != 0 || !backRequestQueued) return;
+            if (loadingMainFrame || navPending) return;
+            backRequestQueued = false;
+            dispatchNativeBack();
+        }, 100);
+    }
+
+    private String webBackJs(long expectedEpoch) {
+        return policy == null
+                ? "(function(){return 's';})()"
+                : BackNavigation.backScript(policy.appOriginUrls(),
+                        expectedEpoch);
+    }
+
     private void handleNativeBack() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            uiHandler.post(this::handleNativeBack);
+            return;
+        }
+        if (!isLiveWebView(web)) {
+            moveTaskToBack(true);
+            return;
+        }
         if (backRequestInFlight != 0) {
             backRequestQueued = true;
             return;
@@ -855,13 +1114,24 @@ public class MainActivity extends Activity {
 
     private void dispatchNativeBack() {
         final WebView current = web;
-        if (current == null) {
+        if (!isLiveWebView(current)) {
             moveTaskToBack(true);
             return;
         }
-        final String url = current.getUrl();
-        final boolean canGoBack = current.canGoBack();
-        final String previous = previousPageUrl(current);
+        final String url = currentUrlOrNull(current);
+        final boolean canGoBack;
+        final String previous;
+        try {
+            canGoBack = current.canGoBack();
+            previous = previousPageUrl(current);
+        } catch (Throwable t) {
+            moveTaskToBack(true);
+            return;
+        }
+        if (policy == null) {
+            moveTaskToBack(true);
+            return;
+        }
         final BackNavigation.Decision decision =
                 policy.decide(url, canGoBack, previous);
         if (decision != BackNavigation.Decision.ASK_WEB) {
@@ -871,9 +1141,12 @@ public class MainActivity extends Activity {
         final long requestId = ++backRequestSeq;
         final long epoch = documentEpoch;
         backRequestInFlight = requestId;
-        if (BuildMode.TEST) System.out.println("GITGITDBG askWeb id=" + requestId + " epoch=" + epoch + " url=" + url);
+        cancelPendingBackTimeout();
+        pendingBackTimeout = () -> onWebBackTimeout(requestId, current, epoch);
+        uiHandler.postDelayed(pendingBackTimeout, BACK_REQUEST_TIMEOUT_MS);
+        TestGuard.log("askWeb id=" + requestId + " epoch=" + epoch + " url=" + url);
         try {
-            current.evaluateJavascript(WEB_BACK_JS,
+            current.evaluateJavascript(webBackJs(epoch),
                     result -> onWebBackResult(requestId, current, epoch,
                             result));
         } catch (Throwable t) {
@@ -884,57 +1157,111 @@ public class MainActivity extends Activity {
 
     private void onWebBackResult(long requestId, WebView snapshot, long epoch,
             String result) {
-        final boolean canGoBack = snapshot != null && snapshot.canGoBack();
-        final String previous = snapshot == null ? null : previousPageUrl(snapshot);
-        if (BuildMode.TEST) System.out.println("GITGITDBG result id=" + requestId + " epoch=" + epoch
-                + " currentEpoch=" + documentEpoch + " result=" + result
-                + " url=" + (snapshot == null ? "null" : snapshot.getUrl())
-                + " sameWeb=" + (snapshot == web)
-                + " canGoBack=" + canGoBack + " prev=" + previous);
-        if (backRequestInFlight != requestId) return; /* superseded/renderer gone */
-        backRequestInFlight = 0;
-        if (snapshot != web) {
-            backRequestQueued = false;
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            uiHandler.post(() -> onWebBackResult(requestId, snapshot, epoch,
+                    result));
             return;
         }
-        String currentUrl = snapshot.getUrl();
+        /* Request identity first: a timed-out/cancelled/superseded callback
+           must not touch any WebView state at all. */
+        if (backRequestInFlight != requestId) {
+            TestGuard.log("backResultIgnored id=" + requestId
+                    + " reason=not-in-flight result=" + result);
+            return;
+        }
+        cancelPendingBackTimeout();
+        backRequestInFlight = 0;
+        /* Liveness before ANY snapshot call (getUrl/canGoBack/history). */
+        if (!isLiveWebView(snapshot)) {
+            TestGuard.log("backResultIgnored id=" + requestId
+                    + " reason=dead-webview");
+            scheduleQueuedDispatch();
+            return;
+        }
+        String currentUrl = currentUrlOrNull(snapshot);
         boolean sameDocument = epoch == documentEpoch
-                && currentUrl != null
+                && currentUrl != null && policy != null
                 && policy.isAppPage(currentUrl);
+        TestGuard.log("backResult id=" + requestId + " epoch=" + epoch
+                + " currentEpoch=" + documentEpoch + " result=" + result
+                + " url=" + currentUrl + " sameDocument=" + sameDocument);
         if (!sameDocument) {
             /* A navigation started while the old document's answer was in
-               flight. Never act on that answer; apply the native policy to
-               the current page instead. */
-            BackNavigation.Decision fallback =
-                    policy.decide(currentUrl, canGoBack, previous);
-            if (fallback == BackNavigation.Decision.ASK_WEB) {
-                fallback = policy.appFallback(canGoBack, previous);
-            }
-            applyBackDecision(snapshot, fallback);
-        } else if (!"\"1\"".equals(result)) {
-            applyBackDecision(snapshot, policy.appFallback(canGoBack, previous));
+               flight. Cancel this press; never replay it on the new page.
+               A queued second press is evaluated only after the navigation
+               commits (or fails to start). */
+            scheduleQueuedDispatch();
+            return;
         }
-        if (backRequestInFlight == 0 && backRequestQueued) {
-            backRequestQueued = false;
-            dispatchNativeBack();
+        if ("\"1\"".equals(result)) {
+            /* Consumed by the app page's handler. */
+            scheduleQueuedDispatch();
+        } else if ("\"s\"".equals(result)) {
+            /* Script refused: origin or per-document token mismatch. */
+            scheduleQueuedDispatch();
+        } else {
+            boolean navigating = applyBackDecision(snapshot,
+                    policy.appFallback(snapshot.canGoBack(),
+                            previousPageUrl(snapshot)));
+            if (navigating) return; /* queued press waits for commit */
+            if (backRequestQueued) {
+                backRequestQueued = false; /* background took effect */
+            }
+            scheduleQueuedDispatch();
         }
     }
 
-    private void applyBackDecision(WebView current,
+    private void onWebBackTimeout(long requestId, WebView snapshot, long epoch) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            uiHandler.post(() -> onWebBackTimeout(requestId, snapshot, epoch));
+            return;
+        }
+        if (backRequestInFlight != requestId) return;
+        backRequestInFlight = 0;
+        pendingBackTimeout = null;
+        TestGuard.log("backTimeout id=" + requestId + " epoch=" + epoch
+                + " currentEpoch=" + documentEpoch);
+        /* Cancel the timed-out press. Only if the same app document is
+           still current do we fall back to native handling; a changed
+           document never receives the stale press. */
+        if (!isLiveWebView(snapshot)) {
+            scheduleQueuedDispatch();
+            return;
+        }
+        String currentUrl = currentUrlOrNull(snapshot);
+        if (epoch != documentEpoch || currentUrl == null || policy == null
+                || !policy.isAppPage(currentUrl)) {
+            scheduleQueuedDispatch();
+            return;
+        }
+        boolean navigating = applyBackDecision(snapshot,
+                policy.appFallback(snapshot.canGoBack(),
+                        previousPageUrl(snapshot)));
+        if (navigating) return; /* queued press waits for commit */
+        if (backRequestQueued) backRequestQueued = false;
+        scheduleQueuedDispatch();
+    }
+
+    private boolean applyBackDecision(WebView current,
             BackNavigation.Decision decision) {
-        if (current != web) return;
+        if (!isLiveWebView(current)) return false;
         if (decision == BackNavigation.Decision.GO_BACK) {
             current.goBack();
+            markNavPending();
+            return true;
         } else if (decision == BackNavigation.Decision.LOAD_HOME) {
             current.loadUrl(policy.homeUrl());
+            markNavPending();
+            return true;
         } else if (decision == BackNavigation.Decision.ASK_WEB) {
             /* Only reachable if a caller passes ASK_WEB; never run a second
                JS pass here — use the native app fallback. */
-            applyBackDecision(current,
+            return applyBackDecision(current,
                     policy.appFallback(current.canGoBack(),
                             previousPageUrl(current)));
         } else {
             moveTaskToBack(true);
+            return false;
         }
     }
 
@@ -1053,6 +1380,10 @@ public class MainActivity extends Activity {
     }
 
     private void openExternal(Uri url) {
+        if (BuildMode.TEST) {
+            TestGuard.log("blockedExternal " + url);
+            return;
+        }
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, url));
         } catch (Exception ignored) {
@@ -1074,7 +1405,11 @@ public class MainActivity extends Activity {
         setIntent(intent);
         try {
             String url = intentUrl(intent);
-            if (url != null && web != null) web.loadUrl(url);
+            if (url != null && web != null) {
+                mainFrameFailed = false;
+                web.loadUrl(url);
+                markNavPending();
+            }
         } catch (Throwable ignored) {}
     }
 
@@ -1086,7 +1421,7 @@ public class MainActivity extends Activity {
                layer in place; feed position/state untouched. */
             try {
                 String json = (data != null) ? data.getStringExtra("state") : null;
-                if (json != null && web != null) {
+                if (json != null && web != null && isAppDocumentLive()) {
                     web.evaluateJavascript("window.__gitgitApplyNativePrefs && "
                             + "window.__gitgitApplyNativePrefs("
                             + JSONObject.quote(json) + ")", null);
@@ -1156,6 +1491,10 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         backRequestInFlight = 0;
         backRequestQueued = false;
+        loadingMainFrame = false;
+        navPending = false;
+        cancelPendingBackTimeout();
+        uiHandler.removeCallbacks(clearNavPending);
         if (netCallback != null) {
             try {
                 ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE))

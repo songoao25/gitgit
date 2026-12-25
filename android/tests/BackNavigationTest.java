@@ -1,6 +1,7 @@
 package win.songsong.gitgit;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** Pure-policy checks for the 307 native-back decision table. */
@@ -124,6 +125,57 @@ public final class BackNavigationTest {
                 BackNavigation.Decision.LOAD_HOME, "fixture external cold -> home");
         eq(test.decide("http://10.0.2.2:8800/login", true, "http://10.0.2.2:8799/links"),
                 BackNavigation.Decision.GO_BACK, "fixture oauth cancel -> back");
+
+        /* Fixture-origin helper + app origin list used by network isolation
+           and the in-page origin re-check. */
+        check(test.isFixtureOriginUrl("http://10.0.2.2:8799/anything?x=1"),
+                "fixture app any path");
+        check(test.isFixtureOriginUrl("http://10.0.2.2:8800/login"), "fixture oauth origin");
+        check(test.isFixtureOriginUrl("http://10.0.2.2:8801/trap"), "fixture external origin");
+        check(!test.isFixtureOriginUrl("https://gitgit.songsong.win/"), "fixture helper rejects prod");
+        check(!test.isFixtureOriginUrl("http://10.0.2.2:8899/canary"), "fixture helper rejects other port");
+        check(!prod.isFixtureOriginUrl("https://gitgit.songsong.win/"),
+                "prod policy has no fixture origins");
+        eq(prod.appOriginUrls(),
+                Arrays.asList("https://gitgit.songsong.win", "https://gitgit.pages.dev"),
+                "prod app origin urls");
+        eq(test.appOriginUrls(), Collections.singletonList("http://10.0.2.2:8799"),
+                "test app origin urls");
+
+        /* TestGuard network allow-list: test builds only allow fixture origins. */
+        check(TestGuard.allowsNetworkUrl(test, "http://10.0.2.2:8799/links"),
+                "test network allows fixture app");
+        check(TestGuard.allowsNetworkUrl(test, "http://10.0.2.2:8801/trap"),
+                "test network allows fixture external");
+        check(TestGuard.allowsNetworkUrl(test, "data:image/png;base64,AAAA"),
+                "data URL stays local");
+        check(!TestGuard.allowsNetworkUrl(test, "https://gitgit.songsong.win/"),
+                "test network blocks prod app");
+        check(!TestGuard.allowsNetworkUrl(test, "https://github.com/login"),
+                "test network blocks prod oauth");
+        check(!TestGuard.allowsNetworkUrl(test, "http://10.0.2.2:8899/canary"),
+                "test network blocks non-fixture port");
+        check(!TestGuard.allowsNetworkUrl(test, "file:///etc/hosts"),
+                "test network blocks file scheme");
+        check(!TestGuard.allowsNetworkUrl(prod, "https://gitgit.songsong.win/"),
+                "test network rejects prod policy");
+        check(!TestGuard.allowsNetworkUrl(test, null), "null URL blocked");
+
+        /* Back script: actual document origin + per-document epoch token,
+           both checked before the page's __gitgitNativeBack is called. */
+        String script = BackNavigation.backScript(test.appOriginUrls(), 7L);
+        check(script.contains("[\"http://10.0.2.2:8799\"]"),
+                "script embeds exact origin allow-list");
+        check(script.contains("allowed.indexOf(location.origin)<0"),
+                "script re-checks actual document origin");
+        check(script.indexOf("location.origin") < script.indexOf("__gitgitNativeBack()"),
+                "origin check precedes handler call");
+        check(script.contains("window.__gitgitNativeBackEpoch!==7"),
+                "script embeds expected epoch token");
+        check(script.indexOf("__gitgitNativeBackEpoch") < script.indexOf("__gitgitNativeBack()"),
+                "token check precedes handler call");
+        check(!script.contains("gitgit.songsong.win"),
+                "test script never trusts prod origins");
 
         System.out.println("BackNavigationTest: " + passed + " checks passed");
     }

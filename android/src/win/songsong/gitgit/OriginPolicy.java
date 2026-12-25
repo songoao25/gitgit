@@ -122,6 +122,27 @@ final class OriginPolicy {
                 && matchesAny(url, testExternalOrigins);
     }
 
+    /**
+     * True when the URL belongs to any explicitly configured fixture origin
+     * (app, OAuth or external), regardless of path. Used only by the test
+     * network allow-list; production builds always return false.
+     */
+    boolean isFixtureOriginUrl(String url) {
+        if (!test) return false;
+        return matchesAny(url, appOrigins)
+                || matchesAny(url, oauthOrigins)
+                || matchesAny(url, testExternalOrigins);
+    }
+
+    /** App origin strings in the exact form of window.location.origin. */
+    List<String> appOriginUrls() {
+        List<String> out = new ArrayList<>();
+        for (BackNavigation.Origin origin : appOrigins) {
+            out.add(origin.originUrl());
+        }
+        return out;
+    }
+
     private static boolean matchesAny(String url, List<BackNavigation.Origin> origins) {
         for (BackNavigation.Origin origin : origins) {
             if (BackNavigation.isAppPage(url,

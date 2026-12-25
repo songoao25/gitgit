@@ -9,10 +9,14 @@
 #                         verify <apk> is signed by the published 1.0.64 cert
 #
 # The test build exists because the release keystore is not on every machine.
-# It is for emulator/device testing only: it can never replace or upgrade an
-# installed release-signed gitgit, and it must not be published. Test builds
-# are also marked debuggable and allow cleartext only for the isolated fixture
-# server, and they are rejected if signed by the published release cert.
+# It is for disposable-emulator testing only and is built as a separate
+# applicationId (win.songsong.gitgit.test) with its own data directory, so it
+# can never upgrade/collide with an installed release build. Test builds are
+# debuggable, reject the published release cert, only allow cleartext to the
+# fixture loopback hosts, and remove the production deep-link intent filters.
+#
+# Environment (test build only):
+#   GITGIT_TEST_VERSION_CODE=66   override versionCode for upgrade-retention tests
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ORIG_PWD="$(pwd)"
@@ -25,6 +29,7 @@ BT="$SDK/build-tools/36.0.0"
 PLATFORM="$SDK/platforms/android-36/android.jar"
 # Published 1.0.64 APK (site/download/gitgit-1.0.64.apk) signer certificate.
 EXPECTED_RELEASE_CERT_SHA256="c378d4da969e2f0c131eab8977b60888b95502dc3a36a3dc5159aff5b36fd48d"
+TEST_PACKAGE="win.songsong.gitgit.test"
 
 usage() {
   sed -n '2,/^set -euo pipefail/{/^set -euo pipefail/d;p;}' "$0" \
@@ -39,21 +44,43 @@ sha256_file() {
   fi
 }
 
+# apksigner verify MUST exit 0 before its printed certificate is trusted.
+# (Printing a cert does not mean the signature verified.)
 apk_cert_sha256() {
-  "$BT/apksigner" verify --print-certs "$1" 2>/dev/null \
+  local apk="$1" out
+  "$BT/apksigner" verify "$apk" >/dev/null 2>&1 || return 1
+  out="$("$BT/apksigner" verify --print-certs "$apk" 2>&1)" || return 1
+  printf '%s\n' "$out" \
     | sed -n 's/^.*certificate SHA-256 digest: //p' \
-    | tr 'A-F' 'a-f' | sort -u
+    | tr 'A-F' 'a-f'
+}
+
+apk_signer_dn() {
+  local apk="$1" out
+  "$BT/apksigner" verify "$apk" >/dev/null 2>&1 || return 1
+  out="$("$BT/apksigner" verify --print-certs "$apk" 2>&1)" || return 1
+  printf '%s\n' "$out" | sed -n 's/^.*certificate DN: //p'
+}
+
+check_one_signer() {
+  local apk="$1" label="$2" certs lines unique
+  if ! certs="$(apk_cert_sha256 "$apk")"; then
+    echo "FAIL $label: apksigner verify failed for $apk" >&2
+    return 1
+  fi
+  lines="$(printf '%s\n' "$certs" | grep -c '^[0-9a-f]\{64\}$' || true)"
+  unique="$(printf '%s\n' "$certs" | grep '^[0-9a-f]\{64\}$' | sort -u | grep -c . || true)"
+  if [ "$lines" -ne 1 ] || [ "$unique" -ne 1 ]; then
+    echo "FAIL $label: expected exactly 1 signer, found $lines cert line(s)/$unique unique in $apk" >&2
+    return 1
+  fi
+  printf '%s\n' "$certs" | head -n 1
 }
 
 check_release_cert() {
-  local apk="$1" certs count
+  local apk="$1" certs
   [ -f "$apk" ] || { echo "FAIL release certificate: missing APK $apk" >&2; return 1; }
-  certs="$(apk_cert_sha256 "$apk" || true)"
-  count="$(printf '%s\n' "$certs" | grep -c '^[0-9a-f]\{64\}$' || true)"
-  if [ "$count" -ne 1 ]; then
-    echo "FAIL release certificate: expected exactly 1 signer, found $count in $apk" >&2
-    return 1
-  fi
+  certs="$(check_one_signer "$apk" "release certificate")" || return 1
   if [ "$certs" != "$EXPECTED_RELEASE_CERT_SHA256" ]; then
     echo "FAIL release certificate mismatch in $apk" >&2
     echo "  expected: $EXPECTED_RELEASE_CERT_SHA256" >&2
@@ -61,6 +88,24 @@ check_release_cert() {
     return 1
   fi
   echo "release certificate ok: $certs"
+}
+
+check_test_cert() {
+  local apk="$1" certs dn
+  certs="$(check_one_signer "$apk" "test certificate")" || return 1
+  if [ "$certs" = "$EXPECTED_RELEASE_CERT_SHA256" ]; then
+    echo "FAIL test build must not be signed with the published release cert" >&2
+    return 1
+  fi
+  if ! dn="$(apk_signer_dn "$apk")"; then
+    echo "FAIL test certificate: apksigner verify failed for $apk" >&2
+    return 1
+  fi
+  if ! printf '%s\n' "$dn" | grep -q 'CN=Android Debug'; then
+    echo "FAIL test build is not signed with the Android Debug certificate: $dn" >&2
+    return 1
+  fi
+  echo "test certificate ok: $certs ($dn)"
 }
 
 MODE="${1:-release}"
@@ -81,27 +126,85 @@ esac
 VERSION="$(grep -o 'versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)"
 if [ "$MODE" = test ]; then OUT="gitgit-$VERSION-test.apk"; else OUT="gitgit-$VERSION.apk"; fi
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+BUILD_OK=0
+cleanup() {
+  [ -n "${WORK:-}" ] && rm -rf "$WORK"
+  # Never leave a stale or failed candidate behind at the public output path.
+  if [ "$BUILD_OK" != 1 ]; then
+    rm -f "$OUT" "$OUT.idsig"
+  fi
+}
+trap cleanup EXIT
+# Remove a previous output up front so an early failure cannot leave an old
+# APK looking like the result of this build.
+rm -f "$OUT" "$OUT.idsig"
 
-# Test-only manifest: debuggable (enables WebView devtools for fixture
-# assertions and `run-as`) and cleartext allowed for the local fixture server.
-# The production AndroidManifest.xml is never modified.
+# Test-only manifest: separate applicationId/data dir, debuggable, no
+# production deep links, cleartext limited to fixture loopback hosts. The
+# production AndroidManifest.xml is never modified.
 if [ "$MODE" = test ]; then
   MANIFEST="$WORK/AndroidManifest.xml"
-  sed -e 's/android:usesCleartextTraffic="false"/android:usesCleartextTraffic="true"/' \
-      -e 's/android:label="gitgit"/android:debuggable="true" android:label="gitgit"/' \
-      AndroidManifest.xml > "$MANIFEST"
+  python3 - "$MANIFEST" <<'PY'
+import re
+import sys
+
+src = open("AndroidManifest.xml", encoding="utf-8").read()
+# Comments are not needed in the generated test manifest (and mention prod hosts).
+src = re.sub(r"<!--.*?-->", "", src, flags=re.S)
+# Drop the production deep-link intent filters; the test package owns no
+# production links and cannot autoVerify against the published assetlinks.
+src = re.sub(r'\s*<intent-filter android:autoVerify="true">.*?</intent-filter>',
+             "", src, flags=re.S)
+replacements = [
+    ('package="win.songsong.gitgit"', 'package="win.songsong.gitgit.test"'),
+    ('android:label="gitgit"',
+     'android:debuggable="true" android:label="gitgit"'),
+    ('android:usesCleartextTraffic="false"',
+     'android:usesCleartextTraffic="false"'
+     ' android:networkSecurityConfig="@xml/network_security_config"'),
+    ('android:name=".MainActivity"',
+     'android:name="win.songsong.gitgit.MainActivity"'),
+    ('android:name=".SettingsActivity"',
+     'android:name="win.songsong.gitgit.SettingsActivity"'),
+    ('android:name=".FeedWidgetProvider"',
+     'android:name="win.songsong.gitgit.FeedWidgetProvider"'),
+]
+for old, new in replacements:
+    if old not in src:
+        raise SystemExit("test manifest: pattern missing: " + old)
+    src = src.replace(old, new, 1)
+open(sys.argv[1], "w", encoding="utf-8").write(src)
+PY
+  grep -q "package=\"$TEST_PACKAGE\"" "$MANIFEST" \
+    || { echo "FAIL test manifest: package not $TEST_PACKAGE" >&2; exit 1; }
   grep -q 'android:debuggable="true"' "$MANIFEST" \
     || { echo "FAIL test manifest: debuggable flag not set" >&2; exit 1; }
-  grep -q 'android:usesCleartextTraffic="true"' "$MANIFEST" \
-    || { echo "FAIL test manifest: cleartext flag not set" >&2; exit 1; }
+  grep -q 'android:networkSecurityConfig="@xml/network_security_config"' "$MANIFEST" \
+    || { echo "FAIL test manifest: network security config not set" >&2; exit 1; }
+  grep -q 'android:name="win.songsong.gitgit.MainActivity"' "$MANIFEST" \
+    || { echo "FAIL test manifest: MainActivity not fully qualified" >&2; exit 1; }
+  if grep -q 'autoVerify\|gitgit\.songsong\.win\|gitgit\.pages\.dev' "$MANIFEST"; then
+    echo "FAIL test manifest: production deep-link filters/schemes remain" >&2
+    exit 1
+  fi
 else
   MANIFEST="AndroidManifest.xml"
+fi
+
+LINK_EXTRA=""
+if [ "$MODE" = test ] && [ -n "${GITGIT_TEST_VERSION_CODE:-}" ]; then
+  case "$GITGIT_TEST_VERSION_CODE" in
+    ''|*[!0-9]*)
+      echo "FAIL invalid GITGIT_TEST_VERSION_CODE: $GITGIT_TEST_VERSION_CODE" >&2
+      exit 2 ;;
+  esac
+  LINK_EXTRA="--version-code $GITGIT_TEST_VERSION_CODE"
 fi
 
 # 1) resources + manifest -> unsigned apk skeleton + R.java
 "$BT/aapt2" compile --dir res -o "$WORK/res.zip"
 "$BT/aapt2" link -o "$WORK/base.apk" -I "$PLATFORM" \
+  $LINK_EXTRA --custom-package win.songsong.gitgit \
   --manifest "$MANIFEST" --java "$WORK/gen" "$WORK/res.zip"
 
 # Compile-time build mode (test hooks are unreachable/false in release builds).
@@ -123,10 +226,12 @@ javac -encoding UTF-8 -source 17 -target 17 -cp "$PLATFORM" -d "$WORK/classes" \
 "$BT/d8" --lib "$PLATFORM" --min-api 26 --output "$WORK" \
   $(find "$WORK/classes" -name '*.class')
 
-# 3) merge dex, align, sign
+# 3) merge dex, align, sign into a temp file and only publish it after every
+#    verification passes.
 cp "$WORK/base.apk" "$WORK/merged.apk"
 (cd "$WORK" && zip -q merged.apk classes.dex)
 "$BT/zipalign" -f 4 "$WORK/merged.apk" "$WORK/aligned.apk"
+SIGNED="$WORK/signed.apk"
 if [ "$MODE" = test ]; then
   # Internal test signing only. Standard Android debug keystore location.
   KS="${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"
@@ -138,14 +243,12 @@ if [ "$MODE" = test ]; then
   fi
   "$BT/apksigner" sign --ks "$KS" --ks-key-alias androiddebugkey \
     --ks-pass pass:android --key-pass pass:android \
-    --out "$OUT" "$WORK/aligned.apk"
-  TEST_CERT="$(apk_cert_sha256 "$OUT" || true)"
-  if [ "$TEST_CERT" = "$EXPECTED_RELEASE_CERT_SHA256" ]; then
-    rm -f "$OUT" "$OUT.idsig"
-    echo "FAIL test build must not be signed with the published release cert" >&2
+    --out "$SIGNED" "$WORK/aligned.apk"
+  if ! check_test_cert "$SIGNED"; then
+    echo "test build rejected: signature/certificate verification failed" >&2
     exit 1
   fi
-  echo "INTERNAL TEST BUILD: debug-signed, not a release artifact, do not publish"
+  echo "INTERNAL TEST BUILD: debug-signed, separate applicationId $TEST_PACKAGE"
 else
   KS="${GITGIT_KEYSTORE:-$ROOT/.android-release-keystore}"
   PASS_FILE="${GITGIT_KEYSTORE_PASS:-$ROOT/.android-release-keystore.pass}"
@@ -156,16 +259,16 @@ else
   fi
   "$BT/apksigner" sign --ks "$KS" --ks-key-alias gitgit \
     --ks-pass "file:$PASS_FILE" --key-pass "file:$PASS_FILE" \
-    --out "$OUT" "$WORK/aligned.apk"
+    --out "$SIGNED" "$WORK/aligned.apk"
   # A custom keystore is allowed only if its signer certificate is exactly the
-  # certificate of the published 1.0.64 APK; otherwise delete the output and
-  # fail before anything can be published or installed as an upgrade.
-  if ! check_release_cert "$OUT"; then
-    rm -f "$OUT" "$OUT.idsig"
+  # certificate of the published 1.0.64 APK; otherwise fail before the output
+  # is moved into place (and any stale output was already removed).
+  if ! check_release_cert "$SIGNED"; then
     echo "release build rejected: signer is not the published gitgit certificate" >&2
     exit 1
   fi
 fi
+mv "$SIGNED" "$OUT"
 "$BT/apksigner" verify --verbose "$OUT" | sed -n "1,5p"
 "$BT/aapt2" dump badging "$OUT" | sed -n "1,5p"
 # v230 P0 guard: compat scaling (anyDensity=false / targetSdk<4)
@@ -175,7 +278,9 @@ echo "$BADGING" | grep -q "supports-any-density: 'true'" || { echo "FAIL anyDens
 echo "$BADGING" | grep -q "targetSdkVersion:'35'" || { echo "FAIL targetSdk"; exit 1; }
 echo "density guard ok"
 if [ "$MODE" = test ]; then
-  echo "test build cert sha256: $TEST_CERT"
+  echo "test package: $TEST_PACKAGE"
+  echo "test build cert sha256: $(apk_cert_sha256 "$OUT")"
   echo "test build apk sha256: $(sha256_file "$OUT")"
 fi
+BUILD_OK=1
 echo "built $OUT"

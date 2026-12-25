@@ -1,6 +1,7 @@
 package win.songsong.gitgit;
 
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -199,5 +200,53 @@ final class BackNavigation {
                 : PageKind.EXTERNAL;
         if (canGoBack && previous == PageKind.APP) return Decision.GO_BACK;
         return Decision.BACKGROUND;
+    }
+
+    /**
+     * Script evaluated before an app page may consume the back press.
+     *
+     * It re-checks the document at execution time: the actual
+     * window.location.origin must be one of the configured app origins, and the
+     * per-document token injected by the shell on page finish must equal the
+     * epoch captured when the request was dispatched. Otherwise it returns
+     * 's' (stale) without ever touching window.__gitgitNativeBack, so a
+     * delayed request re-targeted to an OAuth/external trap page or to a newer
+     * app document cannot run that page's handler. '1' means consumed, '0'
+     * means not consumed.
+     */
+    static String backScript(List<String> appOrigins, long expectedEpoch) {
+        StringBuilder allowed = new StringBuilder("[");
+        if (appOrigins != null) {
+            List<String> origins = new ArrayList<>(appOrigins);
+            for (int i = 0; i < origins.size(); i++) {
+                if (i > 0) allowed.append(',');
+                allowed.append(jsString(origins.get(i)));
+            }
+        }
+        allowed.append(']');
+        return "(function(){try{"
+                + "var allowed=" + allowed + ";"
+                + "if(allowed.indexOf(location.origin)<0)return 's';"
+                + "if(window.__gitgitNativeBackEpoch!==" + expectedEpoch + ")return 's';"
+                + "if(typeof window.__gitgitNativeBack==='function'"
+                + "&&window.__gitgitNativeBack()===true)return '1';"
+                + "return '0';"
+                + "}catch(e){return '0';}})()";
+    }
+
+    private static String jsString(String value) {
+        if (value == null) return "null";
+        StringBuilder b = new StringBuilder("\"");
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '"' || c == '\\') {
+                b.append('\\').append(c);
+            } else if (c < 0x20) {
+                b.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+            } else {
+                b.append(c);
+            }
+        }
+        return b.append('"').toString();
     }
 }
