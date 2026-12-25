@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v320 · 2026-12-25
+
+一、频道横滑背景混色随滑动渐变，不再落地硬切闪现；顶栏标签条不再抽搐，下划线平滑跟手。
+二、Ambient background now blends during channel swipe instead of flashing on landing; tab strip no longer twitches, underline follows smoothly.
+
 ### v319 · 2026-12-25
 
 一、频道滑动三修：不再卡在中间等网络、页面追上手指导航、每个页面都能左右滑切换频道。

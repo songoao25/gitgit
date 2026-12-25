@@ -7841,11 +7841,11 @@ function renderChannels() {
     if (pv) { pv.style.transform =
       `translate3d(${offset + dir * W()}px,0,0)`;
       pv.style.clipPath = ""; }
-    /* v317 tab strip follows the finger too: labels translate
-       with the swipe (topbar shell itself stays still) */
+    /* v320 tab strip itself never translates (that twitched
+       against scrollLeft + indicator); underline + label
+       emphasis interpolate with the finger instead */
     const navEl = $("#channels");
-    if (navEl) { navEl.style.transition = "none";
-      navEl.style.transform = `translate3d(${offset * 0.12}px,0,0)`; }
+    if (navEl) { navEl.style.transform = ""; }
     if (geo?.cur) {
       const nxt = dir > 0 ? geo.next : geo.prev;
       if (nxt) {
@@ -7854,6 +7854,10 @@ function renderChannels() {
         geo.ind.style.transform =
           `translate(${geo.cur.x + (nxt.x - geo.cur.x) * k}px,${geo.cur.y}px)`
           + ` scaleX(${(geo.cur.w + (nxt.w - geo.cur.w) * k) / geo.cur.w})`;
+        /* ambient ground lerps with the swipe: no hard flash
+           when the new page lands */
+        const pal = previewItem && ambCardPalette.get(previewItem.full_name);
+        if (pal && ambLast) ambLerpApply(ambLast, pal, k);
       }
     }
   };

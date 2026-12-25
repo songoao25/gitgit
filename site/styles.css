@@ -8214,3 +8214,6 @@ body.pager-active #feed{animation:none!important}
 }
 
 /* v319 pager follow-through */
+
+/* v320 preview page carries its own ground, no transparent flash */
+.chan-preview{background:var(--bg-deep)}
