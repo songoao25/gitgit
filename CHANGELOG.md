@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v344 · 2026-12-25
+
+一、删掉右侧无用进度条。
+二、Removed the useless right-edge progress bar.
+
 ### v343 · 2026-12-25
 
 一、Web App 底部安全区不遮挡；非安卓设备不显示安卓安装包。

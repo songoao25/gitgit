@@ -8275,3 +8275,5 @@ body.pager-active #feed{will-change:transform}
 @media (display-mode:standalone){body{padding-bottom:env(safe-area-inset-bottom)}#feed{padding-bottom:env(safe-area-inset-bottom)}}
 body:not(.is-android) #apkTopBtn{display:none!important}
 /* v343 pwa safe area + android-only apk */
+#scrubber,.scrubber{display:none!important}
+/* v344 remove right progress scrubber */
