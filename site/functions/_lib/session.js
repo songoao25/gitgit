@@ -35,12 +35,22 @@ export function appEnvironment(env) {
   return ["production","preview","development"].includes(env?.APP_ENV)
     ? env.APP_ENV : "unknown"; /* fail closed: never guess production */
 }
+const PRODUCTION_HOSTS = new Set([
+  "gitgit.songsong.win", "gitgit.pages.dev",
+]);
 export function oauthRedirectUri(env) {
+  const appEnv = appEnvironment(env);
+  if (appEnv === "production") return REDIRECT_URI;
+  if (appEnv !== "preview" && appEnv !== "development") return null;
   const v = env?.OAUTH_REDIRECT_URI;
-  if (typeof v === "string" &&
-      /^https:\/\/[^/]+\/api\/auth\/callback$/.test(v) &&
-      (appEnvironment(env) === "production" || v !== REDIRECT_URI)) return v;
-  return appEnvironment(env) === "production" ? REDIRECT_URI : null;
+  if (typeof v !== "string") return null;
+  let u;
+  try { u = new URL(v); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (u.protocol !== "https:" || u.username || u.password || u.port ||
+      u.pathname !== "/api/auth/callback" || u.search || u.hash ||
+      PRODUCTION_HOSTS.has(host)) return null;
+  return "https://" + host + "/api/auth/callback";
 }
 export function authLandingOrigin(env, request) {
   if (appEnvironment(env) === "production")

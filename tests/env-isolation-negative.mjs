@@ -45,3 +45,26 @@ ok("GPT four counterexamples fail closed", () => {
     envCacheKey({ APP_ENV: "production" }, "/api/fresh"));
 });
 console.log(`env-isolation-negative total: ${n}/${n} PASS`);
+
+ok("unknown env and production origins fail closed", () => {
+  const staging = "https://staging.example/api/auth/callback";
+  assert.equal(oauthRedirectUri(
+    { APP_ENV: "bogus", OAUTH_REDIRECT_URI: staging }), null);
+  assert.equal(oauthRedirectUri(
+    { OAUTH_REDIRECT_URI: staging }), null);
+  for (const v of [
+    "https://GITGIT.SONGSONG.WIN/api/auth/callback",
+    "https://gitgit.songsong.win./api/auth/callback",
+    "https://gitgit.pages.dev/api/auth/callback",
+    "https://GITGIT.PAGES.DEV/api/auth/callback",
+    "https://user@staging.example/api/auth/callback",
+    "https://staging.example:8443/api/auth/callback"])
+    assert.equal(oauthRedirectUri(
+      { ...preview, OAUTH_REDIRECT_URI: v }), null, v);
+  assert.equal(oauthRedirectUri(
+    { ...preview, OAUTH_REDIRECT_URI: staging }), staging);
+  assert.equal(oauthRedirectUri({ APP_ENV: "production",
+    OAUTH_REDIRECT_URI: staging }),
+    "https://gitgit.songsong.win/api/auth/callback");
+});
+console.log(`env-isolation-negative final: ${n}/${n} PASS`);
