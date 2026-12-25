@@ -21,9 +21,9 @@ export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
 
 /* #30 environment isolation. APP_ENV comes from wrangler.toml
    per-environment vars (production / preview / development).
-   Anything unrecognised is treated as production so existing
-   deployments keep their exact behaviour; preview must opt in
-   explicitly and then cannot borrow production identity:
+   Anything unrecognised fails closed as "unknown": it never
+   borrows production identity, redirect or cache namespace.
+   Preview must opt in explicitly and cannot borrow production:
    - OAuth redirect: preview needs its own OAUTH_REDIRECT_URI
      (separate OAuth app); without one sign-in is disabled
      instead of bouncing preview users through production.
