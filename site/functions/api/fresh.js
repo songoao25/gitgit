@@ -55,7 +55,7 @@ async function buildFresh() {
     items };
 }
 
-export async function onRequestGet({ request, waitUntil }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   if (!privateGetAllowed(request))
     return json({ error: "cross-origin" }, 403);
   const q = strictQuery(request, {});
