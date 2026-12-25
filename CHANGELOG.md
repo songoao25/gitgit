@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v346 · 2026-12-25
+
+一、安卓版 1.0.63：登录页手势返回回到应用，不再卡住。
+二、Android 1.0.63: back gesture on the login page returns to the app.
+
 ### v345 · 2026-12-25
 
 一、推荐默认更偏新鲜仓库，少刷旧项目。

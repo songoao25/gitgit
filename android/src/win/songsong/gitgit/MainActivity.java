@@ -740,7 +740,10 @@ public class MainActivity extends Activity {
                     "(window.__gitgitNativeBack&&window.__gitgitNativeBack())?'1':'0'",
                     v -> {
                         if ("\"1\"".equals(v)) return;
-                        if (web != null && web.canGoBack()) web.goBack();
+                        String u = web != null ? web.getUrl() : null;
+                        if (u != null && !u.contains("gitgit.songsong.win") && !u.contains("gitgit.pages.dev")) {
+                            web.loadUrl("https://gitgit.songsong.win/");
+                        } else if (web != null && web.canGoBack()) web.goBack();
                         else moveTaskToBack(true);
                     });
         } catch (Throwable t) {
