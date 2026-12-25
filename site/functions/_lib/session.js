@@ -32,20 +32,21 @@ export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
    - Edge cache keys: preview keys are namespaced so preview
      traffic can neither read nor pollute production cache. */
 export function appEnvironment(env) {
-  return env?.APP_ENV === "preview" ? "preview"
-    : env?.APP_ENV === "development" ? "development" : "production";
+  return ["production","preview","development"].includes(env?.APP_ENV)
+    ? env.APP_ENV : "unknown"; /* fail closed: never guess production */
 }
 export function oauthRedirectUri(env) {
   const v = env?.OAUTH_REDIRECT_URI;
   if (typeof v === "string" &&
-      /^https:\/\/[^/]+\/api\/auth\/callback$/.test(v)) return v;
+      /^https:\/\/[^/]+\/api\/auth\/callback$/.test(v) &&
+      (appEnvironment(env) === "production" || v !== REDIRECT_URI)) return v;
   return appEnvironment(env) === "production" ? REDIRECT_URI : null;
 }
 export function authLandingOrigin(env, request) {
   if (appEnvironment(env) === "production")
     return "https://gitgit.songsong.win";
   try { return new URL(request.url).origin; }
-  catch { return "https://gitgit.songsong.win"; }
+  catch { return null; }
 }
 export function envCacheKey(env, path) {
   const clean = path.startsWith("/") ? path : "/" + path;
