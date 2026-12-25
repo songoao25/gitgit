@@ -178,12 +178,12 @@ test("page-writing the legacy trusted-click timestamp cannot arm a grant", () =>
   assert.deepEqual(state.opened, []);
 });
 
-test("a trusted external _blank link records only its exact resolved target, once", () => {
+test("a trusted external _blank link is re-routed through window.open with its exact target, once", () => {
   const { element, click, takeGrant, state } = makeBridge();
   const link = element("a", { href: "https://example.com/a?x=1#frag", target: "_blank" });
   const event = click(link);
-  assert.equal(event.defaultPrevented, false, "_blank links keep browser default handling");
-  assert.deepEqual(state.opened, [], "the bridge does not call window.open itself for _blank");
+  assert.equal(event.defaultPrevented, true, "_blank links must not use WebKit's default new-window handling");
+  assert.deepEqual(state.opened, [["https://example.com/a?x=1#frag", "_blank", "noopener"]]);
   const grant = takeGrant();
   assert.equal(grant.url, "https://example.com/a?x=1#frag");
   assert.equal(grant.at, START_MS);

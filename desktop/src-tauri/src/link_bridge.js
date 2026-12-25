@@ -5,8 +5,10 @@
  * globals or unrelated window.open() targets cannot reach the system
  * browser.  Native DOM/Event accessors are captured before page scripts run,
  * so page-side prototype monkeypatching cannot forge a clicked link either.
- * Normal target=_blank anchors and in-app links keep the browser default;
- * only non-_blank external links are re-routed here. */
+ * Every trusted external anchor click (target=_blank or not) is re-routed
+ * through window.open after preventDefault: on macOS the browser default
+ * _blank handling never reached on_new_window, so the click did nothing.
+ * In-app links keep the browser default. */
 (function () {
   "use strict";
   if (window.__gitgitDesktopLinkBridge) return;
@@ -34,10 +36,9 @@
   var closest = bindMethod(Element.prototype, "closest");
   var hasAttribute = bindMethod(Element.prototype, "hasAttribute");
   var anchorHref = bindGetter(HTMLAnchorElement.prototype, "href");
-  var anchorTarget = bindGetter(HTMLAnchorElement.prototype, "target");
   if (!eventTarget || !eventDefaultPrevented || !eventPreventDefault ||
       !nodeType || !parentNode || !tagName || !closest || !hasAttribute ||
-      !anchorHref || !anchorTarget) return;
+      !anchorHref) return;
 
   var pending = null;
 
@@ -93,9 +94,6 @@
     if (u.username || u.password) return;
     if (u.origin === location.origin) return;
     pending = { url: u.href, at: dateNow() };
-    var target = "";
-    try { target = anchorTarget(a); } catch (_) { target = ""; }
-    if (String(target || "").toLowerCase() === "_blank") return;
     var prevented = false;
     try { prevented = eventDefaultPrevented(e); } catch (_) { prevented = false; }
     if (prevented) return;
