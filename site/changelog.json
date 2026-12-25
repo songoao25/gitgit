@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v355",
+     "items": {
+      "zh": [
+       "捐赠口令发邮件到 eason@songsong.win。"
+      ],
+      "en": [
+       "Donation passphrase by email."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v354",
      "items": {
       "zh": [
