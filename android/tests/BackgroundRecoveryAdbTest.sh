@@ -324,12 +324,19 @@ if [ "$WITH_PROCESS_DEATH" = 1 ]; then
   adb_cmd shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
   wait_until "7. HOME before process death" is_fg_other
   sleep 1
-  adb_cmd shell am kill "$PACKAGE" >/dev/null 2>&1 || true
-  wait_until "7. am kill removes process" 'app_process_gone'
-  if [ -z "$(app_pid)" ]; then
+  # `am kill` is a no-op while the process is still perceptible (for example a
+  # WebView media card right after HOME), and a slow emulator can take a few
+  # seconds to drop the process to a killable state. Retry instead of asserting
+  # on one fixed-millisecond call.
+  kill_deadline=$((SECONDS + TIMEOUT_SECONDS))
+  while ! app_process_gone && [ "$SECONDS" -lt "$kill_deadline" ]; do
+    adb_cmd shell am kill "$PACKAGE" >/dev/null 2>&1 || true
+    sleep 1
+  done
+  if app_process_gone; then
     pass "7. process death: background process gone"
   else
-    fail "7. process death: process still alive ('$(app_pid)')"
+    fail "7. process death: not removed within ${TIMEOUT_SECONDS}s (pid='$(app_pid)')"
   fi
   check_eq "7. process death: task id retained before relaunch" "$TASK_PRE_KILL" "$(app_task_id)"
   adb_cmd shell am start -W -n "$COMPONENT" >/dev/null 2>&1 || true

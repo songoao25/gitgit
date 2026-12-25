@@ -70,7 +70,7 @@
 - 搜索图标崩溃观察：连续两次点搜索图标触发 WebView renderer SIGSEGV，`onRenderProcessGone` 自动重建并恢复；
   第三次正常进入搜索页。未能稳定复现，根因未定（不排除模拟器 WebView/GPU，需真机与后续复现）。
 - head `9d6d23e` 的 `BackNavigation.isAppPage`（精确 host/https/端口）与过期 `evaluateJavascript` 回调保护：
-  `javac` + `BackNavigationTest` PASS；该 head 的模拟器复测未做（见“未验证”）。
+  `javac` + `BackNavigationTest` PASS；该改动已包含在 `d09a6c0` 的 fresh AVD 返回键路径里（根返回保任务过），但 git 登录/深链等其它路径未验。
 
 ### 弱网 / 断网保卡
 
@@ -87,9 +87,14 @@
 - 深链落回主页不是 Android 壳的问题：2026-12-25 线上 site/app.js 里 `showView()` 调用 `hideRefreshNotice()` 时，
   `let refreshNoticeTimer` 还没初始化（TDZ ReferenceError）。同一条 JS 在桌面 WebView 里也复现。
   归 Web 任务修，客户端不碰 site/（见 #29 评论）。Android 的 `intentUrl`/`onNewIntent` → WebView.loadUrl 已发生。
-- head `9d6d23e` 的模拟器复测：默认 HOME 环境重建的内测包与模拟器已安装包 debug 签名不同（`adb install -r` 报
-  `INSTALL_FAILED_UPDATE_INCOMPATIBLE`）；未卸载重装（会丢数据并要重新走 30 秒引导）。本轮只完成编译、
-  BackNavigationTest 和旧内测包上的 adb 验收；需在与已安装包一致的 debug keystore 环境重建后再补测返回键/搜索崩溃。
+- head `d09a6c0` 的模拟器复测（2026-12-26 沙箱，独立可丢弃 AVD）：默认 HOME 环境重建的内测包与旧 `apkstart` 模拟器已安装包 debug 签名不同，
+  未卸载重装、未动原模拟器和它的数据。改用新建的 `gitgit_d09a6c0_api35`（API 35 / Android 15 / arm64-v8a / `emulator-5556`）
+  **全新安装**同一内测 APK：sha256 `744d7094698489dcb8e4e3b6a78d1360e3274f284d690f871c0494f48c80fc6a`，
+  debug 证书 SHA-256 `ed8d31236195b6de035e1e31721d3c5e157fb05721a325a4e8383f9e7d6f514d`，versionCode 65 / versionName 1.0.64。
+  `BackgroundRecoveryAdbTest.sh --serial emulator-5556 --with-screen-off --with-process-death` → **25 passed, 0 failed**
+  （真实 topResumedActivity/pid/task 断言；含 HOME→回前台同 pid、根返回 moveTaskToBack 保任务、息屏、`am kill` 后新 pid 同任务）。
+  这次把 `am kill` 改为重试到进程消失（慢模拟器上旧的一次性调用会 flaky：run1 23 passed/3 failed），修正后 run4 25/25。
+  仍未做旧模拟器覆盖安装，也未做真机、登录、自动更新等。
 - 未验：真机（无安卓真机）；API 26-34/37；真机三键/手势导航；真机弱网/NAT/双栈/镜像切换；折叠/分屏/改字体；
   浅色系统栏、360/390/430/768/1024/1440 与英文界面矩阵；Android 设备码登录实跑；自动更新下载安装；
   小组件、通知；进程死亡后保留原卡/滚动；搜索渲染进程崩溃根因。
