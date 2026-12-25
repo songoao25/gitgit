@@ -8272,3 +8272,6 @@ body.pager-active #feed{animation:none!important}
 .chan-preview{overflow:hidden!important;background:var(--bg,#fff)!important;contain:strict}
 body.pager-active #feed{will-change:transform}
 /* v342 pager preview opaque clipped */
+@media (display-mode:standalone){body{padding-bottom:env(safe-area-inset-bottom)}#feed{padding-bottom:env(safe-area-inset-bottom)}}
+body:not(.is-android) #apkTopBtn{display:none!important}
+/* v343 pwa safe area + android-only apk */

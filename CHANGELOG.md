@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v343 · 2026-12-25
+
+一、Web App 底部安全区不遮挡；非安卓设备不显示安卓安装包。
+二、Web app bottom safe area fixed; APK entry only on Android devices.
+
 ### v342 · 2026-12-25
 
 一、频道横滑预览页不透明裁切，不再双影重叠。

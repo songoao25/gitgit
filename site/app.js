@@ -11905,6 +11905,7 @@ function renderNotifList() {
     m.removedNodes.forEach((n) => { if (n.nodeType === 1) unscan(n); });
   })).observe(document.body, { childList: true, subtree: true });
 })();
+if(/Android/i.test(navigator.userAgent))document.body.classList.add('is-android');
 window.__gitgitBooted = true; /* v270 boot watchdog handshake */
 /* feed watchdog: a skeleton must never sit forever */
 setInterval(() => {
