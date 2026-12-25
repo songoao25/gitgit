@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v350",
+     "items": {
+      "zh": [
+       "下载页统一捐赠入口：微信支付宝口令捐赠备注联系方式，上架后按金额兑换会员。"
+      ],
+      "en": [
+       "Unified donate entry on the download page."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v349",
      "items": {
       "zh": [
