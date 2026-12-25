@@ -49,7 +49,7 @@ async function myMemoryTr(text, src, to) {
   return out;
 }
 
-export async function onRequestPost({ request }) {
+export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: "cross-origin" }, 403);
   const body = await readJsonBody(request, 8192);
   const text = typeof body?.text === "string" ? body.text.trim() : "";
