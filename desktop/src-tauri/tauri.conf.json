@@ -7,15 +7,7 @@
     "frontendDist": "../../site"
   },
   "app": {
-    "windows": [
-      {
-        "title": "gitgit",
-        "width": 1280,
-        "height": 860,
-        "minWidth": 380,
-        "minHeight": 600
-      }
-    ]
+    "windows": []
   },
   "bundle": {
     "active": true,
