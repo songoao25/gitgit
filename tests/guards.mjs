@@ -1,0 +1,92 @@
+// gitgit deploy guards — critical only (2026-12-25 维护者令继续删).
+// 221 条外观子串/历史形态守卫已删：它们只拖慢部署、误红，
+// 不测产品。部署门只留会真出事的：版本同步、语法、安全、
+// 术语、下载入口、提醒口径、feed 有效性。行为/截图/变异
+// 测试在 CI（server-behavior / feed-logic / shot-rotate 手动），
+// 不进部署门。目标：本文件 <1s，部署全程 <60s。
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+
+const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const app = read("site/app.js"), css = read("site/styles.css");
+const index = read("site/index.html"), sw = read("site/sw.js");
+const headers = read("site/_headers"), redirects = read("site/_redirects");
+const session = read("site/functions/_lib/session.js");
+let fails = 0, total = 0;
+const check = (name, ok) => { total++; console.log((ok ? "PASS" : "FAIL") + " " + name); if (!ok) fails++; };
+
+// version sync: index ?v= == css marker == sw shell == changelog web
+const ver = (index.match(/styles\.css\?v=(\d+)/) || [])[1];
+check("version in index", !!ver);
+check("index all assets same v", [...index.matchAll(/\?v=(\d+)/g)].every((m) => m[1] === ver));
+check("css version marker", css.includes("v" + ver));
+check("sw shell version", sw.includes("gitgit-shell-v" + ver));
+const changelog = JSON.parse(read("site/changelog.json"));
+const plat = Object.fromEntries(changelog.platforms.map((p) => [p.id, p.entries[0].version]));
+check("changelog web = index v", plat.web === "v" + ver);
+check("changelog four platforms", ["web", "android", "dsh", "ios"].every((k) => k in plat));
+
+// android version sync: app.js == app-version.json == changelog == /android
+const apk = (app.match(/APK_VERSION = "([\d.]+)"/) || [])[1];
+const appVer = JSON.parse(read("site/app-version.json"));
+check("apk version sync", !!apk && appVer.versionName === apk && plat.android === apk);
+check("/android redirect to apk", redirects.includes(`/android /download/gitgit-${apk}.apk`));
+check("apk file exists", existsSync(new URL(`../site/download/gitgit-${apk}.apk`, import.meta.url)));
+check("android download entry visible", app.includes("apk-download") && app.includes("apkHref"));
+
+// syntax: every shipped JS parses (the enrichCap class of bug).
+// Single-process SourceTextModule when deploy passes
+// --experimental-vm-modules; parallel node --check fallback.
+{
+  const files = ["site/app.js", "site/sw.js", "site/qr.js", "site/core-worker.js"];
+  const walk = (d) => { for (const e of readdirSync(new URL("../" + d, import.meta.url), { withFileTypes: true })) {
+    if (e.isDirectory()) walk(d + "/" + e.name);
+    else if (e.name.endsWith(".js")) files.push(d + "/" + e.name); } };
+  walk("site/functions");
+  const bad = [];
+  const vm = await import("node:vm");
+  if (vm.SourceTextModule) {
+    for (const f of files) { try { new vm.SourceTextModule(read(f)); } catch { bad.push(f); } }
+  } else {
+    const { execFile } = await import("node:child_process");
+    await Promise.all(files.map((f) => new Promise((res) =>
+      execFile(process.execPath, ["--check", new URL("../" + f, import.meta.url).pathname],
+        (err) => { if (err) bad.push(f); res(); }))));
+  }
+  check(`syntax all shipped JS (${files.length} files)`, bad.length === 0);
+  if (bad.length) console.log("  bad: " + bad.join(", "));
+}
+
+// security: CSP, frame, same-origin gate, session sealing
+check("CSP default-src self + frame-ancestors none",
+  headers.includes("default-src 'self'") && headers.includes("frame-ancestors 'none'"));
+check("CSP no unsafe-eval (wasm only)",
+  !/script-src[^;]*'unsafe-eval'/.test(headers) && headers.includes("'wasm-unsafe-eval'"));
+check("sameOrigin gate present", session.includes("export function sameOrigin"));
+check("session cookie host-prefixed httpOnly", /__Host-/.test(session) && /HttpOnly/i.test(session));
+check("no secret-shaped names in site", !readdirSync(new URL("../site", import.meta.url))
+  .some((n) => /secret|credential|\.env|\.pem$|\.key$|token/i.test(n)));
+
+// terminology: 星标/复刻 only, never 收藏/喜欢 as actions
+const zh = app.slice(app.indexOf("zh: {"), app.indexOf("en: {"));
+check("zh 星标/复刻", zh.includes('save: "星标"') && zh.includes('fork: "复刻"'));
+check("zh no 收藏/喜欢", !/收藏|喜欢/.test(zh));
+
+// product invariants 维护者定版: frameless + smart hairline, loading B1,
+// silent queue + refresh receipt (never browsing pill over topbar)
+check("smart card hairline kept", /\.info-slide/.test(css) && css.includes("corner-shape: squircle") || css.includes("corner-shape:squircle"));
+check("loading breathing wordmark", app.includes("gitgit") && /breath|loading-brand|brand.*breath/i.test(app + css));
+check("refresh receipt copy", app.includes("为你更新了") && app.includes("暂无新项目"));
+check("no browsing new-items pill", !app.includes("有 ${") || !/newPill|freshPill/.test(app));
+
+// feed fallback valid + fresh enough to ship
+{
+  let ok = false;
+  try { const d = JSON.parse(read("site/feed.json"));
+    const ageH = (Date.now() - Date.parse(d.generated_at)) / 3600000;
+    ok = Array.isArray(d.items) && d.items.length >= 50 && ageH > -0.1 && ageH < 24;
+  } catch { ok = false; }
+  check("feed.json valid <24h >=50 items", ok);
+}
+
+console.log(`guards: ${total - fails}/${total} PASS`);
+process.exit(fails ? 1 : 0);

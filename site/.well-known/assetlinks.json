@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "win.songsong.gitgit",
+    "sha256_cert_fingerprints": ["C3:78:D4:DA:96:9E:2F:0C:13:1E:AB:89:77:B6:08:88:B9:55:02:DC:3A:36:A3:DC:51:59:AF:F5:B3:6F:D4:8D"]
+  }
+}]

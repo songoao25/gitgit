@@ -1,0 +1,97 @@
+name: Build feed pool
+
+# v300: 15-minute static recommendation pool (维护者: hourly is not realtime). Runs on the workflow GITHUB_TOKEN
+# (free for public repos) so gitgit costs zero Cloudflare quota:
+# browsers fetch site/feed.json from GitHub raw and rank locally.
+on:
+  schedule:
+    # Off-peak minute: GitHub schedule queues are congested/dropped
+    # around :00; the 2026-12-21 :07 runs were delayed ~40min or dropped.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force rebuild even if pool is fresh (<12min)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: feed
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # v193 actions pinned to full commit SHAs (tags are mutable;
+      # this job holds contents:write). Dependabot keeps pins fresh.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Snapshot previous pool
+        # Missing/damaged prev must not freeze the refresh: the
+        # checker degrades to no-prev candidate review with a
+        # warning. rm first so a stale snapshot from an earlier
+        # run can never pose as this run's prev.
+        run: |
+          rm -f /tmp/prev-feed.json
+          cp site/feed.json /tmp/prev-feed.json \
+            || echo "WARNING prev pool missing; checker will degrade to no-prev candidate review"
+      - name: Build feed.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # v183: workflow_dispatch force must reach build-feed,
+          # else a manual "force" dispatch fresh-skips as a no-op
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            node scripts/build-feed.mjs --force
+          else
+            node scripts/build-feed.mjs
+          fi
+      # v193 pool CI quality gate on the CANDIDATE pool: a degraded
+      # build must fail here, not commit and let guards go red after.
+      - name: Validate pool quality
+        run: node scripts/check-feed-pool.mjs site/feed.json /tmp/prev-feed.json
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- site/feed.json; then
+            echo "feed.json unchanged"
+            exit 0
+          fi
+          git config user.name "gitgit-feed[bot]"
+          git config user.email "gitgit-feed@users.noreply.github.com"
+          git add site/feed.json
+          git commit -m "feed: hourly pool refresh"
+          # main moves often (deploy pushes); rebase+retry instead of
+          # failing the refresh on a non-fast-forward push.
+          # v185: exit inside ( ) only leaves the subshell — success
+          # used to loop 3x and still exit 1 (workflow恒红, real
+          # failures drowned). Break on success in the parent shell.
+          ok=0
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push; then ok=1; break; fi
+            git rebase --abort 2>/dev/null || true
+            sleep 10
+          done
+          [ "$ok" = 1 ] || exit 1
+      # v193 dead-man heartbeat: ping an external monitor (secret
+      # FEED_HEARTBEAT_URL, e.g. healthchecks.io period 1h+grace 1h)
+      # so a total GitHub-schedule death still alerts — no in-repo
+      # workflow can cover its own scheduler dying. Unset = skip;
+      # ping failure warns, never fails a good build.
+      - name: Heartbeat ping
+        env:
+          FEED_HEARTBEAT_URL: ${{ secrets.FEED_HEARTBEAT_URL }}
+        run: |
+          if [ -n "$FEED_HEARTBEAT_URL" ]; then
+            curl -fsS -m 10 --retry 2 "$FEED_HEARTBEAT_URL" \
+              || echo "WARNING heartbeat ping failed"
+          else
+            echo "FEED_HEARTBEAT_URL unset; dead-man heartbeat not configured"
+          fi

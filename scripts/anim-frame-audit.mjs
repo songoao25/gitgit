@@ -1,0 +1,31 @@
+/* anim-frame-audit.mjs — frame intervals during loading breathe,
+   sheet open, view switch (sandbox Chromium, not real device). */
+import { createRequire } from "node:module";
+import http from "node:http"; import fs from "node:fs"; import path from "node:path";
+import { fileURLToPath } from "node:url";
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "..", "site");
+const { chromium } = createRequire(process.env.HOME + "/workspace/tools/playwright-pkg/package.json")("playwright-core");
+const pwCache = process.env.HOME + "/.cache/ms-playwright";
+const shellDir = fs.readdirSync(pwCache).filter(d => d.startsWith("chromium_headless_shell-")).sort().at(-1);
+const exe = ["/chrome-headless-shell-linux64/chrome-headless-shell", "/chrome-linux/headless_shell"].map(s => pwCache + "/" + shellDir + s).find(p => fs.existsSync(p));
+const mime = { ".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".json":"application/json", ".png":"image/png", ".svg":"image/svg+xml" };
+const srv = http.createServer((req,res)=>{ const p=decodeURIComponent(new URL(req.url,"http://x").pathname); let f=path.join(root,p); if(!fs.existsSync(f)||fs.statSync(f).isDirectory()) f=path.join(root,"index.html"); res.writeHead(200,{"Content-Type":mime[path.extname(f)]||"application/octet-stream"}); fs.createReadStream(f).pipe(res); });
+await new Promise(r=>srv.listen(0,"127.0.0.1",r));
+const port=srv.address().port;
+const browser=await chromium.launch({executablePath:exe,args:["--no-sandbox"]});
+const ctx=await browser.newContext({viewport:{width:390,height:844},colorScheme:"dark",deviceScaleFactor:2});
+const pg=await ctx.newPage();
+await pg.route(u=>u.protocol.startsWith("http")&&u.hostname!=="127.0.0.1",r=>r.fulfill({status:404,body:"404"}));
+await pg.route(/feed\.json/,()=>{});
+await pg.route(/\/api\//,r=>r.fulfill({contentType:"application/json",body:JSON.stringify({configured:true,user:null,starred:[],following:[]})}));
+await pg.goto(`http://127.0.0.1:${port}/`,{waitUntil:"domcontentloaded"});
+await pg.waitForTimeout(600);
+const frames=await pg.evaluate(()=>new Promise(res=>{const ts=[];let last=performance.now();const tick=t=>{ts.push(t-last);last=t;if(ts.length<180)requestAnimationFrame(tick);else res(ts.slice(5));};requestAnimationFrame(tick);}));
+const s=[...frames].sort((a,b)=>a-b);
+const q=p=>s[Math.floor(s.length*p)].toFixed(1);
+console.log(`loading frames n=${s.length} p50=${q(.5)}ms p95=${q(.95)}ms max=${s.at(-1).toFixed(1)}ms >25ms=${s.filter(x=>x>25).length}`);
+const anims=await pg.evaluate(()=>document.getAnimations().map(a=>({name:a.animationName||a.transitionProperty||a.constructor.name,playState:a.playState})));
+console.log("active animations:",JSON.stringify(anims));
+await pg.screenshot({path:path.join(here,"..","screenshots","v303-loading-smooth.png")});
+await browser.close(); srv.close();

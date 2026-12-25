@@ -1,0 +1,63 @@
+/* v304 evidence: following error B1 contrast (light) + pager residue sweep */
+import { createRequire } from "node:module";
+import http from "node:http"; import fs from "node:fs"; import path from "node:path";
+import { fileURLToPath } from "node:url";
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.join(here, "..");
+const { chromium } = createRequire(process.env.HOME + "/workspace/tools/playwright-pkg/package.json")("playwright-core");
+const pwCache = process.env.HOME + "/.cache/ms-playwright";
+const shellDir = fs.readdirSync(pwCache).filter(d => d.startsWith("chromium_headless_shell-")).sort().at(-1);
+const exe = ["/chrome-headless-shell-linux64/chrome-headless-shell", "/chrome-linux/headless_shell"].map(s => pwCache + "/" + shellDir + s).find(p => fs.existsSync(p));
+const root = path.join(repoRoot, "site");
+const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg" };
+const srv = http.createServer((req, res) => { const p = decodeURIComponent(new URL(req.url, "http://x").pathname); let f = path.join(root, p); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, "index.html"); res.writeHead(200, { "Content-Type": mime[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res); });
+await new Promise(r => srv.listen(0, "127.0.0.1", r));
+const port = srv.address().port;
+const feedReal = fs.readFileSync(path.join(root, "feed.json"), "utf8");
+const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
+let fails = 0; const ok = (n, c, x = "") => { console.log((c ? "PASS " : "FAIL ") + n + (x ? " " + x : "")); if (!c) fails++; };
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light", deviceScaleFactor: 2, hasTouch: true });
+const pg = await ctx.newPage();
+await pg.route(u => u.protocol.startsWith("http") && u.hostname !== "127.0.0.1", r => r.fulfill({ status: 404, body: "404" }));
+await pg.route(/\/feed\.json/, r => r.fulfill({ contentType: "application/json", body: feedReal }));
+await pg.route(/\/api\//, r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ configured: true, user: null, starred: [], following: [], items: [] }) }));
+await pg.route(/\/api\/following-feed/, r => r.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+await pg.route(/\/api\/auth\/me/, r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ configured: true, user: { id: 1, login: "octocat", avatar_url: "" }, starred: [], following: [] }) }));
+await pg.addInitScript(() => { localStorage.setItem("gitgit:guideSeen", "true"); localStorage.setItem("gitgit:theme", "light"); localStorage.setItem("gitgit:qrGuideSeenUids", "[1]"); localStorage.setItem("gitgit:langPref", "zh"); });
+await pg.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
+await pg.waitForSelector(".card[data-full]", { timeout: 20000 });
+await pg.waitForTimeout(1200); await pg.evaluate(() => document.querySelector('.chip[data-channel="following"]').click());
+await pg.waitForSelector(".load-b-error", { timeout: 20000 });
+const err = await pg.evaluate(() => { const h = document.querySelector(".load-b-error-hint"); const b = document.querySelector(".load-b-brand"); const r = document.querySelector(".load-b-retry");
+  return { hint: h.textContent, color: getComputedStyle(h).color, brand: b.textContent, retry: r.textContent,
+    gap: Math.round(h.getBoundingClientRect().top - b.getBoundingClientRect().bottom),
+    retryGap: Math.round(r.getBoundingClientRect().top - h.getBoundingClientRect().bottom) }; });
+ok("error B1 grouped + dark text on light", err.brand === "gitgit" && err.color === "rgb(31, 35, 40)" && err.gap === 16, JSON.stringify(err));
+await pg.screenshot({ path: path.join(repoRoot, "screenshots/v304-following-error-light.png") });
+/* pager: drag left then reverse through zero -> preview dropped; commit -> no residue */
+await pg.evaluate(() => document.querySelector('.chip[data-channel="recommend"]').click());
+await pg.waitForSelector(".card[data-full]", { timeout: 20000 }); await pg.waitForTimeout(600);
+const dragSeq = (pts) => pg.evaluate((pts) => { const feed = document.querySelector("#feed");
+  const mk = (type, x) => { const t = new Touch({ identifier: 7, target: feed, clientX: x, clientY: 700 });
+    feed.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === "touchend" ? [] : [t], changedTouches: [t] })); };
+  mk("touchstart", pts[0]); for (const x of pts.slice(1)) mk("touchmove", x);
+  return { preview: !!document.querySelector(".chan-preview"), transform: feed.style.transform }; }, pts);
+let r = await dragSeq([300, 260, 220, 180, 260, 300]);
+ok("reverse through zero drops preview", !r.preview, JSON.stringify(r));
+await pg.evaluate(() => { const feed = document.querySelector("#feed"); const t = new Touch({ identifier: 7, target: feed, clientX: 300, clientY: 700 });
+  feed.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [t] })); });
+await pg.waitForTimeout(900);
+r = await pg.evaluate(() => ({ preview: !!document.querySelector(".chan-preview"), transform: document.querySelector("#feed").style.transform }));
+ok("rebound leaves no residue", !r.preview && !r.transform, JSON.stringify(r));
+await dragSeq([300, 240, 180, 120, 60]);
+await pg.screenshot({ path: path.join(repoRoot, "screenshots/v304-pager-preview.png") });
+await pg.evaluate(() => { const feed = document.querySelector("#feed"); const t = new Touch({ identifier: 7, target: feed, clientX: 60, clientY: 700 });
+  feed.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [t] })); });
+await pg.waitForTimeout(1500);
+r = await pg.evaluate(() => ({ preview: !!document.querySelector(".chan-preview"), transform: document.querySelector("#feed").style.transform,
+  channel: document.querySelector(".chip.active")?.dataset.channel }));
+ok("commit leaves no residue", !r.preview && !r.transform && r.channel !== "recommend", JSON.stringify(r));
+await pg.screenshot({ path: path.join(repoRoot, "screenshots/v304-after-commit.png") });
+await browser.close(); srv.close();
+console.log(fails ? `V304 FAIL ${fails}` : "V304 ALL PASS");
+process.exit(fails ? 1 : 0);

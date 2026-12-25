@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v287 A16: splash follows the system theme. Light stage
+         here, dark stage in values-night; the web theme bridge
+         takes over once the page reports its resolved theme. -->
+    <style name="AppTheme" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <!-- v270: API28-29 notch devices letterboxed in landscape
+             without this; shortEdges matches the API30+ insets path.
+             Bar colours above are only the pre-theme-bridge default;
+             the web theme syncs them at runtime. -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <!-- v274 native settings: plain window, page draws itself in
+         Apple design language; no splash background. -->
+    <style name="SettingsTheme" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">#F2F2F7</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v270 adaptive icon: OEM masks crop the same git tile instead of
+     shrinking it onto a white plate. v272: the monochrome layer is Android 13+
+     only, it lives in mipmap-anydpi-v33; keeping it here made older
+     parsers chew on an element they do not know. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+</adaptive-icon>

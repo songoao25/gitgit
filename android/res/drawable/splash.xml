@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v272 P0 crash fix: <bitmap android:src> must point at a real bitmap.
+     the launcher icon name resolves to the adaptive-icon XML on every
+     supported device (minSdk 26 = anydpi-v26 wins over the xxxhdpi PNG),
+     so BitmapDrawable tried to decode XML as an image, threw
+     "<bitmap> requires a valid 'src' attribute" while inflating the
+     window background, and 1.0.43 flashed closed before onCreate.
+     splash_icon is a plain PNG (drawable-nodpi). v273: the adaptive
+     foreground is wordmark-only now, so the splash tile gets its
+     own PNG instead of borrowing the foreground. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item>
+        <bitmap android:src="@drawable/splash_icon" android:gravity="center" />
+    </item>
+</layer-list>

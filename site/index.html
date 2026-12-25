@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<link rel="canonical" href="https://gitgit.songsong.win/">
+<title>gitgit — 像刷抖音一样刷 GitHub</title>
+<meta name="description" content="gitgit: swipe through GitHub like a short-video feed. 像刷抖音一样刷 GitHub，一屏一个仓库，刷到就知道它在干啥。">
+<meta name="theme-color" content="#010409" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="gitgit">
+<meta property="og:title" content="gitgit — 像刷抖音一样刷 GitHub">
+<meta property="og:description" content="Swipe through GitHub like a short-video feed. One repo per screen — see what it does at a glance.">
+<meta property="og:url" content="https://gitgit.songsong.win/">
+<meta property="og:image" content="https://gitgit.songsong.win/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="gitgit — 像刷抖音一样刷 GitHub">
+<meta name="twitter:description" content="Swipe through GitHub like a short-video feed. One repo per screen.">
+<meta name="twitter:image" content="https://gitgit.songsong.win/og.png">
+<link rel="icon" href="/favicon.svg?v=314" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest?v=314">
+<!-- v266 icon-letter fallback (维护者真机: 图标变 G): iOS probes the
+     DEFAULT /apple-touch-icon.png path and a query-string icon URL
+     can miss that probe, so Safari generated a letter-G tile.
+     Unversioned default path + no-cache revalidation = the real
+     git icon every add-to-home-screen, never stale. -->
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico?v=314" sizes="16x16 32x32 48x48">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>html{background:#010409;color-scheme:dark}@media(prefers-color-scheme:light){html{background:#fff;color-scheme:light}}</style>
+<script>(function(){var e=document.documentElement;var t="system";try{t=localStorage.getItem("gitgit:theme")||"system";}catch(x){t="system";}if(t!=="dark"&&t!=="light"&&t!=="system")t="system";var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);e.dataset.theme=d?"dark":"light";e.dataset.themePref=t;e.style.backgroundColor=d?"#010409":"#ffffff";e.style.colorScheme=d?"dark":"light";})();setTimeout(function(){if(window.__gitgitBooted)return;var f=document.getElementById("feed");if(!f)return;f.innerHTML='<section class="card"><div class="card-inner" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px"><h1 style="font-family:Georgia,serif">gitgit</h1><p>加载失败，网络或浏览器太旧。Load failed — check the network or update the browser.</p><button id="bootRetry" style="padding:12px 28px;border-radius:999px;border:0;font-size:16px">重试 / Retry</button></div></section>';var b=document.getElementById("bootRetry");if(b)b.addEventListener("click",function(){location.reload();});},12000);</script>
+<!-- v252 CN direct: no preconnect to GitHub hosts (slow/blocked
+     handshakes steal connections from first paint); DNS only. -->
+<link rel="dns-prefetch" href="https://gitgit.pages.dev">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="dns-prefetch" href="https://avatars.githubusercontent.com">
+<link rel="dns-prefetch" href="https://opengraph.githubassets.com">
+<!-- v244 CN direct: start the pool + app downloads in parallel with
+     CSS from the first head parse — before, feed.json only started
+     after app.js (468KB) downloaded AND executed, serialising the
+     whole first screen behind three round trips on a slow link. -->
+<link rel="preload" href="/feed.json" as="fetch" crossorigin="anonymous" fetchpriority="high">
+<link rel="preload" href="/app.js?v=314" as="script" fetchpriority="high">
+<link rel="stylesheet" href="/styles.css?v=314">
+</head>
+<body>
+<noscript><div class="noscript-msg"><h1>gitgit</h1><p>需要开启 JavaScript 才能刷 GitHub。打开浏览器设置里的 JavaScript 后刷新这一页。</p><p>JavaScript is required to swipe through GitHub. Enable it in your browser settings, then reload this page.</p></div></noscript>
+<a class="skip-link" href="#feed">Skip to feed / 跳到信息流</a>
+<div id="pageAmbient" aria-hidden="true"></div>
+<header id="topbar">
+  <div class="topbar-shell">
+    <div class="brand" aria-label="gitgit">gitgit</div>
+    <button id="backPill" class="glass-btn" hidden></button>
+    <div class="channels-wrap"><nav id="channels" aria-label="Channels"></nav></div>
+    <div class="topbar-actions">
+      <a id="apkTopBtn" class="glass-btn apk-top-btn" href="/download/gitgit.apk" download aria-label="下载 gitgit 安卓版"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M7.47 10.78a.75.75 0 0 0 1.06 0l3.75-3.75a.75.75 0 0 0-1.06-1.06L8.75 8.44V1.75a.75.75 0 0 0-1.5 0v6.69L4.78 5.97a.75.75 0 0 0-1.06 1.06l3.75 3.75ZM3.75 13a.75.75 0 0 0 0 1.5h8.5a.75.75 0 0 0 0-1.5h-8.5Z"/></svg><span class="apk-top-label">安卓版</span></a>
+      <button id="searchBtn" class="glass-btn icon-only" aria-label="搜索"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg></button>
+      <button id="authBtn" class="glass-btn" aria-label="GitHub 登录" aria-haspopup="dialog"></button>
+    </div>
+  </div>
+</header>
+<!-- v302 refresh receipt: non-interactive, only after a user
+  refresh (pull / channel switch / tap active channel) completes;
+  browsing arrivals queue silently, never a floating pill. -->
+<div id="refreshNotice" role="status" aria-live="polite" hidden><span class="refresh-notice-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 1.06-1.06l2.72 2.72 6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></span><span class="refresh-notice-text"></span></div>
+<aside id="detailRail" aria-label="Detail"></aside>
+<nav id="deskNav" aria-label="Desktop"></nav>
+
+<main id="feed" tabindex="-1"><!-- v296 loading B (维护者选定): serif gitgit breathing + thin arc,
+  inline so HTML alone paints it before app.js arrives. -->
+<section class="card skeleton load-b-card" aria-hidden="true"><div class="load-b load-b-inline">
+<span class="load-b-brand">gitgit</span><span class="load-b-arc"></span>
+</div></section></main>
+<section id="profile" hidden tabindex="-1" aria-label="Profile"></section>
+<section id="discover" hidden tabindex="-1" aria-label="Discover"></section>
+<section id="settings" hidden tabindex="-1" aria-label="Settings"></section>
+<section id="search" hidden tabindex="-1" aria-label="Search"></section>
+<section id="library" hidden tabindex="-1" aria-label="History"></section>
+<section id="notifications" hidden tabindex="-1" aria-label="Notifications"></section>
+<div id="loading" hidden><span class="load-b-brand load-b-brand-sm" aria-hidden="true">gitgit</span><span class="spinner load-b-arc load-b-arc-sm" aria-hidden="true"></span><span id="loadingText"></span></div>
+<div id="toast" role="status" hidden></div>
+
+<div id="sheetBackdrop" hidden></div>
+<section id="sheet" hidden role="dialog" aria-modal="true">
+  <div class="sheet-head" id="sheetHead">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <button class="sheet-close" id="sheetClose" aria-label="Close"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg></button>
+  </div>
+  <div id="sheetBody"></div>
+</section>
+
+<script src="/app.js?v=314" defer></script>
+</body>
+</html>

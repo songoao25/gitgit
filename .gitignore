@@ -1,0 +1,16 @@
+__pycache__/
+screenshots/
+wrangler_run.py
+.wrangler/
+.refresh-token
+.android-release-keystore
+.android-release-keystore.pass
+scripts/.quota-stop
+scripts/.cf-quota-state.json
+.deploy-staging-*/
+.deploy.lock
+.deploy-state.json
+.deploy-state.json.tmp
+.release-evidence.json
+shot*.mjs
+.topics-checked

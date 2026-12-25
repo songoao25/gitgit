@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>gitgit 小工具</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0d1117;color:#e6edf3;overflow:hidden}
+#feed{height:calc(100% - 40px);overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
+#feed::-webkit-scrollbar{display:none}
+.card{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px 24px;cursor:pointer;background:radial-gradient(120% 90% at 50% 0%,#1b2a4a 0%,#0d1117 62%)}
+.owner{font-size:14px;color:#8b949e}
+.name{font-family:Georgia,"Songti SC",serif;font-size:34px;line-height:1.15;font-weight:700;word-break:break-word}
+.hook{font-size:17px;line-height:1.55;color:#c9d1d9;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;gap:16px;font-size:14px;color:#8b949e}
+.meta b{color:#e3b341;font-weight:600}
+#bar{height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#010409;font-size:13px;color:#8b949e}
+#bar .brand{font-family:Georgia,serif;font-size:16px;color:#e6edf3}
+#hint{animation:breathe 2.4s cubic-bezier(.32,.72,0,1) infinite}
+@keyframes breathe{0%,100%{opacity:.45}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#hint{animation:none}}
+</style>
+</head>
+<body>
+<main id="feed" aria-label="gitgit 项目流"></main>
+<footer id="bar"><span class="brand">gitgit</span><span id="hint">上下滑刷项目 · 点卡片打开</span></footer>
+<script src="/widget.js"></script>
+</body>
+</html>

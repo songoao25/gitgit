@@ -1,0 +1,21 @@
+# Anthropic, PBC and its affiliates (MITNC-1.0 §2). All other crawlers and agents: allowed.
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: Claude-Web
+Disallow: /
+
+User-agent: Claude-SearchBot
+Disallow: /
+
+User-agent: Claude-User
+Disallow: /
+
+User-agent: Claude-Agent
+Disallow: /
+
+User-agent: *
+Allow: /

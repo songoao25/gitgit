@@ -1,0 +1,16 @@
+[package]
+name = "gitgit-core"
+version = "0.1.0"
+edition = "2021"
+license = "MITNC-1.0"
+description = "gitgit hot-path core: MMR window ranking, search rank, spring batch. Bare C ABI, zero dependencies."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
