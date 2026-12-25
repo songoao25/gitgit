@@ -8282,3 +8282,4 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 @media (min-width:1024px){#authBtn{flex:none!important;min-width:40px!important;max-width:40px!important;overflow:hidden!important;padding:0!important}#authBtn>*{width:40px!important;height:40px!important;max-width:40px!important;border-radius:50%!important;object-fit:cover!important}}
 /* v347 avatar circle hard cap */
 /* v348 deep link scope */
+/* v349 star lists */

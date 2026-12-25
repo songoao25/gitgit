@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v349",
+     "items": {
+      "zh": [
+       "星标子目录接口上线，可把仓库存进 GitHub 星标列表。"
+      ],
+      "en": [
+       "Star lists API: save repos into GitHub star lists."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v348",
      "items": {
       "zh": [

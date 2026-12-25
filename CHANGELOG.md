@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v349 · 2026-12-25
+
+一、星标子目录接口上线，可把仓库存进 GitHub 星标列表。
+二、Star lists API: save repos into GitHub star lists.
+
 ### v348 · 2026-12-25
 
 一、安卓 1.0.64：网页登录回调不再被 App 截走。
