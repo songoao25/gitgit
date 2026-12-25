@@ -8230,3 +8230,5 @@ body.pager-active #feed{animation:none!important}
 .platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}.platform-card{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--border);border-radius:20px;color:var(--text);text-decoration:none;background:var(--float-surface)}.platform-card small{color:var(--muted)}.platform-card.soon{opacity:.55}
 
 /* v324 download page */
+
+/* v325 desktop shell */

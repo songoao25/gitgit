@@ -171,7 +171,7 @@ FILES = [
     "site/functions/_lib/sensitive.js", "site/404.html", "push_repo.py",
     "scripts/make-v310-preview.py",
     
-    "tests/server-behavior.mjs", "tests/dsh-plugin.mjs", "scripts/feed-logic.mjs", "tests/feed-logic.mjs",
+    "desktop/README.md", "desktop/src-tauri/Cargo.toml", "desktop/src-tauri/tauri.conf.json", "desktop/src-tauri/src/main.rs", ".github/workflows/desktop.yml", "tests/server-behavior.mjs", "tests/dsh-plugin.mjs", "scripts/feed-logic.mjs", "tests/feed-logic.mjs",
 ]
 # v183 FILES dedupe at definition (a duplicate path in one tree
 # payload is at best noise, at worst a rejected tree)

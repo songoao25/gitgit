@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v325 · 2026-12-25
+
+一、macOS 与 Windows 桌面版立项：Rust 原生壳加自动更新，构建流水线已就绪。
+二、macOS and Windows desktop apps started: Rust native shell with auto update, build pipeline ready.
+
 ### v324 · 2026-12-25
 
 一、下载页上线：侧边栏只写下载，点开是全平台下载页，安卓可下，其余平台即将推出。

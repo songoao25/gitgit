@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "gitgit",
+  "version": "0.1.0",
+  "identifier": "win.songsong.gitgit",
+  "build": { "frontendDist": "../../site" },
+  "app": { "windows": [{ "title": "gitgit", "width": 1280, "height": 860, "minWidth": 380, "minHeight": 600 }] },
+  "bundle": { "active": true, "targets": "all", "createUpdaterArtifacts": true },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://gitgit.songsong.win/download/desktop/latest.json"],
+      "pubkey": "REPLACE_WITH_TAURI_SIGNING_PUBLIC_KEY"
+    }
+  }
+}
