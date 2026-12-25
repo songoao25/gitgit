@@ -9,7 +9,8 @@ GitGit 的原生 iOS 客户端（SwiftUI），最小可运行版本。
 - Bundle ID `win.songsong.gitgit`，显示名 `gitgit`。
 - 四条核心路径可用：
   - **浏览**：首屏直接用打包的 seed 快照渲染（`seed-feed.json`，420 条），后台并行拉
-    `/feed.json` 与 `/api/fresh`；支持下拉刷新；失败有可重试错误态。
+    `/feed.json` 与 `/api/fresh`；支持下拉刷新；主源失败时保留已有内容并露出可重试错误条，
+    `/api/fresh` 只是增量补充、单独失败静默。
   - **详情**：点卡片进入，展示仓库信息与统计，用 `UIApplication.open` 打开 GitHub 链接。
   - **搜索**：通过 `/api/gh` 调 GitHub 仓库搜索（按星标排序），有空态和错误态。
   - **登录**：GitHub 设备码流（start → 显示 user_code / 复制 / 打开 verification_uri →
@@ -47,7 +48,7 @@ ios/
 │   └── Resources/
 │       ├── Assets.xcassets       AppIcon（占位）、AccentColor
 │       └── seed-feed.json        site/feed.json 的 420 条字段快照（首屏兜底）
-└── gitgitTests/                  XCTest：API 解码 + URL 构造（15 条）
+└── gitgitTests/                  XCTest：API 解码 + URL 构造 + 信息流状态（20 条）
 ```
 
 `seed-feed.json` 是 `site/feed.json` 当时的 420 条快照，只保留
@@ -127,13 +128,23 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
   CODE_SIGNING_ALLOWED=NO EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets build`：
   **BUILD SUCCEEDED**。这是绕过 actool 的编译/链接验证；因为排除了资源目录，不能当交付构建。
 - 同样的排除条件下，`-target gitgitTests` 也能构建出 XCTest bundle（BUILD SUCCEEDED），说明 iOS 测试目标能编译。
-- 同一份 Models / APIClient / APIURL / Format 源码在 macOS SwiftPM 下跑 `swift test`：
+- 同一份 Models / Services / Support 逻辑源码在 macOS SwiftPM 下跑 `swift test`：
   15 条 XCTest 全过（解码 8 条、URL 与请求 7 条）。
+- 2026-12-26 补充 `FeedStoreTests` 5 条（`URLProtocol` 离线 mock `/feed.json` 与
+  `/api/fresh`）：seed 兜底且双失败时保留内容并露出可重试错误、主源失败时保留增量并报错、
+  `/api/fresh` 单独失败静默、重试成功后清错、首启双失败错误态。连同原有 15 条共 20 条
+  在 macOS SwiftPM 下全过；同期 App 与 tests 在 iPhoneSimulator 26.2 SDK 下 Swift 6 类型检查通过。
 - 用 App 里同一份 `APIClient` 对一个临时 macOS 探针实跑线上：
   `/api/fresh` 30 条、`/feed.json` 420 条、`/api/gh` 搜索（`total_count` 有值、20 条）、
   `/api/gh` 仓库详情、`/api/auth/me?mode=identity`、`/api/auth/device` start（200，含 user_code / verification_uri / interval）、`POST /api/auth/logout` 均能解码。
   中间有一次被服务端按 IP 限流（429 rate_limited），稍后重试成功——错误也会映射成
   「请求太频繁，请稍后再试。」的重试态。
+
+- 2026-12-26 重跑：`xcrun simctl list runtimes` 仍为空；`xcodebuild ... test` 与
+  `-scheme gitgit -destination 'generic/platform=iOS Simulator' build` 仍因缺 iOS 26.2
+  平台/模拟器报错（exit 70）；`-target gitgitTests` 诊断构建在本次沙箱内被拒绝写
+  clang module cache（`$TMPDIR/.../org.llvm.clang/ModuleCache.noindex`），未绕过沙箱，
+  测试目标编译改以 Swift 6 类型检查验证。
 
 没做到 / 未验证：
 
@@ -172,7 +183,7 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 - [x] bundle id `win.songsong.gitgit`，显示名 `gitgit`，部署目标 iOS 17.0，Swift 6。
 - [x] App 源码在 iPhoneSimulator 26.2 SDK 下 Swift 6 类型检查通过。
 - [x] 排除资源目录后，iphonesimulator SDK 的目标构建编译 + 链接成功（诊断用）。
-- [x] 解码 / URL 构造 XCTest 共 15 条通过（macOS SwiftPM 跑同一份源码）。
+- [x] 解码 / URL 构造 / 信息流状态 XCTest 共 20 条通过（macOS SwiftPM 跑同一份逻辑源码）。
 - [x] 用同一 `APIClient` 实跑线上 fresh / feed / 搜索 / 详情 / identity / device start / logout 解码通过。
 - [x] `ios/README.md` 记录了 API 契约来源、验证边界与上架缺口。
 
@@ -180,7 +191,7 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 
 - [ ] 标准命令 `xcodebuild ... -scheme gitgit -destination 'generic/platform=iOS Simulator' build`
       （含 Assets）成功。
-- [ ] `xcodebuild test` 的 iOS XCTest target 15 条全过。
+- [ ] `xcodebuild test` 的 iOS XCTest target 20 条全过。
 - [ ] iOS Simulator 启动 App：首屏非空白（seed 有内容），下拉刷新成功，失败时有可重试错误态。
 - [ ] 点 repo 卡进详情，显示 repo 信息，`在 GitHub 打开` 能跳转并返回。
 - [ ] 搜索页：输入关键词有结果，空态、错误态和重试正确。
