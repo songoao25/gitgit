@@ -49,8 +49,12 @@ def fake_fetch(pages):
     return fetch
 
 
-def pr(number, branch, sha=HEAD):
-    return {"number": number, "head": {"ref": branch, "sha": sha}}
+def pr(number, branch, sha=HEAD, repo="songoao25/gitgit", draft=False):
+    return {"number": number, "draft": draft,
+            "head": {"ref": branch, "sha": sha,
+                     "repo": {"full_name": repo}},
+            "base": {"ref": "main",
+                     "repo": {"full_name": "songoao25/gitgit"}}}
 
 
 # Forged marker from a public commenter: never actionable, body hidden.
@@ -77,6 +81,14 @@ item = inbox.classify(comment(6, review(HEAD)), source="issue", number=28)
 check("review marker on issue rejected", item is None)
 item = inbox.classify(comment(7, "do the thing"), source="issue", number=28)
 check("maintainer issue task accepted", item is not None)
+item = inbox.classify(
+    comment(8, f"GPT-REVIEW:{HEAD}\n负责人：Muse\n结论：NOT PASS"),
+    source="pr", number=37, head_sha=HEAD)
+check("NOT PASS is not a conclusion", item is None)
+item = inbox.classify(
+    comment(9, f"GPT-REVIEW:{HEAD}\n负责人：Muse（#28）\n结论：PASS（局部）"),
+    source="pr", number=37, head_sha=HEAD)
+check("scoped assignee and conclusion accepted", item is not None)
 
 # Collection: pagination, unauthorized + paused PRs filtered.
 many = [comment(100 + i, "noise", login="x", assoc="NONE")
@@ -103,6 +115,15 @@ check("pagination reaches page 2", any(":999:" in k for k in keys))
 check("authorized PR review collected", any(k.startswith("pr:37:") for k in keys))
 check("unauthorized PR ignored", not any(k.startswith("pr:32:") for k in keys))
 check("paused PR not queued", not any(k.startswith("pr:31:") for k in keys))
+
+# Same branch name from a fork, or a draft, proves nothing.
+for label, variant in (("fork", pr(37, "fix/issue-28-feed-resilience-30-env-isolation", repo="mallory/gitgit")),
+                       ("draft", pr(37, "fix/issue-28-feed-resilience-30-env-isolation", draft=True))):
+    fork_pages = dict(pages)
+    fork_pages[("/repos/songoao25/gitgit/pulls", 1)] = [variant]
+    got = inbox.collect(fake_fetch(fork_pages))
+    check(f"{label} PR with authorized branch name ignored",
+          not any(i["key"].startswith("pr:37:") for i in got))
 
 # Pending/ack: delivered until acked, never after; failure keeps state.
 with tempfile.TemporaryDirectory() as tmp:
@@ -145,6 +166,59 @@ with tempfile.TemporaryDirectory() as tmp:
     rc = inbox.main([], fetch=fetch, state_path=state_path)
     check("concurrent run refused by lock", rc == 3)
     fh.close()
+
+# Revalidation: one state file across head change, PR closing,
+# comment withdrawal, equivalent reviews, and an acked SHA returning
+# under a new comment id. Stale pending must never be redelivered.
+BR37 = "fix/issue-28-feed-resilience-30-env-isolation"
+def pages37(sha, comments, open_pr=True):
+    return {
+        ("/repos/songoao25/gitgit/pulls", 1):
+            [pr(37, BR37, sha=sha)] if open_pr else [],
+        ("/repos/songoao25/gitgit/issues/37/comments", 1): comments,
+    }
+
+with tempfile.TemporaryDirectory() as tmp:
+    state_path = os.path.join(tmp, "state.json")
+    inbox.main([], fetch=fake_fetch(pages37(HEAD, [comment(50, review(HEAD))])),
+               state_path=state_path)
+    state = inbox.load_state(state_path)
+    check("review A pending", list(state["pending"]) == [f"pr:37:50:{HEAD}"])
+    # Head moves to OLD with its own review: A drops, only B remains.
+    inbox.main([], fetch=fake_fetch(pages37(OLD, [comment(50, review(HEAD)),
+                                                  comment(60, review(OLD))])),
+               state_path=state_path)
+    state = inbox.load_state(state_path)
+    check("head change drops stale pending",
+          list(state["pending"]) == [f"pr:37:60:{OLD}"])
+    check("dropped pending quarantined", state.get("quarantined", 0) >= 1)
+    # PR closes: nothing pending survives.
+    inbox.main([], fetch=fake_fetch(pages37(OLD, [], open_pr=False)),
+               state_path=state_path)
+    state = inbox.load_state(state_path)
+    check("closed PR drops pending", state["pending"] == {})
+    # Equivalent reviews of one head collapse to the newest comment.
+    inbox.main([], fetch=fake_fetch(pages37(HEAD, [comment(70, review(HEAD)),
+                                                   comment(71, review(HEAD))])),
+               state_path=state_path)
+    state = inbox.load_state(state_path)
+    check("equivalent reviews deduped to newest",
+          list(state["pending"]) == [f"pr:37:71:{HEAD}"])
+    # Comment withdrawn (edited away): pending drops next run.
+    inbox.main([], fetch=fake_fetch(pages37(HEAD, [comment(71, "edited")])),
+               state_path=state_path)
+    state = inbox.load_state(state_path)
+    check("withdrawn review drops pending", state["pending"] == {})
+    # Ack the SHA, then a new comment id reviews it again: no return.
+    inbox.main([], fetch=fake_fetch(pages37(HEAD, [comment(80, review(HEAD))])),
+               state_path=state_path)
+    inbox.main(["--ack", f"pr:37:80:{HEAD}"],
+               fetch=fake_fetch(pages37(HEAD, [])), state_path=state_path)
+    inbox.main([], fetch=fake_fetch(pages37(HEAD, [comment(81, review(HEAD))])),
+               state_path=state_path)
+    state = inbox.load_state(state_path)
+    check("acked SHA never returns under new comment id",
+          state["pending"] == {})
 
 print(json.dumps({"failures": FAILURES}))
 sys.exit(1 if FAILURES else 0)

@@ -13,9 +13,12 @@ Read-only discovery. Trust boundary, in order:
    explicitly mapped below. Every other open PR (including other
    agents' client PRs) is ignored, not treated as a work queue.
 
-Delivery is pending/ack: a trusted item is stored as pending and
-re-emitted until the executor acknowledges it with --ack, so a failed
-run never loses a task and an acked item is never delivered again.
+Delivery is pending/ack, revalidated every run: pending is rebuilt
+from the items trusted *now*, so a task whose PR closed, whose head
+moved, whose comment was withdrawn or edited, or whose reviewed SHA
+was already acked drops out instead of being delivered again.
+Equivalent reviews of one PR head collapse to the newest comment.
+An unacked item still trusted is re-emitted until --ack.
 State lives outside the repo, is guarded by a single-writer lock, and
 is saved atomically. Any helper failure aborts before state advances.
 Only GET requests are made; nothing here writes to GitHub.
@@ -41,7 +44,10 @@ AUTHORIZED_PRS = {
     "fix/issue-28-30-first-batch": {"issues": [28, 30], "paused": True},
 }
 REVIEW_HEAD = re.compile(r"^GPT-REVIEW:([0-9a-f]{40})\s*$")
-CONCLUSIONS = ("PASS", "CHANGES_REQUIRED", "BLOCKED")
+ASSIGNEE = re.compile(r"^负责人[:：]\s*Muse(?=$|[\s（(])")
+# Exact conclusion token only: "结论：NOT PASS" is not a conclusion.
+CONCLUSION = re.compile(
+    r"^结论[:：]\s*(PASS|CHANGES_REQUIRED|BLOCKED)(?=$|[\s（(；;])")
 
 
 class InboxError(RuntimeError):
@@ -85,10 +91,10 @@ def parse_review(body):
     match = REVIEW_HEAD.match(lines[0].strip())
     if not match:
         return None
-    head = "\n".join(lines[:6])
-    if "负责人：Muse" not in head and "负责人: Muse" not in head:
+    head = [line.strip() for line in lines[:6]]
+    if not any(ASSIGNEE.match(line) for line in head):
         return None
-    if not any(word in head for word in CONCLUSIONS):
+    if not any(CONCLUSION.match(line) for line in head):
         return None
     return match.group(1)
 
@@ -144,6 +150,16 @@ def collect(fetch=gh):
         scope = AUTHORIZED_PRS.get(branch)
         if scope is None:
             continue  # not authorized work; never queued
+        # Branch name alone proves nothing: same repo both sides,
+        # base main, not a draft. A fork reusing the branch name or
+        # a draft PR is never queued.
+        head_repo = ((pr.get("head") or {}).get("repo") or {})
+        base = pr.get("base") or {}
+        base_repo = base.get("repo") or {}
+        if (head_repo.get("full_name") != REPO
+                or base_repo.get("full_name") != REPO
+                or base.get("ref") != "main" or pr.get("draft")):
+            continue
         head_sha = pr["head"]["sha"]
         paused = bool(scope.get("paused"))
         for endpoint in (f"/repos/{REPO}/issues/{pr['number']}/comments",
@@ -180,11 +196,37 @@ def save_state(state, path=STATE):
 
 
 def merge_pending(state, items):
-    """Add newly trusted items to pending; acked items never return."""
+    """Rebuild pending from items trusted now; never only add.
+
+    Anything pending that this run did not re-verify (PR closed or
+    gone, head moved, comment withdrawn/edited, scope paused) is
+    dropped, counted in state["quarantined"] without its body.
+    Acked keys and acked reviewed SHAs never return, even under a
+    new comment id. Equivalent reviews of one PR head keep only the
+    newest comment.
+    """
     acked = set(state["acked"])
+    acked_shas = set(state["acked_shas"])
+    fresh = {}
     for item in items:
-        if item["key"] not in acked:
-            state["pending"][item["key"]] = item
+        if item["key"] in acked:
+            continue
+        if item.get("reviewed_sha") in acked_shas:
+            continue
+        if item["kind"] == "review":
+            group = (item["source"], item["number"],
+                     item["reviewed_sha"])
+            kept = fresh.get(group)
+            if kept is not None and kept["comment_id"] >= item["comment_id"]:
+                continue
+            fresh[group] = item
+        else:
+            fresh[item["key"]] = item
+    pending = {item["key"]: item for item in fresh.values()}
+    dropped = [key for key in state["pending"] if key not in pending]
+    if dropped:
+        state["quarantined"] = state.get("quarantined", 0) + len(dropped)
+    state["pending"] = pending
     return state
 
 
@@ -193,9 +235,12 @@ def ack(state, keys):
         item = state["pending"].pop(key, None)
         if key not in state["acked"]:
             state["acked"].append(key)
-        if item and item.get("reviewed_sha"):
-            if item["reviewed_sha"] not in state["acked_shas"]:
-                state["acked_shas"].append(item["reviewed_sha"])
+        sha = (item or {}).get("reviewed_sha")
+        if not sha:
+            tail = key.rsplit(":", 1)[-1]
+            sha = tail if re.fullmatch(r"[0-9a-f]{40}", tail) else None
+        if sha and sha not in state["acked_shas"]:
+            state["acked_shas"].append(sha)
     state["acked"] = state["acked"][-1000:]
     state["acked_shas"] = state["acked_shas"][-200:]
     return state
