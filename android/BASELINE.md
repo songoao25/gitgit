@@ -92,6 +92,17 @@
 - 自动化：`BackNavigationTest` 60 checks passed；`bash android/build.sh --test` 过（APK sha256 `0ff48609079044a12c5d802bc86d422001da5bdf43699532b711f73a3f92ac13`）；guards 24/24。
 - 模拟器场景（独立 AVD `gitgit_d09a6c0_api35` / emulator-5556 + fixture 8799/8800/8801）：headless 任务在 30 分钟预算内跑了若干场景（外站/OAuth 陷阱页 native back、回调期间导航、冷 OAuth 取消、连续返回、503 重试），但任务在汇总结果前超时——这些**没有可复跑的 pass/fail 汇总**，下一轮用 fixture-server + adb 重跑。未验：上述场景的最终确认、本 head 的 25/25 后台恢复重跑、真机。
 
+## v308：fail-closed QA harness、测试网络隔离与返回边界（GPT-REVIEW 5e85a9c 后，2026-12-26）
+
+- `BackgroundRecoveryAdbTest.sh` 重写为 fail-closed：必须 `--serial` + `--avd`（与实际 AVD 对上）+ `--candidate-apk`（已装 APK 的 sha256 必须一致）；已装包必须是 `win.songsong.gitgit.test` + debug cert；拒绝 production origin / 正式包。preflight 通过前不发出任何变更命令（wakeup/dismiss/force-stop/am start 都不会跑）。`--preflight-only` 可单独验。
+- 新 `HarnessSafetyTest.sh`：fake adb 负测 36/36（缺 serial、错 AVD、错 hash/cert、production origin/包等 → zero mutating commands）。
+- 新 `TestGuard.java`：TEST 构建统一关闭外跳（openExternal/openSettings/setTheme/setLanguage/saveImage）、下载/更新（UpdateManager、下载监听、SettingsActivity、FeedWidgetProvider）；`allowsNetworkUrl` 只允许显式 fixture 回环 origin（其他 host/端口/scheme 拒），`network_security_config.xml` 只允许 fixture 明文。harness 实测：prod/canary/mirror/github 请求 0、redirect 也拦、SW/XHR/img/script 全被拦；proxy 记到零 production host。测试包 applicationId `win.songsong.gitgit.test`，独立数据目录，仅可丢弃 AVD。
+- 返回竞态：任何 snapshot 读取前先验 WebView 存活/请求身份；`WEB_BACK_JS` 校验 document epoch；超时/晚到回调无副作用；GO_BACK/LOAD_HOME 后 queued 仅在 commit 后生效；OAuth/外站 bridge 来源校验。Java `BackNavigationTest` 83 checks。
+- `build.sh`：`apksigner verify` 退出码必须 0 才信任 `--print-certs`（release 与 test 校验都如此）；无效/错 signer 拒绝。
+- 证据（2026-12-26 sandbox）：`run-java-tests.sh` → 83 checks；`HarnessSafetyTest.sh` → 36 passed；`build.sh --test` → apk sha256 `f6568fea0bbb10336a8c2a86abfe5c89afcab3a17bf7aa942cd5adf57f4306ed`、debug cert `ed8d3123…`；隔离 AVD `gitgit_d09a6c0_api35`/emulator-5556 全量 harness → **126 passed, 0 failed**（HARNESS_RC=0）。guards 24/24。
+- 注意：默认 `node` 坏了（dyld 缺 simdjson），CDP 要用 `NODE=/opt/homebrew/opt/node@24/bin/node`；否则 86/68 是 CDP 崩溃不是产品失败。
+- 未验：正式签名升级保数据（不恢复/重置正式 key）、真实设备、其他 WebView 版本、Windows。
+
 ## 阻断 / 未验证
 
 - 深链落回主页不是 Android 壳的问题：2026-12-25 线上 site/app.js 里 `showView()` 调用 `hideRefreshNotice()` 时，
