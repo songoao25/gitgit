@@ -358,6 +358,32 @@ function safeHref(u) {
    renders a transparent placeholder that mediaLoaded removes via
    data-err, restoring avatar-initial / typographic fallbacks. */
 const MEDIA_FALLBACK = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+/* FEED-POOL-CONTRACT-BEGIN
+   One executable pool-validation contract for app and service
+   worker: this block is byte-identical in site/app.js and
+   site/sw.js (guard-asserted in tests/feed-resilience.mjs), so a
+   pool the app would reject can never be cached by the SW, and a
+   bad cached pool never blocks a valid one. Edit both copies.
+   Age is capped by generated_at, never cache write time; one hour
+   of future skew tolerates clock drift, beyond that the timestamp
+   itself is untrustworthy. */
+const FEED_POOL_MAX_AGE_MS = 7 * 24 * 3600000;
+function feedPoolAgeOk(gen, now = Date.now()) {
+  return Number.isFinite(gen) && gen <= now + 3600000 &&
+    now - gen <= FEED_POOL_MAX_AGE_MS;
+}
+function validLogin(s) {
+  return typeof s === "string" &&
+    /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s);
+}
+function validFullName(s) {
+  if (typeof s !== "string" || s.length > 140) return false;
+  const slash = s.indexOf("/");
+  if (slash < 0 || slash !== s.lastIndexOf("/")) return false;
+  const repo = s.slice(slash + 1);
+  return validLogin(s.slice(0, slash)) &&
+    /^[A-Za-z0-9._-]{1,100}$/.test(repo) && repo !== "." && repo !== "..";
+}
 function safeMedia(u) {
   if (!u) return "";
   u = String(u).replace(/[\u0000-\u0020\u007f]/g, "");
@@ -378,6 +404,39 @@ function safeMedia(u) {
     return url.href;
   } catch { return ""; }
 }
+/* Returns the pool's generated_at ms when it passes the whole
+   contract, NaN otherwise. A timestamp alone proves nothing: a
+   newer malformed pool (empty items, multi-slash full_name, bad
+   media URL, duplicate names) must never overwrite or block a
+   good one, on write or on read, in app or SW. */
+function feedPoolValidGen(data, now = Date.now()) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return NaN;
+  const gen = Date.parse(data.generated_at || "");
+  if (!feedPoolAgeOk(gen, now)) return NaN;
+  if (!Array.isArray(data.items) || data.items.length < 20 ||
+      data.items.length > 5000) return NaN;
+  const seen = new Set();
+  const strArr = (v) => v == null ||
+    (Array.isArray(v) && v.every((x) => typeof x === "string"));
+  for (const i of data.items) {
+    if (!i || typeof i !== "object" || !validFullName(i.full_name) ||
+        i.owner !== i.full_name.split("/")[0] ||
+        i.name !== i.full_name.split("/")[1] ||
+        seen.has(i.full_name.toLowerCase()) ||
+        !Number.isFinite(i.stars) || i.stars < 0 ||
+        !Number.isFinite(i.forks) || i.forks < 0 ||
+        !strArr(i.topics) || !strArr(i.channels) ||
+        (i.media_list != null && (!Array.isArray(i.media_list) ||
+          i.media_list.some((m) => !m || typeof m !== "object" ||
+            !["img", "gif", "video"].includes(m.t) ||
+            typeof m.u !== "string" ||
+            !(m.u.startsWith("@") || safeMedia(m.u))))))
+      return NaN;
+    seen.add(i.full_name.toLowerCase());
+  }
+  return gen;
+}
+/* FEED-POOL-CONTRACT-END */
 /* v293 ROUTES-BEGIN — CN multi-line auto-select (E队, 维护者 2026-12-24:
    third-party mirrors ARE allowed for PUBLIC static/media/pool only).
    Hard boundary, guard-locked: login tokens, session cookies and every
@@ -648,16 +707,6 @@ function lastGoodShouldReplace(newGen, newSource, oldGen, oldSource) {
   if (newGen !== oldGen) return newGen > oldGen;
   return feedLineUntrusted(oldSource) && !feedLineUntrusted(newSource);
 }
-/* #28 cache age is capped by data generation time, never by cache
-   write time: a pool generated over 7 days ago must not be revived
-   by a fresh SW stamp, a memory hit, a mirror fallback or last-good.
-   One hour of future skew tolerates clock drift; beyond that the
-   timestamp itself is untrustworthy. SW mirrors this rule. */
-const FEED_POOL_MAX_AGE_MS = 7 * 24 * 3600000;
-function feedPoolAgeOk(gen, now = Date.now()) {
-  return Number.isFinite(gen) && gen <= now + 3600000 &&
-    now - gen <= FEED_POOL_MAX_AGE_MS;
-}
 function validPoolBranch(s) {
   return typeof s === "string" && s.length >= 1 && s.length <= 200 &&
     /^(?!.*\.\.)(?!\/)(?!.*\/$)[\w./-]+$/.test(s) &&
@@ -757,19 +806,9 @@ const cssMediaUrl = (u) => { const v = safeMedia(u); return v ? `url(${JSON.stri
    ?repo=../user normalized /repos/../user into a different GitHub
    API path; the profile route accepted underscore/edge-hyphen
    logins GitHub can never have. Every deep link, route and repo
-   fetch validates through these before any URL is built. */
-function validLogin(s) {
-  return typeof s === "string" &&
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s);
-}
-function validFullName(s) {
-  if (typeof s !== "string" || s.length > 140) return false;
-  const slash = s.indexOf("/");
-  if (slash < 0 || slash !== s.lastIndexOf("/")) return false;
-  const repo = s.slice(slash + 1);
-  return validLogin(s.slice(0, slash)) &&
-    /^[A-Za-z0-9._-]{1,100}$/.test(repo) && repo !== "." && repo !== "..";
-}
+   fetch validates through these before any URL is built. The
+   definitions live in the FEED-POOL-CONTRACT block above, shared
+   byte-identically with the service worker. */
 const fmt = (n) => { if (n == null || !Number.isFinite(Number(n))) return "—"; n = Number(n); if (n >= 999950) return (n/1e6).toFixed(1).replace(/\.0$/,"") + "M"; return n >= 1000 ? (n/1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/,"") + "k" : String(n); }; /* v199 missing is not zero */
 /* v172 copy/share system: one path for every copy/share button.
    Clipboard API is absent in insecure contexts and rejects without
@@ -4856,36 +4895,12 @@ async function loadFeedPool(force = false) {
        A stale-but-valid raw pool still beats nothing if the site
        copy also fails or is older. */
     const FEED_STALE_MS = 6 * 3600000; /* hourly pool: 6 missed runs */
+    /* One contract with the SW cache (FEED-POOL-CONTRACT block):
+       network, memory, last-good and SW-cached pools all pass the
+       same feedPoolValidGen verdict, never a near-copy. */
     const validateFeed = (data) => {
-      if (!data || typeof data !== "object" || Array.isArray(data))
+      if (!Number.isFinite(feedPoolValidGen(data)))
         throw taggedFeedError("data", "feed invalid");
-      const gen = Date.parse(data.generated_at || "");
-      if (!feedPoolAgeOk(gen))
-        throw taggedFeedError("data", "feed invalid generated_at");
-      if (!Array.isArray(data.items) || data.items.length < 20 ||
-          data.items.length > 5000)
-        throw taggedFeedError("data", "feed invalid items");
-      const seenNames = new Set();
-      const strArr = (v) => v == null ||
-        (Array.isArray(v) && v.every((x) => typeof x === "string"));
-      for (const i of data.items) {
-        /* v198 aligned with pool validatePool: lowercase dup,
-           string-array topics/channels, media entry shape/host */
-        if (!i || typeof i !== "object" || !validFullName(i.full_name) ||
-            i.owner !== i.full_name.split("/")[0] ||
-            i.name !== i.full_name.split("/")[1] ||
-            seenNames.has(i.full_name.toLowerCase()) ||
-            !Number.isFinite(i.stars) || i.stars < 0 ||
-            !Number.isFinite(i.forks) || i.forks < 0 ||
-            !strArr(i.topics) || !strArr(i.channels) ||
-            (i.media_list != null && (!Array.isArray(i.media_list) ||
-              i.media_list.some((m) => !m || typeof m !== "object" ||
-                !["img", "gif", "video"].includes(m.t) ||
-                typeof m.u !== "string" ||
-                !(m.u.startsWith("@") || safeMedia(m.u))))))
-          throw taggedFeedError("data", "feed invalid item");
-        seenNames.add(i.full_name.toLowerCase());
-      }
       return data;
     };
     const fetchFeed = async (url, signal) => {

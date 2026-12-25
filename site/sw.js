@@ -12,6 +12,85 @@ const queueFeedWrite = (fn) => {
   feedWriteChain = feedWriteChain.then(fn, fn);
   return feedWriteChain;
 };
+/* FEED-POOL-CONTRACT-BEGIN
+   One executable pool-validation contract for app and service
+   worker: this block is byte-identical in site/app.js and
+   site/sw.js (guard-asserted in tests/feed-resilience.mjs), so a
+   pool the app would reject can never be cached by the SW, and a
+   bad cached pool never blocks a valid one. Edit both copies.
+   Age is capped by generated_at, never cache write time; one hour
+   of future skew tolerates clock drift, beyond that the timestamp
+   itself is untrustworthy. */
+const FEED_POOL_MAX_AGE_MS = 7 * 24 * 3600000;
+function feedPoolAgeOk(gen, now = Date.now()) {
+  return Number.isFinite(gen) && gen <= now + 3600000 &&
+    now - gen <= FEED_POOL_MAX_AGE_MS;
+}
+function validLogin(s) {
+  return typeof s === "string" &&
+    /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s);
+}
+function validFullName(s) {
+  if (typeof s !== "string" || s.length > 140) return false;
+  const slash = s.indexOf("/");
+  if (slash < 0 || slash !== s.lastIndexOf("/")) return false;
+  const repo = s.slice(slash + 1);
+  return validLogin(s.slice(0, slash)) &&
+    /^[A-Za-z0-9._-]{1,100}$/.test(repo) && repo !== "." && repo !== "..";
+}
+function safeMedia(u) {
+  if (!u) return "";
+  u = String(u).replace(/[\u0000-\u0020\u007f]/g, "");
+  if (/^\/\//.test(u)) u = "https:" + u;
+  /* v198 host gate aligned with enrich: https only, no credentials,
+     odd ports, IP literals, localhost/private suffixes — pool media
+     is handed to every visitor's browser. */
+  try {
+    const url = new URL(u);
+    const host = url.hostname.toLowerCase().replace(/\.$/, "");
+    if (url.protocol !== "https:" || url.username || url.password ||
+        (url.port && url.port !== "443") || !host.includes(".") ||
+        host === "localhost" || host.endsWith(".localhost") ||
+        host.endsWith(".local") || host.endsWith(".internal") ||
+        host === "metadata.google.internal" || host.endsWith(".songsong.win") ||
+        /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":"))
+      return "";
+    return url.href;
+  } catch { return ""; }
+}
+/* Returns the pool's generated_at ms when it passes the whole
+   contract, NaN otherwise. A timestamp alone proves nothing: a
+   newer malformed pool (empty items, multi-slash full_name, bad
+   media URL, duplicate names) must never overwrite or block a
+   good one, on write or on read, in app or SW. */
+function feedPoolValidGen(data, now = Date.now()) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return NaN;
+  const gen = Date.parse(data.generated_at || "");
+  if (!feedPoolAgeOk(gen, now)) return NaN;
+  if (!Array.isArray(data.items) || data.items.length < 20 ||
+      data.items.length > 5000) return NaN;
+  const seen = new Set();
+  const strArr = (v) => v == null ||
+    (Array.isArray(v) && v.every((x) => typeof x === "string"));
+  for (const i of data.items) {
+    if (!i || typeof i !== "object" || !validFullName(i.full_name) ||
+        i.owner !== i.full_name.split("/")[0] ||
+        i.name !== i.full_name.split("/")[1] ||
+        seen.has(i.full_name.toLowerCase()) ||
+        !Number.isFinite(i.stars) || i.stars < 0 ||
+        !Number.isFinite(i.forks) || i.forks < 0 ||
+        !strArr(i.topics) || !strArr(i.channels) ||
+        (i.media_list != null && (!Array.isArray(i.media_list) ||
+          i.media_list.some((m) => !m || typeof m !== "object" ||
+            !["img", "gif", "video"].includes(m.t) ||
+            typeof m.u !== "string" ||
+            !(m.u.startsWith("@") || safeMedia(m.u))))))
+      return NaN;
+    seen.add(i.full_name.toLowerCase());
+  }
+  return gen;
+}
+/* FEED-POOL-CONTRACT-END */
 const SHELL = ["/", "/styles.css?v=357", "/app.js?v=357", "/manifest.webmanifest?v=357", "/favicon.svg?v=357", "/icon-180.png?v=357", "/apple-touch-icon.png", "/core-worker.js?v=306", "/core.wasm?v=306"];
 
 self.addEventListener("install", (e) => {
@@ -101,57 +180,20 @@ self.addEventListener("fetch", (e) => {
      reload/no-cache (pull-refresh force) goes to network. */
   if (url.pathname === "/feed.json") {
     const bypass = e.request.cache === "reload" || e.request.cache === "no-cache";
-    /* #28 cache boundary: same 7-day cap as the app, judged by the
-       pool's generated_at — never by cache write time, so an old
-       pool cannot be revived by a fresh stamp (incl. legacy entries
-       stamped by an older SW). Unstamped, expired, future-dated or
-       unparseable entries are deleted, never served. */
-    const FEED_MAX_AGE_MS = 7 * 24 * 3600000;
-    const poolAgeOk = (gen, now = Date.now()) =>
-      Number.isFinite(gen) && gen <= now + 3600000 &&
-      now - gen <= FEED_MAX_AGE_MS;
-    /* Same minimum pool contract the app validates (validateFeed):
-       a timestamp alone proves nothing — a newer malformed pool
-       (items=[], bad rows, dup names) must never overwrite or
-       block a good one, on write or on read. Returns the pool's
-       generated_at ms when valid, NaN otherwise. */
+    /* #28 cache boundary: the FEED-POOL-CONTRACT block above is
+       byte-identical with app.js, so the SW caches and serves
+       exactly the pools the app accepts — generated_at age cap,
+       full_name/media shape, duplicates. A bad cached entry is
+       deleted, never served and never blocks a valid pool. */
     const poolGen = async (res) => {
-      try {
-        const d = await res.clone().json();
-        if (!d || typeof d !== "object" || Array.isArray(d)) return NaN;
-        const gen = Date.parse(d.generated_at || "");
-        if (!poolAgeOk(gen)) return NaN;
-        if (!Array.isArray(d.items) || d.items.length < 20 ||
-            d.items.length > 5000) return NaN;
-        const seen = new Set();
-        const strArr = (v) => v == null ||
-          (Array.isArray(v) && v.every((x) => typeof x === "string"));
-        for (const i of d.items) {
-          if (!i || typeof i !== "object" ||
-              typeof i.full_name !== "string" ||
-              i.owner !== i.full_name.split("/")[0] ||
-              i.name !== i.full_name.split("/")[1] ||
-              !i.owner || !i.name ||
-              seen.has(i.full_name.toLowerCase()) ||
-              !Number.isFinite(i.stars) || i.stars < 0 ||
-              !Number.isFinite(i.forks) || i.forks < 0 ||
-              !strArr(i.topics) || !strArr(i.channels) ||
-              (i.media_list != null && (!Array.isArray(i.media_list) ||
-                i.media_list.some((m) => !m || typeof m !== "object" ||
-                  !["img", "gif", "video"].includes(m.t) ||
-                  typeof m.u !== "string" ||
-                  !(m.u.startsWith("@") || m.u.startsWith("https://"))))))
-            return NaN;
-          seen.add(i.full_name.toLowerCase());
-        }
-        return gen;
-      } catch { return NaN; }
+      try { return feedPoolValidGen(await res.clone().json()); }
+      catch { return NaN; }
     };
     const freshHit = async (cache) => {
       const hit = await cache.match("/feed.json");
       if (!hit) return null;
       const stamped = Date.parse(hit.headers.get("X-GitGit-Cached-At") || "");
-      if (Number.isFinite(stamped) && Date.now() - stamped <= FEED_MAX_AGE_MS &&
+      if (Number.isFinite(stamped) && Date.now() - stamped <= FEED_POOL_MAX_AGE_MS &&
           Number.isFinite(await poolGen(hit)))
         return hit;
       /* Delete through the same serialized write queue and
@@ -163,7 +205,7 @@ self.addEventListener("fetch", (e) => {
         const curStamp = Date.parse(
           cur.headers.get("X-GitGit-Cached-At") || "");
         if (!(Number.isFinite(curStamp) &&
-              Date.now() - curStamp <= FEED_MAX_AGE_MS &&
+              Date.now() - curStamp <= FEED_POOL_MAX_AGE_MS &&
               Number.isFinite(await poolGen(cur))))
           await cache.delete("/feed.json").catch(() => {});
       }).catch(() => {});
@@ -175,7 +217,7 @@ self.addEventListener("fetch", (e) => {
       const net = fetch(e.request).then(async (res) => {
         if (res.status === 200 && res.type === "basic") {
           const gen = await poolGen(res);
-          if (poolAgeOk(gen))
+          if (feedPoolAgeOk(gen))
             await queueFeedWrite(async () => {
               const old = await cache.match("/feed.json").catch(() => null);
               const oldGen = old ? await poolGen(old) : NaN;

@@ -119,11 +119,24 @@ ok("last-good pool persisted and read back with age cap", () => {
 const trustStart = app.indexOf("const THIRD_PARTY_FEED_LINES");
 const trustEnd = app.indexOf("function validPoolBranch");
 assert.ok(trustStart > 0 && trustEnd > trustStart, "trust block present");
-const { feedLineUntrusted, lastGoodShouldReplace, FEED_POOL_MAX_AGE_MS,
-  feedPoolAgeOk } = new Function(
+const { feedLineUntrusted, lastGoodShouldReplace } = new Function(
   app.slice(trustStart, trustEnd) +
-  "\nreturn { feedLineUntrusted, lastGoodShouldReplace," +
-  " FEED_POOL_MAX_AGE_MS, feedPoolAgeOk };")();
+  "\nreturn { feedLineUntrusted, lastGoodShouldReplace };")();
+/* --- one pool contract, byte-identical in app.js and sw.js --- */
+const contractOf = (src, label) => {
+  const a = src.indexOf("/* FEED-POOL-CONTRACT-BEGIN");
+  const b = src.indexOf("/* FEED-POOL-CONTRACT-END */");
+  assert.ok(a >= 0 && b > a, `${label} carries the pool contract block`);
+  return src.slice(a, b);
+};
+const swSrcForContract = readFileSync(
+  new URL("../site/sw.js", import.meta.url), "utf8");
+const appContract = contractOf(app, "app.js");
+assert.equal(contractOf(swSrcForContract, "sw.js"), appContract,
+  "app and SW pool contract blocks are byte-identical");
+const { FEED_POOL_MAX_AGE_MS, feedPoolAgeOk, feedPoolValidGen } =
+  new Function(appContract +
+    "\nreturn { FEED_POOL_MAX_AGE_MS, feedPoolAgeOk, feedPoolValidGen };")();
 ok("unknown/tampered last-good source renders downgraded", () => {
   for (const id of ["feed-site", "feed-mirror", "feed-raw"])
     assert.equal(feedLineUntrusted(id), false, id);
@@ -151,7 +164,7 @@ ok("pool age cap is by generated_at: expired/future/invalid rejected", () => {
   assert.equal(feedPoolAgeOk(now + 3600001, now), false);
   assert.equal(feedPoolAgeOk(NaN, now), false);
   /* every entry point consults the same cap, not write time */
-  assert.match(app, /if \(!feedPoolAgeOk\(gen\)\)/); /* network validate */
+  assert.match(app, /feedPoolValidGen\(data\)/); /* network validate */
   assert.match(app, /feedPool && !force &&\s+feedPoolAgeOk/); /* memory */
   assert.match(app, /x\.value\?\.items &&\s+feedPoolAgeOk/); /* fallback */
   assert.match(app, /navigator\.locks\.request\("gitgit-last-good"/);
@@ -159,7 +172,7 @@ ok("pool age cap is by generated_at: expired/future/invalid rejected", () => {
 ok("SW feed cache stamped with same 7-day cap, legacy entries dropped", () => {
   const sw = readFileSync(new URL("../site/sw.js", import.meta.url), "utf8");
   assert.match(sw, /X-GitGit-Cached-At/);
-  assert.match(sw, /FEED_MAX_AGE_MS = 7 \* 24 \* 3600000/);
+  assert.match(sw, /FEED_POOL_MAX_AGE_MS = 7 \* 24 \* 3600000/);
   assert.match(sw, /await cache\.delete\("\/feed\.json"\)/);
   assert.doesNotMatch(sw, /cache\.put\("\/feed\.json", res\.clone\(\)\)/);
 });
@@ -304,7 +317,97 @@ ok("wrangler environment gate passes", () => {
     r = await runSw({ cached: null, network: poolRes(iso(H), null, items) });
     assert.equal(r.storedGen, null, "malformed items not cached");
   }
+  /* P0 counterexample: newer pool with one multi-slash full_name
+     (x/r0/extra) or credential/port media URL must not overwrite
+     the good cached pool nor block a later valid pool; a bad
+     cached entry of that shape is replaceable, never compared. */
+  for (const badItems of [
+      [{ full_name: "x/r0/extra", owner: "x", name: "r0",
+         stars: 1, forks: 0 }, ...validItems().slice(1)],
+      validItems().map((i, k) => k ? i : { ...i, media_list:
+        [{ t: "img", u: "https://user:pass@cdn.example.com/a.png" }] }),
+      validItems().map((i, k) => k ? i : { ...i, media_list:
+        [{ t: "img", u: "https://cdn.example.com:8443/a.png" }] })]) {
+    r = await runSw({ cached: poolRes(goodGen, iso(0)),
+      network: poolRes(iso(H), null, badItems) });
+    assert.equal(r.storedGen, goodGen, "contract-bad newer pool not stored");
+    assert.equal(r.body.items.length, 20, "good cached pool still served");
+    r = await runSw({ cached: poolRes(iso(H), iso(0), badItems),
+      network: poolRes(iso(2 * H)), cacheMode: "reload" });
+    assert.equal(r.storedItems, 20, "bad cached pool replaced by valid");
+    assert.ok(Date.now() - Date.parse(r.storedGen) >= 2 * H - 5000);
+  }
   n++; console.log("PASS SW generated_at cap + monotonic write (fixture)");
+}
+
+/* --- contract matrix: same inputs, one verdict (both sides share
+   the byte-identical block asserted above) --- */
+{
+  const now = Date.parse("2026-12-26T00:00:00Z");
+  const item = (k, over = {}) => ({ full_name: `o${k}/r${k}`,
+    owner: `o${k}`, name: `r${k}`, stars: 1, forks: 0, ...over });
+  const pool = (over = {}, gen = now - 3600000) => ({
+    generated_at: new Date(gen).toISOString(),
+    items: Array.from({ length: 20 }, (_, k) =>
+      item(k, k === 0 ? over : {})), ...over.__pool });
+  const good = (p) => Number.isFinite(feedPoolValidGen(p, now));
+  assert.equal(good(pool()), true, "valid pool");
+  assert.equal(good(pool({ media_list: [{ t: "img",
+    u: "https://raw.githubusercontent.com/o0/r0/main/a.png" }] })), true);
+  assert.equal(good(pool({ media_list: [{ t: "img",
+    u: "@docs/a.png" }] })), true, "relative media");
+  assert.equal(good(pool({}, now + 3600000)), true, "future within skew");
+  const bad = [
+    ["multi-slash full_name", pool({ full_name: "x/r0/extra",
+      owner: "x", name: "r0" })],
+    ["owner mismatch", pool({ owner: "other" })],
+    ["name mismatch", pool({ name: "other" })],
+    ["illegal owner underscore", pool({ full_name: "o_0/r0",
+      owner: "o_0" })],
+    ["illegal owner edge hyphen", pool({ full_name: "-o0/r0",
+      owner: "-o0" })],
+    ["illegal owner too long", pool({
+      full_name: `${"o".repeat(40)}/r0`, owner: "o".repeat(40) })],
+    ["illegal repo dotdot", pool({ full_name: "o0/..", name: ".." })],
+    ["illegal repo char", pool({ full_name: "o0/r 0", name: "r 0" })],
+    ["illegal repo too long", pool({
+      full_name: `o0/${"r".repeat(101)}`, name: "r".repeat(101) })],
+    ["duplicate case-insensitive", { generated_at:
+      new Date(now - 3600000).toISOString(), items: [
+      ...Array.from({ length: 19 }, (_, k) => item(k)),
+      item(0, { full_name: "O0/R0", owner: "O0", name: "R0" })] }],
+    ["media credentials", pool({ media_list: [{ t: "img",
+      u: "https://user:pass@cdn.example.com/a.png" }] })],
+    ["media odd port", pool({ media_list: [{ t: "img",
+      u: "https://cdn.example.com:8443/a.png" }] })],
+    ["media http", pool({ media_list: [{ t: "img",
+      u: "http://cdn.example.com/a.png" }] })],
+    ["media IP literal", pool({ media_list: [{ t: "img",
+      u: "https://203.0.113.7/a.png" }] })],
+    ["media localhost", pool({ media_list: [{ t: "img",
+      u: "https://localhost/a.png" }] })],
+    ["media private suffix", pool({ media_list: [{ t: "img",
+      u: "https://cdn.example.local/a.png" }] })],
+    ["media own-domain suffix", pool({ media_list: [{ t: "img",
+      u: "https://x.songsong.win/a.png" }] })],
+    ["media javascript scheme", pool({ media_list: [{ t: "img",
+      u: "javascript:alert(1)" }] })],
+    ["future beyond skew", pool({}, now + 3600001)],
+    ["expired", pool({}, now - FEED_POOL_MAX_AGE_MS - 1)],
+    ["too few items", { generated_at:
+      new Date(now - 3600000).toISOString(),
+      items: Array.from({ length: 19 }, (_, k) => item(k)) }],
+    ["negative stars", pool({ stars: -1 })],
+    ["topics non-string", pool({ topics: [1] })],
+    ["bad media type", pool({ media_list: [{ t: "audio",
+      u: "@a.mp3" }] })],
+  ];
+  for (const [label, p] of bad)
+    assert.equal(good(p), false, label);
+  /* app validateFeed and SW poolGen both route through the contract */
+  assert.match(app, /feedPoolValidGen\(data\)/);
+  assert.match(swSrcForContract, /feedPoolValidGen\(await res\.clone\(\)\.json\(\)\)/);
+  n++; console.log("PASS pool contract matrix (app/SW identical block)");
 }
 
 console.log(`feed-resilience: ${n}/${n} PASS`);
