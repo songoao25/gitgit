@@ -133,7 +133,9 @@ const TITLE_ERROR_RETRYING: &str = "gitgit — 无法连接，正在重试显示
 const TITLE_ERROR_RETRY_SLOW: &str = "gitgit — 仍无法连接，错误页仍可重试，请检查网络后重试";
 const TITLE_ERROR_FAILED: &str = "gitgit — 无法连接；错误页显示失败，请检查网络后重新打开应用";
 
-/// What was on screen when a navigation was allowed.
+/// What the callback-derived state says was on screen when a navigation was
+/// allowed. These fields are bookkeeping, not a screenshot: `visible` and
+/// `error_page_visible` are only ever inferred from page-load callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PendingKind {
     /// No page was visible (cold start): replacing the blank window with the
@@ -232,6 +234,11 @@ struct LoadWatch {
     visible: Option<String>,
     /// True while the generated data: error page is the visible page.
     error_page_visible: bool,
+    /// True once this watchdog generated an error-page attempt since the last
+    /// normal navigation/commit. Kept through an `ErrorPageFailed` outcome so a
+    /// very late data: commit is still recognized as the generated error page
+    /// instead of being discarded as an unsolicited data callback.
+    error_page_attempted: bool,
     /// Exact data: URL generated for the next error-page navigation. Only
     /// that exact URL is allowed once by `on_navigation`; any other data: URL
     /// is refused. Cleared by any new navigation.
@@ -241,10 +248,20 @@ struct LoadWatch {
     hint: LoadHint,
 }
 
-/// Only the generated error page is ever allowed as a data: URL, so a data:
-/// page-load callback can only belong to it.
+/// Only the generated error page is ever allowed as a data: URL.
 fn is_error_page(url: &str) -> bool {
     matches!(Url::parse(url), Ok(u) if u.scheme() == "data")
+}
+
+/// A normal (non-error) page counts as visible only for an http(s) document.
+/// Browser internal and blank documents (`about:blank`, `chrome-error://`,
+/// `edge://`, `chrome://`, `tauri://`, ...) are not a restored site page;
+/// treating them as visible would turn a failed cold start into an apparent
+/// success and suppress the retry page. This still only reads callbacks, not
+/// the actual screen; WebView2 `ContentLoading` failure semantics are not
+/// verified on Windows.
+fn is_real_page_url(url: &str) -> bool {
+    matches!(Url::parse(url), Ok(u) if matches!(u.scheme(), "http" | "https"))
 }
 
 /// A same-document fragment change (e.g. `#feed` or markdown `#md-h-…`) cannot
@@ -328,6 +345,7 @@ impl LoadWatch {
         // retry. The old visible page (if any) is left alone.
         self.error_page = None;
         self.error_load = None;
+        self.error_page_attempted = false;
         self.generation
     }
 
@@ -344,7 +362,7 @@ impl LoadWatch {
         if is_error_page(url) {
             return self.note_error_page_shown();
         }
-        if url.is_empty() {
+        if !is_real_page_url(url) {
             return None;
         }
         self.visible = Some(url.to_string());
@@ -352,6 +370,7 @@ impl LoadWatch {
         self.pending = None;
         self.error_load = None;
         self.error_page = None;
+        self.error_page_attempted = false;
         let old = std::mem::replace(&mut self.hint, LoadHint::None);
         (old != LoadHint::None).then_some(TITLE_NORMAL)
     }
@@ -378,6 +397,23 @@ impl LoadWatch {
         // A late error-page event must not clear a normal page that is already
         // visible (for example after a successful retry).
         if self.visible.is_some() {
+            return None;
+        }
+        // Provenance: only treat a data: callback as the error page when this
+        // watchdog generated/attempted, loaded, or already showed one. A bare
+        // data: event is not evidence that an error page is on screen. The
+        // attempted flag survives a failed outcome so a very late commit is
+        // still recognized.
+        if !(self.error_page_visible
+            || self.error_load.is_some()
+            || self.error_page.is_some()
+            || self.error_page_attempted)
+        {
+            return None;
+        }
+        // A stale error-page event must not overwrite the state of a pending
+        // retry from the visible error page.
+        if matches!(self.pending.as_ref(), Some(p) if p.kind == PendingKind::ErrorPageRetry) {
             return None;
         }
         self.error_page_visible = true;
@@ -464,12 +500,39 @@ impl LoadWatch {
         }
         self.pending = None;
         self.error_page = Some(error_url.clone());
+        self.error_page_attempted = true;
         self.error_load = Some(ErrorLoad {
             generation,
             url: error_url,
             started: now,
             attempts: 1,
         });
+        true
+    }
+
+    /// Main-thread re-check before the queued error-page retry calls
+    /// `navigate`. The retry was decided by a background poll; by the time the
+    /// closure runs, the original navigation may have committed (recovery), a
+    /// new navigation may have started (new generation), or the error page may
+    /// already be shown/permission revoked. Never start an expired native
+    /// navigation just because `on_navigation` would reject the data: URL
+    /// later: the refused request itself could disturb a recovering load.
+    /// Refreshing the retry start also keeps the background poll from declaring
+    /// the attempt failed in the tiny gap between this check and `navigate`.
+    fn confirm_error_retry(&mut self, generation: u64, url: &str) -> bool {
+        let current = self.visible.is_none()
+            && !self.error_page_visible
+            && self.pending.is_none()
+            && self.error_load.as_ref().is_some_and(|load| {
+                load.generation == generation && load.url == url
+            })
+            && self.error_page.as_deref() == Some(url);
+        if !current {
+            return false;
+        }
+        if let Some(load) = self.error_load.as_mut() {
+            load.started = Instant::now();
+        }
         true
     }
 
@@ -529,10 +592,17 @@ impl LoadWatch {
 
     fn slow_hint_active(&self, generation: u64) -> bool {
         matches!(&self.hint, LoadHint::Slow { generation: g, .. } if *g == generation)
+            && self.pending.as_ref().is_some_and(|p| {
+                p.generation == generation && p.kind == PendingKind::Visible
+            })
     }
 
     fn retry_slow_hint_active(&self, generation: u64) -> bool {
         matches!(&self.hint, LoadHint::ErrorRetrySlow { generation: g, .. } if *g == generation)
+            && self.error_page_visible
+            && self.pending.as_ref().is_some_and(|p| {
+                p.generation == generation && p.kind == PendingKind::ErrorPageRetry
+            })
     }
 
     fn error_failed_hint_active(&self) -> bool {
@@ -551,6 +621,47 @@ impl LoadWatch {
             false
         }
     }
+}
+
+/// Outcome of the main-thread error-page retry step.
+#[derive(Debug, PartialEq, Eq)]
+enum RetryOutcome {
+    /// The queued retry was stale (commit/recovery, new generation, or
+    /// revoked permission). No native navigation was started.
+    Stale,
+    /// `navigate` ran; carries its result and the title hint to apply.
+    Attempted {
+        result: Result<(), String>,
+        title: Option<&'static str>,
+    },
+}
+
+/// Main-thread side of the bounded error-page retry. Re-check the queued
+/// generation/state under the lock, release the lock, and only then call
+/// `navigate` (so an expired request is never started). Tests call this same
+/// helper with a counting navigate closure.
+fn run_error_page_retry<F>(
+    state: &Mutex<LoadWatch>,
+    generation: u64,
+    url: &str,
+    navigate: F,
+) -> RetryOutcome
+where
+    F: FnOnce(&str) -> Result<(), String>,
+{
+    let still_current = state
+        .lock()
+        .map(|mut s| s.confirm_error_retry(generation, url))
+        .unwrap_or(false);
+    if !still_current {
+        return RetryOutcome::Stale;
+    }
+    let result = navigate(url);
+    let title = state
+        .lock()
+        .map(|mut s| s.note_error_page_result(generation, result.is_ok(), Instant::now()))
+        .unwrap_or(None);
+    RetryOutcome::Attempted { result, title }
 }
 
 /// Percent-encode a small HTML document for a data: URL.
@@ -723,28 +834,26 @@ fn spawn_load_watchdog(state: Arc<Mutex<LoadWatch>>, handle: AppHandle, home: Ur
                     let Some(w) = main_handle.get_webview_window("main") else {
                         return;
                     };
-                    let result: Result<(), String> = match Url::parse(&url) {
-                        Ok(parsed) => w.navigate(parsed).map_err(|e| e.to_string()),
-                        Err(e) => Err(e.to_string()),
-                    };
-                    let title = state
-                        .lock()
-                        .map(|mut s| {
-                            s.note_error_page_result(generation, result.is_ok(), Instant::now())
-                        })
-                        .unwrap_or(None);
-                    if let Some(title) = title {
-                        apply_title(&w, title);
-                    }
-                    match result {
-                        Ok(()) => eprintln!(
-                            "gitgit: retrying retry page ({})",
-                            log_url(&url)
-                        ),
-                        Err(e) => eprintln!(
-                            "gitgit: retry page attempt failed: {}",
-                            redact_error(&e)
-                        ),
+                    let outcome = run_error_page_retry(&state, generation, &url, |url| {
+                        match Url::parse(url) {
+                            Ok(parsed) => w.navigate(parsed).map_err(|e| e.to_string()),
+                            Err(e) => Err(e.to_string()),
+                        }
+                    });
+                    if let RetryOutcome::Attempted { result, title } = outcome {
+                        if let Some(title) = title {
+                            apply_title(&w, title);
+                        }
+                        match result {
+                            Ok(()) => eprintln!(
+                                "gitgit: retrying retry page ({})",
+                                log_url(&url)
+                            ),
+                            Err(e) => eprintln!(
+                                "gitgit: retry page attempt failed: {}",
+                                redact_error(&e)
+                            ),
+                        }
                     }
                 });
             }
@@ -897,10 +1006,12 @@ fn main() {
 mod load_watch_tests {
     use super::{
         compose_title, is_fragment_only_navigation, is_load_hint_title, load_error_page_url,
-        title_has_update_notice, LoadHint, LoadWatch, PendingKind, WatchAction,
-        ERROR_PAGE_RETRY_AFTER, LOAD_ERROR_AFTER, TITLE_ERROR, TITLE_ERROR_FAILED,
-        TITLE_ERROR_RETRYING, TITLE_ERROR_RETRY_SLOW, TITLE_NORMAL, TITLE_SLOW, TITLE_UPDATE_READY,
+        run_error_page_retry, title_has_update_notice, LoadHint, LoadWatch, PendingKind,
+        RetryOutcome, WatchAction, ERROR_PAGE_RETRY_AFTER, LOAD_ERROR_AFTER, TITLE_ERROR,
+        TITLE_ERROR_FAILED, TITLE_ERROR_RETRYING, TITLE_ERROR_RETRY_SLOW, TITLE_NORMAL, TITLE_SLOW,
+        TITLE_UPDATE_READY,
     };
+    use std::sync::Mutex;
     use std::time::{Duration, Instant};
     use tauri::Url;
 
@@ -930,6 +1041,25 @@ mod load_watch_tests {
             url: url.to_string(),
         }
     }
+    /// Runs the production main-thread retry helper with a counting navigate
+    /// closure, returning (navigate calls, outcome, restored state).
+    fn queued_retry_attempt(
+        w: LoadWatch,
+        action: &WatchAction,
+    ) -> (u32, RetryOutcome, LoadWatch) {
+        let mut navigations = 0;
+        let state = Mutex::new(w);
+        let outcome = match action {
+            WatchAction::RetryErrorPage { generation, url } => {
+                run_error_page_retry(&state, *generation, url, |_| {
+                    navigations += 1;
+                    Ok(())
+                })
+            }
+            other => panic!("expected RetryErrorPage, got {other:?}"),
+        };
+        (navigations, outcome, state.into_inner().unwrap())
+    }
 
     #[test]
     fn cold_start_blank_shows_retry_page_after_monotonic_budget() {
@@ -943,7 +1073,8 @@ mod load_watch_tests {
         assert_eq!(w.visible, None);
         assert!(w.take_error_page(&err), "exact generated URL allowed once");
         assert!(!w.take_error_page(&err), "second use denied");
-        w.note_started(err.as_str());
+        assert_eq!(w.note_started(err.as_str()), Some(TITLE_ERROR));
+        assert!(w.error_page_visible);
         assert_eq!(
             w.poll(at(t, budget_ms() * 100)),
             WatchAction::None,
@@ -1494,5 +1625,406 @@ mod load_watch_tests {
             WatchAction::None
         );
         assert_eq!(w.poll(nav_at + LOAD_ERROR_AFTER), blank_timeout(1, APP));
+    }
+
+    #[test]
+    fn queued_error_page_retry_never_navigates_after_recovery_or_new_navigation() {
+        let t = base();
+        // Race 1: poll queued a retry, then the original navigation commits
+        // (recovery) before the main-thread closure runs.
+        let mut w = LoadWatch::default();
+        w.note_navigation(APP, t);
+        assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err = error_url();
+        assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
+        assert_eq!(w.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
+        let queued = w.poll(at(t, budget_ms() + retry_ms()));
+        assert_eq!(
+            queued,
+            WatchAction::RetryErrorPage {
+                generation: 1,
+                url: err.as_str().to_string()
+            }
+        );
+        assert_eq!(w.note_started(APP), Some(TITLE_NORMAL), "recovery commits");
+        let (navigations, outcome, mut w) = queued_retry_attempt(w, &queued);
+        assert_eq!(
+            navigations, 0,
+            "a stale retry closure must call navigate zero times"
+        );
+        assert_eq!(outcome, RetryOutcome::Stale);
+        assert_eq!(w.visible.as_deref(), Some(APP));
+        assert_eq!(w.error_load, None);
+        assert_eq!(w.error_page, None);
+        assert_eq!(w.poll(at(t, 1_000_000)), WatchAction::None);
+
+        // Race 2: poll queued a retry, then a new navigation starts before
+        // the closure runs.
+        let mut w2 = LoadWatch::default();
+        w2.note_navigation(APP, t);
+        assert_eq!(w2.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err2 = error_url();
+        assert!(w2.confirm_error(1, at(t, budget_ms()), err2.as_str().to_string()));
+        assert_eq!(w2.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
+        let queued2 = w2.poll(at(t, budget_ms() + retry_ms()));
+        assert_eq!(
+            queued2,
+            WatchAction::RetryErrorPage {
+                generation: 1,
+                url: err2.as_str().to_string()
+            }
+        );
+        w2.note_navigation(APP2, at(t, budget_ms() + retry_ms() + 100));
+        let (navigations, outcome, w2) = queued_retry_attempt(w2, &queued2);
+        assert_eq!(
+            navigations, 0,
+            "a new navigation must suppress the stale retry without calling navigate"
+        );
+        assert_eq!(outcome, RetryOutcome::Stale);
+        assert_eq!(w2.error_load, None);
+        assert_eq!(w2.error_page, None);
+        assert_eq!(w2.pending.as_ref().map(|p| p.kind), Some(PendingKind::Blank));
+
+        // Race 3: a new generation reaches its own error-page retry using the
+        // same deterministic data URL. The old generation is still refused.
+        let mut w3 = LoadWatch::default();
+        w3.note_navigation(APP, t);
+        assert_eq!(w3.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err3 = error_url();
+        assert!(w3.confirm_error(1, at(t, budget_ms()), err3.as_str().to_string()));
+        assert_eq!(w3.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
+        let queued3 = w3.poll(at(t, budget_ms() + retry_ms()));
+        assert!(matches!(queued3, WatchAction::RetryErrorPage { generation: 1, .. }));
+        w3.note_navigation(APP2, at(t, 30_000));
+        assert_eq!(w3.poll(at(t, 30_000 + budget_ms())), blank_timeout(2, APP2));
+        assert!(w3.confirm_error(2, at(t, 30_000 + budget_ms()), err3.as_str().to_string()));
+        let (navigations, outcome, mut w3) = queued_retry_attempt(w3, &queued3);
+        assert_eq!(
+            navigations, 0,
+            "an old generation must be refused even when the new error URL is identical"
+        );
+        assert_eq!(outcome, RetryOutcome::Stale);
+        // The current generation's own retry is still allowed exactly once.
+        let retry2 = at(t, 30_000 + budget_ms() + retry_ms());
+        assert_eq!(
+            w3.poll(retry2),
+            WatchAction::RetryErrorPage {
+                generation: 2,
+                url: err3.as_str().to_string()
+            }
+        );
+        assert!(w3.confirm_error_retry(2, err3.as_str()));
+
+        // Race 4: the error page finally commits (late Started) after the
+        // retry was queued; the queued retry must be skipped.
+        let mut w4 = LoadWatch::default();
+        w4.note_navigation(APP, t);
+        assert_eq!(w4.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err4 = error_url();
+        assert!(w4.confirm_error(1, at(t, budget_ms()), err4.as_str().to_string()));
+        assert_eq!(w4.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
+        let queued4 = w4.poll(at(t, budget_ms() + retry_ms()));
+        assert!(matches!(queued4, WatchAction::RetryErrorPage { generation: 1, .. }));
+        assert_eq!(w4.note_started(err4.as_str()), Some(TITLE_ERROR));
+        let (navigations, outcome, w4) = queued_retry_attempt(w4, &queued4);
+        assert_eq!(
+            navigations, 0,
+            "a late error-page commit makes the queued retry stale"
+        );
+        assert_eq!(outcome, RetryOutcome::Stale);
+        assert!(w4.error_page_visible);
+
+        // Positive control: a current queued retry does call navigate once,
+        // and still records the bound (no endless retry loop).
+        let mut w5 = LoadWatch::default();
+        w5.note_navigation(APP, t);
+        assert_eq!(w5.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err5 = error_url();
+        assert!(w5.confirm_error(1, at(t, budget_ms()), err5.as_str().to_string()));
+        assert_eq!(w5.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
+        let queued5 = w5.poll(at(t, budget_ms() + retry_ms()));
+        assert!(matches!(queued5, WatchAction::RetryErrorPage { generation: 1, .. }));
+        let (navigations, outcome, mut w5) = queued_retry_attempt(w5, &queued5);
+        assert_eq!(navigations, 1, "a current retry calls navigate exactly once");
+        assert_eq!(
+            outcome,
+            RetryOutcome::Attempted {
+                result: Ok(()),
+                title: Some(TITLE_ERROR)
+            }
+        );
+        assert_eq!(
+            w5.poll(at(t, budget_ms() + 2 * retry_ms())),
+            WatchAction::ErrorPageFailed,
+            "retry attempts stay bounded"
+        );
+
+        // Race 5: the exact error-page permission was already consumed (for
+        // example an earlier on_navigation allowed it) before the queued
+        // closure runs. No second native navigate may be started.
+        let mut w6 = LoadWatch::default();
+        w6.note_navigation(APP, t);
+        assert_eq!(w6.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err6 = error_url();
+        assert!(w6.confirm_error(1, at(t, budget_ms()), err6.as_str().to_string()));
+        assert_eq!(w6.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
+        let queued6 = w6.poll(at(t, budget_ms() + retry_ms()));
+        assert!(matches!(queued6, WatchAction::RetryErrorPage { generation: 1, .. }));
+        assert!(w6.take_error_page(&err6), "permission consumed before closure runs");
+        let (navigations, outcome, mut w6) = queued_retry_attempt(w6, &queued6);
+        assert_eq!(navigations, 0, "a consumed permission blocks the retry");
+        assert_eq!(outcome, RetryOutcome::Stale);
+        assert_eq!(
+            w6.poll(at(t, 1_000_000)),
+            WatchAction::ErrorPageFailed,
+            "without the permission the state fails closed instead of looping"
+        );
+    }
+
+    #[test]
+    fn about_blank_and_browser_internal_pages_never_count_as_a_visible_page() {
+        let t = base();
+        let mut w = LoadWatch::default();
+        w.note_navigation(APP, t);
+        for internal in [
+            "",
+            "about:blank",
+            "about:neterror?u=https://gitgit.songsong.win/",
+            "chrome-error://chromewebdata/",
+            "edge://errorpage/",
+            "chrome://network-error/",
+            "tauri://localhost/",
+            "blob:https://gitgit.songsong.win/abc",
+        ] {
+            assert_eq!(w.note_started(internal), None, "not a normal page: {internal}");
+            assert_eq!(w.visible, None, "must not mark visible: {internal}");
+            assert_eq!(
+                w.pending.as_ref().map(|p| (p.generation, p.kind)),
+                Some((1, PendingKind::Blank)),
+                "cold-start pending must survive: {internal}"
+            );
+        }
+        assert_eq!(
+            w.poll(at(t, budget_ms())),
+            blank_timeout(1, APP),
+            "a blank window stays eligible for the retry page"
+        );
+
+        // A late internal-page callback must not clear a pending navigation
+        // from an already visible page either.
+        let mut w2 = LoadWatch::default();
+        w2.note_navigation(APP, t);
+        w2.note_started(APP);
+        w2.note_navigation(OAUTH, at(t, 1_000));
+        assert_eq!(w2.note_started("about:blank"), None);
+        assert_eq!(w2.visible.as_deref(), Some(APP));
+        assert_eq!(
+            w2.poll(at(t, 1_000 + budget_ms())),
+            WatchAction::SlowNavigation {
+                generation: 2,
+                url: OAUTH.to_string()
+            }
+        );
+    }
+
+    #[test]
+    fn unsolicited_or_stale_error_page_events_are_ignored() {
+        let t = base();
+        let forged = "data:text/html;charset=utf-8,%3Ch1%3EATTACK%3C%2Fh1%3E";
+        // Cold start: no error page was generated or shown, so a bare data:
+        // callback must not claim an error page or disturb the blank retry.
+        let mut w = LoadWatch::default();
+        w.note_navigation(APP, t);
+        assert_eq!(w.note_started(forged), None);
+        assert_eq!(w.note_finished(forged), None);
+        assert!(!w.error_page_visible);
+        assert_eq!(w.hint, LoadHint::None);
+        assert_eq!(w.pending.as_ref().map(|p| p.kind), Some(PendingKind::Blank));
+        assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
+
+        // The generated error page permission is revoked by a new navigation.
+        // A late data: callback from the old attempt must not mark it shown.
+        let mut w2 = LoadWatch::default();
+        w2.note_navigation(APP, t);
+        assert_eq!(w2.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err = error_url();
+        assert!(w2.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
+        w2.note_navigation(APP2, at(t, budget_ms() + 50));
+        assert_eq!(w2.note_started(err.as_str()), None);
+        assert_eq!(w2.note_finished(err.as_str()), None);
+        assert!(!w2.error_page_visible);
+        assert_eq!(w2.error_load, None);
+        assert_eq!(w2.pending.as_ref().map(|p| p.kind), Some(PendingKind::Blank));
+        assert_eq!(
+            w2.poll(at(t, budget_ms() + 50 + budget_ms())),
+            blank_timeout(2, APP2)
+        );
+
+        // After recovery, late error-page events must not clear the visible
+        // page or re-enter the error-page state.
+        let mut w3 = LoadWatch::default();
+        w3.note_navigation(APP, t);
+        assert_eq!(w3.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err3 = error_url();
+        assert!(w3.confirm_error(1, at(t, budget_ms()), err3.as_str().to_string()));
+        assert_eq!(w3.note_started(err3.as_str()), Some(TITLE_ERROR));
+        w3.note_navigation(APP, at(t, 100_000));
+        assert_eq!(w3.note_started(APP), Some(TITLE_NORMAL));
+        assert_eq!(w3.note_started(err3.as_str()), None);
+        assert_eq!(w3.note_finished(err3.as_str()), None);
+        assert_eq!(w3.visible.as_deref(), Some(APP));
+        assert!(!w3.error_page_visible);
+        assert_eq!(w3.hint, LoadHint::None);
+        assert_eq!(w3.poll(at(t, 1_000_000)), WatchAction::None);
+
+        // While a retry from the visible error page is pending, late data:
+        // events must not overwrite the retry's slow hint or cancel it.
+        let mut w4 = LoadWatch::default();
+        w4.note_navigation(APP, t);
+        assert_eq!(w4.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err4 = error_url();
+        assert!(w4.confirm_error(1, at(t, budget_ms()), err4.as_str().to_string()));
+        assert_eq!(w4.note_started(err4.as_str()), Some(TITLE_ERROR));
+        w4.note_navigation(APP, at(t, 100_000));
+        let g = w4.generation;
+        assert_eq!(
+            w4.poll(at(t, 100_000 + budget_ms())),
+            WatchAction::RetryStillPending {
+                generation: g,
+                url: APP.to_string()
+            }
+        );
+        let slow_hint = LoadHint::ErrorRetrySlow {
+            generation: g,
+            url: APP.to_string(),
+        };
+        assert_eq!(w4.hint, slow_hint);
+        assert_eq!(w4.note_started(err4.as_str()), None);
+        assert_eq!(w4.note_finished(err4.as_str()), None);
+        assert_eq!(w4.hint, slow_hint, "late error-page events keep the retry hint");
+        assert_eq!(w4.pending.as_ref().map(|p| p.generation), Some(g));
+        assert!(w4.retry_slow_hint_active(g));
+    }
+
+    #[test]
+    fn a_late_error_page_commit_after_failed_outcome_is_still_recognized() {
+        let t = base();
+        let mut w = LoadWatch::default();
+        w.note_navigation(APP, t);
+        assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err = error_url();
+        assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
+        assert_eq!(
+            w.note_error_page_result(1, false, at(t, budget_ms())),
+            Some(TITLE_ERROR_RETRYING)
+        );
+        let retry_at = at(t, budget_ms() + retry_ms());
+        assert_eq!(
+            w.poll(retry_at),
+            WatchAction::RetryErrorPage {
+                generation: 1,
+                url: err.as_str().to_string()
+            }
+        );
+        assert!(w.take_error_page(&err));
+        assert_eq!(
+            w.note_error_page_result(1, false, retry_at),
+            Some(TITLE_ERROR_FAILED)
+        );
+        assert_eq!(w.error_load, None);
+        assert_eq!(w.error_page, None);
+        assert!(!w.error_page_visible);
+        // The page-load callback can still arrive late after the watchdog
+        // gave up. It is the generated error page, so record it as shown and
+        // let the visible page/title reflect reality.
+        assert_eq!(w.note_started(err.as_str()), Some(TITLE_ERROR));
+        assert!(w.error_page_visible);
+        assert_eq!(w.hint, LoadHint::ErrorPageLoading);
+        assert_eq!(w.poll(at(t, 1_000_000)), WatchAction::None);
+    }
+
+    #[test]
+    fn stale_slow_and_retry_title_rechecks_require_the_current_pending_generation() {
+        let t = base();
+        // Visible-page slow navigation: the background poll queued the slow
+        // hint; a new navigation starts before the main-thread closure runs.
+        // Starting a navigation does not clear the old hint, so a hint-only
+        // re-check would wrongly apply the stale title.
+        let mut w = LoadWatch::default();
+        w.note_navigation(APP, t);
+        w.note_started(APP);
+        w.note_navigation(OAUTH, at(t, 1_000));
+        assert_eq!(
+            w.poll(at(t, 1_000 + budget_ms())),
+            WatchAction::SlowNavigation {
+                generation: 2,
+                url: OAUTH.to_string()
+            }
+        );
+        w.note_navigation(APP2, at(t, 1_000 + budget_ms() + 10));
+        assert!(
+            matches!(w.hint, LoadHint::Slow { generation: 2, .. }),
+            "old hint remains stored, so only the pending-generation check rejects it"
+        );
+        assert!(!w.slow_hint_active(2), "stale slow title must not apply");
+        let newer = w.generation;
+        assert_eq!(
+            w.poll(at(t, 1_000 + budget_ms() + 10 + budget_ms())),
+            WatchAction::SlowNavigation {
+                generation: newer,
+                url: APP2.to_string()
+            }
+        );
+        assert!(w.slow_hint_active(newer));
+        assert!(!w.slow_hint_active(2));
+
+        // A commit clears the pending navigation, so the queued title is stale.
+        let mut w2 = LoadWatch::default();
+        w2.note_navigation(APP, t);
+        w2.note_started(APP);
+        w2.note_navigation(OAUTH, at(t, 1_000));
+        assert_eq!(
+            w2.poll(at(t, 1_000 + budget_ms())),
+            WatchAction::SlowNavigation {
+                generation: 2,
+                url: OAUTH.to_string()
+            }
+        );
+        assert_eq!(w2.note_started(OAUTH), Some(TITLE_NORMAL));
+        assert!(!w2.slow_hint_active(2));
+
+        // Retry from the visible error page: the slow hint was queued for the
+        // old retry generation; another retry starts before the closure runs.
+        let mut w3 = LoadWatch::default();
+        w3.note_navigation(APP, t);
+        assert_eq!(w3.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        let err = error_url();
+        assert!(w3.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
+        assert_eq!(w3.note_started(err.as_str()), Some(TITLE_ERROR));
+        w3.note_navigation(APP, at(t, 100_000));
+        let g = w3.generation;
+        assert_eq!(
+            w3.poll(at(t, 100_000 + budget_ms())),
+            WatchAction::RetryStillPending {
+                generation: g,
+                url: APP.to_string()
+            }
+        );
+        w3.note_navigation(APP, at(t, 100_000 + budget_ms() + 10));
+        assert!(
+            matches!(w3.hint, LoadHint::ErrorRetrySlow { generation: old, .. } if old == g),
+            "old retry hint remains stored"
+        );
+        assert!(!w3.retry_slow_hint_active(g), "stale retry title must not apply");
+        let newer = w3.generation;
+        assert_eq!(
+            w3.poll(at(t, 100_000 + budget_ms() + 10 + budget_ms())),
+            WatchAction::RetryStillPending {
+                generation: newer,
+                url: APP.to_string()
+            }
+        );
+        assert!(w3.retry_slow_hint_active(newer));
+        assert!(!w3.retry_slow_hint_active(g));
     }
 }

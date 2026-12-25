@@ -111,6 +111,26 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
 - 真窗口（test-origin fixture，解锁会话时由队列任务跑的）：可见页面同 URL 慢导航 / OAuth 表单慢提交 → 8s 后日志 `navigation from a visible page still uncommitted after 8s; keeping the page (http://127.0.0.1:8791)`，旧页保留；`app-same` / `app-form` / `app-offline-once` / `app-probe` 也都是只留提示。
 - **未验**（任务在 30 分钟截断）：重写后的「冷启动空白 8s 错误页 / 错误页重试 / 有界重试 / 失败标题」没跑到；标题提示的截图核验；`_blank` 等旧路径本 SHA 独立 QA；Windows。当时本机会话为锁屏态，不能补系统点击。
 
+## GPT-REVIEW 02a55cc 后的修正（2026-12-26，沙箱）
+
+- **第二次错误页 navigate 的主线程复核**：新增 `confirm_error_retry` + `run_error_page_retry`（`main.rs`）。重试闭包在 `navigate` 前复核当前 generation、仍空窗、无 pending、`error_load` 的 generation+url 匹配、`error_page` 仍持有精确许可；通过后先把 `error_load.started` 刷新为当前时刻再 `navigate`，避免与后台 poll 的 2s 失败判定竞态。后台 poll 已排队的重试若遇到恢复 commit / 新导航 / 新 generation（即使生成的错误页 URL 相同）/ 迟到 error-page commit / 许可已被消费，均返回 `Stale`、**零次 navigate**；正向对照仍调用一次并保持最多 2 次尝试。
+- **标题提示复核要求当前 pending generation**：`slow_hint_active` 要求 `pending` 为同 generation 的 `PendingKind::Visible`；`retry_slow_hint_active` 要求 `error_page_visible` 且 `pending` 为同 generation 的 `ErrorPageRetry`。开始新导航不会清旧 hint，但旧代提示不会再通过复核（回填/排队竞态不误套旧标题）。
+- **冷启动/错误页事件的状态防护**：`is_real_page_url` 只把 http(s) 文档当可见正常页；`about:blank`、`about:neterror`、`chrome-error://`、`edge://`、`chrome://`、`tauri://`、`blob:` 的 `Started` 不清 cold-start pending、不算成功。`note_error_page_shown` 仅在确有当前/曾尝试/曾显示错误页（`error_page_visible || error_load || error_page || error_page_attempted`）时接受 data 回调；`error_page_attempted` 保留到正常导航/正常 commit 才清，使失败判定后迟到的错误页 commit 仍被识别；retry pending 或恢复后的迟到 data 事件不污染状态。以上仍是回调推断而非实际画面；Windows WebView2 `ContentLoading` 失败语义未验证。
+- **测试/构建**：新增 5 条单测，`cargo test --locked` **37 passed**（policy 10 + LoadWatch 27）：
+  - `queued_error_page_retry_never_navigates_after_recovery_or_new_navigation`（4 类竞态 + 许可已消费 + 正向对照；测试直接调用生产 `run_error_page_retry` 并计数 navigate）
+  - `stale_slow_and_retry_title_rechecks_require_the_current_pending_generation`
+  - `about_blank_and_browser_internal_pages_never_count_as_a_visible_page`
+  - `unsolicited_or_stale_error_page_events_are_ignored`
+  - `a_late_error_page_commit_after_failed_outcome_is_still_recognized`
+  - `node --test desktop/tests/link_bridge.test.mjs` 14 passed；`cargo build --locked` 与 test-origin build 过；`git diff --check` 过。共享 CI（guards #472：`static-sentinels.mjs` MODULE_NOT_FOUND，server-behavior/feed-logic/check-feed-pool 跳过）归 Muse/#30，本分支未改、保持待验。
+- **真实窗口（macOS 15.7.1 arm64，test-origin fixture `http://127.0.0.1:8791`，最终 test-origin 二进制 sha256 `507e127a…`）**：
+  - 冷启动断网（无 server，未点击）：8s 后出现错误页；`winlist` 原生标题 `gitgit — 无法连接`；画面“无法连接到 gitgit / 请检查网络连接，然后重试。/ 重试 / gitgit — 桌面客户端”；日志 `trace navigation gen=2`、`blank-window navigation did not commit in 8s; showing retry page (http://127.0.0.1:8791)`、`navigation did not commit in time; showing retry page`、`trace error-page-allowed / started / finished data: (redacted)`。
+  - 旧页保留（`auto-slow-nav`）：自动导航 `/slow-headers` 后 9.09s，画面仍 HOME-VISIBLE，原生标题 `gitgit — 页面加载超时，原页面仍可用，请重新点击重试`，日志 `navigation from a visible page still uncommitted after 8s; keeping the page (http://127.0.0.1:8791)`；慢响应提交后画面 SLOW-HEADERS-PAGE、标题恢复 `gitgit`、日志 trace started/finished。
+  - OAuth 表单保留（`auto-form`）：慢 POST 后 9.12s 画面仍 HOME-FORM 且输入值 `oauth-draft-42` 保留，标题同上慢提示；提交后 FORM-DONE、标题 `gitgit`。
+  - data URL 拦截（`data-attack`）：日志 `blocked navigation to data: (redacted)`；约 4s 与约 24s（远超 8s 预算）画面均 SAFE-PAGE、标题 `gitgit`，无错误页/超时提示。
+  - **未验（锁屏）**：本机会话锁屏（`IOConsoleLocked=Yes` / `CGSSessionScreenIsLocked=Yes`），无法真实点击错误页“重试”。因此新 SHA 的“持续断网重试保留错误页/标题 `仍无法连接…`”与“点击重试恢复 HOME-VISIBLE/标题 `gitgit`”**未在真实窗口实跑**（未用旧 SHA PASS 替代）；error-page navigate 失败/不 commit 的有界重试无法在真实窗口强制注入，仍仅由单测覆盖。
+- **未验/保持待验**：#39 对新 SHA 的独立 QA（其桌面 QA 仍是旧 SHA）、#38 当前 SHA Cue 证据、Windows/WebView2、共享 CI、签名/更新、真机、#28 登录 TDZ 隔离全链路。
+
 ## 已知阻断（不是这条分支的代码）
 
 - 登录后 `pending=me`（账号菜单 → Sign in 的正常路径），站点 boot 同步走 `showView('profile')` →
