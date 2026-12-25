@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v316 · 2026-12-25
+
+一、侧边按钮去掉底色圆圈，只留图标和数字。
+二、Side rail buttons lose the disc behind the icons; icon and count only.
+
 ### v315 · 2026-12-25
 
 一、频道横滑改为直接平移：顶栏不动，只有信息流页面跟手滑动，下一频道从侧边滑入。
