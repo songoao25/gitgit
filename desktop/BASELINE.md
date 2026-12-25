@@ -51,7 +51,7 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
   该值必须 https（仅 loopback 允许 http）、裸 origin（不能带 path/query/userinfo）；test-origin 构建不运行 updater。
 - `GITGIT_DESKTOP_NO_UPDATE=1` 可关闭更新检查。
 - `on_navigation` 只放行同 origin 站内页 + github.com 的精确登录路径（`/login`、`/login/...`、`/session`、`/sessions`、`/sessions/...`），必须 https 默认端口；
-  自动导航到外站一律拒绝，不会打开系统浏览器。外链要先有可信 click → window.open → `navigator.userActivation.isActive` 为真，才经 opener 打开；
+  自动导航到外站一律拒绝，不会打开系统浏览器。外链要先有可信 click（isTrusted click 写入 1500ms 内有效的时间戳）→ window.open → 该时间戳仍新鲜，才经 opener 打开；
   仅 http/https（含 host、无 credentials）；file:/data:/javascript:/自定义 scheme、带 credentials 的 URL、自动 window.open 全部拒绝。
 - 日志只打 origin（或 scheme），不打印 path/query/fragment；更新 / 下载失败也先 redact URL。
 - `tauri.conf.json` 没有 capability，`withGlobalTauri` 默认关：远程页面没有 Tauri 命令权限，插件只在 Rust 侧用。

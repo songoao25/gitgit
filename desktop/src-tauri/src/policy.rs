@@ -118,6 +118,13 @@ pub fn navigation_allowed(url: &Url, policy: &Policy) -> bool {
     policy.allows_in_app(url)
 }
 
+// GATE_MS matches the JS expression in main.rs (trusted click timestamp).
+pub const NEW_WINDOW_GESTURE_MS: i64 = 1500;
+
+pub fn trusted_click_fresh(now_ms: i64, click_ms: i64) -> bool {
+    click_ms > 0 && click_ms <= now_ms && now_ms - click_ms < NEW_WINDOW_GESTURE_MS
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NewWindowRoute {
     InApp,
@@ -197,6 +204,15 @@ mod tests {
         assert!(!navigation_allowed(&u("https://example.com/"), &p));
         assert!(!navigation_allowed(&u("javascript:alert(1)"), &p));
         assert!(!navigation_allowed(&u("https://github.com/other/repo"), &p));
+    }
+
+    #[test]
+    fn trusted_click_gate_is_short_lived() {
+        assert!(!trusted_click_fresh(10_000, 0));
+        assert!(trusted_click_fresh(10_000, 9_999));
+        assert!(trusted_click_fresh(10_000, 9_000));
+        assert!(!trusted_click_fresh(10_000, 8_400));
+        assert!(!trusted_click_fresh(10_000, 11_000));
     }
 
     #[test]

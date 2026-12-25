@@ -12,7 +12,9 @@ const LINK_BRIDGE_SCRIPT: &str = r#"(function () {
   if (window.__gitgitDesktopLinkBridge) return;
   window.__gitgitDesktopLinkBridge = true;
   document.addEventListener("click", function (e) {
-    if (!e.isTrusted || e.defaultPrevented) return;
+    if (!e.isTrusted) return;
+    window.__gitgitTrustedClickAt = Date.now();
+    if (e.defaultPrevented) return;
     var t = e.target;
     while (t && t.nodeType !== 1) t = t.parentNode;
     var a = t && t.closest ? t.closest("a[href]") : null;
@@ -147,7 +149,7 @@ fn main() {
                                 let h = handle.clone();
                                 let u = url.clone();
                                 let _ = main.eval_with_callback(
-                                    "!!(navigator.userActivation && navigator.userActivation.isActive)",
+                                    "((window.__gitgitTrustedClickAt||0) > 0 && Date.now() - window.__gitgitTrustedClickAt < 1500)",
                                     move |res| {
                                         if res.trim() == "true" {
                                             open_external(&h, &u);
