@@ -42,6 +42,26 @@ struct SearchEnvelope: Decodable, Sendable {
 
 struct ErrorEnvelope: Decodable, Sendable {
     let error: String?
+    let retryAfter: TimeInterval?
+
+    private enum CodingKeys: String, CodingKey {
+        case error
+        case retryAfter = "retry_after"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.error = try? container.decode(String.self, forKey: .error)
+        if let value = try? container.decode(Double.self, forKey: .retryAfter) {
+            self.retryAfter = value
+        } else if let value = try? container.decode(Int.self, forKey: .retryAfter) {
+            self.retryAfter = TimeInterval(value)
+        } else if let value = try? container.decode(String.self, forKey: .retryAfter) {
+            self.retryAfter = RetryPolicy.parseRetryAfter(value)
+        } else {
+            self.retryAfter = nil
+        }
+    }
 }
 
 struct AuthUser: Decodable, Sendable, Hashable, Identifiable {

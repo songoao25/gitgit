@@ -232,9 +232,16 @@ struct AccountView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(GGColor.accent)
+                .disabled(allowedVerificationURL(device) == nil)
                 .accessibilityIdentifier("device.open")
             }
             .font(.footnote)
+
+            if allowedVerificationURL(device) == nil {
+                Text("服务端返回的授权地址不是预期的 GitHub HTTPS 地址，已拒绝打开。")
+                    .font(.footnote)
+                    .foregroundStyle(GGColor.danger)
+            }
 
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -262,8 +269,17 @@ struct AccountView: View {
         }
     }
 
+    /// 只接受预期的 GitHub HTTPS 授权地址（https://github.com/login/device），
+    /// 不把服务端返回的任意 URL 直接交给系统浏览器。
+    private func allowedVerificationURL(_ device: DeviceStartResponse) -> URL? {
+        DeviceVerificationPolicy.allowedURL(
+            from: device.verificationURI,
+            allowedHosts: session.configuration.allowedVerificationHosts
+        )
+    }
+
     private func openVerification(_ device: DeviceStartResponse) {
-        guard let url = URL(string: device.verificationURI) else { return }
+        guard let url = allowedVerificationURL(device) else { return }
         UIApplication.shared.open(url)
     }
 

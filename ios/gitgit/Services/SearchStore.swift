@@ -21,8 +21,10 @@ final class SearchStore {
 
     private let api: APIClient
     private var task: Task<Void, Never>?
+    /// 每次 submit/retry/clear 都会推进代际；迟到的旧响应/旧失败不能覆盖新状态。
+    private var requestGeneration = 0
 
-    init(api: APIClient = APIClient()) {
+    init(api: APIClient) {
         self.api = api
     }
 
@@ -32,39 +34,43 @@ final class SearchStore {
 
     func submit() {
         let q = trimmedQuery
-        guard !q.isEmpty else {
-            phase = .idle
-            items = []
+        // 空白/超长分支也必须先取消在途请求并推进代际，否则旧响应会覆盖新状态，
+        // searchedQuery 也会残留上次的词导致 retry 用旧词。
+        cancelActive()
+        if q.isEmpty {
             searchedQuery = ""
+            items = []
+            totalCount = 0
+            incomplete = false
+            phase = .idle
             return
         }
         if q.count > 120 {
+            searchedQuery = q
+            items = []
+            totalCount = 0
+            incomplete = false
             phase = .failed("搜索词太长了，请精简到 120 个字符以内。")
             return
         }
-        task?.cancel()
         searchedQuery = q
         items = []
         totalCount = 0
         incomplete = false
         phase = .loading
+        let token = requestGeneration
         task = Task { [weak self] in
-            await self?.run(q)
+            await self?.run(q, token: token)
         }
     }
 
+    /// 重试始终按当前输入重新提交并校验，不复用旧请求或旧搜索词。
     func retry() {
-        let q = searchedQuery
-        guard !q.isEmpty else { return }
-        task?.cancel()
-        phase = .loading
-        task = Task { [weak self] in
-            await self?.run(q)
-        }
+        submit()
     }
 
     func clear() {
-        task?.cancel()
+        cancelActive()
         query = ""
         searchedQuery = ""
         items = []
@@ -73,11 +79,17 @@ final class SearchStore {
         phase = .idle
     }
 
-    private func run(_ q: String) async {
+    private func cancelActive() {
+        task?.cancel()
+        task = nil
+        requestGeneration += 1
+    }
+
+    private func run(_ q: String, token: Int) async {
         guard !q.isEmpty else { return }
         do {
             let response = try await api.searchRepositories(query: q)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, isCurrent(token) else { return }
             items = response.items
             totalCount = response.totalCount
             incomplete = response.incompleteResults ?? false
@@ -85,11 +97,15 @@ final class SearchStore {
         } catch is CancellationError {
             return
         } catch let error as APIError {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, isCurrent(token) else { return }
             phase = .failed(error.message)
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, isCurrent(token) else { return }
             phase = .failed("搜索失败，请稍后重试。")
         }
+    }
+
+    private func isCurrent(_ token: Int) -> Bool {
+        token == requestGeneration
     }
 }

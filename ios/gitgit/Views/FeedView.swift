@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FeedView: View {
     @Environment(FeedStore.self) private var store
+    let api: APIClient
 
     var body: some View {
         NavigationStack {
@@ -22,7 +23,7 @@ struct FeedView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(GGColor.background.ignoresSafeArea())
             .navigationTitle("gitgit")
-            .navigationDestination(for: Repo.self) { RepoDetailView(repo: $0) }
+            .navigationDestination(for: Repo.self) { RepoDetailView(repo: $0, api: api) }
         }
         .task { await store.start() }
     }

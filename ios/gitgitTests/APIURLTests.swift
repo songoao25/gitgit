@@ -2,6 +2,8 @@ import XCTest
 @testable import gitgit
 
 final class APIURLTests: XCTestCase {
+    private let base = TestSupport.fixtureBaseURL
+
     func testEncodeURIComponentMatchesJavaScript() {
         // 值来自 JavaScript encodeURIComponent 的输出。
         XCTAssertEqual(APIURL.encodeURIComponent("swift"), "swift")
@@ -22,8 +24,8 @@ final class APIURLTests: XCTestCase {
 
     func testGHURLRoundTripsTheSearchPath() throws {
         let path = APIURL.searchPath(query: "topic:\"swiftui\" language:swift")
-        let url = try XCTUnwrap(APIURL.ghURL(path: path))
-        XCTAssertEqual(url.host, "gitgit.songsong.win")
+        let url = try XCTUnwrap(APIURL.ghURL(path: path, base: base))
+        XCTAssertEqual(url.host, TestSupport.fixtureHost)
         XCTAssertEqual(url.path, "/api/gh")
         let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
         XCTAssertEqual(components.queryItems?.count, 1)
@@ -34,34 +36,34 @@ final class APIURLTests: XCTestCase {
         XCTAssertEqual(APIURL.encodeURIComponent(value), url.absoluteString.components(separatedBy: "p=").last)
     }
 
-    func testGHURLAbsoluteString() {
+    func testGHURLAbsoluteStringUsesInjectedBase() {
         XCTAssertEqual(
-            APIURL.ghURL(path: "/repos/apple/swift")?.absoluteString,
-            "https://gitgit.songsong.win/api/gh?p=%2Frepos%2Fapple%2Fswift"
+            APIURL.ghURL(path: "/repos/apple/swift", base: base)?.absoluteString,
+            "https://fixture.gitgit.test/api/gh?p=%2Frepos%2Fapple%2Fswift"
         )
         XCTAssertEqual(
-            APIURL.ghURL(path: "/search/repositories?q=swift&sort=stars")?.absoluteString,
-            "https://gitgit.songsong.win/api/gh?p=%2Fsearch%2Frepositories%3Fq%3Dswift%26sort%3Dstars"
+            APIURL.ghURL(path: "/search/repositories?q=swift&sort=stars", base: base)?.absoluteString,
+            "https://fixture.gitgit.test/api/gh?p=%2Fsearch%2Frepositories%3Fq%3Dswift%26sort%3Dstars"
         )
     }
 
-    func testEndpointURLs() {
-        XCTAssertEqual(APIURL.feedPoolURL.absoluteString, "https://gitgit.songsong.win/feed.json")
-        XCTAssertEqual(APIURL.freshURL.absoluteString, "https://gitgit.songsong.win/api/fresh")
-        XCTAssertEqual(APIURL.deviceURL.absoluteString, "https://gitgit.songsong.win/api/auth/device")
-        XCTAssertEqual(APIURL.logoutURL.absoluteString, "https://gitgit.songsong.win/api/auth/logout")
-        XCTAssertEqual(APIURL.identityURL.absoluteString, "https://gitgit.songsong.win/api/auth/me?mode=identity")
+    func testEndpointURLsUseInjectedBase() {
+        XCTAssertEqual(APIURL.feedPoolURL(base: base).absoluteString, "https://fixture.gitgit.test/feed.json")
+        XCTAssertEqual(APIURL.freshURL(base: base).absoluteString, "https://fixture.gitgit.test/api/fresh")
+        XCTAssertEqual(APIURL.deviceURL(base: base).absoluteString, "https://fixture.gitgit.test/api/auth/device")
+        XCTAssertEqual(APIURL.logoutURL(base: base).absoluteString, "https://fixture.gitgit.test/api/auth/logout")
+        XCTAssertEqual(APIURL.identityURL(base: base).absoluteString, "https://fixture.gitgit.test/api/auth/me?mode=identity")
         XCTAssertEqual(APIURL.repoDetailPath(fullName: "apple/swift"), "/repos/apple/swift")
     }
 
     func testRequestsCarryTheFetchHeader() throws {
-        let get = APIClient.request(url: APIURL.freshURL)
+        let get = APIClient.request(url: APIURL.freshURL(base: base))
         XCTAssertEqual(get.httpMethod, "GET")
         XCTAssertEqual(get.value(forHTTPHeaderField: "x-gitgit-fetch"), "1")
         XCTAssertNil(get.httpBody)
 
         let post = APIClient.request(
-            url: APIURL.deviceURL,
+            url: APIURL.deviceURL(base: base),
             method: "POST",
             jsonObject: ["action": "start"]
         )
@@ -77,6 +79,8 @@ final class APIURLTests: XCTestCase {
         XCTAssertEqual(APIError.http(status: 429, code: "rate_limited").message, "请求太频繁，请稍后再试。")
         XCTAssertEqual(APIError.http(status: 409, code: "expired_token").message, "设备码已过期，请重新获取。")
         XCTAssertEqual(APIError.http(status: 503, code: "not_configured").message, "服务端的登录功能尚未配置。")
+        XCTAssertEqual(APIError.http(status: 429, code: "rate_limited", retryAfter: 7).message, "请求太频繁，请 7 秒后再试。")
+        XCTAssertEqual(APIError.crossOriginRedirect.message, "请求被重定向到其他站点，已拒绝。")
         XCTAssertTrue(APIError.network.message.contains("网络"))
     }
 }

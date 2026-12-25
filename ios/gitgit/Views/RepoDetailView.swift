@@ -3,15 +3,13 @@ import UIKit
 
 @MainActor
 struct RepoDetailView: View {
-    let original: Repo
-    @State private var repo: Repo
-    @State private var detailError: String?
-    @State private var isLoadingDetail = false
+    @State private var store: RepoDetailStore
 
-    init(repo: Repo) {
-        self.original = repo
-        _repo = State(initialValue: repo)
+    init(repo: Repo, api: APIClient) {
+        _store = State(initialValue: RepoDetailStore(repo: repo, api: api))
     }
+
+    private var repo: Repo { store.repo }
 
     var body: some View {
         ScrollView {
@@ -21,9 +19,9 @@ struct RepoDetailView: View {
                 statsCard
                 topicsSection
                 summarySection
-                if let detailError {
-                    InlineErrorBanner(message: "详情刷新失败：\(detailError)") {
-                        Task { await loadDetail() }
+                if let message = store.errorMessage {
+                    InlineErrorBanner(message: message, isRetryDisabled: store.isRetryBlocked) {
+                        Task { await store.retry() }
                     }
                 }
                 Text("数据来自 GitHub · 经 gitgit 线上接口读取")
@@ -37,7 +35,8 @@ struct RepoDetailView: View {
         .background(GGColor.background.ignoresSafeArea())
         .navigationTitle(repo.name)
         .navigationBarTitleDisplayMode(.inline)
-        .task { await loadDetail() }
+        .task { await store.load() }
+        .onDisappear { store.cancelPendingWork() }
     }
 
     // MARK: - Sections
@@ -45,7 +44,7 @@ struct RepoDetailView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
-                AvatarView(url: repo.avatarURL ?? original.avatarURL, name: repo.owner, size: 48)
+                AvatarView(url: repo.avatarURL, name: repo.owner, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(repo.name)
                         .font(.title2.weight(.bold))
@@ -57,17 +56,16 @@ struct RepoDetailView: View {
                         .textSelection(.enabled)
                 }
                 Spacer(minLength: 0)
-                if isLoadingDetail {
+                if store.isLoading {
                     ProgressView().controlSize(.small)
                 }
             }
-            if let description = (repo.descriptionText ?? original.descriptionText),
-               !description.isEmpty {
+            if let description = repo.descriptionText, !description.isEmpty {
                 Text(description)
                     .font(.body)
                     .foregroundStyle(GGColor.text)
                     .textSelection(.enabled)
-            } else if let hook = repo.hook ?? original.hook, !hook.isEmpty {
+            } else if let hook = repo.hook, !hook.isEmpty {
                 Text(hook)
                     .font(.body)
                     .foregroundStyle(GGColor.text)
@@ -88,7 +86,7 @@ struct RepoDetailView: View {
             .tint(GGColor.accent)
             .accessibilityIdentifier("detail.openGitHub")
 
-            if let homepage = repo.homepage ?? original.homepage {
+            if let homepage = repo.homepage {
                 Button {
                     open(homepage)
                 } label: {
@@ -150,7 +148,7 @@ struct RepoDetailView: View {
     }
 
     private var summaryText: String? {
-        for value in [repo.summary ?? original.summary, repo.hook ?? original.hook] {
+        for value in [repo.summary, repo.hook] {
             if let text = value?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
                 return text
             }
@@ -161,24 +159,7 @@ struct RepoDetailView: View {
     // MARK: - Actions
 
     private func open(_ url: URL) {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return }
         UIApplication.shared.open(url)
-    }
-
-    private func loadDetail() async {
-        guard !isLoadingDetail else { return }
-        isLoadingDetail = true
-        defer { isLoadingDetail = false }
-        do {
-            var fetched = try await APIClient().repoDetail(fullName: repo.fullName)
-            // /repos/{owner}/{repo} 的 topics 是空数组（需要额外 preview media type），
-            // 列表里的 topics 更全，空的时候保留原来的。
-            if fetched.topics.isEmpty { fetched.topics = repo.topics }
-            repo = fetched
-            detailError = nil
-        } catch let error as APIError {
-            detailError = error.message
-        } catch {
-            detailError = "仓库详情没有加载成功。"
-        }
     }
 }

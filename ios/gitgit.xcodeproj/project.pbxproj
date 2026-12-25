@@ -8,28 +8,40 @@
 
 /* Begin PBXBuildFile section */
 		005767804E2C0CA29EABF55F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B967CD7F955765898C75AAA /* Theme.swift */; };
+		0A55B644C144A4265C37801A /* RepoDetailStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 916611F60C8BA7426100E570 /* RepoDetailStore.swift */; };
 		1A6E6244E6372B3E29B3F56E /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5384530F9D6D3068A5834EF2 /* SessionStore.swift */; };
 		1B5CB6CE3735C84387A2A3CF /* Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2B40C43E9021801F21A24A5 /* Format.swift */; };
 		20B0405CBA4CAA70B13930BF /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2CE15A2CBAAEAEA3C6136F9 /* AccountView.swift */; };
 		2FE86BD031AEACD423F41D4E /* RepoDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BE1A4A6CF1CBE7036CE8AF7 /* RepoDetailView.swift */; };
 		372B829324213CB9A2FBB334 /* FeedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FD3BA9F157C9C415005EA7D /* FeedStore.swift */; };
+		4394640A568F07CE7F10BF9D /* SessionStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AC871815FC17D2821E588D7 /* SessionStoreTests.swift */; };
 		4807B392BB9300873E457FAE /* gitgitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB08B92E760A9EDCDE9728CD /* gitgitApp.swift */; };
+		4F9529EC599A484293CDA59E /* AppConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7CB6AF7DC5DDC824044C7E /* AppConfiguration.swift */; };
 		531DCB440D5EEE34535A8DA9 /* APIURLTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73949D53777C81C1873F3473 /* APIURLTests.swift */; };
 		53E32CDC6D59C7F3DEE9D5F9 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DA9AA33B401670763B007B7 /* SearchView.swift */; };
 		5D32360DDF0FA135C35D3CCC /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8E71569B213691BF792F3DA /* Components.swift */; };
+		5E7A7B3F994A9F1C29AC513A /* RetryPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27CEA2683DD95A5E1A18B19B /* RetryPolicyTests.swift */; };
 		61139FE75D012381C931AC60 /* Repo.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC92B19B57FAD0B27CFC151F /* Repo.swift */; };
 		6EFCC90BA514504979392691 /* RepoDecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4298449EA53F20E3FF18254 /* RepoDecodingTests.swift */; };
+		6FCA3278C2F21260A63ACEA9 /* CookieVaultTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 944E7DDB238A81A38AAD5A71 /* CookieVaultTests.swift */; };
 		70474E6C4FC9D218571996EA /* seed-feed.json in Resources */ = {isa = PBXBuildFile; fileRef = AAB9C2903C458E39CD37A790 /* seed-feed.json */; };
 		715DDEE1A40EAD3067CADECC /* AppAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA75E15948249E2CA4313826 /* AppAppearance.swift */; };
+		7B7B71C3340CA9B5E481E11B /* DeviceVerificationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC189FBEB1E02E7647DA887 /* DeviceVerificationPolicy.swift */; };
 		97C68F36B622A2BEE0A11954 /* APIResponses.swift in Sources */ = {isa = PBXBuildFile; fileRef = F79AA778397B06A969015C66 /* APIResponses.swift */; };
 		9EB1250A974C44C949B359DB /* FeedStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E593F18716FDD8016AD49F /* FeedStoreTests.swift */; };
+		A0AF42AAD1C83E7999526586 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 486DABF0E298511BD2E52B93 /* TestSupport.swift */; };
+		A87521B93E63BB4BC76E8D24 /* RepoDetailStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9A266DA17EE55A1BE04D9F /* RepoDetailStoreTests.swift */; };
+		AC748D6ECD12B31AA629F26D /* IsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05D102BBE0CD22546550F824 /* IsolationTests.swift */; };
 		AE44678EBF24CB91C2703D20 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6E28653583A649F8FE7D2BCD /* Assets.xcassets */; };
 		BC71CC491F116131F699A033 /* FeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6C535AD773342865FA894A5 /* FeedView.swift */; };
 		C432AF57C12DFDB4F12B0E85 /* APIURL.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24D328E623EB521EA321A7BE /* APIURL.swift */; };
 		C59E68319565490994EFD451 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C248C01C7782222D224F9E5B /* RootView.swift */; };
 		CA9D89723661BF92E02A65CC /* CookieVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7155255A1F496B1A1D1380D /* CookieVault.swift */; };
 		CAAA534CDDF4F259B3DB1BC1 /* SearchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4350AE1151E2EE271AECFE /* SearchStore.swift */; };
+		CCEF6E920BB75CBDBBEE6655 /* SearchStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5315877BA2167DDE7E114E3D /* SearchStoreTests.swift */; };
 		D4302495FEB17E503034A283 /* RepoCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F68E6AC3F36B8CF7ADF401 /* RepoCard.swift */; };
+		EB63DF0B89BD51FF1C550E86 /* CookieJar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AF5C2ADA4AE78164EE9340F /* CookieJar.swift */; };
+		F29E39554BECBBE69F1C1069 /* RetryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 922F028A9CA866683DFC7292 /* RetryPolicy.swift */; };
 		FD6CF81A6EB8C05A7D7879F3 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9FC6D28FB6FB3F3AA0CDCF7 /* APIClient.swift */; };
 /* End PBXBuildFile section */
 
@@ -44,22 +56,34 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		05D102BBE0CD22546550F824 /* IsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsolationTests.swift; sourceTree = "<group>"; };
 		0DA9AA33B401670763B007B7 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
 		1B967CD7F955765898C75AAA /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		1FD3BA9F157C9C415005EA7D /* FeedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedStore.swift; sourceTree = "<group>"; };
 		24D328E623EB521EA321A7BE /* APIURL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIURL.swift; sourceTree = "<group>"; };
+		27CEA2683DD95A5E1A18B19B /* RetryPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetryPolicyTests.swift; sourceTree = "<group>"; };
+		2AC871815FC17D2821E588D7 /* SessionStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStoreTests.swift; sourceTree = "<group>"; };
 		2F3831D9235A7851001A7A53 /* gitgit.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = gitgit.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3F9A266DA17EE55A1BE04D9F /* RepoDetailStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepoDetailStoreTests.swift; sourceTree = "<group>"; };
+		486DABF0E298511BD2E52B93 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
+		5315877BA2167DDE7E114E3D /* SearchStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchStoreTests.swift; sourceTree = "<group>"; };
 		5384530F9D6D3068A5834EF2 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		6BE1A4A6CF1CBE7036CE8AF7 /* RepoDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepoDetailView.swift; sourceTree = "<group>"; };
 		6E28653583A649F8FE7D2BCD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		73949D53777C81C1873F3473 /* APIURLTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIURLTests.swift; sourceTree = "<group>"; };
+		916611F60C8BA7426100E570 /* RepoDetailStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepoDetailStore.swift; sourceTree = "<group>"; };
+		922F028A9CA866683DFC7292 /* RetryPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetryPolicy.swift; sourceTree = "<group>"; };
+		944E7DDB238A81A38AAD5A71 /* CookieVaultTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookieVaultTests.swift; sourceTree = "<group>"; };
+		9AF5C2ADA4AE78164EE9340F /* CookieJar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookieJar.swift; sourceTree = "<group>"; };
 		A6C535AD773342865FA894A5 /* FeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedView.swift; sourceTree = "<group>"; };
 		AAB9C2903C458E39CD37A790 /* seed-feed.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "seed-feed.json"; sourceTree = "<group>"; };
+		AB7CB6AF7DC5DDC824044C7E /* AppConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfiguration.swift; sourceTree = "<group>"; };
 		BC4B83F8B2719E3B3CD26CCF /* gitgitTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = gitgitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BD4350AE1151E2EE271AECFE /* SearchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchStore.swift; sourceTree = "<group>"; };
 		C248C01C7782222D224F9E5B /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		C3E593F18716FDD8016AD49F /* FeedStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedStoreTests.swift; sourceTree = "<group>"; };
 		C5F68E6AC3F36B8CF7ADF401 /* RepoCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepoCard.swift; sourceTree = "<group>"; };
+		CDC189FBEB1E02E7647DA887 /* DeviceVerificationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceVerificationPolicy.swift; sourceTree = "<group>"; };
 		D2B40C43E9021801F21A24A5 /* Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Format.swift; sourceTree = "<group>"; };
 		DA75E15948249E2CA4313826 /* AppAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAppearance.swift; sourceTree = "<group>"; };
 		DB08B92E760A9EDCDE9728CD /* gitgitApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = gitgitApp.swift; sourceTree = "<group>"; };
@@ -77,6 +101,7 @@
 			isa = PBXGroup;
 			children = (
 				D2B40C43E9021801F21A24A5 /* Format.swift */,
+				922F028A9CA866683DFC7292 /* RetryPolicy.swift */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -108,6 +133,7 @@
 			isa = PBXGroup;
 			children = (
 				DB08B92E760A9EDCDE9728CD /* gitgitApp.swift */,
+				37435316C53730D9FE600D59 /* Configuration */,
 				418E2CD2832804835B3766D4 /* Models */,
 				6806CEED7C9A81B7C51607CC /* Resources */,
 				E7BE3850FA5D170B4DA18FEE /* Services */,
@@ -116,6 +142,15 @@
 				07D7325B6F730B2EECB8EFB0 /* Views */,
 			);
 			path = gitgit;
+			sourceTree = "<group>";
+		};
+		37435316C53730D9FE600D59 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				AB7CB6AF7DC5DDC824044C7E /* AppConfiguration.swift */,
+				CDC189FBEB1E02E7647DA887 /* DeviceVerificationPolicy.swift */,
+			);
+			path = Configuration;
 			sourceTree = "<group>";
 		};
 		418E2CD2832804835B3766D4 /* Models */ = {
@@ -140,8 +175,15 @@
 			isa = PBXGroup;
 			children = (
 				73949D53777C81C1873F3473 /* APIURLTests.swift */,
+				944E7DDB238A81A38AAD5A71 /* CookieVaultTests.swift */,
 				C3E593F18716FDD8016AD49F /* FeedStoreTests.swift */,
+				05D102BBE0CD22546550F824 /* IsolationTests.swift */,
 				F4298449EA53F20E3FF18254 /* RepoDecodingTests.swift */,
+				3F9A266DA17EE55A1BE04D9F /* RepoDetailStoreTests.swift */,
+				27CEA2683DD95A5E1A18B19B /* RetryPolicyTests.swift */,
+				5315877BA2167DDE7E114E3D /* SearchStoreTests.swift */,
+				2AC871815FC17D2821E588D7 /* SessionStoreTests.swift */,
+				486DABF0E298511BD2E52B93 /* TestSupport.swift */,
 			);
 			path = gitgitTests;
 			sourceTree = "<group>";
@@ -160,8 +202,10 @@
 			children = (
 				F9FC6D28FB6FB3F3AA0CDCF7 /* APIClient.swift */,
 				24D328E623EB521EA321A7BE /* APIURL.swift */,
+				9AF5C2ADA4AE78164EE9340F /* CookieJar.swift */,
 				F7155255A1F496B1A1D1380D /* CookieVault.swift */,
 				1FD3BA9F157C9C415005EA7D /* FeedStore.swift */,
+				916611F60C8BA7426100E570 /* RepoDetailStore.swift */,
 				BD4350AE1151E2EE271AECFE /* SearchStore.swift */,
 				5384530F9D6D3068A5834EF2 /* SessionStore.swift */,
 			);
@@ -273,8 +317,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				531DCB440D5EEE34535A8DA9 /* APIURLTests.swift in Sources */,
+				6FCA3278C2F21260A63ACEA9 /* CookieVaultTests.swift in Sources */,
 				9EB1250A974C44C949B359DB /* FeedStoreTests.swift in Sources */,
+				AC748D6ECD12B31AA629F26D /* IsolationTests.swift in Sources */,
 				6EFCC90BA514504979392691 /* RepoDecodingTests.swift in Sources */,
+				A87521B93E63BB4BC76E8D24 /* RepoDetailStoreTests.swift in Sources */,
+				5E7A7B3F994A9F1C29AC513A /* RetryPolicyTests.swift in Sources */,
+				CCEF6E920BB75CBDBBEE6655 /* SearchStoreTests.swift in Sources */,
+				4394640A568F07CE7F10BF9D /* SessionStoreTests.swift in Sources */,
+				A0AF42AAD1C83E7999526586 /* TestSupport.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -287,14 +338,19 @@
 				C432AF57C12DFDB4F12B0E85 /* APIURL.swift in Sources */,
 				20B0405CBA4CAA70B13930BF /* AccountView.swift in Sources */,
 				715DDEE1A40EAD3067CADECC /* AppAppearance.swift in Sources */,
+				4F9529EC599A484293CDA59E /* AppConfiguration.swift in Sources */,
 				5D32360DDF0FA135C35D3CCC /* Components.swift in Sources */,
+				EB63DF0B89BD51FF1C550E86 /* CookieJar.swift in Sources */,
 				CA9D89723661BF92E02A65CC /* CookieVault.swift in Sources */,
+				7B7B71C3340CA9B5E481E11B /* DeviceVerificationPolicy.swift in Sources */,
 				372B829324213CB9A2FBB334 /* FeedStore.swift in Sources */,
 				BC71CC491F116131F699A033 /* FeedView.swift in Sources */,
 				1B5CB6CE3735C84387A2A3CF /* Format.swift in Sources */,
 				61139FE75D012381C931AC60 /* Repo.swift in Sources */,
 				D4302495FEB17E503034A283 /* RepoCard.swift in Sources */,
+				0A55B644C144A4265C37801A /* RepoDetailStore.swift in Sources */,
 				2FE86BD031AEACD423F41D4E /* RepoDetailView.swift in Sources */,
+				F29E39554BECBBE69F1C1069 /* RetryPolicy.swift in Sources */,
 				C59E68319565490994EFD451 /* RootView.swift in Sources */,
 				CAAA534CDDF4F259B3DB1BC1 /* SearchStore.swift in Sources */,
 				53E32CDC6D59C7F3DEE9D5F9 /* SearchView.swift in Sources */,
@@ -445,6 +501,9 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				GITGIT_BASE_URL = "";
+				GITGIT_KEYCHAIN_NAMESPACE = "";
+				GITGIT_MODE = production;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -511,6 +570,9 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				GITGIT_BASE_URL = "";
+				GITGIT_KEYCHAIN_NAMESPACE = "";
+				GITGIT_MODE = production;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;

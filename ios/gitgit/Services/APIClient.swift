@@ -4,7 +4,8 @@ enum APIError: Error, LocalizedError, Equatable, Sendable {
     case network
     case decoding
     case invalidURL
-    case http(status: Int, code: String?)
+    case crossOriginRedirect
+    case http(status: Int, code: String?, retryAfter: TimeInterval? = nil)
 
     var errorDescription: String? { message }
 
@@ -16,33 +17,126 @@ enum APIError: Error, LocalizedError, Equatable, Sendable {
             return "服务器返回的数据无法识别。"
         case .invalidURL:
             return "请求地址不正确。"
-        case .http(let status, let code):
+        case .crossOriginRedirect:
+            return "请求被重定向到其他站点，已拒绝。"
+        case .http(let status, let code, let retryAfter):
+            if status == 429 || code == "rate_limited" {
+                return RetryPolicy.rateLimitedMessage(retryAfter: retryAfter)
+            }
             return APIClient.message(forCode: code, status: status)
+        }
+    }
+
+    var retryAfter: TimeInterval? {
+        if case .http(_, _, let retryAfter) = self { return retryAfter }
+        return nil
+    }
+
+    var isRateLimited: Bool {
+        if case .http(let status, let code, _) = self {
+            return status == 429 || code == "rate_limited"
+        }
+        return false
+    }
+}
+
+/// APIClient 的传输层抽象。生产用 `URLSessionTransport`；测试用 mock transport
+/// 精确控制延迟、乱序、Set-Cookie 与 429 响应，不触网、不会误打生产。
+protocol HTTPTransport: Sendable {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
+}
+
+/// 拒绝跨 origin 重定向的 URLSession 代理。
+final class RedirectGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    static func allowsRedirect(to url: URL?, baseOrigin: Origin) -> Bool {
+        guard let url,
+              url.user == nil,
+              url.password == nil,
+              let origin = Origin(url: url)
+        else { return false }
+        return origin == baseOrigin
+    }
+
+    private let baseOrigin: Origin
+
+    init(baseOrigin: Origin) {
+        self.baseOrigin = baseOrigin
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        if Self.allowsRedirect(to: request.url, baseOrigin: baseOrigin) {
+            completionHandler(request)
+        } else {
+            // 返回 nil 表示不跟随：跨 origin 请求不会发出，302 响应本身返回给调用方。
+            completionHandler(nil)
         }
     }
 }
 
-extension URLSession {
-    /// 和 URLSession.shared 一样用共享 HTTPCookieStorage，但显式放开 cookie 接受策略：
-    /// 登录成功的 Set-Cookie（__Host-gg_session）必须能落进共享存储。
-    static let gitgit: URLSession = {
-        let configuration = URLSessionConfiguration.default
-        configuration.httpCookieStorage = .shared
-        configuration.httpShouldSetCookies = true
-        configuration.httpCookieAcceptPolicy = .always
-        return URLSession(configuration: configuration)
-    }()
+/// 生产传输层：ephemeral 会话 + 禁用系统 cookie 自动处理（cookie 由 `CookieJar`
+/// 按配置手动管理）；跨 origin 重定向在代理里直接拒绝。
+final class URLSessionTransport: HTTPTransport, @unchecked Sendable {
+    private let session: URLSession
+    private let redirectGuard: RedirectGuard
+
+    init(configuration: AppConfiguration) {
+        let guardObject = RedirectGuard(baseOrigin: configuration.origin)
+        let sessionConfiguration = URLSessionConfiguration.ephemeral
+        sessionConfiguration.httpShouldSetCookies = false
+        sessionConfiguration.httpCookieAcceptPolicy = .never
+        sessionConfiguration.httpCookieStorage = nil
+        sessionConfiguration.urlCache = nil
+        sessionConfiguration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        sessionConfiguration.timeoutIntervalForRequest = 25
+        sessionConfiguration.timeoutIntervalForResource = 60
+        self.redirectGuard = guardObject
+        self.session = URLSession(
+            configuration: sessionConfiguration,
+            delegate: guardObject,
+            delegateQueue: nil
+        )
+    }
+
+    deinit {
+        session.invalidateAndCancel()
+    }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.network }
+        return (data, http)
+    }
+}
+
+/// 会话接口的延迟 cookie 响应：SessionStore 只在代际仍匹配、且语义上接受该响应时
+/// 才调用 `applyingCookies`，避免取消/登出后的迟到 Set-Cookie 改写当前会话。
+struct SessionResponse<Value: Sendable>: Sendable {
+    let value: Value
+    let setCookieHeaders: [String]
+    let responseURL: URL
+
+    func applyingCookies(to jar: CookieJar) {
+        jar.ingest(setCookieHeaders: setCookieHeaders, for: responseURL)
+    }
 }
 
 struct APIClient: Sendable {
-    static let baseURL = URL(string: "https://gitgit.songsong.win")!
+    let configuration: AppConfiguration
+    let cookieJar: CookieJar
+    private let transport: any HTTPTransport
 
-    let baseURL: URL
-    let session: URLSession
+    var baseURL: URL { configuration.baseURL }
 
-    init(baseURL: URL = APIClient.baseURL, session: URLSession = URLSession.gitgit) {
-        self.baseURL = baseURL
-        self.session = session
+    init(configuration: AppConfiguration, transport: (any HTTPTransport)? = nil) {
+        self.configuration = configuration
+        self.cookieJar = CookieJar()
+        self.transport = transport ?? URLSessionTransport(configuration: configuration)
     }
 
     /// 所有请求都带 x-gitgit-fetch: 1。服务端的 same-origin / privateGetAllowed
@@ -93,14 +187,14 @@ struct APIClient: Sendable {
 
     /// 静态 feed 池（420 条左右）。返回原始 Data 以便写入本地缓存。
     func feedPool() async throws -> (envelope: FeedEnvelope, raw: Data) {
-        let request = APIClient.request(url: baseURL.appending(path: "feed.json"))
+        let request = APIClient.request(url: APIURL.feedPoolURL(base: baseURL))
         let data = try await load(request)
         return (try decode(FeedEnvelope.self, from: data), data)
     }
 
     /// 分钟级增量（可能为空，partial: true）。
     func freshFeed() async throws -> FeedEnvelope {
-        let request = APIClient.request(url: baseURL.appending(path: "api/fresh"))
+        let request = APIClient.request(url: APIURL.freshURL(base: baseURL))
         return try decode(FeedEnvelope.self, from: try await load(request))
     }
 
@@ -120,16 +214,13 @@ struct APIClient: Sendable {
 
     /// 登录态由 __Host-gg_session cookie 决定；这个接口永远 200。
     func identity() async throws -> IdentityEnvelope {
-        var components = URLComponents(url: baseURL.appending(path: "api/auth/me"), resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "mode", value: "identity")]
-        guard let url = components.url else { throw APIError.invalidURL }
-        let request = APIClient.request(url: url)
+        let request = APIClient.request(url: APIURL.identityURL(base: baseURL))
         return try decode(IdentityEnvelope.self, from: try await load(request))
     }
 
     func deviceStart() async throws -> DeviceStartResponse {
         let request = APIClient.request(
-            url: baseURL.appending(path: "api/auth/device"),
+            url: APIURL.deviceURL(base: baseURL),
             method: "POST",
             jsonObject: ["action": "start"]
         )
@@ -138,7 +229,7 @@ struct APIClient: Sendable {
 
     func devicePoll(deviceCode: String) async throws -> DevicePollResponse {
         let request = APIClient.request(
-            url: baseURL.appending(path: "api/auth/device"),
+            url: APIURL.deviceURL(base: baseURL),
             method: "POST",
             jsonObject: ["action": "poll", "device_code": deviceCode]
         )
@@ -146,31 +237,113 @@ struct APIClient: Sendable {
     }
 
     func logout() async throws -> LogoutResponse {
-        let request = APIClient.request(url: baseURL.appending(path: "api/auth/logout"), method: "POST")
+        let request = APIClient.request(url: APIURL.logoutURL(base: baseURL), method: "POST")
         return try decode(LogoutResponse.self, from: try await load(request))
+    }
+
+    // MARK: - Session endpoints with deferred cookie commit
+
+    func identityWithCookies() async throws -> SessionResponse<IdentityEnvelope> {
+        let request = APIClient.request(url: APIURL.identityURL(base: baseURL))
+        return try await loadSession(request, as: IdentityEnvelope.self)
+    }
+
+    func deviceStartWithCookies() async throws -> SessionResponse<DeviceStartResponse> {
+        let request = APIClient.request(
+            url: APIURL.deviceURL(base: baseURL),
+            method: "POST",
+            jsonObject: ["action": "start"]
+        )
+        return try await loadSession(request, as: DeviceStartResponse.self)
+    }
+
+    func devicePollWithCookies(deviceCode: String) async throws -> SessionResponse<DevicePollResponse> {
+        let request = APIClient.request(
+            url: APIURL.deviceURL(base: baseURL),
+            method: "POST",
+            jsonObject: ["action": "poll", "device_code": deviceCode]
+        )
+        return try await loadSession(request, as: DevicePollResponse.self)
+    }
+
+    func logoutWithCookies() async throws -> SessionResponse<LogoutResponse> {
+        let request = APIClient.request(url: APIURL.logoutURL(base: baseURL), method: "POST")
+        return try await loadSession(request, as: LogoutResponse.self)
+    }
+
+    private func loadSession<T: Decodable & Sendable>(
+        _ request: URLRequest,
+        as type: T.Type
+    ) async throws -> SessionResponse<T> {
+        let (data, http) = try await loadRaw(request)
+        let value = try decode(T.self, from: data)
+        return SessionResponse(
+            value: value,
+            setCookieHeaders: CookieJar.setCookieHeaders(from: http),
+            responseURL: http.url ?? baseURL
+        )
     }
 
     // MARK: - Transport
 
-    /// 非 2xx 时解析服务端的 {error: "..."}，抛 APIError.http。
-    private func load(_ request: URLRequest) async throws -> Data {
+    private func load(_ originalRequest: URLRequest) async throws -> Data {
+        let (data, http) = try await loadRaw(originalRequest)
+        cookieJar.ingest(response: http)
+        return data
+    }
+
+    /// 所有请求先校验 origin，再附带当前 origin 的 cookie；响应只接受配置 origin，
+    /// 跨 origin 重定向直接拒绝；非 2xx 解析错误与 Retry-After。这里不自动写 cookie，
+    /// 由 `load` 或会话流程在确认接受响应后提交 Set-Cookie。
+    private func loadRaw(_ originalRequest: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        guard let url = originalRequest.url,
+              let requestOrigin = Origin(url: url),
+              requestOrigin == configuration.origin
+        else { throw APIError.invalidURL }
+
+        var request = originalRequest
+        if let cookie = cookieJar.cookieHeader(for: url) {
+            request.setValue(cookie, forHTTPHeaderField: "Cookie")
+        }
+
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await transport.send(request)
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
+        } catch let error as APIError {
+            throw error
         } catch {
             throw APIError.network
         }
         guard let http = response as? HTTPURLResponse else { throw APIError.network }
-        guard (200..<300).contains(http.statusCode) else {
-            let code = (try? JSONDecoder().decode(ErrorEnvelope.self, from: data))?.error
-            throw APIError.http(status: http.statusCode, code: code)
+
+        // 即使传输层没有拦住重定向，这里也拒绝跨 origin 的最终响应，且不处理其 Set-Cookie。
+        if let responseURL = http.url, Origin(url: responseURL) != configuration.origin {
+            throw APIError.crossOriginRedirect
         }
-        return data
+        if (300..<400).contains(http.statusCode) {
+            throw APIError.crossOriginRedirect
+        }
+
+        guard (200..<300).contains(http.statusCode) else {
+            let envelope = try? JSONDecoder().decode(ErrorEnvelope.self, from: data)
+            let retryAfter: TimeInterval?
+            if http.statusCode == 429 || envelope?.error == "rate_limited" {
+                let headerValue = RetryPolicy.parseRetryAfter(http.value(forHTTPHeaderField: "Retry-After"))
+                let bodyValue = envelope?.retryAfter.map {
+                    min(max(0, $0), RetryPolicy.maxServerRetryAfter)
+                }
+                retryAfter = headerValue ?? bodyValue
+            } else {
+                retryAfter = nil
+            }
+            throw APIError.http(status: http.statusCode, code: envelope?.error, retryAfter: retryAfter)
+        }
+        return (data, http)
     }
 
     private func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {

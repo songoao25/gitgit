@@ -31,6 +31,7 @@ struct ErrorStateView: View {
 
 struct InlineErrorBanner: View {
     let message: String
+    var isRetryDisabled: Bool = false
     let onRetry: () -> Void
 
     var body: some View {
@@ -45,6 +46,7 @@ struct InlineErrorBanner: View {
             Button("重试", action: onRetry)
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.borderless)
+                .disabled(isRetryDisabled)
         }
         .padding(10)
         .ggCard(cornerRadius: 10)

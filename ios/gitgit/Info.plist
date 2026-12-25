@@ -22,6 +22,12 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
+	<key>GitGitMode</key>
+	<string>$(GITGIT_MODE)</string>
+	<key>GitGitBaseURL</key>
+	<string>$(GITGIT_BASE_URL)</string>
+	<key>GitGitKeychainNamespace</key>
+	<string>$(GITGIT_KEYCHAIN_NAMESPACE)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchScreen</key>

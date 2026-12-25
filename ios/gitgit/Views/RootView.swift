@@ -2,16 +2,26 @@ import SwiftUI
 
 @MainActor
 struct RootView: View {
-    @State private var feed = FeedStore()
-    @State private var search = SearchStore()
-    @State private var session = SessionStore()
+    @State private var feed: FeedStore
+    @State private var search: SearchStore
+    @State private var session: SessionStore
     @AppStorage("appAppearance") private var appearanceRaw = AppAppearance.dark.rawValue
+    private let api: APIClient
+
+    /// 单一组合入口：三个 store 与后续详情页共用同一个注入配置和 APIClient。
+    init(configuration: AppConfiguration) {
+        let client = APIClient(configuration: configuration)
+        self.api = client
+        _feed = State(initialValue: FeedStore(api: client))
+        _search = State(initialValue: SearchStore(api: client))
+        _session = State(initialValue: SessionStore(api: client))
+    }
 
     var body: some View {
         TabView {
-            FeedView()
+            FeedView(api: api)
                 .tabItem { Label("浏览", systemImage: "rectangle.stack") }
-            SearchView()
+            SearchView(api: api)
                 .tabItem { Label("搜索", systemImage: "magnifyingglass") }
             AccountView()
                 .tabItem { Label("我的", systemImage: "person.crop.circle") }

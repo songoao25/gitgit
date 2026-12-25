@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SearchView: View {
     @Environment(SearchStore.self) private var store
+    let api: APIClient
 
     var body: some View {
         NavigationStack {
@@ -14,7 +15,7 @@ struct SearchView: View {
             }
             .background(GGColor.background.ignoresSafeArea())
             .navigationTitle("搜索")
-            .navigationDestination(for: Repo.self) { RepoDetailView(repo: $0) }
+            .navigationDestination(for: Repo.self) { RepoDetailView(repo: $0, api: api) }
         }
     }
 

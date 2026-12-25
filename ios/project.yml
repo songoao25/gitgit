@@ -14,6 +14,10 @@ settings:
     DEVELOPMENT_TEAM: ""
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_STRICT_CONCURRENCY: complete
+    # 默认生产；预览/fixture 候选在构建时覆盖这三个设置（Info.plist 同名键）。
+    GITGIT_MODE: production
+    GITGIT_BASE_URL: ""
+    GITGIT_KEYCHAIN_NAMESPACE: ""
 
 targets:
   gitgit:
