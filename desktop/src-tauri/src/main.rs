@@ -1,33 +1,30 @@
 mod policy;
 
-use policy::{navigation_allowed, new_window_route, NewWindowRoute, Policy};
+use policy::{
+    external_click_grant_allows, navigation_allowed, new_window_route, NewWindowRoute, Policy,
+};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 
-/// Trusted script added to every page load. A trusted click on an external
-/// http(s) link without target=_blank becomes window.open(); on_new_window
-/// then checks navigator.userActivation before the system browser is used.
-/// Automatic redirects never reach the opener.
-const LINK_BRIDGE_SCRIPT: &str = r#"(function () {
-  if (window.__gitgitDesktopLinkBridge) return;
-  window.__gitgitDesktopLinkBridge = true;
-  document.addEventListener("click", function (e) {
-    if (!e.isTrusted) return;
-    window.__gitgitTrustedClickAt = Date.now();
-    if (e.defaultPrevented) return;
-    var t = e.target;
-    while (t && t.nodeType !== 1) t = t.parentNode;
-    var a = t && t.closest ? t.closest("a[href]") : null;
-    if (!a) return;
-    if (a.target === "_blank") return;
-    var u;
-    try { u = new URL(a.href, location.href); } catch (_) { return; }
-    if (u.protocol !== "http:" && u.protocol !== "https:") return;
-    if (u.origin === location.origin) return;
-    e.preventDefault();
-    window.open(u.href, "_blank", "noopener");
-  }, true);
-})();"#;
+/// Trusted script added to the main frame on every page load. It records the
+/// exact target of a trusted external link click in a closure and exposes a
+/// one-time read helper; on_new_window asks for that grant and only hands the
+/// requested URL to the system browser when it matches. Automatic redirects
+/// and unrelated window.open() calls never reach the opener.
+const LINK_BRIDGE_SCRIPT: &str = include_str!("link_bridge.js");
+
+/// One-time read of the bridge's click grant. Runs in the page's main world;
+/// the helper is non-configurable and returns `null` when no click is pending.
+const TAKE_EXTERNAL_GRANT_JS: &str =
+    "(typeof window.__gitgitTakeExternalClick === 'function') ? window.__gitgitTakeExternalClick() : null";
+
+fn now_ms() -> i64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
 
 /// Never log a full URL: only http(s) origin (no path, query, fragment,
 /// credentials) or just the scheme for anything else.
@@ -148,19 +145,15 @@ fn main() {
                             if let Some(main) = handle.get_webview_window("main") {
                                 let h = handle.clone();
                                 let u = url.clone();
-                                let _ = main.eval_with_callback(
-                                    "((window.__gitgitTrustedClickAt||0) > 0 && Date.now() - window.__gitgitTrustedClickAt < 1500)",
-                                    move |res| {
-                                        if res.trim() == "true" {
-                                            open_external(&h, &u);
-                                        } else {
-                                            eprintln!(
-                                                "gitgit: blocked automatic window.open to {}",
-                                                safe_target(&u)
-                                            );
-                                        }
-                                    },
-                                );
+                                let _ = main.eval_with_callback(TAKE_EXTERNAL_GRANT_JS, move |grant| {
+                                    match external_click_grant_allows(&u, &grant, now_ms()) {
+                                        Ok(()) => open_external(&h, &u),
+                                        Err(reason) => eprintln!(
+                                            "gitgit: blocked window.open to {} ({reason})",
+                                            safe_target(&u)
+                                        ),
+                                    }
+                                });
                             }
                         }
                         NewWindowRoute::Deny => {

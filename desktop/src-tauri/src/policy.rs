@@ -72,7 +72,10 @@ impl Policy {
         if !url.username().is_empty() || url.password().is_some() {
             return false;
         }
-        url.scheme() == "https" && url.origin().ascii_serialization() == self.home_origin
+        // The home origin carries the scheme (production is https-only; the
+        // isolated test build may use loopback http).  Comparing the full
+        // origin keeps both schemes, hosts and ports exact.
+        url.origin().ascii_serialization() == self.home_origin
     }
 
     /// Same-origin site pages plus the exact GitHub login/session paths
@@ -118,11 +121,52 @@ pub fn navigation_allowed(url: &Url, policy: &Policy) -> bool {
     policy.allows_in_app(url)
 }
 
-// GATE_MS matches the JS expression in main.rs (trusted click timestamp).
+// Maximum age of the one-time click grant. The bridge records the click time
+// with the native clock captured at document start; Rust checks freshness
+// against its own clock before handing a URL to the system browser.
 pub const NEW_WINDOW_GESTURE_MS: i64 = 1500;
 
 pub fn trusted_click_fresh(now_ms: i64, click_ms: i64) -> bool {
     click_ms > 0 && click_ms <= now_ms && now_ms - click_ms < NEW_WINDOW_GESTURE_MS
+}
+
+/// Decide whether an external new-window request may be handed to the system
+/// browser. `grant_json` is the JSON result of the bridge's one-time
+/// `__gitgitTakeExternalClick()` helper: `{"url": "...", "at": ms}` for a
+/// trusted external link click, otherwise `null` / missing. The helper already
+/// clears the pending grant, so each click can authorize at most one attempt.
+pub fn external_click_grant_allows(
+    requested: &Url,
+    grant_json: &str,
+    now_ms: i64,
+) -> Result<(), &'static str> {
+    if !is_safe_external(requested) {
+        return Err("unsafe target");
+    }
+    if is_github_auth(requested) {
+        return Err("github auth stays in app");
+    }
+    let grant: serde_json::Value =
+        serde_json::from_str(grant_json.trim()).map_err(|_| "no click grant")?;
+    let clicked_url = grant
+        .get("url")
+        .and_then(|value| value.as_str())
+        .ok_or("no click url")?;
+    let clicked_at = grant
+        .get("at")
+        .and_then(|value| value.as_i64())
+        .ok_or("no click time")?;
+    let clicked = Url::parse(clicked_url).map_err(|_| "invalid click url")?;
+    if !is_safe_external(&clicked) || is_github_auth(&clicked) {
+        return Err("unsafe click url");
+    }
+    if clicked != *requested {
+        return Err("target mismatch");
+    }
+    if !trusted_click_fresh(now_ms, clicked_at) {
+        return Err("stale click");
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,8 +177,9 @@ pub enum NewWindowRoute {
 }
 
 /// window.open / target=_blank: own pages stay in the main window;
-/// safe external urls still need a fresh user activation checked by the
-/// caller via navigator.userActivation before the system browser opens.
+/// safe external urls still need a fresh, exact one-time click grant checked
+/// by the caller via `external_click_grant_allows` before the system browser
+/// opens.
 pub fn new_window_route(url: &Url, policy: &Policy) -> NewWindowRoute {
     if policy.allows_in_app(url) {
         NewWindowRoute::InApp
@@ -215,6 +260,75 @@ mod tests {
         assert!(!trusted_click_fresh(10_000, 11_000));
     }
 
+    fn grant(url: &str, at: i64) -> String {
+        serde_json::json!({ "url": url, "at": at }).to_string()
+    }
+
+    #[test]
+    fn external_click_grant_requires_exact_fresh_clicked_target() {
+        let requested = u("https://example.com/read?x=1#f");
+        let matching = grant("https://example.com/read?x=1#f", 9_500);
+        assert_eq!(external_click_grant_allows(&requested, &matching, 10_000), Ok(()));
+
+        // A different target opened from the same click is refused.
+        assert_eq!(
+            external_click_grant_allows(&requested, &grant("https://example.com/other", 9_500), 10_000),
+            Err("target mismatch")
+        );
+        assert_eq!(
+            external_click_grant_allows(&requested, &grant("https://evil.example/read?x=1#f", 9_500), 10_000),
+            Err("target mismatch")
+        );
+        // Different scheme/port on the same host is not the clicked target.
+        assert_eq!(
+            external_click_grant_allows(&requested, &grant("http://example.com/read?x=1#f", 9_500), 10_000),
+            Err("target mismatch")
+        );
+        assert_eq!(
+            external_click_grant_allows(&requested, &grant("https://example.com:444/read?x=1#f", 9_500), 10_000),
+            Err("target mismatch")
+        );
+    }
+
+    #[test]
+    fn external_click_grant_requires_fresh_present_safe_grant() {
+        let requested = u("https://example.com/read");
+        let matching = grant("https://example.com/read", 9_000);
+        assert_eq!(external_click_grant_allows(&requested, &matching, 10_000), Ok(()));
+
+        // Expired / future / missing / forged-shape grants are refused.
+        assert_eq!(
+            external_click_grant_allows(&requested, &grant("https://example.com/read", 8_400), 10_000),
+            Err("stale click")
+        );
+        assert_eq!(
+            external_click_grant_allows(&requested, &grant("https://example.com/read", 11_000), 10_000),
+            Err("stale click")
+        );
+        assert_eq!(external_click_grant_allows(&requested, "null", 10_000), Err("no click url"));
+        assert_eq!(external_click_grant_allows(&requested, "true", 10_000), Err("no click url"));
+        assert_eq!(external_click_grant_allows(&requested, "not json", 10_000), Err("no click grant"));
+        assert_eq!(
+            external_click_grant_allows(&requested, &grant("javascript:alert(1)", 9_500), 10_000),
+            Err("unsafe click url")
+        );
+        assert_eq!(
+            external_click_grant_allows(&requested, &grant("https://github.com/login", 9_500), 10_000),
+            Err("unsafe click url")
+        );
+
+        // Even with a matching click-like grant, unsafe targets and in-app
+        // GitHub auth never go to the system browser.
+        assert_eq!(
+            external_click_grant_allows(&u("file:///etc/passwd"), &grant("file:///etc/passwd", 9_500), 10_000),
+            Err("unsafe target")
+        );
+        assert_eq!(
+            external_click_grant_allows(&u("https://github.com/login"), &grant("https://github.com/login", 9_500), 10_000),
+            Err("github auth stays in app")
+        );
+    }
+
     #[test]
     fn new_window_routes() {
         let p = Policy::production();
@@ -238,7 +352,11 @@ mod tests {
 
     #[test]
     fn test_origin_accepts_loopback_http_only() {
-        assert!(Policy::for_test("http://127.0.0.1:8787/").is_ok());
+        let loopback = Policy::for_test("http://127.0.0.1:8787/").unwrap();
+        assert!(loopback.allows_in_app(&u("http://127.0.0.1:8787/")));
+        assert!(loopback.allows_in_app(&u("http://127.0.0.1:8787/@x?y=1")));
+        assert!(!loopback.allows_in_app(&u("http://127.0.0.1:8788/")));
+        assert!(!loopback.allows_in_app(&u("https://127.0.0.1:8787/")));
         assert!(Policy::for_test("http://localhost:8787/").is_ok());
         assert!(Policy::for_test("http://example.test/").is_err());
         assert!(Policy::for_test("https://example.test/path").is_err());
