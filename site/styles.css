@@ -8204,3 +8204,11 @@ body.pager-active #feed{animation:none!important}
 .rail-btn .circle{background:transparent!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
 /* v317 tab strip follows finger */
+
+/* v318 desktop sidebar is not a phone pill */
+@media (min-width:1024px){
+.topbar-shell{background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0!important;margin:0;height:auto!important;min-height:0!important;backdrop-filter:none!important}
+#deskNav{background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:8px 0!important;backdrop-filter:none!important}
+#channels{transform:none!important}
+.topbar-shell .topbar-actions{flex-wrap:wrap}
+}

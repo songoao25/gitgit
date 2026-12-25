@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v318 · 2026-12-25
+
+一、桌面端修复：侧边栏不再被手机胶囊样式套成大椭圆，导航恢复干净三栏。
+二、Desktop fix: the sidebar is no longer wrapped in the phone pill style; clean three-column layout restored.
+
 ### v317 · 2026-12-25
 
 一、频道标签条和下划线跟手平移，顶栏外壳不动；侧边按钮无底色圆圈。

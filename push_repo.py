@@ -153,7 +153,7 @@ FILES = [
     "android/res/layout/widget_feed.xml", "android/res/xml/widget_feed_info.xml", "android/res/drawable/widget_bg.xml", "android/res/drawable/widget_btn_bg.xml",
     "android/res/values/strings.xml", "scripts/shot-v296-rec.mjs", "scripts/shot-v297-topbar-rec.mjs", "scripts/shot-v298-hairline.mjs",
     "scripts/shot-v299-pager.mjs", "scripts/shot-v301-moose.mjs", "site/moose-burst-v301.png", "scripts/make-moose-sprite.py",
-    "site/changelog.json", "scripts/shot-v302-refresh-notice.mjs", "CHANGELOG.md", "scripts/anim-frame-audit.mjs",
+    "site/changelog.json", "scripts/shot-v302-refresh-notice.mjs", "CHANGELOG.md", "DEVELOPMENT.md", "scripts/anim-frame-audit.mjs",
     "scripts/frame-budget.mjs", "site/core-worker.js", "site/core.wasm", "core/src/lib.rs",
     "core/Cargo.toml", "core/README.md", "scripts/bench-rust-core.mjs", "scripts/shot-v305-back.mjs",
     "scripts/make-update-notice-v5.py", "scripts/make-update-notice-v6.py", "scripts/shot-v304-partition.mjs", "scripts/shot-v304-loading-pager.mjs",
