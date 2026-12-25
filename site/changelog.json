@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-25",
+     "version": "v353",
+     "items": {
+      "zh": [
+       "下载页各平台加品牌 SVG 图标。"
+      ],
+      "en": [
+       "Brand SVG icons on the download page."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-25",
      "version": "v352",
      "items": {
       "zh": [

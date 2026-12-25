@@ -45,6 +45,7 @@ h1{font-family:Georgia,"Songti SC",serif;font-size:44px;font-weight:800;letter-s
 footer{text-align:center;color:var(--muted);font-size:13px;line-height:1.7;margin-top:28px}
 footer a{color:var(--accent);text-decoration:none}
 @media(min-width:768px){.hero{padding-top:64px}h1{font-size:56px}.hero img{width:112px;height:112px;border-radius:28px}}
+.brand{width:28px;height:28px;flex:0 0 28px}.row{align-items:center}
 </style>
 </head>
 <body>
@@ -62,7 +63,7 @@ footer a{color:var(--accent);text-decoration:none}
   <section class="group" aria-label="Download">
     <div class="row">
       <div class="grow">
-        <strong>Android</strong>
+        <svg class="brand" viewBox="0 0 24 24" fill="#3DDC84"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.6 11.6 0 0 0-8.64 0L6.42 5.92a.38.38 0 0 0-.66.38L7.6 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg><strong>Android</strong>
         <small id="apkMeta" data-zh="官方安装包，覆盖安装不用卸载" data-en="Official package, installs over the old one">官方安装包，覆盖安装不用卸载</small>
       </div>
       <a class="btn" id="apkBtn" href="/download/gitgit.apk" download data-zh="下载" data-en="Download">下载</a>
@@ -75,19 +76,19 @@ footer a{color:var(--accent);text-decoration:none}
       <a class="btn" href="/" data-zh="打开" data-en="Open">打开</a>
     </div>
     <div class="row">
-      <div class="grow"><strong>iOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
+      <div class="grow"><svg class="brand" viewBox="0 0 24 24" fill="currentColor"><path d="M12.15 6.9c-.95 0-2.4-1.08-3.96-1.04-2.04.03-3.91 1.18-4.96 3-.94 1.7-.25 3.9.67 5.18.92 1.29 2 2.74 3.43 2.69 1.38-.06 1.9-.89 3.57-.89s2.14.89 3.6.86c1.49-.02 2.43-1.35 3.34-2.68 1.05-1.54 1.48-3.03 1.51-3.11-.03-.02-2.9-1.11-2.93-4.42-.03-2.76 2.25-4.08 2.36-4.14-1.3-1.9-3.31-2.11-4.02-2.14-1.71-.17-3.33 1.02-4.2 1.02-.86 0-2.2-1-3.61-.97C5.5 1.8 3.4 3.16 2.25 5.13.07 8.9 1.7 14.5 3.83 17.6c1.04 1.52 2.28 3.22 3.9 3.16 1.57-.06 2.16-.99 4.05-.99s2.42.99 4.08.96c1.68-.03 2.75-1.53 3.78-3.04 1.19-1.74 1.68-3.42 1.71-3.5-.04-.02-3.28-1.26-3.32-5-.03-3.13 2.56-4.63 2.68-4.7-1.47-2.16-3.75-2.4-4.56-2.43-1.94-.2-3.78 1.16-4.77 1.16h.77Z" transform="scale(.85) translate(2 1)"/></svg><strong>iOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
       <span class="tag" data-zh="筹备中" data-en="Coming soon">筹备中</span>
     </div>
     <div class="row">
-      <div class="grow"><strong>macOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
+      <div class="grow"><svg class="brand" viewBox="0 0 24 24" fill="currentColor"><path d="M12.15 6.9c-.95 0-2.4-1.08-3.96-1.04-2.04.03-3.91 1.18-4.96 3-.94 1.7-.25 3.9.67 5.18.92 1.29 2 2.74 3.43 2.69 1.38-.06 1.9-.89 3.57-.89s2.14.89 3.6.86c1.49-.02 2.43-1.35 3.34-2.68 1.05-1.54 1.48-3.03 1.51-3.11-.03-.02-2.9-1.11-2.93-4.42-.03-2.76 2.25-4.08 2.36-4.14-1.3-1.9-3.31-2.11-4.02-2.14-1.71-.17-3.33 1.02-4.2 1.02-.86 0-2.2-1-3.61-.97C5.5 1.8 3.4 3.16 2.25 5.13.07 8.9 1.7 14.5 3.83 17.6c1.04 1.52 2.28 3.22 3.9 3.16 1.57-.06 2.16-.99 4.05-.99s2.42.99 4.08.96c1.68-.03 2.75-1.53 3.78-3.04 1.19-1.74 1.68-3.42 1.71-3.5-.04-.02-3.28-1.26-3.32-5-.03-3.13 2.56-4.63 2.68-4.7-1.47-2.16-3.75-2.4-4.56-2.43-1.94-.2-3.78 1.16-4.77 1.16h.77Z" transform="scale(.85) translate(2 1)"/></svg><strong>macOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
       <span class="tag" data-zh="筹备中" data-en="Coming soon">筹备中</span>
     </div>
     <div class="row">
-      <div class="grow"><strong>Windows</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
+      <div class="grow"><svg class="brand" viewBox="0 0 24 24" fill="#00ADEF"><path d="M3 5.5 10.5 4.4v7.1H3zM11.6 4.25 21 3v8.5h-9.4zM3 12.5h7.5v7.1L3 18.5zM11.6 12.5H21V21l-9.4-1.25z"/></svg><strong>Windows</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
       <span class="tag" data-zh="筹备中" data-en="Coming soon">筹备中</span>
     </div>
     <div class="row">
-      <div class="grow"><strong>HarmonyOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
+      <div class="grow"><svg class="brand" viewBox="0 0 24 24" fill="#CF0A2C"><circle cx="12" cy="12" r="9" fill="none" stroke="#CF0A2C" stroke-width="2.5"/><path d="M8 7v10M16 7v10M8 12h8" stroke="#CF0A2C" stroke-width="2.5" fill="none"/></svg><strong>HarmonyOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
       <span class="tag" data-zh="筹备中" data-en="Coming soon">筹备中</span>
     </div>
   </section>
