@@ -3,6 +3,7 @@ import UIKit
 
 @MainActor
 struct RepoDetailView: View {
+    @Environment(\.gitgitConfiguration) private var configuration
     @State private var store: RepoDetailStore
 
     init(repo: Repo, api: APIClient) {
@@ -24,7 +25,9 @@ struct RepoDetailView: View {
                         Task { await store.retry() }
                     }
                 }
-                Text("数据来自 GitHub · 经 gitgit 线上接口读取")
+                Text(configuration.isProduction
+                     ? "数据来自 GitHub · 经 gitgit 线上接口读取"
+                     : "隔离测试模式（\(configuration.mode.rawValue)）· 不访问生产数据")
                     .font(.caption)
                     .foregroundStyle(GGColor.muted)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -76,17 +79,19 @@ struct RepoDetailView: View {
 
     private var actionButtons: some View {
         VStack(spacing: 10) {
-            Button {
-                open(repo.githubURL)
-            } label: {
-                Label("在 GitHub 打开", systemImage: "arrow.up.right.square")
-                    .frame(maxWidth: .infinity)
+            if let githubURL = ExternalLinkPolicy.repoURL(for: repo, configuration: configuration) {
+                Button {
+                    open(githubURL)
+                } label: {
+                    Label("在 GitHub 打开", systemImage: "arrow.up.right.square")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(GGColor.accent)
+                .accessibilityIdentifier("detail.openGitHub")
             }
-            .buttonStyle(.borderedProminent)
-            .tint(GGColor.accent)
-            .accessibilityIdentifier("detail.openGitHub")
 
-            if let homepage = repo.homepage {
+            if let homepage = ExternalLinkPolicy.homepageURL(for: repo, configuration: configuration) {
                 Button {
                     open(homepage)
                 } label: {
@@ -94,6 +99,14 @@ struct RepoDetailView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("detail.openHomepage")
+            }
+
+            if !configuration.allowsExternalNavigation {
+                Text("隔离测试模式已禁用外部链接跳转。")
+                    .font(.footnote)
+                    .foregroundStyle(GGColor.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -159,6 +172,7 @@ struct RepoDetailView: View {
     // MARK: - Actions
 
     private func open(_ url: URL) {
+        guard configuration.allowsExternalNavigation else { return }
         guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return }
         UIApplication.shared.open(url)
     }

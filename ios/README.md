@@ -48,7 +48,7 @@ ios/
 │   └── Resources/
 │       ├── Assets.xcassets       AppIcon（占位）、AccentColor
 │       └── seed-feed.json        site/feed.json 的 420 条字段快照（首屏兜底）
-└── gitgitTests/                  XCTest：解码/URL/信息流/会话/搜索/详情/限流/隔离（81 条）
+└── gitgitTests/                  XCTest：解码/URL/信息流/会话/搜索/详情/限流/隔离（107 条）
 ```
 
 `seed-feed.json` 是 `site/feed.json` 当时的 420 条快照，只保留
@@ -127,8 +127,10 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 - `xcodebuild -project ios/gitgit.xcodeproj -target gitgit -sdk iphonesimulator
   CODE_SIGNING_ALLOWED=NO EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets build`：
   **BUILD SUCCEEDED**。这是绕过 actool 的编译/链接验证；因为排除了资源目录，不能当交付构建。
+- 2026-12-26 GPT-REVIEW 8b506a8 后：Debug/QA 构建显式隔离（独立 bundle id `win.songsong.gitgit.qa`、GITGIT_MODE=fixture、独立 keychain/cache、默认 `http://127.0.0.1:8787`；XCTest 宿主无论 Info.plist 是什么都拒绝生产；Release 仍 production）；`SessionGate` 统一会话代际 + cookie CAS（普通 API 响应也按发送时凭证/代际提交轮换，迟到的详情轮换不再复活登出会话，旧响应零副作用；设备码确认用 provisional cookie 且只在确认同一用户/有效凭证后原子提交；空对象/矛盾 identity 不当权威匿名，logout 必须 ok:true）；`FeedContract` 校验主池/增量/seed 结构与时间边界；`ExternalLinkPolicy` 冻结非生产外跳、Components 头像占位；`LocalHTTPServer` 真实 HTTP fixture + `RealHTTPFixtureTests`。
+- 测试扩到 **107 条**（SessionGateTests 12、RealHTTPFixtureTests 2 等）：macOS SwiftPM `swift test` 全过；诊断构建（排除 Assets）BUILD SUCCEEDED。
 - 2026-12-26 GPT-REVIEW 543d3a9 后：`AppConfiguration` 统一注入 baseURL / cookie 与 keychain 命名空间 / 缓存目录（production / preview / fixture，非生产拒绝生产 host，非法配置 fail closed，生产请求计数 0 有测试）；`SessionStore` 会话代际（取消/重登/登出/延迟响应不会乱序覆盖，identity 确认后才持久化，权威匿名才清旧凭证）；`CookieJar`/`CookieVault` 按 origin+namespace，跨 origin 重定向拒绝；`FeedStore` 空数据/坏数据/旧快照不报成功，`SearchStore` 取消旧词/代际，`RepoDetailStore` 用 429 Retry-After/指数退避并保留已有内容；`DeviceVerificationPolicy` 只放行 github.com HTTPS 的 `/login/device`。
-- 测试扩到 **81 条**（SessionStore 17、SearchStore、RepoDetailStore、RetryPolicy、CookieVault、Isolation 等）：`swift test`（macOS SwiftPM）全过；`xcodebuild -project ios/gitgit.xcodeproj -target gitgit -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets build` → **BUILD SUCCEEDED**（诊断构建，排除 Assets）。
+- 测试扩到 **107 条**（SessionStore 17、SearchStore、RepoDetailStore、RetryPolicy、CookieVault、Isolation 等）：`swift test`（macOS SwiftPM）全过；`xcodebuild -project ios/gitgit.xcodeproj -target gitgit -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets build` → **BUILD SUCCEEDED**（诊断构建，排除 Assets）。
 - 同样的排除条件下，`-target gitgitTests` 也能构建出 XCTest bundle（BUILD SUCCEEDED），说明 iOS 测试目标能编译。
 - 同一份 Models / Services / Support 逻辑源码在 macOS SwiftPM 下跑 `swift test`：
   15 条 XCTest 全过（解码 8 条、URL 与请求 7 条）。
@@ -185,7 +187,7 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 - [x] bundle id `win.songsong.gitgit`，显示名 `gitgit`，部署目标 iOS 17.0，Swift 6。
 - [x] App 源码在 iPhoneSimulator 26.2 SDK 下 Swift 6 类型检查通过。
 - [x] 排除资源目录后，iphonesimulator SDK 的目标构建编译 + 链接成功（诊断用）。
-- [x] 解码 / URL 构造 / 信息流 / 会话 / 搜索 / 详情 / 限流 / 隔离 XCTest 共 81 条通过（macOS SwiftPM 跑同一份逻辑源码）。
+- [x] 解码 / URL 构造 / 信息流 / 会话 / 搜索 / 详情 / 限流 / 隔离 XCTest 共 107 条通过（macOS SwiftPM 跑同一份逻辑源码）。
 - [x] 用同一 `APIClient` 实跑线上 fresh / feed / 搜索 / 详情 / identity / device start / logout 解码通过。
 - [x] `ios/README.md` 记录了 API 契约来源、验证边界与上架缺口。
 
@@ -193,7 +195,7 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 
 - [ ] 标准命令 `xcodebuild ... -scheme gitgit -destination 'generic/platform=iOS Simulator' build`
       （含 Assets）成功。
-- [ ] `xcodebuild test` 的 iOS XCTest target 81 条全过（缺 simulator runtime；目前是 macOS SwiftPM 跑同一逻辑源码）。
+- [ ] `xcodebuild test` 的 iOS XCTest target 107 条全过（缺 simulator runtime；目前是 macOS SwiftPM 跑同一逻辑源码）。
 - [ ] iOS Simulator 启动 App：首屏非空白（seed 有内容），下拉刷新成功，失败时有可重试错误态。
 - [ ] 点 repo 卡进详情，显示 repo 信息，`在 GitHub 打开` 能跳转并返回。
 - [ ] 搜索页：输入关键词有结果，空态、错误态和重试正确。

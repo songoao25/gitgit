@@ -423,8 +423,10 @@ final class SessionStoreTests: XCTestCase {
 
         // 确认请求还挂着：不能显示已登录，也不能写 keychain。
         XCTAssertEqual(h.store.phase, .anonymous, "身份确认前不能显示已登录")
-        XCTAssertEqual(h.store.deviceState, .waiting)
+        XCTAssertEqual(h.store.deviceState, .confirming)
         XCTAssertNil(keychainSnapshot(h), "身份确认前不能持久保存")
+        XCTAssertTrue(h.api.cookieJar.cookies(for: h.config.origin).isEmpty,
+                      "poll 拿到的 provisional cookie 在确认前不能进入普通请求 jar")
 
         await confirmGate.open()
         await TestSupport.waitUntil { h.store.phase == .signedIn(authUser(7, "alice")) }

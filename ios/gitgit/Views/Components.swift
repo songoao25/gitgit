@@ -54,12 +54,19 @@ struct InlineErrorBanner: View {
 }
 
 struct AvatarView: View {
+    @Environment(\.gitgitConfiguration) private var configuration
     let url: URL?
     let name: String
     var size: CGFloat = 32
 
+    /// 独立头像网络通道只在生产构建、且地址通过 GitHub 头像域名校验时启用；
+    /// 非生产/校验失败/加载失败一律显示首字母占位，不产生生产流量。
+    private var remoteURL: URL? {
+        ExternalLinkPolicy.avatarURL(for: url, configuration: configuration)
+    }
+
     var body: some View {
-        AsyncImage(url: url) { phase in
+        AsyncImage(url: remoteURL) { phase in
             switch phase {
             case .success(let image):
                 image.resizable().scaledToFill()

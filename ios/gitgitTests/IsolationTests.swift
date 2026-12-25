@@ -1,11 +1,32 @@
 import XCTest
 @testable import gitgit
 
-/// 预览/测试隔离：单一配置注入、命名空间隔离、拒绝跨 origin 重定向、
-/// verification URI 白名单、以及测试请求中生产主机计数为 0。
+/// 预览/测试隔离：测试宿主与 QA 构建永不走生产、origin 白名单、独立网络/外跳通道、
+/// 拒绝跨 origin 重定向、verification URI 白名单、以及 API 请求中生产主机计数为 0。
 final class IsolationTests: XCTestCase {
     private let fixtureBase = TestSupport.fixtureBaseURL
     private let productionBase = AppConfiguration.productionBaseURL
+    private let productionBundleID = AppConfiguration.productionBundleIdentifier
+
+    private var productionInfo: [String: Any] {
+        [
+            "CFBundleIdentifier": AppConfiguration.productionBundleIdentifier,
+            "GitGitMode": "production",
+            "GitGitBaseURL": "",
+            "GitGitKeychainNamespace": "",
+            "GitGitBuildChannel": "production"
+        ]
+    }
+
+    private var qaInfo: [String: Any] {
+        [
+            "CFBundleIdentifier": "win.songsong.gitgit.qa",
+            "GitGitMode": "fixture",
+            "GitGitBaseURL": "http://127.0.0.1:8787",
+            "GitGitKeychainNamespace": "qa-fixture",
+            "GitGitBuildChannel": "qa"
+        ]
+    }
 
     // MARK: - Configuration
 
@@ -21,51 +42,196 @@ final class IsolationTests: XCTestCase {
         XCTAssertTrue(config.cacheDirectory.path.contains("gitgit/production"))
         XCTAssertEqual(config.allowedVerificationHosts, ["github.com"])
         XCTAssertEqual(config.feedCacheURL.lastPathComponent, "feed-cache.json")
+        XCTAssertTrue(config.allowsRemoteAvatars)
+        XCTAssertTrue(config.allowsExternalNavigation)
     }
 
-    func testResolveDefaultsToProductionAndIsFailClosedUnderTestHost() throws {
+    func testResolveProductionRequiresProductionBundleAndInfo() throws {
         let cacheRoot = try TestSupport.makeTempDirectory("resolve-tests")
         defer { TestSupport.cleanup(cacheRoot) }
 
-        let production = AppConfiguration.resolve(environment: [:], info: [:], cacheRoot: cacheRoot)
+        // 只有生产 bundle + Info.plist 显式 production + 非测试宿主才进入生产。
+        let production = AppConfiguration.resolve(
+            environment: [:],
+            info: productionInfo,
+            cacheRoot: cacheRoot,
+            bundleIdentifier: productionBundleID,
+            runtimeIsTestHost: { false }
+        )
         XCTAssertEqual(production.mode, .production)
         XCTAssertEqual(production.baseURL, productionBase)
 
-        // TEST_HOST 启动 XCTest 时即使没有显式配置也不能打到生产。
-        let underTest = AppConfiguration.resolve(
-            environment: ["XCTestConfigurationFilePath": "/tmp/Test.xctestconfiguration"],
+        // 缺配置的构建 fail-closed，不默认回落生产。
+        let empty = AppConfiguration.resolve(
+            environment: [:],
             info: [:],
-            cacheRoot: cacheRoot
+            cacheRoot: cacheRoot,
+            bundleIdentifier: productionBundleID,
+            runtimeIsTestHost: { false }
         )
-        XCTAssertNotEqual(underTest.mode, .production)
-        XCTAssertNotEqual(underTest.origin, Origin(url: productionBase))
-        XCTAssertNotEqual(underTest.baseURL, productionBase)
-        XCTAssertNotEqual(underTest.keychainNamespace, AppConfiguration.productionKeychainNamespace)
-        XCTAssertEqual(underTest.origin, Origin(url: AppConfiguration.invalidBaseURL))
+        XCTAssertNotEqual(empty.mode, .production)
+        XCTAssertNotEqual(empty.origin, Origin(url: productionBase))
+        XCTAssertEqual(empty.mode, .fixture)
     }
 
-    func testNonProductionConfigurationRejectsProductionHostAndInvalidInputs() throws {
+    func testTestHostNeverResolvesProductionEvenWithProductionInfoPlist() throws {
+        let cacheRoot = try TestSupport.makeTempDirectory("resolve-tests")
+        defer { TestSupport.cleanup(cacheRoot) }
+
+        // 真实生产 Info.plist + XCTest 环境：绝不能拿到生产配置（review P0 复现）。
+        let envCombinations: [[String: String]] = [
+            ["XCTestConfigurationFilePath": "/tmp/Test.xctestconfiguration"],
+            ["XCTestBundlePath": "/tmp/Test.xctest"],
+            ["XCTestSessionIdentifier": "abc"],
+            ["GITGIT_MODE": "production", "XCTestConfigurationFilePath": "/tmp/Test.xctestconfiguration"],
+            ["GITGIT_MODE": "production", "GITGIT_BASE_URL": productionBase.absoluteString,
+             "XCTestConfigurationFilePath": "/tmp/Test.xctestconfiguration"]
+        ]
+        for env in envCombinations {
+            let resolved = AppConfiguration.resolve(
+                environment: env,
+                info: productionInfo,
+                cacheRoot: cacheRoot,
+                bundleIdentifier: productionBundleID,
+                runtimeIsTestHost: { true }
+            )
+            XCTAssertNotEqual(resolved.mode, .production, "env=\(env.keys)")
+            XCTAssertNotEqual(resolved.origin, Origin(url: productionBase))
+            XCTAssertNotEqual(resolved.baseURL, productionBase)
+            XCTAssertNotEqual(resolved.keychainNamespace, AppConfiguration.productionKeychainNamespace)
+            XCTAssertEqual(resolved.mode, .fixture)
+            if env["GITGIT_BASE_URL"] == productionBase.absoluteString {
+                // 显式给了生产 base：fail-closed 到不可解析测试主机，仍绝不生产。
+                XCTAssertEqual(resolved.origin, Origin(url: AppConfiguration.invalidBaseURL))
+            } else {
+                XCTAssertEqual(resolved.origin, Origin(url: AppConfiguration.defaultFixtureBaseURL))
+            }
+            XCTAssertFalse(resolved.allowsRemoteAvatars)
+            XCTAssertFalse(resolved.allowsExternalNavigation)
+        }
+
+        // 真实 XCTest 运行时（进程加载 XCTest）探测同样拒绝生产。
+        let runtime = AppConfiguration.resolve(
+            environment: [:],
+            info: productionInfo,
+            cacheRoot: cacheRoot,
+            bundleIdentifier: productionBundleID,
+            runtimeIsTestHost: { true }
+        )
+        XCTAssertEqual(runtime.mode, .fixture)
+        XCTAssertEqual(runtime.origin, Origin(url: AppConfiguration.defaultFixtureBaseURL))
+    }
+
+    func testRealBundledInfoPlistAndQAIdentityAreIsolated() throws {
+        let cacheRoot = try TestSupport.makeTempDirectory("real-info-tests")
+        defer { TestSupport.cleanup(cacheRoot) }
+
+        let hostInfo = Bundle.main.infoDictionary ?? [:]
+        let hostBundleID = Bundle.main.bundleIdentifier ?? ""
+
+        // iOS QA / XCTest 宿主：真实已构建包的 Info.plist 与 bundle id 必须隔离。
+        if hostBundleID.lowercased().hasPrefix("win.songsong.gitgit") {
+            XCTAssertNotEqual(hostBundleID.lowercased(), productionBundleID)
+            XCTAssertTrue(hostBundleID.hasSuffix(".qa") || hostBundleID.hasSuffix(".qa.tests") || hostBundleID.hasPrefix("win.songsong.gitgit.tests"))
+            XCTAssertEqual(hostInfo["GitGitMode"] as? String, "fixture")
+            XCTAssertEqual(hostInfo["GitGitBuildChannel"] as? String, "qa")
+        }
+
+        // 用真实宿主 Info 字典 + 当前进程环境解析：无论宿主是 QA 还是 macOS 测试，
+        // 都不能得到生产配置（macOS 无 GitGit 键时也 fail-closed）。
+        let resolvedHost = AppConfiguration.resolve(
+            environment: ProcessInfo.processInfo.environment,
+            info: hostInfo,
+            cacheRoot: cacheRoot,
+            runtimeIsTestHost: { true }
+        )
+        XCTAssertNotEqual(resolvedHost.mode, .production)
+        XCTAssertNotEqual(resolvedHost.origin, Origin(url: productionBase))
+    }
+
+    func testQABundleCannotBePromotedToProductionByEnvironment() throws {
+        let cacheRoot = try TestSupport.makeTempDirectory("qa-promote-tests")
+        defer { TestSupport.cleanup(cacheRoot) }
+
+        // QA bundle 即使被注入 production 模式/通道/生产 base，也只能落在隔离 fixture。
+        let resolved = AppConfiguration.resolve(
+            environment: [
+                "GITGIT_MODE": "production",
+                "GITGIT_BUILD_CHANNEL": "production",
+                "GITGIT_BASE_URL": productionBase.absoluteString,
+                "GITGIT_KEYCHAIN_NAMESPACE": "win.songsong.gitgit.cookie"
+            ],
+            info: qaInfo,
+            cacheRoot: cacheRoot,
+            bundleIdentifier: "win.songsong.gitgit.qa",
+            runtimeIsTestHost: { false }
+        )
+        XCTAssertEqual(resolved.mode, .fixture)
+        XCTAssertNotEqual(resolved.origin, Origin(url: productionBase))
+        XCTAssertNotEqual(resolved.keychainNamespace, AppConfiguration.productionKeychainNamespace)
+
+        // 真实 QA 构建（Info=fixture，无手工 env）默认就是 fixture。
+        let qa = AppConfiguration.resolve(
+            environment: [:],
+            info: qaInfo,
+            cacheRoot: cacheRoot,
+            bundleIdentifier: "win.songsong.gitgit.qa",
+            runtimeIsTestHost: { false }
+        )
+        XCTAssertEqual(qa.mode, .fixture)
+        XCTAssertEqual(qa.baseURL.absoluteString, "http://127.0.0.1:8787")
+        XCTAssertTrue(qa.keychainNamespace.contains(".fixture.qa-fixture"))
+    }
+
+    func testNonProductionConfigurationRejectsProductionAliasesAndArbitraryHTTPS() throws {
         let temp = try TestSupport.makeTempDirectory("config-tests")
         defer { TestSupport.cleanup(temp) }
 
-        XCTAssertNil(AppConfiguration.fixture(baseURL: productionBase, namespace: "qa", cacheDirectory: temp))
-        XCTAssertNil(AppConfiguration.preview(baseURL: productionBase, namespace: "qa", cacheRoot: temp))
-        XCTAssertNil(AppConfiguration.fixture(baseURL: URL(string: "http://fixture.gitgit.test")!, namespace: "qa", cacheDirectory: temp))
-        XCTAssertNil(AppConfiguration.fixture(baseURL: URL(string: "https://user:pass@fixture.gitgit.test")!, namespace: "qa", cacheDirectory: temp))
-        XCTAssertNil(AppConfiguration.fixture(baseURL: URL(string: "https://fixture.gitgit.test/path")!, namespace: "qa", cacheDirectory: temp))
-        XCTAssertNil(AppConfiguration.fixture(baseURL: URL(string: "https://fixture.gitgit.test/?q=1")!, namespace: "qa", cacheDirectory: temp))
-        XCTAssertNil(AppConfiguration.fixture(baseURL: fixtureBase, namespace: "", cacheDirectory: temp))
-        XCTAssertNil(AppConfiguration.fixture(baseURL: fixtureBase, namespace: "bad/name", cacheDirectory: temp))
-        XCTAssertNil(AppConfiguration.fixture(baseURL: fixtureBase, namespace: "..", cacheDirectory: temp))
-
-        // fixture 允许本机回环 HTTP 用于本地受控 fixture 服务。
-        let loopback = AppConfiguration.fixture(
-            baseURL: URL(string: "http://127.0.0.1:8787")!,
-            namespace: "local-fixture",
-            cacheDirectory: temp
-        )
-        XCTAssertEqual(loopback?.mode, .fixture)
-        XCTAssertEqual(loopback?.origin.description, "http://127.0.0.1:8787")
+        let rejected: [URL] = [
+            productionBase,
+            URL(string: "https://GITGIT.SONGSONG.WIN")!,
+            URL(string: "https://gitgit.songsong.win:8443")!,
+            URL(string: "https://gitgit.songsong.win.")!,
+            URL(string: "http://gitgit.songsong.win")!,
+            URL(string: "https://gitgit.pages.dev")!,
+            URL(string: "https://gitgit.pages.dev:8443")!,
+            URL(string: "https://gitgit.pages.dev.")!,
+            URL(string: "https://main.gitgit.pages.dev")!,
+            URL(string: "https://evil.example")!,
+            URL(string: "http://fixture.gitgit.test")!,
+            URL(string: "https://fixture.gitgit.test:8443")!,
+            URL(string: "https://user:pass@fixture.gitgit.test")!,
+            URL(string: "https://fixture.gitgit.test/path")!,
+            URL(string: "https://fixture.gitgit.test/?q=1")!
+        ]
+        for url in rejected {
+            XCTAssertNil(AppConfiguration.fixture(baseURL: url, namespace: "qa", cacheDirectory: temp), "fixture 不应接受 \(url)")
+            XCTAssertNil(AppConfiguration.preview(baseURL: url, namespace: "qa", cacheRoot: temp), "preview 不应接受 \(url)")
+        }
+        // staging 只允许 preview，不允许 fixture；fixture 测试域只允许 fixture，不允许 preview。
+        XCTAssertNil(AppConfiguration.fixture(
+            baseURL: URL(string: "https://staging.gitgit.test")!, namespace: "qa", cacheDirectory: temp
+        ))
+        XCTAssertNil(AppConfiguration.preview(
+            baseURL: URL(string: "https://fixture.gitgit.test")!, namespace: "qa", cacheRoot: temp
+        ))
+        // 非允许回环：fixture 可回环 HTTP，preview 不可回环 HTTP。
+        XCTAssertNotNil(AppConfiguration.fixture(
+            baseURL: URL(string: "http://127.0.0.1:8787")!, namespace: "local-fixture", cacheDirectory: temp
+        ))
+        XCTAssertNil(AppConfiguration.preview(
+            baseURL: URL(string: "http://127.0.0.1:8787")!, namespace: "local-preview", cacheRoot: temp
+        ))
+        // 明确允许的测试域/回环。
+        XCTAssertEqual(AppConfiguration.fixture(
+            baseURL: URL(string: "http://127.0.0.1:8787")!, namespace: "local-fixture", cacheDirectory: temp
+        )?.origin.description, "http://127.0.0.1:8787")
+        XCTAssertEqual(AppConfiguration.fixture(
+            baseURL: URL(string: "https://fixture.gitgit.test")!, namespace: "qa", cacheDirectory: temp
+        )?.mode, .fixture)
+        XCTAssertEqual(AppConfiguration.preview(
+            baseURL: URL(string: "https://staging.gitgit.test")!, namespace: "qa", cacheRoot: temp
+        )?.mode, .preview)
     }
 
     func testPreviewAndFixtureUseIsolatedKeychainAndCacheNamespaces() throws {
@@ -98,7 +264,9 @@ final class IsolationTests: XCTestCase {
                 "GITGIT_KEYCHAIN_NAMESPACE": "qa-1"
             ],
             info: [:],
-            cacheRoot: cacheRoot
+            cacheRoot: cacheRoot,
+            bundleIdentifier: productionBundleID,
+            runtimeIsTestHost: { false }
         )
         XCTAssertEqual(preview.mode, .preview)
         XCTAssertEqual(preview.baseURL.absoluteString, "https://staging.gitgit.test")
@@ -108,7 +276,9 @@ final class IsolationTests: XCTestCase {
         let badBase = AppConfiguration.resolve(
             environment: ["GITGIT_MODE": "preview", "GITGIT_BASE_URL": productionBase.absoluteString],
             info: [:],
-            cacheRoot: cacheRoot
+            cacheRoot: cacheRoot,
+            bundleIdentifier: productionBundleID,
+            runtimeIsTestHost: { false }
         )
         XCTAssertNotEqual(badBase.baseURL, productionBase)
         XCTAssertNotEqual(badBase.origin, Origin(url: productionBase))
@@ -120,18 +290,67 @@ final class IsolationTests: XCTestCase {
                 "GITGIT_KEYCHAIN_NAMESPACE": "bad/../namespace"
             ],
             info: [:],
-            cacheRoot: cacheRoot
+            cacheRoot: cacheRoot,
+            bundleIdentifier: productionBundleID,
+            runtimeIsTestHost: { false }
         )
         XCTAssertNotEqual(badNamespace.origin, Origin(url: productionBase))
 
-        // 显式 production 模式固定走生产配置。
+        // 生产 bundle 显式 production 模式固定走生产配置；生产地址不可覆盖。
         let explicitProduction = AppConfiguration.resolve(
             environment: ["GITGIT_MODE": "production", "GITGIT_BASE_URL": "https://evil.example"],
-            info: [:],
-            cacheRoot: cacheRoot
+            info: productionInfo,
+            cacheRoot: cacheRoot,
+            bundleIdentifier: productionBundleID,
+            runtimeIsTestHost: { false }
         )
         XCTAssertEqual(explicitProduction.baseURL, productionBase)
         XCTAssertEqual(explicitProduction.keychainNamespace, AppConfiguration.productionKeychainNamespace)
+    }
+
+    // MARK: - External network channels (avatars / external links / verification)
+
+    func testAvatarAndExternalLinksDisabledOutsideProduction() throws {
+        let (fixtureConfig, dir) = try TestSupport.makeConfiguration()
+        defer { TestSupport.cleanup(dir) }
+        let previewConfig = try XCTUnwrap(AppConfiguration.preview(
+            baseURL: URL(string: "https://staging.gitgit.test")!,
+            namespace: "links", cacheRoot: dir
+        ))
+        let avatar = URL(string: "https://avatars.githubusercontent.com/u/1")!
+        let repo = try JSONDecoder().decode(Repo.self, from: Data("""
+        {"full_name":"apple/swift","name":"swift","owner":"apple","stars":1,"forks":1,
+         "html_url":"https://github.com/apple/swift","homepage":"https://swift.org"}
+        """.utf8))
+        let device = try JSONDecoder().decode(DeviceStartResponse.self, from: Data(TestSupport.deviceStartJSON().utf8))
+
+        for config in [fixtureConfig, previewConfig] {
+            XCTAssertNil(ExternalLinkPolicy.avatarURL(for: avatar, configuration: config))
+            XCTAssertNil(ExternalLinkPolicy.repoURL(for: repo, configuration: config))
+            XCTAssertNil(ExternalLinkPolicy.homepageURL(for: repo, configuration: config))
+            XCTAssertNil(ExternalLinkPolicy.deviceVerificationURL(for: device, configuration: config))
+        }
+
+        // 生产：只允许 GitHub 头像域名 / 精确 GitHub 仓库地址 / 公开主页 / 预期授权页。
+        let production = AppConfiguration.production()
+        XCTAssertEqual(ExternalLinkPolicy.avatarURL(for: avatar, configuration: production), avatar)
+        XCTAssertNil(ExternalLinkPolicy.avatarURL(for: URL(string: "https://evil.example/a.png")!, configuration: production))
+        XCTAssertNil(ExternalLinkPolicy.avatarURL(for: URL(string: "http://avatars.githubusercontent.com/u/1")!, configuration: production))
+        XCTAssertEqual(ExternalLinkPolicy.repoURL(for: repo, configuration: production)?.absoluteString,
+                       "https://github.com/apple/swift")
+        XCTAssertEqual(ExternalLinkPolicy.homepageURL(for: repo, configuration: production)?.absoluteString,
+                       "https://swift.org")
+        XCTAssertEqual(ExternalLinkPolicy.deviceVerificationURL(for: device, configuration: production)?.absoluteString,
+                       "https://github.com/login/device")
+
+        // 坏池把 html_url/homepage 指向外部或私有地址时一律拒绝。
+        let evilRepo = try JSONDecoder().decode(Repo.self, from: Data("""
+        {"full_name":"apple/swift","name":"swift","owner":"apple","stars":1,"forks":1,
+         "html_url":"https://evil.example/apple/swift","homepage":"http://127.0.0.1/secret"}
+        """.utf8))
+        XCTAssertEqual(ExternalLinkPolicy.repoURL(for: evilRepo, configuration: production)?.absoluteString,
+                       "https://github.com/apple/swift", "不信任与 full_name 不对应的 html_url")
+        XCTAssertNil(ExternalLinkPolicy.homepageURL(for: evilRepo, configuration: production))
     }
 
     // MARK: - Redirect policy
@@ -141,6 +360,8 @@ final class IsolationTests: XCTestCase {
 
         XCTAssertTrue(RedirectGuard.allowsRedirect(to: URL(string: "https://fixture.gitgit.test/feed.json"), baseOrigin: baseOrigin))
         XCTAssertFalse(RedirectGuard.allowsRedirect(to: URL(string: "https://gitgit.songsong.win/feed.json"), baseOrigin: baseOrigin))
+        XCTAssertFalse(RedirectGuard.allowsRedirect(to: URL(string: "https://gitgit.pages.dev/feed.json"), baseOrigin: baseOrigin))
+        XCTAssertFalse(RedirectGuard.allowsRedirect(to: URL(string: "https://main.gitgit.pages.dev/feed.json"), baseOrigin: baseOrigin))
         XCTAssertFalse(RedirectGuard.allowsRedirect(to: URL(string: "https://fixture.gitgit.test.evil.test/feed.json"), baseOrigin: baseOrigin))
         XCTAssertFalse(RedirectGuard.allowsRedirect(to: URL(string: "https://evil.test/feed.json"), baseOrigin: baseOrigin))
         XCTAssertFalse(RedirectGuard.allowsRedirect(to: URL(string: "http://fixture.gitgit.test/feed.json"), baseOrigin: baseOrigin))

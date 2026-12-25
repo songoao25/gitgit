@@ -14,10 +14,12 @@ settings:
     DEVELOPMENT_TEAM: ""
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_STRICT_CONCURRENCY: complete
-    # 默认生产；预览/fixture 候选在构建时覆盖这三个设置（Info.plist 同名键）。
+    # Release（正式包）默认生产；Debug（QA/测试宿主）在 target configs 里覆盖为
+    # 独立 bundle id + 独立 fixture 数据域。Info.plist 写入同名键。
     GITGIT_MODE: production
     GITGIT_BASE_URL: ""
     GITGIT_KEYCHAIN_NAMESPACE: ""
+    GITGIT_BUILD_CHANNEL: production
 
 targets:
   gitgit:
@@ -40,6 +42,16 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_EMIT_LOC_STRINGS: YES
+      configs:
+        # Debug 是显式隔离构建：不同 bundle id、独立数据域、默认本机 fixture；
+        # `xcodebuild build/test` 默认 Debug，因此测试包与 QA 构建不靠手工环境变量
+        # 也不会落到生产。正式生产构建使用 Release 配置。
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: win.songsong.gitgit.qa
+          GITGIT_MODE: fixture
+          GITGIT_BASE_URL: "http://127.0.0.1:8787"
+          GITGIT_KEYCHAIN_NAMESPACE: qa-fixture
+          GITGIT_BUILD_CHANNEL: qa
     dependencies: []
 
   gitgitTests:
@@ -52,7 +64,7 @@ targets:
       - target: gitgit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: win.songsong.gitgit.tests
+        PRODUCT_BUNDLE_IDENTIFIER: win.songsong.gitgit.qa.tests
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/gitgit.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/gitgit"
         BUNDLE_LOADER: "$(TEST_HOST)"

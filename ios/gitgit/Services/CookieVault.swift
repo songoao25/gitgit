@@ -156,6 +156,18 @@ final class CookieVault: Sendable {
         keychain.write(data, service: namespace, account: account)
     }
 
+    /// 非登录 API 的轮换 cookie 被当前代际 CAS 接受后调用：只有 keychain 里已经存在
+    /// 已确认会话快照（即用户已登录并持久化过）时才把新值同步进 keychain；
+    /// 未确认的 provisional cookie 不会进 jar，也不会触发落盘。
+    func syncRotationFromJar() {
+        guard keychain.read(service: namespace, account: account) != nil else { return }
+        if jar.sessionCookie(for: origin) != nil {
+            saveFromJar()
+        } else {
+            keychain.delete(service: namespace, account: account)
+        }
+    }
+
     /// 权威匿名/登出：只清当前 origin 的 cookie 与 keychain 里该 origin 的快照。
     func clear() {
         jar.clear(origin: origin)

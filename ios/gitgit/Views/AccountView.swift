@@ -128,8 +128,9 @@ struct AccountView: View {
     }
 
     private var isDeviceBusy: Bool {
+        if session.canRetryDeviceConfirmation { return true }
         switch session.deviceState {
-        case .starting, .waiting: return true
+        case .starting, .waiting, .confirming: return true
         default: return false
         }
     }
@@ -166,17 +167,40 @@ struct AccountView: View {
             if let device = session.device {
                 deviceCodeCard(device)
             }
+        case .confirming:
+            VStack(spacing: 10) {
+                ProgressView()
+                Text("正在确认登录…")
+                    .font(.footnote)
+                    .foregroundStyle(GGColor.muted)
+                Button("取消") {
+                    session.cancelDeviceLogin()
+                }
+                .buttonStyle(.bordered)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .ggCard()
         case .failed(let message):
             VStack(alignment: .leading, spacing: 10) {
                 Text(message)
                     .font(.subheadline)
                     .foregroundStyle(GGColor.danger)
                 HStack {
-                    Button("重新获取设备码") {
-                        Task { await session.startDeviceLogin() }
+                    if session.canRetryDeviceConfirmation {
+                        Button("重试确认") {
+                            Task { await session.retryDeviceConfirmation() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(GGColor.accent)
+                        .accessibilityIdentifier("device.retryConfirm")
+                    } else {
+                        Button("重新获取设备码") {
+                            Task { await session.startDeviceLogin() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(GGColor.accent)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(GGColor.accent)
                     Button("取消") {
                         session.cancelDeviceLogin()
                     }
@@ -238,7 +262,9 @@ struct AccountView: View {
             .font(.footnote)
 
             if allowedVerificationURL(device) == nil {
-                Text("服务端返回的授权地址不是预期的 GitHub HTTPS 地址，已拒绝打开。")
+                Text(session.configuration.allowsExternalNavigation
+                     ? "服务端返回的授权地址不是预期的 GitHub HTTPS 地址，已拒绝打开。"
+                     : "隔离测试模式已禁用外部 GitHub 授权页跳转。")
                     .font(.footnote)
                     .foregroundStyle(GGColor.danger)
             }
@@ -269,17 +295,15 @@ struct AccountView: View {
         }
     }
 
-    /// 只接受预期的 GitHub HTTPS 授权地址（https://github.com/login/device），
-    /// 不把服务端返回的任意 URL 直接交给系统浏览器。
+    /// 生产构建只接受预期的 GitHub HTTPS 授权地址（https://github.com/login/device）；
+    /// 非生产构建一律禁用外跳，不把服务端返回的任意 URL 交给系统浏览器。
     private func allowedVerificationURL(_ device: DeviceStartResponse) -> URL? {
-        DeviceVerificationPolicy.allowedURL(
-            from: device.verificationURI,
-            allowedHosts: session.configuration.allowedVerificationHosts
-        )
+        ExternalLinkPolicy.deviceVerificationURL(for: device, configuration: session.configuration)
     }
 
     private func openVerification(_ device: DeviceStartResponse) {
-        guard let url = allowedVerificationURL(device) else { return }
+        guard session.configuration.allowsExternalNavigation,
+              let url = allowedVerificationURL(device) else { return }
         UIApplication.shared.open(url)
     }
 
@@ -314,7 +338,9 @@ struct AccountView: View {
             Text("gitgit \(appVersion)")
                 .font(.footnote)
                 .foregroundStyle(GGColor.text)
-            Text("像刷抖音一样刷 GitHub。数据来自 gitgit.songsong.win 与 GitHub。")
+            Text(session.configuration.isProduction
+                 ? "像刷抖音一样刷 GitHub。数据来自 gitgit.songsong.win 与 GitHub。"
+                 : "隔离测试模式（\(session.configuration.mode.rawValue)）：数据来自本机 fixture，不访问生产。")
                 .font(.footnote)
                 .foregroundStyle(GGColor.muted)
         }

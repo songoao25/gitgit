@@ -28,6 +28,13 @@
 	<string>$(GITGIT_BASE_URL)</string>
 	<key>GitGitKeychainNamespace</key>
 	<string>$(GITGIT_KEYCHAIN_NAMESPACE)</string>
+	<key>GitGitBuildChannel</key>
+	<string>$(GITGIT_BUILD_CHANNEL)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchScreen</key>

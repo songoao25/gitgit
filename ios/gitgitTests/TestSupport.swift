@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import XCTest
 @testable import gitgit
 
@@ -45,20 +46,74 @@ enum TestSupport {
         return (api, configuration, cacheDirectory)
     }
 
+    /// 固定时间戳夹具的 `now`（2026-12-25T20:00:00Z），晚于所有正常夹具时间、早于未来反例。
+    static let fixedNow = Date(timeIntervalSince1970: 1_798_228_800) // 2026-12-25T20:00:00Z
+    static let fixedLastSeenMs = 1_798_070_400_000 // 2026-12-24T00:00:00Z
+
+    /// 生成符合契约的 `pool` / `seed` / `fresh` 夹具。
+    /// - pool/seed：非空 items 会补齐到至少 50 条并带合法结构/时间/品质计数；
+    ///   `items: []` 保持为空，用于测试空池/空缓存拒绝。
+    /// - fresh：不补齐（最多 30 条），允许空数组（负缓存）。
     static func feedJSON(
         source: String,
         generatedAt: String?,
-        items: [(fullName: String, stars: Int)]
+        items: [(fullName: String, stars: Int)],
+        padTo: Int = 50
     ) -> String {
-        let itemJSON = items.map { item -> String in
+        let isPool = source == "pool"
+        let isSeed = source == "seed"
+        let isFresh = source == "fresh"
+        var expanded = items
+        if (isPool || isSeed), !expanded.isEmpty, expanded.count < padTo {
+            for index in expanded.count..<padTo {
+                expanded.append(("filler/pad-\(String(format: "%03d", index))", 1))
+            }
+        }
+
+        var seenIDs = Set<Int>()
+        func uniqueID(_ index: Int) -> Int {
+            var id = 1000 + index
+            while !seenIDs.insert(id).inserted { id += 1 }
+            return id
+        }
+
+        func normalizedItem(_ item: (fullName: String, stars: Int), index: Int) -> String {
             let parts = item.fullName.split(separator: "/", maxSplits: 1).map(String.init)
             let name = parts.last ?? item.fullName
             let owner = parts.first ?? ""
-            return """
-            {"full_name":"\(item.fullName)","name":"\(name)","owner":"\(owner)","stars":\(item.stars),"forks":1}
+            let id = uniqueID(index)
+            let base = """
+            "id":\(id),"full_name":"\(item.fullName)","name":"\(name)","owner":"\(owner)","avatar":"https://avatars.githubusercontent.com/u/\(id)","description":"fixture description","stars":\(item.stars),"forks":1,"language":"Swift","topics":["swift"],"license":"MIT","created_at":"2026-01-01T00:00:00Z","pushed_at":"2026-12-24T00:00:00Z","default_branch":"main","url":"https://github.com/\(item.fullName)","homepage":"https://example.com/\(name)","channels":["recommend","today"],"hook":"fixture hook","summary":"fixture summary","score":10.0
             """
-        }.joined(separator: ",")
+            if isPool {
+                return """
+                {\(base),"media_list":[{"t":"img","u":"https://cdn.example.com/\(id).png","k":"shot","w":800,"h":600}],"last_seen":\(fixedLastSeenMs),"enriched_at":"2026-12-20T00:00:00Z","zh_checked_at":"2026-12-20T00:00:00Z","verified_at":"2026-12-20T00:00:00Z","hook_zh":"夹具钩子","summary_zh":"夹具摘要"}
+                """
+            }
+            if isSeed {
+                return "{\(base)}"
+            }
+            // fresh：normalizeRepo 形状，允许未知字段与 null 可选字段。
+            return """
+            {\(base),"summary":null,"media":null,"install":null,"enriched_at":null,"rank_score":12.5,"source_label":"fresh","media_list":null}
+            """
+        }
+
+        let itemJSON = expanded.enumerated().map { normalizedItem($1, index: $0) }.joined(separator: ",")
         let generated = generatedAt.map { "\"generated_at\":\"\($0)\"," } ?? ""
+
+        if isPool {
+            let count = expanded.count
+            return """
+            {"schema_version":1,"build_kind":"full","source":"github-actions",\(generated)"count":\(count),"errors":[],"warnings":[],"enriched_count":\(count),"with_media":\(count),"with_demo":0,"items":[\(itemJSON)]}
+            """
+        }
+        if isSeed {
+            return "{\"source\":\"seed\",\(generated)\"count\":\(expanded.count),\"items\":[\(itemJSON)]}"
+        }
+        if isFresh {
+            return "{\"source\":\"fresh\",\(generated)\"items\":[\(itemJSON)]}"
+        }
         return "{\"source\":\"\(source)\",\(generated)\"items\":[\(itemJSON)]}"
     }
 
@@ -254,7 +309,9 @@ final class MockTransport: HTTPTransport, @unchecked Sendable {
     }
 
     var productionRequestCount: Int {
-        requests.filter { $0.host == TestSupport.productionHost }.count
+        requests.filter {
+            $0.host == TestSupport.productionHost || AppConfiguration.isProductionHostAlias($0.host)
+        }.count
     }
 
     var hosts: Set<String> {
@@ -270,7 +327,7 @@ final class MockTransport: HTTPTransport, @unchecked Sendable {
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let item = RecordedRequest(request: request)
-        if item.host == TestSupport.productionHost {
+        if item.host == TestSupport.productionHost || AppConfiguration.isProductionHostAlias(item.host) {
             XCTFail("测试请求不得访问生产主机: \(item.url.absoluteString)")
         }
         let currentHandler = record(item)
@@ -512,5 +569,190 @@ actor AsyncGate {
         let pending = waiters
         waiters.removeAll()
         for waiter in pending { waiter.resume() }
+    }
+
+    var opened: Bool { isOpen }
+}
+
+/// 受控真实 HTTP fixture：只绑定 127.0.0.1 的临时端口，用真实 URLSessionTransport 验证
+/// 多 Set-Cookie（含 Expires 逗号）、实际 Cookie 请求头、延迟/乱序响应与清除旧名。
+/// 不访问任何外部网络；测试结束必须调用 stop()。
+final class LocalHTTPServer: @unchecked Sendable {
+    struct Request: Sendable {
+        let method: String
+        let path: String
+        let headers: [String: String]
+        let body: String
+
+        var cookieHeader: String? { headers["cookie"] }
+    }
+
+    struct Response: Sendable {
+        var status: Int = 200
+        var headers: [(String, String)] = [("Content-Type", "application/json")]
+        var body: String = "{}"
+
+        static func json(_ body: String, status: Int = 200, setCookies: [String] = [], extraHeaders: [(String, String)] = []) -> Response {
+            var headers: [(String, String)] = [("Content-Type", "application/json")]
+            headers.append(contentsOf: extraHeaders)
+            for cookie in setCookies { headers.append(("Set-Cookie", cookie)) }
+            return Response(status: status, headers: headers, body: body)
+        }
+    }
+
+    typealias Handler = @Sendable (Request) async -> Response
+
+    private let listenFD: Int32
+    private let handler: Handler
+    private let lock = NSLock()
+    private var running = true
+    private let acceptQueue = DispatchQueue(label: "local-http-accept")
+    private let connectionQueue = DispatchQueue(label: "local-http-conn", attributes: .concurrent)
+    let port: UInt16
+
+    init(handler: @escaping Handler) throws {
+        signal(SIGPIPE, SIG_IGN)
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { throw TestSupportError.invalidConfiguration }
+        var yes: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = 0
+        address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+        let bindResult = withUnsafePointer(to: &address) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        guard bindResult == 0, listen(fd, 16) == 0 else {
+            close(fd)
+            throw TestSupportError.invalidConfiguration
+        }
+        var bound = sockaddr_in()
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &bound) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &length) }
+        }
+        self.listenFD = fd
+        self.port = UInt16(bigEndian: bound.sin_port)
+        self.handler = handler
+        acceptQueue.async { [weak self] in self?.acceptLoop() }
+    }
+
+    func stop() {
+        lock.lock()
+        guard running else { lock.unlock(); return }
+        running = false
+        lock.unlock()
+        shutdown(listenFD, SHUT_RDWR)
+        close(listenFD)
+    }
+
+    deinit { stop() }
+
+    private func isRunning() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return running
+    }
+
+    private func acceptLoop() {
+        while isRunning() {
+            let client = accept(listenFD, nil, nil)
+            if client < 0 { break }
+            connectionQueue.async { [weak self] in self?.handle(client) }
+        }
+    }
+
+    private func handle(_ fd: Int32) {
+        var yes: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
+
+        var buffer = Data()
+        let headerTerminator = Data("\r\n\r\n".utf8)
+        var headerRange: Range<Data.Index>?
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            var chunk = [UInt8](repeating: 0, count: 4096)
+            let count = read(fd, &chunk, chunk.count)
+            if count <= 0 { return }
+            buffer.append(contentsOf: chunk[0..<count])
+            if let range = buffer.range(of: headerTerminator) {
+                headerRange = range
+                break
+            }
+        }
+        guard let headerRange else { return }
+        let headerData = buffer.subdata(in: buffer.startIndex..<headerRange.lowerBound)
+        guard let headerText = String(data: headerData, encoding: .utf8) else { return }
+        let lines = headerText.components(separatedBy: "\r\n")
+        guard let requestLine = lines.first else { return }
+        let parts = requestLine.split(separator: " ")
+        guard parts.count >= 2 else { return }
+        let method = String(parts[0])
+        // Request handlers switch on the path only; drop any query string.
+        let path = String(parts[1]).split(separator: "?", maxSplits: 1).first.map(String.init) ?? String(parts[1])
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            let key = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+            let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            headers[key] = value
+        }
+        let contentLength = Int(headers["content-length"] ?? "") ?? 0
+        var bodyData = buffer.subdata(in: headerRange.upperBound..<buffer.endIndex)
+        while bodyData.count < contentLength {
+            var chunk = [UInt8](repeating: 0, count: 4096)
+            let count = read(fd, &chunk, chunk.count)
+            if count <= 0 { break }
+            bodyData.append(contentsOf: chunk[0..<count])
+        }
+        let body = String(data: bodyData.prefix(contentLength), encoding: .utf8) ?? ""
+        let request = Request(method: method, path: path, headers: headers, body: body)
+
+        let handler = self.handler
+        Task.detached {
+            let response = await handler(request)
+            Self.writeResponse(response, to: fd)
+            close(fd)
+        }
+    }
+
+    private static func writeResponse(_ response: Response, to fd: Int32) {
+        var out = "HTTP/1.1 \(response.status) \(reason(response.status))\r\n"
+        var hasContentLength = false
+        for (key, value) in response.headers {
+            if key.caseInsensitiveCompare("Content-Length") == .orderedSame { hasContentLength = true }
+            out += "\(key): \(value)\r\n"
+        }
+        let bodyBytes = Data(response.body.utf8)
+        if !hasContentLength { out += "Content-Length: \(bodyBytes.count)\r\n" }
+        out += "Connection: close\r\n\r\n"
+        var payload = Data(out.utf8)
+        payload.append(bodyBytes)
+        payload.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            var written = 0
+            while written < payload.count {
+                let n = write(fd, base.advanced(by: written), payload.count - written)
+                if n <= 0 { break }
+                written += n
+            }
+        }
+    }
+
+    private static func reason(_ status: Int) -> String {
+        switch status {
+        case 200: return "OK"
+        case 302: return "Found"
+        case 400: return "Bad Request"
+        case 401: return "Unauthorized"
+        case 403: return "Forbidden"
+        case 404: return "Not Found"
+        case 409: return "Conflict"
+        case 429: return "Too Many Requests"
+        case 500: return "Internal Server Error"
+        case 503: return "Service Unavailable"
+        default: return "Status"
+        }
     }
 }

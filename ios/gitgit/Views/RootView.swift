@@ -7,11 +7,13 @@ struct RootView: View {
     @State private var session: SessionStore
     @AppStorage("appAppearance") private var appearanceRaw = AppAppearance.dark.rawValue
     private let api: APIClient
+    private let configuration: AppConfiguration
 
     /// 单一组合入口：三个 store 与后续详情页共用同一个注入配置和 APIClient。
     init(configuration: AppConfiguration) {
         let client = APIClient(configuration: configuration)
         self.api = client
+        self.configuration = configuration
         _feed = State(initialValue: FeedStore(api: client))
         _search = State(initialValue: SearchStore(api: client))
         _session = State(initialValue: SessionStore(api: client))
@@ -29,6 +31,7 @@ struct RootView: View {
         .environment(feed)
         .environment(search)
         .environment(session)
+        .environment(\.gitgitConfiguration, configuration)
         .tint(GGColor.accent)
         .preferredColorScheme(AppAppearance(rawValue: appearanceRaw)?.colorScheme)
         .task { await session.loadIdentity() }

@@ -70,12 +70,65 @@ struct AuthUser: Decodable, Sendable, Hashable, Identifiable {
     let avatar: String?
 
     var avatarURL: URL? { avatar.flatMap(URL.init(string:)) }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case login
+        case avatar
+    }
+
+    /// 服务端契约：`id` 为正整数，`login` 符合 GitHub 用户名规则。
+    /// 畸形 user（空 login / 非正 id）直接解码失败，不能当成已登录用户提交。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let id = try container.decode(Int.self, forKey: .id)
+        let login = try container.decode(String.self, forKey: .login)
+        guard id > 0, Self.isValidLogin(login) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .login,
+                in: container,
+                debugDescription: "invalid auth user id/login"
+            )
+        }
+        self.id = id
+        self.login = login
+        self.avatar = try? container.decode(String.self, forKey: .avatar)
+    }
+
+    static func isValidLogin(_ login: String) -> Bool {
+        login.range(
+            of: #"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$"#,
+            options: .regularExpression
+        ) != nil
+    }
 }
 
 struct IdentityEnvelope: Decodable, Sendable {
     let configured: Bool?
     let identity: Bool?
     let user: AuthUser?
+}
+
+/// `/api/auth/me?mode=identity` 的语义分类。真实服务端匿名响应是
+/// `{configured, user:null, ...}`（没有 `identity` 字段），登录响应有
+/// `{configured, identity:true, user:{...}}`。字段全 Optional 的 `{}` / 截断对象
+/// 不是权威匿名，不能用来清掉本地凭证。
+enum IdentityOutcome: Equatable, Sendable {
+    case signedIn(AuthUser)
+    case anonymous(configured: Bool)
+    case invalid
+}
+
+extension IdentityEnvelope {
+    var outcome: IdentityOutcome {
+        if let user {
+            return identity == false ? .invalid : .signedIn(user)
+        }
+        // user == nil：必须能确认 configured 字段且不是自相矛盾的 identity:true。
+        guard let configured else { return .invalid }
+        if identity == true { return .invalid }
+        return .anonymous(configured: configured)
+    }
 }
 
 struct DeviceStartResponse: Decodable, Sendable, Equatable {
@@ -91,6 +144,11 @@ struct DeviceStartResponse: Decodable, Sendable, Equatable {
         case verificationURI = "verification_uri"
         case expiresIn = "expires_in"
         case interval
+    }
+
+    var isValid: Bool {
+        !deviceCode.isEmpty && !userCode.isEmpty && !verificationURI.isEmpty
+            && expiresIn > 0 && interval > 0
     }
 }
 
