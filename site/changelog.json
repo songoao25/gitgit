@@ -4,6 +4,18 @@
   {
    "entries": [
     {
+     "date": "2026-12-26",
+     "version": "v358",
+     "items": {
+      "zh": [
+       "横滑跟手更流畅：绘制合并到每帧一次、顶栏下划线从左缘跟随、不再偶发卡死钉住。"
+      ],
+      "en": [
+       "Smoother channel swipe and topbar underline follow."
+      ]
+     }
+    },
+    {
      "date": "2026-12-25",
      "version": "v357",
      "items": {
