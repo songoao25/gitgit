@@ -7874,7 +7874,7 @@ function renderChannels() {
       const dt = Math.min(0.032, (now - last) / 1000); last = now;
       const { x, v } = step(dt);
       paint(x);
-      if ((Math.abs(x - target) > 0.5 || Math.abs(v) > 8) && now - t0 < 420)
+      if ((Math.abs(x - target) > 0.5 || Math.abs(v) > 8) && now - t0 < 900)
         requestAnimationFrame(frame);
       else { paint(target); done?.(); }
     };

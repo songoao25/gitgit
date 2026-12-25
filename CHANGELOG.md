@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v321 · 2026-12-25
+
+一、全面审计第一批：频道标签不再被全局描边误伤，桌面右栏去模糊，滑动收尾不再硬截断。
+二、Audit batch one: channel chips no longer get global outlines, desktop rail blur removed, swipe settle no longer hard-cuts.
+
 ### v320 · 2026-12-25
 
 一、频道横滑背景混色随滑动渐变，不再落地硬切闪现；顶栏标签条不再抽搐，下划线平滑跟手。

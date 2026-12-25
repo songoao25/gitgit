@@ -8118,7 +8118,7 @@ body.pager-active{overflow:hidden}
 }
 .topbar-shell,#searchBtn,#authBtn,.glass-btn,#backPill,
 .rail-btn .circle,#deskNav,.sheet-close,.search-box input,
-.segmented,.profile-tabs,.chip,.topic-chip,.partition-chip,
+.segmented,.profile-tabs,.topic-chip,.partition-chip,
 .btn:not(.primary):not(.github),.follow-btn:not(.on),
 .settings-row-btn,.icon-btn,#toast,#refreshNotice,#loading,
 .readme-tr-bar,.page-shell-head>button.icon-btn,
@@ -8217,3 +8217,6 @@ body.pager-active #feed{animation:none!important}
 
 /* v320 preview page carries its own ground, no transparent flash */
 .chan-preview{background:var(--bg-deep)}
+
+/* v321 audit batch: desktop rail solid, no blur; dead preview bar */
+@media (min-width:1024px){#detailRail{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--bg-deep)!important}#topbar{border-right:1px solid var(--border)}}
