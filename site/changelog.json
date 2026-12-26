@@ -5,13 +5,13 @@
       "entries": [
         {
           "date": "2026-12-26",
-          "version": "v368",
+          "version": "v369",
           "items": {
             "zh": [
-              "互联网模式：下拉刷新、点当前频道或重载时，直接实时向 GitHub 搜索拉取下一批新项目；一批用完自动翻页/换查询，可以一直拉一直看；按星标排序的近期活跃/新建窗口过滤掉列表与代理垃圾仓，刷新每次都出新项目，不再停在「已是最新」。"
+              "加载圆圈真的转起来了：修正关键帧只写终点导致起止都是单位矩阵、圆环一直静止的问题；点侧边栏当前频道会立刻出现旋转加载圈，连续点击不再互相取消，每次刷新都能落出新项目。"
             ],
             "en": [
-              "Internet mode: pull-to-refresh, active-channel tap and reload fetch the next batch straight from GitHub search live; when a page is used up it advances pages/queries and keeps going; stars-ranked recent active/new windows filter out list/proxy junk, so every pull brings new projects instead of an 'up to date' dead end."
+              "The loading ring actually spins now: the keyframes only declared the end frame, so both ends interpolated as the identity matrix and the circle never moved. Clicking the active sidebar channel immediately shows a spinning loader, rapid clicks no longer cancel each other, and every refresh lands new projects."
             ]
           }
         },
