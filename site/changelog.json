@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v383",
+          "items": {
+            "zh": [
+              "关注页不再把所有失败都说成断网：权限不足、限流（带等待秒数）、GitHub 故障、数据异常分别提示并可重试；关注的作者暂时没有新作时也不再误报「还没关注作者」。"
+            ],
+            "en": [
+              "Following no longer calls every failure a connection problem: permission, rate limit (with wait seconds), GitHub errors and bad data each get their own message with retry; authors with nothing new no longer read as following nobody."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v382",
           "items": {
             "zh": [

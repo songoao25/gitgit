@@ -34,7 +34,7 @@ async function followingFeed(sess) {
        retry_after, so clients could not tell "follows nobody"
        from a truncated/rate-limited read. */
     return json({ source: "live", generated_at: new Date().toISOString(),
-      items: [], partial: false, truncated: false,
+      items: [], has_following: false, partial: false, truncated: false,
       rate_limited: false, retry_after: null });
   }
 
@@ -88,7 +88,7 @@ async function followingFeed(sess) {
     source: "live", generated_at: new Date().toISOString(),
     /* v200 following count removed: per_page=50 sample reported as
        total; truncated is the true signal */
-    items,
+    items, has_following: true,
     partial: incomplete || chunksOk < chunks.length, truncated: following.length > 30,
     rate_limited: !!rate,
     retry_after: maxRetryAfter(failures), /* v203 */
