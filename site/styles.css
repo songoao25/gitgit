@@ -8375,3 +8375,5 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 /* v364 Feed v1 realtime updates: truthful refresh receipts, auto-merged new projects. */
 
 /* v365 Feed v1 refresh UX: already-delivered fresh projects stay at head; up-to-date copy. */
+
+/* v366 pull-to-refresh discovery stream: each pull loads a new page of projects. */

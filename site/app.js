@@ -5540,10 +5540,15 @@ async function loadFeed(reset, opts = {}) {
          short budget, in parallel. Late auth still repaints star
          controls via repaintAuthControls; late news fills the
          cache for the next batch. */
+      let discHasMore = false;
       const raceMs = (p, ms, fallback) => Promise.race([
         Promise.resolve(p).catch(() => fallback),
         new Promise((r) => setTimeout(() => r(fallback), ms))]);
       const newsP = chan === "recommend" ? loadNews() : null;
+      /* v371 initial/reload also draws the next discovery page, so a browser
+         refresh (F5) surfaces new projects instead of replaying the old pool. */
+      const bootDiscP = reset && !opts.refreshReceipt
+        ? discoveryBatch(chan, NEW_DRAIN_MAX, 1800) : null;
       await loadFeedPool();
       if (auth.state !== "ready")
         await raceMs(ensureAuth(), 1500, null);
@@ -5553,6 +5558,16 @@ async function loadFeed(reset, opts = {}) {
       if (pagerHead && pagerHead.kind !== "news") {
         items = [pagerHead,
           ...items.filter((x) => x.full_name !== pagerHead.full_name)];
+      }
+      if (bootDiscP && !pagerHead) {
+        const bd = await bootDiscP;
+        if (bailIfStale()) return;
+        if (bd && bd.items && bd.items.length) {
+          v1MergeIntoPool(bd.items);
+          const head = bd.items.slice(0, NEW_DRAIN_MAX);
+          const names = new Set(head.map((x) => x.full_name));
+          items = [...head, ...items.filter((x) => !names.has(x.full_name))];
+        }
       }
       // Signed-in realtime supplement on the user's own GitHub quota:
       // live items interleave 1:3 into the pool batch, source-labeled.
@@ -5568,7 +5583,7 @@ async function loadFeed(reset, opts = {}) {
          before reporting; a failure/timeout never claims there is nothing new.
          The v300 legacy fresh/live chain remains as a fallback when v1 is
          unavailable. */
-      let v1Mode = false, v1New = [], v1Failed = false;
+      let v1Mode = false, v1New = [], v1Failed = false, v1Disc = [], v1DiscFailed = false;
       if (reset && opts.refreshReceipt && window.GitGitFeedV1) {
         const knownIds = new Set((feedPool?.items || []).map((it) => String(it.id)));
         const vr = await window.GitGitFeedV1.refreshNow({ timeoutMs: 5000, knownIds });
@@ -5578,6 +5593,22 @@ async function loadFeed(reset, opts = {}) {
           v1MergeIntoPool(vr.items || []);
           v1New = Array.isArray(vr.newItems) ? vr.newItems : [];
           if (!vr.ok) { v1Failed = true; supplementFailed = true; }
+          else {
+            /* v371 a refresh is a pull for NEW projects, not a rewind to the
+               already-delivered fresh set. Use any delta arrivals first and
+               fill the rest of the batch from the next discovery page. */
+            const deltaN = v1FilterForChannel(v1New, chan).slice(0, NEW_DRAIN_MAX).length;
+            const need = Math.max(0, NEW_DRAIN_MAX - deltaN);
+            if (need > 0) {
+              const dr = await discoveryBatch(chan, need, 3500);
+              if (bailIfStale()) return;
+              if (dr && dr.items && dr.items.length) {
+                v1Disc = dr.items;
+                v1MergeIntoPool(v1Disc);
+              }
+              if (!dr || !dr.ok) v1DiscFailed = true;
+            }
+          }
         } else {
           supplementFailed = true; /* fall through to the legacy supplement */
         }
@@ -5585,21 +5616,27 @@ async function loadFeed(reset, opts = {}) {
       if (v1Mode) {
         const loadedNews = newsP ? await raceMs(newsP, 900, []) : [];
         if (bailIfStale()) return;
-        /* Keep already-delivered fresh projects at the head too: a pull after
-           the initial auto-merge must not make them vanish, and the receipt
-           only counts arrivals since the previous sync. */
-        const freshKnown = [...new Set((feedPool?.byName?.values?.() || []))]
-          .filter((it) => it?.full_name && it.source_label === "fresh");
         const latest = v1New.filter((it) => it?.full_name);
-        const head = v1FilterForChannel([...latest, ...freshKnown], chan)
-          .slice(0, NEW_DRAIN_MAX);
-        if (head.length) {
-          const newNames = new Set(latest.map((it) => it.full_name));
-          v1HeadCount = head.filter((it) => newNames.has(it.full_name)).length;
-          const names = new Set(head.map((it) => it.full_name));
-          items = [...head, ...items.filter((it) => !names.has(it.full_name))];
+        const deltaHead = v1FilterForChannel(latest, chan).slice(0, NEW_DRAIN_MAX);
+        const head = [];
+        const headNames = new Set();
+        for (const it of [...deltaHead, ...(v1Disc || [])]) {
+          if (head.length >= NEW_DRAIN_MAX) break;
+          if (!it?.full_name || headNames.has(it.full_name)) continue;
+          if (rendered.has(it.full_name) || notInterested.has(it.full_name) ||
+              blockedAuthors.has(String(it.owner || "").toLowerCase()) ||
+              (auth.user && auth.starred.has(it.full_name)) ||
+              (chan !== "recommend" && !(it.channels || []).includes(chan)) ||
+              matchesBlockedKeyword(it)) continue;
+          headNames.add(it.full_name); head.push(it);
         }
-        const rest = latest.filter((it) => !head.some((h) => h.full_name === it.full_name));
+        v1HeadCount = head.length;
+        if (head.length) {
+          items = [...head, ...items.filter((it) => !headNames.has(it.full_name))];
+          v1PendingItems = v1PendingItems.filter((p) => !headNames.has(p.full_name));
+        }
+        if (v1DiscFailed && v1HeadCount === 0) supplementFailed = true;
+        const rest = latest.filter((it) => !headNames.has(it.full_name));
         for (const it of rest) {
           if (it?.full_name && !v1PendingItems.some((p) => p.full_name === it.full_name))
             v1PendingItems.push(it);
@@ -5688,8 +5725,24 @@ async function loadFeed(reset, opts = {}) {
           }
         }
       }
+      /* v371 infinite swipe: once the local pool queue runs low, append the
+         next discovery page so the feed never dead-ends at the static pool. */
+      if (!reset && items.length < 12) {
+        const dr = await discoveryBatch(chan, 12 - items.length, 2200);
+        if (bailIfStale()) return;
+        if (dr && dr.items && dr.items.length) {
+          v1MergeIntoPool(dr.items);
+          const have = new Set(items.map((x) => x.full_name));
+          for (const it of dr.items) {
+            if (have.has(it.full_name)) continue;
+            have.add(it.full_name); items.push(it);
+            if (items.length >= 12) break;
+          }
+          if (dr.next != null) discHasMore = true;
+        }
+      }
       page += 1;
-      hasMore = localQueue.length > 0;
+      hasMore = localQueue.length > 0 || discHasMore;
       if (!items.length && reset) throw new Error("pool exhausted");
     }
     if (bailIfStale()) return;
@@ -12181,6 +12234,66 @@ function v1FilterForChannel(items, chan) {
     out.push(it);
   }
   return out;
+}
+/* v371 pull-to-refresh / infinite-scroll discovery cursor. Each page comes
+   from the server's growing live GitHub discovery corpus; the cursor makes
+   repeated pulls walk to fresh projects and survives browser reloads. */
+const DISC_CURSOR_KEY = "gitgit:feedDiscoveryV1";
+function discCursorRead(chan) {
+  try {
+    const raw = localStorage.getItem(DISC_CURSOR_KEY);
+    if (!raw) return null;
+    const m = JSON.parse(raw);
+    const v = m && m[String(chan)];
+    return Number.isSafeInteger(v) && v > 0 ? v : null;
+  } catch { return null; }
+}
+function discCursorWrite(chan, before) {
+  try {
+    const raw = localStorage.getItem(DISC_CURSOR_KEY);
+    let m = raw ? JSON.parse(raw) : {};
+    if (!m || typeof m !== "object" || Array.isArray(m)) m = {};
+    if (before == null) delete m[String(chan)];
+    else m[String(chan)] = before;
+    localStorage.setItem(DISC_CURSOR_KEY, JSON.stringify(m));
+  } catch { /* private mode: cursor lives for this page only */ }
+}
+async function discoveryBatch(chan, limit, timeoutMs = 2200) {
+  const api = window.GitGitFeedV1;
+  if (!api || typeof api.fetchMore !== "function" || !(limit > 0))
+    return { ok: false, items: [], next: null };
+  let before = discCursorRead(chan);
+  let wrapped = before == null;
+  let attempts = 0;
+  const out = [];
+  const seen = new Set();
+  while (out.length < limit && attempts < 5) {
+    attempts++;
+    let r = null;
+    try {
+      r = await api.fetchMore({ channel: chan, limit: Math.max(1, limit - out.length), before, timeoutMs });
+    } catch { r = null; }
+    if (!r || !r.ok) {
+      return { ok: out.length > 0, failed: out.length === 0, items: out, next: before };
+    }
+    const raw = Array.isArray(r.items) ? r.items : [];
+    const usable = v1FilterForChannel(raw, chan);
+    for (const it of usable) {
+      if (out.length >= limit) break;
+      if (seen.has(it.full_name)) continue;
+      seen.add(it.full_name); out.push(it);
+    }
+    const nb = Number.isSafeInteger(r.next_before) && r.next_before > 0 ? r.next_before : null;
+    if (nb == null) {
+      discCursorWrite(chan, null);
+      if (!wrapped) { wrapped = true; before = null; continue; }
+      before = null;
+      break;
+    }
+    before = nb;
+    discCursorWrite(chan, before);
+  }
+  return { ok: true, items: out, next: before };
 }
 function v1InsertAfterCurrent(items, chan) {
   v1MergeIntoPool(items);

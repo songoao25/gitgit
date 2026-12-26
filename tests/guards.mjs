@@ -79,6 +79,7 @@ check("zh no 收藏/喜欢", !/收藏|喜欢/.test(zh));
 check("smart card hairline kept", /\.info-slide/.test(css) && css.includes("corner-shape: squircle") || css.includes("corner-shape:squircle"));
 check("loading breathing wordmark", app.includes("gitgit") && /breath|loading-brand|brand.*breath/i.test(app + css));
 check("refresh receipt copy", app.includes("为你更新了") && app.includes("已是最新"));
+check("refresh pulls new discovery pages (not replay pool)", app.includes("discoveryBatch(chan, need") && app.includes("bootDiscP") && app.includes("fetchMore") && read("site/feed-v1.js").includes("?more=1&channel=") && read("feed-worker/src/index.js").includes("feed_v1_discovery"));
 check("no browsing new-items pill", !app.includes("有 ${") || !/newPill|freshPill/.test(app));
 
 // feed fallback valid + fresh enough to ship

@@ -28,3 +28,19 @@ CREATE TABLE IF NOT EXISTS feed_v1_tombstones (
   revision INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS feed_v1_tombstones_rev ON feed_v1_tombstones(revision);
+-- v371: growing discovery corpus served by pull-to-refresh / infinite scroll.
+CREATE TABLE IF NOT EXISTS feed_v1_discovery (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  full_name TEXT NOT NULL,
+  channels TEXT NOT NULL,
+  body TEXT NOT NULL,
+  discovered_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feed_v1_discovery_seq ON feed_v1_discovery(seq);
+
+-- Rotating search cursor for the 1-minute harvest.
+CREATE TABLE IF NOT EXISTS feed_v1_harvest (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

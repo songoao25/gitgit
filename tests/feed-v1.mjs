@@ -1,6 +1,6 @@
 // Feed v1 Worker contract + failure semantics (isolated D1/KV/upstream mocks).
 // Run: node tests/feed-v1.mjs
-import worker, { sync, parseSince, hashStr, makeFreshItems } from "../feed-worker/src/index.js";
+import worker, { sync, parseSince, parseMore, hashStr, makeFreshItems, harvestStep, harvestQueriesFor } from "../feed-worker/src/index.js";
 
 let pass = 0, fail = 0;
 const check = (name, ok, extra = "") => {
@@ -13,6 +13,8 @@ function makeEnv() {
   const meta = { row: null };
   const fresh = new Map();
   const tombs = new Map();
+  const discovery = [];
+  const harvest = new Map();
   const norm = (s) => s.replace(/\s+/g, " ").trim();
   const db = {
     prepare(sql) {
@@ -22,6 +24,11 @@ function makeEnv() {
         bind(...a) { args = a; return st; },
         async first() {
           if (q.startsWith("SELECT * FROM feed_v1_meta")) return meta.row ? { ...meta.row } : null;
+          if (q.startsWith("SELECT value FROM feed_v1_harvest")) {
+            const v = harvest.get(String(args[0] || "cursor"));
+            return v == null ? null : { value: v };
+          }
+          if (q.startsWith("SELECT count(*) AS n FROM feed_v1_discovery")) return { n: discovery.length };
           return null;
         },
         async all() {
@@ -32,6 +39,20 @@ function makeEnv() {
             return { results: [...fresh.values()].filter((r) => r.changed_revision > since)
               .sort((a, b) => a.changed_revision - b.changed_revision || String(a.id).localeCompare(String(b.id)))
               .map((r) => ({ body: r.body })) };
+          }
+          if (q.startsWith("SELECT id FROM feed_v1_discovery WHERE id IN")) {
+            const ids = new Set(args.map(String));
+            return { results: discovery.filter((d) => ids.has(String(d.id))).map((d) => ({ id: d.id })) };
+          }
+          if (q.startsWith("SELECT seq, id, body FROM feed_v1_discovery")) {
+            let before = null, like = null, lim = 100;
+            if (args.length === 3) { before = Number(args[0]); like = String(args[1]); lim = Number(args[2]); }
+            else { like = String(args[0]); lim = Number(args[1]); }
+            const needle = like.slice(1, -1);
+            return { results: discovery
+              .filter((d) => (before == null || d.seq < before) && (!like || d.channels.includes(needle)))
+              .sort((a, b) => b.seq - a.seq).slice(0, lim)
+              .map((d) => ({ seq: d.seq, id: d.id, body: d.body })) };
           }
           if (q.startsWith("SELECT id FROM feed_v1_tombstones WHERE revision > ?")) {
             const since = Number(args[0]);
@@ -63,21 +84,32 @@ function makeEnv() {
             for (const [k, v] of tombs) if (v.revision <= cut) tombs.delete(k);
             return { success: true };
           }
+          if (q.startsWith("INSERT OR IGNORE INTO feed_v1_discovery")) {
+            if (discovery.some((d) => String(d.id) === String(args[0]))) return { success: true, meta: { changes: 0 } };
+            const seq = discovery.reduce((m, d) => Math.max(m, d.seq), 0) + 1;
+            discovery.push({ seq, id: String(args[0]), full_name: args[1], channels: String(args[2]), body: String(args[3]), discovered_at: args[4] });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (q.startsWith("INSERT INTO feed_v1_harvest")) {
+            harvest.set("cursor", String(args[0]));
+            return { success: true };
+          }
           return { success: true };
         },
       };
       return st;
     },
-    async batch(stmts) { for (const s of stmts) await s.run(); },
+    async batch(stmts) { const out = []; for (const s of stmts) out.push(await s.run()); return out; },
   };
   return {
+    FEED_ADMIN_KEY: "test-admin",
     FEED_KV: {
       async get(k) { return kv.has(k) ? kv.get(k) : null; },
       async put(k, v) { kv.set(k, String(v)); },
       _kv: kv,
     },
     DB: db,
-    _meta: meta, _fresh: fresh, _tombs: tombs,
+    _meta: meta, _fresh: fresh, _tombs: tombs, _discovery: discovery, _harvest: harvest,
   };
 }
 
@@ -162,7 +194,7 @@ let calls = state.searchCalls;
 t += 60000;
 r = await sync(env, { now: t });
 check("no-change tick keeps revision 1", r.revision === 1 && r.freshChanged === false, JSON.stringify(r));
-check("no-change tick made 2 searches only", state.searchCalls - calls === 2, "calls " + (state.searchCalls - calls));
+check("no-change tick made 2 fresh + 1 harvest search", state.searchCalls - calls === 3, "calls " + (state.searchCalls - calls));
 check("no-change tick refreshes checked_at", env._meta.row.checked_at === new Date(t).toISOString());
 
 /* 3. N -> N+1 fresh */
@@ -278,6 +310,29 @@ const reused = makeFreshItems([[rawRepo(9)]], [{ id: 9, full_name: "fresh9/proje
 check("fresh cache reuse keeps item and updates stars", reused.items.length === 1 && reused.items[0].stars === 69, JSON.stringify(reused.items[0]?.stars));
 const dropped = makeFreshItems([[{ ...rawRepo(9), description: "falun dafa" }]], [], new Set());
 check("sensitive filter drops new item", dropped.items.length === 0, "got " + dropped.items.length);
+
+/* 14. discovery harvest + ?more= paging + admin import */
+state.failSearch = false; state.failRaw = false; state.partial = false;
+check("parseMore validates params", parseMore(new URL("https://x/?more=1&channel=recommend&limit=5&before=99")).ok && !parseMore(new URL("https://x/?more=0")).ok && !parseMore(new URL("https://x/?more=1&since=2")).ok && !parseMore(new URL("https://x/?more=1&channel=BAD!")).ok);
+check("harvest queries cover channels and are dated", harvestQueriesFor(Date.parse("2026-12-26T05:00:00Z")).length >= 20 && harvestQueriesFor(Date.parse("2026-12-26T05:00:00Z"))[0].q.includes("created:>2026-12-24"));
+// isolate a clean discovery corpus, then put a never-seen repo at the top
+env._discovery.length = 0;
+state.created = [{ ...rawRepo(999), forks_count: 25, description: "a brand new discovery repo for pull refresh" }];
+env._harvest.set("cursor", JSON.stringify({ qi: 0, page: 1 }));
+const hres = await harvestStep(env, { pool_ids: JSON.stringify(POOL_IDS) }, [], t);
+check("harvest appends unseen repo to discovery", hres.added === 1 && env._discovery.some((d) => d.id === "999"), JSON.stringify(hres));
+const more1 = await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1?more=1&channel=recommend&limit=2"), env);
+const mb1 = await more1.json();
+check("?more returns newest discovery item + cursor", more1.status === 200 && mb1.schema === 1 && mb1.items.length === 1 && mb1.items[0].id === 999 && mb1.items[0].source_label === "fresh" && mb1.next_before === null, JSON.stringify({ st: more1.status, items: mb1.items?.map((i) => i.id), next: mb1.next_before }));
+check("?more rejects bad param and channel filtering works", (await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1?more=1&bad=1"), env)).status === 400 && (await (await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1?more=1&channel=games"), env)).json()).items.length === 0);
+const imp = await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1/discovery-import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ items: [] }) }), env);
+check("discovery import requires admin secret", imp.status === 404);
+const item2 = makeFreshItems([[rawRepo(998)]], [], new Set()).items[0];
+const imp2 = await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1/discovery-import", { method: "POST", headers: { "content-type": "application/json", "x-feed-admin": env.FEED_ADMIN_KEY }, body: JSON.stringify({ items: [item2] }) }), env);
+const impb = await imp2.json();
+check("discovery import inserts normalized item", imp2.status === 200 && impb.ok && impb.inserted === 1 && env._discovery.length === 2, JSON.stringify(impb));
+const more2 = await (await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1?more=1&channel=recommend&limit=1&before=999"), env)).json();
+check("?more&before pages to older discovery", more2.items.length === 1 && more2.items[0].id === 998, JSON.stringify(more2.items?.map((i) => i.id)));
 
 console.log((fail ? "feed-v1: " + fail + " FAIL, " : "feed-v1: ") + pass + " PASS");
 process.exit(fail ? 1 : 0);

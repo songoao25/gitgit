@@ -243,6 +243,55 @@
       }
     }
 
+    /* Pull-to-refresh / infinite-scroll discovery page. Stateless: the
+       caller owns the cursor (before = oldest seq already consumed). */
+    async function fetchMore(opts) {
+      opts = opts || {};
+      if (!fetchImpl) return { ok: false, unavailable: true, error: "unavailable", items: [] };
+      var channel = String(opts.channel || "recommend");
+      if (!/^[a-z0-9+#.-]{1,24}$/.test(channel)) return { ok: false, error: "bad_channel", items: [] };
+      var limit = Math.max(1, Math.min(24, Number(opts.limit) || 12));
+      var before = opts.before;
+      if (before != null && before !== "") before = Number(before); else before = null;
+      if (before != null && (!Number.isSafeInteger(before) || before <= 0)) before = null;
+      var timeoutMs = opts.timeoutMs || REQUEST_TIMEOUT_MS;
+      var outerSignal = opts.signal;
+      var url = apiBase + "?more=1&channel=" + encodeURIComponent(channel) + "&limit=" + limit +
+        (before != null ? "&before=" + encodeURIComponent(String(before)) : "");
+      var ctl = new AbortController();
+      var timedOut = false;
+      var timerId = setTimer(function () { timedOut = true; try { ctl.abort(); } catch (e) {} }, Math.max(500, timeoutMs));
+      var onAbort = function () { try { ctl.abort(); } catch (e) {} };
+      if (outerSignal) {
+        if (outerSignal.aborted) { clearTimer(timerId); return { ok: false, error: "aborted", items: [] }; }
+        if (outerSignal.addEventListener) outerSignal.addEventListener("abort", onAbort, { once: true });
+      }
+      try {
+        var res = await fetchImpl(url, {
+          method: "GET", cache: "no-store", credentials: "omit",
+          headers: { "x-gitgit-fetch": "1", "Accept": "application/json" },
+          signal: ctl.signal,
+        });
+        if (!res.ok) {
+          try { await res.json(); } catch (e1) {}
+          return { ok: false, status: res.status, error: res.status === 429 ? "rate_limited" : (res.status === 404 || res.status === 503 ? "unavailable" : "http_" + res.status), unavailable: res.status === 404 || res.status === 503, items: [] };
+        }
+        var raw = null;
+        try { raw = await res.json(); } catch (e2) { return { ok: false, error: "bad_payload", items: [] }; }
+        if (!raw || raw.schema !== 1 || !Array.isArray(raw.items)) return { ok: false, error: "bad_payload", items: [] };
+        var items = [];
+        for (var i = 0; i < raw.items.length; i++) if (validItem(raw.items[i])) items.push(raw.items[i]);
+        var nb = raw.next_before;
+        if (nb != null && (!Number.isSafeInteger(Number(nb)) || Number(nb) <= 0)) nb = null;
+        return { ok: true, items: items, next_before: nb == null ? null : Number(nb), revision: raw.revision, stale: !!raw.stale, channel: channel };
+      } catch (e) {
+        return { ok: false, error: timedOut ? "timeout" : ((e && e.code) || "network"), items: [] };
+      } finally {
+        clearTimer(timerId);
+        if (outerSignal && outerSignal.removeEventListener) outerSignal.removeEventListener("abort", onAbort);
+      }
+    }
+
     async function runCheck(opts) {
       opts = opts || {};
       var manual = !!opts.manual;
@@ -408,6 +457,7 @@
     }
     return {
       init: init, boot: boot, start: start, stop: stop, check: check, refreshNow: refreshNow,
+      fetchMore: fetchMore,
       getState: getState, getItems: getItems,
       /* test hooks */
       _scheduleNow: function (ms) { clear(); timer = setTimer(tick, ms == null ? 0 : ms); },
@@ -446,6 +496,7 @@
     stop: function () { return getDefault().stop(); },
     check: function (o) { return getDefault().check(o); },
     refreshNow: function (o) { return getDefault().refreshNow(o); },
+    fetchMore: function (o) { return getDefault().fetchMore(o); },
     getState: function () { return getDefault().getState(); },
     getItems: function () { return getDefault().getItems(); },
   };

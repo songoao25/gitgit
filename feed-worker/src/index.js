@@ -24,6 +24,10 @@ const FRESH_PER_PAGE = 10;
 const FRESH_MAX = 24;
 const POOL_MIN_ITEMS = 50;
 const UPSTREAM_TIMEOUT_MS = 8000;
+const DISCOVERY_CAP = 6000;       /* enough for hundreds of fresh pulls */
+const HARVEST_MAX_NEW = 24;       /* normalize/insert cap per cron tick (free CPU) */
+const HARVEST_PER_PAGE = 100;
+const HARVEST_MAX_PAGE = 3;
 
 const FEED_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -51,6 +55,28 @@ export function parseSince(url) {
   if (!Number.isSafeInteger(n)) return { ok: false };
   return { ok: true, since: n };
 }
+/* Pull-to-refresh / infinite-scroll cursor: GET /api/feed/v1?more=1
+   &channel=recommend&limit=12&before=<seq>. Unknown params are rejected. */
+export function parseMore(url) {
+  const keys = [...url.searchParams.keys()];
+  const allowed = new Set(["more", "channel", "limit", "before"]);
+  if (!keys.includes("more") || url.searchParams.get("more") !== "1") return { ok: false };
+  for (const k of keys) if (!allowed.has(k)) return { ok: false };
+  const channel = url.searchParams.get("channel") || "recommend";
+  if (!/^[a-z0-9+#.-]{1,24}$/.test(channel)) return { ok: false };
+  const limitRaw = url.searchParams.get("limit");
+  const limit = limitRaw == null ? 12 : Number(limitRaw);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 24) return { ok: false };
+  const beforeRaw = url.searchParams.get("before");
+  let before = null;
+  if (beforeRaw != null && beforeRaw !== "") {
+    if (!/^\d{1,12}$/.test(beforeRaw)) return { ok: false };
+    before = Number(beforeRaw);
+    if (!Number.isSafeInteger(before)) return { ok: false };
+  }
+  return { ok: true, channel, limit, before };
+}
+
 function json(body, status = 200, extra = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -118,6 +144,143 @@ export function makeFreshItems(rawLists, prevItems, poolIds) {
   }
   const items = [...byId.values()].filter((it) => !poolIds.has(String(it.id))).slice(0, FRESH_MAX);
   return { items, hash: freshContentHash(items) };
+}
+
+/* Rotating GitHub searches for the discovery corpus. One search per minute
+   (plus the two live fresh searches) stays under GitHub's anonymous search
+   quota; pages 1..3 of each query are walked so newer repos surface again
+   within about a hour while a deep backlog stays available for pull refresh. */
+export function harvestQueriesFor(now = Date.now()) {
+  const iso = (d) => new Date(now - d * 864e5).toISOString().slice(0, 10);
+  return [
+    { q: `created:>${iso(2)} stars:>50`, sort: "stars" },
+    { q: `created:>${iso(7)} stars:>100`, sort: "stars" },
+    { q: `pushed:>${iso(1)} stars:>50`, sort: "updated" },
+    { q: `pushed:>${iso(2)} stars:>100`, sort: "updated" },
+    { q: `created:>${iso(14)} stars:>100`, sort: "stars" },
+    { q: `pushed:>${iso(3)} stars:>200`, sort: "updated" },
+    { q: `created:>${iso(30)} stars:>50`, sort: "stars" },
+    { q: `pushed:>${iso(7)} stars:>100`, sort: "stars" },
+    { q: `topic:ai-agent stars:>30 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `topic:llm stars:>50 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `topic:mcp stars:>20 pushed:>${iso(30)}`, sort: "updated" },
+    { q: `topic:cli stars:>50 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `topic:self-hosted stars:>30 pushed:>${iso(60)}`, sort: "stars" },
+    { q: `topic:developer-tools stars:>50 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `topic:productivity stars:>50 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `topic:game stars:>50 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `topic:emulator stars:>30 pushed:>${iso(60)}`, sort: "stars" },
+    { q: `topic:automation stars:>50 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `language:Python stars:>50 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `language:TypeScript stars:>50 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `language:Rust stars:>30 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `language:Go stars:>30 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `language:C++ stars:>50 pushed:>${iso(30)}`, sort: "stars" },
+    { q: `stars:20..200 created:>${iso(20)}`, sort: "updated" },
+    { q: `stars:100..1000 pushed:>${iso(2)}`, sort: "updated" },
+    { q: `stars:50..500 pushed:>${iso(5)}`, sort: "updated" },
+  ];
+}
+
+/* One harvest step: fetch the next search page, normalize only repos that are
+   not already in the pool/fresh/discovery, and append to the discovery table.
+   All failures are contained here: discovery is supplementary and must never
+   make the live feed stale or fail the sync. */
+export async function harvestStep(env, meta, prevRows, now = Date.now()) {
+  const nowIso = new Date(now).toISOString();
+  const queries = harvestQueriesFor(now);
+  let cursor = { qi: 0, page: 1 };
+  try {
+    const row = await env.DB.prepare("SELECT value FROM feed_v1_harvest WHERE key = 'cursor'").first();
+    if (row && row.value) {
+      const parsed = JSON.parse(row.value);
+      if (Number.isInteger(parsed.qi) && parsed.qi >= 0 && parsed.qi < queries.length &&
+          Number.isInteger(parsed.page) && parsed.page >= 1 && parsed.page <= HARVEST_MAX_PAGE)
+        cursor = { qi: parsed.qi, page: parsed.page };
+    }
+  } catch { /* first run / table not migrated yet */ }
+  let count = 0;
+  try {
+    const row = await env.DB.prepare("SELECT count(*) AS n FROM feed_v1_discovery").first();
+    count = Number(row && row.n) || 0;
+  } catch { return { added: 0, count: 0, error: "discovery table unavailable" }; }
+  if (count >= DISCOVERY_CAP) return { added: 0, count, skipped: true };
+
+  const { q, sort } = queries[cursor.qi];
+  let repos = [];
+  try {
+    const headers = { "User-Agent": "gitgit-feed/1.0", "Accept": "application/vnd.github+json" };
+    if (env.GITHUB_TOKEN) headers.Authorization = "Bearer " + env.GITHUB_TOKEN;
+    const params = new URLSearchParams({ q, sort: sort || "stars", order: "desc",
+      per_page: String(HARVEST_PER_PAGE), page: String(cursor.page) });
+    const res = await fetch("https://api.github.com/search/repositories?" + params, {
+      headers, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (Array.isArray(data && data.items)) repos = data.items;
+    }
+  } catch { repos = []; }
+
+  const advance = (repos.length >= HARVEST_PER_PAGE && cursor.page < HARVEST_MAX_PAGE)
+    ? { qi: cursor.qi, page: cursor.page + 1 }
+    : { qi: (cursor.qi + 1) % queries.length, page: 1 };
+
+  if (!repos.length) {
+    try {
+      await env.DB.prepare("INSERT INTO feed_v1_harvest (key, value) VALUES ('cursor', ?) " +
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(advance)).run();
+    } catch { /* ignore */ }
+    return { added: 0, count, query: q, page: cursor.page };
+  }
+
+  const poolIds = new Set();
+  try { for (const id of JSON.parse((meta && meta.pool_ids) || "[]")) poolIds.add(String(id)); } catch { /* ignore */ }
+  const freshIds = new Set((prevRows || []).map((r) => String(r.id)));
+  const rawById = new Map();
+  for (const repo of repos) {
+    if (!repo || repo.id == null || !repo.full_name) continue;
+    const key = String(repo.id);
+    if (!rawById.has(key)) rawById.set(key, repo);
+  }
+  const ids = [...rawById.keys()];
+  const existing = new Set();
+  for (let i = 0; i < ids.length; i += 40) {
+    const chunk = ids.slice(i, i + 40);
+    try {
+      const { results } = await env.DB.prepare(
+        "SELECT id FROM feed_v1_discovery WHERE id IN (" + chunk.map(() => "?").join(",") + ")"
+      ).bind(...chunk).all();
+      for (const row of results || []) existing.add(String(row.id));
+    } catch { /* ignore */ }
+  }
+  const newItems = [];
+  for (const [key, repo] of rawById) {
+    if (newItems.length >= HARVEST_MAX_NEW) break;
+    if (poolIds.has(key) || freshIds.has(key) || existing.has(key)) continue;
+    let it = null;
+    try { it = buildFreshItem(repo, null); } catch { it = null; }
+    if (!it || it.id == null || !it.full_name) continue;
+    /* quality gate: low-fork/empty-description new repos are mostly
+       auto-generated noise; keep the pull-refresh stream worth reading */
+    if ((Number(it.stars) || 0) < 80 || (Number(it.forks) || 0) < 5 ||
+        !it.description || String(it.description).trim().length < 12) continue;
+    if (newItems.some((x) => String(x.id) === key || x.full_name === it.full_name)) continue;
+    newItems.push(it);
+  }
+  if (newItems.length) {
+    try {
+      await env.DB.batch(newItems.map((it) => env.DB.prepare(
+        "INSERT OR IGNORE INTO feed_v1_discovery (id, full_name, channels, body, discovered_at) VALUES (?,?,?,?,?)"
+      ).bind(String(it.id), it.full_name, JSON.stringify(it.channels || []), JSON.stringify(it), nowIso)));
+      count += newItems.length;
+    } catch (e) { /* quota/table issue must not break sync */ }
+  }
+  try {
+    await env.DB.prepare("INSERT INTO feed_v1_harvest (key, value) VALUES ('cursor', ?) " +
+      "ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(advance)).run();
+  } catch { /* ignore */ }
+  return { added: newItems.length, count, query: q, page: cursor.page };
 }
 
 /* ---------- D1 / KV helpers ---------- */
@@ -405,7 +568,11 @@ export async function sync(env, opts = {}) {
     last_error: stale ? (freshStale ? "fresh failed" : (pool.error || "pool failed")) : null,
   };
   await saveMeta(env, meta);
-  return { ok: true, revision, poolChanged, freshChanged, stale };
+  let harvest = null;
+  try {
+    harvest = await harvestStep(env, { pool_ids: meta.pool_ids }, prevRows, now);
+  } catch (e) { harvest = { error: String(e).slice(0, 120) }; }
+  return { ok: true, revision, poolChanged, freshChanged, stale, harvest };
 }
 
 /* ---------- HTTP handlers ---------- */
@@ -535,6 +702,84 @@ async function handleV1(request, env) {
   } });
 }
 
+async function handleMore(url, env) {
+  const parsed = parseMore(url);
+  if (!parsed.ok) return json({ error: "bad param" }, 400);
+  let meta;
+  try { meta = await loadMeta(env); } catch { meta = null; }
+  if (!meta || !meta.revision) return json({ error: "feed unavailable" }, 503);
+  const poolIds = new Set();
+  try { for (const id of JSON.parse(meta.pool_ids || "[]")) poolIds.add(String(id)); } catch { /* ignore */ }
+  const fetchLimit = Math.min(40, parsed.limit + 16);
+  let rows = [];
+  try {
+    const like = '%"' + parsed.channel + '"%';
+    const stmt = parsed.before == null
+      ? env.DB.prepare("SELECT seq, id, body FROM feed_v1_discovery WHERE channels LIKE ? ORDER BY seq DESC LIMIT ?").bind(like, fetchLimit)
+      : env.DB.prepare("SELECT seq, id, body FROM feed_v1_discovery WHERE seq < ? AND channels LIKE ? ORDER BY seq DESC LIMIT ?").bind(parsed.before, like, fetchLimit);
+    const r = await stmt.all();
+    rows = r.results || [];
+  } catch {
+    return json({ error: "feed unavailable" }, 503);
+  }
+  const items = [];
+  let lastSeq = null;
+  for (const row of rows) {
+    lastSeq = Number(row.seq);
+    if (poolIds.has(String(row.id))) continue;
+    let it = null;
+    try { it = publicItem(JSON.parse(row.body)); } catch { it = null; }
+    if (!it || it.id == null || !it.full_name) continue;
+    items.push(it);
+    if (items.length >= parsed.limit) break;
+  }
+  /* If we scanned fewer rows than the window there are no older rows left.
+     Otherwise hand back the oldest scanned seq as the next cursor, even when
+     pool-overlap filtering returned fewer items, so the client can continue. */
+  const exhausted = rows.length < fetchLimit;
+  const next_before = exhausted ? null : lastSeq;
+  const body = {
+    schema: 1, revision: meta.revision, generated_at: meta.generated_at,
+    checked_at: meta.checked_at, stale: !!meta.stale, channel: parsed.channel,
+    items, next_before,
+  };
+  return new Response(JSON.stringify(body), { headers: {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "access-control-allow-origin": "*",
+  } });
+}
+
+async function handleDiscoveryImport(request, env) {
+  const want = env.FEED_ADMIN_KEY || "";
+  const got = request.headers.get("x-feed-admin") || "";
+  if (!want || got.length !== want.length || got !== want) return json({ error: "not found" }, 404);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const items = Array.isArray(body && body.items) ? body.items : null;
+  if (!items || items.length > 500) return json({ error: "bad items" }, 400);
+  const nowIso = new Date().toISOString();
+  let inserted = 0;
+  try {
+    for (let i = 0; i < items.length; i += 40) {
+      const stmts = [];
+      for (const it of items.slice(i, i + 40)) {
+        if (!it || it.id == null || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(String(it.full_name || ""))) continue;
+        if (!Array.isArray(it.channels) || !it.channels.includes("recommend")) continue;
+        stmts.push(env.DB.prepare(
+          "INSERT OR IGNORE INTO feed_v1_discovery (id, full_name, channels, body, discovered_at) VALUES (?,?,?,?,?)"
+        ).bind(String(it.id), it.full_name, JSON.stringify(it.channels), JSON.stringify(it), nowIso));
+      }
+      if (!stmts.length) continue;
+      const rs = await env.DB.batch(stmts);
+      for (const r of rs || []) inserted += Number(r && r.meta && r.meta.changes) || 0;
+    }
+  } catch (e) {
+    return json({ ok: false, error: String(e).slice(0, 200), inserted }, 500);
+  }
+  return json({ ok: true, received: items.length, inserted });
+}
+
 async function handleRefresh(request, env) {
   /* Operator-triggered sync (secret header). Used for first boot / catch-up
      after a deploy; the cron trigger remains the normal automatic path. */
@@ -555,12 +800,18 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/feed/v1/refresh") {
       return handleRefresh(request, env);
     }
+    if (request.method === "POST" && url.pathname === "/api/feed/v1/discovery-import") {
+      return handleDiscoveryImport(request, env);
+    }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return json({ error: "method not allowed" }, 405, { allow: "GET, HEAD" });
     }
     if (url.pathname === "/feed.json") return handleFeed(request, env);
     if (url.pathname === "/api/fresh") return handleFresh(request, env);
-    if (url.pathname === "/api/feed/v1") return handleV1(request, env);
+    if (url.pathname === "/api/feed/v1") {
+      if (url.searchParams.get("more") === "1") return handleMore(url, env);
+      return handleV1(request, env);
+    }
     return json({ error: "not found" }, 404);
   },
   async scheduled(_event, env, ctx) {

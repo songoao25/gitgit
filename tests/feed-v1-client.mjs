@@ -194,5 +194,26 @@ await timers6.runNext();
 await new Promise((r) => setTimeout(r, 80));
 check("network failure keeps healthy state", before6 === 1 && c6.getState().revision === 1 && c6.getState().items.length === 1);
 
+/* ---- 7. pull-to-refresh discovery page (fetchMore) ---- */
+const fetchM = makeFetch((url) => {
+  if (url.includes("before=45")) return { body: { schema: 1, revision: 5, generated_at: iso(1790000000000), checked_at: iso(1790000000000), stale: false, channel: "recommend", items: [item(11)], next_before: null } };
+  if (url.includes("more=1")) return { body: { schema: 1, revision: 5, generated_at: iso(1790000000000), checked_at: iso(1790000000000), stale: false, channel: "recommend", items: [item(10), item(11)], next_before: 45 } };
+  return { body: snap(5, [item(1)]) };
+});
+const cM = v1.createFeedV1({ fetch: fetchM, storage: null, alwaysVisible: true, alwaysOnline: true });
+const m1 = await cM.fetchMore({ channel: "recommend", limit: 7, timeoutMs: 1000 });
+check("fetchMore asks discovery page with channel/limit", m1.ok && fetchM.calls[0].url === "/api/feed/v1?more=1&channel=recommend&limit=7", fetchM.calls[0]?.url);
+check("fetchMore returns items + next cursor", m1.items.length === 2 && m1.items[0].id === 10 && m1.next_before === 45, JSON.stringify(m1));
+const m2 = await cM.fetchMore({ channel: "recommend", limit: 7, before: 45, timeoutMs: 1000 });
+check("fetchMore passes before cursor", m2.ok && fetchM.calls[1].url.includes("before=45") && m2.items.length === 1 && m2.next_before === null, fetchM.calls[1]?.url);
+const fetchBad = makeFetch(() => ({ body: { schema: 1, revision: 2, items: [{ id: "x", full_name: "bad" }] }, status: 200 }));
+const cBad = v1.createFeedV1({ fetch: fetchBad, storage: null, alwaysVisible: true, alwaysOnline: true });
+const mBad = await cBad.fetchMore({ channel: "recommend", limit: 3, timeoutMs: 1000 });
+check("fetchMore drops invalid items", mBad.ok && mBad.items.length === 0, JSON.stringify(mBad));
+const fetch429 = makeFetch(() => ({ body: { error: "rate" }, status: 429 }));
+const c429 = v1.createFeedV1({ fetch: fetch429, storage: null, alwaysVisible: true, alwaysOnline: true });
+const m429 = await c429.fetchMore({ channel: "recommend", limit: 3, timeoutMs: 1000 });
+check("fetchMore reports rate limit without throwing", m429.ok === false && m429.error === "rate_limited" && Array.isArray(m429.items), JSON.stringify(m429));
+
 console.log((fail ? "feed-v1-client: " + fail + " FAIL, " : "feed-v1-client: ") + pass + " PASS");
 process.exit(fail ? 1 : 0);
