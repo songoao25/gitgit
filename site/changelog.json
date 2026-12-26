@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v381",
+          "items": {
+            "zh": [
+              "浅色主题下个人主页「关注」按钮文字恢复可见；320px 窄屏「GitHub 主页」按钮不再折成两行。"
+            ],
+            "en": [
+              "Follow button text is visible again in the light theme; the GitHub button no longer wraps to two lines at 320px."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v380",
           "items": {
             "zh": [
