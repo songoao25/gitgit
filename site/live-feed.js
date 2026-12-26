@@ -18,6 +18,7 @@
   var SEEN_CAP = 6000;
   var SEEN_KEY = "gitgit:liveSeenV1";
   var CURSOR_KEY = "gitgit:liveCursorV2";
+  var QUEUE_KEY = "gitgit:liveQueueV1";
   var CHANNEL_CAP = 32;
   var DEFAULT_TIMEOUT = 5000;
 
@@ -232,6 +233,24 @@
         }
       } catch (e) { /* private mode or invalid cursor */ }
     })();
+    (function loadQueues() {
+      if (!store || typeof store.getItem !== "function") return;
+      try {
+        var data = JSON.parse(store.getItem(QUEUE_KEY) || "{}");
+        for (var k of Object.keys(data).slice(-CHANNEL_CAP)) {
+          var arr = Array.isArray(data[k]) ? data[k].filter(function (x) { return x && validFullName(x.full_name) && !state.seenSet.has(x.full_name); }).slice(0, QUEUE_CAP) : [];
+          if (arr.length) state.buffers.set(k, { queue: arr, names: new Set(arr.map(function (x) { return x.full_name; })) });
+        }
+      } catch (e) { /* invalid persisted queue */ }
+    })();
+    function persistQueues() {
+      if (!store || typeof store.setItem !== "function") return;
+      try {
+        var out = {};
+        state.buffers.forEach(function (buf, k) { if (buf.queue.length) out[k] = buf.queue.slice(0, QUEUE_CAP); });
+        store.setItem(QUEUE_KEY, JSON.stringify(out));
+      } catch (e) { /* quota: in-memory only */ }
+    }
     function persistCursors() {
       if (!store || typeof store.setItem !== "function") return;
       try {
@@ -284,6 +303,7 @@
       }
       buf.queue = next.slice(0, QUEUE_CAP);
       buf.names = new Set(buf.queue.map(function (x) { return x.full_name; }));
+      persistQueues();
       return incoming.map(function (x) { return x.full_name; });
     }
     function fetchWithTimeout(url, headers, timeoutMs) {
@@ -345,6 +365,15 @@
       var proxyFirst = opts.proxyFirst != null ? !!opts.proxyFirst : defaultProxyFirst;
       var queueFirst = !!opts.queueFirst;
       var buf = channelBuffer(channel);
+      if (!queueFirst) {
+        var st0 = channelState(channel);
+        /* Cross-day explicit refresh must query the current latest window,
+           not keep walking yesterday's closed historical windows. Same-day
+           refresh keeps advancing the cursor; scroll (queueFirst) never resets. */
+        if (isoDaysAgo(st0.anchor, 0) !== isoDaysAgo(now(), 0)) {
+          st0.anchor = now(); st0.step = 0; st0.page = 1; persistCursors();
+        }
+      }
       var freshNames = new Set();
       var attempts = 0, hadLive = false, rateLimited = false, retryAfterSec = 0, lastSource = null, err = null, lastRate = null;
       var maxReq = opts.maxRequests || (queueFirst ? 1 : 3);
@@ -393,6 +422,7 @@
       }
       buf.queue = kept;
       buf.names = new Set(kept.map(function (x) { return x.full_name; }));
+      persistQueues();
       if (newlySeen.length) persistSeen();
       if (items.length) {
         return { ok: true, items: items, source: lastSource || "queue", rateLimited: !!rateLimited, retryAfterSec: rateLimited ? Math.max(5, Math.ceil((state.cooldownUntil - now()) / 1000)) : 0, attempts: attempts, seenSize: state.seenSet.size };
@@ -406,7 +436,7 @@
       return { seen: state.seenSet.size, queue: Array.from(state.buffers.values()).reduce(function (n,b) { return n+b.queue.length; }, 0), channels: JSON.parse(JSON.stringify(state.channels)), cooldownUntil: state.cooldownUntil };
     }
     function reset() {
-      state.channels = Object.create(null); state.buffers.clear(); state.cooldownUntil = 0; persistCursors();
+      state.channels = Object.create(null); state.buffers.clear(); state.cooldownUntil = 0; persistCursors(); persistQueues();
     }
     return { pull: pull, getStats: getStats, _reset: reset };
   }
