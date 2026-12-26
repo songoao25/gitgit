@@ -7,7 +7,7 @@ import {
   ghFetch, makeSessionCookie,
   oauthCookie, legacyOauthCookieClear, legacySessionCookieClear, REDIRECT_URI,
   secretConfig, makeDeadline, HANDLER_BUDGET_MS, chargeIp,
-  readOauthSlots, sealOauthSlots,
+  readOauthSlots, sealOauthSlots, grantPolicy,
 } from "../../_lib/session.js";
 import { countEventOnce } from "../../_lib/stats.js";
 
@@ -83,7 +83,7 @@ export async function onRequestGet(ctx) {
   payload["client_" + "secret"] = env.GITHUB_CLIENT_SECRET;
 
   const deadline = makeDeadline(HANDLER_BUDGET_MS.callback); /* v191 shared */
-  let tokenData;
+  let tokenData; let grant = { scopes: [] };
   try {
     /* v228 token exchange retry: one retry on network throw / 5xx
        (CN->github.com path + GitHub blips killed whole logins as
@@ -121,18 +121,18 @@ export async function onRequestGet(ctx) {
        follow/notifications fail later as unexplained 403s.
        Checked before the /user fetch so a bad grant burns no
        further upstream. */
-    const granted = new Set(
-      (typeof tokenData.scope === "string" ? tokenData.scope : "")
-        .split(/[,\s]+/).filter(Boolean));
-    /* v228 notifications is NOT login-critical: requiring it killed
-       whole logins (reason=token) for grants GitHub issued without
-       it; notification centre degrades/re-prompts on its own.
-       Core = star/fork (public_repo) + follow (user:follow). */
-    const scopeOk =
-      (granted.has("public_repo") || granted.has("repo")) &&
-      (granted.has("user:follow") || granted.has("user"));
-    if (!granted.has("notifications") && !granted.has("repo"))
+    /* Grant must satisfy the current scope policy exactly: core
+       scopes present AND no excess. Legacy broad grants (repo,
+       user, admin:*) no longer imply the core — they are rejected
+       as reason=scope so the user revokes the old authorization
+       in GitHub settings and re-authorizes with the minimal set.
+       v228: notifications stays optional (degrades, not death). */
+    grant = grantPolicy(tokenData.scope);
+    const scopeOk = grant.ok;
+    if (!grant.scopes.includes("notifications"))
       console.log("oauth grant without notifications scope (login continues)");
+    if (grant.excess.length)
+      console.log("oauth grant outside scope policy (login refused)");
     const tokenOk = typeof tokenData.access_token === "string" &&
       tokenData.access_token.length >= 10 &&
       tokenData.access_token.length <= 512 &&
@@ -197,6 +197,7 @@ export async function onRequestGet(ctx) {
     avatar: typeof me.avatar_url === "string" && me.avatar_url.length <= 512
       ? me.avatar_url : "",
     uid: me.id,
+    scopes: grant.scopes,
     refresh,
     token_exp: expiresIn
       ? Math.floor(Date.now() / 1000) + expiresIn : undefined,

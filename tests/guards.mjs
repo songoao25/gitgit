@@ -68,7 +68,7 @@ check("sameOrigin gate present", session.includes("export function sameOrigin"))
 check("session cookie host-prefixed httpOnly", /__Host-/.test(session) && /HttpOnly/i.test(session));
 // OAuth scopes: exact allowlist, sensitive scopes never bundled into login
 {
-  const block = (session.match(/OAUTH_SCOPE = \[([\s\S]*?)\]\.join/) || [])[1] || "";
+  const block = (session.match(/OAUTH_SCOPES = \[([\s\S]*?)\];/) || [])[1] || "";
   const scopes = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort();
   const want = ["gist", "notifications", "project", "public_repo", "read:org",
     "read:packages", "read:user", "repo:invite", "user:follow",
@@ -81,6 +81,10 @@ check("session cookie host-prefixed httpOnly", /__Host-/.test(session) && /HttpO
   // login copy must not claim access the scopes do not request
   const bodies = [...app.matchAll(/loginBody: "([^"]+)"/g)].map((m) => m[1]);
   check("login copy present both languages", bodies.length === 2);
+  // copy must not claim old grants vanish on their own
+  check("login copy discloses legacy grant persists",
+    bodies.some((b) => b.includes("旧权限不会自动消失")) &&
+    bodies.some((b) => b.includes("do not disappear automatically")));
   check("login copy matches minimal scopes",
     !bodies.some((b) => /完整访问权限|读写公开和私有仓库|删除仓库|修改工作流|管理组织|审计日志|Codespaces|full access|deleting|editing workflows|managing organizations|audit logs/i.test(b)));
 }

@@ -9,7 +9,7 @@ import { onRequestGet as commentsGet, onRequestPost as commentsPost }
   from "../site/functions/api/comments.js";
 import { onRequestGet as newsGet } from "../site/functions/api/news.js";
 import { extractMediaList, safeHomepage, safeAvatar, normalizeRepo } from "../site/functions/_lib/enrich.js";
-import { chargeIp, maxRetryAfter, sealJSON, getSession } from "../site/functions/_lib/session.js";
+import { chargeIp, maxRetryAfter, sealJSON, getSession, grantPolicy, sessionNeedsReauthorize } from "../site/functions/_lib/session.js";
 import { moderationVerdict } from "../site/functions/_lib/moderation.js";
 import { onRequestPost as starPost } from "../site/functions/api/star.js";
 import { onRequestPost as forkPost } from "../site/functions/api/fork.js";
@@ -418,18 +418,34 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const noNotif = await call();
   check("v228 callback no-notifications login ok",
     (noNotif.headers.get("location") || "").includes("auth=ok"));
-  /* implied superset scopes accepted; normal avatar preserved */
-  tokenData = { access_token: "gho_" + "a".repeat(36),
+  /* legacy broad grant (repo/user imply the core) is REFUSED:
+     accepting it would keep private-repo access alive under
+     minimal-scope copy. User revokes old grant, re-authorizes. */
+  tokenData = { access_token: "gho_" + "b".repeat(36),
     token_type: "bearer", scope: "repo,user,notifications" };
+  userFetches = 0;
+  const legacyRes = await call();
+  check("callback legacy broad grant refused reason=scope pre-user",
+    (legacyRes.headers.get("location") || "")
+      .includes("auth=error&reason=scope") && userFetches === 0 &&
+    !legacyRes.headers.getSetCookie().some((c) =>
+      c.startsWith("__Host-gg_session=") &&
+      !c.startsWith("__Host-gg_session=;")));
+  /* minimal grant logs in, avatar kept, granted scopes sealed */
+  tokenData = { access_token: "gho_" + "b".repeat(36),
+    token_type: "bearer", scope: fullScope };
   const okRes = await call();
   const sessCookie = okRes.headers.getSetCookie()
     .find((c) => c.startsWith("__Host-gg_session="));
   const sess = sessCookie && await getSession(env, new Request(
     "https://gitgit.songsong.win/",
     { headers: { Cookie: sessCookie.split(";")[0] } }));
-  check("audit callback implied scopes ok, avatar kept",
+  check("callback minimal grant ok, avatar + scopes sealed",
     (okRes.headers.get("location") || "").includes("auth=ok") &&
-    sess?.avatar === meData.avatar_url);
+    sess?.avatar === meData.avatar_url &&
+    JSON.stringify(sess?.scopes) === JSON.stringify(
+      ["public_repo", "read:user", "user:follow", "notifications"]) &&
+    sessionNeedsReauthorize(sess) === false);
   /* over-long avatar dropped, login still succeeds, cookie small */
   meData = { login: "someone", id: 424242,
     avatar_url: "https://example.com/" + "a".repeat(2000) };
@@ -460,6 +476,79 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     okCount >= 230 && okCount <= 320 &&
     (last.headers.get("location") || "").includes("auth=error&reason=rate") &&
     Number(last.headers.get("retry-after")) > 0);
+}
+
+/* scope policy: legacy grant migration closure (DOT-REVIEW #52) */
+{
+  check("grantPolicy minimal ok, optional may be absent",
+    grantPolicy("public_repo,user:follow").ok === true);
+  check("grantPolicy legacy broad excess named",
+    grantPolicy("repo,user,notifications").ok === false &&
+    grantPolicy("public_repo,user:follow,admin:org").excess
+      .includes("admin:org"));
+  check("grantPolicy missing core not ok",
+    grantPolicy("read:user,notifications").ok === false);
+  /* old session without sealed scopes -> me flags reauthorize;
+     current minimal session -> no flag (identity fast path) */
+  const legacyCookie = (await makeSessionCookie(env, {
+    token: "tok-legacy-session-0123456789", login: "someone",
+    avatar: "", uid: 424260 })).split(";")[0];
+  const currentCookie = (await makeSessionCookie(env, {
+    token: "tok-current-session-0123456789", login: "someone",
+    avatar: "", uid: 424261,
+    scopes: ["public_repo", "read:user", "user:follow"] })).split(";")[0];
+  const idReq = (cookie, ip) => meGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/me?mode=identity",
+    { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": ip,
+        Cookie: cookie } }) });
+  const legacyMe = await (await idReq(legacyCookie, "198.51.107.1")).json();
+  const currentMe = await (await idReq(currentCookie, "198.51.107.2")).json();
+  check("me flags legacy session reauthorize_required",
+    legacyMe.user?.login === "someone" &&
+    legacyMe.reauthorize_required === true &&
+    currentMe.reauthorize_required === false);
+  /* refresh returning a legacy broad grant kills the session
+     (re-authorize), never keeps private access alive */
+  const expiringLegacy = (await makeSessionCookie(env, {
+    token: "tok-refresh-legacy-0123456789", login: "someone",
+    avatar: "", uid: 424262, refresh: "refresh-legacy-token",
+    scopes: ["public_repo", "user:follow"],
+    token_exp: Math.floor(Date.now() / 1000) + 300 })).split(";")[0];
+  globalThis.fetch = async (url) => String(url).includes("access_token")
+    ? new Response(JSON.stringify({
+        access_token: "gho_" + "c".repeat(36), token_type: "bearer",
+        refresh_token: "refresh-legacy-token-2", expires_in: 28800,
+        scope: "repo,user,notifications" }),
+        { status: 200, headers: { "Content-Type": "application/json" } })
+    : new Response(JSON.stringify({ login: "someone", id: 424262,
+        avatar_url: "" }), { status: 200,
+        headers: { "Content-Type": "application/json" } });
+  const refreshMe = await meGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/me",
+    { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": "198.51.107.3",
+        Cookie: expiringLegacy } }) });
+  check("refresh legacy broad grant -> session dead, re-authorize",
+    (await refreshMe.json()).user === null);
+  /* device poll with legacy broad grant refused as scope */
+  globalThis.fetch = async (url) => String(url).includes("access_token")
+    ? new Response(JSON.stringify({
+        access_token: "tok-device-legacy-0123456789",
+        token_type: "bearer", scope: "repo,user,notifications" }),
+        { status: 200, headers: { "Content-Type": "application/json" } })
+    : new Response(JSON.stringify({ login: "someone", id: 424263,
+        avatar_url: "" }), { status: 200,
+        headers: { "Content-Type": "application/json" } });
+  const devLegacy = await devicePost({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/device",
+    { method: "POST", headers: { "Content-Type": "application/json",
+        "x-gitgit-fetch": "1", "cf-connecting-ip": "198.51.107.4" },
+      body: JSON.stringify({ action: "poll",
+        device_code: "devcode-legacy-0123456789" }) }) });
+  check("device legacy broad grant refused scope, no session",
+    devLegacy.status === 502 &&
+    (await devLegacy.json()).error === "scope" &&
+    !devLegacy.headers.getSetCookie().some((c) =>
+      c.startsWith("__Host-gg_session=") && c.length > 60));
 }
 
 /* audit 7 public coalesce never evicts in-flight (comments+news) */

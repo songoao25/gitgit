@@ -13,6 +13,7 @@ import {
   legacySessionCookieClear, SESSION_MAX_AGE, strictQuery, privateGetAllowed,
   secretConfig, notConfigured, coalescePrivate, tokenSlot,
   makeDeadline, HANDLER_BUDGET_MS, isRateLimited, retryAfterSeconds, refreshSessionToken, attachGate,
+  sessionNeedsReauthorize,
 } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
@@ -35,6 +36,7 @@ export async function onRequestGet({ request, env }) {
   if (q.get("mode") === "identity")
     return json({ configured, identity: true,
       user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
+      reauthorize_required: sessionNeedsReauthorize(sess),
       starred: [], starred_ok: false, following: [], following_ok: false });
   /* v257 P0: refresh BEFORE coalesce — creator-only Set-Cookie
      meant joiners/replays never received the rotated cookie and
@@ -98,6 +100,7 @@ async function meResponse(env, sess, configured, refreshed) {
     configured, following: followingPart.following,
     following_ok: followingPart.ok, following_truncated: followingPart.truncated,
     user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
+    reauthorize_required: sessionNeedsReauthorize(sess),
     starred: starredPart.starred, starred_ok: starredPart.ok,
     starred_partial: starredPart.partial,
     starred_truncated: starredPart.truncated, truncated: starredPart.truncated,

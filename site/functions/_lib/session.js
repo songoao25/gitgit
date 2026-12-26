@@ -31,11 +31,40 @@ export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
    packages, and every admin:* scope (org, hooks, SSH/GPG keys).
    Private-repo or admin features, if ever added, must re-consent
    separately instead of being bundled into login. */
-export const OAUTH_SCOPE = [
+export const OAUTH_SCOPES = [
   "public_repo", "read:user", "user:follow", "notifications",
   "gist", "read:org", "repo:invite", "project",
   "write:discussion", "read:packages",
-].join(" ");
+];
+export const OAUTH_SCOPE = OAUTH_SCOPES.join(" ");
+/* Grant policy: the ACTUAL grant GitHub returns must stay inside
+   the requested allowlist. A pre-narrowing authorization can
+   still hand back legacy broad scopes (repo, user, admin:*);
+   accepting them would keep private-repo access alive while
+   the UI claims otherwise, so callback/device/refresh reject
+   any excess scope and the user re-authorizes after revoking
+   the old grant in GitHub settings. Core = star/fork + follow;
+   optional scopes may be absent without blocking login. */
+export function parseGrantScopes(value) {
+  if (Array.isArray(value))
+    return [...new Set(value.filter((s) =>
+      typeof s === "string" && /^[a-z][a-z0-9:_-]*$/i.test(s)))];
+  return [...new Set((typeof value === "string" ? value : "")
+    .split(/[,\s]+/).filter(Boolean))];
+}
+export function grantPolicy(value) {
+  const scopes = parseGrantScopes(value);
+  const excess = scopes.filter((s) => !OAUTH_SCOPES.includes(s));
+  const core = scopes.includes("public_repo") &&
+    scopes.includes("user:follow");
+  return { scopes, excess, core, ok: core && excess.length === 0 };
+}
+/* Legacy sessions sealed before scopes were recorded, or sealed
+   with excess scopes, must re-authorize; unknown is not current. */
+export function sessionNeedsReauthorize(sess) {
+  if (!sess || !Array.isArray(sess.scopes)) return true;
+  return !grantPolicy(sess.scopes).ok;
+}
 export const SESSION_MAX_AGE = 90 * 86400; /* sliding: renewed on use, see auth/me */
 export const SESSION_ABSOLUTE_MAX = 180 * 86400; /* v189 orig_iat cap: stolen cookie cannot renew forever */
 
@@ -194,7 +223,7 @@ export async function pkceChallenge(verifier) {
 
 /* ---------- session ---------- */
 export async function makeSessionCookie(env,
-  { token, login, avatar, uid, orig_iat, refresh, token_exp }) {
+  { token, login, avatar, uid, orig_iat, refresh, token_exp, scopes }) {
   const now = Math.floor(Date.now() / 1000);
   const orig = Number.isSafeInteger(orig_iat) && orig_iat <= now ? orig_iat : now;
   const exp = Math.min(now + SESSION_MAX_AGE, orig + SESSION_ABSOLUTE_MAX);
@@ -210,6 +239,11 @@ export async function makeSessionCookie(env,
        refresh is due, so the session died at access expiry. */
     ...(Number.isSafeInteger(token_exp) && token_exp > now - 180 * 86400
         ? { token_exp } : {}),
+    /* Actual granted scopes, sealed so auth/me can tell a current
+       minimal grant from a legacy broad one. Re-seals pass the
+       session object through, preserving the record. */
+    ...(Array.isArray(scopes) && scopes.length <= 32
+        ? { scopes: parseGrantScopes(scopes) } : {}),
   });
   return sessionCookie(sealed, Math.max(0, exp - now));
 }
@@ -238,7 +272,9 @@ export async function getSession(env, request) {
     refresh: typeof sess.refresh === "string" &&
       sess.refresh.length >= 10 && sess.refresh.length <= 512
       ? sess.refresh : undefined,
-    token_exp: Number.isSafeInteger(sess.token_exp) ? sess.token_exp : undefined };
+    token_exp: Number.isSafeInteger(sess.token_exp) ? sess.token_exp : undefined,
+    scopes: Array.isArray(sess.scopes) && sess.scopes.length <= 32
+      ? parseGrantScopes(sess.scopes) : undefined };
 }
 
 /* v161 upstream-failure system: ghFetch NEVER throws. A GitHub
@@ -955,6 +991,15 @@ export async function refreshSessionToken(env, sess) {
         });
         const data = await r.json().catch(() => null);
         if (r.status >= 500 && attempt === 0) continue;
+        /* A refreshed grant outside the allowlist (legacy broad
+           authorization) is not kept alive: dead -> re-authorize
+           after revoking the old grant. Missing scope field keeps
+           the previously sealed record. */
+        if (r.ok && typeof data?.scope === "string" && data.scope &&
+            grantPolicy(data.scope).excess.length) {
+          console.log("oauth refresh grant outside scope policy");
+          return { state: "dead" };
+        }
         if (r.ok && typeof data?.access_token === "string" &&
             data.access_token.length >= 10 && data.access_token.length <= 512) {
           return { state: "refreshed", token: data.access_token,
@@ -964,7 +1009,9 @@ export async function refreshSessionToken(env, sess) {
               ? data.refresh_token : sess.refresh,
             token_exp: Number.isSafeInteger(data.expires_in) &&
               data.expires_in > 0
-              ? Math.floor(Date.now() / 1000) + data.expires_in : undefined };
+              ? Math.floor(Date.now() / 1000) + data.expires_in : undefined,
+            scopes: typeof data.scope === "string" && data.scope
+              ? parseGrantScopes(data.scope) : undefined };
         }
         console.log("oauth refresh failed:", r.status,
           String(data?.error || "").slice(0, 64).replace(/[^\w.-]/g, ""));
@@ -986,6 +1033,7 @@ export async function refreshSessionToken(env, sess) {
   if (got.state === "refreshed") {
     sess.token = got.token; sess.refresh = got.refresh;
     sess.token_exp = got.token_exp;
+    if (got.scopes) sess.scopes = got.scopes;
     return { state: "refreshed", headers: [
       ["Set-Cookie", await makeSessionCookie(env, sess)],
       ["Set-Cookie", legacySessionCookieClear()]] };

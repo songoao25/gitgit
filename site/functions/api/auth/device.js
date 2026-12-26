@@ -10,7 +10,7 @@
    until then GitHub answers device_flow_disabled and the client
    falls back to the redirect flow with honest copy. */
 import {
-  json, OAUTH_SCOPE, ghFetch, makeSessionCookie,
+  json, OAUTH_SCOPE, ghFetch, makeSessionCookie, grantPolicy,
   legacySessionCookieClear, secretConfig, chargeIp,
   rateLimitedResponse, sameOrigin, readJsonBody,
 } from "../../_lib/session.js";
@@ -95,12 +95,11 @@ export async function onRequestPost(ctx) {
   if (d.error === "expired_token" || d.error === "access_denied" ||
       d.error === "device_flow_disabled")
     return json({ error: d.error }, 409);
-  /* same token/scope contract as callback.js (v228 core scopes) */
-  const granted = new Set(
-    (typeof d.scope === "string" ? d.scope : "").split(/[,\s]+/).filter(Boolean));
-  const scopeOk =
-    (granted.has("public_repo") || granted.has("repo")) &&
-    (granted.has("user:follow") || granted.has("user"));
+  /* same token/scope contract as callback.js: core scopes and
+     no excess — legacy broad grants are refused as scope so the
+     user revokes the old authorization and re-authorizes. */
+  const grant = grantPolicy(d.scope);
+  const scopeOk = grant.ok;
   const tokenOk = typeof d.access_token === "string" &&
     d.access_token.length >= 10 && d.access_token.length <= 512 &&
     /^[!-~]+$/.test(d.access_token) &&
@@ -129,7 +128,7 @@ export async function onRequestPost(ctx) {
       token: d.access_token, login: me.login,
       avatar: typeof me.avatar_url === "string" &&
         me.avatar_url.length <= 512 ? me.avatar_url : "",
-      uid: me.id, refresh,
+      uid: me.id, refresh, scopes: grant.scopes,
       token_exp: expiresIn ? Math.floor(Date.now() / 1000) + expiresIn : undefined,
     })],
     ["Set-Cookie", legacySessionCookieClear()],
