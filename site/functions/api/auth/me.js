@@ -13,6 +13,7 @@ import {
   legacySessionCookieClear, SESSION_MAX_AGE, strictQuery, privateGetAllowed,
   secretConfig, notConfigured, coalescePrivate, tokenSlot,
   makeDeadline, HANDLER_BUDGET_MS, isRateLimited, retryAfterSeconds, refreshSessionToken, attachGate,
+  sessionNeedsReauthorize,
 } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
@@ -35,12 +36,27 @@ export async function onRequestGet({ request, env }) {
   if (q.get("mode") === "identity")
     return json({ configured, identity: true,
       user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
+      reauthorize_required: sessionNeedsReauthorize(sess),
       starred: [], starred_ok: false, following: [], following_ok: false });
   /* v257 P0: refresh BEFORE coalesce — creator-only Set-Cookie
      meant joiners/replays never received the rotated cookie and
      the old refresh was already invalidated (true 掉线). Every
      caller now refreshes (single-flight inside) and attaches. */
   const refreshed = await refreshSessionToken(env, sess);
+  /* Migration: unknown/excess grant is identity-only. Return the
+     sealed identity hint + reauthorize flag WITHOUT spending the
+     old grant on starred/following/renewal legs (private data)
+     and without re-sealing/extending the legacy session. Dead
+     and kept+expired keep their existing contracts below (both
+     already read no private data); a compliant refreshed grant
+     has updated sess.scopes above and falls through normally. */
+  if (sessionNeedsReauthorize(sess) && refreshed.state !== "dead" &&
+      !(refreshed.state === "kept" && sess.token_exp &&
+        sess.token_exp <= Math.floor(Date.now() / 1000)))
+    return json({ configured, identity: true,
+      user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
+      reauthorize_required: true,
+      starred: [], starred_ok: false, following: [], following_ok: false });
   const res = await coalescePrivate(`me:${await tokenSlot(sess)}`, 30000,
     () => meResponse(env, sess, configured, refreshed),
     { uid: sess.uid, charges: [["read", 17]] });
@@ -98,6 +114,7 @@ async function meResponse(env, sess, configured, refreshed) {
     configured, following: followingPart.following,
     following_ok: followingPart.ok, following_truncated: followingPart.truncated,
     user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
+    reauthorize_required: sessionNeedsReauthorize(sess),
     starred: starredPart.starred, starred_ok: starredPart.ok,
     starred_partial: starredPart.partial,
     starred_truncated: starredPart.truncated, truncated: starredPart.truncated,

@@ -23,7 +23,8 @@ const STR = {
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
     reauthorize: "重新授权 GitHub",
-    loginBody: "绑定将向 GitHub 申请完整访问权限，包括读写公开和私有仓库、删除仓库、修改工作流、管理组织、密钥和 Webhook，以及访问个人资料、通知、项目、Gist、软件包、Codespaces 和审计日志。请在 GitHub 核对授权范围，随时可在 GitHub 设置中撤销。",
+    reauthLegacy: "你的 GitHub 授权还是旧的宽权限：请在 GitHub 设置中撤销旧授权，再点重新授权登录",
+    loginBody: "绑定将向 GitHub 申请：公开仓库的星标、复刻、Issue、PR、评论与反应，读取个人资料，关注作者，通知，Gist，组织成员只读，协作邀请，项目看板，团队讨论和查看软件包。本次授权不申请私有仓库权限；此前已授予的旧权限不会自动消失，如需清除请先在 GitHub 设置中撤销旧授权再重新登录。以后若需要更多权限，会单独请你重新授权。请在 GitHub 核对授权范围，随时可在 GitHub 设置中撤销。",
     pendingStar: (n) => `登录回来会回到这张卡片，确认后帮你星标 ${n}。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
     loginBtn: "用 GitHub 登录", loginLater: "以后再说",
@@ -53,7 +54,7 @@ const STR = {
     notInterestedDone: "好，以后少推这类",
     detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
     shareCopied: "链接已复制",
-    authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次", scope: "GitHub 授权权限不全，重新点一次登录并同意全部权限", rate: "登录的人有点多，稍等一分钟再点登录" }, authSoon: "GitHub 登录即将开放",
+    authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次", scope: "GitHub 返回的授权与当前权限范围不一致：请先在 GitHub 设置中撤销旧授权，再重新登录", rate: "登录的人有点多，稍等一分钟再点登录" }, authSoon: "GitHub 登录即将开放",
     logout: "退出登录", logoutFail: "退出没成功，还保持登录，再试一次", myStars: "我的星标", starsSearch: "搜我的星标", starsRecent: "最近星标", starsMost: "星标最多", starsUpdated: "最近更新", starsLogin: "登录后这里就是你在 GitHub 上的全部星标，能搜、能按语言筛、点开直接刷", starsCount: (n) => `共 ${n} 个`, starsTruncated: "只显示最近 300 个，更早的在 GitHub 上看", starsNoMatch: "没搜到，换个关键词", starLists: "存入星标列表", starListsTitle: "存入星标列表", starListsHint: "勾选要存入的列表。这里只往里加，移出列表去 GitHub 操作。", starListsEmpty: "你还没有星标列表，先去 GitHub 建一个，再回来存。", starListsCreate: "去 GitHub 建列表", starListsSave: "存入", starListsSaved: "已存入星标列表", starListsFail: "没存上，稍后再试", starListsLoadFail: "列表没加载出来，稍后再试", starListsReauth: "当前登录授权不够用星标列表，重新登录授权后再试。", starListsPrivate: "私有", starListsAlready: "已在列表里", loggedInAs: (u) => `已登录 @${u}`,
     aboutWhat: "gitgit 把 GitHub 做成竖刷信息流：一屏一个仓库，先用一句话和项目图片告诉你它在干啥，感兴趣再点开详情、星标或复刻。",
     aboutHow: "推荐池每小时自动更新：热门、新项目、AI、自托管等频道的仓库连同项目图片和钩子句一起备好，你的手机本地按热度、活跃度和口味排序洗牌，刷到的顺序人人不同。",
@@ -105,7 +106,8 @@ const STR = {
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
     reauthorize: "Reauthorize GitHub",
-    loginBody: "Linking requests full access, including reading, writing and deleting public and private repositories, editing workflows, managing organizations, keys and webhooks, and accessing your profile, notifications, projects, gists, packages, Codespaces and audit logs. Review permissions on GitHub. Revoke access anytime in GitHub settings.",
+    reauthLegacy: "Your GitHub grant still uses the old broad permissions — revoke it in GitHub settings, then reauthorize",
+    loginBody: "Linking asks GitHub for: starring, forking, issues, pull requests, comments and reactions on public repositories; reading your profile; following authors; notifications; gists; read-only organization membership; collaboration invites; project boards; team discussions; and viewing packages. This authorization does not request private-repository access. Permissions granted earlier do not disappear automatically — to clear them, revoke the old authorization in GitHub settings, then sign in again. If more access is ever needed, you will be asked to authorize it separately. Review permissions on GitHub. Revoke access anytime in GitHub settings.",
     pendingStar: (n) => `When you come back, you'll land on this card to confirm starring ${n}.`,
     pendingFork: (n) => `When you come back, you'll land on this card to confirm forking ${n}.`,
     loginBtn: "Sign in with GitHub", loginLater: "Later",
@@ -135,7 +137,7 @@ const STR = {
     notInterestedDone: "Got it, less like this",
     detailLoading: "Loading detail…", noSummary: "No README summary here — open it on GitHub.",
     shareCopied: "Link copied",
-    authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization", scope: "GitHub grant is missing permissions — sign in again and allow all", rate: "Too many sign-ins right now — wait a minute and retry" }, authSoon: "GitHub sign-in coming soon",
+    authOk: "Signed in — stars and forks are real now", authErr: "Sign-in failed, try again", authReason: { state: "Sign-in check expired — tap sign in again", token: "GitHub authorization didn't finish — tap sign in again", secret: "Sign-in is misconfigured on our side — try again later", user: "Couldn't load your GitHub profile — tap sign in again", denied: "You cancelled authorization", scope: "The GitHub grant does not match the current permission set — revoke the old authorization in GitHub settings, then sign in again", rate: "Too many sign-ins right now — wait a minute and retry" }, authSoon: "GitHub sign-in coming soon",
     logout: "Sign out", logoutFail: "Sign-out failed — you're still signed in, try again", myStars: "My stars", starsSearch: "Search my stars", starsRecent: "Recently starred", starsMost: "Most stars", starsUpdated: "Recently updated", starsLogin: "Sign in and this becomes all your GitHub stars — searchable, filterable, one tap to swipe", starsCount: (n) => `${n} starred`, starsTruncated: "Showing the latest 300 — older ones live on GitHub", starsNoMatch: "No match — try another keyword", starLists: "Save to star list", starListsTitle: "Save to star list", starListsHint: "Pick lists to add this repo to. Adding only here — remove it from a list on GitHub.", starListsEmpty: "You have no star lists yet. Create one on GitHub, then come back.", starListsCreate: "Create a list on GitHub", starListsSave: "Save", starListsSaved: "Saved to your star list", starListsFail: "Could not save, try again", starListsLoadFail: "Lists did not load, try again", starListsReauth: "Your current sign-in grant cannot use star lists. Sign in again to grant it.", starListsPrivate: "Private", starListsAlready: "Already in this list", loggedInAs: (u) => `Signed in as @${u}`,
     aboutWhat: "gitgit turns GitHub into a vertical feed: one repo per screen, a one-line hook and project images first, detail/star/fork when it grabs you.",
     aboutHow: "The recommendation pool refreshes hourly: hot, new, AI, self-hosted and more channels arrive with project images and hooks ready, and your phone ranks and shuffles locally by heat, activity and your taste — no two feeds alike.",
@@ -1120,6 +1122,7 @@ const auth = { state: "unknown", configured: null, user: authHint?.login ? authH
   starredUnknown: false, followingUnknown: false }; /* v200 tri-state flags */
 let authEpoch = 0, mutationEpoch = 0; /* v187 profile/auth race guard */
 let authPromise = null; let authFailAt = 0; /* v186 degraded negative cache */
+let reauthNoticeShown = false;
 let authPromiseEpoch = -1; /* v190 in-flight loadAuth identity */
 let authVerdictSeq = 0; auth.verdict = null; auth.verdictSeq = 0; /* #28 explicit per-request identity verdict */
 /* v190 single auth repaint landing: every auth mutation (echo /
@@ -1163,6 +1166,11 @@ async function loadAuth(force = false, echo = false) { /* v252 identity first, e
         if (typeof data.configured !== "boolean") continue;
         auth.configured = data.configured;
         auth.user = data.user || null;
+        /* Legacy broad grant: say so once per page load instead of
+           claiming the minimal scope set already applies. */
+        if (data.user && data.reauthorize_required && !reauthNoticeShown) {
+          reauthNoticeShown = true; toast(T.reauthLegacy);
+        }
         try { if (auth.user) localStorage.setItem("gg-auth-hint", JSON.stringify({ id: auth.user.id, login: auth.user.login, avatar: auth.user.avatar }));
           else localStorage.removeItem("gg-auth-hint"); } catch {}
         /* v177: a failed starred echo (starred_ok=false) must not
@@ -4331,6 +4339,16 @@ async function mutationFetch(url, body) {
   }, 9000);
   try {
     const res = await attempt();
+    /* Legacy/unknown grant: server refuses private mutations with
+       reauthorize_required — prompt re-login instead of a generic
+       failure. Body is cloned so callers still read the original. */
+    if (res.status === 403) {
+      const data = await res.clone().json().catch(() => null);
+      if (data?.error === "reauthorize_required") {
+        toast(T.reauthLegacy);
+        openLoginSheet(null, "reauthorize");
+      }
+    }
     if (![502, 503, 504].includes(res.status)) return res;
     await new Promise((r) => setTimeout(r, 600));
     return await attempt();
