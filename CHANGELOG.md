@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v380 · 2026-12-26
+
+一、个人主页不再横向溢出，卡片和按钮完整显示。
+二、Profile page no longer overflows horizontally; cards and buttons fit the screen.
+
 ### v374 · 2026-12-26
 
 一、桌面左下角搜索按钮和账号头像按钮统一为 40×40：搜索按钮原来 44×44，比头像大 4px；现在两钮同大、同底线，搜索图标 19px 居中；手机端不变。
