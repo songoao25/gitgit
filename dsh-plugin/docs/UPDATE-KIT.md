@@ -1,50 +1,71 @@
-# 更新路径：官方宿主优先，共享工具包兜底
+# 更新路径：默认本插件调度，宿主官方桥落盘，非托管才自更新
 
-dsh-gitgit 不再维护自己的下载/解包/替换引擎。两条路径按安装形态分开：
+dsh-gitgit 不再维护自己的下载/解包/替换引擎。更新策略与 dsh-bottom-info-bar 1.47.1 对齐，共享引擎来自 `dsh-plugin-update-kit` **v0.4.0**：默认来源 `self` 时由本插件按周期解析安装归属，宿主可管的 registry 安装交给 DSH 官方 `updateBundle` 落盘；只有宿主不能管理、且包管理器不会还原的安装才用共享自更新引擎，并受 install-owner 闸门约束。
+
+## 更新来源（`updateSource`）
+
+设置页「版本与更新」卡片的「更新来源」二选一，偏好保存在 `DSH_GITGIT_DATA_DIR/update-state.json`：
+
+| 来源 | 行为 |
+| --- | --- |
+| **本插件自动更新（`self`，默认）** | 本插件按周期解析 `resolveDshUpdateRoute` 并选择引擎：宿主可管的 registry 安装走官方桥；固定 commit Git 只读提示；非托管安装才调用自更新引擎（仍受 install-owner 闸门约束）。 |
+| **DSH 官方更新（`official`）** | 仅在宿主确实能管理当前安装时可选中（否则保存回 `self`）。停掉本插件的自动调度：不再探测版本、不自动安装；卡片只保留来源切换和「去 DSH 插件页手动更新」的说明。切回 `self` 会清除本次启动的「访问过设置页」暂缓并立即唤醒调度器（约 1.2 秒后）。 |
+
+任何来源下都不把更新暴露为 Agent 工具；`checkUpdate` / `installUpdate` / `setUpdateSource` / `setUpdateAuto` / `enterUpdatePage` / `rollbackUpdate` 只接受 POST，认证由宿主 `webServer` 默认准入负责。
+
+## 安装形态与引擎
 
 | 安装形态 / 宿主 | 谁负责更新 | gitgit 的行为 |
 | --- | --- | --- |
-| DSH 0.2.2-rc.1+ 的 `pluginManager`，从 npm registry 安装 | DSH 插件管理器：`listVersions` / `updateBundle`，由启动后的自动周期调用 | `resolveDshUpdateRoute` 返回 `host`；调度器调用 `autoUpdateThroughDshHost` 自动查询并经宿主安装；设置页隐藏自更新卡片（`managedByHost: true`），不下载、不写包文件；也可走 DSH「插件」页手动更新 |
-| 同上，保存为固定完整 commit 的 Git 安装 | DSH 插件管理器（`strategy: 'git'`） | 同上 |
-| 同一宿主，但装的是 GitHub 分支 / 宿主返回不允许更新 | 共享 `dsh-plugin-update-kit` 的兜底自更新 | 设置页显示检查、确认安装、自动/手动、回滚与暂缓放行 |
-| 旧 DSH，没有 `pluginManager` 更新 API | 共享工具包兜底 | 同上 |
-| `link:` / 源码目录 / `file:` 本地安装 | 用户自己的 git / 构建流程 | 不探测成可写目标；兜底也不改写工作副本 |
-| 官方自带 bundle | DSH 自身升级 | `backend: 'none'`，不插手 |
+| DSH 0.2.2-rc.1+ 的 `pluginManager`，profile 以 npm registry spec 安装（`^x.y.z` / `latest` 等）且 `update: 'registry'` | 本插件调度 + DSH 官方 `listVersions` / `updateBundle`；pnpm 同步 profile 与 `pnpm-lock.yaml` | 默认来源 `self` 下自动调用 `autoUpdateThroughDshHost`：有更高兼容版本才安装；插件不下载、不写包文件、不碰依赖树。设置页只读展示状态，不显示本地安装/回滚。 |
+| 同一宿主，固定完整 commit 的 Git 安装（`update: 'git'`） | DSH 插件页 / 插件索引 | 路由为 `host`/`git`；本插件不提供版本列表，也不抢写，只显示只读提示。 |
+| 同一宿主，但允许来源 `official` | 用户到 DSH「插件」页手动检查并点 Update | 本插件停止自动调度，只保留来源切换和官方页说明；`checkUpdate` / `installUpdate` / 回滚不执行本地动作。 |
+| 宿主拒绝管理（GitHub 分支、旧 DSH 无更新 API 等）且 profile spec 未声明为 registry | 共享 `dsh-plugin-update-kit` 自更新引擎，受 install-owner 闸门约束 | 只有范围 spec（如 `^1.2.0` / `latest`）或无声明清单的副本可能写盘；`github:` / `git+` / `git:` / 精确版本 / 非 `latest` dist-tag 会被闸门拒绝（`managed-by-package-manager`），不下载 tarball、不写文件；设置页解释原因并隐藏本地安装/回滚。 |
+| profile 声明为 registry spec，但宿主探测暂时失败（无 `pluginManager` / 库存失败 / 未列出） | 等待宿主恢复 | `registryProbePending: true`：不回落自写，自动周期 15 分钟后重试；手动检查/安装也不会触发自写引擎；提示用户稍后到 DSH 插件页检查。 |
+| `link:` / `file:` / 源码目录 / `workspace:` 等本地安装 | 用户自己的 git / 构建流程 | 路由 `none` 或不启用调度；绝不改写工作副本。 |
+| 官方自带 bundle | DSH 自身升级 | 路由 `none`，不插手。 |
 
-## 启动后的官方自动更新周期
+## 默认来源 `self` 的启动周期
 
-1. 推送 `dsh-plugin/**` 到 `main`，[release workflow](../../.github/workflows/publish-dsh-plugin.yml) 自动升版、用 Trusted Publishing 发 npm、打 `dsh-gitgit-v<版本>` 标签。
-2. 插件启动约 30 秒后（加 0–5 秒抖动）执行第一次周期；之后默认每 6 小时复查，失败 15 分钟后重试，定时器 `unref` 并在插件 dispose 时清理。
-3. 周期先问 `resolveDshUpdateRoute`。宿主返回 `host` 且为 `registry` 时，`autoUpdateThroughDshHost` 用宿主 `pluginManager.listVersions` 查询兼容版本；有高于当前磁盘版本的新版就调用宿主 `pluginManager.updateBundle` 安装。插件不发 npm 下载请求、不写包文件、不碰依赖树。
-4. 调度不受「本次启动是否打开过 gitgit 设置页」影响：官方宿主更新本来就该由宿主管理；只有 `DSH_GITGIT_SELF_UPDATE=off` 或 `link:` / 源码安装会关闭调度。
-5. 每次周期结果写入 `DSH_GITGIT_DATA_DIR`（默认 `~/.dsh/dsh-gitgit`）下的 `host-auto-update.json`：`checkedAt`、`handled`、`available`、`installed`、`latest`、`application`、`ok`、`reason`。`getUpdateState` 仍返回 `managedByHost: true` / `disabled: true` 与 `hostAutoUpdate`，设置页不显示第二套入口。
-6. 宿主写入新版本后按 DSH 的提示重启（或宿主完成热替换）才会运行新代码。固定 commit 的 Git 安装路由也是 `host`，但当前 `autoUpdateThroughDshHost` 只自动处理 registry；Git 安装走 DSH「插件」页更新。
+1. 启动后约 30 秒（加 0–5 秒抖动）执行第一次周期；之后默认每 6 小时复查，失败 15 分钟后重试；定时器 `unref` 并在插件 dispose 时清理。可用 `DSH_GITGIT_SELF_UPDATE=off` 整体关闭，也可用 `DSH_GITGIT_SELF_UPDATE_DELAY_MS` / `DSH_GITGIT_SELF_UPDATE_INTERVAL_MS` 调整（间隔 0 = 只启动检查一次）。
+2. 周期先读 `updateSource`：`official` 直接跳过并保持定时器存活；`self` 再解析 `resolveDshUpdateRoute`。
+3. 路由 `host` + `strategy: 'registry'`：调用 `autoUpdateThroughDshHost(ctx, PACKAGE_NAME, { autoInstall: !updatePageVisited, runningVersion, requestId })`。
+   - 安装、`engines.dsh` 兼容检查、取消与失败恢复都在宿主内完成；**插件不发 npm 下载请求、不写包文件**，profile/lock 由 pnpm 同步。
+   - 本次启动打开过 gitgit 设置页（`enterUpdatePage`）时，`autoInstall: false`，该轮只检查并记录「有新版」；这是避免用户正在看设置页时被后台替换的保守规则。切到 `official` 再切回 `self` 会清除暂缓并立即唤醒调度器。
+   - 磁盘版本已高于内存 `runningVersion`（宿主已写入待重启新版）时跳过重复 `updateBundle`，等待重启。
+4. 路由 `host` + `strategy: 'git'`：只读提示，不调用 `updateBundle`，不写盘。
+5. 路由 `self`：若 profile 依赖 spec 属于 registry（`profileSpecIsPackageManagedRegistry()`），视为宿主探测暂时失败，不回落自写并短重试。否则才调用共享自更新引擎 `selfUpdater.run()`，并受 install-owner 闸门约束。
+6. 路由 `none`：不更新。
 
-## DSH「插件」页手动流程（同一宿主 API）
+## 更新日志与失败处理
 
-1. 打开 DSH 的「插件」页，点 Refresh / Check again（或重新打开页面）；宿主通过 `pluginManager.listVersions` 查询已安装插件的兼容新版本。
-2. gitgit 卡片显示 **Update available**，点开详情出现 **Update to <版本>**。
-3. 点 Update 后，宿主确认已装版本、目标版本与 registry；确认后宿主调用 `updateBundle` 完成依赖安装、`engines.dsh` 兼容检查、取消和失败恢复。
-4. 按界面提示重启 DSH，新代码才进入内存；gitgit 设置页此时不出现第二套「版本与更新」卡片。
-
-官方页面行为来自安装包内的 `@deepseek-ai/dsh-client-ui-plugin-manager/README.md`（本机 DSH 0.3.0-rc.5）。gitgit 只调用共享工具包的宿主路由/自动周期，并隐藏自己的兜底卡片；真正的版本列表、依赖处理与安装都由宿主负责。
-
-## 兜底路径
-
-只有 `resolveDshUpdateRoute` 返回 `backend: 'self'` 时才调度兜底引擎：启动约 30 秒后首次检查（`DSH_GITGIT_SELF_UPDATE_DELAY_MS` 可调，默认 6 小时复查、失败 15 分钟重试，均可通过环境变量调整）；用户打开过插件设置页则本次启动不自动安装。手动「检查更新」只读，确认后才安装；替换前校验 sha512、包身份、DSH bundle 声明与依赖元数据一致性，先备份再按文件原子替换，失败回滚；跨进程锁与写盘日志由工具包提供。
-
-工具包不负责：解析/安装依赖、运行安装脚本、保证新版本能启动、更新软链或源码目录。宿主托管时绝不运行兜底写入。
+- 所有写盘与跳过记录写入 `DSH_GITGIT_DATA_DIR/update-log.jsonl`：
+  - 自更新引擎（update-kit）：`updated` / `update-failed` / `check-failed` / `skipped`（含 `reason: 'managed-by-package-manager'`、`owner`）/ `rolled-back` 等；
+  - 宿主周期：带 `backend: 'host'` 的 `host-updated` / `host-update-available` / `host-check-failed` / `host-update-failed`。
+- 最近一次宿主周期结果写入 `host-auto-update.json`：`checkedAt`、`handled`、`available`、`installed`、`latest`、`application`、`ok`、`reason`、`mode`（`auto` / `check-only`）。
+- 宿主检查失败（`listed.status !== 'listed'`）记录 `host-check-failed`，状态里 `lastError: 'check-failed'`；安装结果 `result.ok !== true` 或请求异常记 `host-update-failed`，`lastError: 'unknown'`。失败只影响更新状态提示，不打断插件启动。
+- `getUpdateState` / 动作 RPC 返回同一份完整 payload：`updateSource`、`updateSourceRequested`、`managedByHost`、`officialAvailable`、`hostAuto`、`hostManagedGit`、`registryProbePending`、`rollbackSupported`、`installOwner`、`latest`、`available`、`pendingRestart`、`restartKind`、`lastError` / `lastErrorKind`、`hostAutoUpdate` 等。客户端不再自己比较版本。
+- 回滚只属于自更新引擎的本地备份：`official` 返回 `reason: 'official-managed'`；`hostAuto` / `hostManagedGit` 返回 `reason: 'host-managed'`；宿主和 pnpm 负责它们自己的失败恢复。
+- 宿主或自更新写入新版本后，运行中的旧代码要重启 DSH 才替换；`restartKind` 区分 `update` / `rollback` / `downgrade`。
 
 ## 共享工具包
 
-- 上游：[songoao25/dsh-plugin-update-kit](https://github.com/songoao25/dsh-plugin-update-kit)。本仓库同步的是包含 `autoUpdateThroughDshHost` 的 v0.2.0 上游源码（上游提交/发版前为工作副本，vendored 内容自包含并已在本仓库测试覆盖）。
-- 本仓库 `lib/update-kit.js` 是上游 `src/index.js` 的 vendored 副本（只加了首行来源说明）；升级时先跑上游测试，再整文件同步并跑本仓库测试。
-- `lib/self-update.js` 是 gitgit 的薄适配：包名 `dsh-gitgit`、npm registry、分发文件白名单、`DSH_GITGIT_*` 环境变量名与默认 `requireDshBundle: 'preserve'`。
-- `package.json` 的 `files` 必须同时包含 `lib/update-kit.js`，否则兜底升级后的新包缺少引擎模块。
+- 上游：[songoao25/dsh-plugin-update-kit](https://github.com/songoao25/dsh-plugin-update-kit)，本仓库同步 **v0.4.0**（commit `b4e42c9`）的 `src/index.js`；相对 v0.2.0 新增 install-owner 闸门（`readDependencySpec` / `describeInstallOwner` / `getState().installOwner` / `skipped: 'managed-by-package-manager'`）、`updateSource` 偏好持久化与状态合并写、锁下的崩溃恢复。
+- 本仓库 `lib/update-kit.js` 是上游 `src/index.js` 的 vendored 副本（只加首行来源说明）；升级时先跑上游测试，再整文件同步并跑本仓库测试。
+- `lib/self-update.js` 是 gitgit 的薄适配：包名 `dsh-gitgit`、npm registry、分发文件白名单、`DSH_GITGIT_*` 环境变量名、默认 `requireDshBundle: 'preserve'`，并转出 `describeInstallOwner` / `readDependencySpec`。
+- `package.json` 的 `files` 必须同时包含 `lib/update-kit.js`，否则升级后的新包缺少引擎模块。
+- 宿主 `index.js` 只做策略与调度：来源切换、路由选择、日志/状态、install-owner 提示；不复制 update-kit 的校验/下载/替换逻辑。
+
+## 设置页与边界
+
+- 宿主可管的 registry / 固定 commit Git：卡片只读展示当前/最新版本、检查时间、失败原因；不显示本地安装/回滚/更新方式按钮。
+- 选择 `official`：卡片只保留来源分段切换和官方插件页说明；切换回 `self` 恢复调度。
+- 非托管自更新：检查（只读）、确认安装、自动/手动、回滚与暂缓放行只在 install-owner 允许且不处于 registry 探测等待时出现；`installOwner.selfUpdateAllowed === false` 时解释固定它的 spec 并隐藏安装/回滚。
+- 工具包不负责：解析/安装依赖、运行安装脚本、保证新版本能启动、更新软链或源码目录。宿主托管时绝不运行自更新写入。
 
 ## 演示 / 验证入口
 
-- 自动化：`node tests/dsh-plugin-self-update.mjs`（27 项）。`registry install takes the host route...` 用假的 `pluginManager` 走通 `resolveDshUpdateRoute` → `listDshVersions` → `autoUpdateThroughDshHost`（check-only 不装、自动周期装）/ `installDshUpdate`，并证明宿主托管时路由动作不触发兜底网络、不写 `package.json`。`startup scheduler auto-updates a registry install...` 设置延迟为 0，先调用 `enterUpdatePage` 再等启动周期，确认真实调度器仍通过 `autoUpdateThroughDshHost` 调用宿主 `updateBundle`、写入 `host-auto-update.json`、不调用兜底 fetch，且不直接写包文件。
-- 真实宿主演示：确认 DSH profile 里是 npm registry 安装（不是 `link:`），重启载入本版本后发布下一个补丁版本；约 30–35 秒后后台周期应调用宿主 `updateBundle` 安装（看 `host-auto-update.json` 与 profile 里 `dsh-gitgit/package.json` 的版本），也可以在 DSH「插件」页点 Refresh → Update available → Update to 走同一宿主 API。真实桌面的这一条仍属待实测。
-- 参考接入：[dsh-bottom-info-bar](https://github.com/songoao25/dsh-bottom-info-bar) 的 `src/host.js` / `src/self-update.js` / `src/update-kit.js`（commit `50068db`），同样在宿主托管时隐藏自己的更新卡片。
-- 社区相关实现：`maxisoft-git/dsh-auto-update`（通过插件市场的更新 API 在启动时自动安装）、`feely0208/dsh-plugin-updater`、`morehao/dsh-plugin-kit`；它们不是 DSH 官方内置流程，本插件不依赖它们。
+- 自动化：`node tests/dsh-plugin-self-update.mjs` 覆盖版本比较、白名单与路径逃逸、tarball 校验、备份回滚、符号链接拒绝、check 只读、自动/手动/暂缓/强制、持久化重启、install-owner 分类与闸门（钉死 spec 不下载不写盘、range/unmanaged 允许）、宿主路由/官方桥/来源切换/日志/失败、GitHub 分支与 registry 临时探测失败隔离、启动调度器、设置页暂缓与切回唤醒。
+- `node tests/dsh-plugin.mjs` 覆盖清单与打包白名单、预览 PNG/图标、入口注册、Go/无桌面桥降级、触控目标与安全区、8 语言文案、update-kit 接线和文档一致性。
+- 真实宿主演示：在 npm registry 安装的 DSH profile 里运行新版本后，约 30–35 秒后台周期调用宿主 `updateBundle`；设置页可切到「DSH 官方更新」并验证自动周期停止、切回后唤醒。真实桌面的官方桥/Go 表面像素仍以实机验收为准。
+- 参考接入：[dsh-bottom-info-bar](https://github.com/songoao25/dsh-bottom-info-bar) 1.47.1 的 `src/host.js` / `src/self-update.js` / `src/update-kit.js`；其 `README` 与 `tests/test-self-update.mjs` 是同一套语义的上游参考。

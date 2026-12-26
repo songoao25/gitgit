@@ -75,6 +75,9 @@ window.__ModuleLoader__.load({
       'native.openWeb': '用浏览器打开',
       'native.mirror': '用备用入口重试',
       'native.mirrorHint': '直连打不开？试下 gitgit.pages.dev 备用入口。',
+      "native.bridgeTitle": "当前环境没有内嵌浏览器",
+      "native.bridgeDesc": "gitgit 页面需要 DSH 桌面端的内嵌浏览器。可以改用系统浏览器打开 gitgit；这里的设置仍会保存。",
+      "native.loadErrorDetail": "内嵌页面没有加载成功。可以重试备用入口，或用浏览器打开。",
       'command.open': '打开 gitgit',
       'command.disabled': 'gitgit 快捷键已在插件设置中关闭',
       'command.noSession': '先打开一个会话',
@@ -122,6 +125,22 @@ window.__ModuleLoader__.load({
       "ui.updateDowngradePending": "磁盘上的版本 {version} 比正在运行的 {running} 旧，重启 DSH 后会回到 {version}。",
       "ui.updateHeld": "新版 {version} 已被你暂缓，不会自动装回来。",
       "ui.updateAllowHeld": "允许更新到 {version}",
+      "ui.updateSourceTitle": "更新来源",
+      "ui.updateSourceSelf": "本插件自动更新",
+      "ui.updateSourceOfficial": "DSH 官方更新",
+      "ui.updateSourceDesc": "默认自动更新由本插件触发：npm 安装交给 DSH 安全落盘并同步依赖与 lock，GitHub 分支或旧宿主由本插件替换文件。也可切到 DSH 官方更新页手动更新。",
+      "ui.updateSourceOfficialShort": "由 DSH 官方插件页负责，本插件不再自动检查或替换文件。",
+      "ui.updateSourceOfficialActive": "已交给 DSH 官方更新",
+      "ui.updateSourceOfficialDesc": "请到 DSH 的「插件」页打开 gitgit，在版本列表里检查并点更新。官方不会在后台自动安装。",
+      "ui.updateSourceUnavailable": "当前安装方式不受 DSH 官方管理（GitHub 分支、源码或旧版 DSH），只会使用本插件自动更新。",
+      "ui.updateAutoManaged": "由本插件调度 DSH 官方更新落盘，profile 与 lock 由 pnpm 同步；本插件不改写自身文件。",
+      "ui.updateAutoPending": "发现新版本 {version}，将由 DSH 官方更新自动安装。",
+      "ui.updateHostGitTitle": "固定提交的 Git 安装由 DSH 管理",
+      "ui.updateHostGitNotice": "本插件不提供 Git 版本列表，也不会改写文件；请到 DSH 插件页检查更新。",
+      "ui.updateOwnerBlockedTitle": "这个安装由包管理器固定了版本或来源",
+      "ui.updateOwnerBlockedDesc": "profile 里的依赖写法（{spec}）会让包管理器按原样还原，本插件不会强行改写。请到 DSH 插件页更新，或用原来的安装命令升级。",
+      "ui.updateProbePendingTitle": "这个 npm 安装需要由 DSH 更新",
+      "ui.updateProbePendingDesc": "当前 DSH 更新接口暂时不可用。本插件不会直接改写 node_modules，会在后台重试探测；也可以稍后到 DSH 插件页检查更新。",
       "ui.updateRetry": "重试",
     };
     const en = {
@@ -170,6 +189,9 @@ window.__ModuleLoader__.load({
       'native.openWeb': 'Open in browser',
       'native.mirror': 'Retry via mirror',
       'native.mirrorHint': 'Direct entry not loading? Try the gitgit.pages.dev mirror.',
+      "native.bridgeTitle": "No embedded browser is available here",
+      "native.bridgeDesc": "The gitgit page needs DSH Desktop's embedded browser. Open gitgit in your system browser instead; settings here are still saved.",
+      "native.loadErrorDetail": "The embedded page did not finish loading. Try the mirror again or open it in your browser.",
       'command.open': 'Open gitgit',
       'command.disabled': 'The gitgit shortcut is turned off in the plugin settings',
       'command.noSession': 'Open a Conversation first',
@@ -217,6 +239,22 @@ window.__ModuleLoader__.load({
       "ui.updateDowngradePending": "The installed version {version} is older than the running version {running}. Restart DSH to go back to {version}.",
       "ui.updateHeld": "Version {version} is held back and will not be installed automatically.",
       "ui.updateAllowHeld": "Allow updating to {version}",
+      "ui.updateSourceTitle": "Update source",
+      "ui.updateSourceSelf": "Plugin auto",
+      "ui.updateSourceOfficial": "DSH official",
+      "ui.updateSourceDesc": "Automatic updates are triggered by this plugin by default: npm installs are written safely by DSH with dependencies and the lockfile in sync; GitHub branches or older hosts use the plugin updater. You can also switch to the DSH official page for manual updates.",
+      "ui.updateSourceOfficialShort": "Handled on the DSH official Plugins page; this plugin stops checking and replacing its own files.",
+      "ui.updateSourceOfficialActive": "Handled by DSH official updates",
+      "ui.updateSourceOfficialDesc": "Open gitgit on the DSH Plugins page, then check the version list and click Update. DSH does not install updates in the background.",
+      "ui.updateSourceUnavailable": "DSH does not manage this install (GitHub branch, source copy, or older DSH), so only plugin auto-updates are available.",
+      "ui.updateAutoManaged": "This plugin schedules DSH's official update; pnpm keeps the profile and lockfile in sync, and the plugin never rewrites its own files.",
+      "ui.updateAutoPending": "Version {version} is available and will be installed automatically by DSH's official updater.",
+      "ui.updateHostGitTitle": "Pinned-commit Git installs are managed by DSH",
+      "ui.updateHostGitNotice": "This plugin cannot list Git versions and will not rewrite files; check for updates on the DSH Plugins page.",
+      "ui.updateOwnerBlockedTitle": "This install is pinned by the package manager",
+      "ui.updateOwnerBlockedDesc": "The dependency spec in your profile ({spec}) makes the package manager restore its own resolution, so this plugin will not force writes. Update from the DSH Plugins page or use the original install command.",
+      "ui.updateProbePendingTitle": "This npm install needs DSH to update it",
+      "ui.updateProbePendingDesc": "DSH's update API is temporarily unavailable. This plugin will not rewrite node_modules directly and will retry in the background; you can also check for updates on the DSH Plugins page later.",
       "ui.updateRetry": "Retry",
     };
 
@@ -266,6 +304,9 @@ window.__ModuleLoader__.load({
       'native.openWeb': "Im Browser öffnen",
       'native.mirror': "Über Mirror erneut versuchen",
       'native.mirrorHint': "Direktzugriff lädt nicht? Mirror gitgit.pages.dev versuchen.",
+      "native.bridgeTitle": "In dieser Umgebung gibt es keinen eingebetteten Browser",
+      "native.bridgeDesc": "Die gitgit-Seite benötigt den eingebetteten Browser von DSH Desktop. Öffne gitgit stattdessen im Systembrowser; die Einstellungen hier werden trotzdem gespeichert.",
+      "native.loadErrorDetail": "Die eingebettete Seite wurde nicht vollständig geladen. Versuche erneut das Spiegel-Proxy oder öffne sie im Browser.",
       'command.open': "gitgit öffnen",
       'command.disabled': "Das gitgit-Tastenkürzel ist in den Plugin-Einstellungen deaktiviert",
       'command.noSession': "Zuerst eine Unterhaltung öffnen",
@@ -313,6 +354,22 @@ window.__ModuleLoader__.load({
       "ui.updateDowngradePending": "Die Version auf der Festplatte {version} ist älter als die laufende Version {running}. Starten Sie DSH neu, um zu {version} zurückzukehren.",
       "ui.updateHeld": "Version {version} wird zurückgehalten und nicht automatisch installiert.",
       "ui.updateAllowHeld": "Update auf {version} erlauben",
+      "ui.updateSourceTitle": "Update-Quelle",
+      "ui.updateSourceSelf": "Plugin-Automatik",
+      "ui.updateSourceOfficial": "DSH offiziell",
+      "ui.updateSourceDesc": "Standardmäßig löst dieses Plugin automatische Updates aus: npm-Installationen schreibt DSH sicher und hält Abhängigkeiten sowie Lockfile synchron; GitHub-Branches oder ältere Hosts nutzen den Plugin-Updater. Alternativ kannst du auf die offizielle DSH-Seite für manuelle Updates wechseln.",
+      "ui.updateSourceOfficialShort": "Wird auf der offiziellen DSH-Plugin-Seite behandelt; dieses Plugin prüft nicht mehr und ersetzt keine Dateien.",
+      "ui.updateSourceOfficialActive": "Von offiziellen DSH-Updates übernommen",
+      "ui.updateSourceOfficialDesc": "Öffne gitgit auf der DSH-Plugin-Seite, prüfe die Versionsliste und klicke auf Aktualisieren. DSH installiert Updates nicht im Hintergrund.",
+      "ui.updateSourceUnavailable": "DSH verwaltet diese Installation nicht (GitHub-Branch, Quellkopie oder älteres DSH), daher sind nur Plugin-Automatik-Updates verfügbar.",
+      "ui.updateAutoManaged": "Dieses Plugin plant das offizielle DSH-Update; pnpm hält Profil und Lockfile synchron, und das Plugin schreibt seine eigenen Dateien nie um.",
+      "ui.updateAutoPending": "Version {version} ist verfügbar und wird automatisch vom offiziellen DSH-Updater installiert.",
+      "ui.updateHostGitTitle": "Git-Installationen mit festem Commit werden von DSH verwaltet",
+      "ui.updateHostGitNotice": "Dieses Plugin kann keine Git-Versionen auflisten und schreibt keine Dateien um; prüfe Updates auf der DSH-Plugin-Seite.",
+      "ui.updateOwnerBlockedTitle": "Diese Installation ist durch den Paketmanager festgelegt",
+      "ui.updateOwnerBlockedDesc": "Die Abhängigkeitsangabe im Profil ({spec}) lässt den Paketmanager seine eigene Auflösung wiederherstellen; dieses Plugin erzwingt keine Schreibzugriffe. Aktualisiere über die DSH-Plugin-Seite oder den ursprünglichen Installationsbefehl.",
+      "ui.updateProbePendingTitle": "Diese npm-Installation muss von DSH aktualisiert werden",
+      "ui.updateProbePendingDesc": "Die DSH-Update-Schnittstelle ist vorübergehend nicht verfügbar. Dieses Plugin schreibt node_modules nicht direkt um und versucht es im Hintergrund erneut; du kannst später auch auf der DSH-Plugin-Seite nach Updates suchen.",
       "ui.updateRetry": "Erneut versuchen",
     };
     const es = {
@@ -361,6 +418,9 @@ window.__ModuleLoader__.load({
       'native.openWeb': "Abrir en el navegador",
       'native.mirror': "Reintentar con el espejo",
       'native.mirrorHint': "¿No carga el acceso directo? Prueba el espejo gitgit.pages.dev.",
+      "native.bridgeTitle": "No hay navegador integrado disponible aquí",
+      "native.bridgeDesc": "La página de gitgit necesita el navegador integrado de DSH Desktop. Abre gitgit en el navegador del sistema; la configuración de aquí se seguirá guardando.",
+      "native.loadErrorDetail": "La página integrada no terminó de cargarse. Vuelve a intentar el espejo o ábrela en el navegador.",
       'command.open': "Abrir gitgit",
       'command.disabled': "El atajo de gitgit está desactivado en los ajustes del plugin",
       'command.noSession': "Abre primero una conversación",
@@ -408,6 +468,22 @@ window.__ModuleLoader__.load({
       "ui.updateDowngradePending": "La versión en disco {version} es anterior a la versión en ejecución {running}. Reinicia DSH para volver a {version}.",
       "ui.updateHeld": "La versión {version} está bloqueada y no se instalará automáticamente.",
       "ui.updateAllowHeld": "Permitir actualización a {version}",
+      "ui.updateSourceTitle": "Origen de la actualización",
+      "ui.updateSourceSelf": "Automático del plugin",
+      "ui.updateSourceOfficial": "Oficial de DSH",
+      "ui.updateSourceDesc": "De forma predeterminada, este plugin activa las actualizaciones automáticas: las instalaciones de npm las escribe DSH de forma segura con dependencias y lockfile sincronizados; las ramas de GitHub o hosts antiguos usan el actualizador del plugin. También puedes cambiar a la página oficial de DSH para actualizar manualmente.",
+      "ui.updateSourceOfficialShort": "Lo gestiona la página oficial de plugins de DSH; este plugin deja de comprobar y reemplazar sus archivos.",
+      "ui.updateSourceOfficialActive": "Gestionado por las actualizaciones oficiales de DSH",
+      "ui.updateSourceOfficialDesc": "Abre gitgit en la página de plugins de DSH, revisa la lista de versiones y pulsa Actualizar. DSH no instala actualizaciones en segundo plano.",
+      "ui.updateSourceUnavailable": "DSH no gestiona esta instalación (rama de GitHub, copia del código o DSH antiguo), así que solo están disponibles las actualizaciones automáticas del plugin.",
+      "ui.updateAutoManaged": "Este plugin programa la actualización oficial de DSH; pnpm mantiene sincronizados el perfil y el lockfile, y el plugin nunca reescribe sus propios archivos.",
+      "ui.updateAutoPending": "La versión {version} está disponible y se instalará automáticamente con el actualizador oficial de DSH.",
+      "ui.updateHostGitTitle": "Las instalaciones Git con commit fijo las gestiona DSH",
+      "ui.updateHostGitNotice": "Este plugin no puede listar versiones de Git ni reescribir archivos; busca actualizaciones en la página de plugins de DSH.",
+      "ui.updateOwnerBlockedTitle": "El gestor de paquetes fija esta instalación",
+      "ui.updateOwnerBlockedDesc": "La dependencia del perfil ({spec}) hace que el gestor de paquetes restaure su propia resolución, así que este plugin no forzará escrituras. Actualiza desde la página de plugins de DSH o con el comando de instalación original.",
+      "ui.updateProbePendingTitle": "Esta instalación npm necesita que DSH la actualice",
+      "ui.updateProbePendingDesc": "La interfaz de actualización de DSH no está disponible temporalmente. Este plugin no reescribirá node_modules directamente y volverá a intentarlo en segundo plano; también puedes buscar actualizaciones más tarde en la página de plugins de DSH.",
       "ui.updateRetry": "Reintentar",
     };
     const fr = {
@@ -456,6 +532,9 @@ window.__ModuleLoader__.load({
       'native.openWeb': "Ouvrir dans le navigateur",
       'native.mirror': "Réessayer via le miroir",
       'native.mirrorHint': "L’accès direct ne charge pas ? Essayez le miroir gitgit.pages.dev.",
+      "native.bridgeTitle": "Aucun navigateur intégré n'est disponible ici",
+      "native.bridgeDesc": "La page gitgit nécessite le navigateur intégré de DSH Desktop. Ouvrez plutôt gitgit dans le navigateur système ; les réglages ici restent enregistrés.",
+      "native.loadErrorDetail": "La page intégrée n'a pas fini de se charger. Réessayez le miroir ou ouvrez-la dans votre navigateur.",
       'command.open': "Ouvrir gitgit",
       'command.disabled': "Le raccourci gitgit est désactivé dans les paramètres du plugin",
       'command.noSession': "Ouvrez d’abord une conversation",
@@ -503,6 +582,22 @@ window.__ModuleLoader__.load({
       "ui.updateDowngradePending": "La version sur le disque {version} est plus ancienne que la version en cours {running}. Redémarrez DSH pour revenir à {version}.",
       "ui.updateHeld": "La version {version} est bloquée et ne sera pas installée automatiquement.",
       "ui.updateAllowHeld": "Autoriser la mise à jour vers {version}",
+      "ui.updateSourceTitle": "Source de mise à jour",
+      "ui.updateSourceSelf": "Auto du plugin",
+      "ui.updateSourceOfficial": "Officiel DSH",
+      "ui.updateSourceDesc": "Par défaut, ce plugin déclenche les mises à jour automatiques : les installations npm sont écrites en toute sécurité par DSH avec les dépendances et le lockfile synchronisés ; les branches GitHub ou les hôtes plus anciens utilisent le moteur du plugin. Vous pouvez aussi passer à la page officielle DSH pour mettre à jour manuellement.",
+      "ui.updateSourceOfficialShort": "Géré par la page officielle des plugins DSH ; ce plugin n'effectue plus de vérification ni de remplacement de fichiers.",
+      "ui.updateSourceOfficialActive": "Pris en charge par les mises à jour officielles DSH",
+      "ui.updateSourceOfficialDesc": "Ouvrez gitgit sur la page des plugins DSH, vérifiez la liste des versions et cliquez sur Mettre à jour. DSH n'installe pas les mises à jour en arrière-plan.",
+      "ui.updateSourceUnavailable": "DSH ne gère pas cette installation (branche GitHub, copie source ou DSH plus ancien) ; seules les mises à jour automatiques du plugin sont disponibles.",
+      "ui.updateAutoManaged": "Ce plugin planifie la mise à jour officielle DSH ; pnpm synchronise le profil et le lockfile, et le plugin ne réécrit jamais ses propres fichiers.",
+      "ui.updateAutoPending": "La version {version} est disponible et sera installée automatiquement par le programme de mise à jour officiel de DSH.",
+      "ui.updateHostGitTitle": "Les installations Git épinglées sur un commit sont gérées par DSH",
+      "ui.updateHostGitNotice": "Ce plugin ne peut pas lister les versions Git et ne réécrit pas de fichiers ; vérifiez les mises à jour sur la page des plugins DSH.",
+      "ui.updateOwnerBlockedTitle": "Cette installation est épinglée par le gestionnaire de paquets",
+      "ui.updateOwnerBlockedDesc": "La dépendance du profil ({spec}) fait que le gestionnaire de paquets restaure sa propre résolution ; ce plugin ne forcera aucune écriture. Mettez à jour depuis la page des plugins DSH ou avec la commande d'installation d'origine.",
+      "ui.updateProbePendingTitle": "Cette installation npm doit être mise à jour par DSH",
+      "ui.updateProbePendingDesc": "L'interface de mise à jour de DSH est temporairement indisponible. Ce plugin ne réécrira pas node_modules directement et réessaiera en arrière-plan ; vous pouvez aussi vérifier les mises à jour plus tard sur la page des plugins DSH.",
       "ui.updateRetry": "Réessayer",
     };
     const ja = {
@@ -551,6 +646,9 @@ window.__ModuleLoader__.load({
       'native.openWeb': "ブラウザーで開く",
       'native.mirror': "ミラーで再試行",
       'native.mirrorHint': "直接開けない場合は gitgit.pages.dev のミラーをお試しください。",
+      "native.bridgeTitle": "この環境には内蔵ブラウザーがありません",
+      "native.bridgeDesc": "gitgit ページを開くには DSH デスクトップの内蔵ブラウザーが必要です。代わりにシステムのブラウザーで gitgit を開いてください。ここの設定は保存されます。",
+      "native.loadErrorDetail": "内蔵ページを読み込めませんでした。ミラーを再試行するか、ブラウザーで開いてください。",
       'command.open': "gitgit を開く",
       'command.disabled': "gitgit のショートカットはプラグイン設定で無効になっています",
       'command.noSession': "先に会話を開いてください",
@@ -598,6 +696,22 @@ window.__ModuleLoader__.load({
       "ui.updateDowngradePending": "ディスク上のバージョン {version} は実行中の {running} より古いです。DSH を再起動すると {version} に戻ります。",
       "ui.updateHeld": "バージョン {version} は保留中のため、自動ではインストールされません。",
       "ui.updateAllowHeld": "{version} への更新を許可",
+      "ui.updateSourceTitle": "更新元",
+      "ui.updateSourceSelf": "プラグイン自動",
+      "ui.updateSourceOfficial": "DSH 公式",
+      "ui.updateSourceDesc": "既定の自動更新はこのプラグインが開始します。npm インストールは DSH が安全に書き込み、依存関係と lock を同期します。GitHub ブランチや旧ホストではプラグイン自身がファイルを置き換えます。DSH 公式ページで手動更新に切り替えることもできます。",
+      "ui.updateSourceOfficialShort": "DSH 公式プラグインページが担当し、このプラグインは確認やファイル置き換えを行いません。",
+      "ui.updateSourceOfficialActive": "DSH 公式更新に任せています",
+      "ui.updateSourceOfficialDesc": "DSH のプラグインページで gitgit を開き、バージョン一覧を確認して更新を押してください。DSH はバックグラウンドで自動インストールしません。",
+      "ui.updateSourceUnavailable": "このインストールは DSH の管理対象外です（GitHub ブランチ、ソース、旧版 DSH）。プラグインの自動更新のみ使えます。",
+      "ui.updateAutoManaged": "このプラグインが DSH 公式更新を定期実行し、profile と lock は pnpm が同期します。プラグイン自身はファイルを書き換えません。",
+      "ui.updateAutoPending": "バージョン {version} が見つかりました。DSH 公式更新で自動的にインストールされます。",
+      "ui.updateHostGitTitle": "固定コミットの Git インストールは DSH が管理します",
+      "ui.updateHostGitNotice": "このプラグインは Git のバージョン一覧を取得せず、ファイルも書き換えません。DSH プラグインページで更新を確認してください。",
+      "ui.updateOwnerBlockedTitle": "このインストールはパッケージマネージャーに固定されています",
+      "ui.updateOwnerBlockedDesc": "profile の依存指定（{spec}）によりパッケージマネージャーが元の解決結果を復元するため、このプラグインは強制書き込みをしません。DSH プラグインページまたは元のインストールコマンドで更新してください。",
+      "ui.updateProbePendingTitle": "この npm インストールは DSH による更新が必要です",
+      "ui.updateProbePendingDesc": "DSH の更新インターフェースが一時的に利用できません。このプラグインは node_modules を直接書き換えず、バックグラウンドで再試行します。後で DSH プラグインページから更新を確認することもできます。",
       "ui.updateRetry": "再試行",
     };
     const pt = {
@@ -646,6 +760,9 @@ window.__ModuleLoader__.load({
       'native.openWeb': "Abrir no navegador",
       'native.mirror': "Tentar pelo espelho",
       'native.mirrorHint': "A entrada direta não carrega? Tente o espelho gitgit.pages.dev.",
+      "native.bridgeTitle": "Não há navegador integrado disponível aqui",
+      "native.bridgeDesc": "A página do gitgit precisa do navegador integrado do DSH Desktop. Abra o gitgit no navegador do sistema; as configurações aqui continuam salvas.",
+      "native.loadErrorDetail": "A página integrada não terminou de carregar. Tente o espelho novamente ou abra no navegador.",
       'command.open': "Abrir gitgit",
       'command.disabled': "O atalho do gitgit está desativado nas configurações do plugin",
       'command.noSession': "Abra uma conversa primeiro",
@@ -693,6 +810,22 @@ window.__ModuleLoader__.load({
       "ui.updateDowngradePending": "A versão no disco {version} é anterior à versão em execução {running}. Reinicie o DSH para voltar para {version}.",
       "ui.updateHeld": "A versão {version} está bloqueada e não será instalada automaticamente.",
       "ui.updateAllowHeld": "Permitir atualização para {version}",
+      "ui.updateSourceTitle": "Origem da atualização",
+      "ui.updateSourceSelf": "Automático do plugin",
+      "ui.updateSourceOfficial": "Oficial do DSH",
+      "ui.updateSourceDesc": "Por padrão, este plugin dispara as atualizações automáticas: instalações npm são gravadas com segurança pelo DSH, com dependências e lockfile sincronizados; branches do GitHub ou hosts antigos usam o atualizador do plugin. Você também pode mudar para a página oficial do DSH para atualizar manualmente.",
+      "ui.updateSourceOfficialShort": "Tratado pela página oficial de plugins do DSH; este plugin deixa de verificar e substituir seus arquivos.",
+      "ui.updateSourceOfficialActive": "Tratado pelas atualizações oficiais do DSH",
+      "ui.updateSourceOfficialDesc": "Abra o gitgit na página de plugins do DSH, confira a lista de versões e clique em Atualizar. O DSH não instala atualizações em segundo plano.",
+      "ui.updateSourceUnavailable": "O DSH não gerencia esta instalação (branch do GitHub, cópia do código ou DSH antigo), então só estão disponíveis as atualizações automáticas do plugin.",
+      "ui.updateAutoManaged": "Este plugin agenda a atualização oficial do DSH; o pnpm sincroniza o perfil e o lockfile, e o plugin nunca reescreve seus próprios arquivos.",
+      "ui.updateAutoPending": "A versão {version} está disponível e será instalada automaticamente pelo atualizador oficial do DSH.",
+      "ui.updateHostGitTitle": "Instalações Git com commit fixo são gerenciadas pelo DSH",
+      "ui.updateHostGitNotice": "Este plugin não lista versões do Git nem reescreve arquivos; verifique atualizações na página de plugins do DSH.",
+      "ui.updateOwnerBlockedTitle": "O gerenciador de pacotes fixa esta instalação",
+      "ui.updateOwnerBlockedDesc": "A dependência no perfil ({spec}) faz o gerenciador de pacotes restaurar a própria resolução, então este plugin não forçará gravações. Atualize pela página de plugins do DSH ou com o comando de instalação original.",
+      "ui.updateProbePendingTitle": "Esta instalação npm precisa ser atualizada pelo DSH",
+      "ui.updateProbePendingDesc": "A interface de atualização do DSH está temporariamente indisponível. Este plugin não reescreverá node_modules diretamente e tentará novamente em segundo plano; você também pode verificar atualizações mais tarde na página de plugins do DSH.",
       "ui.updateRetry": "Tentar novamente",
     };
     const ru = {
@@ -741,6 +874,9 @@ window.__ModuleLoader__.load({
       'native.openWeb': "Открыть в браузере",
       'native.mirror': "Повторить через зеркало",
       'native.mirrorHint': "Прямой адрес не загружается? Попробуйте зеркало gitgit.pages.dev.",
+      "native.bridgeTitle": "В этой среде нет встроенного браузера",
+      "native.bridgeDesc": "Для страницы gitgit нужен встроенный браузер DSH Desktop. Откройте gitgit в системном браузере; настройки здесь всё равно сохранятся.",
+      "native.loadErrorDetail": "Встроенная страница не загрузилась. Повторите попытку через зеркало или откройте её в браузере.",
       'command.open': "Открыть gitgit",
       'command.disabled': "Сочетание клавиш gitgit отключено в настройках плагина",
       'command.noSession': "Сначала откройте диалог",
@@ -788,6 +924,22 @@ window.__ModuleLoader__.load({
       "ui.updateDowngradePending": "Версия на диске {version} старше запущенной версии {running}. Перезапустите DSH, чтобы вернуться к {version}.",
       "ui.updateHeld": "Версия {version} отложена и не будет установлена автоматически.",
       "ui.updateAllowHeld": "Разрешить обновление до {version}",
+      "ui.updateSourceTitle": "Источник обновлений",
+      "ui.updateSourceSelf": "Автообновление плагином",
+      "ui.updateSourceOfficial": "Официальное DSH",
+      "ui.updateSourceDesc": "По умолчанию автоматические обновления запускает этот плагин: установки из npm безопасно записывает DSH, синхронизируя зависимости и lock-файл; ветки GitHub и старые хосты обновляет сам плагин. Можно также перейти на официальную страницу DSH для ручного обновления.",
+      "ui.updateSourceOfficialShort": "Обновлением занимается официальная страница плагинов DSH; этот плагин больше не проверяет и не заменяет свои файлы.",
+      "ui.updateSourceOfficialActive": "Передано официальным обновлениям DSH",
+      "ui.updateSourceOfficialDesc": "Откройте gitgit на странице плагинов DSH, проверьте список версий и нажмите «Обновить». DSH не устанавливает обновления в фоновом режиме.",
+      "ui.updateSourceUnavailable": "DSH не управляет этой установкой (ветка GitHub, копия исходников или старый DSH), поэтому доступны только автоматические обновления плагина.",
+      "ui.updateAutoManaged": "Плагин планирует официальное обновление DSH; pnpm синхронизирует профиль и lock-файл, а сам плагин не перезаписывает свои файлы.",
+      "ui.updateAutoPending": "Доступна версия {version}; её автоматически установит официальный обновлятор DSH.",
+      "ui.updateHostGitTitle": "Git-установками с закреплённым коммитом управляет DSH",
+      "ui.updateHostGitNotice": "Плагин не может получить список Git-версий и не перезаписывает файлы; проверяйте обновления на странице плагинов DSH.",
+      "ui.updateOwnerBlockedTitle": "Эта установка закреплена менеджером пакетов",
+      "ui.updateOwnerBlockedDesc": "Зависимость в профиле ({spec}) заставляет менеджер пакетов восстановить своё разрешение, поэтому плагин не будет принудительно записывать файлы. Обновитесь на странице плагинов DSH или исходной командой установки.",
+      "ui.updateProbePendingTitle": "Это npm-установку должен обновлять DSH",
+      "ui.updateProbePendingDesc": "Интерфейс обновлений DSH временно недоступен. Плагин не будет напрямую перезаписывать node_modules и повторит попытку в фоне; также можно позже проверить обновления на странице плагинов DSH.",
       "ui.updateRetry": "Повторить",
     };
     const CSS = [
@@ -804,7 +956,7 @@ window.__ModuleLoader__.load({
       '.gg-tb{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer}',
       '.gg-tb:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.gg-tb:active{background:var(--dsw-alias-interactive-bg-active)}',
-      '.gg-tb:focus-visible,.gg-side:focus-visible,.gg-switch:focus-visible,.gg-btn:focus-visible,.gg-nbtn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
+      '.gg-tb:focus-visible,.gg-side:focus-visible,.gg-switch:focus-visible,.gg-btn:focus-visible,.gg-nbtn:focus-visible,.gg-toast:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
       '@container (max-width: 520px){.gg-tb{padding:0 5px}.gg-tb-label{font-size:12px}}',
       '.gg-tb:hover::after,.gg-tb:focus-visible::after{content:attr(aria-label);position:absolute;top:calc(100% + 6px);right:0;z-index:50;padding:4px 8px;border-radius:6px;background:var(--dsw-alias-bg-overlay);border:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;white-space:nowrap;pointer-events:none}',
       '.gg-settings{display:flex;flex-direction:column;gap:16px;width:100%;padding-bottom:0;container-type:inline-size;color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}',
@@ -819,7 +971,7 @@ window.__ModuleLoader__.load({
       '.gg-card-title+.gg-row{padding-top:8px}',
       '.gg-row+.gg-row{border-top:.5px solid var(--dsw-alias-border-l2)}',
       '.gg-row-text{flex:1;min-width:0}',
-      '.gg-row-title{font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary)}',
+      '.gg-row-title{margin:0;font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary)}',
       '.gg-row-desc{margin-top:4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.gg-mode,.gg-seg{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}',
       '.gg-mode{margin:0 0 16px}',
@@ -876,6 +1028,7 @@ window.__ModuleLoader__.load({
       '.gg-update-facts{margin:4px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.gg-update-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none}',
       '.gg-update-error{margin:4px 0 10px;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary)}',
+      '.gg-update-owner{margin:8px 0 12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
       '.gg-update-mode,.gg-update-fallback{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0 16px;border-top:.5px solid var(--dsw-alias-border-l2)}',
       '.gg-update-mode-copy{flex:1;min-width:0}',
       '.gg-update-mode-title{margin:0;font-size:13px;font-weight:400;line-height:20px;color:var(--dsw-alias-label-primary)}',
@@ -891,13 +1044,26 @@ window.__ModuleLoader__.load({
       '.gg-footlink:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px;border-radius:var(--dsw-radius-xs)}',
       '@container (max-width:360px){.gg-mode,.gg-seg{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-auto-columns:auto}}',
       '@media (max-width:560px){.gg-settings{gap:12px}.gg-row,.gg-shortcut-row{gap:12px}.gg-seg{width:100%}}',
-      '@media (prefers-reduced-motion:reduce){.gg-chevron,.gg-mode-btn,.gg-seg-btn{transition:none}}',
-      ".gg-nbtn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1;cursor:pointer}",
+      '@media (prefers-reduced-motion:reduce){.gg-chevron,.gg-mode-btn,.gg-seg-btn,.gg-switch,.gg-switch-knob,.gg-toast{transition:none}}',
+      ".gg-nbtn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1;text-decoration:none;cursor:pointer}",
       ".gg-nbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}",
       ".gg-nbtn:active{transform:scale(.98)}",
       ".gg-nbtn-primary{border-color:transparent;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}",
       ".gg-nbtn-primary:hover{background:var(--dsw-alias-button-primary-hover)}",
       ".gg-nbtn[disabled]{opacity:.4;cursor:default}",
+      '.gg-fallback-title{margin:0 0 6px;font-size:15px;font-weight:600;line-height:22px;color:var(--dsw-alias-label-primary)}',
+      '.gg-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:9999;box-sizing:border-box;max-width:min(90vw,420px);padding:10px 14px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer}',
+      '.gg-update-source .gg-update-mode-desc{margin-top:2px}',
+      '@media (pointer: coarse){.gg-tb{height:44px;min-height:44px;padding:0 10px}.gg-side{height:auto;min-height:44px}.gg-side-rail{width:44px;height:44px;min-width:44px;min-height:44px}.gg-btn,.gg-nbtn,.gg-seg-btn,.gg-mode-btn{height:auto;min-height:44px}.gg-advanced-summary{min-height:44px}.gg-switch::after{content:"";position:absolute;inset:-12px -4px}.gg-settings{padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px))}.gg-webfeed-error{padding-bottom:calc(48px + env(safe-area-inset-bottom, 0px))}}',
+      ':root[data-dsh-app-layout] .gg-tb,:root[data-dsh-go-island] .gg-tb{height:44px;min-height:44px;padding:0 10px}',
+      ':root[data-dsh-app-layout] .gg-side,:root[data-dsh-go-island] .gg-side{height:auto;min-height:44px}',
+      ':root[data-dsh-app-layout] .gg-side-rail,:root[data-dsh-go-island] .gg-side-rail{width:44px;height:44px;min-width:44px;min-height:44px}',
+      ':root[data-dsh-app-layout] .gg-btn,:root[data-dsh-go-island] .gg-btn,:root[data-dsh-app-layout] .gg-nbtn,:root[data-dsh-go-island] .gg-nbtn,:root[data-dsh-app-layout] .gg-seg-btn,:root[data-dsh-go-island] .gg-seg-btn,:root[data-dsh-app-layout] .gg-mode-btn,:root[data-dsh-go-island] .gg-mode-btn{height:auto;min-height:44px}',
+      ':root[data-dsh-app-layout] .gg-advanced-summary,:root[data-dsh-go-island] .gg-advanced-summary{min-height:44px}',
+      ':root[data-dsh-app-layout] .gg-switch::after,:root[data-dsh-go-island] .gg-switch::after{content:"";position:absolute;inset:-12px -4px}',
+      ':root[data-dsh-app-layout] .gg-settings,:root[data-dsh-go-island] .gg-settings{padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px))}',
+      ':root[data-dsh-app-layout] .gg-webfeed-error,:root[data-dsh-go-island] .gg-webfeed-error{padding-bottom:calc(48px + env(safe-area-inset-bottom, 0px))}',
+      ':root[data-dsh-app-layout] .gg-update-seg .gg-seg-btn,:root[data-dsh-go-island] .gg-update-seg .gg-seg-btn{height:auto;min-height:44px;white-space:normal}',
     ].join('');
 
     function defaultPrefs() {
@@ -985,8 +1151,36 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // DSH Go surface signals: web layout attribute, full-page island attribute,
+    // injected DshGoIsland channel, or hash fragment. Normalize the last two
+    // into data-dsh-go-island so CSS and JS share one gate; desktop browsers
+    // carry none of them and keep the original desktop layout.
+    function dshGoSurfaceEnabled() {
+      try {
+        if (typeof document === 'undefined' || !document || !document.documentElement) return false;
+        const root = document.documentElement;
+        if (root.getAttribute('data-dsh-app-layout') !== null) return true;
+        if (root.getAttribute('data-dsh-go-island') !== null) return true;
+        let island = false;
+        try {
+          island = typeof window !== 'undefined' && !!window && typeof window.DshGoIsland !== 'undefined';
+        } catch (error) { island = false; }
+        if (!island && typeof window !== 'undefined' && window.location) {
+          island = String(window.location.hash || '').indexOf('dsh-go-island=') !== -1;
+        }
+        if (island) {
+          try { root.setAttribute('data-dsh-go-island', '1'); } catch (error) { /* CSS/JS gate above still applies */ }
+          return true;
+        }
+        return false;
+      } catch (error) { return false; }
+    }
+
     /** @param {any} ctx */
     function apply(ctx) {
+      // Set the Go surface signal before installing styles so the first frame
+      // already gets the touch/Go rules.
+      dshGoSurfaceEnabled();
       // One-time cleanup for the sidebar tab kind renamed in 0.2.1. The old
       // persisted kind ('gitgit') is no longer registered and would otherwise
       // survive a DSH restart as a dead tab. Remove it before DSH reads it.
@@ -1048,17 +1242,26 @@ window.__ModuleLoader__.load({
         return () => { window.removeEventListener('storage', onChange); };
       }, 'dsh-gitgit: settings sync');
 
+      function hasDesktopBrowserBridge() {
+        try {
+          return !!(typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser && typeof window.dshDesktop.browser.acquire === 'function');
+        } catch (error) { return false; }
+      }
+
       /** Keep the conversation: open the DSH-native gitgit right-sidebar tab. */
       function openGitgitSidebar(url) {
         const target = (typeof url === 'string' && url) ? url : SITE_URL;
         const sidebarRight = ctx.get('sidebarRight');
         const tabTypes = ctx.get('sidebarRightTabs');
         if (!sidebarRight || !tabTypes || typeof tabTypes.get !== 'function') return false;
+        // Without the DSH Desktop bridge (DSH Go / Web / source preview) do
+        // not risk a dead embedded browser tab: let wakeGitgit fall back to the
+        // main-panel localized explanation instead.
+        if (!hasDesktopBrowserBridge()) return false;
         // DSH Desktop: a native plugin tab with no browser address bar. The
-        // DSH Web profile has no desktop browser bridge, so keep its built-in
-        // sandboxed browser tab as the compatibility fallback there.
-        if (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser
-            && tabTypes.get(GITGIT_SIDEBAR_KIND) !== undefined) {
+        // built-in browser tab remains a compatibility fallback only when the
+        // desktop host lacks the native gitgit tab type.
+        if (hasDesktopBrowserBridge() && tabTypes.get(GITGIT_SIDEBAR_KIND) !== undefined) {
           try {
             // Opening the sidebar must not leave a previously selected gitgit
             // main panel behind: that produced two gitgit surfaces at once.
@@ -1117,13 +1320,36 @@ window.__ModuleLoader__.load({
         if (!url) {
           const mode = forcedMode || prefs.getSnapshot().launch;
           if (mode === 'side' && openGitgitSidebar()) return true;
-          if (mode === 'main' && openGitgitMain()) return true;
+          // No desktop browser bridge (DSH Go / Web) or no browser tab type:
+          // fall back to the main-panel page, which renders a localized
+          // explanation instead of jumping to window.open or an alert.
+          if ((mode === 'side' || mode === 'main') && openGitgitMain()) return true;
+          if (mode !== 'external') return false;
         }
         return openGitgitExternal(url);
       }
 
+      function showGitgitNotice(text) {
+        try {
+          if (typeof document === 'undefined' || !document.body) return;
+          const existing = document.querySelectorAll('[data-gitgit-notice]');
+          for (const node of existing) node.remove();
+          const toast = document.createElement('button');
+          toast.type = 'button';
+          toast.className = 'gg-toast';
+          toast.setAttribute('data-gitgit-notice', '');
+          toast.setAttribute('role', 'status');
+          toast.textContent = text;
+          const dismiss = () => { try { toast.remove(); } catch (error) { /* already gone */ } };
+          toast.addEventListener('click', dismiss);
+          toast.addEventListener('keydown', (event) => { if (event.key === 'Escape') dismiss(); });
+          document.body.appendChild(toast);
+          if (typeof toast.focus === 'function') { try { toast.focus(); } catch (error) { /* focus optional */ } }
+        } catch (error) { /* DOM unavailable; opening failure must not throw */ }
+      }
+
       function notifyFailure(tr) {
-        try { window.alert(tr('action.failed')); } catch (error) { /* alert can be unavailable */ }
+        showGitgitNotice(tr('action.failed'));
       }
 
       function TopbarButton(props) {
@@ -1314,7 +1540,7 @@ window.__ModuleLoader__.load({
         function errorCopy(err) {
           const message = err && err.message ? String(err.message) : '';
           if (/unknown method|HTTP 404/i.test(message)) return tr('ui.updateHostOutdated');
-          return message ? tr('ui.updateErrorUnknown') + ' (' + message + ')' : tr('ui.updateErrorUnknown');
+          return tr('ui.updateErrorUnknown');
         }
         function acceptState(res) {
           if (mountedRef.current && res && typeof res === 'object') { setState(res); setError(null); }
@@ -1358,7 +1584,10 @@ window.__ModuleLoader__.load({
           if (busy) return;
           runAction('check', () => updateRpc('checkUpdate').then((res) => {
             acceptState(res);
-            if (res && res.disabled !== true && res.available === true && res.pendingRestart !== true
+            const canLocalInstall = res && res.disabled !== true && res.managedByHost !== true
+              && res.registryProbePending !== true
+              && !(res.installOwner && res.installOwner.selfUpdateAllowed === false);
+            if (canLocalInstall && res.available === true && res.pendingRestart !== true
                 && typeof res.latest === 'string' && res.latest && res.holdVersion !== res.latest) {
               if (askConfirm(res.latest)) {
                 setPhase('install');
@@ -1378,6 +1607,11 @@ window.__ModuleLoader__.load({
           setState((prev) => prev ? Object.assign({}, prev, { autoUpdate: enabled }) : prev);
           runAction('mode', () => updateRpc('setUpdateAuto', { enabled: enabled }).then(acceptState));
         }
+        function onSource(value) {
+          if (busy) return;
+          const source = value === 'official' ? 'official' : 'self';
+          runAction('source', () => updateRpc('setUpdateSource', { source: source }).then(acceptState));
+        }
         function onRollback() {
           runAction('rollback', () => updateRpc('rollbackUpdate').then((res) => {
             acceptState(res);
@@ -1387,14 +1621,11 @@ window.__ModuleLoader__.load({
             return res;
           }));
         }
-        // DSH 0.2.2-rc.1+ 的插件管理器接管 registry / 固定 commit Git 安装时，
-        // 官方插件页负责更新与依赖/兼容检查；这里不再显示第二套更新入口或按钮。
-        if (state && state.managedByHost === true) return null;
         if (!state) {
           return h('section', { className: 'gg-card gg-update', 'data-gitgit-update': 'unavailable' },
             h('div', { className: 'gg-update-head' },
               h('div', { style: { minWidth: 0, flex: '1' } },
-                h('div', { className: 'gg-card-title' }, tr('ui.versionAndUpdateTitle')),
+                h('h2', { className: 'gg-card-title' }, tr('ui.versionAndUpdateTitle')),
                 h('p', { className: error ? 'gg-update-error' : 'gg-update-facts', role: error ? 'alert' : undefined, style: error ? { margin: '8px 0 0' } : null },
                   error || tr('ui.updateChecking'))
               ),
@@ -1411,10 +1642,88 @@ window.__ModuleLoader__.load({
         const available = state.available === true && latest !== null;
         const held = typeof state.holdVersion === 'string' && state.holdVersion.length > 0 && state.holdVersion === state.latest;
         const restartKind = updateRestartKind(state);
-        const canRollback = restartKind === 'update' || !!state.lastError;
-        const showFallback = !disabled && (canRollback || held);
-        const showInstall = !disabled && available && !held;
+        const officialAvailable = state.managedByHost === true;
+        const officialActive = officialAvailable && state.updateSource === 'official';
+        const hostAutoMode = officialAvailable && !officialActive && state.hostAuto === true;
+        const hostGitMode = officialAvailable && !officialActive && state.hostManagedGit === true;
+        const registryProbePending = !officialActive && state.registryProbePending === true;
+        const owner = state.installOwner && typeof state.installOwner === 'object' ? state.installOwner : null;
+        const ownerBlocked = !!(owner && owner.selfUpdateAllowed === false);
+        const readOnlyHost = officialActive || hostAutoMode || hostGitMode;
+        const showActions = !disabled && !readOnlyHost && !registryProbePending;
+        const canRollback = state.rollbackSupported !== false && (restartKind === 'update' || !!state.lastError);
+        const showFallback = showActions && !ownerBlocked && (canRollback || held);
+        const showInstall = showActions && !ownerBlocked && available && !held;
+        const showMode = showActions && !ownerBlocked;
         const shown = (value) => typeof value === 'string' && value.length > 0 ? value : tr('ui.versionUnknown');
+        const sourceRow = disabled ? null : (officialAvailable
+          ? h('div', { className: 'gg-update-mode gg-update-source' },
+            h('div', { className: 'gg-update-mode-copy' },
+              h('div', { className: 'gg-update-mode-title' }, tr('ui.updateSourceTitle')),
+              h('p', { className: 'gg-update-mode-desc' }, officialActive ? tr('ui.updateSourceOfficialShort') : tr('ui.updateSourceDesc'))
+            ),
+            h('div', { className: 'gg-seg gg-update-seg', role: 'group', 'aria-label': tr('ui.updateSourceTitle') },
+              [['self', tr('ui.updateSourceSelf')], ['official', tr('ui.updateSourceOfficial')]].map(([value, label]) => h('button', {
+                key: value, type: 'button', className: 'gg-seg-btn', 'data-gitgit-update-source': value,
+                'aria-pressed': (officialActive ? 'official' : 'self') === value, disabled: busy, onClick: () => onSource(value),
+              }, label))
+            )
+          )
+          : h('div', { className: 'gg-update-mode gg-update-source' },
+            h('div', { className: 'gg-update-mode-copy' },
+              h('div', { className: 'gg-update-mode-title' }, tr('ui.updateSourceTitle')),
+              h('p', { className: 'gg-update-mode-desc' }, registryProbePending ? tr('ui.updateProbePendingDesc') : tr('ui.updateSourceUnavailable'))
+            )
+          ));
+        const errorText = state.lastError && !disabled ? tr(UPDATE_ERROR_KEYS[state.lastErrorKind] || 'ui.updateErrorUnknown') : null;
+        // 来源切到 official：停掉本插件自动更新，只保留来源切换 + 官方页手动说明。
+        if (officialActive) {
+          return h('section', { className: 'gg-card gg-update', 'data-gitgit-update': 'official' },
+            h('div', { className: 'gg-update-head' },
+              h('div', { style: { minWidth: 0 } },
+                h('h2', { className: 'gg-card-title' }, tr('ui.versionAndUpdateTitle')),
+                h('p', { className: 'gg-update-status' }, tr('ui.updateSourceOfficialActive')),
+                h('p', { className: 'gg-update-facts' }, fillUpdateCopy(tr('ui.versionRunning'), { version: shown(state.runningVersion) }) + ' · ' + tr('ui.updateSourceOfficialDesc'))
+              )
+            ),
+            h('p', { className: 'gg-card-note' }, tr('ui.versionAndUpdateDesc')),
+            sourceRow
+          );
+        }
+        // 宿主可管的 registry / 固定 commit Git：更新由 DSH 负责，界面只读，不显示本地安装/回滚。
+        if (hostAutoMode || hostGitMode) {
+          let infoTitle;
+          let infoDesc;
+          if (hostGitMode) {
+            infoTitle = tr('ui.updateHostGitTitle');
+            infoDesc = fillUpdateCopy(tr('ui.versionRunning'), { version: shown(state.runningVersion) }) + ' · ' + tr('ui.updateHostGitNotice');
+          } else {
+            if (disabled) infoTitle = tr('ui.updateDisabled');
+            else if (restartKind === 'update') infoTitle = fillUpdateCopy(tr('ui.updatePendingRestart'), { version: shown(state.diskVersion) });
+            else if (restartKind === 'rollback') infoTitle = fillUpdateCopy(tr('ui.updateRolledBack'), { version: shown(state.diskVersion) });
+            else if (restartKind === 'downgrade') infoTitle = fillUpdateCopy(tr('ui.updateDowngradePending'), { version: shown(state.diskVersion), running: shown(state.runningVersion) });
+            else if (state.lastError) infoTitle = tr('ui.updateFailed');
+            else if (available) infoTitle = fillUpdateCopy(tr('ui.updateAutoPending'), { version: latest });
+            else infoTitle = tr('ui.updateUpToDate');
+            const hostFacts = [fillUpdateCopy(tr('ui.versionRunning'), { version: shown(state.runningVersion) })];
+            if (latest) hostFacts.push(fillUpdateCopy(tr('ui.versionLatest'), { version: shown(latest) }));
+            const checkedAt = updateRelativeTime(state.lastCheckAt, tr);
+            if (checkedAt) hostFacts.push(fillUpdateCopy(tr('ui.versionLastCheck'), { time: checkedAt }));
+            infoDesc = hostFacts.join(' · ') + ' · ' + (disabled ? tr('ui.updateDisabledWhy') : tr('ui.updateAutoManaged'));
+          }
+          return h('section', { className: 'gg-card gg-update', 'data-gitgit-update': hostGitMode ? 'host-git' : 'host-auto' },
+            h('div', { className: 'gg-update-head' },
+              h('div', { style: { minWidth: 0 } },
+                h('h2', { className: 'gg-card-title' }, tr('ui.versionAndUpdateTitle')),
+                h('p', { className: 'gg-update-status', 'aria-live': 'polite' }, infoTitle),
+                h('p', { className: 'gg-update-facts' }, infoDesc)
+              )
+            ),
+            h('p', { className: 'gg-card-note' }, tr('ui.versionAndUpdateDesc')),
+            errorText ? h('p', { className: 'gg-update-error', role: 'alert' }, errorText) : null,
+            sourceRow
+          );
+        }
         let statusText = tr('ui.updateUpToDate');
         if (disabled) statusText = tr('ui.updateDisabled');
         else if (busy && phase === 'check') statusText = tr('ui.updateChecking');
@@ -1424,35 +1733,41 @@ window.__ModuleLoader__.load({
         else if (restartKind === 'downgrade') statusText = fillUpdateCopy(tr('ui.updateDowngradePending'), { version: shown(state.diskVersion), running: shown(state.runningVersion) });
         else if (state.lastError) statusText = tr('ui.updateFailed');
         else if (held) statusText = fillUpdateCopy(tr('ui.updateHeld'), { version: state.holdVersion });
+        else if (registryProbePending) statusText = tr('ui.updateProbePendingTitle');
+        else if (ownerBlocked) statusText = tr('ui.updateOwnerBlockedTitle');
         else if (available) statusText = fillUpdateCopy(tr('ui.updateAvailableNow'), { version: latest });
         const facts = [];
         if (disabled) {
           facts.push(fillUpdateCopy(tr('ui.versionRunning'), { version: shown(state.runningVersion) }) + ' · ' + tr('ui.updateDisabledWhy'));
         } else {
           facts.push(fillUpdateCopy(tr('ui.versionRunning'), { version: shown(state.runningVersion) }));
-          facts.push(fillUpdateCopy(tr('ui.versionLatest'), { version: shown(latest) }));
+          if (latest || !registryProbePending) facts.push(fillUpdateCopy(tr('ui.versionLatest'), { version: shown(latest) }));
           const checkedAt = updateRelativeTime(state.lastCheckAt, tr);
           if (checkedAt) facts.push(fillUpdateCopy(tr('ui.versionLastCheck'), { time: checkedAt }));
         }
-        const lastErrorText = state.lastError ? tr(UPDATE_ERROR_KEYS[state.lastErrorKind] || 'ui.updateErrorUnknown') : null;
-        return h('section', { className: 'gg-card gg-update', 'data-gitgit-update': disabled ? 'disabled' : 'ready' },
+        const noticeText = ownerBlocked
+          ? fillUpdateCopy(tr('ui.updateOwnerBlockedDesc'), { spec: (owner && owner.spec) || '?' })
+          : null;
+        return h('section', { className: 'gg-card gg-update', 'data-gitgit-update': disabled ? 'disabled' : registryProbePending ? 'host-pending' : ownerBlocked ? 'owner-blocked' : 'ready' },
           h('div', { className: 'gg-update-head' },
             h('div', { style: { minWidth: 0 } },
-              h('div', { className: 'gg-card-title' }, tr('ui.versionAndUpdateTitle')),
+              h('h2', { className: 'gg-card-title' }, tr('ui.versionAndUpdateTitle')),
               h('p', { className: 'gg-update-status', 'aria-live': 'polite' }, statusText),
               h('p', { className: 'gg-update-facts' }, facts.join(' · '))
             ),
-            disabled ? null : h('div', { className: 'gg-update-actions' },
+            showActions ? h('div', { className: 'gg-update-actions' },
               h('button', { type: 'button', className: 'gg-btn', 'data-gitgit-update-check': '', disabled: busy, onClick: onCheck },
                 busy && phase === 'check' ? tr('ui.updateChecking') : tr('ui.updateCheckNow')),
               showInstall ? h('button', { type: 'button', className: 'gg-btn gg-btn-primary', 'data-gitgit-update-install': '', disabled: busy, onClick: () => requestInstall(latest, false) },
                 busy && phase === 'install' ? fillUpdateCopy(tr('ui.updateInstalling'), { version: latest }) : fillUpdateCopy(tr('ui.updateInstallNow'), { version: latest })) : null
-            )
+            ) : null
           ),
           h('p', { className: 'gg-card-note' }, tr('ui.versionAndUpdateDesc')),
-          lastErrorText && !disabled ? h('p', { className: 'gg-update-error', role: 'alert' }, lastErrorText) : null,
+          sourceRow,
+          errorText ? h('p', { className: 'gg-update-error', role: 'alert' }, errorText) : null,
           error ? h('p', { className: 'gg-update-error', role: 'alert' }, error) : null,
-          disabled ? null : h('div', { className: 'gg-update-mode' },
+          noticeText ? h('p', { className: 'gg-update-owner', role: 'status' }, noticeText) : null,
+          showMode ? h('div', { className: 'gg-update-mode' },
             h('div', { className: 'gg-update-mode-copy' },
               h('div', { className: 'gg-update-mode-title' }, tr('ui.autoUpdateTitle')),
               h('div', { className: 'gg-update-mode-desc' }, manual ? tr('ui.updateModeManualDesc') : tr('ui.updateModeAutoDesc'))
@@ -1463,7 +1778,7 @@ window.__ModuleLoader__.load({
                 'aria-pressed': (manual ? 'manual' : 'auto') === value, disabled: busy, onClick: () => onMode(value),
               }, label))
             )
-          ),
+          ) : null,
           showFallback ? h('div', { className: 'gg-update-fallback' },
             h('p', { className: 'gg-update-mode-desc', style: { margin: 0 } }, canRollback ? tr('ui.updateFallbackWhy') : tr('ui.updateHoldWhy')),
             h('div', { className: 'gg-update-actions' },
@@ -1511,21 +1826,21 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'gg-settings', 'data-gitgit-surface': 'plugin', ref: rootRef },
           h('section', { className: 'gg-card' },
             h('div', { className: 'gg-card-head' },
-              h('div', { className: 'gg-card-title' }, tr('settings.opening')),
+              h('h2', { className: 'gg-card-title' }, tr('settings.opening')),
               h('button', { type: 'button', className: 'gg-btn gg-btn-primary', 'data-gitgit-open-now': '', onClick: launchNow }, tr('settings.openNow'))
             ),
             h('p', { className: 'gg-card-desc' }, tr('settings.openingDesc')),
             choice('mode', [['side', tr('settings.launchSide')], ['main', tr('settings.launchMain')], ['external', tr('settings.launchExternal')]], state.launch, null, 'data-gitgit-launch')
           ),
           h('section', { className: 'gg-card' },
-            h('div', { className: 'gg-card-title' }, tr('settings.entries')),
+            h('h2', { className: 'gg-card-title' }, tr('settings.entries')),
             row('topbar'), row('sidebar'), row('panel'), row('shortcut'),
             state.shortcut ? h(ShortcutEditor, { tr }) : h('p', { className: 'gg-card-note' }, tr('settings.shortcutDisabled'))
           ),
           h('section', { className: 'gg-card' },
             h('div', { className: 'gg-row' },
               h('div', { className: 'gg-row-text' },
-                h('div', { className: 'gg-row-title' }, tr('settings.network')),
+                h('h2', { className: 'gg-row-title' }, tr('settings.network')),
                 h('div', { className: 'gg-row-desc' }, tr('settings.networkDesc'))
               ),
               choice('seg', [['auto', tr('settings.networkAuto')], ['cn', tr('settings.networkCn')], ['global', tr('settings.networkGlobal')]], state.netRoute, null, 'data-gitgit-network')
@@ -1565,8 +1880,11 @@ window.__ModuleLoader__.load({
           setProblem(null);
           setLoading(true);
           const host = hostRef.current;
-          const bridge = typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser;
-          if (!host || !bridge) { setLoading(false); setProblem('DSH desktop browser bridge is unavailable'); return undefined; }
+          const bridge = (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser
+            && typeof window.dshDesktop.browser.acquire === 'function') ? window.dshDesktop.browser : null;
+          // No DSH Desktop bridge (DSH Go / Web / source preview): stay inside
+          // DSH's main panel and show a localized explanation plus a real link.
+          if (!host || !bridge) { setLoading(false); setProblem('bridge-unavailable'); return undefined; }
           let cancelled = false;
           let lease = null;
           let view = null;
@@ -1649,15 +1967,18 @@ window.__ModuleLoader__.load({
               view.setAttribute('src', 'about:blank#' + reservation.lease);
               view.addEventListener('dom-ready', () => {
                 if (cancelled) return;
-                try { view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang + '&ggembed=1'); } catch (error) { setProblem(error && error.message ? error.message : 'load failed'); }
+                try { view.loadURL(SITE_URL + '?ggnet=' + netRoute + '&gglang=' + siteLang + '&ggembed=1'); } catch (error) { console.error('[dsh-gitgit] webview load failed', error); setProblem('load-failed'); }
               }, { once: true });
               view.addEventListener('did-start-loading', () => { if (!cancelled) { setLoading(true); safeReady = false; host.style.paddingTop = '0px'; dropSafeCss(); } });
               view.addEventListener('did-stop-loading', () => { if (!cancelled) setLoading(false); });
               view.addEventListener('did-finish-load', () => { if (!cancelled) { setProblem(null); safeReady = true; syncSafeArea(); applyEmbedFallback(); } });
               view.addEventListener('did-fail-load', (event) => {
                 if (!event.isMainFrame || event.errorCode === -3) return;
-                if (!cancelled) setLoading(false);
-                setProblem(event.errorDescription || ('ERR ' + event.errorCode));
+                if (!cancelled) {
+                  console.error('[dsh-gitgit] webview did-fail-load', event.errorCode, event.errorDescription || '');
+                  setLoading(false);
+                  setProblem('load-failed');
+                }
               });
               try { unsubscribe = bridge.onOpenRequested(reservation.lease, (url) => { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (error) { /* popup blocked */ } }); } catch (error) { /* optional */ }
               host.appendChild(view);
@@ -1672,7 +1993,8 @@ window.__ModuleLoader__.load({
               window.addEventListener('resize', onResize);
               if (typeof ResizeObserver !== 'undefined') { resizeObserver = new ResizeObserver(fit); resizeObserver.observe(host); }
             } catch (error) {
-              if (!cancelled) { setLoading(false); setProblem(error && error.message ? error.message : String(error)); }
+              console.error('[dsh-gitgit] webview setup failed', error);
+              if (!cancelled) { setLoading(false); setProblem('load-failed'); }
             }
           })();
           return () => {
@@ -1689,20 +2011,30 @@ window.__ModuleLoader__.load({
 
         const retryMirror = () => {
           const v = viewRef.current;
-          if (!v) return;
+          if (!v) { setLoading(false); setProblem('bridge-unavailable'); return; }
           setProblem(null); setLoading(true);
           try { v.loadURL(SITE_MIRROR + '?ggnet=' + netRoute + '&gglang=' + siteLang + '&ggembed=1'); }
-          catch (error) { setLoading(false); setProblem(error && error.message ? error.message : 'mirror load failed'); }
+          catch (error) { console.error('[dsh-gitgit] mirror load failed', error); setLoading(false); setProblem('load-failed'); }
         };
+        const noBridge = problem === 'bridge-unavailable';
+        const loadFailed = !!problem && !noBridge;
+        const canRetryMirror = loadFailed && !!viewRef.current;
         return h('div', { className: 'gg-webfeed' + (props && props.fitSidebar ? ' gg-webfeed-side' : ''), ref: hostRef },
           !problem && loading ? h('div', { className: 'gg-webfeed-loading', role: 'status' }, tr('native.loading')) : null,
-          problem ? h('div', { className: 'gg-webfeed-error', role: 'alert' },
+          noBridge ? h('div', { className: 'gg-webfeed-error', role: 'status', 'data-gitgit-fallback': 'no-bridge' },
+            h('p', { className: 'gg-fallback-title' }, tr('native.bridgeTitle')),
+            h('p', { className: 'gg-webfeed-detail' }, tr('native.bridgeDesc')),
+            h('div', { className: 'gg-webfeed-actions' },
+              h('a', { className: 'gg-nbtn gg-nbtn-primary', href: SITE_URL, target: '_blank', rel: 'noopener noreferrer', 'data-gitgit-open-browser': '' }, tr('native.openWeb'))
+            )
+          ) : null,
+          loadFailed ? h('div', { className: 'gg-webfeed-error', role: 'alert', 'data-gitgit-fallback': 'load-error' },
             h('p', null, tr('native.loadError')),
-            h('p', { className: 'gg-webfeed-detail' }, problem),
+            h('p', { className: 'gg-webfeed-detail' }, tr('native.loadErrorDetail')),
             h('p', { className: 'gg-webfeed-detail' }, tr('native.mirrorHint')),
             h('div', { className: 'gg-webfeed-actions' },
-              h('button', { type: 'button', className: 'gg-nbtn gg-nbtn-primary', onClick: retryMirror }, tr('native.mirror')),
-            h('button', { type: 'button', className: 'gg-nbtn', onClick: () => { if (!openGitgitExternal()) notifyFailure(tr); } }, tr('native.openWeb'))
+              canRetryMirror ? h('button', { type: 'button', className: 'gg-nbtn gg-nbtn-primary', 'data-gitgit-retry-mirror': '', onClick: retryMirror }, tr('native.mirror')) : null,
+              h('a', { className: 'gg-nbtn', href: SITE_URL, target: '_blank', rel: 'noopener noreferrer', 'data-gitgit-open-browser': '' }, tr('native.openWeb'))
             )
           ) : null
         );
@@ -1717,7 +2049,7 @@ window.__ModuleLoader__.load({
       // Distinct from the main panel id (`gitgit`): sharing the id made the
       // main view and the right-sidebar tab interfere with each other.
       const GITGIT_SIDEBAR_KIND = 'gitgit-sidebar';
-      if (typeof window !== 'undefined' && window.dshDesktop && window.dshDesktop.browser) {
+      if (hasDesktopBrowserBridge()) {
         ctx.effect(() => ctx.sidebarRightTabs.register({
           id: GITGIT_SIDEBAR_ID,
           kind: GITGIT_SIDEBAR_KIND,

@@ -1,4 +1,4 @@
-// Vendored from dsh-plugin-update-kit/src/index.js (v0.2.0 worktree) — see docs/UPDATE-KIT.md.
+// Vendored from dsh-plugin-update-kit/src/index.js (v0.4.0) — see docs/UPDATE-KIT.md.
 // dsh-plugin-update-kit — shared, zero-dependency update engine for DSH plugins.
 //
 // Scope and hard boundaries:
@@ -183,6 +183,92 @@ function resolveSafePayloadTarget(baseDir, relative, allowPath) {
     return null
   }
   return full
+}
+
+// ---------- install ownership (who decides the installed version?) ----------
+//
+// A self-updater only works while the package manager will not restore the old
+// version behind its back. 2026-12-26 measured failure: a registry-installed
+// DSH profile pinned dsh-bottom-info-bar to "1.46.0"; self-update replaced the
+// files inside node_modules with 1.47.0 while the profile package.json and
+// pnpm-lock.yaml stayed at 1.46.0. The next pnpm transaction (adding another
+// plugin) silently restored 1.46.0 files while update-state/log still reported
+// 1.47.0. The same fight happens for full-commit / branch Git specs and exact
+// dist-tags: the package manager owns the resolved version, not the plugin.
+//
+// So before writing, resolve who owns the installed version from the manifest
+// that declares this package. Pinned source / exact version / non-latest
+// dist-tag => the package manager (skip without downloading or writing);
+// ranges and `latest` => self-update may proceed; no declaring manifest
+// (unmanaged copy) => keep the legacy self-update behaviour.
+
+const PINNED_SOURCE_PREFIXES = [
+  'git+', 'git:', 'github:', 'gitlab:', 'bitbucket:',
+  'file:', 'link:', 'portal:', 'workspace:', 'catalog:',
+  'http://', 'https://', 'npm:',
+]
+const EXACT_VERSION = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+const MANIFEST_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
+// Range spec: starts with a digit / ^ ~ > < = * x / v+digit, or uses || / whitespace.
+// A bare word that is not a range (beta, next, canary, ...) is an npm dist-tag:
+// every install resolves it again, so self-update would be reverted too — except
+// `latest`, which by definition points at the same release self-update wants.
+const RANGE_LIKE = /^(?:v?\d|[\^~><=*xX])|(?:\|\||\s)/
+const DIST_TAG = /^[A-Za-z][A-Za-z0-9._-]*$/
+
+// Walk up from the package directory to find the manifest that declares this
+// package. Handles flat node_modules and pnpm's nested
+// node_modules/.pnpm/<pkg>@<ver>/node_modules/<pkg> layout.
+export function readDependencySpec(packageDir, packageName, maxDepth) {
+  if (typeof packageDir !== 'string' || packageDir === '' || typeof packageName !== 'string') return null
+  const limit = Number.isInteger(maxDepth) && maxDepth > 0 ? maxDepth : 8
+  let dir = packageDir
+  for (let depth = 0; depth < limit; depth += 1) {
+    const manifest = join(dir, 'package.json')
+    if (existsSync(manifest)) {
+      let json = null
+      try { json = JSON.parse(readFileSync(manifest, 'utf8')) } catch (error) { json = null }
+      if (json && typeof json === 'object') {
+        for (const field of MANIFEST_FIELDS) {
+          const table = json[field]
+          const spec = table && typeof table === 'object' ? table[packageName] : undefined
+          if (typeof spec === 'string' && spec.trim() !== '') {
+            return { spec: spec.trim(), manifest: manifest, field: field }
+          }
+        }
+      }
+    }
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return null
+}
+
+// owner values:
+//   'package-manager' — spec pins the source, exact version or dist-tag;
+//                       self-update must stand down (skip, no download/write)
+//   'self'            — spec is a range that tolerates a newer version
+//   'unknown'         — no declaring manifest; unmanaged copy, legacy behaviour
+export function describeInstallOwner(packageDir, packageName, options) {
+  const config = options || {}
+  const dep = readDependencySpec(packageDir, packageName, config.maxDepth)
+  if (!dep) {
+    return { owner: 'unknown', selfUpdateAllowed: true, reason: null, spec: null, manifest: null, field: null }
+  }
+  const spec = dep.spec
+  let reason = null
+  if (PINNED_SOURCE_PREFIXES.some((prefix) => spec.startsWith(prefix))) reason = 'pinned-source'
+  else if (EXACT_VERSION.test(spec)) reason = 'pinned-version'
+  else if (spec !== 'latest' && DIST_TAG.test(spec) && !RANGE_LIKE.test(spec)) reason = 'pinned-tag'
+  return {
+    owner: reason ? 'package-manager' : 'self',
+    selfUpdateAllowed: !reason,
+    reason: reason,
+    spec: spec,
+    manifest: dep.manifest,
+    field: dep.field,
+  }
 }
 
 // ---------- error normalization ----------
@@ -620,14 +706,47 @@ export function createSelfUpdater(options) {
   const lockStaleMs = Number.isFinite(config.lockStaleMs) && config.lockStaleMs >= 1000 ? config.lockStaleMs : 10 * 60 * 1000
   const autoInstallAllowed = typeof config.autoInstallAllowed === 'function' ? config.autoInstallAllowed : () => true
   const compatibility = typeof config.compatibility === 'function' ? config.compatibility : null
+  // An explicit override (for example an integrator that already resolved the
+  // owner and wants a documented escape hatch) wins over manifest inspection.
+  const installOwnerOverride = config.installOwner && typeof config.installOwner === 'object' ? config.installOwner : null
   const stateFile = join(dataDir, 'update-state.json')
   const logFile = join(dataDir, 'update-log.jsonl')
   const journalFile = join(dataDir, 'update-journal.json')
   const backupRoot = join(dataDir, 'update-backup')
   const lockFile = join(dataDir, 'update.lock')
 
-  let state = { autoUpdate: true, pendingVersion: null, holdVersion: null, updatedAt: null, lastError: null, lastCheckAt: null }
+  // Update source is the integrating plugin's choice: 'self' means its own
+  // updater; 'official' means DSH's update engine. The kit only stores the
+  // preference and never invokes either engine from setUpdateSource(); a
+  // scheduler should resolve the install owner and pick the engine per tick
+  // (host-managed registry installs belong to updateBundle).
+  let state = { autoUpdate: true, updateSource: 'self', pendingVersion: null, holdVersion: null, updatedAt: null, lastError: null, lastCheckAt: null }
+  let persistedState = Object.assign({}, state)
   const inFlight = { check: null, install: null }
+
+  function currentInstallOwner() {
+    return installOwnerOverride || describeInstallOwner(packageDir, packageName)
+  }
+
+  const STATE_KEYS = ['autoUpdate', 'updateSource', 'pendingVersion', 'holdVersion', 'updatedAt', 'lastError', 'lastCheckAt']
+
+  function normalizeState(parsed) {
+    return {
+      autoUpdate: parsed.autoUpdate !== false,
+      updateSource: parsed.updateSource === 'official' ? 'official' : 'self',
+      pendingVersion: typeof parsed.pendingVersion === 'string' ? parsed.pendingVersion : null,
+      holdVersion: typeof parsed.holdVersion === 'string' ? parsed.holdVersion : null,
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : null,
+      lastError: typeof parsed.lastError === 'string' ? parsed.lastError : null,
+      lastCheckAt: typeof parsed.lastCheckAt === 'number' ? parsed.lastCheckAt : null,
+    }
+  }
+
+  function snapshotState(value) {
+    const copy = {}
+    for (const key of STATE_KEYS) copy[key] = value[key]
+    return copy
+  }
 
   function diskManifest() { return readManifestAt(packageDir) }
   function diskVersion() {
@@ -642,9 +761,29 @@ export function createSelfUpdater(options) {
     } catch { /* logging must never break the update */ }
   }
 
+  // Minimal read-modify-write merge: only fields whose local value changed
+  // since the last load/save are written over the on-disk state. Another
+  // process changing updateSource must not be clobbered by this process
+  // persisting autoUpdate (and vice versa). This is not a cross-process write
+  // lock; simultaneous readers can still race, but sequential interleavings no
+  // longer overwrite unrelated fields.
   function saveState() {
     try {
-      safeWriteJson(stateFile, state)
+      const raw = readStateFile()
+      let next
+      if (raw) {
+        const disk = normalizeState(raw)
+        const patch = {}
+        for (const key of STATE_KEYS) {
+          if (state[key] !== persistedState[key]) patch[key] = state[key]
+        }
+        next = Object.assign({}, disk, patch)
+      } else {
+        next = snapshotState(state)
+      }
+      safeWriteJson(stateFile, next)
+      Object.assign(state, next)
+      persistedState = snapshotState(next)
     } catch (error) {
       log('failed to persist update state: ' + error.message)
     }
@@ -671,29 +810,41 @@ export function createSelfUpdater(options) {
   // If a previous process died during applyPayload, restore its backup before anything else.
   function recoverInterruptedUpdate() {
     if (!existsSync(journalFile)) return false
-    let journal
-    try { journal = JSON.parse(readFileSync(journalFile, 'utf8')) } catch { clearJournal(); return false }
-    if (!journal || typeof journal.version !== 'string' || typeof journal.backupDir !== 'string') {
-      clearJournal()
+    // Recovery writes the package directory exactly like an install. Take the
+    // same cross-process lock first: a starting process must never roll back
+    // and delete the backup/journal of a live process that is mid-apply.
+    const lock = config.lock === false ? { release() {} } : acquireLock()
+    if (!lock) {
+      log('update recovery deferred: another process holds the update lock')
       return false
     }
     try {
-      const rawState = readStateFile()
-      const committed = rawState && rawState.pendingVersion === journal.version && diskVersion() === journal.version && existsSync(journal.backupDir)
-      if (!committed && existsSync(journal.backupDir)) {
-        const before = listPayloadFiles(journal.backupDir, allowPath)
-        const current = listPayloadFiles(packageDir, allowPath)
-        rollbackPayload({ packageDir, backupDir: journal.backupDir, before, written: current, allowPath })
-        rmSync(journal.backupDir, { recursive: true, force: true })
-        appendLog({ event: 'recovered', version: journal.version })
+      let journal
+      try { journal = JSON.parse(readFileSync(journalFile, 'utf8')) } catch { clearJournal(); return false }
+      if (!journal || typeof journal.version !== 'string' || typeof journal.backupDir !== 'string') {
+        clearJournal()
+        return false
       }
-      rmSync(journal.backupDir + '.partial', { recursive: true, force: true })
-      clearJournal()
-      cleanupPartialBackup()
-      return !committed
-    } catch (error) {
-      log('failed to recover interrupted update: ' + error.message)
-      return false
+      try {
+        const rawState = readStateFile()
+        const committed = rawState && rawState.pendingVersion === journal.version && diskVersion() === journal.version && existsSync(journal.backupDir)
+        if (!committed && existsSync(journal.backupDir)) {
+          const before = listPayloadFiles(journal.backupDir, allowPath)
+          const current = listPayloadFiles(packageDir, allowPath)
+          rollbackPayload({ packageDir, backupDir: journal.backupDir, before, written: current, allowPath })
+          rmSync(journal.backupDir, { recursive: true, force: true })
+          appendLog({ event: 'recovered', version: journal.version })
+        }
+        rmSync(journal.backupDir + '.partial', { recursive: true, force: true })
+        clearJournal()
+        cleanupPartialBackup()
+        return !committed
+      } catch (error) {
+        log('failed to recover interrupted update: ' + error.message)
+        return false
+      }
+    } finally {
+      lock.release()
     }
   }
 
@@ -702,14 +853,11 @@ export function createSelfUpdater(options) {
     try {
       const parsed = readStateFile()
       if (parsed) {
-        state = {
-          autoUpdate: parsed.autoUpdate !== false,
-          pendingVersion: typeof parsed.pendingVersion === 'string' ? parsed.pendingVersion : null,
-          holdVersion: typeof parsed.holdVersion === 'string' ? parsed.holdVersion : null,
-          updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : null,
-          lastError: typeof parsed.lastError === 'string' ? parsed.lastError : null,
-          lastCheckAt: typeof parsed.lastCheckAt === 'number' ? parsed.lastCheckAt : null,
-        }
+        const loaded = normalizeState(parsed)
+        for (const key of STATE_KEYS) state[key] = loaded[key]
+        persistedState = snapshotState(state)
+      } else {
+        persistedState = snapshotState(state)
       }
     } catch { /* keep defaults */ }
     return state
@@ -877,6 +1025,18 @@ export function createSelfUpdater(options) {
       saveState()
       return Object.assign({}, state, { latest: latest.version, checkedOnly: true })
     }
+    // Version ownership gate: when the profile spec pins the source, an exact
+    // version or a non-latest dist-tag, the package manager will restore its
+    // own resolution on the next install. Report the newer version but never
+    // download the tarball or write package files (automatic and manual alike).
+    // An explicit config.installOwner override is the escape hatch.
+    const owner = currentInstallOwner()
+    if (owner && owner.selfUpdateAllowed === false) {
+      state.lastError = null
+      saveState()
+      appendLog({ event: 'skipped', version: latest.version, reason: 'managed-by-package-manager', owner: owner.reason || null })
+      return Object.assign({}, state, { latest: latest.version, skipped: 'managed-by-package-manager' })
+    }
     if (state.holdVersion && latest.version === state.holdVersion && !force) {
       saveState()
       return Object.assign({}, state, { latest: latest.version, skipped: 'held' })
@@ -928,10 +1088,19 @@ export function createSelfUpdater(options) {
   const updater = {
     loadState,
     getState() {
+      const owner = currentInstallOwner() || {}
       return Object.assign({}, state, {
         runningVersion,
         diskVersion: diskVersion(),
         updated: state.pendingVersion !== null && state.pendingVersion !== runningVersion,
+        // Lets a settings UI explain why updates stand still instead of
+        // offering an install button that the gate would refuse.
+        installOwner: {
+          owner: owner.owner || 'unknown',
+          reason: owner.reason || null,
+          spec: owner.spec || null,
+          selfUpdateAllowed: owner.selfUpdateAllowed !== false,
+        },
         lastErrorKind: state.lastError ? describeUpdateError(state.lastError) : null,
       })
     },
@@ -947,6 +1116,15 @@ export function createSelfUpdater(options) {
     },
     setAutoUpdate(enabled) {
       state.autoUpdate = enabled !== false
+      saveState()
+      return updater.getState()
+    },
+    // Dual-path integrations persist which update source the user picked. The
+    // kit default is still 'self', but integrators should pick the engine per
+    // install owner: host-managed registry installs belong to updateBundle.
+    // This method only stores the preference; it never invokes either engine.
+    setUpdateSource(source) {
+      state.updateSource = source === 'official' ? 'official' : 'self'
       saveState()
       return updater.getState()
     },
