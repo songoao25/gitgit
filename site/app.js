@@ -11784,6 +11784,10 @@ function renderNotifList() {
     }));
 }
 
+/* #28: boot routes synchronously (cold /settings, pending
+   notifications) into showView -> hideRefreshNotice, which reads
+   these timers; they must initialize before boot runs, not after. */
+let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
 (async function boot() {
   const pending = readPending();
   if (pending && CHANNEL_IDS.includes(pending.channel)) channel = pending.channel;
@@ -12108,7 +12112,6 @@ function drainNewQueue(chan, batch) {
   }
   return out;
 }
-let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
 function hideRefreshNotice() {
   /* v308: a feed receipt belongs to the home feed only. Leaving
      for History/any secondary page kills it instantly — it must

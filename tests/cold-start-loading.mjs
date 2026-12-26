@@ -18,11 +18,22 @@ check("skeleton role=status aria-busy",
 check("loadingState role=status", app.includes('data-state="loading" role="status"'));
 check("#loading role=status aria-live",
   index.includes('id="loading" hidden role="status" aria-live="polite"'));
+check("spin keyframes explicit from (arc really rotates)",
+  css.includes("@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }"));
 check("spinner spins", /\.spinner,\.load-b-arc\{animation:spin \.9s linear infinite!important\}/.test(css));
 
 // Failure is retryable, not a dead end.
 check("feed error retry button", app.includes('class="load-b-retry"') &&
   app.includes('querySelector(".load-b-retry").addEventListener("click", () => loadFeed(true))'));
 check("errorState retry", app.includes('data-state="error" role="alert"'));
+
+// Boot routes synchronously into showView -> hideRefreshNotice on
+// non-home cold starts and pending destinations; the notice timers
+// must be initialized before boot, or boot dies on a TDZ error.
+check("notice timers init before boot",
+  app.indexOf("let refreshNoticeTimer") !== -1 &&
+  app.indexOf("let refreshNoticeTimer") < app.indexOf("(async function boot()"));
+check("notice timers declared once",
+  app.split("let refreshNoticeTimer").length === 2);
 
 process.exit(fails ? 1 : 0);
