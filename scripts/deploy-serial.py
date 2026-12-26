@@ -660,6 +660,36 @@ def _deploy_staged(args, ver, staging, manifest):
         with open(os.path.join(staging, rel), "rb") as f:
             return sha256_bytes(f.read())
 
+    # v363 propagation gate BEFORE the first readback of the new ?v= URL.
+    # "Deployment complete!" from wrangler does not mean every edge has
+    # the new asset yet. Fetching the fresh ?v= URL in that window returns
+    # the PREVIOUS bytes and, with _headers' 1y immutable Cache-Control,
+    # pins them under the new query key for a year: v361 and v362 were
+    # both poisoned this way and readback then never saw the new CSS.
+    # Probe only through a cache-busting query (unique probe value) until
+    # the origin serves exactly the sealed styles.css; only then touch
+    # the versioned URL. No new key is requested before the origin is ready.
+    gate_deadline = time.time() + 120
+    gate_ok = False
+    gate_try = 0
+    while time.time() < gate_deadline:
+        gate_try += 1
+        try:
+            _gst, _gh, _gb = fetch_full(
+                f"{SITE}/styles.css?v={ver}&probe={int(time.time() * 1000)}")
+            if _gst == 200 and sha256_bytes(_gb) == local_sha("site/styles.css"):
+                gate_ok = True
+                print(f"propagation gate OK after {gate_try} probe(s): "
+                      f"origin serves sealed styles.css?v={ver}", flush=True)
+                break
+        except Exception:  # noqa: BLE001 - retry until the deadline
+            pass
+        time.sleep(2)
+    if not gate_ok:
+        sys.exit("PROPAGATION GATE FAILED: sealed styles.css not visible at "
+                 "the origin after 120s; refusing to read back (a premature "
+                 "?v= fetch would poison the immutable cache key)")
+
     # _headers /* block: subset that must actually be served
     expected_headers = {}
     try:

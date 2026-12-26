@@ -36,7 +36,10 @@ check("avatar desktop box 40x40: all four caps + aspect-ratio",
   /max-width:40px!important;max-height:40px!important/.test(box[0]) &&
   /aspect-ratio:1\/1!important/.test(box[0]));
 check("avatar no blanket #authBtn>* sizes", !/#authBtn>\*\{/.test(cssCode));
-check("avatar child img fills circle", /#authBtn > img,[\s\S]{0,120}width:100%!important;height:100%!important/.test(v360));
+check("avatar child img/fallback are 38x38 explicit px (WebKit-safe)",
+  /#authBtn > img,[\s\S]{0,160}width:38px!important;height:38px!important;[\s\S]{0,140}min-width:38px!important;min-height:38px!important;[\s\S]{0,140}max-width:38px!important;max-height:38px!important/.test(v360));
+check("avatar children never use percent width (WKWebView auto grid track)",
+  !/#authBtn > \.avatar-fallback\{[^}]*width:100%/.test(cssCode));
 check("avatar svg glyph stays 19px", /#authBtn > \.ic\{[^}]*width:19px!important;height:19px!important/.test(v360));
 check("avatar name hidden on desktop", /#authBtn > \.auth-name\{display:none!important\}/.test(v360));
 check("avatar pending bar stays a 34x14 pill", /#authBtn > \.auth-pending\{[^}]*width:34px!important;height:14px!important/.test(v360));
