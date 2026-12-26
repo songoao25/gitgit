@@ -6,8 +6,8 @@
 <link rel="canonical" href="https://gitgit.songsong.win/download">
 <title>下载 gitgit — 像刷抖音一样刷 GitHub</title>
 <meta name="description" content="Download gitgit for Android, or open the web version. 下载 gitgit 安卓版，或直接打开网页版。">
-<meta name="theme-color" content="#010409" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f8fa" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="gitgit">
 <meta property="og:title" content="下载 gitgit">
@@ -17,35 +17,39 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <style>
-:root{color-scheme:light dark;--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:rgba(0,0,0,.08);--accent:#0071e3;--accent-text:#fff;--radius:28px}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#a1a1a6;--line:rgba(255,255,255,.12);--accent:#2997ff}}
-html[data-theme="light"]{color-scheme:light;--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:rgba(0,0,0,.08);--accent:#0071e3}
-html[data-theme="dark"]{color-scheme:dark;--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#a1a1a6;--line:rgba(255,255,255,.12);--accent:#2997ff}
+:root{color-scheme:light dark;--bg:#f6f8fa;--card:#fff;--surface:#eaeef2;--text:#1f2328;--muted:#59636e;--line:rgba(31,35,40,.12);--accent:#0969da;--primary:#0969da;--radius:20px}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--surface:#21262d;--text:#f0f6fc;--muted:#9198a1;--line:rgba(240,246,252,.12);--accent:#2f81f7;--primary:#1f6feb}}
+html[data-theme="light"]{color-scheme:light;--bg:#f6f8fa;--card:#fff;--surface:#eaeef2;--text:#1f2328;--muted:#59636e;--line:rgba(31,35,40,.12);--accent:#0969da;--primary:#0969da}
+html[data-theme="dark"]{color-scheme:dark;--bg:#0d1117;--card:#161b22;--surface:#21262d;--text:#f0f6fc;--muted:#9198a1;--line:rgba(240,246,252,.12);--accent:#2f81f7;--primary:#1f6feb}
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;padding:calc(20px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px))}
-main{max-width:640px;margin:0 auto}
-.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
-.top a{color:var(--accent);text-decoration:none;font-size:15px}
-.top button{background:none;border:0;color:var(--accent);font-size:15px;cursor:pointer;padding:10px 0 10px 16px;font-family:inherit}
-.hero{text-align:center;padding:36px 0 28px}
-.hero img{width:96px;height:96px;border-radius:24px;display:block;margin:0 auto 20px}
-h1{font-family:Georgia,"Songti SC",serif;font-size:44px;font-weight:800;letter-spacing:-.5px;line-height:1.1}
-.sub{color:var(--muted);font-size:17px;line-height:1.55;margin-top:12px}
-.group{background:var(--card);border-radius:var(--radius);overflow:hidden;margin-top:16px}
-.row{display:flex;align-items:center;gap:14px;padding:16px 20px;min-height:64px}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px))}
+main{max-width:680px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top a,.top button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);text-decoration:none;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.hero{text-align:center;padding:28px 0 24px}
+.hero img{width:72px;height:72px;border-radius:18px;display:block;margin:0 auto 12px}
+h1{font-family:Georgia,"Songti SC",serif;font-size:40px;font-weight:800;letter-spacing:-.5px;line-height:1.1}
+.sub{color:var(--muted);font-size:14px;line-height:1.55;margin:8px auto 0;max-width:480px}
+.group{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-top:12px}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) 104px;align-items:center;gap:12px;padding:14px 16px;min-height:76px}
 .row+.row{border-top:1px solid var(--line)}
-.row .grow{flex:1;min-width:0}
-.row strong{display:block;font-size:16px;font-weight:600}
-.row small{display:block;color:var(--muted);font-size:13px;margin-top:3px;line-height:1.45}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 22px;border-radius:999px;background:var(--accent);color:var(--accent-text);text-decoration:none;font-size:15px;font-weight:600;white-space:nowrap}
-.btn:active{opacity:.75}
-.tag{color:var(--muted);font-size:14px;white-space:nowrap}
-.note{color:var(--muted);font-size:13px;line-height:1.65;padding:16px 20px}
+.row .grow{min-width:0}
+.row strong{display:block;font-size:15px;font-weight:600;line-height:1.4}
+.row small{display:block;color:var(--muted);font-size:12px;margin-top:4px;line-height:1.5;overflow-wrap:anywhere}
+.brand{width:24px;height:24px;display:block;justify-self:center}
+.platform-icon{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn:active,.top a:active,.top button:active{opacity:.8}
+.btn:focus-visible,.top a:focus-visible,.top button:focus-visible,footer a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(hover:hover){.btn:not(.primary):hover,.top a:hover,.top button:hover{border-color:var(--accent)}.btn.primary:hover{filter:brightness(.94)}}
+.tag{color:var(--muted);font-size:12px;text-align:center;line-height:1.4}
+.note{color:var(--muted);font-size:13px;line-height:1.65;padding:16px}
 .note+.note{border-top:1px solid var(--line)}
-footer{text-align:center;color:var(--muted);font-size:13px;line-height:1.7;margin-top:28px}
+footer{text-align:center;color:var(--muted);font-size:12px;line-height:1.7;margin-top:24px}
 footer a{color:var(--accent);text-decoration:none}
-@media(min-width:768px){.hero{padding-top:64px}h1{font-size:56px}.hero img{width:112px;height:112px;border-radius:28px}}
-.brand{width:30px;height:30px;flex:0 0 30px;display:block}.row{align-items:center}
+@media(min-width:768px){body{padding-top:24px}.hero{padding:36px 0 28px}h1{font-size:48px}.hero img{width:88px;height:88px;border-radius:22px}.row{padding:16px 20px;grid-template-columns:40px minmax(0,1fr) 116px;gap:16px}}
+@media(max-width:380px){.row{grid-template-columns:36px minmax(0,1fr) 84px;gap:8px;padding:12px 10px}.platform-icon{width:36px;height:36px}.btn{padding:0 8px;font-size:13px}.tag{font-size:11px}}
 </style>
 </head>
 <body>
@@ -62,13 +66,14 @@ footer a{color:var(--accent);text-decoration:none}
 
   <section class="group" aria-label="Download">
     <div class="row">
-      <div class="grow">
-        <svg class="brand" viewBox="0 0 24 24" fill="#3DDC84"><path d="M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z"/></svg><strong>Android</strong>
+      <span class="platform-icon" aria-hidden="true"><svg class="brand" viewBox="0 0 24 24" fill="#3DDC84"><path d="M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z"/></svg></span>
+      <div class="grow"><strong>Android</strong>
         <small id="apkMeta" data-zh="官方安装包，覆盖安装不用卸载" data-en="Official package, installs over the old one">官方安装包，覆盖安装不用卸载</small>
       </div>
-      <a class="btn" id="apkBtn" href="/download/gitgit.apk" download data-zh="下载" data-en="Download">下载</a>
+      <a class="btn primary" id="apkBtn" href="/download/gitgit.apk" download data-zh="下载" data-en="Download">下载</a>
     </div>
     <div class="row">
+      <span class="platform-icon" aria-hidden="true"><svg class="brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9Z"/></svg></span>
       <div class="grow">
         <strong data-zh="网页版" data-en="Web">网页版</strong>
         <small data-zh="不用安装，打开即用，可添加到主屏幕" data-en="No install needed. Open it, or add it to your home screen">不用安装，打开即用，可添加到主屏幕</small>
@@ -76,19 +81,19 @@ footer a{color:var(--accent);text-decoration:none}
       <a class="btn" href="/" data-zh="打开" data-en="Open">打开</a>
     </div>
     <div class="row">
-      <svg class="brand" viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><div class="grow"><strong>iOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
+      <span class="platform-icon" aria-hidden="true"><svg class="brand" viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></span><div class="grow"><strong>iOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
       <span class="tag" data-zh="筹备中" data-en="Coming soon">筹备中</span>
     </div>
     <div class="row">
-      <svg class="brand" viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><div class="grow"><strong>macOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
+      <span class="platform-icon" aria-hidden="true"><svg class="brand" viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></span><div class="grow"><strong>macOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
       <span class="tag" data-zh="筹备中" data-en="Coming soon">筹备中</span>
     </div>
     <div class="row">
-      <svg class="brand" viewBox="0 0 24 24" fill="#00ADEF"><path d="M3 5.5 10.5 4.4v7.1H3zM11.6 4.25 21 3v8.5h-9.4zM3 12.5h7.5v7.1L3 18.5zM11.6 12.5H21V21l-9.4-1.25z"/></svg><div class="grow"><strong>Windows</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
+      <span class="platform-icon" aria-hidden="true"><svg class="brand" viewBox="0 0 24 24" fill="#00ADEF"><path d="M3 5.5 10.5 4.4v7.1H3zM11.6 4.25 21 3v8.5h-9.4zM3 12.5h7.5v7.1L3 18.5zM11.6 12.5H21V21l-9.4-1.25z"/></svg></span><div class="grow"><strong>Windows</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
       <span class="tag" data-zh="筹备中" data-en="Coming soon">筹备中</span>
     </div>
     <div class="row">
-      <svg class="brand" viewBox="0 0 24 24" fill="#CF0A2C"><path d="M3.67 6.14S1.82 7.91 1.72 9.78v.35c.08 1.51 1.22 2.4 1.22 2.4 1.83 1.79 6.26 4.04 7.3 4.55 0 0 .06.03.1-.01l.02-.04v-.04C7.52 10.8 3.67 6.14 3.67 6.14zM9.65 18.6c-.02-.08-.1-.08-.1-.08l-7.38.26c.8 1.43 2.15 2.53 3.56 2.2.96-.25 3.16-1.78 3.88-2.3.06-.05.04-.09.04-.09zm.08-.78C6.49 15.63.21 12.28.21 12.28c-.15.46-.2.9-.21 1.3v.07c0 1.07.4 1.82.4 1.82.8 1.69 2.34 2.2 2.34 2.2.7.3 1.4.31 1.4.31.12.02 4.4 0 5.54 0 .05 0 .08-.05.08-.05v-.06c0-.03-.03-.05-.03-.05zM9.06 3.19a3.42 3.42 0 00-2.57 3.15v.41c.03.6.16 1.05.16 1.05.66 2.9 3.86 7.65 4.55 8.65.05.05.1.03.1.03a.1.1 0 00.06-.1c1.06-10.6-1.11-13.42-1.11-13.42-.32.02-1.19.23-1.19.23zm8.299 2.27s-.49-1.8-2.44-2.28c0 0-.57-.14-1.17-.22 0 0-2.18 2.81-1.12 13.43.01.07.06.08.06.08.07.03.1-.03.1-.03.72-1.03 3.9-5.76 4.55-8.64 0 0 .36-1.4.02-2.34zm-2.92 13.07s-.07 0-.09.05c0 0-.01.07.03.1.7.51 2.85 2 3.88 2.3 0 0 .16.05.43.06h.14c.69-.02 1.9-.37 3-2.26l-7.4-.25zm7.83-8.41c.14-2.06-1.94-3.97-1.94-3.98 0 0-3.85 4.66-6.67 10.8 0 0-.03.08.02.13l.04.01h.06c1.06-.53 5.46-2.77 7.28-4.54 0 0 1.15-.93 1.21-2.42zm1.52 2.14s-6.28 3.37-9.52 5.55c0 0-.05.04-.03.11 0 0 .03.06.07.06 1.16 0 5.56 0 5.67-.02 0 0 .57-.02 1.27-.29 0 0 1.56-.5 2.37-2.27 0 0 .73-1.45.17-3.14z"/></svg><div class="grow"><strong>HarmonyOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
+      <span class="platform-icon" aria-hidden="true"><svg class="brand" viewBox="0 0 24 24" fill="#CF0A2C"><path d="M3.67 6.14S1.82 7.91 1.72 9.78v.35c.08 1.51 1.22 2.4 1.22 2.4 1.83 1.79 6.26 4.04 7.3 4.55 0 0 .06.03.1-.01l.02-.04v-.04C7.52 10.8 3.67 6.14 3.67 6.14zM9.65 18.6c-.02-.08-.1-.08-.1-.08l-7.38.26c.8 1.43 2.15 2.53 3.56 2.2.96-.25 3.16-1.78 3.88-2.3.06-.05.04-.09.04-.09zm.08-.78C6.49 15.63.21 12.28.21 12.28c-.15.46-.2.9-.21 1.3v.07c0 1.07.4 1.82.4 1.82.8 1.69 2.34 2.2 2.34 2.2.7.3 1.4.31 1.4.31.12.02 4.4 0 5.54 0 .05 0 .08-.05.08-.05v-.06c0-.03-.03-.05-.03-.05zM9.06 3.19a3.42 3.42 0 00-2.57 3.15v.41c.03.6.16 1.05.16 1.05.66 2.9 3.86 7.65 4.55 8.65.05.05.1.03.1.03a.1.1 0 00.06-.1c1.06-10.6-1.11-13.42-1.11-13.42-.32.02-1.19.23-1.19.23zm8.299 2.27s-.49-1.8-2.44-2.28c0 0-.57-.14-1.17-.22 0 0-2.18 2.81-1.12 13.43.01.07.06.08.06.08.07.03.1-.03.1-.03.72-1.03 3.9-5.76 4.55-8.64 0 0 .36-1.4.02-2.34zm-2.92 13.07s-.07 0-.09.05c0 0-.01.07.03.1.7.51 2.85 2 3.88 2.3 0 0 .16.05.43.06h.14c.69-.02 1.9-.37 3-2.26l-7.4-.25zm7.83-8.41c.14-2.06-1.94-3.97-1.94-3.98 0 0-3.85 4.66-6.67 10.8 0 0-.03.08.02.13l.04.01h.06c1.06-.53 5.46-2.77 7.28-4.54 0 0 1.15-.93 1.21-2.42zm1.52 2.14s-6.28 3.37-9.52 5.55c0 0-.05.04-.03.11 0 0 .03.06.07.06 1.16 0 5.56 0 5.67-.02 0 0 .57-.02 1.27-.29 0 0 1.56-.5 2.37-2.27 0 0 .73-1.45.17-3.14z"/></svg></span><div class="grow"><strong>HarmonyOS</strong><small data-zh="筹备中，先用网页版" data-en="In the works — use the web version for now">筹备中，先用网页版</small></div>
       <span class="tag" data-zh="筹备中" data-en="Coming soon">筹备中</span>
     </div>
   </section>
