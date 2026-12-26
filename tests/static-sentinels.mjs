@@ -20,10 +20,26 @@ const lastRule = (frag) => {
 const pv = lastRule(".chan-preview{");
 check("pager preview opaque", /background:var\(--bg/.test(pv));
 check("pager preview clipped", /overflow:hidden/.test(pv) && /contain:strict/.test(pv));
-// 2 头像比例: desktop auth button hard-capped square
-const auth = lastRule("#authBtn{flex:none");
-check("avatar square cap", /min-width:40px/.test(auth) && /max-width:40px/.test(auth));
-check("avatar child circle", /#authBtn>\*\{[^}]*border-radius:50%/.test(css.slice(css.lastIndexOf("#authBtn{flex:none"))));
+// 2 头像比例: desktop auth button is a 40x40 true circle in every state.
+// The v337-v347 patches only capped width (min/max-width 40!important)
+// while min-height:44 still won -> 40x44 oval, and #authBtn>* blew the
+// 19px glyph up to 40px. The rendered proof is scripts/avatar-geometry.mjs
+// (headless Chromium: 40x40 box, 19px centred glyph, 34x14 pending bar,
+// 38x38 avatar/fallback at 1024/1280/1440/1600 + mobile). This sentinel
+// only keeps the v360 source contract from being dropped again.
+const cssCode = css.replace(/\/\*[\s\S]*?\*\//g, "");
+const v360 = cssCode.slice(cssCode.lastIndexOf("@media (min-width:1024px){"));
+const box = v360.match(/#topbar \.topbar-shell #authBtn\{[^}]*\}/);
+check("avatar desktop box 40x40: all four caps + aspect-ratio",
+  !!box && /width:40px!important;height:40px!important/.test(box[0]) &&
+  /min-width:40px!important;min-height:40px!important/.test(box[0]) &&
+  /max-width:40px!important;max-height:40px!important/.test(box[0]) &&
+  /aspect-ratio:1\/1!important/.test(box[0]));
+check("avatar no blanket #authBtn>* sizes", !/#authBtn>\*\{/.test(cssCode));
+check("avatar child img fills circle", /#authBtn > img,[\s\S]{0,120}width:100%!important;height:100%!important/.test(v360));
+check("avatar svg glyph stays 19px", /#authBtn > \.ic\{[^}]*width:19px!important;height:19px!important/.test(v360));
+check("avatar name hidden on desktop", /#authBtn > \.auth-name\{display:none!important\}/.test(v360));
+check("avatar pending bar stays a 34x14 pill", /#authBtn > \.auth-pending\{[^}]*width:34px!important;height:14px!important/.test(v360));
 // 3 加载动画: spinner animation wins over reduced-motion kill
 check("spinner spins", /\.spinner,\.load-b-arc\{animation:spin [^}]*infinite!important\}/.test(css));
 check("spin keyframes", /@keyframes spin/.test(css));
