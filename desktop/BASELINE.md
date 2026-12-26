@@ -131,6 +131,14 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
   - **未验（锁屏）**：本机会话锁屏（`IOConsoleLocked=Yes` / `CGSSessionScreenIsLocked=Yes`），无法真实点击错误页“重试”。因此新 SHA 的“持续断网重试保留错误页/标题 `仍无法连接…`”与“点击重试恢复 HOME-VISIBLE/标题 `gitgit`”**未在真实窗口实跑**（未用旧 SHA PASS 替代）；error-page navigate 失败/不 commit 的有界重试无法在真实窗口强制注入，仍仅由单测覆盖。
 - **未验/保持待验**：#39 对新 SHA 的独立 QA（其桌面 QA 仍是旧 SHA）、#38 当前 SHA Cue 证据、Windows/WebView2、共享 CI、签名/更新、真机、#28 登录 TDZ 隔离全链路。
 
+## GPT-REVIEW 085d34f 后的修正（2026-12-26，沙箱）
+
+- **错误页失败提示不再被迟到的 `Finished` 覆盖**：`note_finished` 对任何页面都不再作为 commit 证据（WebView2 失败也会发 NavigationCompleted，成功错误页已先发 `Started`）。错误页两次尝试耗尽进入 `ErrorPageFailed` 后，仅迟到的 data URL `Finished` 保持失败提示与 `error_page_visible=false`，不会把标题改成 `TITLE_ERROR`，也不会增加重试。`error_page_attempted` 改为 `ErrorPageAttempt { generation, url }`；`error_page_matches` 要求回调 URL 必须是当前 generation 精确生成的错误页 URL（`error_load` / 一次性许可 / attempted 均校验精确 URL，attempted 还校验 generation），异 data URL 与旧代 URL 不再被认作生成错误页。迟到真正的 `Started`（commit 证据）仍可恢复「错误页可见」与 `TITLE_ERROR`；重试上限仍为 2。
+- **`ErrorPageFailed` 标题闭包绑定 generation**：`WatchAction::ErrorPageFailed { generation }` 与 `LoadHint::ErrorPageFailed { generation }`；`error_failed_hint_active(generation)` 要求 hint 与当前 state 同 generation，且仍处失败态（`visible=None`、`!error_page_visible`、`pending=None`、`error_load=None`）。`poll` 失败后若开始新导航，旧 hint 仍保留在状态里（沿用 slow/retry 做法），但旧闭包不再把 `TITLE_ERROR_FAILED` 套到新导航；迟到错误页 commit、正常 commit、新 generation 自己的失败分别按当前状态处理。
+- **测试/构建**：新增 3 条 LoadWatch 单测（`late_finished_after_exhausted_error_page_attempts_is_not_commit_evidence`、`error_page_callbacks_require_exact_generated_url_and_generation`、`queued_error_page_failed_title_requires_the_current_generation_and_failed_state`）；`cargo test --locked` **40 passed**（policy 10 + LoadWatch 30）；`node --test desktop/tests/link_bridge.test.mjs` 14 passed；`cargo build --locked` 与 test-origin build 过；`git diff --check` 过。
+- **真实窗口冷启动冒烟（沙箱 macOS 15.7.1 arm64，test-origin loopback `http://127.0.0.1:8791`，无 server，最终 test-origin 二进制 sha256 `71305782…`）**：8s 后出现错误页，日志 `trace navigation gen=2`、`blank-window navigation did not commit in 8s`、`trace error-page-allowed / started / finished data: (redacted)`；错误页出现约 8s 后（远超 2s 重试窗口）`winlist` 原生标题仍为 `gitgit — 无法连接`，无 `retrying retry page` 或失败标题日志，说明精确生成 URL 的 `Started` 匹配成功、`error_load` 已清、未触发额外重试。本机未做真实点击：持续断网重试→恢复、错误页失败注入未在真实窗口验证，仍由 #39 Grok 对最终 SHA 验收。
+- **未验**：持续断网重试→恢复、错误页失败注入的真实窗口验收（留给 #39 Grok；失败注入做不了就明确未验，不拿单测冒充窗口实测）；WebView2 失败回调语义、Windows、登录全链路、签名更新、#38 当前 SHA Cue 证据、共享 CI 仍待验。
+
 ## 已知阻断（不是这条分支的代码）
 
 - 登录后 `pending=me`（账号菜单 → Sign in 的正常路径），站点 boot 同步走 `showView('profile')` →
