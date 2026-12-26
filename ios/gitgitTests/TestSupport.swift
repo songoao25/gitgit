@@ -354,7 +354,9 @@ final class MockTransport: HTTPTransport, @unchecked Sendable {
     }
 }
 
-/// 测试用内存 keychain：按 (service, account) 存 Data，验证命名空间与 origin 隔离。
+/// 测试用内存 keychain：按 (service, account) 存 Data，验证命名空间与 origin 隔离；
+/// 支持按 read/write/delete 注入 I/O 失败（`notFound` 仍按真实状态返回），用于 Keychain
+/// 故障下的持久化/清除契约测试。
 final class InMemoryKeychainStore: KeychainStore, @unchecked Sendable {
     struct ItemKey: Hashable, Sendable {
         let service: String
@@ -363,23 +365,45 @@ final class InMemoryKeychainStore: KeychainStore, @unchecked Sendable {
 
     private let lock = NSLock()
     private var storage: [ItemKey: Data] = [:]
+    private var failingRead = false
+    private var failingWrite = false
+    private var failingDelete = false
 
-    func read(service: String, account: String) -> Data? {
+    /// 注入 I/O 失败：置 true 的操作返回非成功状态；未置位的操作仍正常工作。
+    func setFailures(read: Bool = false, write: Bool = false, delete: Bool = false) {
+        lock.lock()
+        failingRead = read
+        failingWrite = write
+        failingDelete = delete
+        lock.unlock()
+    }
+
+    func clearFailures() {
+        setFailures()
+    }
+
+    func read(service: String, account: String) -> KeychainReadResult {
         lock.lock()
         defer { lock.unlock() }
-        return storage[ItemKey(service: service, account: account)]
+        if failingRead { return .failure(.readFailed(-1)) }
+        guard let data = storage[ItemKey(service: service, account: account)] else { return .notFound }
+        return .found(data)
     }
 
-    func write(_ data: Data, service: String, account: String) {
+    func write(_ data: Data, service: String, account: String) -> KeychainWriteResult {
         lock.lock()
+        defer { lock.unlock() }
+        if failingWrite { return .failure(.writeFailed(-2)) }
         storage[ItemKey(service: service, account: account)] = data
-        lock.unlock()
+        return .written
     }
 
-    func delete(service: String, account: String) {
+    func delete(service: String, account: String) -> KeychainDeleteResult {
         lock.lock()
-        storage[ItemKey(service: service, account: account)] = nil
-        lock.unlock()
+        defer { lock.unlock() }
+        if failingDelete { return .failure(.deleteFailed(-3)) }
+        let key = ItemKey(service: service, account: account)
+        return storage.removeValue(forKey: key) != nil ? .deleted : .notFound
     }
 
     var keys: [ItemKey] {
@@ -394,79 +418,142 @@ final class InMemoryKeychainStore: KeychainStore, @unchecked Sendable {
         return storage.isEmpty
     }
 
+    func rawData(service: String, account: String) -> Data? {
+        guard case .found(let data) = read(service: service, account: account) else { return nil }
+        return data
+    }
+
     func snapshot(service: String, account: String) -> StoredSessionCookie? {
-        guard let data = read(service: service, account: account) else { return nil }
+        guard let data = rawData(service: service, account: account) else { return nil }
         return try? JSONDecoder().decode(StoredSessionCookie.self, from: data)
+    }
+
+    func hasInvalidationMarker(service: String, account: String) -> Bool {
+        guard let data = rawData(service: service, account: account) else { return false }
+        return (try? JSONDecoder().decode(InvalidatedSessionMarker.self, from: data)) != nil
     }
 
     func write(snapshot: StoredSessionCookie, service: String, account: String) {
         let data = try! JSONEncoder().encode(snapshot)
-        write(data, service: service, account: account)
+        _ = write(data, service: service, account: account)
     }
 }
 
 /// 可在写入指定会话值之前暂停的 fake Keychain：用于在「读取/构造快照」与「实际落盘」
 /// 之间插入登出、新登录或另一轮会话轮换，验证旧代际/旧快照不会晚写覆盖新状态。
+/// 每次暂停都在 `pauseWrite` 时（发起暂停任务之前）布防有界 watchdog：到期自动放行并置
+/// `didTimeOut`，测试必须断言它未超时，避免失败时无限等待拖死整轮测试。
 /// 仅测试使用，不接触真实 Keychain。
 final class PausableKeychainStore: KeychainStore, @unchecked Sendable {
-    private let lock = NSLock()
+    private let condition = NSCondition()
     private let inner = InMemoryKeychainStore()
     private var pauseTarget: String?
     private var paused = false
-    private let releaseSemaphore = DispatchSemaphore(value: 0)
+    private var releaseRequested = false
+    private var watchdogFired = false
+    private var timedOut = false
+    private var armedWatchdogTimeout: TimeInterval = 10
+    private var watchdogTask: DispatchWorkItem?
     private var writtenValues: [String] = []
 
-    /// 下一次写入 `value` 对应的会话快照时暂停（只暂停一次）。
-    func pauseWrite(forValue value: String) {
-        lock.lock()
+    /// 下一次写入 `value` 对应的会话快照时暂停（只暂停一次），并立即布防有界 watchdog。
+    func pauseWrite(forValue value: String, watchdogTimeout: TimeInterval = 10) {
+        let task = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.condition.lock()
+            self.watchdogFired = true
+            self.condition.broadcast()
+            self.condition.unlock()
+        }
+        condition.lock()
         pauseTarget = value
         paused = false
-        lock.unlock()
+        releaseRequested = false
+        watchdogFired = false
+        timedOut = false
+        armedWatchdogTimeout = watchdogTimeout
+        watchdogTask?.cancel()
+        watchdogTask = task
+        condition.unlock()
+        DispatchQueue.global().asyncAfter(deadline: .now() + watchdogTimeout, execute: task)
+    }
+
+    /// 测试结束/提前退出时取消尚未触发的 watchdog，避免影响后续用例。
+    func cancelPauseWatchdog() {
+        condition.lock()
+        watchdogTask?.cancel()
+        watchdogTask = nil
+        condition.unlock()
     }
 
     var isWritePaused: Bool {
-        lock.lock()
-        defer { lock.unlock() }
+        condition.lock()
+        defer { condition.unlock() }
         return paused
+    }
+
+    /// watchdog 到期导致 write 被强制放行时为 true；正常释放后应为 false。
+    var didTimeOut: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return timedOut
     }
 
     /// 实际落盘完成的会话值（写入在暂停解除之后才算完成）。
     func hasWritten(value: String) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
+        condition.lock()
+        defer { condition.unlock() }
         return writtenValues.contains(value)
     }
 
     func releasePausedWrite() {
-        releaseSemaphore.signal()
+        condition.lock()
+        releaseRequested = true
+        watchdogTask?.cancel()
+        watchdogTask = nil
+        condition.broadcast()
+        condition.unlock()
     }
 
-    func read(service: String, account: String) -> Data? {
+    func read(service: String, account: String) -> KeychainReadResult {
         inner.read(service: service, account: account)
     }
 
-    func write(_ data: Data, service: String, account: String) {
+    func write(_ data: Data, service: String, account: String) -> KeychainWriteResult {
         let value = (try? JSONDecoder().decode(StoredSessionCookie.self, from: data))?.value
         var shouldPause = false
-        lock.lock()
+        condition.lock()
         if let target = pauseTarget, target == value, !paused {
             pauseTarget = nil
             paused = true
             shouldPause = true
         }
-        lock.unlock()
+        condition.unlock()
         if shouldPause {
-            releaseSemaphore.wait()
+            let deadline = Date().addingTimeInterval(armedWatchdogTimeout + 5)
+            condition.lock()
+            while !releaseRequested && !watchdogFired && Date() < deadline {
+                _ = condition.wait(until: min(deadline, Date().addingTimeInterval(0.25)))
+            }
+            if !releaseRequested {
+                timedOut = true
+            }
+            paused = false
+            watchdogTask?.cancel()
+            watchdogTask = nil
+            condition.broadcast()
+            condition.unlock()
         }
-        inner.write(data, service: service, account: account)
-        if let value {
-            lock.lock()
+        let result = inner.write(data, service: service, account: account)
+        if let value, case .written = result {
+            condition.lock()
             writtenValues.append(value)
-            lock.unlock()
+            condition.unlock()
         }
+        return result
     }
 
-    func delete(service: String, account: String) {
+    func delete(service: String, account: String) -> KeychainDeleteResult {
         inner.delete(service: service, account: account)
     }
 
@@ -474,9 +561,13 @@ final class PausableKeychainStore: KeychainStore, @unchecked Sendable {
         inner.snapshot(service: service, account: account)
     }
 
+    func rawData(service: String, account: String) -> Data? {
+        inner.rawData(service: service, account: account)
+    }
+
     func write(snapshot: StoredSessionCookie, service: String, account: String) {
         let data = try! JSONEncoder().encode(snapshot)
-        write(data, service: service, account: account)
+        _ = write(data, service: service, account: account)
     }
 }
 

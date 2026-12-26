@@ -6,6 +6,7 @@ enum APIError: Error, LocalizedError, Equatable, Sendable {
     case invalidURL
     case crossOriginRedirect
     case http(status: Int, code: String?, retryAfter: TimeInterval? = nil)
+    case sessionPersistence
 
     var errorDescription: String? { message }
 
@@ -19,6 +20,8 @@ enum APIError: Error, LocalizedError, Equatable, Sendable {
             return "请求地址不正确。"
         case .crossOriginRedirect:
             return "请求被重定向到其他站点，已拒绝。"
+        case .sessionPersistence:
+            return "本机登录凭证保存失败，请重试。"
         case .http(let status, let code, let retryAfter):
             if status == 429 || code == "rate_limited" {
                 return RetryPolicy.rateLimitedMessage(retryAfter: retryAfter)
@@ -315,11 +318,17 @@ struct APIClient: Sendable {
     /// 代际与当前凭证 CAS；错误响应也先提交合法轮换再抛出，避免丢轮换。
     private func load(_ originalRequest: URLRequest) async throws -> Data {
         let (data, http, credentials) = try await perform(originalRequest)
-        _ = sessionGate.commitNonSessionCookies(
+        let commit = sessionGate.commitNonSessionCookies(
             setCookieHeaders: CookieJar.setCookieHeaders(from: http),
             responseURL: http.url ?? originalRequest.url ?? baseURL,
             sent: credentials
         )
+        if case .persistenceFailed = commit {
+            throw APIError.sessionPersistence
+        }
+        if case .applied(_, let persistencePending) = commit, persistencePending != nil {
+            throw APIError.sessionPersistence
+        }
         if let error = error(for: http, data: data) { throw error }
         return data
     }

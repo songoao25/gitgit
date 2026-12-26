@@ -847,12 +847,14 @@ final class SessionGateTests: XCTestCase {
             }
         }
         defer { TestSupport.cleanup(h.dir) }
+        defer { h.keychain.cancelPauseWatchdog() }
 
         preload(h.api, h.keychain, value: "T1")
         await h.store.loadIdentity()
         XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
         XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T1")
 
+        // pauseWrite 在发起暂停任务前即布防有界 watchdog；超时自动放行并置 didTimeOut。
         h.keychain.pauseWrite(forValue: "T2")
         let rotation = Task { try await h.api.repoDetail(fullName: "a/b") }
         await TestSupport.waitUntilAsync { h.keychain.isWritePaused }
@@ -882,6 +884,7 @@ final class SessionGateTests: XCTestCase {
         XCTAssertTrue(h.api.cookieJar.cookies(for: h.config.origin).isEmpty)
         XCTAssertNil(keychainSnapshot(h.keychain, h.config), "暂停的旧轮换写入不能把旧会话写回 Keychain")
         XCTAssertNil(restartedSessionValue(h.config, keychain: h.keychain), "冷启动不能还原已登出的旧会话")
+        XCTAssertFalse(h.keychain.didTimeOut, "暂停写 watchdog 不得超时，否则应判失败")
     }
 
     /// 场景 B：两轮并发轮换持久化不能逆序落盘；先提交的轮换 T2 暂停在写入前，
@@ -903,10 +906,12 @@ final class SessionGateTests: XCTestCase {
             }
         }
         defer { TestSupport.cleanup(h.dir) }
+        defer { h.keychain.cancelPauseWatchdog() }
 
         preload(h.api, h.keychain, value: "T1")
         await h.store.loadIdentity()
 
+        // pauseWrite 在发起暂停任务前即布防有界 watchdog。
         h.keychain.pauseWrite(forValue: "T2")
         let first = Task { try await h.api.repoDetail(fullName: "a/b") }
         await TestSupport.waitUntilAsync { h.keychain.isWritePaused }
@@ -930,6 +935,7 @@ final class SessionGateTests: XCTestCase {
         XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T3", "两轮并发持久化不能逆序落盘")
         XCTAssertEqual(restartedSessionValue(h.config, keychain: h.keychain), "T3")
         XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+        XCTAssertFalse(h.keychain.didTimeOut, "暂停写 watchdog 不得超时，否则应判失败")
     }
 
     /// 场景 C：轮换持久化暂停 → 登出 ok:true → B 用户重新登录。旧实现里恢复的
@@ -970,11 +976,13 @@ final class SessionGateTests: XCTestCase {
             }
         }
         defer { TestSupport.cleanup(h.dir) }
+        defer { h.keychain.cancelPauseWatchdog() }
 
         preload(h.api, h.keychain, value: "T1")
         await h.store.loadIdentity()
         XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
 
+        // pauseWrite 在发起暂停任务前即布防有界 watchdog。
         h.keychain.pauseWrite(forValue: "T2")
         let rotation = Task { try await h.api.repoDetail(fullName: "a/b") }
         await TestSupport.waitUntilAsync { h.keychain.isWritePaused }
@@ -1005,6 +1013,50 @@ final class SessionGateTests: XCTestCase {
         XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "B-token", "旧轮换晚写不能覆盖新登录快照")
         XCTAssertEqual(restartedSessionValue(h.config, keychain: h.keychain), "B-token", "重启应还原新登录会话")
         XCTAssertEqual(h.transport.productionRequestCount, 0)
+        XCTAssertFalse(h.keychain.didTimeOut, "暂停写 watchdog 不得超时，否则应判失败")
+    }
+
+    /// watchdog 自检：暂停写若一直没人释放，必须在有界时间内自动放行并标记超时（测试失败），
+    /// 不能像无上限 semaphore.wait() 那样永久占住 SessionGate 锁拖死整轮测试。
+    func testPausableKeychainWatchdogBoundsWaitAndFlagsTimeout() async throws {
+        let keychain = PausableKeychainStore()
+        let timeoutSnapshot = StoredSessionCookie(
+            origin: "https://fixture.gitgit.test", name: "__Host-gg_session", value: "T-timeout",
+            domain: "fixture.gitgit.test", path: "/", expiresAt: Date().addingTimeInterval(3600),
+            secure: true, httpOnly: true
+        )
+        let normalSnapshot = StoredSessionCookie(
+            origin: "https://fixture.gitgit.test", name: "__Host-gg_session", value: "T-normal",
+            domain: "fixture.gitgit.test", path: "/", expiresAt: Date().addingTimeInterval(3600),
+            secure: true, httpOnly: true
+        )
+        keychain.pauseWrite(forValue: "T-timeout", watchdogTimeout: 0.2)
+        let started = Date()
+        await Task.detached {
+            keychain.write(snapshot: timeoutSnapshot, service: "svc", account: "acct")
+        }.value
+        let elapsed = Date().timeIntervalSince(started)
+
+        XCTAssertTrue(keychain.didTimeOut, "无人释放时必须由 watchdog 标记超时")
+        XCTAssertFalse(keychain.isWritePaused)
+        XCTAssertTrue(keychain.hasWritten(value: "T-timeout"), "超时放行后写入仍应完成，不留假锁")
+        XCTAssertLessThan(elapsed, 3.0, "watchdog 必须让等待有界")
+        keychain.cancelPauseWatchdog()
+
+        // 正常释放不标记超时，且后续写入可继续暂停/恢复。
+        keychain.pauseWrite(forValue: "T-normal", watchdogTimeout: 5)
+        let releaser = DispatchQueue.global()
+        releaser.async {
+            let deadline = Date().addingTimeInterval(2)
+            while Date() < deadline, !keychain.isWritePaused { usleep(5_000) }
+            keychain.releasePausedWrite()
+        }
+        await Task.detached {
+            keychain.write(snapshot: normalSnapshot, service: "svc", account: "acct")
+        }.value
+        XCTAssertFalse(keychain.didTimeOut, "正常释放不应标记超时")
+        XCTAssertTrue(keychain.hasWritten(value: "T-normal"))
+        keychain.cancelPauseWatchdog()
     }
 
     // MARK: - Identity CAS with same-generation rotations

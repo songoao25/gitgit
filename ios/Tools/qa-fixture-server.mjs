@@ -27,8 +27,10 @@
 //   rotation: "off" | "detail" | "me" | "all"   (session cookie rotation)
 //   devicePendingPolls: number (default 2; each poll is ~5s because the App clamps interval>=5)
 //   forceAnonymous: boolean (identity always returns authoritative anonymous)
-//   logoutOk: boolean (default true; false -> 200 {ok:false} to test rejected logout)
-//   logoutRevokeFailed: boolean (default false; true -> ok:true + revoke_failed:true)
+//   logoutOk: boolean (default true; false -> 200 {ok:false}, session is NOT deleted and no
+//     clear cookies are sent: unexecuted logout, so a following /me stays signed in)
+//   logoutRevokeFailed: boolean (default false; true -> ok:true + revoked:false +
+//     revoke_failed:true; session is still cleared and clear cookies are sent)
 //
 // The fixture data is deterministic and *not* derived from site/feed.json or
 // seed-feed.json: item names start with qa-fixture/, the pool has 60 items and
@@ -594,20 +596,27 @@ async function handleRequest(req, res) {
         reply(400, { error: "bad request" });
       }
     } else if (method === "POST" && path === "/api/auth/logout") {
-      const { token } = sessionUserFromRequest(req);
-      if (token) state.sessions.delete(token);
       if (state.scenario.logoutOk === false) {
-        reply(200, { ok: false, revoked: false, revoke_failed: false }, clearCookies());
+        // 未执行登出：保留服务端会话且不下发清除 cookie；下一次 /me 仍应有效，
+        // 供真实 HTTP 负测证明客户端在 ok:false 时保留本机会话契约。
+        note = "logout not executed (logoutOk=false); session kept";
+        reply(200, { ok: false, revoked: false, revoke_failed: false });
       } else {
+        const { token } = sessionUserFromRequest(req);
+        if (token) state.sessions.delete(token);
+        const revokeFailed = state.scenario.logoutRevokeFailed === true;
         reply(
           200,
           {
             ok: true,
-            revoked: !state.scenario.logoutRevokeFailed,
-            revoke_failed: state.scenario.logoutRevokeFailed,
+            revoked: !revokeFailed,
+            revoke_failed: revokeFailed,
           },
           clearCookies()
         );
+        note = revokeFailed
+          ? "logout committed; GitHub revoke failed"
+          : "logout committed";
       }
     } else {
       reply(404, { error: "bad path" });
@@ -647,55 +656,70 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv.slice(2));
-if (args.help) {
-  console.log(
-    "Usage: node ios/Tools/qa-fixture-server.mjs [--port 8787] [--dump-pool]\n" +
-      "Serves a compliant 60-item fixture pool plus identity/device/logout/rotation endpoints."
-  );
-  process.exit(0);
-}
-if (args.dumpPool) {
-  resetState();
-  console.log(JSON.stringify(buildPoolEnvelope(), null, 2));
-  process.exit(0);
-}
-if (!Number.isInteger(args.port) || args.port < 0 || args.port > 65535) {
-  console.error("[qa-fixture] invalid --port; expected integer 0..65535");
-  process.exit(2);
-}
+let server = null;
 
-resetState();
-const server = http.createServer((req, res) => {
-  handleRequest(req, res).catch((error) => {
-    console.error("[qa-fixture] unhandled error", error);
-    if (!res.headersSent) sendJSON(res, 500, { error: "fixture_internal" });
-    else res.end();
+/// 写完整个字符串并等待 stdout flush 回调后再自然退出；不能在写入后立刻
+/// `process.exit(0)`，否则通过管道输出大 JSON（>64 KiB）时会被截断。
+function writeStdoutComplete(text) {
+  const payload = text.endsWith("\n") ? text : `${text}\n`;
+  return new Promise((resolve, reject) => {
+    process.stdout.write(payload, (error) => {
+      if (error) reject(error);
+      else resolve();
+    });
   });
-});
-
-server.on("error", (error) => {
-  console.error(`[qa-fixture] server error: ${error.message}`);
-  process.exit(1);
-});
-
-server.listen(args.port, "127.0.0.1", () => {
-  const address = server.address();
-  const port = typeof address === "object" && address ? address.port : args.port;
-  console.log(`[qa-fixture] listening on http://127.0.0.1:${port}`);
-  console.log(`QA_FIXTURE_PORT=${port}`);
-  if (port !== 8787) {
-    console.log(
-      `[qa-fixture] note: Debug QA build defaults to http://127.0.0.1:8787; use --port 8787 for the App.`
-    );
-  }
-});
+}
 
 function shutdown() {
+  if (!server) {
+    process.exit(0);
+    return;
+  }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 500).unref();
 }
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+
+if (args.help) {
+  await writeStdoutComplete(
+    "Usage: node ios/Tools/qa-fixture-server.mjs [--port 8787] [--dump-pool]\n" +
+      "Serves a compliant 60-item fixture pool plus identity/device/logout/rotation endpoints."
+  );
+} else if (args.dumpPool) {
+  resetState();
+  await writeStdoutComplete(JSON.stringify(buildPoolEnvelope(), null, 2));
+} else if (!Number.isInteger(args.port) || args.port < 0 || args.port > 65535) {
+  console.error("[qa-fixture] invalid --port; expected integer 0..65535");
+  process.exitCode = 2;
+} else {
+  resetState();
+  server = http.createServer((req, res) => {
+    handleRequest(req, res).catch((error) => {
+      console.error("[qa-fixture] unhandled error", error);
+      if (!res.headersSent) sendJSON(res, 500, { error: "fixture_internal" });
+      else res.end();
+    });
+  });
+
+  server.on("error", (error) => {
+    console.error(`[qa-fixture] server error: ${error.message}`);
+    process.exit(1);
+  });
+
+  server.listen(args.port, "127.0.0.1", () => {
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : args.port;
+    console.log(`[qa-fixture] listening on http://127.0.0.1:${port}`);
+    console.log(`QA_FIXTURE_PORT=${port}`);
+    if (port !== 8787) {
+      console.log(
+        `[qa-fixture] note: Debug QA build defaults to http://127.0.0.1:8787; use --port 8787 for the App.`
+      );
+    }
+  });
+
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
 
 // Keep the file path available for error messages without unused-import lint noise.
 export const fixtureServerPath = fileURLToPath(import.meta.url);

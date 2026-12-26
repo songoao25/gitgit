@@ -339,6 +339,17 @@ final class CookieJar: @unchecked Sendable {
         storage[origin, default: [:]][Self.key(cookie)] = cookie
     }
 
+    /// 回滚/替换当前 origin 的会话 cookie：移除现有 `__Host-gg_session` 后按需写回旧快照，
+    /// 保留同一 origin 的非会话 cookie。用于持久化失败时把 jar 恢复到与 Keychain 一致的状态。
+    func setSessionCookie(_ cookie: StoredCookie?, for origin: Origin) {
+        lock.lock()
+        defer { lock.unlock() }
+        storage[origin] = storage[origin]?.filter { $0.value.name != CookieVault.sessionCookieName }
+        if let cookie {
+            storage[origin, default: [:]][Self.key(cookie)] = cookie
+        }
+    }
+
     /// 只清掉指定 origin 的全部 cookie；不会按名字子串误删其他 domain 的 cookie。
     func clear(origin: Origin) {
         lock.lock()

@@ -41,6 +41,8 @@ final class SessionStore {
     private(set) var phase: Phase = .unknown
     private(set) var isCheckingIdentity = false
     private(set) var identityError: String?
+    /// 已登录会话的持久化更新未确认时的可重试提示（旧凭证仍与 Keychain 一致）。
+    private(set) var sessionPersistenceError: String?
     private(set) var authConfigured = true
 
     private(set) var deviceState: DeviceState = .idle
@@ -49,6 +51,8 @@ final class SessionStore {
     private(set) var logoutInFlight = false
     private(set) var logoutNotice: String?
     private(set) var logoutError: String?
+    /// 已结束登录但 Keychain 物理清除未确认（失效标记已兜底，冷启动不会还原旧凭证）。
+    private(set) var localCredentialCleanupPending = false
 
     let configuration: AppConfiguration
     private let api: APIClient
@@ -116,7 +120,19 @@ final class SessionStore {
         defer { isCheckingIdentity = false }
 
         // 从 Keychain 还原与代际读取在同一临界区完成，避免和并发轮换持久化交错。
-        let gen = api.sessionGate.restoreSessionIfNeeded(now: now())
+        let restored = api.sessionGate.restoreSessionIfNeeded(now: now())
+        let gen = restored.generation
+        if case .failed = restored.result {
+            // 读取 Keychain 失败：fail closed（不发送任何不确定凭证、不清空可能是暂时的 Keychain），
+            // 露出可重试错误，等下次 loadIdentity 重试。
+            let message = "无法读取本机登录凭证，请重试。"
+            if case .signedIn = phase {
+                sessionPersistenceError = message
+            } else {
+                identityError = message
+            }
+            return
+        }
         do {
             let response = try await api.identityWithCookies()
             // 迟到/被新流程取代的响应：直接丢弃，零副作用。
@@ -126,25 +142,58 @@ final class SessionStore {
             case .signedIn(let user):
                 // 代际 + 发送时凭证 CAS 通过才应用响应 Set-Cookie 并同步 Keychain；
                 // 提交后 jar 仍无有效会话则不当成已登录，保持原状态。
-                guard api.sessionGate.commitIdentitySignedIn(
+                let commit = api.sessionGate.commitIdentitySignedIn(
                     sent: response.requestCredentials,
                     setCookieHeaders: response.setCookieHeaders,
                     responseURL: response.responseURL,
                     now: now()
-                ) else {
+                )
+                switch commit {
+                case .committed(let persistenceWarning):
+                    phase = .signedIn(user)
+                    authConfigured = response.value.configured ?? authConfigured
+                    identityError = nil
+                    localCredentialCleanupPending = false
+                    sessionPersistenceError = persistenceWarning == nil
+                        ? nil
+                        : "本机登录凭证更新未保存，请重试。"
+                case .missingSession:
                     handleInvalidIdentity()
                     return
+                case .rejectedStaleGeneration:
+                    return
+                case .persistenceFailed:
+                    // 未确认持久化的登录不得冒充成功：保持原相位，露出可重试错误。
+                    let message = "本机登录凭证保存未确认，请重试。"
+                    if case .signedIn = phase {
+                        sessionPersistenceError = message
+                    } else {
+                        identityError = message
+                    }
                 }
-                phase = .signedIn(user)
-                authConfigured = response.value.configured ?? authConfigured
-                identityError = nil
             case .anonymous(let configured):
                 // 服务端权威匿名：只有 jar 当前会话仍是发出时那一份才清 jar/Keychain
                 // 并推进代际；同代际并发的更新轮换不能被这个旧匿名响应抹掉。
-                guard api.sessionGate.clearSessionIfCurrent(sent: response.requestCredentials) else { return }
-                phase = .anonymous
-                authConfigured = configured
-                identityError = nil
+                switch api.sessionGate.clearSessionIfCurrent(sent: response.requestCredentials) {
+                case .cleared:
+                    phase = .anonymous
+                    authConfigured = configured
+                    identityError = nil
+                    sessionPersistenceError = nil
+                    localCredentialCleanupPending = false
+                    logoutError = nil
+                case .invalidatedPendingDeletion, .failed:
+                    // 服务端已权威匿名，jar 必须清空；但 Keychain 物理清除未确认（或连失效
+                    // 标记也失败），保留可重试清理失败态，不静默冒充完全清理。
+                    phase = .anonymous
+                    authConfigured = configured
+                    identityError = nil
+                    sessionPersistenceError = nil
+                    localCredentialCleanupPending = true
+                    logoutError = "本机凭证未能确认清除，请重试清理。"
+                case .rejected:
+                    return
+                }
             case .invalid:
                 handleInvalidIdentity()
             }
@@ -188,6 +237,7 @@ final class SessionStore {
         let gen = generation
         logoutNotice = nil
         logoutError = nil
+        sessionPersistenceError = nil
         deviceState = .starting
         do {
             let response = try await api.deviceStartWithCookies()
@@ -413,12 +463,21 @@ final class SessionStore {
                 device = nil
                 deviceState = .failed("登录成功，但会话没有保存成功，请重试。")
                 return
+            case .persistenceFailed:
+                // 新会话未能确认写入 Keychain：不显示已登录，回滚已在 gate 内完成；
+                // 保留隔离 provisional 供显式重试确认，不丢弃、不冒充成功。
+                deviceState = .failed("登录成功，但本机登录凭证保存未确认，请重试。")
+                return
             case .committed:
                 break
             }
             phase = .signedIn(confirmed)
             authConfigured = response.value.configured ?? authConfigured
             identityError = nil
+            sessionPersistenceError = nil
+            localCredentialCleanupPending = false
+            logoutNotice = nil
+            logoutError = nil
             device = nil
             deviceState = .idle
             provisionalLogin = nil
@@ -467,19 +526,43 @@ final class SessionStore {
                 logoutError = "退出登录失败，请重试。"
                 return
             }
+            let revokeFailed = response.value.revokeFailed == true
+            let revokeNotice = revokeFailed
+                ? "已退出本机登录；GitHub 授权撤销未得到确认，请稍后到 GitHub 设置中检查。"
+                : nil
             // 代际校验、jar/Keychain 清除与代际推进在同一临界区原子完成；
             // 登出期间或之后到达的旧代际响应不能再写回凭证。
-            guard api.sessionGate.commitLogout(
+            switch api.sessionGate.commitLogout(
                 expectedGeneration: gen,
                 setCookieHeaders: response.setCookieHeaders,
                 responseURL: response.responseURL,
                 now: now()
-            ) else { return }
-            phase = .anonymous
-            identityError = nil
-            logoutNotice = response.value.revokeFailed == true
-                ? "已退出本机登录；GitHub 授权撤销未得到确认，请稍后到 GitHub 设置中检查。"
-                : nil
+            ) {
+            case .rejected:
+                return
+            case .cleared:
+                phase = .anonymous
+                identityError = nil
+                sessionPersistenceError = nil
+                localCredentialCleanupPending = false
+                logoutError = nil
+                logoutNotice = revokeNotice
+            case .invalidatedPendingDeletion:
+                // 旧快照已写入持久失效标记（冷启动不会还原），但物理删除未确认：
+                // 不冒充完全清理成功，露出可重试清理失败态。
+                phase = .anonymous
+                identityError = nil
+                sessionPersistenceError = nil
+                localCredentialCleanupPending = true
+                logoutError = "已结束本机登录，但本机凭证清除未确认，请重试清理。"
+                logoutNotice = revokeNotice
+            case .failed:
+                // 删除与失效标记都失败：保留已登录态、jar 与 Keychain 旧快照，三者一致；
+                // 不冒充已退出，提示用户重试。
+                localCredentialCleanupPending = false
+                logoutNotice = nil
+                logoutError = "退出登录失败：本机凭证未能清除，请重试。"
+            }
         } catch is CancellationError {
             return
         } catch let error as APIError {
@@ -489,6 +572,26 @@ final class SessionStore {
         } catch {
             guard gen == generation else { return }
             logoutError = "退出登录失败，请重试。"
+        }
+    }
+
+    /// 重试清理「已结束登录但 Keychain 物理清除未确认」的本机凭证；成功后清除失败态。
+    func retryLocalCredentialCleanup() {
+        guard localCredentialCleanupPending, !logoutInFlight, !isCheckingIdentity,
+              case .anonymous = phase, !isDeviceFlowActive else { return }
+        logoutError = nil
+        switch api.sessionGate.retryClearLocalCredentials() {
+        case .cleared:
+            localCredentialCleanupPending = false
+            logoutError = nil
+        case .invalidatedPendingDeletion:
+            localCredentialCleanupPending = true
+            logoutError = "本机凭证清除仍未确认，请重试。"
+        case .failed:
+            localCredentialCleanupPending = true
+            logoutError = "本机凭证清除失败，请重试。"
+        case .rejected:
+            return
         }
     }
 

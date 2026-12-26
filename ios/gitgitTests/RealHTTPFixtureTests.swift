@@ -370,6 +370,64 @@ final class QAFeedFixtureTests: XCTestCase {
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "fixture control failed: \(path)")
     }
 
+    private func runShell(
+        _ command: String,
+        _ arguments: [String]
+    ) throws -> (status: Int32, stdout: Data, stderr: Data) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", command, "sh"] + arguments
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        process.standardOutput = outPipe
+        process.standardError = errPipe
+        process.standardInput = FileHandle.nullDevice
+        try process.run()
+        let stdout = outPipe.fileHandleForReading.readDataToEndOfFile()
+        let stderr = errPipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (process.terminationStatus, stdout, stderr)
+    }
+
+    /// `--dump-pool` 的管道回归：旧实现 `console.log(...)` 后立刻 `process.exit(0)`，
+    /// 通过管道输出 80KB JSON 时只 flush 了 65536 字节，下游 JSON.parse 报错。
+    /// 这里用慢消费者（先 sleep 再读）稳定复现管道背压，并直接用 Node JSON.parse 断言完整。
+    func testQAFixtureDumpPoolPipeOutputIsCompleteAndParses() throws {
+        let script = try XCTUnwrap(locateFixtureScript(), "找不到 ios/Tools/qa-fixture-server.mjs")
+
+        // 1) 慢消费者管道 + Node JSON.parse（直接覆盖原缺陷现象）。
+        let consumer = """
+        let s="";process.stdin.setEncoding("utf8");
+        process.stdin.on("data",c=>s+=c);
+        process.stdin.on("end",()=>{
+          const o=JSON.parse(s);
+          process.stdout.write("COUNT="+o.count+" ITEMS="+o.items.length+" SCHEMA="+o.schema_version);
+        });
+        """
+        let piped = try runShell(
+            "node \"$1\" --dump-pool | (sleep 0.3; node -e \"$2\")",
+            [script, consumer]
+        )
+        let pipedOut = String(decoding: piped.stdout, as: UTF8.self)
+        let pipedErr = String(decoding: piped.stderr, as: UTF8.self)
+        XCTAssertEqual(piped.status, 0, "pipe consumer failed: \(pipedErr)")
+        XCTAssertEqual(pipedOut, "COUNT=60 ITEMS=60 SCHEMA=1", "管道输出必须完整可解析")
+
+        // 2) 直接 pipe 捕获并用 JSONSerialization 解析，确认字节数超过 64 KiB 管道截断阈值。
+        let direct = try runShell("node \"$1\" --dump-pool", [script])
+        XCTAssertEqual(direct.status, 0, String(decoding: direct.stderr, as: UTF8.self))
+        XCTAssertGreaterThan(direct.stdout.count, 65536, "80KB 池输出不能停在 64 KiB 管道截断点")
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: direct.stdout) as? [String: Any]
+        )
+        XCTAssertEqual(object["schema_version"] as? Int, 1)
+        XCTAssertEqual(object["count"] as? Int, 60)
+        let items = try XCTUnwrap(object["items"] as? [[String: Any]])
+        XCTAssertEqual(items.count, 60)
+        XCTAssertEqual(items.first?["full_name"] as? String, "qa-fixture/alpha")
+        XCTAssertEqual(items.first?["stars"] as? Int, 4242)
+    }
+
     func testQAFixturePoolDrivesFeedAndInjectsBadPoolsWithRecovery() async throws {
         let started = try await startFixture()
         defer { started.server.stop() }
@@ -519,6 +577,80 @@ final class QAFeedFixtureTests: XCTestCase {
         XCTAssertEqual(store4.deviceState, .idle)
         XCTAssertTrue(api4.cookieJar.cookies(for: config.origin).isEmpty)
         XCTAssertNil(keychain.snapshot(service: config.keychainNamespace, account: account))
+    }
+
+    /// 真实 HTTP 负测：`logoutOk:false` 必须是「未执行登出」——服务端不删会话、不下发清除
+    /// cookie，下一次 /me 仍登录；客户端不得据此清本地会话/凭证。随后切到已撤销异常
+    /// (`logoutRevokeFailed:true`) 才执行为 ok:true/revoke_failed:true 并真正清本地登录。
+    func testQAFixtureLogoutOkFalseKeepsSessionThenRevokeFailedClears() async throws {
+        let started = try await startFixture()
+        defer { started.server.stop() }
+        try await control(
+            "/__fixture/scenario",
+            json: ["devicePendingPolls": 0],
+            baseURL: started.baseURL
+        )
+        let dir = try TestSupport.makeTempDirectory("qa-fixture-logout")
+        defer { TestSupport.cleanup(dir) }
+        let config = try XCTUnwrap(AppConfiguration.fixture(
+            baseURL: started.baseURL,
+            namespace: "qa-logout-\(UUID().uuidString)",
+            cacheDirectory: dir
+        ))
+        let account = "session|\(config.origin.description)"
+        let keychain = InMemoryKeychainStore()
+        let expectedUser = try JSONDecoder().decode(
+            AuthUser.self,
+            from: Data(#"{"id":9001,"login":"qa-fixture-user","avatar":"https://avatars.githubusercontent.com/u/9001"}"#.utf8)
+        )
+        let api = APIClient(configuration: config)
+        let store = SessionStore(api: api, keychain: keychain, sleep: { _ in }, now: { Date() })
+
+        await store.loadIdentity()
+        XCTAssertEqual(store.phase, .anonymous)
+        await store.startDeviceLogin()
+        await TestSupport.waitUntil(timeout: 5) { store.phase == .signedIn(expectedUser) }
+        XCTAssertEqual(store.phase, .signedIn(expectedUser))
+        let token = try XCTUnwrap(api.cookieJar.sessionCookie(for: config.origin)?.value)
+        XCTAssertEqual(keychain.snapshot(service: config.keychainNamespace, account: account)?.value, token)
+
+        // 未执行登出：ok:false 且服务端保留会话、不下发清除 cookie。
+        try await control(
+            "/__fixture/scenario",
+            json: ["logoutOk": false],
+            baseURL: started.baseURL
+        )
+        await store.logout()
+        XCTAssertEqual(store.phase, .signedIn(expectedUser), "ok:false 不得清本地登录态")
+        XCTAssertNotNil(store.logoutError)
+        XCTAssertFalse(store.localCredentialCleanupPending)
+        XCTAssertEqual(api.cookieJar.sessionCookie(for: config.origin)?.value, token, "不得清本地会话凭证")
+        XCTAssertEqual(keychain.snapshot(service: config.keychainNamespace, account: account)?.value, token)
+
+        // 真实 HTTP 证明：紧接着的 /me 仍携带旧 Cookie，且服务端仍返回同一已登录用户。
+        await store.loadIdentity()
+        XCTAssertEqual(store.phase, .signedIn(expectedUser), "未执行登出后下一次 /me 必须仍有效")
+        XCTAssertEqual(api.cookieJar.sessionCookie(for: config.origin)?.value, token)
+        XCTAssertEqual(keychain.snapshot(service: config.keychainNamespace, account: account)?.value, token)
+
+        // 已撤销异常（ok:true/revoke_failed:true）：服务端清会话并下发清除 cookie，客户端退出并清本机凭证。
+        try await control(
+            "/__fixture/scenario",
+            json: ["logoutOk": true, "logoutRevokeFailed": true],
+            baseURL: started.baseURL
+        )
+        await store.logout()
+        XCTAssertEqual(store.phase, .anonymous)
+        XCTAssertNil(store.logoutError)
+        XCTAssertNotNil(store.logoutNotice, "revoke_failed 必须给出撤销未确认提示")
+        XCTAssertTrue(api.cookieJar.cookies(for: config.origin).isEmpty)
+        XCTAssertNil(keychain.snapshot(service: config.keychainNamespace, account: account))
+
+        // 已执行登出后重启/再次 identity：匿名且不携带旧 Cookie。
+        let api2 = APIClient(configuration: config)
+        let store2 = SessionStore(api: api2, keychain: keychain, sleep: { _ in }, now: { Date() })
+        await store2.loadIdentity()
+        XCTAssertEqual(store2.phase, .anonymous)
     }
 }
 #endif

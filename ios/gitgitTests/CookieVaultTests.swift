@@ -174,7 +174,7 @@ final class CookieVaultTests: XCTestCase {
             service: AppConfiguration.productionKeychainNamespace,
             account: "session|https://\(TestSupport.productionHost)"
         )
-        f.keychain.write(Data("prod".utf8), service: productionKey.service, account: productionKey.account)
+        _ = f.keychain.write(Data("prod".utf8), service: productionKey.service, account: productionKey.account)
 
         f.vault.saveFromJar()
         f.vault.clear()
@@ -182,7 +182,7 @@ final class CookieVaultTests: XCTestCase {
         XCTAssertTrue(f.jar.cookies(for: f.config.origin).isEmpty)
         XCTAssertEqual(f.jar.cookies(for: otherOrigin).map(\.name), ["my_gg_session_extra"], "不能按名字子串误删其他 origin 的 cookie")
         XCTAssertNil(f.keychain.snapshot(service: f.config.keychainNamespace, account: f.vault.account))
-        XCTAssertNotNil(f.keychain.read(service: productionKey.service, account: productionKey.account), "生产 keychain 命名空间不应被触碰")
+        XCTAssertNotNil(f.keychain.rawData(service: productionKey.service, account: productionKey.account), "生产 keychain 命名空间不应被触碰")
     }
 
     func testKeychainNamespacesAreIsolatedBetweenFixtureConfigs() throws {
@@ -219,5 +219,112 @@ final class CookieVaultTests: XCTestCase {
         """)
         f.jar.ingest(response: clearResponse)
         XCTAssertNil(f.jar.sessionCookie(for: f.config.origin))
+    }
+
+    // MARK: - Keychain I/O failure handling
+
+    func testClearDeleteFailureWritesInvalidationMarkerAndBlocksColdStartRestore() throws {
+        let f = try makeFixture()
+        defer { TestSupport.cleanup(f.dir) }
+
+        f.jar.ingest(response: sessionResponse(cookieHeader: TestSupport.sessionSetCookie))
+        XCTAssertEqual(f.vault.saveFromJar(), .persisted)
+        XCTAssertEqual(f.keychain.snapshot(service: f.config.keychainNamespace, account: f.vault.account)?.value,
+                       "session-token-abc123")
+
+        // 删除 I/O 失败：必须写持久失效标记，且不能当成功。
+        f.keychain.setFailures(delete: true)
+        let result = f.vault.clear()
+        guard case .invalidatedPendingDeletion = result else {
+            return XCTFail("删除失败应返回 invalidatedPendingDeletion，实际 \(result)")
+        }
+        XCTAssertTrue(f.jar.cookies(for: f.config.origin).isEmpty)
+        XCTAssertNil(f.keychain.snapshot(service: f.config.keychainNamespace, account: f.vault.account),
+                     "旧快照必须已被失效标记覆盖，不能仍是可还原会话")
+        XCTAssertTrue(f.keychain.hasInvalidationMarker(service: f.config.keychainNamespace, account: f.vault.account))
+
+        // 冷启动：读取到失效标记，不还原，也不发送旧凭证。
+        let coldJar = CookieJar()
+        let coldVault = CookieVault(origin: f.config.origin, namespace: f.config.keychainNamespace,
+                                    keychain: f.keychain, jar: coldJar)
+        XCTAssertEqual(coldVault.restoreIfNeeded(), .invalidated)
+        XCTAssertNil(coldJar.sessionCookie(for: f.config.origin))
+        XCTAssertNil(coldJar.cookieHeader(for: fixtureURL))
+
+        // 删除恢复后重试清理：标记与残留均被清掉。
+        f.keychain.clearFailures()
+        XCTAssertEqual(coldVault.clear(), .cleared)
+        XCTAssertNil(f.keychain.rawData(service: f.config.keychainNamespace, account: f.vault.account))
+        let coldJar2 = CookieJar()
+        let coldVault2 = CookieVault(origin: f.config.origin, namespace: f.config.keychainNamespace,
+                                     keychain: f.keychain, jar: coldJar2)
+        XCTAssertEqual(coldVault2.restoreIfNeeded(), .nothingToRestore)
+        XCTAssertNil(coldJar2.sessionCookie(for: f.config.origin))
+    }
+
+    func testClearFailureWhenDeleteAndMarkerWriteBothFailKeepsStateConsistent() throws {
+        let f = try makeFixture()
+        defer { TestSupport.cleanup(f.dir) }
+
+        f.jar.ingest(response: sessionResponse(cookieHeader: TestSupport.sessionSetCookie))
+        XCTAssertEqual(f.vault.saveFromJar(), .persisted)
+
+        f.keychain.setFailures(write: true, delete: true)
+        let result = f.vault.clear()
+        guard case .failed = result else {
+            return XCTFail("删除与失效标记都失败应返回 failed，实际 \(result)")
+        }
+        // 无法确认失效时不得清 jar：UI 仍是已登录、请求仍带旧凭证、Keychain 仍存同一旧凭证。
+        XCTAssertEqual(f.jar.sessionCookie(for: f.config.origin)?.value, "session-token-abc123")
+        XCTAssertEqual(f.keychain.snapshot(service: f.config.keychainNamespace, account: f.vault.account)?.value,
+                       "session-token-abc123")
+
+        // 故障恢复后重试成功。
+        f.keychain.clearFailures()
+        XCTAssertEqual(f.vault.clear(), .cleared)
+        XCTAssertTrue(f.jar.cookies(for: f.config.origin).isEmpty)
+        XCTAssertNil(f.keychain.rawData(service: f.config.keychainNamespace, account: f.vault.account))
+    }
+
+    func testRestoreReadFailureFailsClosedWithoutWipingStoredSnapshot() throws {
+        let f = try makeFixture()
+        defer { TestSupport.cleanup(f.dir) }
+
+        f.jar.ingest(response: sessionResponse(cookieHeader: TestSupport.sessionSetCookie))
+        XCTAssertEqual(f.vault.saveFromJar(), .persisted)
+
+        let coldJar = CookieJar()
+        let coldVault = CookieVault(origin: f.config.origin, namespace: f.config.keychainNamespace,
+                                    keychain: f.keychain, jar: coldJar)
+        f.keychain.setFailures(read: true)
+        guard case .failed = coldVault.restoreIfNeeded() else {
+            return XCTFail("读取失败必须 fail closed 并返回 failed")
+        }
+        XCTAssertNil(coldJar.sessionCookie(for: f.config.origin), "读取失败不能还原/发送任何凭证")
+
+        // 读取恢复后快照仍在，可正常还原。
+        f.keychain.clearFailures()
+        XCTAssertEqual(f.keychain.snapshot(service: f.config.keychainNamespace, account: f.vault.account)?.value,
+                       "session-token-abc123")
+        XCTAssertEqual(coldVault.restoreIfNeeded(), .restored)
+        XCTAssertEqual(coldJar.sessionCookie(for: f.config.origin)?.value, "session-token-abc123")
+    }
+
+    func testSaveWriteFailureReportsFailureAndPreservesOldSnapshot() throws {
+        let f = try makeFixture()
+        defer { TestSupport.cleanup(f.dir) }
+
+        f.jar.ingest(response: sessionResponse(cookieHeader: TestSupport.sessionSetCookie))
+        XCTAssertEqual(f.vault.saveFromJar(), .persisted)
+        f.jar.ingest(response: sessionResponse(
+            cookieHeader: "__Host-gg_session=rotated-token; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600"
+        ))
+        f.keychain.setFailures(write: true)
+        guard case .failed = f.vault.saveFromJar() else {
+            return XCTFail("写入失败必须返回 failed，不能冒充已持久化")
+        }
+        // vault 本身不滚动 jar；回滚由 SessionGate 负责。Keychain 仍是旧快照。
+        XCTAssertEqual(f.keychain.snapshot(service: f.config.keychainNamespace, account: f.vault.account)?.value,
+                       "session-token-abc123")
     }
 }

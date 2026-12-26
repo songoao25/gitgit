@@ -82,6 +82,24 @@ struct AccountView: View {
                     .font(.footnote)
                     .foregroundStyle(GGColor.muted)
             }
+            if let error = session.identityError {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(GGColor.danger)
+            }
+            if session.localCredentialCleanupPending {
+                if let error = session.logoutError {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(GGColor.danger)
+                }
+                Button("重试清除本机凭证") {
+                    session.retryLocalCredentialCleanup()
+                }
+                .buttonStyle(.bordered)
+                .tint(GGColor.danger)
+                .accessibilityIdentifier("account.retryCleanup")
+            }
         }
         .padding(16)
         .ggCard()
@@ -102,6 +120,11 @@ struct AccountView: View {
                 }
             }
             if let error = session.logoutError {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(GGColor.danger)
+            }
+            if let error = session.sessionPersistenceError {
                 Text(error)
                     .font(.footnote)
                     .foregroundStyle(GGColor.danger)

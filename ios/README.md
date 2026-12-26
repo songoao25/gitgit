@@ -50,7 +50,7 @@ ios/
 │   └── Resources/
 │       ├── Assets.xcassets       AppIcon（占位）、AccentColor
 │       └── seed-feed.json        site/feed.json 的 420 条字段快照（首屏兜底）
-└── gitgitTests/                  XCTest：解码/URL/信息流/会话/搜索/详情/限流/隔离/QA fixture（115 条）
+└── gitgitTests/                  XCTest：解码/URL/信息流/会话/搜索/详情/限流/隔离/QA fixture（130 条）
 ```
 
 `seed-feed.json` 是 `site/feed.json` 当时的 420 条快照，只保留
@@ -113,7 +113,9 @@ node ios/Tools/qa-fixture-server.mjs --dump-pool
   `configured` + 显式 `user:null`）。
 - `POST /api/auth/device`：start/poll 模拟 GitHub 设备码；默认前 2 次 poll 返回 pending
   （App 轮询间隔至少 5s），第 3 次成功并下发会话 cookie；可调 `devicePendingPolls`。
-- `POST /api/auth/logout`：清会话并返回 `ok:true`；可配 `logoutRevokeFailed` / `logoutOk`。
+- `POST /api/auth/logout`：执行登出时清服务端会话并返回 `ok:true`（可配 `logoutRevokeFailed`
+  返回 `ok:true, revoked:false, revoke_failed:true` 并下发清除 cookie）；`logoutOk:false`
+  表示**未执行登出**：不删服务端会话、不下发清除 cookie，下一次 `/me` 仍有效。
 
 QA 控制端点（仅本地，App 不会调用）：
 
@@ -134,7 +136,8 @@ curl -s -X POST http://127.0.0.1:8787/__fixture/reset
 登出/取消后重启仍匿名；全 App 网络观测只应出现 `127.0.0.1:8787`，不得出现
 `gitgit.songsong.win` / `gitgit.pages.dev`。`ios/gitgitTests/RealHTTPFixtureTests.swift`
 里的 `QAFeedFixtureTests`（仅 macOS SwiftPM 运行）已自动验证上述 fixture 展示/注入/恢复与
-设备码确认/轮换/重启/登出/取消；模拟器 App 实测仍由 #39 在新的完整 SHA 上完成。
+设备码确认/轮换/重启/登出/取消、`--dump-pool` 慢消费者管道完整解析，以及
+`logoutOk:false` 后下一次 `/me` 仍有效的真实 HTTP 负测；模拟器 App 实测仍由 #39 在新的完整 SHA 上完成。
 
 ## API 契约（只读引用，未改 site）
 
@@ -168,7 +171,32 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 
 已做：
 
-- 2026-12-26 GPT-REVIEW ece16aa 后（本轮）：
+- 2026-12-26 GPT-REVIEW bcfacda 后（本轮）：
+  - **Keychain I/O 失败不再冒充成功**：`KeychainStore` 返回结果并区分 `notFound` 与 I/O 失败；
+    `CookieVault` 保存/还原/清除返回确认结果。清除时删除失败会写入同账号持久失效标记覆盖旧快照，
+    冷启动 `restoreIfNeeded` 遇到标记/非法快照/读取失败均不还原、不发送旧凭证；删除与失效标记
+    都失败时 `SessionGate` 保留 jar 与登录态并返回失败。`SessionStore` 在登出、权威匿名、设备码
+    新用户确认、普通轮换、identity 续期与冷启动读取失败下露出可重试失败态/提示，并保证 UI、
+    实际请求凭证与持久化一致；故障注入测试覆盖 read/write/delete 失败、revoke_failed、重启、
+    新用户确认与普通轮换（不打印 token）。
+  - **QA fixture 管道与登出负测**：`--dump-pool` 等待 stdout 完整 flush 后自然退出（慢消费者
+    管道下 80,246 字节、60 条、Node `JSON.parse` 完整）；`logoutOk:false` 改为真正未执行登出
+    （不删会话、不下发清除 cookie），真实 HTTP 负测证明随后 `/me` 仍已登录；`logoutRevokeFailed:true`
+    仍以 `ok:true/revoke_failed:true` 执行并清本机凭证。
+  - **暂停写测试有界化**：`PausableKeychainStore` 在 `pauseWrite`（发起暂停任务前）布防有界
+    watchdog，到期自动放行并置 `didTimeOut`；三个暂停场景均断言未超时，新增 watchdog 自检，
+    避免旧的无上限 `semaphore.wait()` 在断言失败时拖死整轮测试。
+  - 测试：macOS SwiftPM **130 tests / 0 failures**，全量连续 5 轮通过（24–35s/轮）；
+    单条并发轮换 `testConcurrentRotationsFirstCommittedWinsAndStaysConsistent` 连续 20 轮通过。
+  - 编译验证：`xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 6 -target
+    arm64-apple-ios17.0-simulator -sdk <iPhoneSimulator26.2.sdk> -plugin-path
+    <XcodeDefault.xctoolchain>/usr/lib/swift/host/plugins $(find ios/gitgit -name '*.swift')`
+    通过（含 Views/AccountView）。`xcodebuild` 诊断构建（排除 Assets）仍在本沙箱因 clang
+    module cache `/var/folders/.../C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation`
+    写入被拒而失败（未绕过）；含 Assets 完整构建、模拟器 App 实测、真机、真实账号、签名、
+    iOS 26.5 runtime、深链仍需 #39 在本次新 SHA 上执行；CI guard #484 属共享基线阻塞
+    （Muse #30），未越界处理。
+- 2026-12-26 GPT-REVIEW ece16aa 后（上一轮）：
   - **会话持久化/清除与 CAS 原子化**：`SessionGate` 把代际校验、jar 修改、Keychain 持久化/
     清除放进同一临界区（不跨 await 持锁）；普通 API 轮换、identity 续期/清除、设备码确认、
     登出都走统一 CAS；普通 identity 的权威匿名清除也核对发送时会话凭证。新增可暂停 fake
@@ -260,7 +288,7 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 - [x] bundle id `win.songsong.gitgit`，显示名 `gitgit`，部署目标 iOS 17.0，Swift 6。
 - [x] App 源码在 iPhoneSimulator 26.2 SDK 下 Swift 6 类型检查通过。
 - [x] 排除资源目录后，iphonesimulator SDK 的目标构建编译 + 链接成功（诊断用）。
-- [x] 解码 / URL 构造 / 信息流 / 会话 / 搜索 / 详情 / 限流 / 隔离 / QA fixture XCTest 共 115 条通过（macOS SwiftPM 跑同一份逻辑源码）。
+- [x] 解码 / URL 构造 / 信息流 / 会话 / 搜索 / 详情 / 限流 / 隔离 / QA fixture XCTest 共 130 条通过（macOS SwiftPM 跑同一份逻辑源码）。
 - [x] 用同一 `APIClient` 实跑线上 fresh / feed / 搜索 / 详情 / identity / device start / logout 解码通过。
 - [x] `ios/README.md` 记录了 API 契约来源、验证边界与上架缺口。
 
@@ -268,7 +296,7 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 
 - [ ] 标准命令 `xcodebuild ... -scheme gitgit -destination 'generic/platform=iOS Simulator' build`
       （含 Assets）成功。
-- [ ] `xcodebuild test` 的 iOS XCTest target 115 条全过（缺 simulator runtime；目前是 macOS SwiftPM 跑同一逻辑源码）。
+- [ ] `xcodebuild test` 的 iOS XCTest target 130 条全过（缺 simulator runtime；目前是 macOS SwiftPM 跑同一逻辑源码）。
 - [ ] iOS Simulator 启动 App：首屏非空白（seed 有内容），下拉刷新成功，失败时有可重试错误态。
 - [ ] 点 repo 卡进详情，显示 repo 信息，`在 GitHub 打开` 能跳转并返回。
 - [ ] 搜索页：输入关键词有结果，空态、错误态和重试正确。
