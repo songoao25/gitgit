@@ -2771,7 +2771,8 @@ let feedMode = "home"; // home | author
 let page = 0;
 let hasMore = true;
 let loadingFeed = false;
-let loadingFeedChan = ""; /* v369 channel of the in-flight load */
+let loadingFeedChan = ""; /* v370 channel of the in-flight load */
+let currentLoadPromise = null; /* v370 resolves when the in-flight load finishes */
 /* v177 feed generation system: every home-feed load captures the
    generation + channel it started for. Entering an author/list feed
    (or a newer reset) bumps the generation, so a slow in-flight
@@ -5422,13 +5423,13 @@ async function loadFeed(reset, opts = {}) {
      instantly and the rerun cleared cards it meant to keep. */
   if (loadingFeed) {
     if (!reset) return;
-    /* v369: repeated taps on the active channel must not cancel the live
-       pull already in flight (feedGen++ used to abort it on every click, so
-       mashing the sidebar kept postponing the refresh). Same-channel refreshes
-       let the current pull finish and queue one follow-up; a real channel
-       change still invalidates the old load. */
+    /* v370: repeated taps on the active channel must not cancel or postpone
+       the live pull already in flight. Same-channel clicks join the current
+       load (spinner stays up until it lands the fresh batch); a real channel
+       change still invalidates the old load and queues the new channel. */
     const sameChanRefresh = feedMode === "home" && channel === loadingFeedChan && !!opts.refreshReceipt;
-    if (!sameChanRefresh) feedGen++;
+    if (sameChanRefresh && currentLoadPromise) return currentLoadPromise;
+    feedGen++;
     if (!feedReloadQueued) {
       let resolve; const promise = new Promise((r) => { resolve = r; });
       feedReloadQueued = { opts: { ...opts }, promise, resolve };
@@ -5443,6 +5444,8 @@ async function loadFeed(reset, opts = {}) {
   }
   loadingFeed = true;
   loadingFeedChan = channel;
+  let resolveCurrent = null;
+  currentLoadPromise = new Promise((r) => { resolveCurrent = r; });
   let loadOk = false; /* v203 PTR must know failure, not silence */
   const gen = reset ? ++feedGen : feedGen;
   const chan = channel;
@@ -5819,6 +5822,8 @@ async function loadFeed(reset, opts = {}) {
       if (feedMode === "home") loadFeed(true, q.opts).then(q.resolve, q.resolve);
       else q.resolve(false);
     }
+    currentLoadPromise = null;
+    if (resolveCurrent) resolveCurrent(loadOk);
   }
   return loadOk; /* v203 */
 }
@@ -12374,6 +12379,7 @@ function drainNewQueue(chan, batch) {
 let refreshLoaderCount = 0;
 function showRefreshLoader() {
   refreshLoaderCount++;
+  hideRefreshNotice(); /* old "N new projects" pill must not sit on top of the ring */
   const el = document.getElementById("refreshLoader");
   if (el) el.hidden = false;
 }

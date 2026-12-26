@@ -8397,3 +8397,5 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 }
 .refresh-loader[hidden] { display: none; }
 .refresh-loader .spinner { width: 18px; height: 18px; }
+
+/* v370 loading ring: explicit rotation keyframes + click spinner state */

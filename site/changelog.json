@@ -5,13 +5,13 @@
       "entries": [
         {
           "date": "2026-12-26",
-          "version": "v369",
+          "version": "v370",
           "items": {
             "zh": [
-              "加载圆圈真的转起来了：修正关键帧只写终点导致起止都是单位矩阵、圆环一直静止的问题；点侧边栏当前频道会立刻出现旋转加载圈，连续点击不再互相取消，每次刷新都能落出新项目。"
+              "加载圆圈真的转起来了：关键帧改为明确的 0°→360° 旋转，不再被 translateZ 起点抵消成静止；点侧边栏当前频道会立刻显示旋转圆环并隐藏旧回执，连续点击合并进同一轮刷新、不再互相取消，每次刷新都能落出新项目。"
             ],
             "en": [
-              "The loading ring actually spins now: the keyframes only declared the end frame, so both ends interpolated as the identity matrix and the circle never moved. Clicking the active sidebar channel immediately shows a spinning loader, rapid clicks no longer cancel each other, and every refresh lands new projects."
+              "The loading ring actually spins now: explicit 0°→360° keyframes no longer cancel into a static identity with the translateZ start; clicking the active sidebar channel immediately shows a spinning ring, hides the old receipt, and rapid clicks join the in-flight refresh instead of cancelling each other, so every pull lands new projects."
             ]
           }
         },
