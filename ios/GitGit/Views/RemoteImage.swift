@@ -7,6 +7,8 @@ struct RemoteImage: View {
             switch phase {
             case .success(let image):
                 image.resizable().scaledToFill()
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                    .clipped()
             case .failure:
                 placeholder
             default:

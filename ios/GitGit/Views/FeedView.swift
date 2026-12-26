@@ -21,6 +21,7 @@ struct FeedView: View {
                 } else if let item = model.current {
                     card(item, size: geo.size)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                        .clipped()
                         .offset(y: drag)
                         .gesture(swipe)
                 } else {
@@ -53,24 +54,22 @@ struct FeedView: View {
     private func card(_ item: RepoItem, size: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             channelBar
-            ZStack(alignment: .bottomTrailing) {
-                RemoteImage(url: item.mediaURLs().first)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: min(size.width - 32, size.height * 0.42))
-                    .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .onTapGesture(count: 2) { Task { await model.toggleStar(item) } }
-                    .onTapGesture { showDetail = true }
-                    .contextMenu {
-                        Button(Copy.later) { model.toggleLater(item) }
-                        Button(Copy.t("不感兴趣", "Not interested"), role: .destructive) {
-                            model.blockAuthor(item.ownerLogin)
-                        }
+            RemoteImage(url: item.mediaURLs().first)
+                .frame(width: max(size.width - 32, 0), height: min(size.width - 32, size.height * 0.42))
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    rail(item)
+                        .padding(10)
+                }
+                .onTapGesture(count: 2) { Task { await model.toggleStar(item) } }
+                .onTapGesture { showDetail = true }
+                .contextMenu {
+                    Button(Copy.later) { model.toggleLater(item) }
+                    Button(Copy.t("不感兴趣", "Not interested"), role: .destructive) {
+                        model.blockAuthor(item.ownerLogin)
                     }
-                rail(item)
-                    .padding(10)
-            }
-            .frame(maxWidth: .infinity)
+                }
             .padding(.horizontal, 16)
 
             VStack(alignment: .leading, spacing: 8) {
@@ -97,11 +96,13 @@ struct FeedView: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 18)
             Spacer(minLength: 0)
         }
         .padding(.top, 8)
+        .frame(width: size.width, alignment: .topLeading)
     }
 
     private var channelBar: some View {
@@ -137,6 +138,7 @@ struct FeedView: View {
                 }
                 .padding(.horizontal, 16)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

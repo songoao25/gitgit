@@ -14,8 +14,8 @@ struct DetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     RemoteImage(url: item.mediaURLs().first)
-                        .frame(height: 200)
                         .frame(maxWidth: .infinity)
+                        .frame(height: 200)
                         .clipped()
                         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     Text(item.displayHook).font(.title2.weight(.bold))
