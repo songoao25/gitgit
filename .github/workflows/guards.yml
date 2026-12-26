@@ -14,6 +14,7 @@ jobs:
       - run: python3 -m py_compile push_repo.py scripts/deploy-serial.py scripts/agent-inbox.py tests/agent-inbox-trust.py
       - run: python3 tests/agent-inbox-trust.py
       - run: node tests/guards.mjs --full
+      - run: node tests/static-sentinels.mjs
       - run: node tests/server-behavior.mjs
       - run: node tests/feed-logic.mjs
       # v193 pool CI quality: the committed pool itself must satisfy
