@@ -5,6 +5,30 @@
       "entries": [
         {
           "date": "2026-12-27",
+          "version": "v386",
+          "items": {
+            "zh": [
+              "群码与捐赠码地址加版本号，避免浏览器缓存旧码。"
+            ],
+            "en": [
+              "Versioned the group and donation QR URLs so browsers do not cache the old codes."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-27",
+          "version": "v385",
+          "items": {
+            "zh": [
+              "卡片标签清理：去掉「实时新项目」「今天还在更新」等重复标签，只留语言与来源。实时补流的项目也会展示 README 里的演示视频、动图和截图，不再只有智能卡和项目卡片。右上角头像与搜索按钮统一大小。"
+            ],
+            "en": [
+              "Card labels cleaned up: redundant live/fresh tags removed. Live-supplement repos now show README demo video, GIFs and screenshots instead of only the smart plate and project card. Top-right avatar and search circles now match in size."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-27",
           "version": "v384",
           "items": {
             "zh": [
