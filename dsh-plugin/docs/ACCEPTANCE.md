@@ -47,8 +47,9 @@
 - Client 优化：加载失败时保留卡片并显示可读错误与「重试」按钮；更新方式的分段控件改为随语言文案自适应宽度，窄屏可换行；增加 `ui.updateRetry` 八语言文案。
 - 验证：`node tests/dsh-plugin-self-update.mjs` 23 项通过（版本比较、白名单与路径逃逸、tarball 校验、备份回滚、符号链接拒绝、check 只读、自动/手动/暂缓/强制、持久化重启、路由默认 required 准入与 405/404、临时 profile 安装态的自更新-回滚全链路、client 版本常量与八语言更新文案）。
 - 验证：用 React test renderer 在 Node 中渲染配置页，走通 禁用态 → 有新版 → 检查后取消安装 → 确认安装 → 待重启 → 回滚 → 暂缓态；脚本留在 `.private/tmp/`，依赖底部信息栏仓库的 React 测试运行时。
-- 本机真实 DSH 0.3.0-rc.5 桌面进程：`set_plugin include:gitgit enabled:true` 返回 `application: applied`；`/_dsh/dsh-gitgit/getUpdateState` 已注册并返回 401（未带宿主认证的裸请求被 `webServer` 默认 required 准入拒绝）。2026-12-26 首版在真实设置页因调用已移除的 `connection.requestRejection` 返回 internal error；已删除该调用并加守卫，待真实桌面重开设置页复核。本机 desktop profile 仍是 `link:` 安装，自更新按设计为 disabled，需要在 npm 发布后换成 npm 实体安装。
-- 未验证：修复后真实桌面窗口内的卡片视觉与点击、真实 npm 发布后的自动下载安装（当前 npm 最新 0.2.0，本次代码仍是未发布 0.2.1；部分验证需先完成 npm 登录授权）。
+- 本机真实 DSH 0.3.0-rc.5 桌面进程：`set_plugin include:gitgit enabled:true` 返回 `application: applied`；`/_dsh/dsh-gitgit/getUpdateState` 已注册并返回 401（未带宿主认证的裸请求被 `webServer` 默认 required 准入拒绝）。2026-12-26 首版在真实设置页因调用已移除的 `connection.requestRejection` 返回 internal error；0.2.1 已删除该调用并加守卫。
+- 自动发布与安装：npm Trusted Publisher 已为 `dsh-gitgit` 配置 GitHub Actions（仓库 `songoao25/gitgit`，工作流 `publish-dsh-plugin.yml`，允许 publish）。PR #43 合并后发布工作流 run 51902979757 成功：`dsh-gitgit@0.2.1` 已上线 npm（registry 传播约 85 秒），tag `dsh-gitgit-v0.2.1` 已推送。本机 desktop profile 已通过 `plugin_manager` 从 `link:` 切换成 npm 安装（依赖 `0.2.1`，`node_modules/dsh-gitgit` 是实体目录）。
+- 未验证：发布后运行中的旧 DSH 进程没有热替换已加载的 host 模块（移除/安装与启停后仍走旧模块，自更新计时器未运行），需要重启 DSH 才会载入 npm 安装的 0.2.1；重启后的真实卡片视觉、自动/手动切换、回滚以及下一次 npm 发布后的实际自动更新待复核。
 
 ## 相关文件
 
