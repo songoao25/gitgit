@@ -3116,7 +3116,6 @@ function infoSlideHTML(x, it) {
   const meta = [
     `${fmt(it.stars)} ${T.save}`, `${fmt(it.forks)} ${T.fork}`,
     it.language || "", it.license ? `${it.license} License` : "",
-    freshness(it),
     year ? (LANG === "zh" ? `${year} 年创建` : `Since ${year}`) : "",
     home,
   ].filter(Boolean);
@@ -3236,7 +3235,6 @@ function wireAuthorRow(scope) {
     }));
 }
 function cardHTML(it) {
-  const fresh = freshness(it);
   const smartEntries = smartTagEntries(it);
   const topics = displayTopics(it, smartEntries.map((x) => x.key)).slice(0, 3);
   const slides = carouselSlides(it);
@@ -3259,11 +3257,10 @@ function cardHTML(it) {
         return !s || sentOverlap(s, h) > 0.5
           ? "" : `<p class="card-summary">${esc(s)}</p>`; })()}
       <div class="stats">
-        ${isGitcode(it) ? `<span class="source-label">GitCode</span>` : (() => { const sl = { mentioned: T.srcMentioned, following: T.srcFollowing, related: T.srcRelated, live_new: T.srcLiveNew, fresh: T.srcFresh }[it.source_label] || ""; return it.source_label && sl ? `<span class="source-label">${esc(sl)}</span>` : ""; })()}
+        ${isGitcode(it) ? `<span class="source-label">GitCode</span>` : (() => { const sl = { mentioned: T.srcMentioned, following: T.srcFollowing, related: T.srcRelated }[it.source_label] || ""; /* v385 live/fresh labels removed: redundant, old repos read as new */ return it.source_label && sl ? `<span class="source-label">${esc(sl)}</span>` : ""; })()}
         <span class="stat-star">${ICONS.star}<span data-star-count="${esc(it.full_name)}">${fmt(it.stars)}</span></span>
         <span class="stat-fork">${ICONS.fork}<span data-fork-count="${esc(it.full_name)}">${fmt(it.forks)}</span></span>
         ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
-        ${fresh ? `<span>${esc(fresh)}</span>` : ""}
         ${needsTranslate(shortHook(it) + " " + cardSummary(it)) ? trToggleHTML() : ""}
       </div>
       ${(() => { /* v136 tags: whole tags within width budget, never clipped */
@@ -3339,6 +3336,35 @@ function densityClass(it) {
     : `${it.name || ""} ${shortHook(it)} ${cardSummary(it)} ${(it.topics || []).join(" ")}`;
   const n = text.length;
   return n < 150 ? "density-sparse" : n > 280 ? "density-dense" : "density-normal";
+}
+
+/* v385 README media restore: live/fresh supplement items arrive
+   with media_list=[] (normalizeRepo, no enrich), so their cover
+   collapsed to smart plate + OG even when the README has demo
+   video/GIF/screenshots. On settle, fetch the README once
+   (fetchReadmeMd dedupes/caches), extract media, repaint the
+   carousel in place. Pool items without media get the same
+   second chance. No media in README = smart+OG stays. */
+const cardMediaTried = new Set();
+function enrichCardMedia(card, it) {
+  if (!card || !it || it.kind === "news" || isGitcode(it)) return;
+  if (mediaListOf(it).length || cardMediaTried.has(it.full_name)) return;
+  if (document.hidden || !navigator.onLine || weakNet()) return;
+  cardMediaTried.add(it.full_name);
+  fetchReadmeMd(it).then((got) => {
+    if (!got?.md || !card.isConnected) return;
+    const list = extractMediaClient(got.md, it.full_name, it.default_branch || "main");
+    if (!list.length) return;
+    it.media_list = list; it.media = list[0].u;
+    const media = card.querySelector(".media");
+    if (!media) return;
+    const slides = carouselSlides(it);
+    media.innerHTML = `<div class="carousel">${slides.map((x, i) => slideHTML(x, i === 0, it)).join("")}</div>`
+      + (slides.length > 1 ? `<span class="media-badge">${esc(mediaKindLabel(slides[0]))}</span><div class="carousel-dots">${slides.map((_, i) => `<span class="dot${i === 0 ? " on" : ""}"></span>`).join("")}</div>` : "");
+    card.classList.remove("cover-typo");
+    wireCarousel(card, it);
+    ambFromCard(card);
+  }).catch(() => {});
 }
 function makeCard(it) {
   const card = document.createElement("section");
@@ -4103,6 +4129,9 @@ const observer = new IntersectionObserver((entries) => {
             fetchReadmeMd(nearIt).catch(() => {});
       }, { timeout: 900 });
     }
+    enrichCardMedia(card, itemByFull.get(full));
+    const nextIt = cards[idx + 1] ? itemByFull.get(cards[idx + 1].dataset.full) : null;
+    if (nextIt) enrichCardMedia(cards[idx + 1], nextIt);
     kickCarousel(60); /* v184 new settled card: dwell starts now */
     ambFromCard(card);
     /* v207 settle heavy work (rail rebuild/counts) deferred past
