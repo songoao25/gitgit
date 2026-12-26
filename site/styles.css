@@ -8450,3 +8450,12 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 
 /* v383 following error/empty states (copy lives in app.js). */
 /* v384 community and donation QR codes updated. */
+/* v385 topbar circles equal: search box 40, avatar photo fills
+   the same 40 (was 36 inside 40, diameters visibly differed). */
+@media (max-width:1023px){
+  .topbar-shell #searchBtn,.topbar-shell #authBtn:has(img){
+    width:40px;height:40px;min-width:40px;min-height:40px;
+    max-width:40px;max-height:40px}
+  .topbar-shell #authBtn img,.topbar-shell #authBtn .avatar-fallback{
+    width:40px;height:40px;min-width:40px;min-height:40px}
+}
