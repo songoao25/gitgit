@@ -4,10 +4,10 @@
 
 ## 网页版 / Web
 
-### v370 · 2026-12-26
+### v371 · 2026-12-26
 
-一、加载圆圈真的转起来了：关键帧改为明确的 0°→360° 旋转，不再被 translateZ 起点抵消成静止；点侧边栏当前频道会立刻显示旋转圆环并隐藏旧回执，连续点击合并进同一轮刷新、不再互相取消，每次刷新都能落出新项目。
-二、The loading ring actually spins now: explicit 0°→360° keyframes no longer cancel into a static identity with the translateZ start; clicking the active sidebar channel immediately shows a spinning ring, hides the old receipt, and rapid clicks join the in-flight refresh instead of cancelling each other, so every pull lands new projects.
+一、加载圆圈真的转起来了：修正关键帧只写终点导致起止都成单位矩阵、圆环静止的问题；点侧边栏当前频道会立刻在顶部显示旋转圆环并隐藏旧回执，连续点击合并进同一轮刷新、不再互相取消；切频道时中间的加载圆环也持续旋转。
+二、The loading ring actually spins now: explicit 0°→360° keyframes replace the end-only frame that interpolated as identity; clicking the active sidebar channel immediately shows a spinning ring at the top, hides the old receipt, and rapid clicks join the in-flight refresh instead of cancelling; the loading ring on channel switches spins too.
 
 ### v363 · 2026-12-26
 

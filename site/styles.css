@@ -8399,3 +8399,5 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 .refresh-loader .spinner { width: 18px; height: 18px; }
 
 /* v370 loading ring: explicit rotation keyframes + click spinner state */
+
+/* v371 refresh loader carries .refresh-loader so its fixed top-center style applies */
