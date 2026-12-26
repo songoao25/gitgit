@@ -126,6 +126,7 @@ FILES = [
     "site/functions/api/media.js", "site/functions/api/gitcode.js", "site/functions/api/following-feed.js", "site/functions/api/live-feed.js",
     "site/functions/api/fresh.js", "site/functions/api/profile.js", "scripts/build-feed.mjs", "scripts/cf-quota-monitor.py",
     "scripts/deploy-serial.py", "scripts/deploy-lag-check.py", ".github/workflows/feed.yml", ".github/workflows/feed-patrol.yml",
+    "scripts/publish-feed-kv.mjs", "feed-worker/wrangler.toml", "feed-worker/src/index.js",
     "site/functions/api/auth/login.js", "site/functions/api/auth/callback.js", "site/functions/api/auth/me.js", "site/functions/api/auth/logout.js",
     "site/functions/api/auth/device.js", "DESIGN.md", "COMPONENTS.md", "SYSTEM.md",
     "site/.well-known/assetlinks.json", 
