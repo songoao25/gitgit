@@ -40,7 +40,7 @@ check("android download entry visible", app.includes("apk-download") && app.incl
 // Single-process SourceTextModule when deploy passes
 // --experimental-vm-modules; parallel node --check fallback.
 {
-  const files = ["site/app.js", "site/feed-v1.js", "site/sw.js", "site/qr.js", "site/core-worker.js"];
+  const files = ["site/app.js", "site/feed-v1.js", "site/live-feed.js", "site/sw.js", "site/qr.js", "site/core-worker.js"];
   const walk = (d) => { for (const e of readdirSync(new URL("../" + d, import.meta.url), { withFileTypes: true })) {
     if (e.isDirectory()) walk(d + "/" + e.name);
     else if (e.name.endsWith(".js")) files.push(d + "/" + e.name); } };
@@ -78,8 +78,8 @@ check("zh no 收藏/喜欢", !/收藏|喜欢/.test(zh));
 // silent queue + refresh receipt (never browsing pill over topbar)
 check("smart card hairline kept", /\.info-slide/.test(css) && css.includes("corner-shape: squircle") || css.includes("corner-shape:squircle"));
 check("loading breathing wordmark", app.includes("gitgit") && /breath|loading-brand|brand.*breath/i.test(app + css));
-check("refresh receipt copy", app.includes("为你更新了") && app.includes("已是最新"));
-check("refresh pulls new discovery pages (not replay pool)", app.includes("discoveryBatch(chan, need") && app.includes("bootDiscP") && app.includes("fetchMore") && read("site/feed-v1.js").includes("?more=1&channel=") && read("feed-worker/src/index.js").includes("feed_v1_discovery"));
+check("refresh receipt copy", app.includes("为你更新了") && app.includes("这次没拉到新项目"));
+check("refresh pulls live GitHub per user pull", app.includes("livePullBatch(chan, need") && app.includes("bootLiveP") && !app.includes("discoveryBatch(") && read("site/live-feed.js").includes("https://api.github.com/search/repositories") && read("feed-worker/src/index.js").includes("/api/feed/v1/live"));
 check("no browsing new-items pill", !app.includes("有 ${") || !/newPill|freshPill/.test(app));
 // card meta row must wrap, never clip the translate toggle; topic
 // chips are Primer labels, never floating-surface pills with shadow
