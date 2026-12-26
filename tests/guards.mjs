@@ -66,6 +66,19 @@ check("CSP no unsafe-eval (wasm only)",
   !/script-src[^;]*'unsafe-eval'/.test(headers) && headers.includes("'wasm-unsafe-eval'"));
 check("sameOrigin gate present", session.includes("export function sameOrigin"));
 check("session cookie host-prefixed httpOnly", /__Host-/.test(session) && /HttpOnly/i.test(session));
+// OAuth scopes: exact allowlist, sensitive scopes never bundled into login
+{
+  const block = (session.match(/OAUTH_SCOPE = \[([\s\S]*?)\]\.join/) || [])[1] || "";
+  const scopes = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort();
+  const want = ["gist", "notifications", "project", "public_repo", "read:org",
+    "read:packages", "read:user", "repo:invite", "user:follow",
+    "write:discussion"].sort();
+  check("oauth scopes exact allowlist", JSON.stringify(scopes) === JSON.stringify(want));
+  check("oauth no sensitive scopes",
+    !scopes.some((s) => s === "repo" || s === "user" || s === "user:email" ||
+      s === "delete_repo" || s === "workflow" || s === "codespace" ||
+      s.startsWith("admin:") || s.includes("audit") || s.includes("security")));
+}
 check("no secret-shaped names in site", !readdirSync(new URL("../site", import.meta.url))
   .some((n) => /secret|credential|\.env|\.pem$|\.key$|token/i.test(n)));
 
