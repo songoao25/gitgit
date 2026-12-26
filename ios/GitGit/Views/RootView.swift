@@ -24,6 +24,9 @@ struct RootView: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .sheet(isPresented: $model.showLogin) { LoginView() }
+        .sheet(item: $model.openedRepo) { item in
+            DetailView(item: item)
+        }
         .overlay(alignment: .bottom) {
             if let toast = model.toast {
                 Text(toast)

@@ -62,13 +62,10 @@ struct ProfileView: View {
                                     homepage: repo.homepage
                                 ))
                             } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    RemoteImage(url: URL(string: "https://opengraph.githubassets.com/1/\(repo.full_name)"))
-                                        .frame(height: 140).frame(maxWidth: .infinity).clipped()
-                                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                    Text(repo.name ?? repo.full_name).font(.headline)
-                                    Text(repo.description ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                                }
+                                RemoteImage(url: URL(string: "https://opengraph.githubassets.com/1/\(repo.full_name)"))
+                                    .frame(height: 140).frame(maxWidth: .infinity).clipped()
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .accessibilityLabel(repo.full_name)
                             }
                             .buttonStyle(.plain)
                         }

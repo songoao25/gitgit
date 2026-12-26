@@ -49,63 +49,67 @@ struct PullReviewView: View {
     @State private var message: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let pull {
-                    Text(pull.title).font(.title2.weight(.bold))
-                    Text("#\(pull.number) · \(pull.user?.login ?? "") · \(pull.state)")
-                        .foregroundStyle(GGTheme.muted(scheme))
-                    if let body = pull.body, !body.isEmpty { Text(body) }
-                    HStack {
-                        Label("+\(pull.additions ?? 0)", systemImage: "plus")
-                        Label("-\(pull.deletions ?? 0)", systemImage: "minus")
-                        Text(Copy.t("\(pull.changed_files ?? files.count) 个文件", "\(pull.changed_files ?? files.count) files"))
-                    }
-                    .font(.subheadline.weight(.semibold))
-                }
-                ForEach(files) { file in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(file.filename).font(.footnote.weight(.semibold))
-                        Text(file.patch ?? Copy.t("二进制或过大，无补丁预览", "No patch preview"))
-                            .font(.system(.caption2, design: .monospaced))
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let pull {
+                        Text(pull.title).font(.title2.weight(.bold))
+                        Text("#\(pull.number) · \(pull.user?.login ?? "") · \(pull.state)")
                             .foregroundStyle(GGTheme.muted(scheme))
-                            .lineLimit(12)
+                        if let body = pull.body, !body.isEmpty { Text(body) }
+                        HStack {
+                            Label("+\(pull.additions ?? 0)", systemImage: "plus")
+                            Label("-\(pull.deletions ?? 0)", systemImage: "minus")
+                            Text(Copy.t("\(pull.changed_files ?? files.count) 个文件", "\(pull.changed_files ?? files.count) files"))
+                        }
+                        .font(.subheadline.weight(.semibold))
                     }
-                    .padding(10)
-                    .background(GGTheme.card(scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    ForEach(files) { file in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(file.filename).font(.footnote.weight(.semibold))
+                            Text(file.patch ?? Copy.t("二进制或过大，无补丁预览", "No patch preview"))
+                                .font(.system(.caption2, design: .monospaced))
+                                .foregroundStyle(GGTheme.muted(scheme))
+                                .lineLimit(12)
+                        }
+                        .padding(10)
+                        .background(GGTheme.card(scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
                 }
+                .padding(16)
             }
-            .padding(16)
+            reviewBar
         }
         .ggBackground()
         .navigationTitle(Copy.t("审 PR", "Review"))
         .navigationBarTitleDisplayMode(.inline)
         .ggMinimizeNavigationBar()
-        .safeAreaInset(edge: .bottom) {
-            VStack(alignment: .leading, spacing: 10) {
-                TextField(Copy.t("写下评审意见", "Write a review"), text: $reviewBody, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                GlassEffectContainer(spacing: 10) {
-                    HStack {
-                        Button(Copy.approve) { Task { await submit("APPROVE") } }
-                            .buttonStyle(.glassProminent)
-                        Button(Copy.requestChanges) { Task { await submit("REQUEST_CHANGES") } }
-                            .buttonStyle(.glass)
-                        Button(Copy.commentReview) { Task { await submit("COMMENT") } }
-                            .buttonStyle(.glass)
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                }
-                if let message { Text(message).font(.footnote) }
-            }
-            .padding(12)
-            .ggGlass(cornerRadius: 22)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 8)
-        }
         .task { await load() }
+    }
+
+    private var reviewBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField(Copy.t("写下评审意见", "Write a review"), text: $reviewBody, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+            GlassEffectContainer(spacing: 10) {
+                HStack {
+                    Button(Copy.approve) { Task { await submit("APPROVE") } }
+                        .buttonStyle(.glassProminent)
+                    Button(Copy.requestChanges) { Task { await submit("REQUEST_CHANGES") } }
+                        .buttonStyle(.glass)
+                    Button(Copy.commentReview) { Task { await submit("COMMENT") } }
+                        .buttonStyle(.glass)
+                }
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            }
+            if let message { Text(message).font(.footnote) }
+        }
+        .padding(12)
+        .ggGlass(cornerRadius: 22)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     private func load() async {

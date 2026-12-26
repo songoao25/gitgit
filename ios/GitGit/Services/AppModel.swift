@@ -20,6 +20,7 @@ final class AppModel: ObservableObject {
     @Published var toast: String?
     @Published var unread = 0
     @Published var showLogin = false
+    @Published var openedRepo: RepoItem?
     @Published var themeOverride: String = UserDefaults.standard.string(forKey: "gg.theme") ?? "system"
 
     let api = GitHubClient.shared
@@ -59,6 +60,52 @@ final class AppModel: ObservableObject {
         await refreshUnread()
         WidgetCenter.shared.reloadAllTimelines()
         persistWidgetSnapshot()
+    }
+
+    func open(url: URL) async {
+        guard let fullName = Self.repoFullName(from: url) else { return }
+        do {
+            let repo: GHRepo = try await api.get("/repos/\(fullName)")
+            openedRepo = RepoItem(repo: repo)
+        } catch {
+            toast = error.localizedDescription
+        }
+    }
+
+    static func repoFullName(from url: URL) -> String? {
+        if url.scheme == "gitgit" {
+            if url.host == "share" {
+                let raw = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first(where: { $0.name == "u" })?.value
+                if let raw, let inner = URL(string: raw) { return repoFullName(from: inner) }
+                return repoFullName(fromPath: raw ?? "")
+            }
+            if url.host == "repo" {
+                return repoFullName(fromPath: url.path)
+            }
+            return repoFullName(fromPath: url.path)
+        }
+        if let host = url.host?.lowercased(), host == "github.com" || host == "www.github.com" {
+            return repoFullName(fromPath: url.path)
+        }
+        if url.host == "gitgit.songsong.win" {
+            let repo = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "repo" })?.value
+            return repoFullName(fromPath: repo ?? "")
+        }
+        return nil
+    }
+
+    private static func repoFullName(fromPath path: String) -> String? {
+        let parts = path.split(separator: "/").map(String.init).filter { !$0.isEmpty }
+        guard parts.count >= 2 else { return nil }
+        let owner = parts[0]
+        let repo = parts[1].replacingOccurrences(of: ".git", with: "")
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
+        guard owner.unicodeScalars.allSatisfy({ allowed.contains($0) }),
+              repo.unicodeScalars.allSatisfy({ allowed.contains($0) }),
+              !owner.isEmpty, !repo.isEmpty else { return nil }
+        return "\(owner)/\(repo)"
     }
 
     func loadFeed() async {

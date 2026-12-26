@@ -24,7 +24,7 @@ struct GitGitApp: App {
                 .preferredColorScheme(forcedScheme)
                 .task { await model.bootstrap() }
                 .onOpenURL { url in
-                    handle(url)
+                    Task { await model.open(url: url) }
                 }
         }
     }
@@ -34,12 +34,6 @@ struct GitGitApp: App {
         if args.contains("-gitgitLight") { return .light }
         if args.contains("-gitgitDark") { return .dark }
         return model.preferredScheme
-    }
-
-    private func handle(_ url: URL) {
-        if url.host == "gitgit.songsong.win" || url.scheme == "gitgit" {
-            // Deep links land on the feed; profile/repo routing can expand later.
-        }
     }
 }
 

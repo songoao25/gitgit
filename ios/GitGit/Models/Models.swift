@@ -79,6 +79,16 @@ struct RepoItem: Codable, Identifiable, Hashable {
         self.media_list = media_list
         self.score = score
     }
+    init(repo: GHRepo) {
+        self.init(
+            githubId: repo.id, full_name: repo.full_name, name: repo.name,
+            owner: repo.owner?.login, avatar: repo.owner?.avatar_url,
+            description: repo.description, stars: repo.stargazers_count,
+            forks: repo.forks_count, language: repo.language,
+            default_branch: repo.default_branch, homepage: repo.homepage
+        )
+    }
+
     var ownerLogin: String { owner ?? full_name.split(separator: "/").first.map(String.init) ?? "" }
     var repoName: String { name ?? full_name.split(separator: "/").last.map(String.init) ?? full_name }
 

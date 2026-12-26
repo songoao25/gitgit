@@ -29,7 +29,9 @@ final class ShareViewController: UIViewController {
 
     private func open(_ url: URL?) {
         guard let url else { finish(); return }
-        let encoded = url.absoluteString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: ":/?#[]@!$&'()*+,;=")
+        let encoded = url.absoluteString.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
         if let jump = URL(string: "gitgit://share?u=\(encoded)") {
             extensionContext?.open(jump)
         }
