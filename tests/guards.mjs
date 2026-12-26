@@ -81,6 +81,10 @@ check("loading breathing wordmark", app.includes("gitgit") && /breath|loading-br
 check("refresh receipt copy", app.includes("为你更新了") && app.includes("已是最新"));
 check("refresh pulls new discovery pages (not replay pool)", app.includes("discoveryBatch(chan, need") && app.includes("bootDiscP") && app.includes("fetchMore") && read("site/feed-v1.js").includes("?more=1&channel=") && read("feed-worker/src/index.js").includes("feed_v1_discovery"));
 check("no browsing new-items pill", !app.includes("有 ${") || !/newPill|freshPill/.test(app));
+// card meta row must wrap, never clip the translate toggle; topic
+// chips are Primer labels, never floating-surface pills with shadow
+check("stats wraps, toggle never clipped", !/\.stats\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow:\s*hidden/.test(css));
+check("topic-chip not float surface", !/[^{}]*\.topic-chip[^{}]*\{[^}]*float-surface/.test(css));
 
 // feed fallback valid + fresh enough to ship
 {
