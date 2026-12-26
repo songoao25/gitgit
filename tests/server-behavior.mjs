@@ -9,7 +9,7 @@ import { onRequestGet as commentsGet, onRequestPost as commentsPost }
   from "../site/functions/api/comments.js";
 import { onRequestGet as newsGet } from "../site/functions/api/news.js";
 import { extractMediaList, safeHomepage, safeAvatar, normalizeRepo } from "../site/functions/_lib/enrich.js";
-import { chargeIp, maxRetryAfter, sealJSON, getSession, grantPolicy, sessionNeedsReauthorize } from "../site/functions/_lib/session.js";
+import { chargeIp, maxRetryAfter, sealJSON, getSession, grantPolicy, sessionNeedsReauthorize, refreshSessionToken } from "../site/functions/_lib/session.js";
 import { moderationVerdict } from "../site/functions/_lib/moderation.js";
 import { onRequestPost as starPost } from "../site/functions/api/star.js";
 import { onRequestPost as forkPost } from "../site/functions/api/fork.js";
@@ -89,7 +89,7 @@ check("comments thread GET 200 (v190 regression)", thread.status === 200);
 /* comments POST invalid body: zero GitHub /user calls burned */
 fetchCalls = [];
 const cookie = await makeSessionCookie(env,
-  { token: "test-token-0123456789", login: "someone", avatar: "", uid: uid() });
+  { token: "test-token-0123456789", login: "someone", avatar: "", uid: uid(), scopes: ["public_repo", "read:user", "user:follow"] });
 const badPost = await commentsPost({ env, request: new Request(
   "https://gitgit.songsong.win/api/comments", {
     method: "POST",
@@ -313,7 +313,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   await coalescePrivate(`star:${uidB}:fp:owner/repo`, 60000, prodB);
   globalThis.fetch = async () => new Response(null, { status: 204 });
   const cookieA = await makeSessionCookie(env,
-    { token: "test-token-0123456789", login: "someone", avatar: "", uid: uidA });
+    { token: "test-token-0123456789", login: "someone", avatar: "", uid: uidA, scopes: ["public_repo", "read:user", "user:follow"] });
   const res = await starPost({ env, request: new Request(
     "https://gitgit.songsong.win/api/star", {
       method: "POST",
@@ -333,7 +333,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   globalThis.fetch = async () => new Response("[]",
     { status: 200, headers: { "Content-Type": "application/json" } });
   const cookieF = await makeSessionCookie(env,
-    { token: "test-token-0123456789", login: "someone", avatar: "", uid: uid() });
+    { token: "test-token-0123456789", login: "someone", avatar: "", uid: uid(), scopes: ["public_repo", "read:user", "user:follow"] });
   const res = await followingGet({ env, request: new Request(
     "https://gitgit.songsong.win/api/following-feed",
     { headers: { "Sec-Fetch-Site": "same-origin",
@@ -672,7 +672,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": `198.51.100.${ipN++}`,
         ...(cookie ? { Cookie: cookie } : {}) } }) });
   const sessCookie = (await makeSessionCookie(env, {
-    token: "tok-v218-long", login: "someone", avatar: "", uid: 424242 }))
+    token: "tok-v218-long", login: "someone", avatar: "", uid: 424242 , scopes: ["public_repo", "read:user", "user:follow"] }))
     .split(";")[0];
   globalThis.fetch = async (url, opts) => {
     const authed = !!(opts?.headers?.Authorization ||
@@ -784,14 +784,14 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const expiring = (await makeSessionCookie(env, {
     token: "old-tok-long", login: "someone", avatar: "", uid: 424243,
     refresh: "refresh-v218-token",
-    token_exp: Math.floor(Date.now() / 1000) + 300 })).split(";")[0];
+    token_exp: Math.floor(Date.now() / 1000) + 300 , scopes: ["public_repo", "read:user", "user:follow"] })).split(";")[0];
   let refreshCalls = 0;
   globalThis.fetch = async (url, opts) => {
     if (String(url).includes("access_token")) {
       refreshCalls++;
       return new Response(JSON.stringify({ access_token: "new-tok-long",
         token_type: "bearer", refresh_token: "refresh-v218-token-2",
-        expires_in: 28800, scope: "public_repo" }),
+        expires_in: 28800, scope: "public_repo,read:user,user:follow" }),
         { status: 200, headers: { "Content-Type": "application/json" } });
     }
     return new Response(JSON.stringify({ login: "someone", id: 424243,
@@ -830,7 +830,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   /* v218 star/fork/follow chain: 401/429/already/self contracts */
   const mutCookie = (await makeSessionCookie(env, {
     token: "tok-mutation-long", login: "someone", avatar: "",
-    uid: 424250 })).split(";")[0];
+    uid: 424250, scopes: ["public_repo", "read:user", "user:follow"] })).split(";")[0];
   const mutReq = (handler, body, ip) => handler({ env, request: new Request(
     "https://gitgit.songsong.win/api/x", { method: "POST",
       headers: { "Content-Type": "application/json",
@@ -878,7 +878,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const expCookie = (await makeSessionCookie(env, {
     token: "old-access-token-253", login: "someone", avatar: "",
     uid: 424251, refresh: "refresh-v253-token",
-    token_exp: Math.floor(Date.now() / 1000) - 60 })).split(";")[0];
+    token_exp: Math.floor(Date.now() / 1000) - 60 , scopes: ["public_repo", "read:user", "user:follow"] })).split(";")[0];
   let gateRefresh = 0, starAuth = "";
   globalThis.fetch = async (url, opts) => {
     if (String(url).includes("access_token")) { gateRefresh++;
@@ -990,7 +990,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const expiredCookie = async (uidN, tag) => (await makeSessionCookie(env, {
     token: "tok-" + tag + "-0123456789", login: "someone", avatar: "",
     uid: uidN, refresh: "refresh-" + tag + "-token",
-    token_exp: Math.floor(Date.now() / 1000) - 60 })).split(";")[0];
+    token_exp: Math.floor(Date.now() / 1000) - 60 , scopes: ["public_repo", "read:user", "user:follow"] })).split(";")[0];
   const meReq = (cookie, ip) => meGet({ env, request: new Request(
     "https://gitgit.songsong.win/api/auth/me",
     { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": ip,
@@ -1121,5 +1121,129 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   check("auditB P0-2 star subdomain Origin + custom header 403, no upstream",
     subStar.status === 403 && fetchCalls.length === 0);
 }
+
+/* DOT-REVIEW migration gate: unknown/excess grant is identity-only.
+   Synthetic fixtures only; upstream fetch is stubbed and counted. */
+{
+  const mk = async (uidN, extra = {}) => (await makeSessionCookie(env, {
+    token: "tok-legacy-fixture", login: "someone", avatar: "",
+    uid: uidN, ...extra })).split(";")[0];
+  let upstream = 0, sawAuth = false;
+  globalThis.fetch = async (url, opts) => {
+    upstream++;
+    if (opts?.headers?.Authorization || opts?.headers?.authorization)
+      sawAuth = true;
+    return new Response(JSON.stringify({ private: true,
+      full_name: "someone/secret" }),
+      { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  /* 1. legacy (no sealed scopes) private READ refused, no upstream */
+  const legacy = await mk(424270);
+  const readRes = await followingGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/following-feed",
+    { headers: { "Sec-Fetch-Site": "same-origin",
+      "cf-connecting-ip": "198.51.109.1", Cookie: legacy } }) });
+  check("migration legacy private read 403 reauthorize, zero upstream",
+    readRes.status === 403 &&
+    (await readRes.json()).error === "reauthorize_required" &&
+    upstream === 0);
+  /* 2. excess-grant WRITE refused, no upstream */
+  const excess = await mk(424271, { scopes: ["repo", "user"] });
+  const writeRes = await starPost({ env, request: new Request(
+    "https://gitgit.songsong.win/api/star", { method: "POST",
+      headers: { "Content-Type": "application/json",
+        Origin: "https://gitgit.songsong.win",
+        "cf-connecting-ip": "198.51.109.2", Cookie: excess },
+      body: JSON.stringify({ full_name: "a/b", starred: true }) }) });
+  check("migration excess-grant write 403 reauthorize, zero upstream",
+    writeRes.status === 403 &&
+    (await writeRes.json()).error === "reauthorize_required" &&
+    upstream === 0);
+  /* 3. legacy auth/me full mode: identity hint only, no private legs */
+  const meLegacy = await meGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/me",
+    { headers: { "x-gitgit-fetch": "1",
+      "cf-connecting-ip": "198.51.109.3", Cookie: legacy } }) });
+  const meLegacyBody = await meLegacy.json();
+  check("migration legacy me identity-only, no private data/upstream",
+    meLegacy.status === 200 && meLegacyBody.user?.login === "someone" &&
+    meLegacyBody.reauthorize_required === true &&
+    meLegacyBody.starred.length === 0 &&
+    meLegacyBody.starred_ok === false &&
+    meLegacyBody.following.length === 0 && upstream === 0);
+  /* 4. legacy /api/gh: token never spent; anonymous public path only
+     (authed stub would leak private metadata, anon sees 404) */
+  globalThis.fetch = async (url, opts) => {
+    upstream++;
+    const authed = !!(opts?.headers?.Authorization ||
+      opts?.headers?.authorization);
+    if (authed) sawAuth = true;
+    return authed
+      ? new Response(JSON.stringify({ full_name: "someone/secret",
+          private: true }), { status: 200,
+          headers: { "Content-Type": "application/json" } })
+      : new Response("{}", { status: 404,
+          headers: { "Content-Type": "application/json" } });
+  };
+  const ghLegacy = await ghGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/gh?p=" +
+      encodeURIComponent("/repos/someone/secret"),
+    { headers: { "x-gitgit-fetch": "1",
+      "cf-connecting-ip": "198.51.109.4", Cookie: legacy } }) });
+  check("migration legacy gh anonymous only, no private metadata",
+    ghLegacy.status === 404 && !sawAuth &&
+    !(await ghLegacy.text()).includes("secret"));
+  /* 5-8. refresh grant matrix (direct, synthetic) */
+  const exp = Math.floor(Date.now() / 1000) + 300;
+  const refreshCase = async (uidN, sealed, scopeField) => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      access_token: "tok-refreshed-fixture",
+      refresh_token: "refresh-rotated-fixture", expires_in: 28800,
+      ...(scopeField === undefined ? {} : { scope: scopeField }) }),
+      { status: 200, headers: { "Content-Type": "application/json" } });
+    const sess = { token: "tok-old-fixture", login: "someone",
+      avatar: "", uid: uidN, refresh: "refresh-fixture-" + uidN,
+      token_exp: exp, ...(sealed ? { scopes: sealed } : {}) };
+    const got = await refreshSessionToken(env, sess);
+    return { got, sess };
+  };
+  const safe = ["public_repo", "read:user", "user:follow"];
+  const coreOnly = await refreshCase(424272, safe, "read:user");
+  check("refresh read:user-only grant refused (core enforced)",
+    coreOnly.got.state === "dead");
+  const missingSafe = await refreshCase(424273, safe, undefined);
+  check("refresh missing scope + known-safe sealed grant kept",
+    missingSafe.got.state === "refreshed" &&
+    JSON.stringify(missingSafe.sess.scopes) === JSON.stringify(safe));
+  const missingUnknown = await refreshCase(424274, null, undefined);
+  const missingExcess = await refreshCase(424275, ["repo", "user"], "");
+  check("refresh missing scope + unknown/excess sealed grant refused",
+    missingUnknown.got.state === "dead" &&
+    missingExcess.got.state === "dead");
+  const healed = await refreshCase(424276, null,
+    "public_repo,read:user,user:follow");
+  check("refresh compliant grant heals legacy session",
+    healed.got.state === "refreshed" &&
+    sessionNeedsReauthorize(healed.sess) === false);
+  globalThis.fetch = async () => { throw new TypeError("network down"); };
+  const keptSess = { token: "tok-old-fixture", login: "someone",
+    avatar: "", uid: 424277, refresh: "refresh-fixture-424277",
+    token_exp: exp, scopes: safe };
+  const kept = await refreshSessionToken(env, keptSess);
+  check("refresh transient network failure kept, not no-access",
+    kept.state === "kept");
+  /* 9. normal minimal grant still passes the gate */
+  globalThis.fetch = async () => new Response("[]",
+    { status: 200, headers: { "Content-Type": "application/json" } });
+  const minimal = await mk(424278,
+    { scopes: ["public_repo", "user:follow"] });
+  const okRes = await followingGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/following-feed",
+    { headers: { "Sec-Fetch-Site": "same-origin",
+      "cf-connecting-ip": "198.51.109.5", Cookie: minimal } }) });
+  check("migration minimal grant private read still allowed",
+    okRes.status === 200);
+}
+
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
 process.exit(fails ? 1 : 0);

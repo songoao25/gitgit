@@ -43,6 +43,20 @@ export async function onRequestGet({ request, env }) {
      the old refresh was already invalidated (true 掉线). Every
      caller now refreshes (single-flight inside) and attaches. */
   const refreshed = await refreshSessionToken(env, sess);
+  /* Migration: unknown/excess grant is identity-only. Return the
+     sealed identity hint + reauthorize flag WITHOUT spending the
+     old grant on starred/following/renewal legs (private data)
+     and without re-sealing/extending the legacy session. Dead
+     and kept+expired keep their existing contracts below (both
+     already read no private data); a compliant refreshed grant
+     has updated sess.scopes above and falls through normally. */
+  if (sessionNeedsReauthorize(sess) && refreshed.state !== "dead" &&
+      !(refreshed.state === "kept" && sess.token_exp &&
+        sess.token_exp <= Math.floor(Date.now() / 1000)))
+    return json({ configured, identity: true,
+      user: { id: sess.uid, login: sess.login, avatar: sess.avatar },
+      reauthorize_required: true,
+      starred: [], starred_ok: false, following: [], following_ok: false });
   const res = await coalescePrivate(`me:${await tokenSlot(sess)}`, 30000,
     () => meResponse(env, sess, configured, refreshed),
     { uid: sess.uid, charges: [["read", 17]] });

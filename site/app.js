@@ -4339,6 +4339,16 @@ async function mutationFetch(url, body) {
   }, 9000);
   try {
     const res = await attempt();
+    /* Legacy/unknown grant: server refuses private mutations with
+       reauthorize_required — prompt re-login instead of a generic
+       failure. Body is cloned so callers still read the original. */
+    if (res.status === 403) {
+      const data = await res.clone().json().catch(() => null);
+      if (data?.error === "reauthorize_required") {
+        toast(T.reauthLegacy);
+        openLoginSheet(null, "reauthorize");
+      }
+    }
     if (![502, 503, 504].includes(res.status)) return res;
     await new Promise((r) => setTimeout(r, 600));
     return await attempt();

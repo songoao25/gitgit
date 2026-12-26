@@ -991,12 +991,17 @@ export async function refreshSessionToken(env, sess) {
         });
         const data = await r.json().catch(() => null);
         if (r.status >= 500 && attempt === 0) continue;
-        /* A refreshed grant outside the allowlist (legacy broad
-           authorization) is not kept alive: dead -> re-authorize
-           after revoking the old grant. Missing scope field keeps
-           the previously sealed record. */
-        if (r.ok && typeof data?.scope === "string" && data.scope &&
-            grantPolicy(data.scope).excess.length) {
+        /* A refreshed grant must satisfy the FULL policy (core +
+           allowlist), not just have no excess: a read:user-only
+           refresh is not a usable grant. Missing/empty scope field
+           keeps the previously sealed record ONLY when that record
+           is known-safe; an unknown or excess sealed grant cannot
+           be laundered through a scope-less refresh. Dead here ->
+           re-authorize after revoking the old grant. Transient
+           failures below stay "kept", never re-labelled no-access. */
+        if (r.ok && typeof data?.scope === "string" && data.scope.trim()
+            ? !grantPolicy(data.scope).ok
+            : r.ok && !grantPolicy(sess.scopes).ok) {
           console.log("oauth refresh grant outside scope policy");
           return { state: "dead" };
         }
@@ -1075,5 +1080,15 @@ export async function sessionGate(env, request, { privateGet = false } = {}) {
        token on star/fork/follow/comment (401 read as 没生效/掉线). */
     return { response: json({ error: "refresh_unavailable",
       retryable: true }, 503) };
+  /* Migration gate: a session sealed before scopes were recorded,
+     or with excess/missing-core grant, is identity-only. It must
+     never read or mutate private resources with the old grant;
+     re-authorize first. Checked AFTER refresh so a compliant
+     refreshed grant heals the session, and after dead/kept above
+     so transient refresh semantics are unchanged. Identity
+     endpoints (auth/me identity, logout) do not pass this gate. */
+  if (sessionNeedsReauthorize(sess))
+    return { response: json({ error: "reauthorize_required",
+      reauthorize_required: true }, 403) };
   return { sess, headers: refreshed.headers };
 }

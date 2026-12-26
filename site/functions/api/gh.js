@@ -8,7 +8,7 @@
    result is public-cacheable; the session token is a fallback
    for anonymous rate-limit/5xx, and that result is
    private, no-store, Vary: Cookie. */
-import { json, ghFetch, strictQuery, privateGetAllowed, getSession, chargeIp, rateLimitedResponse, makeDeadline, refreshSessionToken, attachGate, githubError } from "../_lib/session.js";
+import { json, ghFetch, strictQuery, privateGetAllowed, getSession, chargeIp, rateLimitedResponse, makeDeadline, refreshSessionToken, attachGate, githubError, sessionNeedsReauthorize } from "../_lib/session.js";
 import { sensitiveQueryHit, filterSensitiveItems, sensitiveItemDropped } from "../_lib/sensitive.js";
 
 const ALLOW = [
@@ -65,13 +65,20 @@ export async function onRequestGet({ request, env }) {
      ~always rate-limited: anon-first was a pure latency tax and
      starved the fallback); refresh first so expiry self-heals,
      rotated cookie attached to every token-path response. */
+  /* Migration: unknown/excess grant never spends its token here
+     either — allowlisted paths can still expose non-public repo
+     metadata under a legacy broad grant. Such sessions fall
+     through to the anonymous public path below. Refresh runs
+     first so a compliant refreshed grant heals the session. */
+  let tokenUsable = !!sess?.token;
   if (sess?.token) {
     const refreshed = await refreshSessionToken(env, sess);
-    if (refreshed.state === "kept" && sess.token_exp &&
+    if (sessionNeedsReauthorize(sess)) tokenUsable = false;
+    else if (refreshed.state === "kept" && sess.token_exp &&
         sess.token_exp <= Math.floor(Date.now() / 1000))
       return json({ error: "refresh_unavailable", retryable: true }, 503,
         [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
-    if (refreshed.state !== "dead") {
+    if (tokenUsable && refreshed.state !== "dead") {
       const r = await ghFetch(sess.token, p, { timeoutMs: 5000, deadline });
       if (r.ok) {
         const data = await r.json().catch(() => null);
@@ -115,7 +122,7 @@ export async function onRequestGet({ request, env }) {
     if (attempt === 0 && r.status >= 500 && r.status !== 502 && r.status !== 503)
       break;
   }
-  if (!sess?.token)
+  if (!tokenUsable)
     return json({ error: lastStatus === 403 || lastStatus === 429
       ? "rate_limited" : "github_unreachable" },
       lastStatus === 403 || lastStatus === 429 ? 429 : 502,
