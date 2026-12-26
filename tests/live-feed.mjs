@@ -39,6 +39,7 @@ check("normalize keeps GitHub live item as fresh card", norm && norm.full_name =
 const unsafe = live.normalizeLiveRepo(rawRepo(2, { homepage: "http://10.0.0.5/x", owner: { login: "x", avatar_url: "https://songsong.win/a.png" } }), "recommend", clock.t);
 check("unsafe homepage/avatar dropped; fallback avatar", unsafe && unsafe.homepage === null && unsafe.avatar.startsWith("https://github.com/x.png"), JSON.stringify({ home: unsafe?.homepage, av: unsafe?.avatar }));
 check("archived/fork/empty-description skipped", live.normalizeLiveRepo(rawRepo(3, { archived: true }), "recommend", clock.t) === null && live.normalizeLiveRepo(rawRepo(4, { fork: true }), "recommend", clock.t) === null && live.normalizeLiveRepo(rawRepo(5, { description: "" }), "recommend", clock.t) === null);
+check("list/proxy/job-board repos filtered as non-projects", live.normalizeLiveRepo(rawRepo(7, { full_name: "hproxy-com/free-proxy-list" }), "recommend", clock.t) === null && live.normalizeLiveRepo(rawRepo(8, { full_name: "zapplyjobs/New-Grad-Jobs-2027", description: "A curated list of jobs" }), "recommend", clock.t) === null && live.normalizeLiveRepo(rawRepo(9, { description: "A curated list of resources" }), "recommend", clock.t) === null);
 const ai = live.normalizeLiveRepo(rawRepo(6, { topics: ["llm"] }), "ai", clock.t);
 check("channel pulled item carries own channel", ai.channels.includes("ai") && ai.channels.includes("recommend"), JSON.stringify(ai.channels));
 
@@ -55,7 +56,7 @@ const liveFetch = makeFetch(async (url) => {
 const eng = live.createLiveFeed({ fetch: liveFetch.f, now: () => clock.t, storage: memStore(), proxyBase: "" });
 const p1 = await eng.pull({ channel: "recommend", limit: 12, timeoutMs: 2000 });
 const firstUrl = new URL(liveFetch.calls[0].url);
-check("pull hits GitHub search live with date/star query", firstUrl.hostname === "api.github.com" && /pushed:>\d{4}-\d{2}-\d{2} stars:>\d+/.test(firstUrl.searchParams.get("q") || "") && firstUrl.searchParams.get("per_page") === "100" && firstUrl.searchParams.get("sort") === "updated", firstUrl.searchParams.get("q"));
+check("pull hits GitHub search live with date/star query", firstUrl.hostname === "api.github.com" && /pushed:>\d{4}-\d{2}-\d{2} stars:>\d+/.test(firstUrl.searchParams.get("q") || "") && firstUrl.searchParams.get("per_page") === "100" && firstUrl.searchParams.get("sort") === "stars", firstUrl.searchParams.get("q"));
 check("pull returns 12 unseen live items", p1.ok && p1.items.length === 12 && p1.items.every((x) => x.source_label === "fresh") && p1.source === "direct", JSON.stringify({ ok: p1.ok, n: p1.items?.length, src: p1.source }));
 const p2 = await eng.pull({ channel: "recommend", limit: 12, timeoutMs: 2000 });
 const secondUrl = new URL(liveFetch.calls[1].url);

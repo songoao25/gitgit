@@ -12259,13 +12259,15 @@ async function livePullBatch(chan, limit, timeoutMs = 4800, opts = {}) {
       queueFirst: !!opts.queueFirst, proxyFirst: !!opts.proxyFirst });
   } catch { r = null; }
   if (!r) return { ok: false, items: [], error: "network" };
-  let items = v1FilterForChannel(Array.isArray(r.items) ? r.items : [], chan);
+  let items = v1FilterForChannel(Array.isArray(r.items) ? r.items : [], chan)
+    .filter((it) => !itemByFull.has(it.full_name));
   if (!items.length && r.ok) {
     /* everything in that page was already on screen: take one more live pull */
     try {
       const r2 = await api.pull({ channel: chan, limit, timeoutMs: Math.min(timeoutMs, 3400), proxyFirst: !!opts.proxyFirst });
       if (r2 && r2.ok) {
-        items = v1FilterForChannel(r2.items || [], chan);
+        items = v1FilterForChannel(r2.items || [], chan)
+          .filter((it) => !itemByFull.has(it.full_name));
         if (items.length) return { ok: true, items, rateLimited: !!r2.rateLimited, retryAfterSec: r2.retryAfterSec || 0, source: r2.source };
         return { ok: false, items: [], rateLimited: !!r2.rateLimited, retryAfterSec: r2.retryAfterSec || 0, error: r2.error || "empty" };
       }
@@ -12291,7 +12293,7 @@ function v1InsertAfterCurrent(items, chan) {
   if (!anchor) return 0;
   let ref = anchor, inserted = 0;
   for (const it of candidates.slice(0, NEW_DRAIN_MAX)) {
-    if (rendered.has(it.full_name)) continue;
+    if (rendered.has(it.full_name) || itemByFull.has(it.full_name)) continue;
     rendered.add(it.full_name);
     itemByFull.set(it.full_name, it);
     const card = makeCard(it);
@@ -12586,4 +12588,35 @@ document.addEventListener("visibilitychange", () => {
     attributeFilter: ["class", "hidden"] });
   paint(false);
   window.__scrubber = { paint, bar }; /* shot/guard probe */
+})();
+
+/* v368: auto-pick up a newer web build when one is deployed while this page
+   stays open (stale JS was why a reload kept showing the old feed). */
+(function watchWebBuildUpdate() {
+  const m = [...document.scripts].map((x) => x.src || "").join(" ").match(/\/app\.js\?v=(\d+)/);
+  const mine = m ? Number(m[1]) : 0;
+  if (!mine) return;
+  const K = "gitgit:autoReloadFor";
+  async function check() {
+    if (document.hidden || !navigator.onLine) return;
+    try {
+      const res = await fetch("/", { cache: "no-store", credentials: "omit" });
+      if (!res.ok) return;
+      const html = await res.text();
+      const mm = html.match(/\/app\.js\?v=(\d+)/);
+      if (!mm) return;
+      const remote = Number(mm[1]);
+      if (remote > mine) {
+        try {
+          if (sessionStorage.getItem(K) === String(remote)) return;
+          sessionStorage.setItem(K, String(remote));
+        } catch { /* private mode */ }
+        location.reload();
+      }
+    } catch { /* offline/flaky: try on next visibility */ }
+  }
+  setTimeout(check, 6000);
+  setInterval(check, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+  addEventListener("pageshow", () => setTimeout(check, 1500));
 })();

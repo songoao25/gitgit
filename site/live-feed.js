@@ -88,6 +88,12 @@
     if (!owner || !name) return null;
     var desc = cleanText(repo.description);
     if (!desc) return null;
+    /* quality: GitHub search surfaces list/data/job-board repos under broad
+       queries; users pull projects, not link farms */
+    var nameLower = full.toLowerCase();
+    if (/^(news|awesome|lists?|topics?)\//.test(nameLower)) return null;
+    if (/(free[-_ ]?prox|proxy[-_ ]?list|new[-_ ]?grad|internships?|study[-_ ]?material|cheat[-_ ]?sheet|interview[-_ ]?questions?)/.test(nameLower)) return null;
+    if (/^(an? |the )?(curated )?(awesome )?(list|collection) of /i.test(desc)) return null;
     var av = safeHttps(repo.owner && repo.owner.avatar_url, "avatar");
     if (!av) av = "https://github.com/" + encodeURIComponent(owner) + ".png?size=80";
     var lic = repo.license && repo.license.spdx_id && repo.license.spdx_id !== "NOASSERTION" ? repo.license.spdx_id : null;
@@ -143,18 +149,26 @@
     var phase = Math.floor(step / qn) % 4;
     var round = Math.floor(step / (qn * 4));
     var q, sort;
+    /* Sort by stars inside a recent-pushed/created window: the result is still
+       GitHub's current live state, but pages 1..10 stay worthy projects
+       instead of freshly-pushed link farms (sort=updated on low floors). */
     if (base.mode === "new") {
       var nw = [1, 3, 7, 14][phase], ns = [30, 50, 100, 50][phase];
       q = qual + " created:>" + isoDaysAgo(nowMs, nw + round * 14) + " stars:>" + ns;
       sort = "stars";
     } else if (base.mode === "today") {
-      var tw = [1, 2, 3, 7][phase], ts = [50, 100, 200, 100][phase];
+      var tw = [1, 2, 3, 7][phase], ts = [100, 200, 300, 100][phase];
       q = qual + " pushed:>" + isoDaysAgo(nowMs, tw + round * 14) + " stars:>" + ts;
-      sort = "updated";
+      sort = "stars";
     } else {
-      var mw = [1, 7, 14, 30][phase], ms = [50, 100, 100, 50][phase];
-      q = qual + " pushed:>" + isoDaysAgo(nowMs, mw + round * 30) + " stars:>" + ms;
-      sort = phase === 1 || phase === 3 ? "stars" : "updated";
+      if (phase === 1 || phase === 3) {
+        var cw = phase === 1 ? 3 : 14, cs = phase === 1 ? 30 : 50;
+        q = qual + " created:>" + isoDaysAgo(nowMs, cw + round * 14) + " stars:>" + cs;
+      } else {
+        var pw = phase === 0 ? 1 : 7, ps = phase === 0 ? 100 : 300;
+        q = qual + " pushed:>" + isoDaysAgo(nowMs, pw + round * 30) + " stars:>" + ps;
+      }
+      sort = "stars";
     }
     q = q.replace(/^\s+/, "");
     return { q: q, sort: sort, order: "desc", per_page: PAGE_SIZE, page: page, qual: qual, phase: phase, round: round, step: step };
