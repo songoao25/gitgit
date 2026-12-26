@@ -1,4 +1,4 @@
-/* v378 centre the tablet topbar capsule */
+/* v379 centre the tablet topbar capsule */
 /* gitgit v6 — back to the clean v1 skeleton (centered 2:1 card, info below, */
 :root {
   /* Shared by all views. Components use semantic theme colors and the
@@ -7901,7 +7901,7 @@ html[data-theme="light"]{--float-edge:inset 0 1px 0 rgba(255,255,255,.65);
   .info-slide.info-smart .install-cmd{min-height:44px}
 }
 /* v305 desk plate budget (full-pool replay: sparse/thin desk
-   plates overflowed their 378-461px stage — does 38px/4 lines +
+   plates overflowed their 379-461px stage — does 38px/4 lines +
    name 64px/2 lines + does 48px/4 lines never fit; the gate
    target happened to be a command plate). Same per-class
    budget on wide stages; command plates step up (0.46 worst). */
@@ -7945,7 +7945,7 @@ html[data-theme="light"]{--float-edge:inset 0 1px 0 rgba(255,255,255,.65);
 }
 
 /* v305 wide-stage budgets, tall + squeezed (tablet 736x479-574
-   and desk 691x378 full-pool: command plates under 0.5 on tall
+   and desk 691x379 full-pool: command plates under 0.5 on tall
    stages, sparse plates overflowing squeezed ones; narrow tall
    pane 528x500 en under 0.5 at phone sizes). */
 @container (min-width:461px) and (max-width:560px) and (min-height:421px){
@@ -8081,7 +8081,7 @@ body.pager-active{overflow:hidden}
    inset 16 -> 12. The freed width goes to the channel strip
    (fitChannels spreads whole chips over it), so labels gain
    air instead of a dead hole. Desktop sidebar untouched. */
-   v378: the margin:0 that lived here (and v307 margin:0 4px) also wiped
+   v379: the margin:0 that lived here (and v307 margin:0 4px) also wiped
    the v31 700-1023px margin:0 auto centring; at 836-1023px the fixed
    760px shell fell back to the left padding. Default margin 0 is already
    the phone value, so both overrides are gone and the v31 auto stands. */

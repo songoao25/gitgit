@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v379",
+          "items": {
+            "zh": [
+              "刷新查最新窗口、队列一致提交；OAuth 权限收敛到常用不敏感范围，旧宽授权需撤销重登。"
+            ],
+            "en": [
+              "Refresh checks the latest window with consistent queue commits; OAuth scopes narrowed to common non-sensitive scopes, legacy broad grants must be revoked and re-authorized."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v378",
           "items": {
             "zh": [
