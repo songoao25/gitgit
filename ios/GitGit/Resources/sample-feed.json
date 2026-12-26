@@ -1,0 +1,822 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-26T16:53:26.444Z",
+  "count": 18,
+  "items": [
+    {
+      "full_name": "morluto/rea",
+      "name": "rea",
+      "owner": "morluto",
+      "avatar": "https://avatars.githubusercontent.com/u/76467478",
+      "description": "Reverse engineer anything, Reimagine everything. RE anything from app behavior down to native binaries.   Discord:                  https://discord.gg/reatools",
+      "stars": 511497,
+      "forks": 121518,
+      "language": "TypeScript",
+      "topics": [
+        "agent-skills",
+        "ai",
+        "android",
+        "claude-code",
+        "cli",
+        "cpp"
+      ],
+      "license": "MIT",
+      "created_at": "2026-04-14T00:51:32Z",
+      "pushed_at": "2026-12-26T16:52:07Z",
+      "default_branch": "main",
+      "homepage": "https://rea.tools/",
+      "channels": [
+        "recommend",
+        "ai",
+        "tools",
+        "today",
+        "typescript"
+      ],
+      "hook": "Ask your coding agent about an app, a game or a website.",
+      "hook_zh": "向您的编码代理询问有关应用程序、游戏或网站的信息。",
+      "summary": "See a feature you like. Understand how it works, down to the binary level.\n\nAsk your coding agent about an app, a game or a website. REA lets it look inside, explain how a feature ",
+      "summary_zh": "查看您喜欢的功能。了解其工作原理，直至二进制级别。\n\n向您的编码代理询问有关应用程序、游戏或网站的信息。 REA 让它深入了解、解释功能如何工作、显示证据并为您的项目构建版本。\n\nREA 在 Hopper 为代理商开设了一个真实的项目。这",
+      "install": "npx rea-agents setup",
+      "media_list": [
+        {
+          "t": "img",
+          "u": "@docs/assets/readme/aegis.jpg",
+          "k": "demo",
+          "w": 800
+        },
+        {
+          "t": "img",
+          "u": "@docs/assets/readme/dino.jpg",
+          "k": "shot",
+          "w": 800
+        }
+      ],
+      "id": 1209966933
+    },
+    {
+      "full_name": "Significant-Gravitas/AutoGPT",
+      "name": "AutoGPT",
+      "owner": "Significant-Gravitas",
+      "avatar": "https://avatars.githubusercontent.com/u/130738209",
+      "description": "AutoGPT gives you a team of AI experts for research, content, sales, and operations. Use the managed platform or self-host with your own infrastructure and model access.",
+      "stars": 188740,
+      "forks": 45747,
+      "language": "Python",
+      "topics": [
+        "agentic-ai",
+        "agentic-workflow",
+        "agents",
+        "ai",
+        "ai-agent-builder",
+        "ai-agents"
+      ],
+      "created_at": "2023-03-16T09:21:07Z",
+      "pushed_at": "2026-12-26T16:50:16Z",
+      "default_branch": "master",
+      "homepage": "https://agpt.co/",
+      "channels": [
+        "recommend",
+        "ai",
+        "selfhosted",
+        "tools",
+        "python"
+      ],
+      "hook": "Use the managed platform or self-host with your own infrastructure and model access.",
+      "hook_zh": "使用具有您自己的基础设施和模型访问权限的托管平台或自托管平台。",
+      "summary": "Bring in specialists for content, sales, research, and recurring work. Brief them in plain English. Let Otto coordinate.\n\nTell Otto what's on your plate. It brings in the right Exp",
+      "summary_zh": "为内容、销售、调研和例行工作请来专家。 用日常语言向他们交代任务。让 Otto 来协调。\n\n告诉 Otto 你手头有哪些事。它会请来合适的专家，把工作交给他们，并让你了解最新进展。想深入细节时，可以直接和某位专家对话。\n\n每位专家都有一个角色，你可以用自己的指令、上下文、技能和已连接的应用来塑造它。可以从一位现成的专家开始，也可以创建自己的专家。",
+      "install": "docker run -d \\",
+      "media_list": [
+        {
+          "t": "video",
+          "u": "https://agpt.co/videos/otto-team-demo-v1-1080.mp4",
+          "k": "demo"
+        },
+        {
+          "t": "img",
+          "u": "@docs/content/imgs/readme/experts-team.webp",
+          "k": "image"
+        }
+      ],
+      "id": 614765452
+    },
+    {
+      "full_name": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "name": "ui-ux-pro-max-skill",
+      "owner": "nextlevelbuilder",
+      "avatar": "https://avatars.githubusercontent.com/u/246974152",
+      "stars": 172638,
+      "forks": 17926,
+      "language": "Python",
+      "topics": [
+        "ai-skills",
+        "antigravity",
+        "claude",
+        "claude-code",
+        "codex",
+        "command-line"
+      ],
+      "license": "MIT",
+      "created_at": "2025-11-30T11:36:31Z",
+      "pushed_at": "2026-12-26T16:07:47Z",
+      "default_branch": "main",
+      "homepage": "https://www.uupm.cc/",
+      "channels": [
+        "recommend",
+        "tools",
+        "python"
+      ],
+      "hook": "An AI skill that provides design intelligence for building professional UI/UX across multiple platforms.",
+      "hook_zh": "一种人工智能技能，为跨多个平台构建专业的 UI/UX 提供设计智能。",
+      "summary": "An AI skill that provides design intelligence for building professional UI/UX across multiple platforms and frameworks.\n\nIf you find this useful, consider supporting the project:\n\n",
+      "summary_zh": "其他项目 NextLevelBuilder.io | GoClaw.sh | AgentKit.best | TOSE.sh\n\n仅作视觉灵感参考，并非基准测试。 这是作者在本技能诞生之前录制的项目，界面包含越南语。属于历史影像，并非英文演示或本技能的运行时测试 — 详见 media provenance。\n\nv2.0 的旗舰特性是设计系统生成器——一个 AI",
+      "install": "npm install -g ui-ux-pro-max-cli",
+      "media_list": [
+        {
+          "t": "gif",
+          "u": "https://cdn.nextlevelbuilder.io/skills/3dviz/harness-village.gif",
+          "k": "demo",
+          "w": 800
+        },
+        {
+          "t": "img",
+          "u": "@screenshots/website.png",
+          "k": "shot",
+          "w": 800
+        }
+      ],
+      "id": 1106996539
+    },
+    {
+      "full_name": "garrytan/gstack",
+      "name": "gstack",
+      "owner": "garrytan",
+      "avatar": "https://avatars.githubusercontent.com/u/19957",
+      "description": "Ship agent-written code you can trust: review, QA, a destructive-command guard and PRs that carry their own evidence, for Claude Code and other coding agents.",
+      "stars": 145895,
+      "forks": 21535,
+      "language": "TypeScript",
+      "topics": [
+        "agent-skills",
+        "ai-agents",
+        "claude-code",
+        "code-review",
+        "codex"
+      ],
+      "license": "MIT",
+      "created_at": "2026-03-11T21:22:45Z",
+      "pushed_at": "2026-12-26T16:12:04Z",
+      "default_branch": "main",
+      "channels": [
+        "recommend",
+        "ai",
+        "today",
+        "typescript"
+      ],
+      "hook": "gstack: ship agent-written code you can trust.",
+      "hook_zh": "gstack：您可以信任的船舶代理编写的代码。",
+      "summary": "gstack: ship agent-written code you can trust. Review that catches blocking bugs, a guard that catches destructive commands, and a PR that carries its own evidence. gstack tests it",
+      "summary_zh": "gstack：您可以信任的船舶代理编写的代码。审查可以捕获阻塞错误，守卫可以捕获破坏性命令，并且 PR 可以携带自己的证据。 gstack 会针对没有它运行的相同模型进行公开测试，并删除丢失的技能。\n\n克劳德代码内部，Codex C",
+      "install": "git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack && cd ~/.claude/skills/gstack && ./setup",
+      "media_list": [
+        {
+          "t": "gif",
+          "u": "@docs/images/hero-loop.gif",
+          "k": "demo"
+        },
+        {
+          "t": "img",
+          "u": "@docs/images/pr-receipt.png",
+          "k": "shot"
+        }
+      ],
+      "id": 1179264259
+    },
+    {
+      "full_name": "heygen-com/hyperframes",
+      "name": "hyperframes",
+      "owner": "heygen-com",
+      "avatar": "https://avatars.githubusercontent.com/u/65394575",
+      "description": "Open-source AI video editor: edit your footage, create and remake any video with Claude Code, Codex or HyperFrames Studio app. Write HTML, render MP4. By HeyGen.",
+      "stars": 114272,
+      "forks": 10887,
+      "language": "TypeScript",
+      "topics": [
+        "agent-skills",
+        "ai",
+        "ai-agents",
+        "ai-video",
+        "ai-video-editor",
+        "animation"
+      ],
+      "license": "Apache-2.0",
+      "created_at": "2026-03-10T01:51:06Z",
+      "pushed_at": "2026-12-26T16:41:36Z",
+      "default_branch": "main",
+      "homepage": "https://hyperframes.studio/",
+      "channels": [
+        "recommend",
+        "ai",
+        "fun",
+        "today",
+        "typescript"
+      ],
+      "hook": "Open-source AI video editor: edit your own footage, or create and remake any video with Claude Code, Codex or…",
+      "hook_zh": "开源 AI 视频编辑器：编辑您自己的素材，或使用 Claude Code、Codex 或...创建和重新制作任何视频",
+      "summary": "The open-source AI video editor: create, edit, remake.\n\nWrite HTML. Render video. Built for agents.\n\nHyperFrames is HeyGen's AI video editor for people and agents. Describe a video",
+      "summary_zh": "开源 AI 视频编辑器：创建、编辑、重制。\n\n编写 HTML。渲染视频。专为代理商打造。\n\nHyperFrames 是 HeyGen 面向人员和代理的 AI 视频编辑器。描述一个视频，带上你自己的镜头，或者重新制作你喜欢的视频，并获得一个可以更改为框架的真实项目：索取",
+      "install": "npx skills add heygen-com/hyperframes     # pick \"Core Skills\" in the picker",
+      "media_list": [
+        {
+          "t": "video",
+          "u": "@intro.mp4",
+          "k": "demo"
+        },
+        {
+          "t": "img",
+          "u": "https://static.heygen.ai/hyperframes-oss/readme/2026-11/hero-studio-intro-v1.webp",
+          "k": "shot",
+          "w": 800
+        }
+      ],
+      "id": 1177402105
+    },
+    {
+      "full_name": "OpenMontageInc/OpenMontage",
+      "name": "OpenMontage",
+      "owner": "OpenMontageInc",
+      "avatar": "https://avatars.githubusercontent.com/u/332268629",
+      "description": "Create and edit videos with AI agents. OpenMontage is an open-source video production system that turns plain-language prompts into complete videos, from scripting and animation to voiceovers, editing and final rendering.",
+      "stars": 91190,
+      "forks": 12486,
+      "language": "Python",
+      "topics": [
+        "agent",
+        "agentic-ai",
+        "ai",
+        "claude",
+        "copilot",
+        "cursor"
+      ],
+      "license": "AGPL-3.0",
+      "created_at": "2026-03-29T15:23:22Z",
+      "pushed_at": "2026-12-24T17:43:12Z",
+      "default_branch": "main",
+      "homepage": "https://openmontage.video/",
+      "channels": [
+        "recommend",
+        "ai",
+        "today",
+        "python"
+      ],
+      "hook": "Turn your AI coding assistant into a full video production studio.",
+      "hook_zh": "将您的人工智能编码助手变成一个完整的视频制作工作室。",
+      "summary": "English | Português (Brasil) | Español | 简体中文\n\nMonty the Clapper — the official mascot of OpenMontage\n\nThe first open-source, agentic video production system.",
+      "summary_zh": "English | Português (Brasil) | Español | 简体中文\n\n将您的 AI 编程助手变成一个完整的视频制作工作室。用通俗的语言描述您的需求——您的智能体会自动处理研究、脚本编写、资产生成、剪辑以及最终合成。\n\n最简单的入门方式是使用我们的桌面应用 OpenMontage Studio。如果您想自行配置开源项目，请参阅快速开始。",
+      "install": "git clone https://github.com/calesthio/OpenMontage.git",
+      "media_list": [
+        {
+          "t": "video",
+          "u": "https://github.com/user-attachments/assets/ab604493-4a7c-4d84-86b5-3d11afe96b3b",
+          "k": "image"
+        },
+        {
+          "t": "video",
+          "u": "https://github.com/user-attachments/assets/a46da26d-c674-42c8-a810-7fece8d8aca6",
+          "k": "image"
+        }
+      ],
+      "id": 1195360525
+    },
+    {
+      "full_name": "harry0703/MoneyPrinterTurbo",
+      "name": "MoneyPrinterTurbo",
+      "owner": "harry0703",
+      "avatar": "https://avatars.githubusercontent.com/u/4928832",
+      "description": "利用 AI 大模型和自动化工作流，根据主题或关键词一键生成高清短视频。Generate HD short videos from a topic or keyword with an automated AI workflow.",
+      "stars": 150926,
+      "forks": 24404,
+      "language": "Python",
+      "topics": [
+        "ai-video-generator",
+        "content-creation",
+        "ffmpeg",
+        "instagram-reels",
+        "llm",
+        "python"
+      ],
+      "license": "MIT",
+      "created_at": "2024-03-11T02:57:34Z",
+      "pushed_at": "2026-12-26T12:23:20Z",
+      "default_branch": "main",
+      "channels": [
+        "recommend",
+        "ai",
+        "python"
+      ],
+      "hook": "Generate HD short videos from a topic or keyword with an automated AI workflow.",
+      "hook_zh": "使用自动化的 AI 工作流程根据主题或关键字生成高清短视频。",
+      "summary": "只需提供视频主题或关键词，即可自动生成视频脚本、匹配素材、生成字幕和背景音乐，并合成高清短视频。\n\n感谢 Kimi 赞助本项目！Kimi K3.1 Pro 是 Moonshot AI 迄今能力最强的 3T 级开放权重模型，拥有原生视觉能力与 100 万 Token 上下文，在知识工作、推理和长周期任务中展现前沿性能。在 MoneyPrinterTurbo 中",
+      "install": "git clone https://github.com/harry0703/MoneyPrinterTurbo.git",
+      "media_list": [
+        {
+          "t": "img",
+          "u": "https://assets.mangodisk.app/images/screenshots/zh/light-01-deep-cleanup.jpg?ver=3.0.0",
+          "k": "shot",
+          "w": 900
+        },
+        {
+          "t": "img",
+          "u": "@docs/webui.jpg",
+          "k": "shot"
+        }
+      ],
+      "id": 770153867
+    },
+    {
+      "full_name": "ZhuLinsen/daily_stock_analysis",
+      "name": "daily_stock_analysis",
+      "owner": "ZhuLinsen",
+      "avatar": "https://avatars.githubusercontent.com/u/42829555",
+      "description": "LLM 驱动的多市场股票智能分析系统：多源行情、实时新闻、决策看板与自动推送，支持零成本定时运行。  LLM-powered multi-market stock analysis system with multi-source market data, real-time news, decision dashboard, automated notifications, and cost-free scheduled runs.",
+      "stars": 78800,
+      "forks": 60423,
+      "language": "Python",
+      "topics": [
+        "a-stock",
+        "ai-agent",
+        "aigc",
+        "desktop-app",
+        "electron",
+        "equity-research"
+      ],
+      "license": "MIT",
+      "created_at": "2026-01-10T06:43:20Z",
+      "pushed_at": "2026-12-26T16:23:58Z",
+      "default_branch": "main",
+      "homepage": "https://dsa.zhulinsen.tech/",
+      "channels": [
+        "recommend",
+        "ai",
+        "today",
+        "python"
+      ],
+      "hook": "LLM 驱动的多市场股票智能分析系统：多源行情、实时新闻、决策看板与自动推送，支持零成本定时运行。",
+      "summary": "🤖 基于 AI 大模型的 A股/港股/美股/日股/韩股/台股/澳股自选股智能分析系统，每日自动分析并推送「决策仪表盘」到企业微信/飞书/Telegram/Discord/Slack/邮箱\n\n[!TIP] 🔎 不知道选哪只股？ 开源选股 AlphaSift 每日选股+策略跟踪 → 免安装在线看今日选股\n\n💖 赞助商 (Sponsors) 感谢 Model",
+      "install": "git clone https://github.com/ZhuLinsen/daily_stock_analysis.git && cd daily_stock_analysis",
+      "media_list": [
+        {
+          "t": "gif",
+          "u": "@docs/assets/readme_workspace_preview.gif",
+          "k": "demo",
+          "w": 640
+        }
+      ],
+      "id": 1131513930
+    },
+    {
+      "full_name": "thedotmack/claude-mem",
+      "name": "claude-mem",
+      "owner": "thedotmack",
+      "avatar": "https://avatars.githubusercontent.com/u/683968",
+      "description": "Persistent Context Across Sessions for Every Agent –  Captures everything your agent does during sessions, compresses it with AI, and injects relevant context back into future sessions. Works with Claude Code, OpenClaw, Codex, Gemini, Hermes, Copilot, OpenCode + More",
+      "stars": 124216,
+      "forks": 10983,
+      "language": "TypeScript",
+      "topics": [
+        "ai",
+        "ai-agents",
+        "ai-memory",
+        "anthropic",
+        "artificial-intelligence",
+        "chromadb"
+      ],
+      "license": "Apache-2.0",
+      "created_at": "2025-08-31T20:50:03Z",
+      "pushed_at": "2026-12-26T16:35:09Z",
+      "default_branch": "main",
+      "homepage": "https://claude-mem.ai/",
+      "channels": [
+        "recommend",
+        "ai",
+        "typescript"
+      ],
+      "hook": "Your coding agent forgets everything between sessions.",
+      "hook_zh": "您的编码代理会忘记会话之间的所有内容。",
+      "summary": "Your coding agent forgets everything between sessions. Claude-Mem remembers for it.\n\nEvery new session, your agent starts from zero. It re-reads the same files, re-asks the same qu",
+      "summary_zh": "您的编码代理会忘记会话之间的所有内容。克劳德-梅姆记得这一点。\n\n每个新会话，您的代理都从零开始。它会重新读取相同的文件，重新提出相同的问题，并返回到您已经一起修复的错误。\n\nClaude-Mem 在它旁边运行第二个代理，需要 n",
+      "install": "npx claude-mem install",
+      "media_list": [
+        {
+          "t": "gif",
+          "u": "@docs/public/cm-preview.gif",
+          "k": "demo",
+          "w": 500
+        }
+      ],
+      "id": 1048065319
+    },
+    {
+      "full_name": "clash-verge-rev/clash-verge-rev",
+      "name": "clash-verge-rev",
+      "owner": "clash-verge-rev",
+      "avatar": "https://avatars.githubusercontent.com/u/152534467",
+      "stars": 167817,
+      "forks": 11971,
+      "language": "Rust",
+      "topics": [
+        "clash",
+        "clash-meta",
+        "clash-verge",
+        "linux",
+        "mac",
+        "mihomo"
+      ],
+      "license": "GPL-3.0",
+      "created_at": "2023-11-21T18:24:03Z",
+      "pushed_at": "2026-12-26T09:23:11Z",
+      "default_branch": "dev",
+      "homepage": "https://www.clashverge.dev/",
+      "channels": [
+        "recommend",
+        "rust"
+      ],
+      "hook": "A modern GUI client based on Tauri, designed to run in Windows, macOS and Linux for tailored proxy experience",
+      "hook_zh": "基于 Tauri 的现代 GUI 客户端，设计用于在 Windows、macOS 和 Linux 中运行，以提供定制的代理体验",
+      "summary": "请到发布页面下载对应的安装包：Release page Go to the Release page to download the corresponding installation package Supports Windows (x64/x86), Linux (x64/arm64) and macOS 11+ (intel/apple). 支持 ",
+      "install": "pnpm run prebuild",
+      "media_list": [
+        {
+          "t": "img",
+          "u": "@docs/preview_dark.png",
+          "k": "demo"
+        },
+        {
+          "t": "img",
+          "u": "@docs/preview_light.png",
+          "k": "demo"
+        }
+      ],
+      "id": 721767116
+    },
+    {
+      "full_name": "firecrawl/firecrawl",
+      "name": "firecrawl",
+      "owner": "firecrawl",
+      "avatar": "https://avatars.githubusercontent.com/u/135057108",
+      "description": "Firecrawl is the knowledge infrastructure to make your agents smarter. It connects your agents to the web, and to Alexandria, our library of everything else.",
+      "stars": 224225,
+      "forks": 11696,
+      "language": "TypeScript",
+      "topics": [
+        "ai",
+        "ai-agents",
+        "ai-crawler",
+        "ai-scraping",
+        "ai-search",
+        "crawler"
+      ],
+      "license": "AGPL-3.0",
+      "created_at": "2024-04-15T21:02:29Z",
+      "pushed_at": "2026-12-26T04:02:45Z",
+      "default_branch": "main",
+      "homepage": "https://firecrawl.dev/",
+      "channels": [
+        "recommend",
+        "ai",
+        "typescript"
+      ],
+      "hook": "It connects your agents to the web, and to Alexandria, our library of everything else.",
+      "hook_zh": "它将您的代理连接到网络以及我们的图书馆 Alexandria。",
+      "summary": "Knowledge infrastructure to make your agents smarter.\n\nFirecrawl connects your agents to the web, and to Alexandria, our library of everything else. On the web, your agent can sear",
+      "summary_zh": "知识基础设施让您的座席变得更加聪明。\n\nFirecrawl 将您的代理连接到网络以及我们的图书馆 Alexandria。在网络上，您的代理可以搜索、阅读任何页面并对其进行操作。在亚历山大，它要求数据提供商提供公司备案、法庭记录、研究论文",
+      "install": "npx -y firecrawl-cli@latest init --all --browser",
+      "media_list": [
+        {
+          "t": "img",
+          "u": "@img/open-source-cloud.png",
+          "k": "image"
+        }
+      ],
+      "id": 787076358
+    },
+    {
+      "full_name": "stablyai/orca",
+      "name": "orca",
+      "owner": "stablyai",
+      "avatar": "https://avatars.githubusercontent.com/u/127256420",
+      "description": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+      "stars": 214950,
+      "forks": 14001,
+      "language": "TypeScript",
+      "topics": [
+        "ade",
+        "agent-ide",
+        "ai-agents",
+        "automation",
+        "bot",
+        "claude-code"
+      ],
+      "license": "MIT",
+      "created_at": "2026-03-17T03:28:57Z",
+      "pushed_at": "2026-12-26T16:53:17Z",
+      "default_branch": "main",
+      "homepage": "https://orca.dev/",
+      "channels": [
+        "recommend",
+        "ai",
+        "tools",
+        "today",
+        "typescript"
+      ],
+      "hook": "Orca lets you run a fleet of bots with your own subscription (e.",
+      "hook_zh": "Orca 允许您使用自己的订阅运行一组机器人（例如",
+      "summary": "Open source. Bring your own everything: your Claude Code or Codex, your local or remote machines, your tools. Ask from Slack or your phone. When it needs you, it's one tab away.\n\nD",
+      "summary_zh": "开源。带上你自己的一切：你的克劳德代码或 Codex、你的本地或远程机器、你的工具。通过 Slack 或您的手机询问。当它需要您时，只需一键即可完成。\n\n下载 Orca  ·  探索机器人 →\n\n要求 Slack、Linear 或 GitHub 中的机器人修复错误，然后返回经过测试的",
+      "install": "brew install --cask stablyai/orca/orca",
+      "media_list": [
+        {
+          "t": "img",
+          "u": "@docs/assets/readme-hero.jpg",
+          "k": "shot",
+          "w": 960
+        }
+      ],
+      "id": 1183888342
+    },
+    {
+      "full_name": "farion1231/cc-switch",
+      "name": "cc-switch",
+      "owner": "farion1231",
+      "avatar": "https://avatars.githubusercontent.com/u/44939412",
+      "description": "A cross-platform desktop All-in-One assistant for Claude Code, Codex, OpenCode,DeepSeek Harness and more. Only official website: ccswitch.io",
+      "stars": 164234,
+      "forks": 10642,
+      "language": "Rust",
+      "topics": [
+        "ai-tools",
+        "claude-code",
+        "codex",
+        "deepseek-harness",
+        "desktop-app",
+        "grok"
+      ],
+      "license": "MIT",
+      "created_at": "2025-08-04T14:16:16Z",
+      "pushed_at": "2026-12-26T14:30:26Z",
+      "default_branch": "main",
+      "homepage": "https://ccswitch.io/",
+      "channels": [
+        "recommend",
+        "ai",
+        "rust"
+      ],
+      "hook": "A cross-platform desktop All-in-One assistant for Claude Code, Codex, OpenCode,DeepSeek Harness and more.",
+      "hook_zh": "一款跨平台桌面一体式助手，适用于 Claude Code、Codex、OpenCode、DeepSeek Harness 等。",
+      "summary": "Switch API providers in one click and manage MCP, Skills, and Prompts in one place — no more hand-editing JSON / TOML / YAML config files.\n\nKimi K3.1 Pro is Moonshot AI's most capa",
+      "summary_zh": "一键切换 API 提供商，并在一处管理 MCP、技能和提示 — 不再需要手动编辑 JSON / TOML / YAML 配置文件。\n\nKimi K3.1 Pro 是 Moonshot AI 迄今为止功能最强大的 3T 级开放权重模型，具有 100 万代币上下文窗口。基于 Kimi K3 构建，具有相当大的",
+      "install": "brew install --cask cc-switch",
+      "media_list": [
+        {
+          "t": "img",
+          "u": "@assets/release-notes/v4.0.0/main-en.png",
+          "k": "shot",
+          "w": 400
+        },
+        {
+          "t": "img",
+          "u": "@assets/release-notes/v4.0.0/apps-en.png",
+          "k": "shot",
+          "w": 400
+        }
+      ],
+      "id": 1031912724
+    },
+    {
+      "full_name": "paperclipai/paperclip",
+      "name": "paperclip",
+      "owner": "paperclipai",
+      "avatar": "https://avatars.githubusercontent.com/u/264498616",
+      "stars": 124534,
+      "forks": 20797,
+      "language": "TypeScript",
+      "topics": [
+        "acpx",
+        "agent-orchestration",
+        "agent-skills",
+        "agentic-ai",
+        "ai-agents",
+        "ai-engineering"
+      ],
+      "license": "MIT",
+      "created_at": "2026-03-02T15:01:51Z",
+      "pushed_at": "2026-12-26T16:50:00Z",
+      "default_branch": "master",
+      "homepage": "https://paperclip.ing/",
+      "channels": [
+        "recommend",
+        "ai",
+        "today",
+        "typescript"
+      ],
+      "hook": "The open-source app everyone uses to manage agents at work",
+      "hook_zh": "每个人都用它来管理工作中的座席的开源应用程序",
+      "summary": "Quickstart &middot; Docs &middot; GitHub &middot; Discord &middot; Twitter &middot; Website\n\nSign up for the Paperclip Cloud waitlist →\n\nOpen-source orchestration for teams of AI a",
+      "summary_zh": "快速入门 · 文档 · GitHub · Discord · Twitter · 网站\n\n注册回形针云候补名单 →\n\n人工智能代理团队的开源编排。",
+      "install": "git clone https://github.com/paperclipai/paperclip.git",
+      "media_list": [
+        {
+          "t": "img",
+          "u": "https://github.com/user-attachments/assets/773bdfb2-6d1e-4e30-8c5f-3487d5b70c8f",
+          "k": "demo"
+        },
+        {
+          "t": "img",
+          "u": "https://raw.githubusercontent.com/paperclipai/paperclip/1ec33ffd8b597f7e36aac3e2fbb4665b8c42dc3c/doc/assets/four-pillars-light.png",
+          "k": "shot"
+        }
+      ],
+      "id": 1170821064
+    },
+    {
+      "full_name": "ruvnet/ruflo",
+      "name": "ruflo",
+      "owner": "ruvnet",
+      "avatar": "https://avatars.githubusercontent.com/u/2934394",
+      "description": "🌊 The original agent harness. Deploy intelligent multi-player swarms, coordinate autonomous workflows, and build conversational AI systems. Features adaptive memory, self-learning intelligence, federation, vector RAG integration, and native Claude Code / Codex / Hermes and many more Integrated",
+      "stars": 85322,
+      "forks": 10017,
+      "language": "TypeScript",
+      "topics": [
+        "agent-memory",
+        "agent-orchestration",
+        "agentic-ai",
+        "agentic-workflow",
+        "ai-agents",
+        "autonomous-agents"
+      ],
+      "license": "MIT",
+      "created_at": "2025-06-02T21:24:20Z",
+      "pushed_at": "2026-12-26T07:27:56Z",
+      "default_branch": "main",
+      "homepage": "https://cognitum.one/ruPro",
+      "channels": [
+        "recommend",
+        "ai",
+        "typescript"
+      ],
+      "hook": "An agent meta-harness for Claude Code and Codex.",
+      "hook_zh": "Claude Code 和 Codex 的代理元工具。",
+      "summary": "An agent meta-harness for Claude Code and Codex.\n\nGet ruOS free → · Connect it to ChatGPT or Claude via MCP: https://ruos.cognitum.one/mcp\n\nThen open Claude Code in the same folder",
+      "summary_zh": "面向 Claude Code 与 Codex 的智能体元基座（meta-harness）。\n\ninit 会为项目添加 ruflo 的智能体、钩子、记忆和 MCP 服务器。Claude Code 在下次启动时会自动识别它们。Codex 和其他 MCP 客户端也支持：只需指向 npx -y ruflo@latest mcp start。\n\n仅 Claude Co",
+      "install": "npx ruflo@latest init",
+      "media_list": [
+        {
+          "t": "gif",
+          "u": "@docs/assets/ruflo-console-tour.gif",
+          "k": "image",
+          "w": 720
+        },
+        {
+          "t": "gif",
+          "u": "@ruflo/assets/ruflo-neon-flicker.gif",
+          "k": "image"
+        }
+      ],
+      "id": 995029641
+    },
+    {
+      "full_name": "career-ops-hq/career-ops",
+      "name": "career-ops",
+      "owner": "career-ops-hq",
+      "avatar": "https://avatars.githubusercontent.com/u/323287742",
+      "description": "Open-source AI job search agent and job finder with a shared map of who's hiring: millions of job postings from tens of thousands of companies. Scores each job 1-5 against your CV, tailors an ATS-friendly resume and cover letter, preps interviews and tracks applications. You press Submit. Runs locally in Claude Code, Codex and other AI CLIs.",
+      "stars": 90791,
+      "forks": 16388,
+      "language": "JavaScript",
+      "topics": [
+        "agent-skills",
+        "ai-agent",
+        "ai-job-search",
+        "ats",
+        "career-ops",
+        "claude-code"
+      ],
+      "license": "MIT",
+      "created_at": "2026-04-04T18:21:18Z",
+      "pushed_at": "2026-12-26T16:43:10Z",
+      "default_branch": "main",
+      "homepage": "https://career-ops.org/",
+      "channels": [
+        "recommend",
+        "ai",
+        "today",
+        "javascript"
+      ],
+      "hook": "Your scan can now search millions of job postings from tens of thousands of companies.",
+      "hook_zh": "您的扫描现在可以搜索来自数万家公司的数百万个职位发布。",
+      "summary": "New in 2.0 · the career-ops Map. Your scan can now search millions of job postings from tens of thousands of companies. Watch it (33&nbsp;s)\n\nhttps://github.com/user-attachments/as",
+      "summary_zh": "2.0 中的新内容·职业行动地图。您的扫描现在可以搜索来自数万家公司的数百万个职位发布。观看（33 秒）\n\nhttps://github.com/user-attachments/assets/17bd24de-0932-47be-be72-7e9a58c996d4\n\n和大家一起寻找吧。该地图是根据任何人都可以添加公司的注册表构建的",
+      "install": "npx @santifer/career-ops init",
+      "media_list": [
+        {
+          "t": "gif",
+          "u": "@docs/demo.gif",
+          "k": "demo",
+          "w": 800
+        }
+      ],
+      "id": 1201476594
+    },
+    {
+      "full_name": "open-webui/open-webui",
+      "name": "open-webui",
+      "owner": "open-webui",
+      "avatar": "https://avatars.githubusercontent.com/u/158137808",
+      "description": "User-friendly AI Interface (Supports Ollama, OpenAI API, ...)",
+      "stars": 162160,
+      "forks": 23480,
+      "language": "Svelte",
+      "topics": [
+        "ai",
+        "llm",
+        "llm-ui",
+        "llm-webui",
+        "llms",
+        "mcp"
+      ],
+      "created_at": "2023-10-06T22:08:27Z",
+      "pushed_at": "2026-12-25T03:42:03Z",
+      "default_branch": "main",
+      "homepage": "https://openwebui.com/",
+      "channels": [
+        "recommend",
+        "ai",
+        "selfhosted",
+        "svelte"
+      ],
+      "hook": "Open WebUI is a home for AI: an extensible, easy-to-use, self-hosted platform built to run entirely offline.",
+      "hook_zh": "Open WebUI 是人工智能的家园：一个可扩展、易于使用、自托管的平台，专为完全离线运行而构建。",
+      "summary": "Open WebUI is a home for AI: an extensible, easy-to-use, self-hosted platform built to run entirely offline. Connect local models through Ollama, use OpenAI-compatible APIs for loc",
+      "summary_zh": "Open WebUI 是 AI 的家：一个可扩展、易于使用的自托管平台，支持完全离线运行。通过 Ollama 连接本地模型，使用兼容 OpenAI 的 API 连接本地和云端模型，或通过 Agent Client Protocol (ACP) 添加智能体。\n\n[](https://discord.gg/5rJgQTnV4s) [](https://githu",
+      "install": "pip install open-webui",
+      "media_list": [
+        {
+          "t": "gif",
+          "u": "https://cdn.openwebui.com/open-webui-demo.gif",
+          "k": "demo"
+        }
+      ],
+      "id": 701547123
+    },
+    {
+      "full_name": "rtk-ai/rtk",
+      "name": "rtk",
+      "owner": "rtk-ai",
+      "avatar": "https://avatars.githubusercontent.com/u/258253854",
+      "description": "CLI proxy that reduces LLM token consumption by 60-90% on common dev commands. Single Rust binary, zero dependencies",
+      "stars": 91241,
+      "forks": 5935,
+      "language": "Rust",
+      "topics": [
+        "agentic-coding",
+        "ai-coding",
+        "anthropic",
+        "claude-code",
+        "cli",
+        "command-line-tool"
+      ],
+      "license": "Apache-2.0",
+      "created_at": "2026-01-22T16:54:16Z",
+      "pushed_at": "2026-12-26T12:18:29Z",
+      "default_branch": "develop",
+      "homepage": "https://www.rtk-ai.app/",
+      "channels": [
+        "recommend",
+        "ai",
+        "tools",
+        "today",
+        "rust"
+      ],
+      "hook": "The cost reduction engine for AI coding agents.",
+      "hook_zh": "AI 编码代理的成本降低引擎。",
+      "summary": "The cost reduction engine for AI coding agents. Install it and forget it, then go as far as you want with pipelines.\n\n① Install & forget: up to 90% less command output. Test runs, ",
+      "summary_zh": "AI 编码代理的成本降低引擎。安装它并忘记它，然后使用管道随心所欲。\n\n安装 • 管道 • 文档 • 网站 • RTK",
+      "install": "brew install rtk",
+      "media_list": [
+        {
+          "t": "gif",
+          "u": "@.github/assets/demo.gif",
+          "k": "demo"
+        },
+        {
+          "t": "img",
+          "u": "@.github/assets/go-further.png",
+          "k": "arch"
+        }
+      ],
+      "id": 1139971460
+    }
+  ],
+  "sample": true
+}
