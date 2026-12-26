@@ -19,7 +19,7 @@ document.documentElement.lang = LANG==="zh" ? "zh-CN" : "en";
 const STR = {
   zh: {
     channels: { following: "关注", recommend: "热门", news: "资讯", today: "近期热门", new: "新项目", ai: "AI", selfhosted: "自托管", tools: "开发工具", fun: "有趣", gitcode: "GitCode", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "正在为你挑仓库…", loadingFollowing: "正在看你关注作者的新作…", loadingNews: "正在为你整理资讯…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
+    loading: "正在为你挑仓库…", loadingFollowing: "正在看你关注作者的新作…", loadingNews: "正在为你整理资讯…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", loadFailRate: "GitHub 限流了，过一会儿再试", loadFailServer: "服务暂时忙，稍后再试", loadFailData: "推荐数据暂时不可用，稍后再试", loadFailRender: "页面显示出了问题，点再试一次", loadStalePool: "网络不稳，先看上次的推荐", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。申请的权限用于星标/复刻公开仓库、关注作者和处理你的 GitHub 通知；不申请私有仓库权限。登录凭证加密保存在你浏览器里，你随时可以在 GitHub 设置里撤销授权。",
@@ -100,7 +100,7 @@ const STR = {
   },
   en: {
     channels: { following: "Following", recommend: "Hot", news: "News", today: "Recent hits", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", gitcode: "GitCode", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
-    loading: "Picking repos for you…", loadingFollowing: "Checking new work from authors you follow…", loadingNews: "Gathering the latest news for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
+    loading: "Picking repos for you…", loadingFollowing: "Checking new work from authors you follow…", loadingNews: "Gathering the latest news for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", loadFailRate: "GitHub rate limit hit — try again in a bit", loadFailServer: "The service is busy — try again shortly", loadFailData: "Recommendations are unavailable right now", loadFailRender: "The page hit a display problem — try again", loadStalePool: "Connection is unstable — showing your last recommendations", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Scopes are used to star/fork public repos, follow authors, and handle your GitHub notifications. No private-repo scope. Your credential is stored encrypted in your browser; revoke anytime in GitHub settings.",
@@ -358,6 +358,32 @@ function safeHref(u) {
    renders a transparent placeholder that mediaLoaded removes via
    data-err, restoring avatar-initial / typographic fallbacks. */
 const MEDIA_FALLBACK = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+/* FEED-POOL-CONTRACT-BEGIN
+   One executable pool-validation contract for app and service
+   worker: this block is byte-identical in site/app.js and
+   site/sw.js (guard-asserted in tests/feed-resilience.mjs), so a
+   pool the app would reject can never be cached by the SW, and a
+   bad cached pool never blocks a valid one. Edit both copies.
+   Age is capped by generated_at, never cache write time; one hour
+   of future skew tolerates clock drift, beyond that the timestamp
+   itself is untrustworthy. */
+const FEED_POOL_MAX_AGE_MS = 7 * 24 * 3600000;
+function feedPoolAgeOk(gen, now = Date.now()) {
+  return Number.isFinite(gen) && gen <= now + 3600000 &&
+    now - gen <= FEED_POOL_MAX_AGE_MS;
+}
+function validLogin(s) {
+  return typeof s === "string" &&
+    /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s);
+}
+function validFullName(s) {
+  if (typeof s !== "string" || s.length > 140) return false;
+  const slash = s.indexOf("/");
+  if (slash < 0 || slash !== s.lastIndexOf("/")) return false;
+  const repo = s.slice(slash + 1);
+  return validLogin(s.slice(0, slash)) &&
+    /^[A-Za-z0-9._-]{1,100}$/.test(repo) && repo !== "." && repo !== "..";
+}
 function safeMedia(u) {
   if (!u) return "";
   u = String(u).replace(/[\u0000-\u0020\u007f]/g, "");
@@ -378,6 +404,39 @@ function safeMedia(u) {
     return url.href;
   } catch { return ""; }
 }
+/* Returns the pool's generated_at ms when it passes the whole
+   contract, NaN otherwise. A timestamp alone proves nothing: a
+   newer malformed pool (empty items, multi-slash full_name, bad
+   media URL, duplicate names) must never overwrite or block a
+   good one, on write or on read, in app or SW. */
+function feedPoolValidGen(data, now = Date.now()) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return NaN;
+  const gen = Date.parse(data.generated_at || "");
+  if (!feedPoolAgeOk(gen, now)) return NaN;
+  if (!Array.isArray(data.items) || data.items.length < 20 ||
+      data.items.length > 5000) return NaN;
+  const seen = new Set();
+  const strArr = (v) => v == null ||
+    (Array.isArray(v) && v.every((x) => typeof x === "string"));
+  for (const i of data.items) {
+    if (!i || typeof i !== "object" || !validFullName(i.full_name) ||
+        i.owner !== i.full_name.split("/")[0] ||
+        i.name !== i.full_name.split("/")[1] ||
+        seen.has(i.full_name.toLowerCase()) ||
+        !Number.isFinite(i.stars) || i.stars < 0 ||
+        !Number.isFinite(i.forks) || i.forks < 0 ||
+        !strArr(i.topics) || !strArr(i.channels) ||
+        (i.media_list != null && (!Array.isArray(i.media_list) ||
+          i.media_list.some((m) => !m || typeof m !== "object" ||
+            !["img", "gif", "video"].includes(m.t) ||
+            typeof m.u !== "string" ||
+            !(m.u.startsWith("@") || safeMedia(m.u))))))
+      return NaN;
+    seen.add(i.full_name.toLowerCase());
+  }
+  return gen;
+}
+/* FEED-POOL-CONTRACT-END */
 /* v293 ROUTES-BEGIN — CN multi-line auto-select (E队, 维护者 2026-12-24:
    third-party mirrors ARE allowed for PUBLIC static/media/pool only).
    Hard boundary, guard-locked: login tokens, session cookies and every
@@ -487,7 +546,13 @@ function hedgeRace(entries, opts = {}) {
   return new Promise((resolve, reject) => {
     if (!entries.length) return reject(new Error("no routes"));
     let started = 0, settled = 0, done = false, lastErr = null;
-    const rejected = [], ctls = [], timers = [];
+    const rejected = [], errors = [], ctls = [], timers = [];
+    /* fallback may throw the classified error (feed race); that
+       throw must reject the race, not hang it until the budget. */
+    const runFallback = () => {
+      try { finish(resolve, opts.fallback(rejected, errors)); }
+      catch (e) { finish(reject, e); }
+    };
     /* v293: never abort the WINNER — finish() used to abort every
        controller including the accepted line, so a README whose
        headers won the race had its body stream killed before
@@ -507,8 +572,8 @@ function hedgeRace(entries, opts = {}) {
         () => finish(reject, new Error("aborted")), { once: true });
     }
     timers.push(setTimeout(() => {
-      if (opts.fallback && rejected.length)
-        finish(resolve, opts.fallback(rejected));
+      if (opts.fallback && (rejected.length ||
+          (opts.fallbackOnError && errors.length))) runFallback();
       else finish(reject, lastErr || new Error("route budget"));
     }, budgetMs));
     const startNext = () => {
@@ -525,17 +590,17 @@ function hedgeRace(entries, opts = {}) {
           routeRecord(entry.id, false, Date.now() - t0);
           rejected.push({ value, id: entry.id });
           if (++settled >= entries.length) {
-            if (opts.fallback) finish(resolve, opts.fallback(rejected));
+            if (opts.fallback) runFallback();
             else finish(reject, lastErr || new Error("all routes rejected"));
           } else startNext();
         }
       }, (err) => {
         if (done) return;
         routeRecord(entry.id, false, Date.now() - t0);
-        lastErr = err;
+        lastErr = err; errors.push(err);
         if (++settled >= entries.length) {
-          if (opts.fallback && rejected.length)
-            finish(resolve, opts.fallback(rejected));
+          if (opts.fallback && (rejected.length || opts.fallbackOnError))
+            runFallback();
           else finish(reject, lastErr);
         } else startNext();
       });
@@ -628,6 +693,29 @@ document.addEventListener("visibilitychange", () => {
    branch falls back to main — one poisoned row never blanks the
    feed, and never escapes its repo either. */
 const THIRD_PARTY_FEED_LINES = new Set(["feed-ghproxy", "feed-jsd"]);
+/* #28 cache boundary: trust is an allowlist, not a denylist. A
+   last-good pool whose stored source header is missing, unknown or
+   tampered renders downgraded like a third-party mirror — only the
+   own/GitHub lines keep install/deploy/homepage fields. */
+const TRUSTED_FEED_LINES = new Set(["feed-site", "feed-mirror", "feed-raw"]);
+function feedLineUntrusted(id) { return !TRUSTED_FEED_LINES.has(id); }
+/* Every pool surface is monotonic under ONE verdict — in-memory
+   feedPool and the stored last-good alike: a stale pool that merely
+   won a degraded race, or a slow background upgrade from an earlier
+   round, must never overwrite a fresher pool. Equal generation may
+   replace only to upgrade downgraded mirror bytes to a trusted
+   line; same-trust replays are no-ops. An absent/expired/invalid
+   current pool (oldGen NaN) always yields; an invalid incoming
+   generation replaces nothing. */
+function feedPoolShouldReplace(newGen, newSource, oldGen, oldSource) {
+  if (!Number.isFinite(newGen)) return false;
+  if (!Number.isFinite(oldGen)) return true;
+  if (newGen !== oldGen) return newGen > oldGen;
+  return feedLineUntrusted(oldSource) && !feedLineUntrusted(newSource);
+}
+function lastGoodShouldReplace(newGen, newSource, oldGen, oldSource) {
+  return feedPoolShouldReplace(newGen, newSource, oldGen, oldSource);
+}
 function validPoolBranch(s) {
   return typeof s === "string" && s.length >= 1 && s.length <= 200 &&
     /^(?!.*\.\.)(?!\/)(?!.*\/$)[\w./-]+$/.test(s) &&
@@ -727,19 +815,9 @@ const cssMediaUrl = (u) => { const v = mediaSrc(u); return v && v !== MEDIA_FALL
    ?repo=../user normalized /repos/../user into a different GitHub
    API path; the profile route accepted underscore/edge-hyphen
    logins GitHub can never have. Every deep link, route and repo
-   fetch validates through these before any URL is built. */
-function validLogin(s) {
-  return typeof s === "string" &&
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s);
-}
-function validFullName(s) {
-  if (typeof s !== "string" || s.length > 140) return false;
-  const slash = s.indexOf("/");
-  if (slash < 0 || slash !== s.lastIndexOf("/")) return false;
-  const repo = s.slice(slash + 1);
-  return validLogin(s.slice(0, slash)) &&
-    /^[A-Za-z0-9._-]{1,100}$/.test(repo) && repo !== "." && repo !== "..";
-}
+   fetch validates through these before any URL is built. The
+   definitions live in the FEED-POOL-CONTRACT block above, shared
+   byte-identically with the service worker. */
 const fmt = (n) => { if (n == null || !Number.isFinite(Number(n))) return "—"; n = Number(n); if (n >= 999950) return (n/1e6).toFixed(1).replace(/\.0$/,"") + "M"; return n >= 1000 ? (n/1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/,"") + "k" : String(n); }; /* v199 missing is not zero */
 /* v172 copy/share system: one path for every copy/share button.
    Clipboard API is absent in insecure contexts and rejects without
@@ -3482,7 +3560,57 @@ function skeletonCard(hint) {
     </div>`;
   return card;
 }
-function feedErrorCard() {
+/* #28 error taxonomy: a JS render fault, a bad pool and a dead
+   network are different failures and must not all read as
+   "check your connection". Kinds only — no user data, no raw
+   error text ever reaches the UI or logs from here. */
+function feedErrorKind(e) {
+  if (!e || typeof e !== "object") return "network";
+  if (typeof e.feedKind === "string") return e.feedKind;
+  if (e.rateLimited || e.status === 429) return "rate";
+  if (Number.isFinite(e.status) && e.status >= 500) return "server";
+  if (Number.isFinite(e.status) && e.status >= 400) return "server";
+  const m = String(e.message || "");
+  if (/feed invalid|pool exhausted|feed failed/.test(m)) return "data";
+  if (e.name === "AbortError" || e.name === "TimeoutError") return "network";
+  if (e instanceof TypeError && /fetch|network|load failed/i.test(m)) return "network";
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "network";
+  return "render";
+}
+function feedErrorText(e) {
+  const kind = feedErrorKind(e);
+  return kind === "rate" ? T.loadFailRate
+    : kind === "server" ? T.loadFailServer
+    : kind === "data" ? T.loadFailData
+    : kind === "render" ? T.loadFailRender
+    : T.loadFail;
+}
+function taggedFeedError(kind, message, status) {
+  const e = new Error(message);
+  e.feedKind = kind;
+  if (Number.isFinite(status)) e.status = status;
+  if (status === 429) e.rateLimited = true;
+  return e;
+}
+/* When every feed line fails, report the most specific cause,
+   not whichever line settled last: an explicit 429/503/bad pool
+   from any line must not be re-labelled as the user's network
+   just because another line timed out after it. */
+function pickFeedError(errors) {
+  const rank = { rate: 0, server: 1, data: 2, network: 3, render: 4 };
+  let best = null, bestRank = Infinity;
+  for (const e of errors || []) {
+    if (!e) continue;
+    const r = rank[feedErrorKind(e)] ?? 4;
+    if (r < bestRank) { best = e; bestRank = r; }
+  }
+  return best;
+}
+/* #28: declared here, before loadFeed can call showRefreshNotice.
+   These used to sit at the end of the file, so an early refresh
+   receipt touched them in the temporal dead zone. */
+let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
+function feedErrorCard(err) {
   const card = document.createElement("section");
   /* v304 error joins B1: same brand/hint group, theme-token text
      (old error text was fixed white 75% — invisible on light) */
@@ -3490,7 +3618,7 @@ function feedErrorCard() {
   card.innerHTML = `
     <div class="load-b load-b-error" role="alert">
       <span class="load-b-brand" aria-hidden="true">gitgit</span>
-      <span class="load-b-hint load-b-error-hint">${esc(T.loadFail)}</span>
+      <span class="load-b-hint load-b-error-hint">${esc(feedErrorText(err))}</span>
       <button class="load-b-retry" type="button">${esc(T.retry)}</button>
     </div>`;
   card.querySelector(".load-b-retry").addEventListener("click", () => loadFeed(true));
@@ -4758,7 +4886,10 @@ setInterval(() => { if (feedPool && !document.hidden &&
   loadFeedPool(true).then(() => { if (feedMode === "home") loadFeed(true, { keep: true }); }).catch(() => {}); }, 10 * 60000);
 let feedPoolPromise = null, feedPoolForceQueued = false;
 async function loadFeedPool(force = false) {
-  if (feedPool && !force) return feedPool;
+  if (feedPool && !force &&
+      feedPoolAgeOk(Date.parse(feedPool.generated_at))) return feedPool;
+  if (feedPool && !feedPoolAgeOk(Date.parse(feedPool.generated_at)))
+    feedPool = null; /* expired memory pool is never served again */
   /* v198 force during a plain load queues a real refresh after it
      instead of silently returning the in-flight promise. */
   if (feedPoolPromise) {
@@ -4778,36 +4909,12 @@ async function loadFeedPool(force = false) {
        A stale-but-valid raw pool still beats nothing if the site
        copy also fails or is older. */
     const FEED_STALE_MS = 6 * 3600000; /* hourly pool: 6 missed runs */
+    /* One contract with the SW cache (FEED-POOL-CONTRACT block):
+       network, memory, last-good and SW-cached pools all pass the
+       same feedPoolValidGen verdict, never a near-copy. */
     const validateFeed = (data) => {
-      if (!data || typeof data !== "object" || Array.isArray(data))
-        throw new Error("feed invalid");
-      const gen = Date.parse(data.generated_at || "");
-      if (!Number.isFinite(gen) || gen > Date.now() + 3600000)
-        throw new Error("feed invalid generated_at");
-      if (!Array.isArray(data.items) || data.items.length < 20 ||
-          data.items.length > 5000)
-        throw new Error("feed invalid items");
-      const seenNames = new Set();
-      const strArr = (v) => v == null ||
-        (Array.isArray(v) && v.every((x) => typeof x === "string"));
-      for (const i of data.items) {
-        /* v198 aligned with pool validatePool: lowercase dup,
-           string-array topics/channels, media entry shape/host */
-        if (!i || typeof i !== "object" || !validFullName(i.full_name) ||
-            i.owner !== i.full_name.split("/")[0] ||
-            i.name !== i.full_name.split("/")[1] ||
-            seenNames.has(i.full_name.toLowerCase()) ||
-            !Number.isFinite(i.stars) || i.stars < 0 ||
-            !Number.isFinite(i.forks) || i.forks < 0 ||
-            !strArr(i.topics) || !strArr(i.channels) ||
-            (i.media_list != null && (!Array.isArray(i.media_list) ||
-              i.media_list.some((m) => !m || typeof m !== "object" ||
-                !["img", "gif", "video"].includes(m.t) ||
-                typeof m.u !== "string" ||
-                !(m.u.startsWith("@") || safeMedia(m.u))))))
-          throw new Error("feed invalid item");
-        seenNames.add(i.full_name.toLowerCase());
-      }
+      if (!Number.isFinite(feedPoolValidGen(data)))
+        throw taggedFeedError("data", "feed invalid");
       return data;
     };
     const fetchFeed = async (url, signal) => {
@@ -4818,16 +4925,37 @@ async function loadFeedPool(force = false) {
         { credentials: "omit", cache: force ? "reload" : "default",
           signal },
         url.includes("raw.githubusercontent") ? 4000 : 6000);
-      if (!res.ok) throw new Error(`feed ${res.status}`);
-      return validateFeed(await res.json());
+      if (!res.ok) throw taggedFeedError(
+        res.status === 429 ? "rate" : "server", `feed ${res.status}`, res.status);
+      let data;
+      try { data = await res.json(); }
+      catch (e) {
+        if (e instanceof SyntaxError)
+          throw taggedFeedError("data", "feed invalid json");
+        throw e;
+      }
+      return validateFeed(data);
     };
     const applyPool = (data, feedLine) => {
+      /* Monotonic against the CURRENT memory pool, whichever path
+         delivered this one (race winner, last-good, delayed raw
+         upgrade): an older generation, or an equal generation from
+         a downgraded line, keeps the pool already in memory. An
+         expired current pool counts as absent. Guard runs before
+         sanitize so a rejected pool is never mutated into use. */
+      const newGen = Date.parse(data.generated_at);
+      const curGen = feedPool ? Date.parse(feedPool.generated_at) : NaN;
+      if (feedPool && !feedPoolShouldReplace(newGen, feedLine,
+          feedPoolAgeOk(curGen) ? curGen : NaN, feedPool.source))
+        return feedPool;
+      if (!Number.isFinite(newGen))
+        throw taggedFeedError("data", "feed invalid");
       /* auditB P0-1: winning line decides trust — third-party
          mirror pools render downgraded (sanitizePoolItem strips
          install/deploy/homepage); own/GitHub lines keep fields.
          @relative expansion + branch validation happen inside
          sanitize for every source. */
-      const untrustedMirror = THIRD_PARTY_FEED_LINES.has(feedLine);
+      const untrustedMirror = feedLineUntrusted(feedLine);
       /* v125 slim pool: derive dropped fields client-side */
       for (const i of data.items) {
         sanitizePoolItem(i, untrustedMirror);
@@ -4836,7 +4964,7 @@ async function loadFeedPool(force = false) {
         if (!i.description && i.hook) i.description = i.hook;
       }
       feedPool = { generated_at: data.generated_at, items: data.items,
-        untrustedMirror,
+        source: feedLine, untrustedMirror,
         byName: new Map(data.items.map((i) => [i.full_name, i])) };
       return feedPool;
     };
@@ -4863,7 +4991,58 @@ async function loadFeedPool(force = false) {
       ? ["feed-raw", "feed-site", "feed-mirror"]
       : ["feed-site", "feed-mirror",
          ...routeRank(["feed-raw", "feed-ghproxy", "feed-jsd"])];
-    const { value: data, id: feedLine } = await hedgeRace(
+    /* #28 last-good pool: every validated pool is written to the
+       feed cache (same store the SW serves /feed.json from), so a
+       cold start with all lines down still renders the previous
+       pool instead of an error card. Public pool bytes only. */
+    const persistLastGood = (data, source) => {
+      try {
+        if (typeof caches === "undefined" ||
+            !feedPoolAgeOk(Date.parse(data.generated_at))) return;
+        /* Cross-tab read-compare-put is serialized with Web Locks so
+           a late older write from another tab cannot land after a
+           fresher one; without locks the monotonic check still runs. */
+        const write = () => caches.open("gitgit-feed").then(async (c) => {
+          const old = await c.match("/__last-good/feed.json").catch(() => null);
+          if (old) {
+            /* A malformed stored pool (bad rows, future stamp) must
+               not block a valid one: only a pool that passes the
+               same validateFeed contract counts for comparison. */
+            let oldGen = NaN;
+            try {
+              oldGen = Date.parse(
+                validateFeed(await old.clone().json()).generated_at);
+            } catch { /* invalid old pool: replaceable */ }
+            if (!lastGoodShouldReplace(Date.parse(data.generated_at), source,
+                oldGen, old.headers.get("X-GitGit-Source"))) return;
+          }
+          await c.put("/__last-good/feed.json",
+            new Response(JSON.stringify(data), { headers: {
+              "Content-Type": "application/json",
+              "X-GitGit-Source": source || "unknown" } }));
+        });
+        if (typeof navigator !== "undefined" && navigator.locks?.request)
+          navigator.locks.request("gitgit-last-good", write).catch(() => {});
+        else write().catch(() => {});
+      } catch { /* cache is best-effort */ }
+    };
+    const readLastGood = async () => {
+      try {
+        if (typeof caches === "undefined") return null;
+        const cache = await caches.open("gitgit-feed");
+        const hit = await cache.match("/__last-good/feed.json");
+        if (!hit) return null;
+        const data = validateFeed(await hit.json());
+        if (!feedPoolAgeOk(Date.parse(data.generated_at))) {
+          await cache.delete("/__last-good/feed.json").catch(() => {});
+          return null;
+        }
+        return { data, source: hit.headers.get("X-GitGit-Source") || "unknown" };
+      } catch { return null; }
+    };
+    let raced;
+    try {
+      raced = await hedgeRace(
       order.map((id) => ({ id,
         run: (signal) => fetchFeed(feedLines[id], signal) })), {
         hedgeMs: weakNet() ? 2500 : 1200, budgetMs: 9000,
@@ -4873,23 +5052,62 @@ async function loadFeedPool(force = false) {
            the freshest rejected pool still renders, no blank. */
         accept: (d, id) => !THIRD_PARTY_FEED_LINES.has(id) ||
           Date.now() - Date.parse(d.generated_at) < 2 * 3600000,
-        fallback: (rej) => {
-          const pools = rej.filter((x) => x.value?.items);
-          if (!pools.length) throw new Error("feed failed");
+        fallbackOnError: true,
+        fallback: (rej, errors) => {
+          const pools = rej.filter((x) => x.value?.items &&
+            feedPoolAgeOk(Date.parse(x.value.generated_at)));
+          if (!pools.length)
+            throw pickFeedError(errors) ||
+              taggedFeedError("network", "feed failed");
           return pools.sort((a, b) =>
             Date.parse(b.value.generated_at) -
             Date.parse(a.value.generated_at))[0];
         },
-      }).catch((e) => { throw e || new Error("feed failed"); });
+      }).catch((e) => { throw e || taggedFeedError("network", "feed failed"); });
+    } catch (raceErr) {
+      const lastGood = await readLastGood();
+      /* A healthy pool already in memory is a degraded result, not
+         a failure to throw away: with Cache API / last-good
+         unavailable and every line down, callers that already
+         rebuilt their page (discover refresh) must still render
+         it. Only an absent/expired memory pool with no last-good
+         throws. The serving pool keeps its real generated_at and
+         carries the classified failure, so no caller can mistake
+         this for a fresh success. */
+      const before = feedPool &&
+        feedPoolAgeOk(Date.parse(feedPool.generated_at)) ? feedPool : null;
+      if (!before) feedPool = null; /* expired during the race */
+      if (!lastGood && !before) throw raceErr;
+      /* applyPool's monotonic guard decides: an older last-good, or
+         an equal-age downgraded one, leaves memory untouched and
+         is not flagged as the serving pool. */
+      const pool = lastGood
+        ? applyPool(lastGood.data, lastGood.source) /* keep mirror downgrade */
+        : before;
+      if (lastGood && pool !== before) pool.fromLastGood = true;
+      pool.refreshFailed = { kind: feedErrorKind(raceErr), at: Date.now() };
+      return pool;
+    }
+    const { value: data, id: feedLine } = raced;
+    /* No private comparison here: persistLastGood and applyPool
+       each apply the shared monotonic verdict against their own
+       current pool, so a degraded race winner cannot regress
+       either surface — including at equal generation. */
+    persistLastGood(data, feedLine);
     const pool = applyPool(data, feedLine);
+    delete pool.refreshFailed; /* a landed pool ends the degraded mark */
     /* v244 background freshness upgrade: site copy can lag the hourly
        raw pool between deploys; if >90min old, fetch raw behind the
        already-rendered first screen and swap the pool for the next
        channel/refresh. Never blocks, never throws. */
     if (Date.now() - Date.parse(data.generated_at) > 90 * 60000) { /* v257 any age upgrades */
       fetchFeed(FEED_URLS[2]).then((raw) => {
-        if (Date.parse(raw.generated_at) > Date.parse(pool.generated_at))
-          applyPool(raw);
+        /* Judge against the pool current at ARRIVAL, not this
+           round's closure pool: a slow upgrade from an earlier
+           round must not overwrite a fresher round that landed
+           meanwhile. persistLastGood/applyPool enforce it. */
+        persistLastGood(raw, "feed-raw");
+        applyPool(raw, "feed-raw");
       }).catch(() => {});
     }
     return pool;
@@ -5399,7 +5617,11 @@ function freshSeed() {
 }
 let feedReloadQueued = null; /* v189 {opts,promise,resolve} */
 async function loadFeed(reset, opts = {}) {
-  const keepCards = !!(opts.keep && feedEl.querySelector(".card[data-full]"));
+  /* #28: existing cards survive every reset until the replacement
+     batch has rendered. Clearing first meant any failure (network,
+     429, bad pool, render fault) replaced a working feed with an
+     error card — the reported "was fine, then no connection". */
+  const keepCards = reset && !!feedEl.querySelector(".card[data-full]"); /* append never clears */
   /* v177: a queued reset stales the in-flight load immediately, so
      its late return cannot append the old channel's cards first.
      v189: queue keeps opts (keep!) and the caller promise resolves
@@ -5502,7 +5724,7 @@ async function loadFeed(reset, opts = {}) {
         followingLoginEmpty(); /* v287 A25 same empty state */
         loadOk = true; return true;
       }
-      if (!res.ok) throw new Error(data.error || "following failed");
+      if (!res.ok) throw taggedFeedError(res.status === 429 ? "rate" : "server", "following failed", res.status);
       /* v198 truncated is internal cap state, never toasted */
       if (data.partial) toast(T.followingPartial);
       page = 1;
@@ -5529,6 +5751,12 @@ async function loadFeed(reset, opts = {}) {
         new Promise((r) => setTimeout(() => r(fallback), ms))]);
       const newsP = chan === "recommend" ? loadNews() : null;
       await loadFeedPool();
+      if (feedPool?.fromLastGood) { /* #28 stale pool: say so once */
+        feedPool.fromLastGood = false; toast(T.loadStalePool);
+      } else if (feedPool?.refreshFailed && !feedPool.refreshFailed.notified) {
+        /* degraded memory pool: say so once, classified, cards render */
+        feedPool.refreshFailed.notified = true; toast(T.loadStalePool);
+      }
       if (auth.state !== "ready")
         await raceMs(ensureAuth(), 1500, null);
       if (bailIfStale()) return;
@@ -5610,7 +5838,7 @@ async function loadFeed(reset, opts = {}) {
       }
       page += 1;
       hasMore = localQueue.length > 0;
-      if (!items.length && reset) throw new Error("pool exhausted");
+      if (!items.length && reset) throw taggedFeedError("data", "pool exhausted");
     }
     if (bailIfStale()) return;
     /* v302 refresh drain: silent arrivals head the refreshed
@@ -5622,27 +5850,36 @@ async function loadFeed(reset, opts = {}) {
       drainedNew = freshHead.length;
       if (freshHead.length) items = [...freshHead, ...items];
     }
+    /* #28 atomic swap: build every card first; a makeCard fault
+       must leave the previous feed untouched, not a half-cleared
+       one misreported as a network failure. */
+    const built = items.map((it) => {
+      try { return makeCard(it); }
+      catch (e) { throw taggedFeedError("render", "card render failed"); }
+    });
     feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-    if (keepCards) { resetFeedWindow(); clearFeedCards(); } /* v183+v189 */
-    for (const it of items) {
+    if (reset && keepCards) { resetFeedWindow(); clearFeedCards(); } /* v183+v189 */
+    items.forEach((it, i) => {
       rendered.add(it.full_name);
       itemByFull.set(it.full_name, it);
-      feedEl.appendChild(makeCard(it));
-    }
+      feedEl.appendChild(built[i]);
+    });
     /* v260 dead rightRail removed (hidden, never shown) */
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard($("#loadingText").textContent));
     loadOk = items.length > 0; /* v203 */
     /* v302 receipt only after a user refresh has rendered */
     if (reset && loadOk && opts.refreshReceipt && !stale())
       showRefreshNotice(drainedNew, opts.refreshReceipt);
-  } catch {
+  } catch (err) {
     if (!stale()) {
       /* v180 keep-cards refresh failed: rendered was cleared but old
          DOM stayed — rebuild rendered from DOM or next page dupes */
       if (keepCards) feedEl.querySelectorAll(".card[data-full]")
         .forEach((c) => rendered.add(c.dataset.full));
       feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-      if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(feedErrorCard());
+      if (!feedEl.querySelector(".card[data-full]"))
+        feedEl.appendChild(feedErrorCard(err));
+      else if (reset) toast(feedErrorText(err)); /* #28 cards kept, say why */
     }
   } finally {
     loadingFeed = false;
@@ -8370,6 +8607,7 @@ const backPill = $("#backPill");
 let profileCtx = null, profileGen = 0; /* v180 A-B-A race token */ // {login, data, tab, scrollTop}
 let authorCtx = null;  // {login, tab}
 
+const viewExitTimers = new Map(); /* declared before any showView call */
 const VIEW_ELS = { home: feedEl, profile: profileEl, discover: discoverEl,
   settings: settingsEl, search: searchEl, library: libraryEl,
   notifications: notifEl }; /* v191 single source (was 3 maps) */
@@ -8382,7 +8620,6 @@ const viewScroll = {};
    stays as a fixed, inert, pointer-transparent overlay fading out
    over the entering view, then hides. Re-entering it mid-exit (or
    rapid A->B->C switches) cancels/restarts cleanly per element. */
-const viewExitTimers = new Map();
 function cancelViewExit(el) {
   if (!viewExitTimers.has(el)) return;
   clearTimeout(viewExitTimers.get(el));
@@ -9197,6 +9434,12 @@ async function renderDiscover(force = false) {
   try {
     await loadFeedPool(force);
     if (dgen !== discoverGen) return; /* v180 stale render must not rebind */
+    if (force && feedPool?.refreshFailed && !feedPool.refreshFailed.notified) {
+      /* refresh failed but the memory pool renders below: classified
+         reason, never a silent pretend-fresh page */
+      feedPool.refreshFailed.notified = true;
+      toast(feedErrorText({ feedKind: feedPool.refreshFailed.kind }));
+    }
     const data = { items: feedPool.items };
     const byOwner = new Map();
     for (const it of data.items || []) {
@@ -12099,7 +12342,6 @@ function drainNewQueue(chan, batch) {
   }
   return out;
 }
-let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
 function hideRefreshNotice() {
   /* v308: a feed receipt belongs to the home feed only. Leaving
      for History/any secondary page kills it instantly — it must

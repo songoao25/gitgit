@@ -5,7 +5,8 @@
    only GitHub's error field is logged — never code/token/secret values. */
 import {
   ghFetch, makeSessionCookie,
-  oauthCookie, legacyOauthCookieClear, legacySessionCookieClear, REDIRECT_URI,
+  oauthCookie, legacyOauthCookieClear, legacySessionCookieClear,
+  oauthRedirectUri, authLandingOrigin,
   secretConfig, makeDeadline, HANDLER_BUDGET_MS, chargeIp,
   readOauthSlots, sealOauthSlots,
 } from "../../_lib/session.js";
@@ -22,8 +23,8 @@ export async function onRequestGet(ctx) {
        discarding it. */
     const headers = new Headers({
       Location: reason === "soon"
-        ? "https://gitgit.songsong.win/?auth=soon"
-        : `https://gitgit.songsong.win/?auth=error&reason=${reason}`,
+        ? `${(authLandingOrigin(env, request) || "")}/?auth=soon`
+        : `${(authLandingOrigin(env, request) || "")}/?auth=error&reason=${reason}`,
       "Cache-Control": "no-store",
       ...(retryAfter !== null ? { "Retry-After": String(retryAfter) } : {}),
     });
@@ -36,7 +37,9 @@ export async function onRequestGet(ctx) {
   let remainingCookie = oauthCookie("", 0);
   /* v183 half-broken secret config fails the same way as absent */
   const cfg = secretConfig(env);
-  if (!cfg.oauthConfigured || cfg.halfBroken) return fail("soon");
+  const redirectUri = oauthRedirectUri(env);
+  if (!cfg.oauthConfigured || cfg.halfBroken || !redirectUri)
+    return fail("soon");
   /* duplicate query keys are never a real GitHub redirect */
   const seenKeys = new Set();
   for (const k of url.searchParams.keys()) {
@@ -77,7 +80,7 @@ export async function onRequestGet(ctx) {
   const payload = {
     client_id: env.GITHUB_CLIENT_ID,
     code,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: redirectUri,
     code_verifier: pending.verifier,
   };
   payload["client_" + "secret"] = env.GITHUB_CLIENT_SECRET;
@@ -183,7 +186,7 @@ export async function onRequestGet(ctx) {
     console.log("oauth expiring token without refresh_token: check OAuth app token expiration settings");
   countEventOnce(env, "login", String(me.id), ctx); /* v183 waitUntil: redirect never waits on stats */
   const headers = new Headers({
-    Location: "https://gitgit.songsong.win/?auth=ok",
+    Location: `${(authLandingOrigin(env, request) || "")}/?auth=ok`,
     "Cache-Control": "no-store",
   });
   headers.append("Set-Cookie", await makeSessionCookie(env, {

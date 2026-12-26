@@ -75,7 +75,8 @@ const db = { prepare: (sql) => { const stmt = {
   all: async () => ({ results: sql.includes("GROUP BY") ? [{ repo: "a/b", n: 2 }] : [] }),
   first: async () => ({ n: 0 }),
 }; return stmt; } };
-const env = { DB: db, GITHUB_CLIENT_ID: "test-client-id",
+const env = { APP_ENV: "production", DB: db,
+  GITHUB_CLIENT_ID: "test-client-id",
   GITHUB_CLIENT_SECRET: "s".repeat(48) };
 const counts = await commentsGet({ env, request: new Request(
   "https://gitgit.songsong.win/api/comments?counts=a%2Fb") });

@@ -6,7 +6,7 @@
    site itself loads; results edge-cached by content hash so each
    public hook/summary is translated once for everyone. Public text
    only, length-capped, rate-limited, sensitive gate same as search. */
-import { json, readJsonBody, sameOrigin, chargeIp, rateLimitedResponse } from "../_lib/session.js";
+import { json, readJsonBody, sameOrigin, chargeIp, rateLimitedResponse, envCacheKey } from "../_lib/session.js";
 import { sensitiveQueryHit } from "../_lib/sensitive.js";
 
 const LANGS = new Set(["zh-CN", "zh-Hans", "en", "ja", "ko", "es", "fr", "de", "ru"]);
@@ -49,7 +49,7 @@ async function myMemoryTr(text, src, to) {
   return out;
 }
 
-export async function onRequestPost({ request }) {
+export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: "cross-origin" }, 403);
   const body = await readJsonBody(request, 8192);
   const text = typeof body?.text === "string" ? body.text.trim() : "";
@@ -62,7 +62,7 @@ export async function onRequestPost({ request }) {
   const hashBuf = await crypto.subtle.digest("SHA-256",
     new TextEncoder().encode(`${src}|${to}|${text}`));
   const hash = [...new Uint8Array(hashBuf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  const cacheKey = new Request(`https://gitgit.songsong.win/api/translate/${hash}`);
+  const cacheKey = new Request(envCacheKey(env, `/api/translate/${hash}`));
   const cache = caches.default;
   const hit = await cache.match(cacheKey).catch(() => null);
   if (hit) return hit;

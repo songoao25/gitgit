@@ -18,6 +18,53 @@ export const GH_HEADERS = {
 /* Exact value registered on the GitHub OAuth App — never built from the
    request origin, so preview/host-header tricks cannot alter it. */
 export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
+
+/* #30 environment isolation. APP_ENV comes from wrangler.toml
+   per-environment vars (production / preview / development).
+   Anything unrecognised fails closed as "unknown": it never
+   borrows production identity, redirect or cache namespace.
+   Preview must opt in explicitly and cannot borrow production:
+   - OAuth redirect: preview needs its own OAUTH_REDIRECT_URI
+     (separate OAuth app); without one sign-in is disabled
+     instead of bouncing preview users through production.
+   - Site origin for auth landings: preview stays on the
+     preview origin, production keeps the canonical domain.
+   - Edge cache keys: preview keys are namespaced so preview
+     traffic can neither read nor pollute production cache. */
+export function appEnvironment(env) {
+  return ["production","preview","development"].includes(env?.APP_ENV)
+    ? env.APP_ENV : "unknown"; /* fail closed: never guess production */
+}
+const PRODUCTION_HOSTS = new Set([
+  "gitgit.songsong.win", "gitgit.pages.dev",
+]);
+export function oauthRedirectUri(env) {
+  const appEnv = appEnvironment(env);
+  if (appEnv === "production") return REDIRECT_URI;
+  if (appEnv !== "preview" && appEnv !== "development") return null;
+  const v = env?.OAUTH_REDIRECT_URI;
+  if (typeof v !== "string") return null;
+  let u;
+  try { u = new URL(v); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (u.protocol !== "https:" || u.username || u.password || u.port ||
+      u.pathname !== "/api/auth/callback" || u.search || u.hash ||
+      PRODUCTION_HOSTS.has(host)) return null;
+  return "https://" + host + "/api/auth/callback";
+}
+export function authLandingOrigin(env, request) {
+  if (appEnvironment(env) === "production")
+    return "https://gitgit.songsong.win";
+  try { return new URL(request.url).origin; }
+  catch { return null; }
+}
+export function envCacheKey(env, path) {
+  const clean = path.startsWith("/") ? path : "/" + path;
+  return appEnvironment(env) === "production"
+    ? "https://gitgit.songsong.win" + clean
+    : "https://gitgit.songsong.win/__env/" +
+      appEnvironment(env) + clean;
+}
 export const OAUTH_SCOPE = "public_repo read:user user:follow notifications";
 export const SESSION_MAX_AGE = 90 * 86400; /* sliding: renewed on use, see auth/me */
 export const SESSION_ABSOLUTE_MAX = 180 * 86400; /* v189 orig_iat cap: stolen cookie cannot renew forever */

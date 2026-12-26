@@ -22,6 +22,8 @@
    no secret material, no Cache API, no key, timeout, cache error —
    drops the event instead of counting it. The old fail-open
    fallback let a broken dedupe path be brushed without limit. */
+import { envCacheKey } from "./session.js";
+
 export function countEvent(env, event) {
   try {
     env.AE?.writeDataPoint({ indexes: [event], blobs: [event], doubles: [1] });
@@ -50,7 +52,7 @@ async function dedupeInner(env, event, key) {
   const hex = [...new Uint8Array(sig)]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
   const cacheKey = new Request(
-    `https://gitgit.songsong.win/__stats-dedupe/${event}/${hex}`);
+    envCacheKey(env, `/__stats-dedupe/${event}/${hex}`));
   if (await cache.match(cacheKey)) return; /* already counted today */
   await cache.put(cacheKey, new Response("1", {
     headers: { "Cache-Control": "public, max-age=86400" },

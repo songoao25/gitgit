@@ -10,14 +10,14 @@
    a short negative cache — the client silently keeps the pool,
    never an error toast for a supplement. */
 import { json, ghFetch, strictQuery, privateGetAllowed, chargeIp,
-  rateLimitedResponse, makeDeadline } from "../_lib/session.js";
+  rateLimitedResponse, makeDeadline, envCacheKey } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo }
   from "../_lib/enrich.js";
 import { filterSensitiveItems } from "../_lib/sensitive.js";
 
 export const FRESH_TTL_S = 180; /* v300: ≤3min anonymous latency */
 const NEG_TTL_S = 60;
-const CACHE_KEY = "https://gitgit.songsong.win/api/fresh?v300";
+const CACHE_PATH = "/api/fresh?v300"; /* #30 env-namespaced key */
 
 async function buildFresh() {
   const deadline = makeDeadline(8000);
@@ -55,7 +55,7 @@ async function buildFresh() {
     items };
 }
 
-export async function onRequestGet({ request, waitUntil }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   if (!privateGetAllowed(request))
     return json({ error: "cross-origin" }, 403);
   const q = strictQuery(request, {});
@@ -63,7 +63,7 @@ export async function onRequestGet({ request, waitUntil }) {
   const retry = chargeIp(request, "light", 1);
   if (retry !== null) return rateLimitedResponse(retry);
   const cache = caches.default;
-  const key = new Request(CACHE_KEY);
+  const key = new Request(envCacheKey(env, CACHE_PATH));
   const hit = await cache.match(key).catch(() => null);
   if (hit) return hit;
   const fresh = await buildFresh().catch(() => null);
