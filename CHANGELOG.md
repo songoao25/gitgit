@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v361 · 2026-12-26
+
+一、macOS 客户端首字母回退头像也是正圆了：头像图片加载失败时的 38×38 回退块在 WebKit 下不再缩成窄条。
+二、macOS client fallback avatar is a true circle too: the 38×38 initial block no longer collapses to a narrow strip in WebKit when the avatar image fails.
+
 ### v360 · 2026-12-26
 
 一、桌面左下角账号头像恢复正圆：登录头像、未登录图标、加载占位统一 40×40，SVG 图标不再放大裁切。
