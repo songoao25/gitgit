@@ -364,7 +364,7 @@ a { color: var(--accent); text-decoration: none; }
   border: 2px solid var(--border); border-top-color: var(--accent);
   animation: spin 0.8s linear infinite;
 }
-@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } } /* explicit from: base translateZ(0) otherwise interpolates to identity, arc looks frozen */
 @media (prefers-reduced-motion: reduce) {
 .spinner { animation-duration: 2s; }
 .media img { transition: none; }
@@ -7522,6 +7522,10 @@ span.partition-chip:active{transform:none}
 #refreshNotice{position:fixed;left:50%;top:calc(var(--safe-top) + var(--sp-60));z-index:60;display:flex;align-items:center;gap:var(--sp-7);max-width:calc(100vw - var(--sp-32));padding:var(--sp-8) var(--sp-14) var(--sp-8) var(--sp-10);border:0;border-radius:var(--r-pill);background:var(--card-2);color:var(--text);font-size:13.5px;font-weight:650;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;opacity:0;transform:translateX(-50%) translateY(calc(var(--sp-8) * -1)) scale(.96);transition:opacity 240ms var(--ease-smooth),transform 380ms var(--ease-snappy);box-shadow:var(--shadow)}
 #refreshNotice.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
 #refreshNotice[hidden]{display:none}
+/* v373 #28 unconfirmed sign-in: intent held behind retry/cancel */
+.auth-retry-notice{position:fixed;left:50%;bottom:calc(var(--nav-h) + var(--sp-16) + var(--safe-bottom));z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--sp-8);width:max-content;max-width:calc(100vw - var(--sp-32));padding:var(--sp-10) var(--sp-12);border:1px solid var(--glass-border);border-radius:var(--r-md);background:var(--float-surface);color:var(--text);box-shadow:var(--float-shadow);transform:translateX(-50%)}
+.auth-retry-text{flex:1 1 180px;font-size:13.5px;font-weight:650;line-height:1.35;text-align:center}
+.auth-retry-notice .btn{min-height:40px;padding:var(--sp-8) var(--sp-14);font-size:13.5px;border-radius:var(--r-pill)}
 /* v308 belt: receipt is home-feed only, never over History/tabs */
 body:not([data-view="home"]) #refreshNotice{display:none!important}
 .refresh-notice-ic{flex:none;width:var(--sp-18);height:var(--sp-18);border-radius:var(--r-circle);background:var(--accent);color:var(--c-6aaa006d);display:grid;place-items:center}

@@ -16,6 +16,7 @@ jobs:
       - run: node tests/static-sentinels.mjs
       - run: node tests/server-behavior.mjs
       - run: node tests/feed-logic.mjs
+      - run: node tests/cold-start-loading.mjs
       - run: node tests/feed-v1.mjs
       - run: node tests/feed-v1-client.mjs
       - run: node tests/live-feed.mjs
