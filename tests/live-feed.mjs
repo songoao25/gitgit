@@ -153,5 +153,25 @@ const s1=live.buildQuerySpec("recommend",{step:48,page:1},clock.t);
 const s2=live.buildQuerySpec("recommend",{step:96,page:1},clock.t);
 check("later windows are bounded and non-overlapping, not expanding old top results", /pushed:>/.test(s0.q) && /pushed:\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}/.test(s1.q) && s1.q !== s2.q, [s0.q,s1.q,s2.q].join(" | "));
 
+/* 8. DOT review regressions: pending batch survives reload; cross-day refresh is latest */
+const pendStore = memStore();
+const pendFetch = makeFetch(async (url) => {
+  const pg = Number(new URL(url).searchParams.get("page") || 1);
+  return jsonRes({ items: Array.from({ length: 100 }, (_, i) => rawRepo(400000 + pg * 1000 + i)) });
+});
+const pend1 = live.createLiveFeed({ fetch: pendFetch.f, now: () => clock.t, storage: pendStore });
+const first12 = await pend1.pull({ channel: "recommend", limit: 12 });
+const pend2 = live.createLiveFeed({ fetch: pendFetch.f, now: () => clock.t, storage: pendStore });
+const callsPend = pendFetch.calls.length;
+const rest = await pend2.pull({ channel: "recommend", limit: 24, queueFirst: true });
+check("reload serves persisted pending batch without skipping to next page", first12.items.length === 12 && rest.ok && rest.items.length === 24 && pendFetch.calls.length === callsPend && rest.items.every((x) => !first12.items.some((y) => y.full_name === x.full_name)), JSON.stringify({ calls: pendFetch.calls.length - callsPend, n: rest.items?.length }));
+const dayStore = memStore();
+dayStore.setItem("gitgit:liveCursorV2", JSON.stringify({ recommend: { step: 96, page: 3, anchor: clock.t - 2 * 86400000 } }));
+const dayFetch = makeFetch(async (url) => jsonRes({ items: Array.from({ length: 100 }, (_, i) => rawRepo(500000 + i)) }));
+const dayEng = live.createLiveFeed({ fetch: dayFetch.f, now: () => clock.t, storage: dayStore });
+await dayEng.pull({ channel: "recommend", limit: 12 });
+const dayUrl = new URL(dayFetch.calls[0].url);
+check("cross-day explicit refresh queries current latest window page 1", dayUrl.searchParams.get("page") === "1" && /pushed:>/.test(dayUrl.searchParams.get("q") || "") && !/\.\./.test(dayUrl.searchParams.get("q") || ""), dayFetch.calls[0].url);
+
 console.log((fail ? "live-feed: " + fail + " FAIL, " : "live-feed: ") + pass + " PASS");
 process.exit(fail ? 1 : 0);
