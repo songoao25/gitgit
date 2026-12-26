@@ -16,6 +16,7 @@ English | [简体中文](README.zh-CN.md)
   - **Browser** opens gitgit in the system default browser for a separate window or browser environment.
 - **Plugin settings page** — **Plugins → gitgit** owns the four entry switches, launch mode, shortcut recorder, network route (Auto / Domestic relay / Global direct), **Open gitgit now**, **Open in main view**, and **Restore defaults**. New DSH releases keep plugin configuration on the plugin's own page instead of adding an entry to system Settings.
 - **gitgit_search tool** — lets the agent search GitHub repositories through gitgit's server-side `/api/gh` endpoint. gitgit applies its own search filtering there, so the plugin neither copies nor bypasses that list.
+- **Plugin self-update** — when installed from npm into a DSH profile, the plugin checks npm about 30 seconds after startup and installs any strictly newer version (manual mode checks only). It replaces only the plugin's own distributed files after verifying sha512 integrity and package identity, rolls back on failure, never runs pnpm and never touches the dependency tree, profile config or chat history. The **Version and updates** settings card shows versions, checks for updates, installs after confirmation, switches between automatic and manual updates, and rolls back to the previous version; restart DSH to load the new code. Local link or source-checkout installs skip self-update.
 
 The native sidebar tab and main view load the live `gitgit.songsong.win` site; no static copy is bundled. On a main-view load error it offers a retry through the `gitgit.pages.dev` mirror or opening a browser. If the right sidebar cannot be opened, Sidebar launch falls back to the system browser.
 
@@ -54,12 +55,19 @@ The package uses the standard DSH bundle layout: `cordis.patch.yml` inserts the 
 `full_name`, `url`, `stars`, `description`, `language`, `topics` and `updated_at` for
 each result. If the site returns no items, the tool reports zero matches.
 
+## Automated release and self-update
+
+- A push to `main` touching `dsh-plugin/**` runs `.github/workflows/publish-dsh-plugin.yml`: it runs the self-update tests, chooses the next version (`package.json` is used when it is newer than npm's `latest`; otherwise the patch number is bumped — manual `workflow_dispatch` can choose patch / minor / major, or `verify_only` to test without publishing), commits the new `package.json` version and `client.js` constant back, publishes `dsh-gitgit` through npm Trusted Publishing (OIDC, no long-lived token) and tags `dsh-gitgit-v<version>`. The version commit carries `[skip ci]`, so it cannot trigger a loop.
+- One-time npm prerequisite: the package owner configures GitHub Actions under `dsh-gitgit` → Settings → Trusted Publisher on npmjs.com with repository `songoao25/gitgit`, workflow `publish-dsh-plugin.yml`, empty environment, and `npm publish` allowed (CLI equivalent: `npm trust github dsh-gitgit --file publish-dsh-plugin.yml --repo songoao25/gitgit --allow-publish`).
+- A published higher version is installed by the self-updater about 30 seconds after DSH starts (not during a launch where the plugin settings page was opened; a manual **Check now** only checks and asks before installing). Restart DSH to load it.
+
 ## Verification and development
 
 - Real-host record and unverified limits: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) (Chinese).
-- `index.js` — Host half: `gitgit_search`.
-- `client.js` — Client half: entries, launch modes, sidebar/main pages, plugin settings block, shortcut recorder.
-- `tests/dsh-plugin.mjs` in the repository root runs offline contract checks for the manifest, locale, icon, preview dimensions, launch modes, shortcut recording and host tool.
+- `index.js` — Host half: `gitgit_search`, update scheduling and the `/_dsh/dsh-gitgit` RPC routes.
+- `lib/self-update.js`, `lib/version.js` — the self-update engine (semver compare, tarball verification, backup/replace/rollback) and package identity.
+- `client.js` — Client half: entries, launch modes, sidebar/main pages, plugin settings block (including **Version and updates**), shortcut recorder.
+- `tests/dsh-plugin-self-update.mjs` in the repository root covers the updater engine and host routes; `tests/dsh-plugin.mjs` is the older plugin manifest check.
 
 ## Limits
 
@@ -68,11 +76,13 @@ each result. If the site returns no items, the tool reports zero matches.
 - Sidebar resize, split, and fullscreen are provided by DSH's right sidebar; cookie storage in its built-in browser follows DSH's own browser documentation.
 - Shortcuts use DSH's native shortcut service. macOS / Windows Desktop record and dispatch through the native layer; accepted combinations on the web depend on the browser.
 - Search availability and rate limiting are governed by gitgit's server-side endpoint.
+- Self-update is enabled only when the package is installed as a real directory under the profile's `node_modules`; `link:` and local-directory installs resolve to the working checkout and skip it. Upgrade those with `git pull` or the original install command.
+- Self-update downloads the next version from the npm registry, so publishing a new version is required for it to do anything. The new code loads only after DSH restarts.
 
 ## Development
 
-- `index.js` — Host half: `gitgit_search`.
-- `client.js` — Client half: four entry points, plugin-page configuration block, shortcut.
-- `tests/dsh-plugin.mjs` in the repository root runs offline checks for the manifest, localisation, icon and search tool.
+- `lib/self-update.js`, `lib/version.js` — self-update engine and package identity.
+- `.github/workflows/publish-dsh-plugin.yml` — tests, version commit, Trusted Publishing and tags.
+- `tests/dsh-plugin-self-update.mjs` — engine, host routes and package-whitelist checks.
 
 Licensed under [MITNC-1.0](LICENSE) (MIT + No Claude): MIT-style terms for everyone except Anthropic, PBC and its affiliates.
