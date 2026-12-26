@@ -122,7 +122,7 @@ check("click loader present + rapid same-channel clicks join in-flight refresh",
 }
 
 
-// v384 card labels/media/topbar invariants
+// v385 card labels/media/topbar invariants
 check("no live/fresh source label on cards", !app.includes("live_new: T.srcLiveNew"));
 check("card media lazy enrich present", app.includes("function enrichCardMedia") && app.includes("extractMediaClient(got.md"));
 check("topbar avatar = search 40px", css.includes("width:40px;height:40px;min-width:40px;min-height:40px}"));
@@ -130,7 +130,7 @@ check("topbar avatar = search 40px", css.includes("width:40px;height:40px;min-wi
 console.log(`guards: ${total - fails}/${total} PASS`);
 process.exit(fails ? 1 : 0);
 
-// v384 card labels/media/topbar invariants
+// v385 card labels/media/topbar invariants
 check("no live/fresh source label on cards", !app.includes("live_new: T.srcLiveNew"));
 check("card media lazy enrich present", app.includes("function enrichCardMedia") && app.includes("extractMediaClient(got.md"));
 check("topbar avatar = search 40px", css.includes(".topbar-shell #authBtn img,.topbar-shell #authBtn .avatar-fallback{\n    width:40px;height:40px"));
