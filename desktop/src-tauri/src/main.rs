@@ -66,43 +66,215 @@ fn open_external(handle: &AppHandle, url: &Url) {
     let _ = handle.opener().open_url(url.as_str(), None::<&str>);
 }
 
-fn spawn_update_check(handle: AppHandle) {
-    // Isolated test builds and explicit opt-out never install production
-    // updates. Production still checks on launch.
-    if cfg!(feature = "test-origin") {
-        return;
+/// Isolated test builds and explicit opt-out never install production updates.
+/// Production still checks on launch.
+fn update_check_enabled(test_origin: bool, no_update_env: Option<&str>) -> bool {
+    !test_origin && no_update_env != Some("1")
+}
+
+/// Outcome of one launch update check/install attempt. Error text is raw here
+/// and is redacted by `update_outcome_effects` before it reaches the log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum UpdateOutcome {
+    UpdaterUnavailable(String),
+    UpToDate,
+    Available(String),
+    Installed(String),
+    InstallFailed(String),
+    CheckFailed(String),
+}
+
+/// What an update outcome is allowed to do. Only a successfully installed
+/// update may change the window (the non-disruptive "restart to apply" hint).
+/// Every failure or no-op is log-only, so the window and the loaded page and
+/// its session stay untouched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct UpdateEffects {
+    log: Option<String>,
+    update_ready: bool,
+}
+
+fn update_outcome_effects(outcome: UpdateOutcome) -> UpdateEffects {
+    let log_only = |line: String| UpdateEffects {
+        log: Some(line),
+        update_ready: false,
+    };
+    match outcome {
+        UpdateOutcome::UpdaterUnavailable(e) => {
+            log_only(format!("gitgit: updater unavailable: {}", redact_error(&e)))
+        }
+        UpdateOutcome::UpToDate => log_only("gitgit: update check: up to date".to_string()),
+        UpdateOutcome::Available(version) => log_only(format!("gitgit: update {version} available")),
+        UpdateOutcome::Installed(version) => UpdateEffects {
+            log: Some(format!("gitgit: update {version} installed; restart to apply")),
+            update_ready: true,
+        },
+        UpdateOutcome::InstallFailed(e) => {
+            log_only(format!("gitgit: update install failed: {}", redact_error(&e)))
+        }
+        UpdateOutcome::CheckFailed(e) => {
+            log_only(format!("gitgit: update check failed: {}", redact_error(&e)))
+        }
     }
-    if std::env::var("GITGIT_DESKTOP_NO_UPDATE").map(|v| v == "1").unwrap_or(false) {
+}
+
+/// Apply an outcome through closures: tests can prove failures never call the
+/// window-title setter, while a real install still gets the restart cue.
+fn apply_update_effects<L, T>(outcome: UpdateOutcome, log: L, set_update_ready: T)
+where
+    L: FnOnce(&str),
+    T: FnOnce(&'static str),
+{
+    let effects = update_outcome_effects(outcome);
+    if let Some(line) = effects.log.as_deref() {
+        log(line);
+    }
+    if effects.update_ready {
+        set_update_ready(TITLE_UPDATE_READY);
+    }
+}
+
+fn spawn_update_check(handle: AppHandle) {
+    if !update_check_enabled(
+        cfg!(feature = "test-origin"),
+        std::env::var("GITGIT_DESKTOP_NO_UPDATE").ok().as_deref(),
+    ) {
         return;
     }
     tauri::async_runtime::spawn(async move {
         use tauri_plugin_updater::UpdaterExt;
+        let apply = |outcome: UpdateOutcome| {
+            let handle = &handle;
+            apply_update_effects(
+                outcome,
+                |line| eprintln!("{line}"),
+                |title| {
+                    if let Some(w) = handle.get_webview_window("main") {
+                        let _ = w.set_title(title);
+                    }
+                },
+            );
+        };
         let updater = match handle.updater() {
             Ok(updater) => updater,
             Err(e) => {
-                eprintln!("gitgit: updater unavailable: {}", redact_error(&e.to_string()));
+                apply(UpdateOutcome::UpdaterUnavailable(e.to_string()));
                 return;
             }
         };
         match updater.check().await {
-            Ok(None) => eprintln!("gitgit: update check: up to date"),
+            Ok(None) => apply(UpdateOutcome::UpToDate),
             Ok(Some(update)) => {
-                eprintln!("gitgit: update {} available", update.version);
+                let version = update.version.clone();
+                apply(UpdateOutcome::Available(version.clone()));
                 match update.download_and_install(|_, _| {}, || {}).await {
-                    Ok(()) => {
-                        // Never restart under the user; the title is the
-                        // non-disruptive "installed, restart to apply" cue.
-                        eprintln!("gitgit: update {} installed; restart to apply", update.version);
-                        if let Some(w) = handle.get_webview_window("main") {
-                            let _ = w.set_title(TITLE_UPDATE_READY);
-                        }
-                    }
-                    Err(e) => eprintln!("gitgit: update install failed: {}", redact_error(&e.to_string())),
+                    Ok(()) => apply(UpdateOutcome::Installed(version)),
+                    Err(e) => apply(UpdateOutcome::InstallFailed(e.to_string())),
                 }
             }
-            Err(e) => eprintln!("gitgit: update check failed: {}", redact_error(&e.to_string())),
+            Err(e) => apply(UpdateOutcome::CheckFailed(e.to_string())),
         }
     });
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::{
+        apply_update_effects, compose_title, update_check_enabled, LoadWatch, UpdateOutcome,
+        WatchAction, LOAD_ERROR_AFTER, TITLE_NORMAL, TITLE_UPDATE_READY,
+    };
+    use std::time::{Duration, Instant};
+
+    const APP: &str = "https://gitgit.songsong.win/";
+
+    fn run(outcome: UpdateOutcome) -> (Vec<String>, Vec<&'static str>) {
+        let mut logs = Vec::new();
+        let mut titles = Vec::new();
+        apply_update_effects(
+            outcome,
+            |line| logs.push(line.to_string()),
+            |title| titles.push(title),
+        );
+        (logs, titles)
+    }
+
+    #[test]
+    fn test_origin_and_explicit_opt_out_skip_the_updater() {
+        assert!(update_check_enabled(false, None));
+        assert!(!update_check_enabled(true, None));
+        assert!(!update_check_enabled(false, Some("1")));
+        // Only the documented value opts out; other values keep checking.
+        assert!(update_check_enabled(false, Some("0")));
+        assert!(update_check_enabled(false, Some("true")));
+    }
+
+    #[test]
+    fn update_check_failure_is_log_only_and_redacts_urls() {
+        let (logs, titles) = run(UpdateOutcome::CheckFailed(
+            "request to https://gitgit.songsong.win/download/desktop/latest.json?token=secret failed".into(),
+        ));
+        assert!(titles.is_empty(), "check failure must not touch the window title");
+        assert_eq!(logs.len(), 1);
+        assert!(logs[0].starts_with("gitgit: update check failed: "));
+        assert!(logs[0].contains("https://gitgit.songsong.win"));
+        assert!(!logs[0].contains("token=secret"));
+        assert!(!logs[0].contains("/download/desktop/latest.json"));
+        // Title composition stays normal when no update is ready.
+        assert_eq!(compose_title(TITLE_NORMAL, false), TITLE_NORMAL);
+    }
+
+    #[test]
+    fn unsigned_install_failure_keeps_window_title_and_session_page_usable() {
+        // A normal page (the app session) is visible before the updater fails.
+        let t = Instant::now();
+        let mut watch = LoadWatch::default();
+        watch.note_navigation(APP, t);
+        assert_eq!(watch.note_started(APP), None);
+        assert_eq!(
+            watch.poll(t + LOAD_ERROR_AFTER + Duration::from_secs(60)),
+            WatchAction::None
+        );
+
+        let (logs, titles) = run(UpdateOutcome::InstallFailed(
+            "signature missing for https://gitgit.songsong.win/download/desktop/gitgit.app.tar.gz?token=secret".into(),
+        ));
+        assert!(titles.is_empty(), "install failure must not touch the window title");
+        assert_eq!(logs.len(), 1);
+        assert!(logs[0].starts_with("gitgit: update install failed: "));
+        assert!(!logs[0].contains("token=secret"));
+
+        // The failure did not disturb the visible page or the watchdog: no
+        // error page is scheduled, and a later in-app navigation still works.
+        assert_eq!(
+            watch.poll(t + LOAD_ERROR_AFTER + Duration::from_secs(120)),
+            WatchAction::None
+        );
+        let next = "https://gitgit.songsong.win/discover";
+        watch.note_navigation(next, t);
+        assert_eq!(watch.note_started(next), None);
+        assert_eq!(
+            watch.poll(t + LOAD_ERROR_AFTER + Duration::from_secs(180)),
+            WatchAction::None
+        );
+    }
+
+    #[test]
+    fn only_a_successfully_installed_update_sets_the_restart_notice() {
+        for outcome in [
+            UpdateOutcome::UpdaterUnavailable("no updater".into()),
+            UpdateOutcome::UpToDate,
+            UpdateOutcome::Available("9.9.9".into()),
+            UpdateOutcome::InstallFailed("missing signature".into()),
+            UpdateOutcome::CheckFailed("404".into()),
+        ] {
+            let (logs, titles) = run(outcome);
+            assert_eq!(logs.len(), 1);
+            assert!(titles.is_empty());
+        }
+        let (logs, titles) = run(UpdateOutcome::Installed("9.9.9".into()));
+        assert_eq!(titles, vec![TITLE_UPDATE_READY]);
+        assert!(logs[0].contains("installed; restart to apply"));
+    }
 }
 
 /// How long an allowed top-level navigation may stay uncommitted before the

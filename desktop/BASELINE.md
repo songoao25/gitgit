@@ -148,6 +148,19 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
 - **真实窗口冷启断网冒烟（沙箱 macOS 15.7.1 arm64，test-origin loopback `http://127.0.0.1:8791`，无 server，最终 test-origin 二进制 sha256 `26549164b5df212b…`，会话未锁 `IOConsoleLocked=No`）**：启动 `target/debug/gitgit`；约 13s/18s 原生标题均为 `gitgit — 无法连接`；日志 `trace navigation gen=2`、`blank-window navigation did not commit in 8s; showing retry page (http://127.0.0.1:8791)`、`navigation did not commit in time; showing retry page`、`trace error-page-allowed data: (redacted)`、`trace started data: (redacted)`、`trace finished data: (redacted)`；18s 前无 `retrying retry page`/失败标题日志（超过 2×2s 重试窗口），说明新代际 URL 仍被 `on_navigation` 与 `Started` 精确匹配、`error_load` 已清且未触发额外重试。本轮未再截屏；错误页 HTML 只加不可见 meta，画面文本/按钮未改。
 - **未验（不冒充已验）**：A/B 跨代迟到回调竞态无法在真实窗口注入，仅由状态机单测覆盖；持续断网真实点击重试→恢复、error-page navigate 失败/不 commit 注入本轮未实跑（留给 #39 Grok 对最终 SHA 验收）；Windows/WebView2 失败回调语义、登录全链路、签名更新、共享 CI、真机验收仍未完成。
 
+## 无签名更新检查失败验证（2026-12-26，沙箱）
+
+任务：无签名条件下验证更新检查失败后窗口和会话可用，不发布。**没有复现到用户缺陷**：未改产品行为，只把更新结果处理抽成可测试的纯函数/闭包入口并补回归测试（`main.rs`）。
+
+- **自动化**：`cargo test --locked` **46 passed**（原 42 + 新增 4 条 `update_tests`）：
+  - `test_origin_and_explicit_opt_out_skip_the_updater`：test-origin 与 `GITGIT_DESKTOP_NO_UPDATE=1` 仍跳过；其他值照常检查。
+  - `update_check_failure_is_log_only_and_redacts_urls`：检查失败只写 redact 后日志，不调用窗口标题 setter，普通标题仍是 `TITLE_NORMAL`。
+  - `unsigned_install_failure_keeps_window_title_and_session_page_usable`：签名缺失/安装失败只写日志；已有可见页面、看门狗状态和后续站内导航都不受影响（无错误页/超时标题）。
+  - `only_a_successfully_installed_update_sets_the_restart_notice`：仅安装成功才设 `TITLE_UPDATE_READY`。
+- **生产路径改动**：`spawn_update_check` 的 outcome 处理改用 `update_outcome_effects` / `apply_update_effects`；失败/不可用统一只写 redact 日志，安装成功才改标题；`update_check_enabled` 保持原 test-origin/NO_UPDATE 语义。`cargo build --locked`（production）与 `GITGIT_TEST_ORIGIN=http://127.0.0.1:8791/ cargo build --locked --features test-origin` 均过；`node --test desktop/tests/link_bridge.test.mjs` 14 passed；`node tests/guards.mjs --full` 24/24 PASS；`git diff --check` 过。
+- **真实窗口（沙箱 macOS 15.7.1 arm64，会话未锁 `IOConsoleLocked=No`；unsigned/adhoc 默认 production 构建，`codesign -dv` 为 `Signature=adhoc`，二进制 sha256 `434dcd0d8b75097719ba1164d9ada91388533c17e80236e4a144e5c1b82f34be`）**：启动后日志 `gitgit: environment production (https://gitgit.songsong.win)`、`gitgit: update check failed: Could not fetch a valid release JSON from the remote`（endpoint 404）；窗口 onscreen、原生标题 `gitgit`、1280×860；AXWebArea URL `https://gitgit.songsong.win/`，实际渲染 feed（Hot/Following/…、`garrytan / gstack` 详情、70 个 AXStaticText、29 个 AXButton、账号入口 `Sign in · Menu`）；窗口截图为真实画面（留在 `/private/tmp`，不入库）。没有错误页/超时标题，标题未被 update-ready 覆盖。
+- **未验（不冒充已验）**：真实登录会话（本机无已有登录态，未使用真实账号/凭据，匿名 feed 可用不能代替已登录会话）；签名更新成功安装/重启生效；Windows/WebView2；维护者真机验收。
+
 ## 已知阻断（不是这条分支的代码）
 
 - 登录后 `pending=me`（账号菜单 → Sign in 的正常路径），站点 boot 同步走 `showView('profile')` →
