@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v375",
+          "items": {
+            "zh": [
+              "绑定时申请完整 GitHub 权限，可在设置中重新授权。修复关注页搜索，推荐仅展示公开仓库。"
+            ],
+            "en": [
+              "Request full GitHub permissions when linking. Reauthorize in Settings. Fixed following searches and limited recommendations to public repositories."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v374",
           "items": {
             "zh": [
