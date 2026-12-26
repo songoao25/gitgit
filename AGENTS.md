@@ -22,3 +22,6 @@ DEVELOPMENT.md. No exceptions for speed.
 9. Acceptance is the maintainer on a real device. Sandbox
    evidence is labelled as sandbox.
 10. Read DEVELOPMENT.md before changing anything.
+
+## 单写者分工（2026-12-25 并行覆盖事故后定）
+README 与 dsh-plugin/ 归 DSH 侧维护；本侧只动 site/、android/、desktop/ 与部署。推送前先同步远端最新版，禁止用旧快照整文件覆盖他人文件。
