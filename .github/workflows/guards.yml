@@ -11,7 +11,8 @@ jobs:
         with:
           persist-credentials: false
       - run: for f in scripts/build-feed.mjs scripts/feed-logic.mjs scripts/check-feed-pool.mjs tests/feed-logic.mjs site/app.js site/sw.js site/qr.js $(find site/functions -name '*.js'); do node --check "$f" || exit 1; done
-      - run: python3 -m py_compile push_repo.py scripts/deploy-serial.py
+      - run: python3 -m py_compile push_repo.py scripts/deploy-serial.py scripts/agent-inbox.py tests/agent-inbox-trust.py
+      - run: python3 tests/agent-inbox-trust.py
       - run: node tests/guards.mjs --full
       - run: node tests/static-sentinels.mjs
       - run: node tests/server-behavior.mjs
@@ -20,3 +21,4 @@ jobs:
       # the same invariants build-feed claims (unique names/ids,
       # channel floors, enrich/media ratios, state fields present).
       - run: node scripts/check-feed-pool.mjs
+
