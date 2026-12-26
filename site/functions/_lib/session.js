@@ -18,13 +18,23 @@ export const GH_HEADERS = {
 /* Exact value registered on the GitHub OAuth App — never built from the
    request origin, so preview/host-header tricks cannot alter it. */
 export const REDIRECT_URI = "https://gitgit.songsong.win/api/auth/callback";
-// GitHub normalizes narrower grants such as public_repo and user:follow.
+/* OAuth scopes: cover most third-party-client operations without
+   asking for especially sensitive access. Requested:
+   public_repo (star/fork/issues/PRs/comments on public repos),
+   read:user (profile), user:follow, notifications, gist,
+   read:org (org/team membership, read-only), repo:invite
+   (accept/decline collaboration invites), project (project
+   boards), write:discussion (team discussions), read:packages.
+   Deliberately NOT requested: repo (private repos), user /
+   user:email (profile write + email), delete_repo, workflow,
+   codespace, security_events, read:audit_log, write/delete
+   packages, and every admin:* scope (org, hooks, SSH/GPG keys).
+   Private-repo or admin features, if ever added, must re-consent
+   separately instead of being bundled into login. */
 export const OAUTH_SCOPE = [
-  "repo", "repo:status", "repo_deployment", "public_repo", "repo:invite", "security_events",
-  "admin:repo_hook", "admin:org", "admin:public_key", "admin:org_hook",
-  "gist", "notifications", "user", "read:user", "user:email", "user:follow",
-  "project", "delete_repo", "write:packages", "read:packages", "delete:packages",
-  "admin:gpg_key", "codespace", "workflow", "read:audit_log",
+  "public_repo", "read:user", "user:follow", "notifications",
+  "gist", "read:org", "repo:invite", "project",
+  "write:discussion", "read:packages",
 ].join(" ");
 export const SESSION_MAX_AGE = 90 * 86400; /* sliding: renewed on use, see auth/me */
 export const SESSION_ABSOLUTE_MAX = 180 * 86400; /* v189 orig_iat cap: stolen cookie cannot renew forever */
