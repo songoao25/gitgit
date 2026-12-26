@@ -264,3 +264,261 @@ final class RealHTTPFixtureTests: XCTestCase {
         XCTAssertNil(identityCookies.last ?? nil, "登出后 identity 请求不能再带旧 Cookie")
     }
 }
+
+#if os(macOS)
+/// 独立本地 QA fixture server（ios/Tools/qa-fixture-server.mjs）端到端验证：
+/// 用真实 HTTP 证明 App 展示来自 fixture 而非 seed，并复现截断坏池/旧池/未来时间/
+/// 合法恢复；以及设备码确认/轮换/重启/登出/取消。仅 macOS SwiftPM 测试运行
+/// （iOS 测试宿主不执行 node 进程；真模拟器 QA 由 #39 按 ios/README.md 执行）。
+private final class FixtureServerProcess: @unchecked Sendable {
+    let process = Process()
+    private let pipe = Pipe()
+    private let lock = NSLock()
+    private var output = ""
+    private var parsedPort: Int?
+
+    init(scriptPath: String) throws {
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["node", scriptPath, "--port", "0"]
+        process.standardOutput = pipe
+        process.standardError = pipe
+        process.standardInput = FileHandle.nullDevice
+        let readHandle = pipe.fileHandleForReading
+        readHandle.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
+            self?.append(text)
+        }
+        try process.run()
+    }
+
+    private func append(_ text: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        output += text
+        if parsedPort == nil, let range = output.range(of: "QA_FIXTURE_PORT=") {
+            let digits = output[range.upperBound...].prefix { $0.isNumber }
+            if !digits.isEmpty, let value = Int(digits) { parsedPort = value }
+        }
+    }
+
+    var port: Int? {
+        lock.lock()
+        defer { lock.unlock() }
+        return parsedPort
+    }
+
+    var isRunning: Bool { process.isRunning }
+
+    var log: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return output
+    }
+
+    func stop() {
+        pipe.fileHandleForReading.readabilityHandler = nil
+        if process.isRunning { process.terminate() }
+        process.waitUntilExit()
+    }
+}
+
+@MainActor
+final class QAFeedFixtureTests: XCTestCase {
+    private func locateFixtureScript() -> String? {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        for _ in 0..<8 {
+            let repoRootCandidate = directory.appending(path: "ios/Tools/qa-fixture-server.mjs")
+            if FileManager.default.fileExists(atPath: repoRootCandidate.path) {
+                return repoRootCandidate.path
+            }
+            let localCandidate = directory.appending(path: "Tools/qa-fixture-server.mjs")
+            if FileManager.default.fileExists(atPath: localCandidate.path) {
+                return localCandidate.path
+            }
+            let parent = directory.deletingLastPathComponent()
+            if parent.path == directory.path { break }
+            directory = parent
+        }
+        return nil
+    }
+
+    private func startFixture() async throws -> (server: FixtureServerProcess, baseURL: URL) {
+        let script = try XCTUnwrap(locateFixtureScript(), "找不到 ios/Tools/qa-fixture-server.mjs")
+        let server = try FixtureServerProcess(scriptPath: script)
+        await TestSupport.waitUntilAsync(timeout: 8) { server.port != nil || !server.isRunning }
+        guard let port = server.port, server.isRunning else {
+            let log = server.log
+            server.stop()
+            XCTFail("fixture server 启动失败: \(log)")
+            throw TestSupportError.invalidConfiguration
+        }
+        return (server, URL(string: "http://127.0.0.1:\(port)")!)
+    }
+
+    private func control(
+        _ path: String,
+        json: [String: Any] = [:],
+        baseURL: URL
+    ) async throws {
+        let url = baseURL.appending(path: String(path.drop(while: { $0 == "/" })))
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: json)
+        let (_, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "fixture control failed: \(path)")
+    }
+
+    func testQAFixturePoolDrivesFeedAndInjectsBadPoolsWithRecovery() async throws {
+        let started = try await startFixture()
+        defer { started.server.stop() }
+        let dir = try TestSupport.makeTempDirectory("qa-fixture-feed")
+        defer { TestSupport.cleanup(dir) }
+        let config = try XCTUnwrap(AppConfiguration.fixture(
+            baseURL: started.baseURL,
+            namespace: "qa-feed-\(UUID().uuidString)",
+            cacheDirectory: dir
+        ))
+        let api = APIClient(configuration: config)
+        // 不给 seedURL：若首屏出现内容，只能来自本地 fixture。
+        let store = FeedStore(api: api, seedURL: nil, now: { Date() })
+
+        await store.start()
+
+        XCTAssertEqual(store.source, .live, "实际展示必须来自独立 fixture，而不是 seed 兜底")
+        XCTAssertNil(store.errorMessage)
+        XCTAssertEqual(store.items.count, 60)
+        XCTAssertEqual(store.items.first?.fullName, "qa-fixture/alpha")
+        XCTAssertEqual(store.items.first?.stars, 4242)
+        XCTAssertTrue(store.items.contains { $0.fullName == "qa-fixture/beta" })
+        XCTAssertTrue(FileManager.default.fileExists(atPath: config.feedCacheURL.path))
+        let initialNames = store.items.map(\.fullName)
+        let initialUpdated = try XCTUnwrap(store.lastUpdatedAt)
+
+        // 截断坏池：保留内容与真实更新时间，不写坏缓存。
+        try await control("/__fixture/scenario", json: ["pool": "truncated"], baseURL: started.baseURL)
+        await store.refresh()
+        XCTAssertEqual(store.items.map(\.fullName), initialNames)
+        XCTAssertEqual(store.lastUpdatedAt, initialUpdated)
+        XCTAssertTrue(store.errorMessage?.contains("50..420") == true, "应为截断池拒绝: \(store.errorMessage ?? "nil")")
+
+        // 旧池：拒绝回退。
+        try await control("/__fixture/scenario", json: ["pool": "stale"], baseURL: started.baseURL)
+        await store.refresh()
+        XCTAssertEqual(store.items.map(\.fullName), initialNames)
+        XCTAssertEqual(store.lastUpdatedAt, initialUpdated)
+        XCTAssertTrue(store.errorMessage?.contains("较旧") == true, "应为旧池拒绝: \(store.errorMessage ?? "nil")")
+
+        // 未来时间：拒绝超前时间。
+        try await control("/__fixture/scenario", json: ["pool": "future"], baseURL: started.baseURL)
+        await store.refresh()
+        XCTAssertEqual(store.items.map(\.fullName), initialNames)
+        XCTAssertEqual(store.lastUpdatedAt, initialUpdated)
+        XCTAssertTrue(store.errorMessage?.contains("generated_at") == true, "应为未来时间拒绝: \(store.errorMessage ?? "nil")")
+
+        // 合法恢复：更新时间前进，错误清除。
+        try await Task.sleep(for: .milliseconds(30))
+        try await control("/__fixture/scenario", json: ["pool": "good"], baseURL: started.baseURL)
+        await store.refresh()
+        XCTAssertNil(store.errorMessage)
+        XCTAssertEqual(store.items.count, 60)
+        let recoveredUpdated = try XCTUnwrap(store.lastUpdatedAt)
+        XCTAssertGreaterThan(recoveredUpdated, initialUpdated, "合法恢复后更新时间应前进")
+
+        // fresh 合法增量合并：来自 fixture 的新条目出现在主源之后。
+        try await control("/__fixture/scenario", json: ["fresh": "good"], baseURL: started.baseURL)
+        await store.refresh()
+        XCTAssertNil(store.errorMessage)
+        XCTAssertEqual(store.items.count, 61)
+        XCTAssertTrue(store.items.contains { $0.fullName == "qa-fixture/fresh-new-001" })
+        XCTAssertEqual(
+            store.items.map(\.fullName).filter { $0 != "qa-fixture/fresh-new-001" },
+            initialNames,
+            "fresh 只补充新名字，不覆盖主源顺序"
+        )
+    }
+
+    func testQAFixtureDeviceLoginRotationRestartLogoutAndCancel() async throws {
+        let started = try await startFixture()
+        defer { started.server.stop() }
+        try await control(
+            "/__fixture/scenario",
+            json: ["devicePendingPolls": 0, "rotation": "detail"],
+            baseURL: started.baseURL
+        )
+        let dir = try TestSupport.makeTempDirectory("qa-fixture-session")
+        defer { TestSupport.cleanup(dir) }
+        let config = try XCTUnwrap(AppConfiguration.fixture(
+            baseURL: started.baseURL,
+            namespace: "qa-session-\(UUID().uuidString)",
+            cacheDirectory: dir
+        ))
+        let account = "session|\(config.origin.description)"
+        let keychain = InMemoryKeychainStore()
+        let expectedUser = try JSONDecoder().decode(
+            AuthUser.self,
+            from: Data(#"{"id":9001,"login":"qa-fixture-user","avatar":"https://avatars.githubusercontent.com/u/9001"}"#.utf8)
+        )
+
+        let api = APIClient(configuration: config)
+        let store = SessionStore(api: api, keychain: keychain, sleep: { _ in }, now: { Date() })
+        await store.loadIdentity()
+        XCTAssertEqual(store.phase, .anonymous)
+
+        // 设备码：fixture 模拟 GitHub 授权，仅在确认 identity 后才提交并持久化。
+        await store.startDeviceLogin()
+        await TestSupport.waitUntil(timeout: 5) { store.phase == .signedIn(expectedUser) }
+        XCTAssertEqual(store.phase, .signedIn(expectedUser))
+        let token1 = try XCTUnwrap(api.cookieJar.sessionCookie(for: config.origin)?.value)
+        XCTAssertTrue(token1.hasPrefix("qa-session-"))
+        XCTAssertEqual(keychain.snapshot(service: config.keychainNamespace, account: account)?.value, token1)
+
+        // 普通详情请求触发服务端轮换：jar 与 Keychain 同步到新 token。
+        _ = try await api.repoDetail(fullName: "qa-fixture/alpha")
+        let token2 = try XCTUnwrap(api.cookieJar.sessionCookie(for: config.origin)?.value)
+        XCTAssertNotEqual(token2, token1)
+        XCTAssertEqual(keychain.snapshot(service: config.keychainNamespace, account: account)?.value, token2)
+
+        // 重启：新 APIClient/SessionStore 从同一 Keychain 还原并保持登录。
+        let api2 = APIClient(configuration: config)
+        let store2 = SessionStore(api: api2, keychain: keychain, sleep: { _ in }, now: { Date() })
+        await store2.loadIdentity()
+        XCTAssertEqual(store2.phase, .signedIn(expectedUser))
+        XCTAssertEqual(api2.cookieJar.sessionCookie(for: config.origin)?.value, token2)
+
+        // 登出：jar/Keychain 清空，再次重启仍匿名。
+        await store2.logout()
+        XCTAssertEqual(store2.phase, .anonymous)
+        XCTAssertTrue(api2.cookieJar.cookies(for: config.origin).isEmpty)
+        XCTAssertNil(keychain.snapshot(service: config.keychainNamespace, account: account))
+        let api3 = APIClient(configuration: config)
+        let store3 = SessionStore(api: api3, keychain: keychain, sleep: { _ in }, now: { Date() })
+        await store3.loadIdentity()
+        XCTAssertEqual(store3.phase, .anonymous)
+
+        // 设备码取消：轮询等待中取消，不能登录、不能留凭证。
+        try await control(
+            "/__fixture/scenario",
+            json: ["devicePendingPolls": 10],
+            baseURL: started.baseURL
+        )
+        let api4 = APIClient(configuration: config)
+        let store4 = SessionStore(
+            api: api4,
+            keychain: keychain,
+            sleep: { _ in try await Task.sleep(for: .milliseconds(25)) },
+            now: { Date() }
+        )
+        await store4.loadIdentity()
+        await store4.startDeviceLogin()
+        XCTAssertEqual(store4.deviceState, .waiting)
+        store4.cancelDeviceLogin()
+        try? await Task.sleep(for: .milliseconds(120))
+        XCTAssertEqual(store4.phase, .anonymous)
+        XCTAssertEqual(store4.deviceState, .idle)
+        XCTAssertTrue(api4.cookieJar.cookies(for: config.origin).isEmpty)
+        XCTAssertNil(keychain.snapshot(service: config.keychainNamespace, account: account))
+    }
+}
+#endif

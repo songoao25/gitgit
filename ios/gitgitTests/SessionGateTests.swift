@@ -1,4 +1,5 @@
 import XCTest
+import Dispatch
 @testable import gitgit
 
 private func cookieHeader(_ value: String, maxAge: Int = 3600) -> String {
@@ -67,6 +68,73 @@ final class SessionGateTests: XCTestCase {
         )
         return Harness(store: store, api: api, transport: transport, keychain: keychain,
                        sleeper: sleeper, config: config, dir: dir)
+    }
+
+    private struct PausableHarness {
+        let store: SessionStore
+        let api: APIClient
+        let transport: MockTransport
+        let keychain: PausableKeychainStore
+        let sleeper: ManualSleeper
+        let config: AppConfiguration
+        let dir: URL
+    }
+
+    private func makePausableHarness(handler: @escaping MockTransport.Handler) throws -> PausableHarness {
+        let transport = MockTransport(handler: handler)
+        let (api, config, dir) = try TestSupport.makeAPI(transport: transport)
+        let keychain = PausableKeychainStore()
+        let sleeper = ManualSleeper()
+        let store = SessionStore(
+            api: api,
+            keychain: keychain,
+            sleep: sleeper.closure,
+            now: { Date() }
+        )
+        return PausableHarness(store: store, api: api, transport: transport, keychain: keychain,
+                               sleeper: sleeper, config: config, dir: dir)
+    }
+
+    private func keychainSnapshot(_ keychain: PausableKeychainStore, _ config: AppConfiguration) -> StoredSessionCookie? {
+        keychain.snapshot(service: config.keychainNamespace, account: vaultAccount(config))
+    }
+
+    private func preload(
+        _ api: APIClient,
+        _ keychain: PausableKeychainStore,
+        value: String
+    ) {
+        let config = api.configuration
+        api.cookieJar.ingest(
+            setCookieHeaders: [cookieHeader(value)],
+            for: config.baseURL.appending(path: "api/auth/me")
+        )
+        let snapshot = StoredSessionCookie(
+            origin: config.origin.description,
+            name: "__Host-gg_session",
+            value: value,
+            domain: config.origin.host,
+            path: "/",
+            expiresAt: Date().addingTimeInterval(3600),
+            secure: true,
+            httpOnly: true
+        )
+        keychain.write(snapshot: snapshot, service: config.keychainNamespace, account: vaultAccount(config))
+    }
+
+    private func restartedSessionValue(
+        _ config: AppConfiguration,
+        keychain: any KeychainStore
+    ) -> String? {
+        let jar = CookieJar()
+        let vault = CookieVault(
+            origin: config.origin,
+            namespace: config.keychainNamespace,
+            keychain: keychain,
+            jar: jar
+        )
+        vault.restoreIfNeeded()
+        return jar.sessionCookie(for: config.origin)?.value
     }
 
     private func recordedCookies(_ transport: MockTransport) -> [String?] {
@@ -495,25 +563,37 @@ final class SessionGateTests: XCTestCase {
 
     func testEmptyOrContradictoryIdentityIsNotAuthoritativeAnonymous() async throws {
         let identityCalls = CallCounter()
+        // 真实服务端匿名响应：显式 user:null + configured，没有 identity 字段。
+        let realAnonymous = #"{"configured":true,"user":null,"starred":[],"starred_ok":true}"#
+        // 旧实现会把这些截断/畸形 200 当成权威匿名并清掉本地凭证；现在必须全部判为 invalid。
+        let invalidPayloads = [
+            "{}",
+            #"{"configured":true}"#,
+            #"{"configured":true,"identity":true}"#,
+            #"{"configured":true,"identity":true,"user":null}"#,
+            #"{"configured":true,"user":null,"identity":"false"}"#,
+            #"{"user":null}"#,
+            #"{"configured":"true","user":null}"#,
+            #"{"configured":true,"user":{"id":7,"login":"alice"}}"#,
+            #"{"user":{"id":7,"login":"alice"}}"#,
+            #"{"identity":true,"user":{"id":7,"login":"alice"}}"#,
+            #"{"configured":true,"identity":"true","user":{"id":7,"login":"alice"}}"#,
+            #"{"configured":true,"identity":true,"user":{"id":0,"login":"alice"}}"#,
+            #"{"configured":true,"identity":true,"user":{"id":7,"login":"bad login"}}"#,
+            #"{"configured":true,"user":"alice"}"#
+        ]
         let h = try makeHarness { request in
             guard request.path == "/api/auth/me" else { return .json(#"{"error":"bad path"}"#, status: 404) }
             let call = await identityCalls.next()
-            switch call {
-            case 1:
+            if call == 1 {
                 return .json(
                     TestSupport.identityJSON(user: (7, "alice")),
                     headers: ["Set-Cookie": cookieHeader("T1")]
                 )
-            case 2:
-                return .json("{}")
-            case 3:
-                return .json(#"{"configured":true,"identity":true,"user":null}"#)
-            case 4:
-                return .json(#"{"user":null}"#)
-            default:
-                // 真实匿名响应形状：有 configured、没有 identity 字段。
-                return .json(#"{"configured":true,"user":null,"starred":[],"starred_ok":true}"#)
             }
+            let index = call - 2
+            if index < invalidPayloads.count { return .json(invalidPayloads[index]) }
+            return .json(realAnonymous)
         }
         defer { TestSupport.cleanup(h.dir) }
 
@@ -521,15 +601,15 @@ final class SessionGateTests: XCTestCase {
         XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
         XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "T1")
 
-        // `{}` / 矛盾体 / 缺 configured 的 200 都不是权威匿名：已登录状态与凭证保留。
-        for _ in 0..<3 {
+        // 截断/缺字段/类型错误/矛盾体都不是权威匿名：已登录状态与凭证保留。
+        for payload in invalidPayloads {
             await h.store.loadIdentity()
-            XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
-            XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "T1")
-            XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T1")
+            XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")), "payload=\(payload)")
+            XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "T1", "payload=\(payload)")
+            XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T1", "payload=\(payload)")
         }
 
-        // 真实权威匿名才清凭证。
+        // 真实权威匿名才清凭证；匿名响应必须带显式 user:null。
         await h.store.loadIdentity()
         XCTAssertEqual(h.store.phase, .anonymous)
         XCTAssertTrue(h.api.cookieJar.cookies(for: h.config.origin).isEmpty)
@@ -537,16 +617,19 @@ final class SessionGateTests: XCTestCase {
     }
 
     func testUnknownPhaseWithEmptyObjectIdentityKeepsCredentialsAndSurfacesError() async throws {
-        let h = try makeHarness { _ in .json("{}") }
-        defer { TestSupport.cleanup(h.dir) }
-        preload(h.api, h.keychain, value: "existing-token")
+        // 空对象与截断 `{"configured":true}` 都不是权威匿名：保留凭证并露出错误。
+        for payload in ["{}", #"{"configured":true}"#, #"{"user":null}"#] {
+            let h = try makeHarness { _ in .json(payload) }
+            defer { TestSupport.cleanup(h.dir) }
+            preload(h.api, h.keychain, value: "existing-token")
 
-        await h.store.loadIdentity()
+            await h.store.loadIdentity()
 
-        XCTAssertEqual(h.store.phase, .unknown)
-        XCTAssertNotNil(h.store.identityError)
-        XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "existing-token")
-        XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "existing-token")
+            XCTAssertEqual(h.store.phase, .unknown, "payload=\(payload)")
+            XCTAssertNotNil(h.store.identityError, "payload=\(payload)")
+            XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "existing-token", "payload=\(payload)")
+            XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "existing-token", "payload=\(payload)")
+        }
     }
 
     func testLogoutRequiresOkTrueAndDoesNotClearOnRejectedResponse() async throws {
@@ -601,7 +684,6 @@ final class SessionGateTests: XCTestCase {
     // MARK: - Concurrency, cookie parsing & cancelled search
 
     func testConcurrentRotationsFirstCommittedWinsAndStaysConsistent() async throws {
-        let detailCalls = CallCounter()
         let gate1 = AsyncGate()
         let gate2 = AsyncGate()
         let entered1 = AsyncGate()
@@ -614,13 +696,17 @@ final class SessionGateTests: XCTestCase {
                     headers: ["Set-Cookie": cookieHeader("T1")]
                 )
             case ("GET", "/api/gh"):
-                let call = await detailCalls.next()
-                if call == 1 {
+                // 按请求 URL（repo 名）路由，不能依赖两个并发 Task 到达 handler 的先后：
+                // 旧写法假设 task1 先拿到 call==1，若 task2 先到达会让测试互相等待死锁。
+                let p = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first(where: { $0.name == "p" })?.value ?? ""
+                if p.contains("/repos/a/b") {
                     await entered1.open()
                     await gate1.wait()
                     return .json(TestSupport.repoDetailJSON(fullName: "a/b"),
                                  headers: ["Set-Cookie": cookieHeader("T2")])
                 }
+                XCTAssertTrue(p.contains("/repos/c/d"), "unexpected detail path: \(p)")
                 await entered2.open()
                 await gate2.wait()
                 return .json(TestSupport.repoDetailJSON(fullName: "c/d"),
@@ -639,6 +725,9 @@ final class SessionGateTests: XCTestCase {
             let second = await entered2.opened
             return first && second
         }
+        let firstEntered = await entered1.opened
+        let secondEntered = await entered2.opened
+        XCTAssertTrue(firstEntered && secondEntered, "两个并发详情请求都应到达 mock handler")
         // 两个请求都带旧 T1 发出；让第二个先回包（T3）再让第一个回包（T2）。
         await gate2.open()
         _ = try await request2.value
@@ -731,5 +820,301 @@ final class SessionGateTests: XCTestCase {
         )!
         jar.ingest(response: explicitDomain)
         XCTAssertEqual(jar.sessionCookie(for: config.origin)?.value, "new-value", "显式 Domain 的 __Host- cookie 必须拒绝")
+    }
+
+    // MARK: - Persistence atomicity: pausable Keychain between snapshot and write
+
+    /// 场景 A：普通请求轮换已提交 jar 并暂停在 Keychain 写入前，此时登出成功清空
+    /// jar/Keychain。旧实现会在登出后把旧轮换快照重新写回；新实现必须串行化，
+    /// 确保最终 UI/jar/Keychain/冷启动还原全部为匿名。
+    func testLogoutDuringPausedRotationPersistenceCannotResurrectOldSession() async throws {
+        let h = try makePausableHarness { request in
+            switch (request.method, request.path) {
+            case ("GET", "/api/auth/me"):
+                return .json(TestSupport.identityJSON(user: (7, "alice")))
+            case ("GET", "/api/gh"):
+                return .json(
+                    TestSupport.repoDetailJSON(fullName: "a/b"),
+                    headers: ["Set-Cookie": cookieHeader("T2")]
+                )
+            case ("POST", "/api/auth/logout"):
+                return .json(
+                    #"{"ok":true,"revoked":false,"revoke_failed":true}"#,
+                    headers: ["Set-Cookie": clearSessionHeader]
+                )
+            default:
+                return .json(#"{"error":"bad path"}"#, status: 404)
+            }
+        }
+        defer { TestSupport.cleanup(h.dir) }
+
+        preload(h.api, h.keychain, value: "T1")
+        await h.store.loadIdentity()
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+        XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T1")
+
+        h.keychain.pauseWrite(forValue: "T2")
+        let rotation = Task { try await h.api.repoDetail(fullName: "a/b") }
+        await TestSupport.waitUntilAsync { h.keychain.isWritePaused }
+        XCTAssertTrue(h.keychain.isWritePaused, "轮换持久化应暂停在写入前")
+
+        // 旧实现：登出先清空 Keychain，随后暂停的旧写入恢复 → 复活旧会话；
+        // 新实现：清除会排在旧写入之后（后台超时放行）。用后台线程避免阻塞 MainActor。
+        let keychain = h.keychain
+        let config = h.config
+        let account = vaultAccount(config)
+        DispatchQueue.global().async {
+            let deadline = Date().addingTimeInterval(0.6)
+            while Date() < deadline {
+                if keychain.snapshot(service: config.keychainNamespace, account: account) == nil { break }
+                usleep(5_000)
+            }
+            keychain.releasePausedWrite()
+        }
+
+        let logout = Task { await h.store.logout() }
+        await logout.value
+        _ = try? await rotation.value
+        try? await Task.sleep(for: .milliseconds(80))
+
+        XCTAssertEqual(h.store.phase, .anonymous)
+        XCTAssertNotNil(h.store.logoutNotice)
+        XCTAssertTrue(h.api.cookieJar.cookies(for: h.config.origin).isEmpty)
+        XCTAssertNil(keychainSnapshot(h.keychain, h.config), "暂停的旧轮换写入不能把旧会话写回 Keychain")
+        XCTAssertNil(restartedSessionValue(h.config, keychain: h.keychain), "冷启动不能还原已登出的旧会话")
+    }
+
+    /// 场景 B：两轮并发轮换持久化不能逆序落盘；先提交的轮换 T2 暂停在写入前，
+    /// 后提交的 T3 不能被随后恢复的 T2 旧写覆盖。最终 UI/jar/Keychain/重启都应是 T3。
+    func testPausedEarlierRotationPersistenceCannotOverwriteLaterRotation() async throws {
+        let detailCalls = CallCounter()
+        let h = try makePausableHarness { request in
+            switch (request.method, request.path) {
+            case ("GET", "/api/auth/me"):
+                return .json(TestSupport.identityJSON(user: (7, "alice")))
+            case ("GET", "/api/gh"):
+                let call = await detailCalls.next()
+                return .json(
+                    TestSupport.repoDetailJSON(fullName: call == 1 ? "a/b" : "c/d"),
+                    headers: ["Set-Cookie": cookieHeader(call == 1 ? "T2" : "T3")]
+                )
+            default:
+                return .json(#"{"error":"bad path"}"#, status: 404)
+            }
+        }
+        defer { TestSupport.cleanup(h.dir) }
+
+        preload(h.api, h.keychain, value: "T1")
+        await h.store.loadIdentity()
+
+        h.keychain.pauseWrite(forValue: "T2")
+        let first = Task { try await h.api.repoDetail(fullName: "a/b") }
+        await TestSupport.waitUntilAsync { h.keychain.isWritePaused }
+        let second = Task { try await h.api.repoDetail(fullName: "c/d") }
+
+        let keychain = h.keychain
+        DispatchQueue.global().async {
+            let deadline = Date().addingTimeInterval(0.8)
+            while Date() < deadline {
+                if keychain.hasWritten(value: "T3") { break }
+                usleep(5_000)
+            }
+            keychain.releasePausedWrite()
+        }
+
+        _ = try await first.value
+        _ = try await second.value
+        try? await Task.sleep(for: .milliseconds(80))
+
+        XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "T3")
+        XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T3", "两轮并发持久化不能逆序落盘")
+        XCTAssertEqual(restartedSessionValue(h.config, keychain: h.keychain), "T3")
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+    }
+
+    /// 场景 C：轮换持久化暂停 → 登出 ok:true → B 用户重新登录。旧实现里恢复的
+    /// A 轮换写入会覆盖 B 的新快照，导致重启还原旧会话；新实现最终 UI/jar/Keychain/
+    /// 重启都必须是 B。
+    func testPausedRotationPersistenceThenLogoutAndNewLoginKeepsNewestSession() async throws {
+        let h = try makePausableHarness { request in
+            switch (request.method, request.path) {
+            case ("GET", "/api/auth/me"):
+                let cookie = request.cookieHeader ?? ""
+                if cookie.contains("B-token") {
+                    return .json(TestSupport.identityJSON(user: (8, "bob")))
+                }
+                if cookie.contains("T1") {
+                    return .json(TestSupport.identityJSON(user: (7, "alice")))
+                }
+                return .json(TestSupport.identityJSON(user: nil))
+            case ("GET", "/api/gh"):
+                return .json(
+                    TestSupport.repoDetailJSON(fullName: "a/b"),
+                    headers: ["Set-Cookie": cookieHeader("T2")]
+                )
+            case ("POST", "/api/auth/device"):
+                if request.bodyJSON["action"] as? String == "start" {
+                    return .json(TestSupport.deviceStartJSON())
+                }
+                return .json(
+                    #"{"ok":true,"user":{"id":8,"login":"bob"}}"#,
+                    headers: ["Set-Cookie": cookieHeader("B-token")]
+                )
+            case ("POST", "/api/auth/logout"):
+                return .json(
+                    #"{"ok":true,"revoked":false,"revoke_failed":true}"#,
+                    headers: ["Set-Cookie": clearSessionHeader]
+                )
+            default:
+                return .json(#"{"error":"bad path"}"#, status: 404)
+            }
+        }
+        defer { TestSupport.cleanup(h.dir) }
+
+        preload(h.api, h.keychain, value: "T1")
+        await h.store.loadIdentity()
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+
+        h.keychain.pauseWrite(forValue: "T2")
+        let rotation = Task { try await h.api.repoDetail(fullName: "a/b") }
+        await TestSupport.waitUntilAsync { h.keychain.isWritePaused }
+
+        // 旧实现：B 登录写出 B-token 后立刻放行 A 的旧写（T2）覆盖它；
+        // 新实现：A 持锁暂停时登出/新登录都排在后面，后台超时放行即可。
+        let keychain = h.keychain
+        DispatchQueue.global().async {
+            let deadline = Date().addingTimeInterval(1.5)
+            while Date() < deadline {
+                if keychain.hasWritten(value: "B-token") { break }
+                usleep(5_000)
+            }
+            keychain.releasePausedWrite()
+        }
+
+        let logout = Task { await h.store.logout() }
+        await logout.value
+        await h.store.startDeviceLogin()
+        await TestSupport.waitUntilAsync(timeout: 3) { h.sleeper.sleepCount >= 1 }
+        h.sleeper.resumeNext()
+        await TestSupport.waitUntil(timeout: 3) { h.store.phase == .signedIn(self.authUser(8, "bob")) }
+        _ = try? await rotation.value
+        try? await Task.sleep(for: .milliseconds(80))
+
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(8, "bob")), "UI 应为新登录用户 B")
+        XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "B-token")
+        XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "B-token", "旧轮换晚写不能覆盖新登录快照")
+        XCTAssertEqual(restartedSessionValue(h.config, keychain: h.keychain), "B-token", "重启应还原新登录会话")
+        XCTAssertEqual(h.transport.productionRequestCount, 0)
+    }
+
+    // MARK: - Identity CAS with same-generation rotations
+
+    /// 同代际里普通请求把 T1 轮换成 T2 后，迟到的旧 identity 匿名响应（针对 T1）
+    /// 不能按 T1 的匿名结论清掉 T2 的 jar/Keychain/UI。
+    func testAnonymousIdentityWithStaleCookieCannotClearNewerRotation() async throws {
+        let identityEntered = AsyncGate()
+        let identityGate = AsyncGate()
+        let identityCalls = CallCounter()
+        let h = try makeHarness { request in
+            switch (request.method, request.path) {
+            case ("GET", "/api/auth/me"):
+                let cookie = request.cookieHeader ?? ""
+                if cookie.contains("T1") {
+                    let call = await identityCalls.next()
+                    if call == 2 {
+                        await identityEntered.open()
+                        await identityGate.wait()
+                        // 真实匿名响应形状：显式 user:null + configured。
+                        return .json(#"{"configured":true,"user":null,"starred":[],"starred_ok":true}"#)
+                    }
+                }
+                return .json(TestSupport.identityJSON(user: (7, "alice")))
+            case ("GET", "/api/gh"):
+                return .json(
+                    TestSupport.repoDetailJSON(fullName: "a/b"),
+                    headers: ["Set-Cookie": cookieHeader("T2")]
+                )
+            default:
+                return .json(#"{"error":"bad path"}"#, status: 404)
+            }
+        }
+        defer { TestSupport.cleanup(h.dir) }
+
+        preload(h.api, h.keychain, value: "T1")
+        await h.store.loadIdentity()
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+
+        // identity 带着 T1 发出并在途；期间普通请求把 jar/Keychain 轮换成 T2。
+        let staleIdentity = Task { await h.store.loadIdentity() }
+        await identityEntered.wait()
+        _ = try await h.api.repoDetail(fullName: "a/b")
+        XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "T2")
+        XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T2")
+
+        await identityGate.open()
+        await staleIdentity.value
+        try? await Task.sleep(for: .milliseconds(40))
+
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")), "旧匿名响应不能把新轮换会话降级")
+        XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "T2", "旧匿名响应不能清掉新轮换")
+        XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T2")
+
+        // 用当前 T2 再查 identity：仍是已登录，且凭证保持 T2。
+        await h.store.loadIdentity()
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+        XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "T2")
+        XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T2")
+    }
+
+    /// 同代际里普通请求已把 T1 轮换成 T2 后，迟到的 identity 已登录响应携带的
+    /// 旧轮换 T3 不能覆盖较新的 T2。
+    func testSignedInIdentityWithStaleCookieCannotOverwriteNewerRotation() async throws {
+        let identityEntered = AsyncGate()
+        let identityGate = AsyncGate()
+        let identityCalls = CallCounter()
+        let h = try makeHarness { request in
+            switch (request.method, request.path) {
+            case ("GET", "/api/auth/me"):
+                let cookie = request.cookieHeader ?? ""
+                if cookie.contains("T1") {
+                    let call = await identityCalls.next()
+                    if call == 2 {
+                        await identityEntered.open()
+                        await identityGate.wait()
+                        return .json(
+                            TestSupport.identityJSON(user: (7, "alice")),
+                            headers: ["Set-Cookie": cookieHeader("T3")]
+                        )
+                    }
+                }
+                return .json(TestSupport.identityJSON(user: (7, "alice")))
+            case ("GET", "/api/gh"):
+                return .json(
+                    TestSupport.repoDetailJSON(fullName: "a/b"),
+                    headers: ["Set-Cookie": cookieHeader("T2")]
+                )
+            default:
+                return .json(#"{"error":"bad path"}"#, status: 404)
+            }
+        }
+        defer { TestSupport.cleanup(h.dir) }
+
+        preload(h.api, h.keychain, value: "T1")
+        await h.store.loadIdentity()
+
+        let staleIdentity = Task { await h.store.loadIdentity() }
+        await identityEntered.wait()
+        _ = try await h.api.repoDetail(fullName: "a/b")
+        XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "T2")
+        XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T2")
+
+        await identityGate.open()
+        await staleIdentity.value
+        try? await Task.sleep(for: .milliseconds(40))
+
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+        XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, "T2", "旧 identity 轮换不能回退较新会话")
+        XCTAssertEqual(keychainSnapshot(h.keychain, h.config)?.value, "T2")
+        XCTAssertEqual(restartedSessionValue(h.config, keychain: h.keychain), "T2")
     }
 }

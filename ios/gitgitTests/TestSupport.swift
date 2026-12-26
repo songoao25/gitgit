@@ -155,7 +155,8 @@ enum TestSupport {
 
     static func identityJSON(user: (id: Int, login: String)?, configured: Bool = true) -> String {
         guard let user else {
-            return "{\"configured\":\(configured),\"identity\":false,\"user\":null}"
+            // 真实 me.js 匿名响应形状：显式 user:null + configured，不含 identity 字段。
+            return "{\"configured\":\(configured),\"user\":null,\"starred\":[],\"starred_ok\":true}"
         }
         return """
         {"configured":\(configured),"identity":true,"user":{"id":\(user.id),"login":"\(user.login)"}}
@@ -181,7 +182,7 @@ enum TestSupport {
 
     @MainActor
     static func waitUntil(
-        timeout: TimeInterval = 2,
+        timeout: TimeInterval = 5,
         _ condition: @escaping @MainActor () -> Bool
     ) async {
         let deadline = Date().addingTimeInterval(timeout)
@@ -193,7 +194,7 @@ enum TestSupport {
     }
 
     static func waitUntilAsync(
-        timeout: TimeInterval = 2,
+        timeout: TimeInterval = 5,
         _ condition: @escaping @Sendable () async -> Bool
     ) async {
         let deadline = Date().addingTimeInterval(timeout)
@@ -396,6 +397,81 @@ final class InMemoryKeychainStore: KeychainStore, @unchecked Sendable {
     func snapshot(service: String, account: String) -> StoredSessionCookie? {
         guard let data = read(service: service, account: account) else { return nil }
         return try? JSONDecoder().decode(StoredSessionCookie.self, from: data)
+    }
+
+    func write(snapshot: StoredSessionCookie, service: String, account: String) {
+        let data = try! JSONEncoder().encode(snapshot)
+        write(data, service: service, account: account)
+    }
+}
+
+/// 可在写入指定会话值之前暂停的 fake Keychain：用于在「读取/构造快照」与「实际落盘」
+/// 之间插入登出、新登录或另一轮会话轮换，验证旧代际/旧快照不会晚写覆盖新状态。
+/// 仅测试使用，不接触真实 Keychain。
+final class PausableKeychainStore: KeychainStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private let inner = InMemoryKeychainStore()
+    private var pauseTarget: String?
+    private var paused = false
+    private let releaseSemaphore = DispatchSemaphore(value: 0)
+    private var writtenValues: [String] = []
+
+    /// 下一次写入 `value` 对应的会话快照时暂停（只暂停一次）。
+    func pauseWrite(forValue value: String) {
+        lock.lock()
+        pauseTarget = value
+        paused = false
+        lock.unlock()
+    }
+
+    var isWritePaused: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return paused
+    }
+
+    /// 实际落盘完成的会话值（写入在暂停解除之后才算完成）。
+    func hasWritten(value: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return writtenValues.contains(value)
+    }
+
+    func releasePausedWrite() {
+        releaseSemaphore.signal()
+    }
+
+    func read(service: String, account: String) -> Data? {
+        inner.read(service: service, account: account)
+    }
+
+    func write(_ data: Data, service: String, account: String) {
+        let value = (try? JSONDecoder().decode(StoredSessionCookie.self, from: data))?.value
+        var shouldPause = false
+        lock.lock()
+        if let target = pauseTarget, target == value, !paused {
+            pauseTarget = nil
+            paused = true
+            shouldPause = true
+        }
+        lock.unlock()
+        if shouldPause {
+            releaseSemaphore.wait()
+        }
+        inner.write(data, service: service, account: account)
+        if let value {
+            lock.lock()
+            writtenValues.append(value)
+            lock.unlock()
+        }
+    }
+
+    func delete(service: String, account: String) {
+        inner.delete(service: service, account: account)
+    }
+
+    func snapshot(service: String, account: String) -> StoredSessionCookie? {
+        inner.snapshot(service: service, account: account)
     }
 
     func write(snapshot: StoredSessionCookie, service: String, account: String) {

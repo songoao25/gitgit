@@ -317,13 +317,18 @@ final class CookieJar: @unchecked Sendable {
     }
 
     func sessionCookie(for origin: Origin) -> StoredCookie? {
+        sessionCookie(for: origin, now: Date())
+    }
+
+    /// 按调用方给定的当前时间判断会话 cookie 是否仍有效（会话提交/恢复用于统一时钟）。
+    func sessionCookie(for origin: Origin, now: Date) -> StoredCookie? {
         lock.lock()
         defer { lock.unlock() }
         let cookies = storage[origin] ?? [:]
         return cookies.values.first {
             $0.name == CookieVault.sessionCookieName
                 && !$0.value.isEmpty
-                && ($0.expiresAt.map { $0 > Date() } ?? true)
+                && ($0.expiresAt.map { $0 > now } ?? true)
         }
     }
 

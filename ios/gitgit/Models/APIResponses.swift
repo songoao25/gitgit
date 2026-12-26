@@ -92,7 +92,8 @@ struct AuthUser: Decodable, Sendable, Hashable, Identifiable {
         }
         self.id = id
         self.login = login
-        self.avatar = try? container.decode(String.self, forKey: .avatar)
+        // avatar 允许缺省或显式 null；出现时必须是字符串，错类型视为畸形用户。
+        self.avatar = try container.decodeIfPresent(String.self, forKey: .avatar)
     }
 
     static func isValidLogin(_ login: String) -> Bool {
@@ -103,16 +104,65 @@ struct AuthUser: Decodable, Sendable, Hashable, Identifiable {
     }
 }
 
+/// 记录字段在原始 JSON 里是缺失、显式 null、合法值还是类型错误。
+/// 合成的 `Optional` 解码会把 missing 与 null 混为一谈，截断的 200
+/// （如 `{"configured":true}`）就会被误判成权威匿名并清掉本地凭证。
+private enum IdentityField<Value: Sendable>: Sendable {
+    case missing
+    case null
+    case value(Value)
+    case malformed
+
+    var value: Value? {
+        if case .value(let value) = self { return value }
+        return nil
+    }
+}
+
 struct IdentityEnvelope: Decodable, Sendable {
     let configured: Bool?
     let identity: Bool?
     let user: AuthUser?
+
+    private let configuredField: IdentityField<Bool>
+    private let identityField: IdentityField<Bool>
+    private let userField: IdentityField<AuthUser>
+
+    private enum CodingKeys: String, CodingKey {
+        case configured
+        case identity
+        case user
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        configuredField = Self.field(Bool.self, .configured, from: container)
+        identityField = Self.field(Bool.self, .identity, from: container)
+        userField = Self.field(AuthUser.self, .user, from: container)
+        configured = configuredField.value
+        identity = identityField.value
+        user = userField.value
+    }
+
+    private static func field<Value: Decodable>(
+        _ type: Value.Type,
+        _ key: CodingKeys,
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) -> IdentityField<Value> {
+        guard container.contains(key) else { return .missing }
+        if (try? container.decodeNil(forKey: key)) == true { return .null }
+        if let value = try? container.decode(Value.self, forKey: key) { return .value(value) }
+        return .malformed
+    }
 }
 
 /// `/api/auth/me?mode=identity` 的语义分类。真实服务端匿名响应是
 /// `{configured, user:null, ...}`（没有 `identity` 字段），登录响应有
-/// `{configured, identity:true, user:{...}}`。字段全 Optional 的 `{}` / 截断对象
-/// 不是权威匿名，不能用来清掉本地凭证。
+/// `{configured, identity:true, user:{...}}`。区分 missing / null 后：
+/// - 权威匿名：`configured` 是显式 Bool，`user` 显式 null，`identity` 缺省或显式 false；
+/// - 已登录：`configured` 是显式 Bool，`identity` 显式 true，`user` 是合法 AuthUser；
+/// - 其余（`{}`、缺 user 的 `{"configured":true}`、缺 identity/configured 的 user 对象、
+///   类型错误、自相矛盾）一律 `.invalid`，绝不能当成权威匿名清凭证。
 enum IdentityOutcome: Equatable, Sendable {
     case signedIn(AuthUser)
     case anonymous(configured: Bool)
@@ -121,13 +171,21 @@ enum IdentityOutcome: Equatable, Sendable {
 
 extension IdentityEnvelope {
     var outcome: IdentityOutcome {
-        if let user {
-            return identity == false ? .invalid : .signedIn(user)
+        guard case .value(let configured) = configuredField else { return .invalid }
+        switch userField {
+        case .missing, .malformed:
+            return .invalid
+        case .null:
+            switch identityField {
+            case .missing, .value(false):
+                return .anonymous(configured: configured)
+            case .value(true), .null, .malformed:
+                return .invalid
+            }
+        case .value(let user):
+            guard case .value(true) = identityField else { return .invalid }
+            return .signedIn(user)
         }
-        // user == nil：必须能确认 configured 字段且不是自相矛盾的 identity:true。
-        guard let configured else { return .invalid }
-        if identity == true { return .invalid }
-        return .anonymous(configured: configured)
     }
 }
 

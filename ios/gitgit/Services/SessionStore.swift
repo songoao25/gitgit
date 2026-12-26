@@ -115,8 +115,8 @@ final class SessionStore {
         isCheckingIdentity = true
         defer { isCheckingIdentity = false }
 
-        let gen = generation
-        vault.restoreIfNeeded(now: now())
+        // 从 Keychain 还原与代际读取在同一临界区完成，避免和并发轮换持久化交错。
+        let gen = api.sessionGate.restoreSessionIfNeeded(now: now())
         do {
             let response = try await api.identityWithCookies()
             // 迟到/被新流程取代的响应：直接丢弃，零副作用。
@@ -124,29 +124,27 @@ final class SessionStore {
                   provisionalLogin == nil, !isDeviceFlowActive else { return }
             switch response.value.outcome {
             case .signedIn(let user):
-                // 身份端点返回已登录时，代际仍当前才应用其 Set-Cookie（若有轮换/首次建立），
-                // 并要求提交后 jar 中确有有效会话 cookie，否则不冒充已登录。
-                _ = api.sessionGate.applyAuthResponseCookies(
+                // 代际 + 发送时凭证 CAS 通过才应用响应 Set-Cookie 并同步 Keychain；
+                // 提交后 jar 仍无有效会话则不当成已登录，保持原状态。
+                guard api.sessionGate.commitIdentitySignedIn(
+                    sent: response.requestCredentials,
                     setCookieHeaders: response.setCookieHeaders,
                     responseURL: response.responseURL,
-                    expectedGeneration: gen,
                     now: now()
-                )
-                guard api.cookieJar.sessionCookie(for: configuration.origin) != nil else {
+                ) else {
                     handleInvalidIdentity()
                     return
                 }
                 phase = .signedIn(user)
                 authConfigured = response.value.configured ?? authConfigured
                 identityError = nil
-                vault.saveFromJar()
             case .anonymous(let configured):
-                // 服务端权威匿名：清当前 origin 旧凭证，并推进代际使其他在途响应失效。
-                vault.clear()
+                // 服务端权威匿名：只有 jar 当前会话仍是发出时那一份才清 jar/Keychain
+                // 并推进代际；同代际并发的更新轮换不能被这个旧匿名响应抹掉。
+                guard api.sessionGate.clearSessionIfCurrent(sent: response.requestCredentials) else { return }
                 phase = .anonymous
                 authConfigured = configured
                 identityError = nil
-                _ = advanceGeneration()
             case .invalid:
                 handleInvalidIdentity()
             }
@@ -399,23 +397,24 @@ final class SessionStore {
                 deviceState = .failed("登录凭证已过期，请重新获取设备码。")
                 return
             }
-            guard api.sessionGate.commitConfirmedLogin(
+            switch api.sessionGate.commitConfirmedLogin(
                 expectedGeneration: gen,
                 pollSetCookieHeaders: provisional.pollSetCookieHeaders,
                 pollResponseURL: provisional.pollResponseURL,
                 confirmSetCookieHeaders: response.setCookieHeaders,
                 confirmResponseURL: response.responseURL,
                 now: now()
-            ) else { return }
-            guard let committed = api.cookieJar.sessionCookie(for: configuration.origin),
-                  !(committed.expiresAt.map { $0 <= now() } ?? false)
-            else {
+            ) {
+            case .rejectedStaleGeneration:
+                return
+            case .missingSession:
                 // 提交后 jar 仍无有效会话凭证：不显示已登录，清掉本次提交的残留。
-                api.cookieJar.clear(origin: configuration.origin)
                 provisionalLogin = nil
                 device = nil
                 deviceState = .failed("登录成功，但会话没有保存成功，请重试。")
                 return
+            case .committed:
+                break
             }
             phase = .signedIn(confirmed)
             authConfigured = response.value.configured ?? authConfigured
@@ -423,9 +422,6 @@ final class SessionStore {
             device = nil
             deviceState = .idle
             provisionalLogin = nil
-            vault.saveFromJar()
-            // 确认期间发出的匿名普通请求随代际推进失效。
-            _ = advanceGeneration()
         case .anonymous(let configured):
             // 权威匿名：cookie 没生效；provisional 从未进入主 jar，丢弃隔离副本即可。
             provisionalLogin = nil
@@ -471,20 +467,19 @@ final class SessionStore {
                 logoutError = "退出登录失败，请重试。"
                 return
             }
-            _ = api.sessionGate.applyAuthResponseCookies(
+            // 代际校验、jar/Keychain 清除与代际推进在同一临界区原子完成；
+            // 登出期间或之后到达的旧代际响应不能再写回凭证。
+            guard api.sessionGate.commitLogout(
+                expectedGeneration: gen,
                 setCookieHeaders: response.setCookieHeaders,
                 responseURL: response.responseURL,
-                expectedGeneration: gen,
                 now: now()
-            )
-            vault.clear()
+            ) else { return }
             phase = .anonymous
             identityError = nil
             logoutNotice = response.value.revokeFailed == true
                 ? "已退出本机登录；GitHub 授权撤销未得到确认，请稍后到 GitHub 设置中检查。"
                 : nil
-            // 登出成功后推进代际：登出期间发出的任何在途响应都不能再写回凭证。
-            _ = advanceGeneration()
         } catch is CancellationError {
             return
         } catch let error as APIError {

@@ -226,7 +226,7 @@ struct APIClient: Sendable {
         _ = sessionGate.applyAuthResponseCookies(
             setCookieHeaders: response.setCookieHeaders,
             responseURL: response.responseURL,
-            expectedGeneration: response.requestCredentials.generation
+            sent: response.requestCredentials
         )
         return response.value
     }
@@ -236,7 +236,7 @@ struct APIClient: Sendable {
         _ = sessionGate.applyAuthResponseCookies(
             setCookieHeaders: response.setCookieHeaders,
             responseURL: response.responseURL,
-            expectedGeneration: response.requestCredentials.generation
+            sent: response.requestCredentials
         )
         return response.value
     }
@@ -246,7 +246,7 @@ struct APIClient: Sendable {
         _ = sessionGate.applyAuthResponseCookies(
             setCookieHeaders: response.setCookieHeaders,
             responseURL: response.responseURL,
-            expectedGeneration: response.requestCredentials.generation
+            sent: response.requestCredentials
         )
         return response.value
     }
@@ -256,7 +256,7 @@ struct APIClient: Sendable {
         _ = sessionGate.applyAuthResponseCookies(
             setCookieHeaders: response.setCookieHeaders,
             responseURL: response.responseURL,
-            expectedGeneration: response.requestCredentials.generation
+            sent: response.requestCredentials
         )
         return response.value
     }

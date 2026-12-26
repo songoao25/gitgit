@@ -43,10 +43,11 @@ struct FeedView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Text("共 \(store.items.count) 个仓库 · 下拉刷新")
+                Text("共 \(store.items.count) 个仓库 · 更新于 \(GGFormat.updatedAt(store.lastUpdatedAt)) · 下拉刷新")
                     .font(.footnote)
                     .foregroundStyle(GGColor.muted)
                     .padding(.top, 8)
+                    .accessibilityIdentifier("feed.footer")
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)

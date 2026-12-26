@@ -162,9 +162,11 @@ final class RepoDecodingTests: XCTestCase {
         XCTAssertEqual(identity.user?.login, "octocat")
         XCTAssertEqual(identity.user?.id, 7)
         XCTAssertEqual(identity.user?.avatarURL?.absoluteString, "https://example.com/a.png")
+        XCTAssertEqual(identity.outcome, .signedIn(identity.user!))
 
         let anonymous = try decode(IdentityEnvelope.self, #"{"configured":true,"user":null}"#)
         XCTAssertNil(anonymous.user)
+        XCTAssertEqual(anonymous.outcome, .anonymous(configured: true))
 
         let start = try decode(DeviceStartResponse.self, """
         {"device_code":"device-1234567890","user_code":"ABCD-1234",
@@ -191,6 +193,61 @@ final class RepoDecodingTests: XCTestCase {
 
         let error = try decode(ErrorEnvelope.self, #"{"error":"expired_token"}"#)
         XCTAssertEqual(error.error, "expired_token")
+    }
+
+    /// 真实 me.js 最小合法样例与缺字段/类型错误/自相矛盾反例。
+    /// 截断 200 必须落到 `.invalid`，不能与权威匿名混为一谈。
+    func testIdentityEnvelopeStrictOutcomeMatrix() throws {
+        let signedIn = try decode(IdentityEnvelope.self, """
+        {"configured":true,"identity":true,"user":{"id":7,"login":"alice","avatar":"https://avatars.githubusercontent.com/u/7"}}
+        """)
+        let fullUser = try decode(AuthUser.self, #"{"id":7,"login":"alice","avatar":"https://avatars.githubusercontent.com/u/7"}"#)
+        XCTAssertEqual(signedIn.outcome, .signedIn(fullUser))
+
+        let minimalSignedIn = try decode(IdentityEnvelope.self, #"{"configured":true,"identity":true,"user":{"id":7,"login":"alice"}}"#)
+        let minimalUser = try decode(AuthUser.self, #"{"id":7,"login":"alice"}"#)
+        XCTAssertEqual(minimalSignedIn.outcome, .signedIn(minimalUser))
+
+        // 真实匿名 fast-path 形状（显式 user:null、没有 identity 字段），以及显式 identity:false 的兼容形状。
+        for json in [
+            #"{"configured":true,"user":null,"starred":[],"starred_ok":true}"#,
+            #"{"configured":true,"user":null}"#,
+            #"{"configured":true,"identity":false,"user":null}"#,
+            #"{"configured":false,"user":null}"#
+        ] {
+            let envelope = try decode(IdentityEnvelope.self, json)
+            XCTAssertEqual(envelope.outcome, .anonymous(configured: !json.contains("\"configured\":false")), "json=\(json)")
+        }
+
+        let invalidPayloads = [
+            "{}",
+            #"{"configured":true}"#,
+            #"{"configured":true,"identity":true}"#,
+            #"{"configured":true,"identity":false}"#,
+            #"{"user":null}"#,
+            #"{"identity":false,"user":null}"#,
+            #"{"configured":true,"identity":true,"user":null}"#,
+            #"{"configured":true,"identity":false,"user":{"id":7,"login":"alice"}}"#,
+            #"{"configured":"true","user":null}"#,
+            #"{"configured":1,"user":null}"#,
+            #"{"configured":true,"identity":"false","user":null}"#,
+            #"{"configured":true,"identity":null,"user":null}"#,
+            #"{"user":{"id":7,"login":"alice"}}"#,
+            #"{"configured":true,"user":{"id":7,"login":"alice"}}"#,
+            #"{"identity":true,"user":{"id":7,"login":"alice"}}"#,
+            #"{"configured":true,"identity":"true","user":{"id":7,"login":"alice"}}"#,
+            #"{"configured":true,"identity":true,"user":{"id":0,"login":"alice"}}"#,
+            #"{"configured":true,"identity":true,"user":{"id":7,"login":"bad login"}}"#,
+            #"{"configured":true,"identity":true,"user":{"id":7,"login":"alice","avatar":123}}"#,
+            #"{"configured":true,"identity":true,"user":{"id":"7","login":"alice"}}"#,
+            #"{"configured":true,"user":"alice"}"#,
+            #"{"configured":true,"user":[]}"#,
+            #"{"configured":null,"user":null}"#
+        ]
+        for json in invalidPayloads {
+            let envelope = try decode(IdentityEnvelope.self, json)
+            XCTAssertEqual(envelope.outcome, .invalid, "截断/畸形响应不能当权威匿名: \(json)")
+        }
     }
 
     func testCompactCount() {

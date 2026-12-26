@@ -66,6 +66,11 @@ struct SecurityKeychainStore: KeychainStore {
 /// 会话 cookie 的持久化层。不再使用全局 `HTTPCookieStorage.shared` 或固定
 /// keychain account：service 来自 `AppConfiguration.keychainNamespace`，account
 /// 包含 origin，restore 时逐项校验 origin/domain/path/Secure/HttpOnly。
+///
+/// 并发/原子性约定：生产路径里 restore / save / syncRotation / clear 都由
+/// `SessionGate` 在持有同一把锁时同步调用，和代际校验、jar 修改、响应 CAS 组成
+/// 一个临界区（不跨 await），因此旧代际不会在登出/新登录之后晚写或晚删 Keychain。
+/// 直接单线程调用这些方法只用于 `CookieVaultTests` / 诊断。
 final class CookieVault: Sendable {
     static let sessionCookieName = "__Host-gg_session"
 
@@ -156,9 +161,9 @@ final class CookieVault: Sendable {
         keychain.write(data, service: namespace, account: account)
     }
 
-    /// 非登录 API 的轮换 cookie 被当前代际 CAS 接受后调用：只有 keychain 里已经存在
-    /// 已确认会话快照（即用户已登录并持久化过）时才把新值同步进 keychain；
-    /// 未确认的 provisional cookie 不会进 jar，也不会触发落盘。
+    /// 非登录 API 的轮换 cookie 被当前代际 CAS 接受后由 `SessionGate` 在锁内调用：
+    /// 只有 keychain 里已经存在已确认会话快照（即用户已登录并持久化过）时才把新值
+    /// 同步进 keychain；未确认的 provisional cookie 不会进 jar，也不会触发落盘。
     func syncRotationFromJar() {
         guard keychain.read(service: namespace, account: account) != nil else { return }
         if jar.sessionCookie(for: origin) != nil {
