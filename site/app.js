@@ -3473,7 +3473,10 @@ function skeletonCard(hint) {
      existing clear-on-first-cards path keeps working. */
   const card = document.createElement("section");
   card.className = "card skeleton load-b-card";
-  card.setAttribute("aria-label", T.loading);
+  card.setAttribute("role", "status");
+  card.setAttribute("aria-live", "polite");
+  card.setAttribute("aria-busy", "true");
+  card.setAttribute("aria-label", hint || T.loading);
   card.innerHTML = `
     <div class="load-b" aria-hidden="true">
       <span class="load-b-brand">gitgit</span>
@@ -11838,7 +11841,13 @@ function renderNotifList() {
   const userMoved = () => authIntentGen !== bootIntent &&
     !(pending?.type === "following" && sheetOpen); /* login sheet is ours */
   const authP = loadAuth();
-  await Promise.race([authP, new Promise((r) => setTimeout(r, 6000))]);
+  /* #28 login return: auth retries can take ~14s; the 6s race
+     dropped the resume/toast on slow networks. When returning
+     from sign-in (or resuming a pending action) wait for the
+     verdict; plain cold start keeps the race so first paint
+     never hangs on auth. */
+  if (authParam || pending) await authP.catch(() => {});
+  else await Promise.race([authP, new Promise((r) => setTimeout(r, 6000))]);
   if (feedP) await Promise.race([feedP, new Promise((r) => setTimeout(r, 8000))]);
   if (profileP) await profileP.catch(() => {});
   /* v289 B2: auth landing re-renders settings; a review section
