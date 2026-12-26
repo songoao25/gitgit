@@ -7,6 +7,13 @@
  * this plugin neither duplicates nor bypasses that list.
  */
 
+import { appendFileSync, mkdirSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, sep } from 'node:path';
+
+import { createSelfUpdater, classifyRestart, selfUpdateDelayMs } from './lib/self-update.js';
+import { PACKAGE_DIR, UPDATE_REGISTRY_URL, compareSemver, packageVersion } from './lib/version.js';
+
 const SEARCH_ENDPOINT = 'https://gitgit.songsong.win/api/gh';
 const DEFAULT_LIMIT = 6;
 const MAX_LIMIT = 12;
@@ -144,6 +151,219 @@ export const gitgitSearchTool = {
  */
 export function apply(ctx) {
   ctx.effect(() => ctx.tools.register(gitgitSearchTool), 'dsh-gitgit: gitgit_search tool');
+
+  // ---------- 自更新（沿用底部信息栏插件的机制）----------
+  // 只替换 package.json files 声明的包内文件，不碰依赖树和 profile 配置。
+  // link: / 源码目录安装时关闭：自更新会改写用户的工作副本，那类安装用 git pull。
+  const SELF_UPDATE_ENABLED = process.env.DSH_GITGIT_SELF_UPDATE !== 'off' && isLoadedAsProfilePlugin();
+  const DATA_DIR = process.env.DSH_GITGIT_DATA_DIR || join(dshHomeDir(), 'dsh-gitgit');
+  let updatePageVisited = false;
+  let selfUpdater = null;
+  if (SELF_UPDATE_ENABLED) {
+    selfUpdater = createSelfUpdater({
+      packageDir: PACKAGE_DIR,
+      dataDir: DATA_DIR,
+      runningVersion: packageVersion(),
+      autoInstallAllowed: () => !updatePageVisited,
+      log: (message) => { try { console.warn('[dsh-gitgit] ' + message); } catch (error) { /* 日志失败无害 */ } },
+    });
+    selfUpdater.loadState();
+    const scheduleSelfUpdate = () => {
+      const timer = setTimeout(() => {
+        if (updatePageVisited) return;
+        selfUpdater.run().catch(() => { /* 状态已落盘，无需上抛 */ });
+      }, selfUpdateDelayMs(process.env));
+      if (timer && typeof timer.unref === 'function') timer.unref();
+      return () => clearTimeout(timer);
+    };
+    if (typeof ctx.effect === 'function') ctx.effect(scheduleSelfUpdate, 'dsh-gitgit: self update');
+    else scheduleSelfUpdate();
+  }
+
+  function selfUpdateState() {
+    if (selfUpdater) return selfUpdater.getState();
+    const current = packageVersion();
+    return {
+      autoUpdate: false, pendingVersion: null, holdVersion: null, updatedAt: null, lastError: null, lastCheckAt: null,
+      runningVersion: current, diskVersion: current, updated: false, disabled: true, lastErrorKind: null,
+    };
+  }
+
+  // 最新版读取：15 分钟内复用，失败 1 分钟后重试；失败不清掉已知版本。
+  const LATEST_TTL_MS = 15 * 60 * 1000;
+  const LATEST_RETRY_MS = 60 * 1000;
+  const latestCache = { value: null, expiresAt: 0, pending: null };
+  async function fetchLatestVersion() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(UPDATE_REGISTRY_URL, {
+        headers: { accept: 'application/json' },
+        signal: controller.signal,
+      });
+      if (!response.ok) return null;
+      const body = await response.json();
+      return body && typeof body.version === 'string' ? body.version : null;
+    } catch { return null; } finally { clearTimeout(timer); }
+  }
+  function latestVersion() {
+    const now = Date.now();
+    if (now < latestCache.expiresAt) return Promise.resolve(latestCache.value);
+    if (latestCache.pending) return latestCache.pending;
+    const pending = fetchLatestVersion().then((value) => {
+      if (value !== null) latestCache.value = value;
+      latestCache.expiresAt = Date.now() + (value !== null ? LATEST_TTL_MS : LATEST_RETRY_MS);
+      return latestCache.value;
+    }).finally(() => { latestCache.pending = null; });
+    latestCache.pending = pending;
+    return pending;
+  }
+
+  async function updateStatePayload() {
+    const state = selfUpdateState();
+    const latest = selfUpdater ? await latestVersion() : null;
+    const disk = state.diskVersion || packageVersion();
+    const delta = compareSemver(disk, state.runningVersion);
+    return Object.assign({}, state, {
+      latest,
+      available: !!latest && compareSemver(latest, disk) > 0,
+      pendingRestart: delta !== 0,
+      restartDirection: delta > 0 ? 'update' : (delta < 0 ? 'rollback' : null),
+      restartKind: classifyRestart({ diskVersion: disk, runningVersion: state.runningVersion, holdVersion: state.holdVersion }),
+    });
+  }
+
+  const ROUTE_PREFIX = '/_dsh/dsh-gitgit';
+  const ROUTES = {
+    getUpdateState: async () => updateStatePayload(),
+    checkUpdate: async () => {
+      if (selfUpdater) {
+        const state = await selfUpdater.run({ mode: 'check', manual: true });
+        if (state && typeof state.latest === 'string') {
+          latestCache.value = state.latest;
+          latestCache.expiresAt = Date.now() + LATEST_TTL_MS;
+        }
+      }
+      return updateStatePayload();
+    },
+    enterUpdatePage: async () => {
+      updatePageVisited = true;
+      return { deferredUntilRestart: true };
+    },
+    installUpdate: async (args) => {
+      if (selfUpdater) {
+        const force = !!(args && typeof args === 'object' && args.force === true);
+        const state = await selfUpdater.run({ mode: 'install', manual: true, force });
+        if (state && typeof state.latest === 'string') {
+          latestCache.value = state.latest;
+          latestCache.expiresAt = Date.now() + LATEST_TTL_MS;
+        }
+      }
+      return updateStatePayload();
+    },
+    setUpdateAuto: async (args) => {
+      if (selfUpdater) {
+        const enabled = !(args && args.enabled === false);
+        selfUpdater.setAutoUpdate(enabled);
+      }
+      return updateStatePayload();
+    },
+    rollbackUpdate: async () => {
+      const result = selfUpdater ? selfUpdater.rollback() : { restored: false, reason: 'disabled' };
+      return Object.assign({}, await updateStatePayload(), { rollback: result });
+    },
+  };
+  const POST_ONLY = new Set(['checkUpdate', 'enterUpdatePage', 'installUpdate', 'setUpdateAuto', 'rollbackUpdate']);
+
+  function readBody(req, maxBytes) {
+    return new Promise((resolve, reject) => {
+      const chunks = [];
+      let size = 0;
+      req.on('data', (chunk) => {
+        size += chunk.length;
+        if (size > maxBytes) {
+          const error = new Error('body too large');
+          error.status = 413;
+          reject(error);
+          req.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      req.on('error', reject);
+    });
+  }
+  function respond(res, status, payload) {
+    const body = JSON.stringify(payload);
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': Buffer.byteLength(body),
+      'Cache-Control': 'no-store',
+    });
+    res.end(body);
+  }
+
+  // 宿主 webServer 默认 required 准入：未认证请求在进入 handler 之前就被拦下（0.3.0-rc.5 起
+  // connection 的旧浏览器请求拒绝钩子已移除）。插件不自行判断 Origin/Host，也不声明 anonymous。
+  ctx.inject(['webServer'], (webCtx) => {
+    webCtx.effect(() => {
+      const dispose = webCtx.webServer.register({
+        kind: 'prefix',
+        path: ROUTE_PREFIX,
+        handler: async (req, res) => {
+          let method = '';
+          try {
+            const url = new URL(req.url || '/', 'http://localhost');
+            const path = url.pathname;
+            if (!path.startsWith(ROUTE_PREFIX + '/')) { respond(res, 404, { error: 'not found' }); return; }
+            method = decodeURIComponent(path.slice(ROUTE_PREFIX.length + 1));
+            const fn = Object.hasOwn(ROUTES, method) ? ROUTES[method] : null;
+            if (typeof fn !== 'function') { respond(res, 404, { error: 'unknown method: ' + method }); return; }
+            if (POST_ONLY.has(method) && req.method !== 'POST') { respond(res, 405, { error: 'mutating methods require POST' }); return; }
+            let args = {};
+            if (req.method === 'POST' || req.method === 'PUT') {
+              const raw = await readBody(req, 64 * 1024);
+              if (raw.length > 0) {
+                try { args = JSON.parse(raw); } catch { respond(res, 400, { error: 'invalid JSON body' }); return; }
+              }
+            }
+            const result = await fn(args);
+            respond(res, 200, result);
+          } catch (error) {
+            const status = (error && error.status) || 500;
+            if (status === 500) {
+              console.warn('[dsh-gitgit] RPC ' + (method || 'unknown') + ' failed: ' + String((error && error.stack) || error));
+              try {
+                mkdirSync(DATA_DIR, { recursive: true });
+                appendFileSync(join(DATA_DIR, 'rpc-errors.log'), JSON.stringify({ ts: Date.now(), method, message: String((error && error.message) || error), stack: String((error && error.stack) || error) }) + '\n');
+              } catch { /* diagnostic logging must never mask the RPC error */ }
+            }
+            if (res.headersSent) { res.destroy(error); return; }
+            respond(res, status, { error: status === 500 ? 'internal error' : String((error && error.message) || error) });
+          }
+        },
+      });
+      return () => { dispose(); };
+    }, 'dsh-gitgit: update routes');
+  });
+}
+
+function dshHomeDir() {
+  const configured = typeof process.env.DSH_HOME === 'string' ? process.env.DSH_HOME.trim() : '';
+  return configured.length > 0 ? configured : join(homedir(), '.dsh');
+}
+
+// 自更新只在包确实装进 profile 的 node_modules 时启用。link: 安装解析后落在用户仓库里，必须跳过。
+function isLoadedAsProfilePlugin() {
+  try {
+    const real = realpathSync(PACKAGE_DIR);
+    const profilesRoot = realpathSync(join(dshHomeDir(), 'profiles')) + sep;
+    if (process.platform === 'win32' || process.platform === 'darwin') {
+      return real.toLowerCase().startsWith(profilesRoot.toLowerCase());
+    }
+    return real.startsWith(profilesRoot);
+  } catch { return false; }
 }
 
 export const inject = ['tools'];

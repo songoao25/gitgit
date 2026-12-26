@@ -31,6 +31,8 @@
   "files": [
     "index.js",
     "client.js",
+    "lib/self-update.js",
+    "lib/version.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
