@@ -194,7 +194,7 @@ let calls = state.searchCalls;
 t += 60000;
 r = await sync(env, { now: t });
 check("no-change tick keeps revision 1", r.revision === 1 && r.freshChanged === false, JSON.stringify(r));
-check("no-change tick made 2 fresh + 1 harvest search", state.searchCalls - calls === 3, "calls " + (state.searchCalls - calls));
+check("no-change tick makes exactly 2 fresh searches (no discovery harvest)", state.searchCalls - calls === 2, "calls " + (state.searchCalls - calls));
 check("no-change tick refreshes checked_at", env._meta.row.checked_at === new Date(t).toISOString());
 
 /* 3. N -> N+1 fresh */

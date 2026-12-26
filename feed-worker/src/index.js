@@ -568,11 +568,10 @@ export async function sync(env, opts = {}) {
     last_error: stale ? (freshStale ? "fresh failed" : (pool.error || "pool failed")) : null,
   };
   await saveMeta(env, meta);
-  let harvest = null;
-  try {
-    harvest = await harvestStep(env, { pool_ids: meta.pool_ids }, prevRows, now);
-  } catch (e) { harvest = { error: String(e).slice(0, 120) }; }
-  return { ok: true, revision, poolChanged, freshChanged, stale, harvest };
+  /* v368 internet mode: per-user live pulls now fetch GitHub directly; no
+     scheduled build-up of a finite discovery stock. Keeps GitHub quota for
+     real user requests (and the two live fresh searches above). */
+  return { ok: true, revision, poolChanged, freshChanged, stale };
 }
 
 /* ---------- HTTP handlers ---------- */

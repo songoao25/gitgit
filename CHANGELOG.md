@@ -4,10 +4,10 @@
 
 ## 网页版 / Web
 
-### v368 · 2026-12-26
+### v371 · 2026-12-26
 
-一、互联网模式：下拉刷新、点当前频道或重载时，直接实时向 GitHub 搜索拉取下一批新项目；一批用完自动翻页/换查询，可以一直拉一直看；按星标排序的近期活跃/新建窗口过滤掉列表与代理垃圾仓，刷新每次都出新项目，不再停在「已是最新」。
-二、Internet mode: pull-to-refresh, active-channel tap and reload fetch the next batch straight from GitHub search live; when a page is used up it advances pages/queries and keeps going; stars-ranked recent active/new windows filter out list/proxy junk, so every pull brings new projects instead of an "up to date" dead end.
+一、加载圆圈真的转起来了：修正关键帧只写终点导致起止都成单位矩阵、圆环静止的问题；点侧边栏当前频道会立刻在顶部显示旋转圆环并隐藏旧回执，连续点击合并进同一轮刷新、不再互相取消；切频道时中间的加载圆环也持续旋转。
+二、The loading ring actually spins now: explicit 0°→360° keyframes replace the end-only frame that interpolated as identity; clicking the active sidebar channel immediately shows a spinning ring at the top, hides the old receipt, and rapid clicks join the in-flight refresh instead of cancelling; the loading ring on channel switches spins too.
 
 ### v363 · 2026-12-26
 
