@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v376",
+          "items": {
+            "zh": [
+              "备用入口使用验证码登录，星标列表可直接重新授权。"
+            ],
+            "en": [
+              "Use device sign-in on the mirror and reauthorize from star lists."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v375",
           "items": {
             "zh": [

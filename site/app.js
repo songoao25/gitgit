@@ -6046,8 +6046,9 @@ async function openStarLists(it) {
     if (!box?.isConnected) return;
     box.removeAttribute("aria-busy");
     box.innerHTML = e?.data?.error === "needs_reauth"
-      ? `<p>${T.starListsReauth}</p><div class="sheet-actions"><a class="btn github" href="/api/auth/login">${renewing ? T.reauthorize : T.loginBtn}</a></div>`
+      ? `<p>${T.starListsReauth}</p><div class="sheet-actions"><button class="btn github" data-reauthorize>${T.reauthorize}</button></div>`
       : `<p>${e?.status === 429 ? T.rateLimited : T.starListsLoadFail}</p>`;
+    box.querySelector("[data-reauthorize]")?.addEventListener("click", () => openLoginSheet(null, "reauthorize"));
     return;
   }
   if (!box?.isConnected) return;
@@ -6097,6 +6098,7 @@ async function openStarLists(it) {
 openLoginSheet._gen = 0;
 function openLoginSheet(it, type) {
   const renewing = type === "reauthorize";
+  const mirror = location.hostname === "gitgit.pages.dev";
   if (auth.user && !renewing) { closeSheet(); return; }
   const pendingText = !type || !it ? "" /* v203 null it must not crash sheet */
     : type === "fork" ? T.pendingFork(it.full_name)
@@ -6120,10 +6122,10 @@ function openLoginSheet(it, type) {
       ${auth.state !== "ready"
         ? `<button class="btn github" id="loginRetry" aria-busy="true">${T.loginLoading}</button>`
         : auth.configured
-          ? `<a class="btn github" href="/api/auth/login">${renewing ? T.reauthorize : T.loginBtn}</a>`
+          ? mirror ? "" : `<a class="btn github" href="/api/auth/login">${renewing ? T.reauthorize : T.loginBtn}</a>`
           : `<button class="btn github" id="loginRetry">${T.loginRetry}</button>`}
       ${auth.configured && auth.state === "ready"
-        ? `<button class="btn" id="loginDevice">${T.loginDevice}</button>` : ""}
+        ? `<button class="btn${mirror ? " github" : ""}" id="loginDevice">${T.loginDevice}</button>` : ""}
       ${inAppBrowser
         ? `<button class="btn" id="loginCopy">${T.loginCopyLink}</button>` : ""}
       ${location.hostname === "gitgit.songsong.win"
@@ -12361,7 +12363,9 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
     if (hit && !userMoved() && currentView === "home") openNewsPost(hit);
     else if (!userMoved()) toast(T.searchEmpty);
   }
-  if (!repoParam && !newsParam && !pending && homePath) { maybeShowGuide(); maybeShowFirstLoginGuide(); }
+  if (authParam === "mirror" && location.hostname === "gitgit.pages.dev" && !userMoved()) {
+    openLoginSheet(null, auth.user ? "reauthorize" : "home");
+  } else if (!repoParam && !newsParam && !pending && homePath) { maybeShowGuide(); maybeShowFirstLoginGuide(); }
   if (authParam === "ok" && !pending && confirmedUser()) toast(T.authOk); /* v199 URL/hint alone is not proof */
   else if (authParam === "ok" && !pending && !authNoticeShown && auth.state === "ready") toast(T.authErr);
   else if (authParam === "soon") toast(T.authSoon);
