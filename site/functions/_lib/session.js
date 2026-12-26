@@ -249,6 +249,8 @@ export async function makeSessionCookie(env,
 }
 
 export async function getSession(env, request) {
+  const bearer = bearerToken(request);
+  if (bearer) return sessionFromBearer(bearer);
   const value = readSessionCookie(request);
   if (!value) return null;
   const sess = await unsealJSON(env, "gitgit-session-v1", value);
@@ -275,6 +277,29 @@ export async function getSession(env, request) {
     token_exp: Number.isSafeInteger(sess.token_exp) ? sess.token_exp : undefined,
     scopes: Array.isArray(sess.scopes) && sess.scopes.length <= 32
       ? parseGrantScopes(sess.scopes) : undefined };
+}
+
+function bearerToken(request) {
+  const raw = request.headers.get("authorization") || "";
+  const m = raw.match(/^Bearer\s+([!-~]{10,512})$/i);
+  return m ? m[1] : "";
+}
+
+async function sessionFromBearer(token) {
+  const res = await ghFetch(token, "/user", { timeoutMs: 5000 });
+  if (!res.ok) return null;
+  const me = await res.json().catch(() => null);
+  if (typeof me?.login !== "string" ||
+      !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(me.login) ||
+      !Number.isSafeInteger(me.id) || me.id <= 0)
+    return null;
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    token, login: me.login, uid: me.id,
+    avatar: typeof me.avatar_url === "string" ? me.avatar_url : "",
+    iat: now, exp: now + 3600, orig_iat: now,
+    scopes: parseGrantScopes(res.headers.get("x-oauth-scopes") || ""),
+  };
 }
 
 /* v161 upstream-failure system: ghFetch NEVER throws. A GitHub
