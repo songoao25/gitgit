@@ -342,8 +342,46 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const body = await res.json();
   check("audit following empty contract unified",
     res.status === 200 && Array.isArray(body.items) && body.items.length === 0 &&
+    body.has_following === false &&
     body.partial === false && body.truncated === false &&
     body.rate_limited === false && body.retry_after === null);
+}
+
+/* v383 following client states: extract the real classifier from
+   app.js and run every outcome the 8089708501 fault injection
+   found collapsed — 403/422/429, partial/rate-limited empty, bad
+   data, and empty with vs without followed authors. */
+{
+  const { readFileSync } = await import("node:fs");
+  const appSrc = readFileSync(new URL("../site/app.js", import.meta.url), "utf8");
+  const start = appSrc.indexOf("function followingFeedState");
+  const end = appSrc.indexOf("function followingStateMessage");
+  check("following classifier extractable", start >= 0 && end > start);
+  const followingFeedState = new Function(
+    appSrc.slice(start, end) + "; return followingFeedState;")();
+  const kind = (status, data) => followingFeedState(status, data).kind;
+  check("following 401 is signed-out", kind(401, {}) === "signed-out");
+  check("following 403 is forbidden, not network", kind(403, {}) === "forbidden");
+  check("following 422 is upstream, not network", kind(422, {}) === "upstream");
+  check("following 502 is upstream", kind(502, {}) === "upstream");
+  const rate = followingFeedState(429, { rate_limited: true, retry_after: 17 });
+  check("following 429 keeps retry_after",
+    rate.kind === "rate-limited" && rate.retryAfter === 17);
+  check("following bad data is not empty success",
+    kind(200, {}) === "bad-data" && kind(200, { items: "x" }) === "bad-data");
+  check("following partial empty is not no-following",
+    kind(200, { items: [], partial: true, has_following: true }) === "partial-empty");
+  check("following rate-limited empty is not no-following",
+    kind(200, { items: [], rate_limited: true, retry_after: 9 }) === "partial-empty");
+  check("following empty without authors is no-following",
+    kind(200, { items: [], has_following: false, partial: false }) === "no-following");
+  check("following empty with authors is no-works",
+    kind(200, { items: [], has_following: true, partial: false }) === "no-works");
+  check("following empty from old server never claims no-following",
+    kind(200, { items: [], partial: false }) === "no-works");
+  const some = followingFeedState(200, { items: [{ full_name: "a/b" }], partial: true });
+  check("following items keep partial flag",
+    some.kind === "items" && some.partial === true);
 }
 
 /* #51 qualifier-only OR is a real GitHub 422: boolean operators apply
@@ -399,6 +437,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const following = await load(followingGet, "following-feed");
   check("following returns every sampled author, no qualifier OR",
     following.status === 200 && exactAuthors(following.body.items, authors.slice(0, 30)) &&
+    following.body.has_following === true &&
     following.body.partial === false && following.body.truncated === true);
   const live = await load(liveGet, "live-feed");
   const followed = live.body.items?.filter(item => item.source_label === "following");

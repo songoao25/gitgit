@@ -75,7 +75,7 @@ const STR = {
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
     translate: "译", translating: "翻译中…", showOriginal: "原文", showTranslation: "译文",
-    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", topChannels: "顶栏分区", topChannelsNote: "热门、关注、资讯固定显示，其余分区自由开关；手机顶栏横滑、桌面左侧栏同步", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentDraftHint: "先写下来，登录后发送", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", reviewLoad: "加载待审核", reviewEmpty: "没有待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，通过后公开显示", newsNoArticle: "全文未抓到，以下为摘要；完整内容见阅读原文", commentsTruncated: () => "更早的评论还没显示", followingPartial: "部分关注作者没刷出来，先看这些", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
+    translateFail: "没译出来，网络或翻译服务忙，再点一次试试", translateAuto: "已记住，以后自动翻译简介", trSettings: "自动翻译", trTarget: "目标语言", trZh: "中文", trEn: "English", trSystem: "跟随系统", trFollowUi: "跟随界面", trMark: "译文", recTitle: "推荐偏好", topChannels: "顶栏分区", topChannelsNote: "热门、关注、资讯固定显示，其余分区自由开关；手机顶栏横滑、桌面左侧栏同步", recExplore: "探索新领域", recFresh: "新鲜度", recPersonal: "按我的口味", recLow: "少", recStd: "标准", recHigh: "多", recReset: "重置口味记录", recNote: "口味只记在这台设备上，不上传。算法全开源，见仓库 ALGORITHM.md。", comments: "评论", commentPlaceholder: "说点什么…", commentSend: "发送", commentReply: "回复", commentEmpty: "还没有评论，来抢沙发", commentHeld: "已提交审核，通过后显示", commentRate: "发太快了，稍等一下", commentReport: "举报", commentReported: "已举报，谢谢", commentDelete: "删除", commentLogin: "登录后评论", commentDraftHint: "先写下来，登录后发送", commentFail: "没发出去，再试一次", replyTo: (u) => `回复 @${u}`, reviewTitle: "待审核评论", reviewLoad: "加载待审核", reviewEmpty: "没有待审核评论", newsTag: "资讯", newsImage: "资讯配图", newsBody: "正文", newsLoading: "正在加载全文…", readOriginal: "阅读原文", newsEmpty: "资讯暂时没刷出来，稍后再试", reviewApprove: "通过", reviewReject: "拒绝", heldMine: "审核中，通过后公开显示", newsNoArticle: "全文未抓到，以下为摘要；完整内容见阅读原文", commentsTruncated: () => "更早的评论还没显示", followingPartial: "部分关注作者没刷出来，先看这些", followingNoWorks: "你关注的作者暂时没有可显示的新作，稍后再刷", followingPartialEmpty: "部分关注作者没刷出来，暂时没有可显示的新作", followingForbidden: "GitHub 没允许读取关注列表，重新登录授权后再试", followingUpstream: "关注列表没刷出来，GitHub 那边出了问题，稍后再试", followingBadData: "关注列表返回的数据不对，稍后再试", followingRate: (s) => s > 0 ? `GitHub 限流了，约 ${s} 秒后再试` : "GitHub 限流了，过一会儿再试", revokeFailed: "已退出本站，但 GitHub 授权没撤掉，去 GitHub 设置里手动撤销",
     addHome: "添加到主屏幕", addHomeShort: "装到桌面",
     addHomeBody: "gitgit 是网页版，把它添加到手机主屏幕，图标和打开方式就和 App 一样，还不占存储。安卓也可以直接装下面的官方 APK。",
     apkTitle: "gitgit 安卓 APK（官方）",
@@ -159,7 +159,7 @@ const STR = {
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
     translate: "Translate", translating: "Translating…", showOriginal: "Original", showTranslation: "Translation",
-    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", topChannels: "Top partitions", topChannelsNote: "Hot, Following and News always show; toggle the rest. Phone strip and desktop sidebar stay in sync", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentDraftHint: "Write now, sign in to post", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", reviewLoad: "Load queue", reviewEmpty: "No comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — public after approval", newsNoArticle: "Full text unavailable — summary below; see the original for the full article", commentsTruncated: () => "Earlier comments aren't shown yet", followingPartial: "Some followed authors failed to load", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
+    translateFail: "Translation failed — check your connection and tap again", translateAuto: "Saved — hooks will auto-translate", trSettings: "Auto-translate", trTarget: "Target language", trZh: "中文", trEn: "English", trSystem: "System", trFollowUi: "Match UI", trMark: "Translated", recTitle: "Recommendation", topChannels: "Top partitions", topChannelsNote: "Hot, Following and News always show; toggle the rest. Phone strip and desktop sidebar stay in sync", recExplore: "Explore new areas", recFresh: "Freshness", recPersonal: "Match my taste", recLow: "Less", recStd: "Standard", recHigh: "More", recReset: "Reset taste profile", recNote: "Taste is stored only on this device, never uploaded. The algorithm is fully open source — see ALGORITHM.md in the repo.", comments: "Comments", commentPlaceholder: "Say something…", commentSend: "Post", commentReply: "Reply", commentEmpty: "No comments yet — be the first", commentHeld: "Submitted for review", commentRate: "Too fast — wait a moment", commentReport: "Report", commentReported: "Reported, thanks", commentDelete: "Delete", commentLogin: "Sign in to comment", commentDraftHint: "Write now, sign in to post", commentFail: "Could not post, try again", replyTo: (u) => `Reply to @${u}`, reviewTitle: "Comments awaiting review", reviewLoad: "Load queue", reviewEmpty: "No comments awaiting review", newsTag: "News", newsImage: "News image", newsBody: "Article", newsLoading: "Loading full text…", readOriginal: "Read original", newsEmpty: "News unavailable right now", reviewApprove: "Approve", reviewReject: "Reject", heldMine: "In review — public after approval", newsNoArticle: "Full text unavailable — summary below; see the original for the full article", commentsTruncated: () => "Earlier comments aren't shown yet", followingPartial: "Some followed authors failed to load", followingNoWorks: "Authors you follow have nothing new to show right now", followingPartialEmpty: "Some followed authors failed to load and nothing is available to show", followingForbidden: "GitHub did not allow reading your following list — sign in again to re-authorize", followingUpstream: "Could not load your following feed — GitHub had a problem, try again later", followingBadData: "Your following feed returned unexpected data — try again later", followingRate: (s) => s > 0 ? `GitHub rate limit hit — try again in about ${s}s` : "GitHub rate limit hit — try again in a bit", revokeFailed: "Signed out here, but GitHub authorization was not revoked — revoke it in GitHub settings",
     addHome: "Add to Home Screen", addHomeShort: "Install",
     addHomeBody: "gitgit is a web app: add it to your home screen and it opens like an app, without taking storage. On Android you can also install the official APK below.",
     apkTitle: "gitgit Android APK (official)",
@@ -3583,7 +3583,37 @@ function skeletonCard(hint) {
     </div>`;
   return card;
 }
-function feedErrorCard() {
+/* v383 following states: one classifier for every following-feed
+   outcome so 403/422/429, partial, bad data and a truly empty
+   following list never collapse into "check your connection" or
+   "you follow nobody". Pure: tests extract and run it directly. */
+function followingFeedState(status, data) {
+  const retryAfter = Number.isFinite(data?.retry_after) && data.retry_after > 0
+    ? Math.ceil(data.retry_after) : 0;
+  if (status === 401) return { kind: "signed-out" };
+  if (status === 429 || (status < 200 || status >= 300) && data?.rate_limited === true)
+    return { kind: "rate-limited", retryAfter };
+  if (status === 403) return { kind: "forbidden" };
+  if (status < 200 || status >= 300) return { kind: "upstream" };
+  if (!Array.isArray(data?.items)) return { kind: "bad-data" };
+  if (data.items.length) return { kind: "items", partial: data.partial === true };
+  if (data.partial === true || data.rate_limited === true)
+    return { kind: "partial-empty", retryAfter };
+  if (data.has_following === false) return { kind: "no-following" };
+  /* has_following true, or an older server that does not say:
+     never claim the user follows nobody without the boolean. */
+  return { kind: "no-works" };
+}
+function followingStateMessage(state) {
+  if (state.kind === "rate-limited") return T.followingRate(state.retryAfter || 0);
+  if (state.kind === "forbidden") return T.followingForbidden;
+  if (state.kind === "bad-data") return T.followingBadData;
+  if (state.kind === "partial-empty") return T.followingPartialEmpty;
+  if (state.kind === "no-works") return T.followingNoWorks;
+  if (state.kind === "no-following") return T.followingEmpty;
+  return T.followingUpstream;
+}
+function feedErrorCard(message) {
   const card = document.createElement("section");
   /* v304 error joins B1: same brand/hint group, theme-token text
      (old error text was fixed white 75% — invisible on light) */
@@ -3591,7 +3621,7 @@ function feedErrorCard() {
   card.innerHTML = `
     <div class="load-b load-b-error" role="alert">
       <span class="load-b-brand" aria-hidden="true">gitgit</span>
-      <span class="load-b-hint load-b-error-hint">${esc(T.loadFail)}</span>
+      <span class="load-b-hint load-b-error-hint">${esc(message || T.loadFail)}</span>
       <button class="load-b-retry" type="button">${esc(T.retry)}</button>
     </div>`;
   card.querySelector(".load-b-retry").addEventListener("click", () => loadFeed(true));
@@ -5634,23 +5664,42 @@ async function loadFeed(reset, opts = {}) {
       const res = await fetchTimeout("/api/following-feed", {}, 9000);
       const data = await res.json().catch(() => ({}));
       if (bailIfStale()) return;
-      if (res.status === 401) { /* v254 #12 P1: standard cleanup */
+      /* v383: classify before rendering — permission, rate limit,
+         upstream, bad data, partial and empty are different states
+         with different copy; only a network throw is "check your
+         connection" (catch below, no userMessage). */
+      const fState = followingFeedState(res.status, data);
+      if (fState.kind === "signed-out") { /* v254 #12 P1: standard cleanup */
         sessionExpired(null, "following", true);
         followingLoginEmpty(); /* v287 A25 same empty state */
         loadOk = true; return true;
       }
-      if (!res.ok) throw new Error(data.error || "following failed");
+      if (fState.kind !== "items" && fState.kind !== "no-following" &&
+          fState.kind !== "no-works" && fState.kind !== "partial-empty") {
+        const err = new Error(data.error || "following failed");
+        err.userMessage = followingStateMessage(fState);
+        throw err;
+      }
       /* v198 truncated is internal cap state, never toasted */
-      if (data.partial) toast(T.followingPartial);
+      if (fState.partial) toast(T.followingPartial);
       page = 1;
       hasMore = false;
       items = (data.items || []).map(borrowFromPool).filter((it) =>
         !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
         !blockedAuthors.has(it.owner.toLowerCase()));
-      if (!items.length && reset) {
-        feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-        clearFeedCards(); feedEl.innerHTML = emptyState(ICONS.person, T.followingEmpty);
-        loadOk = true; return true; /* v203 */
+      if (!items.length) {
+        if (reset) {
+          /* Raw items existed but every one was filtered locally:
+             that is "nothing to show", never "you follow nobody". */
+          const emptyKind = fState.kind === "items" ? "no-works" : fState.kind;
+          feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
+          clearFeedCards();
+          feedEl.innerHTML = emptyState(ICONS.person,
+            followingStateMessage({ kind: emptyKind }),
+            emptyKind === "no-following" ? "" : T.retry, "followingRetry");
+          $("#followingRetry")?.addEventListener("click", () => loadFeed(true));
+        }
+        loadOk = true; return true; /* v203 empty is a result */
       }
     } else {
       /* v206 first paint never waits on supplements: auth echo,
@@ -5918,7 +5967,11 @@ async function loadFeed(reset, opts = {}) {
       if (keepCards) feedEl.querySelectorAll(".card[data-full]")
         .forEach((c) => rendered.add(c.dataset.full));
       feedEl.querySelectorAll(".skeleton").forEach((x) => x.remove());
-      if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(feedErrorCard());
+      /* v383 keep old cards on a failed refresh, but say why;
+         with no cards the error card carries the real reason. */
+      if (!feedEl.querySelector(".card[data-full]"))
+        feedEl.appendChild(feedErrorCard(e?.userMessage));
+      else if (e?.userMessage) toast(e.userMessage);
     }
   } finally {
     loadingFeed = false;
