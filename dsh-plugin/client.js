@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
     const NS = 'gitgit';
     const SITE_URL = 'https://gitgit.songsong.win/';
     const SITE_MIRROR = 'https://gitgit.pages.dev/';
-    const PLUGIN_VERSION = '0.2.1';
+    const PLUGIN_VERSION = '0.2.2';
     const CHANGELOG_URL = 'https://github.com/songoao25/gitgit/releases';
     const UPDATE_RPC_BASE = '/_dsh/dsh-gitgit';
     const PREFS_KEY = 'dsh-gitgit.prefs.v3';
