@@ -4,6 +4,31 @@
 
 ## 网页版 / Web
 
+### v363 · 2026-12-26
+
+一、实时刷新项目：新项目自动进入未读区，无需下拉；刷新回执只在真正检查完成后显示，实时源失败不再误报「暂无新项目」。
+二、Live project updates: new arrivals join the unread area automatically, no pull needed; refresh receipts wait for the real result and a failed source no longer reports no new projects.
+
+### v362 · 2026-12-26
+
+一、macOS 客户端首字母回退头像也是正圆了：头像图片加载失败时的 38×38 回退块在 WebKit 下不再缩成窄条。
+二、macOS client fallback avatar is a true circle too: the 38×38 initial block no longer collapses to a narrow strip in WebKit when the avatar image fails.
+
+### v360 · 2026-12-26
+
+一、桌面左下角账号头像恢复正圆：登录头像、未登录图标、加载占位统一 40×40，SVG 图标不再放大裁切。
+二、Desktop account avatar is a true circle again: avatar, sign-in icon and loading placeholder share one 40×40 box; the SVG icon no longer scales up or clips.
+
+### v359 · 2026-12-26
+
+一、推荐池停滞自愈、国内直连图片走同源代理、基础体验修复。
+二、Feed pool self-heal and CN direct media routing.
+
+### v358 · 2026-12-26
+
+一、横滑跟手更流畅：绘制合并到每帧一次、顶栏下划线从左缘跟随、不再偶发卡死钉住。
+二、Smoother channel swipe and topbar underline follow.
+
 ### v357 · 2026-12-25
 
 一、详情页可以把仓库存入 GitHub 星标列表；接口加限流和严格校验，只往列表里加、不会误删。

@@ -16,6 +16,7 @@
   - **浏览器启动**：用系统默认浏览器打开 gitgit，适合另开窗口或独立浏览器环境。
 - **插件设置页** — 「插件 → gitgit」统一管理四个入口开关、启动方式、自定义快捷键、网络线路（自动 / 国内通道 / 国际通道）、「现在打开 gitgit」「在主区沉浸打开」和「恢复默认」。DSH 新版本把插件配置放在插件自己的页面，不往系统设置里增加入口。
 - **gitgit_search 工具** — Agent 可以直接调用 gitgit 服务端的 `/api/gh` 搜索接口找仓库；搜索过滤在 gitgit 服务端完成，插件不复刻也不绕过词库。
+- **插件自更新** — 从 npm 正常装进 DSH profile 后，启动约 30 秒后自动检查并安装 npm 上更高的版本（手动模式只检查不安装）。只替换本插件自己的分发文件，先校验 sha512 与包身份、失败回滚；不执行 pnpm，不碰依赖树、profile 配置或聊天记录。设置页「版本与更新」可查看版本、检查更新、确认后安装、切换自动/手动更新、回滚上一版；替换完成后重启 DSH 生效。本地软链或源码目录安装不启用自更新。
 
 主区与原生右侧栏加载线上 `gitgit.songsong.win`，不复制、不打包静态镜像。主区加载失败时可直接改用 `gitgit.pages.dev` 备用入口重试；侧栏启动不可用时回退到系统浏览器。
 
@@ -53,12 +54,19 @@ dsh plugin --profile <profile> add ./dsh-gitgit-<版本>.tgz
 `https://gitgit.songsong.win/api/gh` 并带 gitgit 正常的 `x-gitgit-fetch` 头，返回每条结果的
 `full_name`、`url`、`stars`、`description`、`language`、`topics`、`updated_at`；没有结果时返回 0 条。
 
+## 自动发布与自更新
+
+- 推送到 `main` 且改动落在 `dsh-plugin/**` 时，`.github/workflows/publish-dsh-plugin.yml` 自动运行：先跑自更新测试，再确定下一个版本——`package.json` 比 npm 的 `latest` 新就直接使用，否则按补丁号自增（手动触发 `workflow_dispatch` 可选 patch / minor / major，或用 `verify_only` 只验证不发布）。随后自动提交版本号与 `client.js` 的版本常量，通过 npm Trusted Publishing（OIDC，无长期令牌）发布 `dsh-gitgit` 并打 `dsh-gitgit-v<版本>` 标签。版本提交带 `[skip ci]`，不会循环触发。
+- npm 端一次性前置条件：包所有者在 npmjs.com 的 `dsh-gitgit` → Settings → Trusted Publisher 配置 GitHub Actions：仓库 `songoao25/gitgit`，工作流 `publish-dsh-plugin.yml`，环境留空，允许 `npm publish`（等价 CLI：`npm trust github dsh-gitgit --file publish-dsh-plugin.yml --repo songoao25/gitgit --allow-publish`）。
+- 发布出的更高版本由自更新引擎在 DSH 启动约 30 秒后自动安装（如果打开过插件设置页，本次启动不替换；手动「检查更新」只检查，确认后才安装），重启 DSH 生效。
+
 ## 验收与开发
 
 - 真机验证记录与未验证边界：[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
-- `index.js` — Host 半：`gitgit_search`。
-- `client.js` — Client 半：入口、启动方式、侧栏/主区页面、插件配置区、快捷键。
-- 仓库根 `tests/dsh-plugin.mjs` 离线检查清单、本地化、图标、预览尺寸、启动模式、快捷键录制与宿主工具契约。
+- `index.js` — Host 半：`gitgit_search`、自更新调度与 `/_dsh/dsh-gitgit` RPC 路由。
+- `lib/self-update.js`、`lib/version.js` — 自更新引擎（版本比较、tarball 校验、备份替换与回滚）和版本身份。
+- `client.js` — Client 半：入口、启动方式、侧栏/主区页面、插件配置区（含「版本与更新」）、快捷键。
+- 仓库根 `tests/dsh-plugin-self-update.mjs` 覆盖自更新引擎与宿主路由；`tests/dsh-plugin.mjs` 是旧的插件清单检查。
 
 ## 边界
 
@@ -67,11 +75,13 @@ dsh plugin --profile <profile> add ./dsh-gitgit-<版本>.tgz
 - 原生侧栏 tab 与全屏/分栏、宽度调整能力由 DSH 右侧栏提供；它仍是 webview 容器，Cookie 存储边界以 DSH 文档为准。
 - 快捷键走 DSH 原生快捷键服务；macOS / Windows 桌面端由原生层录制和触发，Web 端可用组合受浏览器限制。
 - 搜索可用性与限流由 gitgit 服务端接口决定。
+- 自更新只在包装进 profile 的 `node_modules` 实体目录时启用；`link:` / 本地目录安装解析到工作副本，会跳过自更新，升级请用 `git pull` 或原安装命令。
+- 自更新从 npm registry 读取并下载新版本，发布新版本是升级生效的前提；替换安装后需重启 DSH 才会载入新代码。
 
 ## 开发
 
-- `index.js` — Host 半：`gitgit_search`。
-- `client.js` — Client 半：四个入口、插件页配置块、快捷键。
-- 仓库根 `tests/dsh-plugin.mjs` 有离线检查：清单、本地化、图标和搜索工具。
+- `lib/self-update.js`、`lib/version.js` — 自更新引擎与版本身份。
+- `.github/workflows/publish-dsh-plugin.yml` — 测试、版本号提交、Trusted Publishing 与标签。
+- `tests/dsh-plugin-self-update.mjs` — 自更新引擎、宿主路由与打包白名单检查。
 
 采用 [MITNC-1.0](LICENSE)（MIT + No Claude）许可：除 Anthropic, PBC 及其关联方外，任何人均可按 MIT 式条款使用。

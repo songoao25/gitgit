@@ -1,7 +1,11 @@
 name: Feed pool patrol
 
-# Fallback: if the hourly pool is >55 minutes stale (missed/failed
-# schedule), re-trigger the build. Cheap: one checkout + one API call.
+# Fallback: if the production same-origin pool (what users actually
+# receive) is >55 minutes stale, re-trigger the build. The freshness
+# signal is https://gitgit.songsong.win/feed.json (fetched no-cache with
+# a unique query), not the checkout file — the checkout file can be
+# fresh while production froze on an old Pages snapshot (issue #28
+# 2026-12-26). Cheap: one checkout + one production fetch + one API call.
 # 55, not 70 (v175 phase-lock): the Muse hourly check runs at :20
 # Beijing and the pool it dispatched lands ~:22, so the next check
 # always sees age ~58min. A 70min threshold skipped that check and
@@ -34,37 +38,71 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # v193 patrol never pushes
-      - name: Check pool age and re-trigger if stale
+      - name: Check production feed age and re-trigger if stale
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCE: ${{ inputs.force }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, time, urllib.request
           from datetime import datetime, timezone
-          # v183: bad JSON / missing generated_at / non-dict payload
-          # must dispatch, not crash — the old code referenced `d`
-          # in the print below even when json.load had raised.
-          d = {}
           force = os.environ.get("FORCE", "").lower() == "true"
+
+          def age_of(raw_text, label):
+              """(age_min, dict) — bad JSON / missing generated_at /
+              non-dict payload / tiny items all degrade to 999 (stale)
+              so the patrol dispatches instead of crashing. Future
+              stamps (>5min ahead) also count as stale, not fresh."""
+              d = {}
+              age_min = 999
+              try:
+                  loaded = json.loads(raw_text)
+                  if not isinstance(loaded, dict):
+                      raise ValueError("feed is not an object")
+                  d = loaded
+                  gen_raw = d.get("generated_at")
+                  if not gen_raw:
+                      raise ValueError("feed missing generated_at")
+                  gen = datetime.fromisoformat(str(gen_raw).replace("Z", "+00:00"))
+                  if gen.tzinfo is None:
+                      gen = gen.replace(tzinfo=timezone.utc)
+                  age_min = (datetime.now(timezone.utc) - gen).total_seconds() / 60
+                  if age_min < -5:
+                      age_min = 999
+                  if not isinstance(d.get("items"), list) or len(d["items"]) < 50:
+                      print(f"{label} items missing/tiny"); age_min = 999
+              except Exception as e:
+                  print(f"{label} unreadable, dispatching: {e}")
+              return age_min, d
+
+          # checkout file is only a diagnostic now (build freshness).
+          # The acceptance signal is the production same-origin URL —
+          # the bytes users actually receive — not the repo file.
           try:
-              loaded = json.load(open("site/feed.json"))
-              if not isinstance(loaded, dict): raise ValueError("feed.json is not an object")
-              d = loaded
-              gen_raw = d.get("generated_at")
-              if not gen_raw: raise ValueError("feed.json missing generated_at")
-              gen = datetime.fromisoformat(str(gen_raw).replace("Z", "+00:00"))
-              if gen.tzinfo is None: gen = gen.replace(tzinfo=timezone.utc)
-              age_min = (datetime.now(timezone.utc) - gen).total_seconds() / 60
-              if age_min < -5: age_min = 999  # v181 future stamp must not suppress patrol
-              if not isinstance(d.get("items"), list) or len(d["items"]) < 50:
-                  print("pool items missing/tiny, dispatching"); age_min = 999
+              with open("site/feed.json", encoding="utf-8") as f:
+                  checkout_age, checkout_d = age_of(f.read(), "checkout")
           except Exception as e:
-              print("pool unreadable, dispatching:", e); age_min = 999
-          items = d.get("items") if isinstance(d.get("items"), list) else []
-          print(f"pool generated_at={d.get('generated_at')} age={age_min:.0f}min items={len(items)} force={force}")
-          if age_min <= 55 and not force:
-              print("fresh enough, no action")
+              print("checkout unreadable:", e); checkout_age, checkout_d = 999, {}
+
+          prod_url = ("https://gitgit.songsong.win/feed.json?_patrol="
+                      + str(int(time.time() * 1000)))  # unique -> bypass edge cache
+          prod_age, prod_d = 999, {}
+          try:
+              req = urllib.request.Request(prod_url, headers={
+                  "Cache-Control": "no-cache",
+                  "User-Agent": "gitgit-feed-patrol/1.0"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  prod_age, prod_d = age_of(r.read().decode("utf-8", "replace"),
+                                            "production")
+          except Exception as e:
+              print("production fetch failed, dispatching:", e)
+
+          prod_items = (len(prod_d["items"]) if isinstance(prod_d.get("items"), list) else 0)
+          print(f"production generated_at={prod_d.get('generated_at')} "
+                f"age={prod_age:.0f}min items={prod_items} | "
+                f"checkout age={checkout_age:.0f}min force={force}")
+          if prod_age <= 55 and not force:
+              print("production fresh enough, no action")
               raise SystemExit(0)
           # v181 do not queue a second full build behind a running one
           runs = urllib.request.Request(
@@ -80,7 +118,7 @@ jobs:
                   # v193 heartbeat: >120min stale is an ALERT, not a
                   # green patrol — encode the OPS 2h threshold here,
                   # not only in the external Muse cron.
-                  raise SystemExit(1 if age_min > 120 and not force else 0)
+                  raise SystemExit(1 if prod_age > 120 and not force else 0)
           except SystemExit: raise
           except Exception as e: print("runs check failed, dispatching anyway:", e)
           # v183 force passthrough: a forced patrol dispatch must
@@ -93,7 +131,7 @@ jobs:
                        "Accept": "application/vnd.github+json"})
           with urllib.request.urlopen(req) as r:
               print("dispatch status", r.status)
-          if age_min > 120 and not force:
-              print(f"ALERT pool age {age_min:.0f}min > 120min heartbeat threshold")
+          if prod_age > 120 and not force:
+              print(f"ALERT production pool age {prod_age:.0f}min > 120min heartbeat threshold")
               raise SystemExit(1)
           PY

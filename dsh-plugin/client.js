@@ -24,6 +24,7 @@ window.__ModuleLoader__.load({
     const SITE_MIRROR = 'https://gitgit.pages.dev/';
     const PLUGIN_VERSION = '0.2.1';
     const CHANGELOG_URL = 'https://github.com/songoao25/gitgit/releases';
+    const UPDATE_RPC_BASE = '/_dsh/dsh-gitgit';
     const PREFS_KEY = 'dsh-gitgit.prefs.v3';
     const LEGACY_PREFS_KEYS = ['dsh-gitgit.prefs.v2', 'dsh-gitgit.prefs.v1'];
     const COMMAND_ID = 'gitgit.open';
@@ -77,6 +78,51 @@ window.__ModuleLoader__.load({
       'command.open': '打开 gitgit',
       'command.disabled': 'gitgit 快捷键已在插件设置中关闭',
       'command.noSession': '先打开一个会话',
+      "ui.versionAndUpdateTitle": "版本与更新",
+      "ui.versionAndUpdateDesc": "更新只替换插件自己的程序文件，设置不受影响。",
+      "ui.versionUnavailable": "当前运行的 DSH 还没载入这一版插件的更新功能，所以这里暂时只显示这一行。重启 DSH 后，下面就会出现当前版本、更新方式与「检查更新」。",
+      "ui.versionRunning": "运行中版本 {version}",
+      "ui.versionLatest": "最新版本 {version}",
+      "ui.versionLastCheck": "上次检查：{time}",
+      "ui.versionUnknown": "未知",
+      "ui.timeJustNow": "刚刚",
+      "ui.timeMinutesAgo": "{n} 分钟前",
+      "ui.timeHoursAgo": "{n} 小时前",
+      "ui.timeDaysAgo": "{n} 天前",
+      "ui.autoUpdateTitle": "更新方式",
+      "ui.updateModeAutoDesc": "启动 DSH 时自动检查并安装。使用中手动检查到新版后，确认才会更新。",
+      "ui.updateModeManualDesc": "启动时不自动安装。使用中手动检查到新版后，确认才会更新。",
+      "ui.updateModeAuto": "自动更新",
+      "ui.updateModeManual": "手动更新",
+      "ui.updateConfirm": "发现新版本 {version}。现在更新插件吗？更新后需重启 DSH 才会生效。",
+      "ui.updateCheckNow": "检查更新",
+      "ui.updateChecking": "检查中…",
+      "ui.updateInstallNow": "更新到 {version}",
+      "ui.updateInstalling": "正在更新到 {version}…",
+      "ui.updateAvailableNow": "发现新版本 {version}，现在可以更新。",
+      "ui.updateRollbackFailed": "回滚没成功，本机没有可用的备份。你可以到插件页卸载后重装。",
+      "ui.updateHostOutdated": "这次动作没有执行：当前运行的 DSH 还带着旧版本的更新逻辑，重启 DSH 之后按钮就好用了。",
+      "ui.updateUpToDate": "已是最新版本。",
+      "ui.updateDisabled": "当前环境不支持自动更新",
+      "ui.updateDisabledWhy": "自动更新只在插件装进 DSH 插件目录后可用。这一份是从源码或链接装进来的，升级请用原来的命令。",
+      "ui.updatePendingRestart": "已更新到 {version}，重启 DSH 后生效。",
+      "ui.updateFailed": "上次更新没成功",
+      "ui.updateFallbackWhy": "万一新版有问题，可以退回上一版。",
+      "ui.updateHoldWhy": "这个版本被你暂缓过，不会自己装回来。",
+      "ui.updateErrorIncompleteDownload": "更新包没下完整（网络中途断了），这次已放弃，你现在用的版本没受影响。",
+      "ui.updateErrorIntegrityMismatch": "更新包没通过安全校验，这次已放弃，你现在用的版本没受影响。",
+      "ui.updateErrorDownloadFailed": "连不上更新服务器，稍后再试。",
+      "ui.updateErrorTooLarge": "更新包大得反常，出于安全已放弃。",
+      "ui.updateErrorPayloadMismatch": "更新包的内容和版本号对不上，已放弃。",
+      "ui.updateErrorPayloadUnsafe": "更新包里出现了不该有的文件路径，已放弃。",
+      "ui.updateErrorCheckFailed": "检查更新没成功，可能是网络问题。",
+      "ui.updateErrorUnknown": "更新没成功，详细原因记在更新日志里。",
+      "ui.updateRollback": "回滚到上一版",
+      "ui.updateRolledBack": "已回滚到上一版 {version}。",
+      "ui.updateDowngradePending": "磁盘上的版本 {version} 比正在运行的 {running} 旧，重启 DSH 后会回到 {version}。",
+      "ui.updateHeld": "新版 {version} 已被你暂缓，不会自动装回来。",
+      "ui.updateAllowHeld": "允许更新到 {version}",
+      "ui.updateRetry": "重试",
     };
     const en = {
       'action.open': 'Open gitgit',
@@ -127,6 +173,51 @@ window.__ModuleLoader__.load({
       'command.open': 'Open gitgit',
       'command.disabled': 'The gitgit shortcut is turned off in the plugin settings',
       'command.noSession': 'Open a Conversation first',
+      "ui.versionAndUpdateTitle": "Version and updates",
+      "ui.versionAndUpdateDesc": "Updates replace only the plugin's own files; settings are untouched.",
+      "ui.versionUnavailable": "The DSH currently running has not loaded this version of the plugin yet, so only this line can be shown here. Restart DSH and the running version, the update mode and the check button will appear.",
+      "ui.versionRunning": "Running version {version}",
+      "ui.versionLatest": "Latest version {version}",
+      "ui.versionLastCheck": "Last checked {time}",
+      "ui.versionUnknown": "Unknown",
+      "ui.timeJustNow": "just now",
+      "ui.timeMinutesAgo": "{n} min ago",
+      "ui.timeHoursAgo": "{n} h ago",
+      "ui.timeDaysAgo": "{n} d ago",
+      "ui.autoUpdateTitle": "Update method",
+      "ui.updateModeAutoDesc": "Checks and installs when DSH starts. During use, a manual check asks before installing.",
+      "ui.updateModeManualDesc": "Does not install at startup. During use, a manual check asks before installing.",
+      "ui.updateModeAuto": "Automatic updates",
+      "ui.updateModeManual": "Manual updates",
+      "ui.updateConfirm": "Version {version} is available. Update the plugin now? Restart DSH to apply it.",
+      "ui.updateCheckNow": "Check now",
+      "ui.updateChecking": "Checking…",
+      "ui.updateInstallNow": "Update to {version}",
+      "ui.updateInstalling": "Updating to {version}…",
+      "ui.updateAvailableNow": "Version {version} is ready; you can update now.",
+      "ui.updateRollbackFailed": "The rollback did not succeed because no usable backup exists. Uninstall and reinstall from the plugins page instead.",
+      "ui.updateHostOutdated": "This action did not run: the DSH now running still carries the old update logic. Restart DSH and the button will work.",
+      "ui.updateUpToDate": "Up to date.",
+      "ui.updateDisabled": "Automatic updates are unavailable here",
+      "ui.updateDisabledWhy": "Automatic updates need the plugin installed into the DSH plugin directory. This copy came from a source checkout or a link, so use the original update command.",
+      "ui.updatePendingRestart": "Updated to {version}. Restart DSH to activate.",
+      "ui.updateFailed": "The last update did not succeed",
+      "ui.updateFallbackWhy": "If the new version misbehaves, you can go back to the previous one.",
+      "ui.updateHoldWhy": "You held this version back, so it will not be installed automatically.",
+      "ui.updateErrorIncompleteDownload": "The download was incomplete (the connection dropped). This update was abandoned and the version you have is untouched.",
+      "ui.updateErrorIntegrityMismatch": "The update package failed its safety check, so it was abandoned. The version you have is untouched.",
+      "ui.updateErrorDownloadFailed": "Could not reach the update server. Try again later.",
+      "ui.updateErrorTooLarge": "The update package was unusually large, so it was abandoned.",
+      "ui.updateErrorPayloadMismatch": "The update package did not match its version number, so it was abandoned.",
+      "ui.updateErrorPayloadUnsafe": "The update package contained an unexpected file path, so it was abandoned.",
+      "ui.updateErrorCheckFailed": "The version check did not succeed, possibly a network problem.",
+      "ui.updateErrorUnknown": "The update did not succeed. Details are in the update log.",
+      "ui.updateRollback": "Roll back to previous version",
+      "ui.updateRolledBack": "Rolled back to the previous version {version}.",
+      "ui.updateDowngradePending": "The installed version {version} is older than the running version {running}. Restart DSH to go back to {version}.",
+      "ui.updateHeld": "Version {version} is held back and will not be installed automatically.",
+      "ui.updateAllowHeld": "Allow updating to {version}",
+      "ui.updateRetry": "Retry",
     };
 
     const de = {
@@ -178,6 +269,51 @@ window.__ModuleLoader__.load({
       'command.open': "gitgit öffnen",
       'command.disabled': "Das gitgit-Tastenkürzel ist in den Plugin-Einstellungen deaktiviert",
       'command.noSession': "Zuerst eine Unterhaltung öffnen",
+      "ui.versionAndUpdateTitle": "Version und Updates",
+      "ui.versionAndUpdateDesc": "Updates ersetzen nur die eigenen Plugin-Dateien; Einstellungen bleiben erhalten.",
+      "ui.versionUnavailable": "Das laufende DSH hat diese Plugin-Version noch nicht geladen, daher erscheint hier nur diese Zeile. DSH neu starten, um die aktive Version, den Updatemodus und die Prüfschaltfläche zu sehen.",
+      "ui.versionRunning": "Aktive Version {version}",
+      "ui.versionLatest": "Neueste Version {version}",
+      "ui.versionLastCheck": "Zuletzt geprüft {time}",
+      "ui.versionUnknown": "Unbekannt",
+      "ui.timeJustNow": "gerade eben",
+      "ui.timeMinutesAgo": "vor {n} Min.",
+      "ui.timeHoursAgo": "vor {n} Std.",
+      "ui.timeDaysAgo": "vor {n} Tagen",
+      "ui.autoUpdateTitle": "Updatemethode",
+      "ui.updateModeAutoDesc": "Prüft und installiert beim Start von DSH. Während der Nutzung fragt eine manuelle Prüfung vor der Installation nach.",
+      "ui.updateModeManualDesc": "Installiert nicht beim Start. Während der Nutzung fragt eine manuelle Prüfung vor der Installation nach.",
+      "ui.updateModeAuto": "Automatische Updates",
+      "ui.updateModeManual": "Manuelle Updates",
+      "ui.updateConfirm": "Version {version} ist verfügbar. Plugin jetzt aktualisieren? DSH neu starten, um sie zu aktivieren.",
+      "ui.updateCheckNow": "Jetzt prüfen",
+      "ui.updateChecking": "Wird geprüft…",
+      "ui.updateInstallNow": "Auf {version} aktualisieren",
+      "ui.updateInstalling": "Wird auf {version} aktualisiert…",
+      "ui.updateAvailableNow": "Version {version} ist bereit; sie kann jetzt installiert werden.",
+      "ui.updateRollbackFailed": "Die Wiederherstellung ist fehlgeschlagen, da keine nutzbare Sicherung vorhanden ist. Auf der Plugin-Seite deinstallieren und neu installieren.",
+      "ui.updateHostOutdated": "Diese Aktion wurde nicht ausgeführt: Das laufende DSH nutzt noch die alte Updatelogik. DSH neu starten, damit die Schaltfläche funktioniert.",
+      "ui.updateUpToDate": "Aktuell.",
+      "ui.updateDisabled": "Automatische Updates sind hier nicht verfügbar",
+      "ui.updateDisabledWhy": "Automatische Updates benötigen eine Installation im DSH-Pluginverzeichnis. Diese Kopie stammt aus einem Quellcodeverzeichnis oder einer Verknüpfung; den ursprünglichen Updatebefehl verwenden.",
+      "ui.updatePendingRestart": "Auf {version} aktualisiert. DSH zur Aktivierung neu starten.",
+      "ui.updateFailed": "Das letzte Update ist fehlgeschlagen",
+      "ui.updateFallbackWhy": "Falls die neue Version Probleme verursacht, kann die vorherige wiederhergestellt werden.",
+      "ui.updateHoldWhy": "Diese Version wurde von dir zurückgehalten und wird nicht automatisch installiert.",
+      "ui.updateErrorIncompleteDownload": "Der Download war unvollständig (Verbindung unterbrochen). Das Update wurde abgebrochen; die vorhandene Version bleibt unverändert.",
+      "ui.updateErrorIntegrityMismatch": "Das Updatepaket hat die Sicherheitsprüfung nicht bestanden und wurde verworfen. Die vorhandene Version bleibt unverändert.",
+      "ui.updateErrorDownloadFailed": "Updateserver nicht erreichbar. Bitte später erneut versuchen.",
+      "ui.updateErrorTooLarge": "Das Updatepaket war ungewöhnlich groß und wurde verworfen.",
+      "ui.updateErrorPayloadMismatch": "Das Updatepaket passte nicht zur Versionsnummer und wurde verworfen.",
+      "ui.updateErrorPayloadUnsafe": "Das Updatepaket enthielt einen unerwarteten Dateipfad und wurde verworfen.",
+      "ui.updateErrorCheckFailed": "Die Versionsprüfung ist fehlgeschlagen, möglicherweise wegen eines Netzwerkproblems.",
+      "ui.updateErrorUnknown": "Das Update ist fehlgeschlagen. Details stehen im Updateprotokoll.",
+      "ui.updateRollback": "Vorherige Version wiederherstellen",
+      "ui.updateRolledBack": "Vorherige Version {version} wiederhergestellt.",
+      "ui.updateDowngradePending": "Die Version auf der Festplatte {version} ist älter als die laufende Version {running}. Starten Sie DSH neu, um zu {version} zurückzukehren.",
+      "ui.updateHeld": "Version {version} wird zurückgehalten und nicht automatisch installiert.",
+      "ui.updateAllowHeld": "Update auf {version} erlauben",
+      "ui.updateRetry": "Erneut versuchen",
     };
     const es = {
       'action.open': "Abrir gitgit",
@@ -228,6 +364,51 @@ window.__ModuleLoader__.load({
       'command.open': "Abrir gitgit",
       'command.disabled': "El atajo de gitgit está desactivado en los ajustes del plugin",
       'command.noSession': "Abre primero una conversación",
+      "ui.versionAndUpdateTitle": "Versiones y actualizaciones",
+      "ui.versionAndUpdateDesc": "Las actualizaciones solo sustituyen los archivos del plugin; los ajustes no se modifican.",
+      "ui.versionUnavailable": "El DSH en ejecución aún no ha cargado esta versión del plugin, por lo que solo se muestra esta línea. Reinicia DSH para ver la versión activa, el modo de actualización y el botón de comprobación.",
+      "ui.versionRunning": "Versión activa {version}",
+      "ui.versionLatest": "Última versión {version}",
+      "ui.versionLastCheck": "Última comprobación {time}",
+      "ui.versionUnknown": "Desconocida",
+      "ui.timeJustNow": "ahora mismo",
+      "ui.timeMinutesAgo": "hace {n} min",
+      "ui.timeHoursAgo": "hace {n} h",
+      "ui.timeDaysAgo": "hace {n} días",
+      "ui.autoUpdateTitle": "Método de actualización",
+      "ui.updateModeAutoDesc": "Comprueba e instala al iniciar DSH. Durante el uso, la comprobación manual pide confirmación antes de instalar.",
+      "ui.updateModeManualDesc": "No instala al iniciar. Durante el uso, la comprobación manual pide confirmación antes de instalar.",
+      "ui.updateModeAuto": "Actualizaciones automáticas",
+      "ui.updateModeManual": "Actualizaciones manuales",
+      "ui.updateConfirm": "La versión {version} está disponible. ¿Actualizar el plugin ahora? Reinicia DSH para aplicarla.",
+      "ui.updateCheckNow": "Comprobar ahora",
+      "ui.updateChecking": "Comprobando…",
+      "ui.updateInstallNow": "Actualizar a {version}",
+      "ui.updateInstalling": "Actualizando a {version}…",
+      "ui.updateAvailableNow": "La versión {version} está lista; puedes actualizar ahora.",
+      "ui.updateRollbackFailed": "No se pudo volver a la versión anterior porque no hay una copia de seguridad utilizable. Desinstala y reinstala desde la página de plugins.",
+      "ui.updateHostOutdated": "No se ejecutó esta acción: el DSH en ejecución aún usa la lógica de actualización antigua. Reinicia DSH para que funcione el botón.",
+      "ui.updateUpToDate": "Está actualizado.",
+      "ui.updateDisabled": "Las actualizaciones automáticas no están disponibles aquí",
+      "ui.updateDisabledWhy": "Las actualizaciones automáticas requieren instalar el plugin en el directorio de plugins de DSH. Esta copia viene del código fuente o de un enlace; usa el comando de actualización original.",
+      "ui.updatePendingRestart": "Actualizado a {version}. Reinicia DSH para activarlo.",
+      "ui.updateFailed": "La última actualización falló",
+      "ui.updateFallbackWhy": "Si la nueva versión funciona mal, puedes volver a la anterior.",
+      "ui.updateHoldWhy": "Has bloqueado esta versión, por lo que no se instalará automáticamente.",
+      "ui.updateErrorIncompleteDownload": "La descarga quedó incompleta (se perdió la conexión). Se canceló la actualización y tu versión no se modificó.",
+      "ui.updateErrorIntegrityMismatch": "El paquete de actualización no superó la comprobación de seguridad y se descartó. Tu versión no se modificó.",
+      "ui.updateErrorDownloadFailed": "No se pudo conectar al servidor de actualizaciones. Inténtalo más tarde.",
+      "ui.updateErrorTooLarge": "El paquete de actualización era inusualmente grande y se descartó.",
+      "ui.updateErrorPayloadMismatch": "El paquete no coincidía con su número de versión y se descartó.",
+      "ui.updateErrorPayloadUnsafe": "El paquete contenía una ruta de archivo inesperada y se descartó.",
+      "ui.updateErrorCheckFailed": "Falló la comprobación de versión, posiblemente por un problema de conexión.",
+      "ui.updateErrorUnknown": "La actualización falló. Consulta los detalles en el registro de actualización.",
+      "ui.updateRollback": "Volver a la versión anterior",
+      "ui.updateRolledBack": "Se volvió a la versión anterior {version}.",
+      "ui.updateDowngradePending": "La versión en disco {version} es anterior a la versión en ejecución {running}. Reinicia DSH para volver a {version}.",
+      "ui.updateHeld": "La versión {version} está bloqueada y no se instalará automáticamente.",
+      "ui.updateAllowHeld": "Permitir actualización a {version}",
+      "ui.updateRetry": "Reintentar",
     };
     const fr = {
       'action.open': "Ouvrir gitgit",
@@ -278,6 +459,51 @@ window.__ModuleLoader__.load({
       'command.open': "Ouvrir gitgit",
       'command.disabled': "Le raccourci gitgit est désactivé dans les paramètres du plugin",
       'command.noSession': "Ouvrez d’abord une conversation",
+      "ui.versionAndUpdateTitle": "Version et mises à jour",
+      "ui.versionAndUpdateDesc": "Les mises à jour remplacent uniquement les fichiers du plugin ; les paramètres sont conservés.",
+      "ui.versionUnavailable": "Le DSH en cours d’exécution n’a pas encore chargé cette version du plugin ; seule cette ligne peut donc être affichée. Redémarrez DSH pour voir la version active, le mode de mise à jour et le bouton de vérification.",
+      "ui.versionRunning": "Version active {version}",
+      "ui.versionLatest": "Dernière version {version}",
+      "ui.versionLastCheck": "Dernière vérification {time}",
+      "ui.versionUnknown": "Inconnue",
+      "ui.timeJustNow": "à l’instant",
+      "ui.timeMinutesAgo": "il y a {n} min",
+      "ui.timeHoursAgo": "il y a {n} h",
+      "ui.timeDaysAgo": "il y a {n} j",
+      "ui.autoUpdateTitle": "Méthode de mise à jour",
+      "ui.updateModeAutoDesc": "Vérifie et installe au démarrage de DSH. En cours d’utilisation, une vérification manuelle demande confirmation avant l’installation.",
+      "ui.updateModeManualDesc": "N’installe rien au démarrage. En cours d’utilisation, une vérification manuelle demande confirmation avant l’installation.",
+      "ui.updateModeAuto": "Mises à jour automatiques",
+      "ui.updateModeManual": "Mises à jour manuelles",
+      "ui.updateConfirm": "La version {version} est disponible. Mettre à jour le plugin maintenant ? Redémarrez DSH pour l’appliquer.",
+      "ui.updateCheckNow": "Vérifier maintenant",
+      "ui.updateChecking": "Vérification…",
+      "ui.updateInstallNow": "Mettre à jour vers {version}",
+      "ui.updateInstalling": "Mise à jour vers {version}…",
+      "ui.updateAvailableNow": "La version {version} est prête ; vous pouvez la mettre à jour maintenant.",
+      "ui.updateRollbackFailed": "Le retour à la version précédente a échoué, car aucune sauvegarde utilisable n’existe. Désinstallez puis réinstallez depuis la page des plugins.",
+      "ui.updateHostOutdated": "Cette action n’a pas été exécutée : le DSH en cours utilise encore l’ancienne logique de mise à jour. Redémarrez DSH pour que le bouton fonctionne.",
+      "ui.updateUpToDate": "À jour.",
+      "ui.updateDisabled": "Les mises à jour automatiques sont indisponibles ici",
+      "ui.updateDisabledWhy": "Les mises à jour automatiques nécessitent une installation dans le dossier des plugins DSH. Cette copie provient du code source ou d’un lien ; utilisez la commande de mise à jour d’origine.",
+      "ui.updatePendingRestart": "Mise à jour vers {version} effectuée. Redémarrez DSH pour l’activer.",
+      "ui.updateFailed": "La dernière mise à jour a échoué",
+      "ui.updateFallbackWhy": "Si la nouvelle version pose problème, vous pouvez revenir à la précédente.",
+      "ui.updateHoldWhy": "Vous avez bloqué cette version ; elle ne sera pas installée automatiquement.",
+      "ui.updateErrorIncompleteDownload": "Le téléchargement était incomplet (connexion interrompue). Cette mise à jour a été abandonnée ; votre version reste intacte.",
+      "ui.updateErrorIntegrityMismatch": "Le contrôle de sécurité du paquet de mise à jour a échoué ; la mise à jour a été abandonnée. Votre version reste intacte.",
+      "ui.updateErrorDownloadFailed": "Impossible de joindre le serveur de mise à jour. Réessayez plus tard.",
+      "ui.updateErrorTooLarge": "Le paquet de mise à jour était anormalement volumineux ; la mise à jour a été abandonnée.",
+      "ui.updateErrorPayloadMismatch": "Le paquet de mise à jour ne correspondait pas à son numéro de version ; la mise à jour a été abandonnée.",
+      "ui.updateErrorPayloadUnsafe": "Le paquet de mise à jour contenait un chemin de fichier inattendu ; la mise à jour a été abandonnée.",
+      "ui.updateErrorCheckFailed": "La vérification de version a échoué, peut-être à cause du réseau.",
+      "ui.updateErrorUnknown": "La mise à jour a échoué. Les détails figurent dans le journal de mise à jour.",
+      "ui.updateRollback": "Revenir à la version précédente",
+      "ui.updateRolledBack": "Retour à la version précédente {version} effectué.",
+      "ui.updateDowngradePending": "La version sur le disque {version} est plus ancienne que la version en cours {running}. Redémarrez DSH pour revenir à {version}.",
+      "ui.updateHeld": "La version {version} est bloquée et ne sera pas installée automatiquement.",
+      "ui.updateAllowHeld": "Autoriser la mise à jour vers {version}",
+      "ui.updateRetry": "Réessayer",
     };
     const ja = {
       'action.open': "gitgit を開く",
@@ -328,6 +554,51 @@ window.__ModuleLoader__.load({
       'command.open': "gitgit を開く",
       'command.disabled': "gitgit のショートカットはプラグイン設定で無効になっています",
       'command.noSession': "先に会話を開いてください",
+      "ui.versionAndUpdateTitle": "バージョンと更新",
+      "ui.versionAndUpdateDesc": "更新ではプラグイン自身のファイルだけを置き換えます。設定は変更しません。",
+      "ui.versionUnavailable": "実行中の DSH はこのバージョンのプラグインをまだ読み込んでいないため、ここにはこの行だけが表示されます。DSH を再起動すると、実行中のバージョン、更新方式、確認ボタンが表示されます。",
+      "ui.versionRunning": "実行中のバージョン {version}",
+      "ui.versionLatest": "最新バージョン {version}",
+      "ui.versionLastCheck": "最終確認 {time}",
+      "ui.versionUnknown": "不明",
+      "ui.timeJustNow": "たった今",
+      "ui.timeMinutesAgo": "{n} 分前",
+      "ui.timeHoursAgo": "{n} 時間前",
+      "ui.timeDaysAgo": "{n} 日前",
+      "ui.autoUpdateTitle": "更新方式",
+      "ui.updateModeAutoDesc": "DSH の起動時に確認してインストールします。使用中に手動で確認した場合は、インストール前に確認します。",
+      "ui.updateModeManualDesc": "起動時にはインストールしません。使用中に手動で確認した場合は、インストール前に確認します。",
+      "ui.updateModeAuto": "自動更新",
+      "ui.updateModeManual": "手動更新",
+      "ui.updateConfirm": "バージョン {version} が利用可能です。今すぐプラグインを更新しますか？適用するには DSH を再起動してください。",
+      "ui.updateCheckNow": "今すぐ確認",
+      "ui.updateChecking": "確認中…",
+      "ui.updateInstallNow": "{version} に更新",
+      "ui.updateInstalling": "{version} に更新中…",
+      "ui.updateAvailableNow": "バージョン {version} の準備ができました。今すぐ更新できます。",
+      "ui.updateRollbackFailed": "利用できるバックアップがないため、元のバージョンに戻せませんでした。プラグインページでアンインストールしてから再インストールしてください。",
+      "ui.updateHostOutdated": "この操作は実行されませんでした。実行中の DSH に古い更新処理が残っています。DSH を再起動するとボタンが使えるようになります。",
+      "ui.updateUpToDate": "最新です。",
+      "ui.updateDisabled": "この環境では自動更新を利用できません",
+      "ui.updateDisabledWhy": "自動更新には DSH のプラグインディレクトリへのインストールが必要です。このコピーはソースコードまたはリンクから導入されているため、元の更新コマンドを使ってください。",
+      "ui.updatePendingRestart": "{version} に更新しました。有効にするには DSH を再起動してください。",
+      "ui.updateFailed": "前回の更新に失敗しました",
+      "ui.updateFallbackWhy": "新しいバージョンに問題がある場合は、前のバージョンに戻せます。",
+      "ui.updateHoldWhy": "このバージョンの更新を保留したため、自動ではインストールされません。",
+      "ui.updateErrorIncompleteDownload": "ダウンロードが不完全でした（接続が切れました）。今回の更新は中止し、現在のバージョンは変更していません。",
+      "ui.updateErrorIntegrityMismatch": "更新パッケージが安全性チェックに合格しなかったため、更新を中止しました。現在のバージョンは変更していません。",
+      "ui.updateErrorDownloadFailed": "更新サーバーに接続できませんでした。しばらくしてから再試行してください。",
+      "ui.updateErrorTooLarge": "更新パッケージが異常に大きいため、更新を中止しました。",
+      "ui.updateErrorPayloadMismatch": "更新パッケージの内容とバージョン番号が一致しないため、更新を中止しました。",
+      "ui.updateErrorPayloadUnsafe": "更新パッケージに想定外のファイルパスが含まれていたため、更新を中止しました。",
+      "ui.updateErrorCheckFailed": "バージョンの確認に失敗しました。ネットワークの問題の可能性があります。",
+      "ui.updateErrorUnknown": "更新に失敗しました。詳しくは更新ログを確認してください。",
+      "ui.updateRollback": "前のバージョンに戻す",
+      "ui.updateRolledBack": "前のバージョン {version} に戻しました。",
+      "ui.updateDowngradePending": "ディスク上のバージョン {version} は実行中の {running} より古いです。DSH を再起動すると {version} に戻ります。",
+      "ui.updateHeld": "バージョン {version} は保留中のため、自動ではインストールされません。",
+      "ui.updateAllowHeld": "{version} への更新を許可",
+      "ui.updateRetry": "再試行",
     };
     const pt = {
       'action.open': "Abrir o gitgit",
@@ -378,6 +649,51 @@ window.__ModuleLoader__.load({
       'command.open': "Abrir gitgit",
       'command.disabled': "O atalho do gitgit está desativado nas configurações do plugin",
       'command.noSession': "Abra uma conversa primeiro",
+      "ui.versionAndUpdateTitle": "Versão e atualizações",
+      "ui.versionAndUpdateDesc": "As atualizações substituem apenas os arquivos do plugin; as configurações não são alteradas.",
+      "ui.versionUnavailable": "O DSH em execução ainda não carregou esta versão do plugin, então apenas esta linha pode ser exibida. Reinicie o DSH para ver a versão ativa, o modo de atualização e o botão de verificação.",
+      "ui.versionRunning": "Versão em execução {version}",
+      "ui.versionLatest": "Versão mais recente {version}",
+      "ui.versionLastCheck": "Última verificação {time}",
+      "ui.versionUnknown": "Desconhecida",
+      "ui.timeJustNow": "agora mesmo",
+      "ui.timeMinutesAgo": "há {n} min",
+      "ui.timeHoursAgo": "há {n} h",
+      "ui.timeDaysAgo": "há {n} dias",
+      "ui.autoUpdateTitle": "Método de atualização",
+      "ui.updateModeAutoDesc": "Verifica e instala ao iniciar o DSH. Durante o uso, a verificação manual pede confirmação antes de instalar.",
+      "ui.updateModeManualDesc": "Não instala ao iniciar. Durante o uso, a verificação manual pede confirmação antes de instalar.",
+      "ui.updateModeAuto": "Atualizações automáticas",
+      "ui.updateModeManual": "Atualizações manuais",
+      "ui.updateConfirm": "A versão {version} está disponível. Atualizar o plugin agora? Reinicie o DSH para aplicar.",
+      "ui.updateCheckNow": "Verificar agora",
+      "ui.updateChecking": "Verificando…",
+      "ui.updateInstallNow": "Atualizar para {version}",
+      "ui.updateInstalling": "Atualizando para {version}…",
+      "ui.updateAvailableNow": "A versão {version} está pronta; você pode atualizar agora.",
+      "ui.updateRollbackFailed": "Não foi possível voltar à versão anterior porque não há um backup utilizável. Desinstale e reinstale pela página de plugins.",
+      "ui.updateHostOutdated": "Esta ação não foi executada: o DSH em execução ainda usa a lógica antiga de atualização. Reinicie o DSH para que o botão funcione.",
+      "ui.updateUpToDate": "Está atualizado.",
+      "ui.updateDisabled": "Atualizações automáticas indisponíveis aqui",
+      "ui.updateDisabledWhy": "As atualizações automáticas exigem que o plugin esteja instalado no diretório de plugins do DSH. Esta cópia veio do código-fonte ou de um link; use o comando original de atualização.",
+      "ui.updatePendingRestart": "Atualizado para {version}. Reinicie o DSH para ativar.",
+      "ui.updateFailed": "A última atualização falhou",
+      "ui.updateFallbackWhy": "Se a nova versão apresentar problemas, você pode voltar à anterior.",
+      "ui.updateHoldWhy": "Você bloqueou esta versão, então ela não será instalada automaticamente.",
+      "ui.updateErrorIncompleteDownload": "O download ficou incompleto (a conexão caiu). A atualização foi abandonada, e sua versão não foi alterada.",
+      "ui.updateErrorIntegrityMismatch": "O pacote de atualização falhou na verificação de segurança e foi descartado. Sua versão não foi alterada.",
+      "ui.updateErrorDownloadFailed": "Não foi possível acessar o servidor de atualizações. Tente mais tarde.",
+      "ui.updateErrorTooLarge": "O pacote de atualização era muito grande e foi descartado.",
+      "ui.updateErrorPayloadMismatch": "O pacote não correspondia ao número da versão e foi descartado.",
+      "ui.updateErrorPayloadUnsafe": "O pacote continha um caminho de arquivo inesperado e foi descartado.",
+      "ui.updateErrorCheckFailed": "A verificação de versão falhou, possivelmente por um problema de rede.",
+      "ui.updateErrorUnknown": "A atualização falhou. Consulte os detalhes no log de atualização.",
+      "ui.updateRollback": "Voltar à versão anterior",
+      "ui.updateRolledBack": "Restaurada a versão anterior {version}.",
+      "ui.updateDowngradePending": "A versão no disco {version} é anterior à versão em execução {running}. Reinicie o DSH para voltar para {version}.",
+      "ui.updateHeld": "A versão {version} está bloqueada e não será instalada automaticamente.",
+      "ui.updateAllowHeld": "Permitir atualização para {version}",
+      "ui.updateRetry": "Tentar novamente",
     };
     const ru = {
       'action.open': "Открыть gitgit",
@@ -428,6 +744,51 @@ window.__ModuleLoader__.load({
       'command.open': "Открыть gitgit",
       'command.disabled': "Сочетание клавиш gitgit отключено в настройках плагина",
       'command.noSession': "Сначала откройте диалог",
+      "ui.versionAndUpdateTitle": "Версия и обновления",
+      "ui.versionAndUpdateDesc": "Обновления заменяют только файлы плагина; настройки сохраняются.",
+      "ui.versionUnavailable": "Запущенный DSH ещё не загрузил эту версию плагина, поэтому здесь показана только эта строка. Перезапустите DSH: появятся текущая версия, режим обновления и кнопка проверки.",
+      "ui.versionRunning": "Запущенная версия {version}",
+      "ui.versionLatest": "Последняя версия {version}",
+      "ui.versionLastCheck": "Последняя проверка {time}",
+      "ui.versionUnknown": "Неизвестна",
+      "ui.timeJustNow": "только что",
+      "ui.timeMinutesAgo": "{n} мин назад",
+      "ui.timeHoursAgo": "{n} ч назад",
+      "ui.timeDaysAgo": "{n} д назад",
+      "ui.autoUpdateTitle": "Способ обновления",
+      "ui.updateModeAutoDesc": "Проверяет и устанавливает при запуске DSH. Во время работы ручная проверка запрашивает подтверждение перед установкой.",
+      "ui.updateModeManualDesc": "Не устанавливает при запуске. Во время работы ручная проверка запрашивает подтверждение перед установкой.",
+      "ui.updateModeAuto": "Автоматические обновления",
+      "ui.updateModeManual": "Ручные обновления",
+      "ui.updateConfirm": "Доступна версия {version}. Обновить плагин сейчас? Для применения перезапустите DSH.",
+      "ui.updateCheckNow": "Проверить сейчас",
+      "ui.updateChecking": "Проверка…",
+      "ui.updateInstallNow": "Обновить до {version}",
+      "ui.updateInstalling": "Обновление до {version}…",
+      "ui.updateAvailableNow": "Версия {version} готова; можно обновить сейчас.",
+      "ui.updateRollbackFailed": "Откат не удался: нет пригодной резервной копии. Удалите и установите плагин заново на странице плагинов.",
+      "ui.updateHostOutdated": "Действие не выполнено: запущенный DSH использует старую логику обновления. Перезапустите DSH, чтобы кнопка заработала.",
+      "ui.updateUpToDate": "Установлена последняя версия.",
+      "ui.updateDisabled": "Автоматические обновления здесь недоступны",
+      "ui.updateDisabledWhy": "Для автоматических обновлений плагин должен быть установлен в папку плагинов DSH. Эта копия запущена из исходников или по ссылке; используйте исходную команду обновления.",
+      "ui.updatePendingRestart": "Обновлено до {version}. Перезапустите DSH для активации.",
+      "ui.updateFailed": "Последнее обновление не удалось",
+      "ui.updateFallbackWhy": "Если новая версия работает неправильно, можно вернуться к предыдущей.",
+      "ui.updateHoldWhy": "Вы отложили эту версию, поэтому она не установится автоматически.",
+      "ui.updateErrorIncompleteDownload": "Загрузка неполная (соединение прервано). Обновление отменено, текущая версия сохранена.",
+      "ui.updateErrorIntegrityMismatch": "Пакет обновления не прошёл проверку безопасности и был отклонён. Текущая версия сохранена.",
+      "ui.updateErrorDownloadFailed": "Не удалось связаться с сервером обновлений. Повторите попытку позже.",
+      "ui.updateErrorTooLarge": "Пакет обновления необычно большой и был отклонён.",
+      "ui.updateErrorPayloadMismatch": "Пакет не соответствовал номеру версии и был отклонён.",
+      "ui.updateErrorPayloadUnsafe": "Пакет содержал неожиданный путь к файлу и был отклонён.",
+      "ui.updateErrorCheckFailed": "Проверка версии не удалась, возможно, из-за сети.",
+      "ui.updateErrorUnknown": "Обновление не удалось. Подробности в журнале обновления.",
+      "ui.updateRollback": "Откатить к предыдущей версии",
+      "ui.updateRolledBack": "Восстановлена предыдущая версия {version}.",
+      "ui.updateDowngradePending": "Версия на диске {version} старше запущенной версии {running}. Перезапустите DSH, чтобы вернуться к {version}.",
+      "ui.updateHeld": "Версия {version} отложена и не будет установлена автоматически.",
+      "ui.updateAllowHeld": "Разрешить обновление до {version}",
+      "ui.updateRetry": "Повторить",
     };
     const CSS = [
       '.gg-mark{display:block;flex:none}',
@@ -509,6 +870,19 @@ window.__ModuleLoader__.load({
       '@media (hover:hover){.gg-btn-weak:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}',
       '.gg-btn-recording{--dsh-button-outline-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary);font-weight:500}',
       '.gg-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:2px 0 0}',
+      '.gg-update-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:16px 0 4px}',
+      '.gg-update-head .gg-card-title{margin:0}',
+      '.gg-update-status{margin:4px 0 0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}',
+      '.gg-update-facts{margin:4px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.gg-update-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none}',
+      '.gg-update-error{margin:4px 0 10px;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary)}',
+      '.gg-update-mode,.gg-update-fallback{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0 16px;border-top:.5px solid var(--dsw-alias-border-l2)}',
+      '.gg-update-mode-copy{flex:1;min-width:0}',
+      '.gg-update-mode-title{margin:0;font-size:13px;font-weight:400;line-height:20px;color:var(--dsw-alias-label-primary)}',
+      '.gg-update-mode-desc{margin:4px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.gg-update-seg{width:auto;max-width:100%;margin:0;flex:none;grid-auto-columns:auto}',
+      '.gg-update-seg .gg-seg-btn{width:auto;padding:0 12px}',
+      '@media (max-width:560px){.gg-update-head{flex-wrap:wrap}.gg-update-actions{justify-content:flex-start}.gg-update-mode,.gg-update-fallback{flex-wrap:wrap}.gg-update-seg{width:100%;grid-auto-columns:minmax(0,1fr)}.gg-update-seg .gg-seg-btn{width:100%;height:auto;min-height:28px;padding:4px 8px;line-height:16px;white-space:normal}}',
       '.gg-footnote{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.gg-footlink{color:var(--dsw-alias-link);text-decoration:none}',
       '@media (hover:hover){.gg-footlink:hover{text-decoration:underline}}',
@@ -882,6 +1256,221 @@ window.__ModuleLoader__.load({
         );
       }
 
+      // ---------- 版本与更新 ----------
+      // Host routes live at /_dsh/dsh-gitgit (registered in index.js); the same
+      // self-updater as dsh-bottom-info-bar replaces only this package's files.
+      // Update actions are user-only: nothing here is exposed as an agent tool.
+      function fillUpdateCopy(text, values) {
+        if (!values) return text;
+        return String(text).replace(/\{(\w+)\}/g, (match, name) => (
+          values[name] === undefined || values[name] === null ? match : String(values[name])
+        ));
+      }
+      function updateRpc(method, args) {
+        return fetch(UPDATE_RPC_BASE + '/' + method, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(args || {}),
+        }).then((response) => response.text().then((raw) => {
+          let body = null;
+          try { body = raw ? JSON.parse(raw) : null; } catch (error) { /* non-JSON error body */ }
+          if (!response.ok) throw new Error((body && body.error) || ('HTTP ' + response.status));
+          return body;
+        }));
+      }
+      const UPDATE_ERROR_KEYS = {
+        'incomplete-download': 'ui.updateErrorIncompleteDownload',
+        'integrity-mismatch': 'ui.updateErrorIntegrityMismatch',
+        'download-failed': 'ui.updateErrorDownloadFailed',
+        'too-large': 'ui.updateErrorTooLarge',
+        'payload-mismatch': 'ui.updateErrorPayloadMismatch',
+        'payload-unsafe': 'ui.updateErrorPayloadUnsafe',
+        'check-failed': 'ui.updateErrorCheckFailed',
+      };
+      function updateRelativeTime(stamp, tr) {
+        if (typeof stamp !== 'number' || !isFinite(stamp) || stamp <= 0) return null;
+        const diff = Date.now() - stamp;
+        if (diff < 60000) return tr('ui.timeJustNow');
+        const minutes = Math.floor(diff / 60000);
+        if (minutes < 60) return fillUpdateCopy(tr('ui.timeMinutesAgo'), { n: minutes });
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return fillUpdateCopy(tr('ui.timeHoursAgo'), { n: hours });
+        return fillUpdateCopy(tr('ui.timeDaysAgo'), { n: Math.floor(hours / 24) });
+      }
+      function updateRestartKind(state) {
+        if (!state) return null;
+        if (state.restartKind === 'update' || state.restartKind === 'rollback' || state.restartKind === 'downgrade') return state.restartKind;
+        if (state.restartDirection === 'update') return 'update';
+        if (state.restartDirection !== 'rollback') return null;
+        return typeof state.holdVersion === 'string' && state.holdVersion === state.runningVersion ? 'rollback' : 'downgrade';
+      }
+      function GitgitUpdateCard(props) {
+        const tr = props.tr;
+        const [state, setState] = React.useState(null);
+        const [error, setError] = React.useState(null);
+        const [busy, setBusy] = React.useState(false);
+        const [phase, setPhase] = React.useState(null);
+        const mountedRef = React.useRef(true);
+        function errorCopy(err) {
+          const message = err && err.message ? String(err.message) : '';
+          if (/unknown method|HTTP 404/i.test(message)) return tr('ui.updateHostOutdated');
+          return message ? tr('ui.updateErrorUnknown') + ' (' + message + ')' : tr('ui.updateErrorUnknown');
+        }
+        function acceptState(res) {
+          if (mountedRef.current && res && typeof res === 'object') { setState(res); setError(null); }
+          return res;
+        }
+        function loadState() {
+          return updateRpc('getUpdateState').then(acceptState).catch((err) => {
+            if (mountedRef.current) setError(errorCopy(err));
+            return null;
+          });
+        }
+        React.useEffect(() => {
+          mountedRef.current = true;
+          updateRpc('enterUpdatePage').catch(() => {});
+          loadState();
+          return () => { mountedRef.current = false; };
+        }, []);
+        function runAction(phaseName, factory) {
+          if (busy) return Promise.resolve();
+          setBusy(true);
+          setPhase(phaseName);
+          setError(null);
+          return Promise.resolve().then(factory).catch((err) => {
+            if (mountedRef.current) setError(errorCopy(err));
+            return null;
+          }).finally(() => {
+            if (!mountedRef.current) return;
+            setBusy(false);
+            setPhase(null);
+          });
+        }
+        function askConfirm(version) {
+          if (typeof version !== 'string' || !version) return false;
+          try {
+            return typeof window !== 'undefined' && typeof window.confirm === 'function'
+              ? window.confirm(fillUpdateCopy(tr('ui.updateConfirm'), { version: version }))
+              : false;
+          } catch (err) { return false; }
+        }
+        function onCheck() {
+          if (busy) return;
+          runAction('check', () => updateRpc('checkUpdate').then((res) => {
+            acceptState(res);
+            if (res && res.disabled !== true && res.available === true && res.pendingRestart !== true
+                && typeof res.latest === 'string' && res.latest && res.holdVersion !== res.latest) {
+              if (askConfirm(res.latest)) {
+                setPhase('install');
+                return updateRpc('installUpdate', {}).then(acceptState);
+              }
+            }
+            return res;
+          }));
+        }
+        function requestInstall(version, force) {
+          if (!askConfirm(version)) return;
+          runAction('install', () => updateRpc('installUpdate', force ? { force: true } : {}).then(acceptState));
+        }
+        function onMode(value) {
+          if (busy) return;
+          const enabled = value !== 'manual';
+          setState((prev) => prev ? Object.assign({}, prev, { autoUpdate: enabled }) : prev);
+          runAction('mode', () => updateRpc('setUpdateAuto', { enabled: enabled }).then(acceptState));
+        }
+        function onRollback() {
+          runAction('rollback', () => updateRpc('rollbackUpdate').then((res) => {
+            acceptState(res);
+            if (res && res.rollback && res.rollback.restored !== true && mountedRef.current) {
+              setError(tr('ui.updateRollbackFailed'));
+            }
+            return res;
+          }));
+        }
+        if (!state) {
+          return h('section', { className: 'gg-card gg-update', 'data-gitgit-update': 'unavailable' },
+            h('div', { className: 'gg-update-head' },
+              h('div', { style: { minWidth: 0, flex: '1' } },
+                h('div', { className: 'gg-card-title' }, tr('ui.versionAndUpdateTitle')),
+                h('p', { className: error ? 'gg-update-error' : 'gg-update-facts', role: error ? 'alert' : undefined, style: error ? { margin: '8px 0 0' } : null },
+                  error || tr('ui.updateChecking'))
+              ),
+              error ? h('div', { className: 'gg-update-actions' },
+                h('button', { type: 'button', className: 'gg-btn', 'data-gitgit-update-retry': '', onClick: () => { setError(null); loadState(); } },
+                  tr('ui.updateRetry'))) : null
+            ),
+            h('p', { className: 'gg-card-note' }, tr('ui.versionAndUpdateDesc'))
+          );
+        }
+        const disabled = state.disabled === true;
+        const manual = state.autoUpdate === false;
+        const latest = typeof state.latest === 'string' && state.latest.length > 0 ? state.latest : null;
+        const available = state.available === true && latest !== null;
+        const held = typeof state.holdVersion === 'string' && state.holdVersion.length > 0 && state.holdVersion === state.latest;
+        const restartKind = updateRestartKind(state);
+        const canRollback = restartKind === 'update' || !!state.lastError;
+        const showFallback = !disabled && (canRollback || held);
+        const showInstall = !disabled && available && !held;
+        const shown = (value) => typeof value === 'string' && value.length > 0 ? value : tr('ui.versionUnknown');
+        let statusText = tr('ui.updateUpToDate');
+        if (disabled) statusText = tr('ui.updateDisabled');
+        else if (busy && phase === 'check') statusText = tr('ui.updateChecking');
+        else if (busy && phase === 'install' && latest) statusText = fillUpdateCopy(tr('ui.updateInstalling'), { version: latest });
+        else if (restartKind === 'update') statusText = fillUpdateCopy(tr('ui.updatePendingRestart'), { version: shown(state.diskVersion) });
+        else if (restartKind === 'rollback') statusText = fillUpdateCopy(tr('ui.updateRolledBack'), { version: shown(state.diskVersion) });
+        else if (restartKind === 'downgrade') statusText = fillUpdateCopy(tr('ui.updateDowngradePending'), { version: shown(state.diskVersion), running: shown(state.runningVersion) });
+        else if (state.lastError) statusText = tr('ui.updateFailed');
+        else if (held) statusText = fillUpdateCopy(tr('ui.updateHeld'), { version: state.holdVersion });
+        else if (available) statusText = fillUpdateCopy(tr('ui.updateAvailableNow'), { version: latest });
+        const facts = [];
+        if (disabled) {
+          facts.push(fillUpdateCopy(tr('ui.versionRunning'), { version: shown(state.runningVersion) }) + ' · ' + tr('ui.updateDisabledWhy'));
+        } else {
+          facts.push(fillUpdateCopy(tr('ui.versionRunning'), { version: shown(state.runningVersion) }));
+          facts.push(fillUpdateCopy(tr('ui.versionLatest'), { version: shown(latest) }));
+          const checkedAt = updateRelativeTime(state.lastCheckAt, tr);
+          if (checkedAt) facts.push(fillUpdateCopy(tr('ui.versionLastCheck'), { time: checkedAt }));
+        }
+        const lastErrorText = state.lastError ? tr(UPDATE_ERROR_KEYS[state.lastErrorKind] || 'ui.updateErrorUnknown') : null;
+        return h('section', { className: 'gg-card gg-update', 'data-gitgit-update': disabled ? 'disabled' : 'ready' },
+          h('div', { className: 'gg-update-head' },
+            h('div', { style: { minWidth: 0 } },
+              h('div', { className: 'gg-card-title' }, tr('ui.versionAndUpdateTitle')),
+              h('p', { className: 'gg-update-status', 'aria-live': 'polite' }, statusText),
+              h('p', { className: 'gg-update-facts' }, facts.join(' · '))
+            ),
+            disabled ? null : h('div', { className: 'gg-update-actions' },
+              h('button', { type: 'button', className: 'gg-btn', 'data-gitgit-update-check': '', disabled: busy, onClick: onCheck },
+                busy && phase === 'check' ? tr('ui.updateChecking') : tr('ui.updateCheckNow')),
+              showInstall ? h('button', { type: 'button', className: 'gg-btn gg-btn-primary', 'data-gitgit-update-install': '', disabled: busy, onClick: () => requestInstall(latest, false) },
+                busy && phase === 'install' ? fillUpdateCopy(tr('ui.updateInstalling'), { version: latest }) : fillUpdateCopy(tr('ui.updateInstallNow'), { version: latest })) : null
+            )
+          ),
+          h('p', { className: 'gg-card-note' }, tr('ui.versionAndUpdateDesc')),
+          lastErrorText && !disabled ? h('p', { className: 'gg-update-error', role: 'alert' }, lastErrorText) : null,
+          error ? h('p', { className: 'gg-update-error', role: 'alert' }, error) : null,
+          disabled ? null : h('div', { className: 'gg-update-mode' },
+            h('div', { className: 'gg-update-mode-copy' },
+              h('div', { className: 'gg-update-mode-title' }, tr('ui.autoUpdateTitle')),
+              h('div', { className: 'gg-update-mode-desc' }, manual ? tr('ui.updateModeManualDesc') : tr('ui.updateModeAutoDesc'))
+            ),
+            h('div', { className: 'gg-seg gg-update-seg', role: 'group', 'aria-label': tr('ui.autoUpdateTitle') },
+              [['auto', tr('ui.updateModeAuto')], ['manual', tr('ui.updateModeManual')]].map(([value, label]) => h('button', {
+                key: value, type: 'button', className: 'gg-seg-btn', 'data-gitgit-update-mode': value,
+                'aria-pressed': (manual ? 'manual' : 'auto') === value, disabled: busy, onClick: () => onMode(value),
+              }, label))
+            )
+          ),
+          showFallback ? h('div', { className: 'gg-update-fallback' },
+            h('p', { className: 'gg-update-mode-desc', style: { margin: 0 } }, canRollback ? tr('ui.updateFallbackWhy') : tr('ui.updateHoldWhy')),
+            h('div', { className: 'gg-update-actions' },
+              canRollback ? h('button', { type: 'button', className: 'gg-btn', 'data-gitgit-update-rollback': '', disabled: busy, onClick: onRollback }, tr('ui.updateRollback')) : null,
+              held ? h('button', { type: 'button', className: 'gg-btn', 'data-gitgit-update-force': '', disabled: busy, onClick: () => requestInstall(state.holdVersion, true) }, fillUpdateCopy(tr('ui.updateAllowHeld'), { version: state.holdVersion })) : null
+            )
+          ) : null
+        );
+      }
+
       function GitgitSettings(props) {
         const state = usePrefs();
         const tr = (props && props.t) ? props.t : t;
@@ -940,6 +1529,7 @@ window.__ModuleLoader__.load({
             ),
             h('p', { className: 'gg-card-note' }, tr('settings.networkHint'))
           ),
+          h(GitgitUpdateCard, { tr }),
           h('div', { className: 'gg-footer' },
             h('p', { className: 'gg-footnote' },
               'gitgit ' + PLUGIN_VERSION + ' · ',

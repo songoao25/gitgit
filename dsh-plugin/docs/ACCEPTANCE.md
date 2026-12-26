@@ -37,6 +37,19 @@
 - **npm registry 发布：** `npm whoami` 返回 E401，实际 `npm publish --access public` 返回 E404（registry 拒绝写入）；0.2.0 尚未发布，凭据需在本机刷新后由授权人确认。全新 profile 的 CLI 安装也因本机 Homebrew Node 缺 libsimdjson 未跑通（包内容本身已在干净目录解包通过）。
 - 旧版 01–09 截图仅作仓库历史保留，不随 npm 包发布；README 未再引用它们。
 
+## 2026-12-26 自更新接入（dsh-gitgit 0.2.1 工作副本）
+
+- 机制沿用 dsh-bottom-info-bar：`lib/self-update.js`（检查/安装分开、只升不降、sha512 与包身份校验、白名单路径、备份替换与回滚、运行中版本与磁盘版本分离）、`lib/version.js`（包名 `dsh-gitgit`、npm registry）。
+- Host `index.js`：仅在包的真实路径位于 `~/.dsh/profiles/…/node_modules/…` 时启用；启动 30–35 秒后自动检查安装；`link:` / 源码目录安装跳过自更新。新增 `/_dsh/dsh-gitgit/{getUpdateState,checkUpdate,installUpdate,setUpdateAuto,enterUpdatePage,rollbackUpdate}`，变更方法只接受 POST；认证交给 `webServer` 路由默认的 `required` 准入（0.3.0-rc.5 已移除 `connection.requestRejection`，旧调用会抛错并让 2026-12-26 首版卡片显示 internal error）。
+- Client `client.js`：插件设置页新增「版本与更新」卡片（当前/最新版本、上次检查、检查更新、确认后更新、自动/手动更新、失败原因、回滚、暂缓版本显式允许）；8 种语言文案齐全。未增加新的系统设置入口，也不把安装/回滚暴露为 Agent 工具。
+- `package.json` `files` 增加 `lib/self-update.js`、`lib/version.js`；自更新载荷白名单与之对齐（含根目录 `index.js`、`client.js`、`icon.svg`）。
+- 自动发布：`.github/workflows/publish-dsh-plugin.yml` 在 `main` 的 `dsh-plugin/**` 变更时跑测试、决定下一版本、提交版本号与 `client.js` 常量、用 npm Trusted Publishing（OIDC）发布并打 `dsh-gitgit-v<版本>` 标签；`workflow_dispatch` 可选 patch / minor / major / verify_only。
+- Client 优化：加载失败时保留卡片并显示可读错误与「重试」按钮；更新方式的分段控件改为随语言文案自适应宽度，窄屏可换行；增加 `ui.updateRetry` 八语言文案。
+- 验证：`node tests/dsh-plugin-self-update.mjs` 23 项通过（版本比较、白名单与路径逃逸、tarball 校验、备份回滚、符号链接拒绝、check 只读、自动/手动/暂缓/强制、持久化重启、路由默认 required 准入与 405/404、临时 profile 安装态的自更新-回滚全链路、client 版本常量与八语言更新文案）。
+- 验证：用 React test renderer 在 Node 中渲染配置页，走通 禁用态 → 有新版 → 检查后取消安装 → 确认安装 → 待重启 → 回滚 → 暂缓态；脚本留在 `.private/tmp/`，依赖底部信息栏仓库的 React 测试运行时。
+- 本机真实 DSH 0.3.0-rc.5 桌面进程：`set_plugin include:gitgit enabled:true` 返回 `application: applied`；`/_dsh/dsh-gitgit/getUpdateState` 已注册并返回 401（未带宿主认证的裸请求被 `webServer` 默认 required 准入拒绝）。2026-12-26 首版在真实设置页因调用已移除的 `connection.requestRejection` 返回 internal error；已删除该调用并加守卫，待真实桌面重开设置页复核。本机 desktop profile 仍是 `link:` 安装，自更新按设计为 disabled，需要在 npm 发布后换成 npm 实体安装。
+- 未验证：修复后真实桌面窗口内的卡片视觉与点击、真实 npm 发布后的自动下载安装（当前 npm 最新 0.2.0，本次代码仍是未发布 0.2.1；部分验证需先完成 npm 登录授权）。
+
 ## 相关文件
 
 - `docs/DETAIL.md`、`docs/DETAIL.zh.md` → `docs/preview.png`

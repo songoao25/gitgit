@@ -8263,15 +8263,15 @@ body.pager-active #feed{animation:none!important}
 /* v335 feed watchdog */
 
 /* v336 spring caps */
-/* v337 desktop: right rail visible while loading, round account */
+/* v337 desktop: right rail visible while loading */
 @media (min-width:1024px){
   #detailRail:empty{border-left:1px solid var(--line,rgba(128,128,128,.18));min-height:100dvh}
-  #authBtn{width:40px;height:40px;border-radius:50%;padding:0;overflow:hidden;display:grid;place-items:center}
-  #authBtn img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 }
-@media (min-width:1024px){#authBtn{flex:0 0 40px!important;width:40px!important;height:40px!important;aspect-ratio:1;border-radius:50%!important}#authBtn img,#authBtn svg{width:40px!important;height:40px!important;border-radius:50%!important;object-fit:cover}}
 
-/* v338 avatar circle */
+/* v338-v347 avatar-circle patches removed: they capped only width
+   (min/max-width 40!important) while the older min-height:44 still
+   won -> 40x44 oval, and #authBtn>* forced the 19px glyph to 40px.
+   v360 below owns the whole desktop account circle in one rule. */
 
 /* v339 auth flex */
 @media (min-width:1024px){#detailRail{background:transparent!important}}
@@ -8288,8 +8288,7 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 /* v344 remove right progress scrubber */
 /* v345 fresh default */
 /* v346 android login back */
-@media (min-width:1024px){#authBtn{flex:none!important;min-width:40px!important;max-width:40px!important;overflow:hidden!important;padding:0!important}#authBtn>*{width:40px!important;height:40px!important;max-width:40px!important;border-radius:50%!important;object-fit:cover!important}}
-/* v347 avatar circle hard cap */
+/* v347 avatar circle hard cap (moved into the v360 block) */
 /* v348 deep link scope */
 /* v349 star lists */
 .donate-box{border:1px solid var(--line,#ddd);border-radius:20px;padding:16px;margin:12px 0}
@@ -8304,4 +8303,71 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 
 /* v358 Smoother channel swipe and topbar underline follow. */
 
-/* v360 Feed v1 realtime updates: truthful refresh receipts, auto-merged new projects. */
+/* v359 Feed pool self-heal and CN direct media routing. */
+
+/* v360 desktop account button: ONE 40x40 true circle in every state.
+   Root cause of the v337-v347 relapses: the desktop box got its height
+   from the older, more specific `#topbar .topbar-shell #authBtn{height:44px}`
+   plus an untreated min-height:44, while the appended rules only pinned
+   min/max-width:40 -> a 40x44 oval. The blanket `#authBtn>*{40px!important}`
+   also blew the 19px person glyph up to 40x40 (clipped, off-centre).
+   One block owns box + children at winning specificity: the box is
+   square both ways, the avatar fills the circle, the SVG stays 19px
+   centred (same as the 40px mobile circle), the pending bar stays a
+   pill, and the login name is hidden (avatar-only button on desktop). */
+@media (min-width:1024px){
+  #topbar .topbar-shell #authBtn{
+    width:40px!important;height:40px!important;
+    min-width:40px!important;min-height:40px!important;
+    max-width:40px!important;max-height:40px!important;
+    aspect-ratio:1/1!important;flex:0 0 40px!important;
+    padding:0!important;margin:0!important;
+    display:grid!important;place-items:center!important;
+    border-radius:50%!important;corner-shape:round!important;
+    overflow:hidden!important;
+  }
+  /* v362: explicit 38px content box (40 - 2x1 border), never 100%.
+     WKWebView sizes the auto grid track from the fallback's max-content
+     ("S" = 10.375px), so width:100% on the fallback resolved to
+     10.375x38 in macOS WebKit while Blink gave 38x38. A definite px
+     size is identical in WebKit, Blink and WebView2. */
+  #topbar .topbar-shell #authBtn > img,
+  #topbar .topbar-shell #authBtn > .avatar-fallback{
+    position:static!important;inset:auto!important;
+    width:38px!important;height:38px!important;
+    min-width:38px!important;min-height:38px!important;
+    max-width:38px!important;max-height:38px!important;
+    aspect-ratio:1/1!important;
+    margin:0!important;padding:0!important;border:0!important;
+    border-radius:50%!important;
+    object-fit:cover!important;
+  }
+  #topbar .topbar-shell #authBtn:not(:has(img)) > .avatar-fallback{
+    display:grid!important;place-items:center!important;
+    font-size:15px!important;font-weight:800!important;
+  }
+  #topbar .topbar-shell #authBtn:has(img) > .avatar-fallback{display:none!important}
+  #topbar .topbar-shell #authBtn > .ic{
+    width:19px!important;height:19px!important;
+    min-width:0!important;min-height:0!important;
+    max-width:19px!important;max-height:19px!important;
+    border-radius:0!important;object-fit:contain!important;
+    display:block!important;flex:none!important;
+  }
+  #topbar .topbar-shell #authBtn > .auth-name{display:none!important}
+  #topbar .topbar-shell #authBtn > .auth-pending{
+    width:34px!important;height:14px!important;
+    min-width:0!important;min-height:0!important;
+    max-width:34px!important;max-height:14px!important;
+    border-radius:var(--r-pill)!important;object-fit:fill!important;
+  }
+}
+/* v360 end */
+
+/* v362: desktop avatar fallback is a 38x38 circle in WKWebView too
+   (v360's width:100% resolved against the auto grid track there). */
+
+/* v362: same avatarbox fix re-issued under a fresh query key — the v361
+   styles.css?v=361 key was cached with v360 bytes during propagation. */
+
+/* v363 Feed v1 realtime updates: truthful refresh receipts, auto-merged new projects. */
