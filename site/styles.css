@@ -8326,7 +8326,7 @@ body:not(.is-android) #apkTopBtn{display:none!important}
     border-radius:50%!important;corner-shape:round!important;
     overflow:hidden!important;
   }
-  /* v361: explicit 38px content box (40 - 2x1 border), never 100%.
+  /* v362: explicit 38px content box (40 - 2x1 border), never 100%.
      WKWebView sizes the auto grid track from the fallback's max-content
      ("S" = 10.375px), so width:100% on the fallback resolved to
      10.375x38 in macOS WebKit while Blink gave 38x38. A definite px
@@ -8364,5 +8364,8 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 }
 /* v360 end */
 
-/* v361: desktop avatar fallback is a 38x38 circle in WKWebView too
+/* v362: desktop avatar fallback is a 38x38 circle in WKWebView too
    (v360's width:100% resolved against the auto grid track there). */
+
+/* v362: same avatarbox fix re-issued under a fresh query key — the v361
+   styles.css?v=361 key was cached with v360 bytes during propagation. */

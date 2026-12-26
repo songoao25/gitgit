@@ -4,7 +4,7 @@
 
 ## 网页版 / Web
 
-### v361 · 2026-12-26
+### v362 · 2026-12-26
 
 一、macOS 客户端首字母回退头像也是正圆了：头像图片加载失败时的 38×38 回退块在 WebKit 下不再缩成窄条。
 二、macOS client fallback avatar is a true circle too: the 38×38 initial block no longer collapses to a narrow strip in WebKit when the avatar image fails.
