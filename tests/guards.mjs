@@ -78,6 +78,11 @@ check("session cookie host-prefixed httpOnly", /__Host-/.test(session) && /HttpO
     !scopes.some((s) => s === "repo" || s === "user" || s === "user:email" ||
       s === "delete_repo" || s === "workflow" || s === "codespace" ||
       s.startsWith("admin:") || s.includes("audit") || s.includes("security")));
+  // login copy must not claim access the scopes do not request
+  const bodies = [...app.matchAll(/loginBody: "([^"]+)"/g)].map((m) => m[1]);
+  check("login copy present both languages", bodies.length === 2);
+  check("login copy matches minimal scopes",
+    !bodies.some((b) => /完整访问权限|读写公开和私有仓库|删除仓库|修改工作流|管理组织|审计日志|Codespaces|full access|deleting|editing workflows|managing organizations|audit logs/i.test(b)));
 }
 check("no secret-shaped names in site", !readdirSync(new URL("../site", import.meta.url))
   .some((n) => /secret|credential|\.env|\.pem$|\.key$|token/i.test(n)));
