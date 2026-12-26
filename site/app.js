@@ -46,7 +46,7 @@ const STR = {
     forkTitle: (n) => `复刻 ${n}？`,
     forkBody: "复刻（Fork）会把这个仓库复制一份到你的 GitHub 账号下，随时可以在 GitHub 里删掉。",
     forkBtn: "确认复刻", cancel: "取消",
-    forked: "复刻成功", forkAlready: "你已经复刻过了", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库", refreshFail: "没刷出来，先看现在的，稍后再下拉试试", loginRetry: "重新确认登录状态", authUnconfirmed: "还没确认登录状态，刚才的操作还没完成", authUnconfirmedPlain: "还没确认登录状态", authAccountChanged: (u) => `登录账号已切换为 @${u}，刚才的操作还没完成`, authHeldConfirm: (u) => `已登录 @${u}，刚才的操作还没完成`, authConfirmAction: "确认执行", commentRateWait: (s) => s > 90 ? `发太快了，约 ${Math.ceil(s / 60)} 分钟后再发` : `发太快了，${s} 秒后再发`,
+    forked: "复刻成功", forkAlready: "你已经复刻过了", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库", refreshFail: "没刷出来，先看现在的，稍后再下拉试试", loginRetry: "重新确认登录状态", authUnconfirmed: "还没确认登录状态，刚才的操作还没完成", authUnconfirmedPlain: "还没确认登录状态", authAccountChanged: (u, d) => `登录账号已切换为 @${u}，刚才的操作还没完成${d ? `：${d}` : ""}`, authHeldConfirm: (u, d) => `已登录 @${u}，刚才的操作还没完成${d ? `：${d}` : ""}`, authStarTarget: (r) => `星标 ${r}`, authFollowTarget: (r) => `关注 @${r}`, authConfirmAction: "确认执行", commentRateWait: (s) => s > 90 ? `发太快了，约 ${Math.ceil(s / 60)} 分钟后再发` : `发太快了，${s} 秒后再发`,
     copied: "已复制", copyFail: "没复制上，长按选中手动复制", savedImage: "图片已保存", copy: "复制", install: "安装 / 使用",
     whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣",
     notInterestedDone: "好，以后少推这类",
@@ -127,7 +127,7 @@ const STR = {
     forkTitle: (n) => `Fork ${n}?`,
     forkBody: "This forks the repo to your GitHub account. You can delete it on GitHub anytime.",
     forkBtn: "Fork it", cancel: "Cancel",
-    forked: "Forked", forkAlready: "You already forked this", forkFail: "Fork failed, try again", ownRepo: "This is your own repo", refreshFail: "Refresh failed — showing what you have, pull again in a bit", loginRetry: "Check sign-in status again", authUnconfirmed: "Sign-in isn't confirmed yet — your last action hasn't run", authUnconfirmedPlain: "Sign-in isn't confirmed yet", authAccountChanged: (u) => `Signed in as @${u} now — your last action hasn't run`, authHeldConfirm: (u) => `Signed in as @${u} — your last action hasn't run`, authConfirmAction: "Do it", commentRateWait: (s) => s > 90 ? `Too fast — try again in about ${Math.ceil(s / 60)} min` : `Too fast — try again in ${s}s`,
+    forked: "Forked", forkAlready: "You already forked this", forkFail: "Fork failed, try again", ownRepo: "This is your own repo", refreshFail: "Refresh failed — showing what you have, pull again in a bit", loginRetry: "Check sign-in status again", authUnconfirmed: "Sign-in isn't confirmed yet — your last action hasn't run", authUnconfirmedPlain: "Sign-in isn't confirmed yet", authAccountChanged: (u, d) => `Signed in as @${u} now — your last action hasn't run${d ? `: ${d}` : ""}`, authHeldConfirm: (u, d) => `Signed in as @${u} — your last action hasn't run${d ? `: ${d}` : ""}`, authStarTarget: (r) => `star ${r}`, authFollowTarget: (r) => `follow @${r}`, authConfirmAction: "Do it", commentRateWait: (s) => s > 90 ? `Too fast — try again in about ${Math.ceil(s / 60)} min` : `Too fast — try again in ${s}s`,
     copied: "Copied", copyFail: "Copy failed — long-press to select and copy manually", savedImage: "Image saved", copy: "Copy", install: "Install / use",
     whoFor: "Who it's for", openGithub: "Open on GitHub", notInterested: "Not interested",
     notInterestedDone: "Got it, less like this",
@@ -1397,8 +1397,11 @@ function authRetryDecision(o) {
   if (o.expectedAccount)
     return o.expectedAccount.toLowerCase() === o.meLogin.toLowerCase() ?
       "execute" : "reconfirm";
-  if (o.writeType && o.hintLogin &&
-      o.hintLogin.toLowerCase() !== o.meLogin.toLowerCase()) return "reconfirm";
+  /* First identity reveal for a write never executes: the user
+     has not yet seen which account would act, or on what. Show
+     account + action + target and wait for the explicit confirm,
+     even when a cached hint happens to match. */
+  if (o.writeType) return "reconfirm";
   return "execute";
 }
 
@@ -12037,15 +12040,23 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
     const cancelBtn = el.querySelector(".auth-retry-cancel");
     let busy = false, done = false, cancelled = false, confirmAccount = null;
     const intentKey = pendingIntentKey(p);
+    /* The confirm prompt names the exact write: action + target. */
+    const actionDetail = !p ? "" :
+      p.type === "star" ? T.authStarTarget(p.full_name) :
+      p.type === "follow" ? T.authFollowTarget(p.login) : "";
+    const confirmText = (login) => {
+      const hintLogin = p?.holdHint || authHint?.login || null;
+      return hintLogin && hintLogin.toLowerCase() !== login.toLowerCase() ?
+        T.authAccountChanged(login, actionDetail) :
+        T.authHeldConfirm(login, actionDetail);
+    };
     /* Held intent reopened with a confirmed session (refresh / new
        page): prompt for that exact account, execute nothing yet. */
     const bootMe = p ? confirmedUser() : null;
     if (bootMe) {
       confirmAccount = bootMe.login;
-      const hintLogin = p.holdHint || authHint?.login || null;
       el.querySelector(".auth-retry-text").textContent =
-        hintLogin && hintLogin.toLowerCase() !== bootMe.login.toLowerCase() ?
-          T.authAccountChanged(bootMe.login) : T.authHeldConfirm(bootMe.login);
+        confirmText(bootMe.login);
       retryBtn.textContent = T.authConfirmAction;
     }
     cancelBtn.addEventListener("click", () => {
@@ -12090,10 +12101,12 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
       if (decision === "signed-out") { /* fresh verdict: signed out, not a failure */
         done = true; clearPendingIfOwner(ownedIntent); el.remove(); toast(T.authErr); return;
       }
-      if (decision === "reconfirm") { /* account differs from hint or
-         from the account this prompt named: re-prompt, zero writes */
+      if (decision === "reconfirm") { /* first reveal, or account
+         differs from the one this prompt named: show account +
+         action + target, keep the intent, zero writes */
         confirmAccount = me.login;
-        el.querySelector(".auth-retry-text").textContent = T.authAccountChanged(me.login);
+        el.querySelector(".auth-retry-text").textContent =
+          confirmText(me.login);
         retryBtn.textContent = T.authConfirmAction;
         return;
       }

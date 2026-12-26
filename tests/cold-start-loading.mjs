@@ -150,9 +150,19 @@ check("notice styled", css.includes(".auth-retry-notice{"));
   check("prompt B but verdict A reconfirms",
     D({ fresh: true, verdictLogin: "user-a", meLogin: "user-a",
         expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "reconfirm");
-  check("same-account fresh verdict executes",
+  // 1b1428c blocker: "check sign-in again" is not a write confirm.
+  // First identity reveal for a write only prompts (account +
+  // action + target), even when the cached hint matches or there
+  // is no hint at all; only the explicit confirm click executes.
+  check("same-hint first reveal reconfirms, never executes",
     D({ fresh: true, verdictLogin: "user-a", meLogin: "user-a",
-        expectedAccount: null, hintLogin: "user-a", writeType: true }) === "execute");
+        expectedAccount: null, hintLogin: "user-a", writeType: true }) === "reconfirm");
+  check("no-hint first reveal reconfirms, never executes",
+    D({ fresh: true, verdictLogin: "user-b", meLogin: "user-b",
+        expectedAccount: null, hintLogin: null, writeType: true }) === "reconfirm");
+  check("non-write first reveal still executes",
+    D({ fresh: true, verdictLogin: "user-b", meLogin: "user-b",
+        expectedAccount: null, hintLogin: null, writeType: false }) === "execute");
   check("confirmed prompt account executes",
     D({ fresh: true, verdictLogin: "user-b", meLogin: "user-b",
         expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "execute");
@@ -229,5 +239,14 @@ check("notice styled", css.includes(".auth-retry-notice{"));
     !app.includes("we'll follow @${n} for you automatically"));
   check("retry only accepts fresh ok verdict",
     app.includes("verdict.seq > verdictSeqBefore && verdict.ok"));
+  // Confirm prompt names account + action + target before any
+  // write, at first reveal and on known-identity boot alike.
+  check("confirm prompt shows action and target",
+    app.includes('p.type === "star" ? T.authStarTarget(p.full_name)') &&
+    app.includes('p.type === "follow" ? T.authFollowTarget(p.login)') &&
+    app.includes("T.authHeldConfirm(login, actionDetail)") &&
+    app.includes("T.authAccountChanged(login, actionDetail)") &&
+    app.includes("confirmText(bootMe.login)") &&
+    app.includes("confirmText(me.login)"));
 }
 process.exit(fails ? 1 : 0);
