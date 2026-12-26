@@ -8448,7 +8448,9 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 @media (min-width: 700px) { .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .work-tile, .work-info, .profile-bio, .profile-name, .profile-login { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
 
-/* v384 topbar circles equal: search box 40, avatar photo fills
+/* v383 following error/empty states (copy lives in app.js). */
+/* v384 community and donation QR codes updated. */
+/* v385 topbar circles equal: search box 40, avatar photo fills
    the same 40 (was 36 inside 40, diameters visibly differed). */
 @media (max-width:1023px){
   .topbar-shell #searchBtn,.topbar-shell #authBtn:has(img){
