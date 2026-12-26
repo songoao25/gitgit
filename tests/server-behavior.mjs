@@ -385,6 +385,7 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   const load = async (handler, endpoint) => {
     const cookie = await makeSessionCookie(env, {
       token: "test-token-0123456789", login: "someone", avatar: "", uid: uid(),
+      scopes: ["public_repo", "read:user", "user:follow"],
     });
     const res = await handler({ env, request: new Request(`https://gitgit.songsong.win/api/${endpoint}`, {
       headers: { "Sec-Fetch-Site": "same-origin", Cookie: cookie.split(";")[0] },
