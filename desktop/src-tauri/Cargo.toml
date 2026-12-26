@@ -9,6 +9,12 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tauri-plugin-opener = "2"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+[features]
+
+# Isolated test-preview build: requires compile-time GITGIT_TEST_ORIGIN.
+# A test-origin build also never runs the updater.
+test-origin = []
