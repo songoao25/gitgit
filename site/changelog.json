@@ -5,6 +5,18 @@
    "entries": [
     {
      "date": "2026-12-26",
+     "version": "v360",
+     "items": {
+      "zh": [
+       "桌面左下角账号头像恢复正圆：登录头像、未登录图标、加载占位统一 40×40，SVG 图标不再放大裁切。"
+      ],
+      "en": [
+       "Desktop account avatar is a true circle again: avatar, sign-in icon and loading placeholder share one 40×40 box; the SVG icon no longer scales up or clips."
+      ]
+     }
+    },
+    {
+     "date": "2026-12-26",
      "version": "v359",
      "items": {
       "zh": [
