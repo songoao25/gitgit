@@ -19,7 +19,7 @@ export const FRESH_TTL_S = 180; /* v300: ≤3min anonymous latency */
 const NEG_TTL_S = 60;
 const CACHE_KEY = "https://gitgit.songsong.win/api/fresh?v300";
 
-async function buildFresh() {
+export async function buildFresh() {
   const deadline = makeDeadline(8000);
   const iso = (d) => new Date(Date.now() - d * 864e5)
     .toISOString().slice(0, 10);

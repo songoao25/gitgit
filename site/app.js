@@ -12131,6 +12131,24 @@ function showRefreshNotice(count, mode) {
     refreshNoticeHideTimer = setTimeout(() => { el.hidden = true; }, 300);
   }, 2200);
 }
+/* feed v1 client state: last applied public revision. The
+   decision is pure so tests can drive it without a browser:
+   same/lower revision never re-queues or reorders, a delta whose
+   base does not match our revision is refused (caller falls back
+   to /api/fresh), a full snapshot (base_revision null) re-bases. */
+let feedV1Revision = null;
+function feedV1Decision(current, payload) {
+  if (!payload || payload.schema !== 1 ||
+      !Number.isSafeInteger(payload.revision) ||
+      !Array.isArray(payload.items) ||
+      !Array.isArray(payload.removed_ids)) return null;
+  if (current != null && payload.revision <= current)
+    return { revision: current, items: [], removed: [] };
+  if (payload.base_revision != null &&
+      payload.base_revision !== current) return null;
+  return { revision: payload.revision, items: payload.items,
+    removed: payload.removed_ids };
+}
 let realtimeBusy = false;
 async function realtimeTick() {
   if (realtimeBusy || document.hidden || !navigator.onLine ||
@@ -12145,11 +12163,37 @@ async function realtimeTick() {
           !feedPool?.byName.has(it.full_name)));
       }
     } else {
-      const res = await fetchTimeout("/api/fresh", {}, 6000);
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        queueNewItems((data.items || []).filter((it) =>
-          !feedPool?.byName.has(it.full_name)));
+      /* feed v1 first: conditional delta by revision, merged
+         into the silent queue only (current card never moves).
+         Any failure or base mismatch falls back to /api/fresh. */
+      let applied = false;
+      const since = feedV1Revision == null
+        ? "" : `?since=${feedV1Revision}`;
+      const res = await fetchTimeout(`/api/feed/v1${since}`, {}, 6000)
+        .catch(() => null);
+      if (res?.ok) {
+        const data = await res.json().catch(() => null);
+        const decision = feedV1Decision(feedV1Revision, data);
+        if (decision) {
+          feedV1Revision = decision.revision;
+          for (const id of decision.removed) {
+            for (const [name, it] of newQueue)
+              if (String(it.id) === String(id).replace(/^id:/, "") ||
+                  name === String(id).replace(/^name:/, ""))
+                newQueue.delete(name);
+          }
+          queueNewItems(decision.items.filter((it) =>
+            !feedPool?.byName.has(it.full_name)));
+          applied = true;
+        }
+      }
+      if (!applied) {
+        const res2 = await fetchTimeout("/api/fresh", {}, 6000);
+        if (res2.ok) {
+          const data = await res2.json().catch(() => ({}));
+          queueNewItems((data.items || []).filter((it) =>
+            !feedPool?.byName.has(it.full_name)));
+        }
       }
     }
     /* pool increment: age >20min -> background multi-line
