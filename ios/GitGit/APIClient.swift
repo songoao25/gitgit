@@ -171,11 +171,27 @@ final class APIClient {
         req.setValue("application/vnd.github.html", forHTTPHeaderField: "Accept")
         req.setValue("gitgit-ios", forHTTPHeaderField: "User-Agent")
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (data, resp) = try await session.data(for: req)
-        guard let http = resp as? HTTPURLResponse else { throw APIError.offline }
-        if http.statusCode == 404 { return "<p>这个仓库没有 README。</p>" }
-        guard (200..<300).contains(http.statusCode) else { throw APIError.http(http.statusCode, "README 加载失败") }
-        return String(data: data, encoding: .utf8) ?? ""
+        do {
+            let (data, resp) = try await session.data(for: req)
+            guard let http = resp as? HTTPURLResponse else { throw APIError.offline }
+            if http.statusCode == 404 { return "<p>这个仓库没有 README。</p>" }
+            if (200..<300).contains(http.statusCode) {
+                return String(data: data, encoding: .utf8) ?? ""
+            }
+        } catch {
+            // Fall through to the site proxy when GitHub is unreachable or rate-limited.
+        }
+        let path = "/repos/\(fullName)/readme"
+        let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? path
+        guard let proxy = URL(string: siteBase + "/api/gh?p=\(encoded)") else { throw APIError.badURL }
+        var preq = URLRequest(url: proxy)
+        preq.setValue("application/vnd.github.html", forHTTPHeaderField: "Accept")
+        preq.setValue(ua, forHTTPHeaderField: "User-Agent")
+        let (pdata, presp) = try await session.data(for: preq)
+        guard let phttp = presp as? HTTPURLResponse else { throw APIError.offline }
+        if phttp.statusCode == 404 { return "<p>这个仓库没有 README。</p>" }
+        guard (200..<300).contains(phttp.statusCode) else { throw APIError.http(phttp.statusCode, "README 加载失败") }
+        return String(data: pdata, encoding: .utf8) ?? ""
     }
 
     func isStarred(_ fullName: String) async -> Bool {

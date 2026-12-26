@@ -25,6 +25,8 @@ struct NewsDetailView: View {
             }
             .navigationTitle("资讯")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(GG.canvas, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
             .task {
                 if let art = try? await model.api.newsArticle(item), let ps = art.paragraphs, !ps.isEmpty {

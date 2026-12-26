@@ -8,7 +8,9 @@ struct MeView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            GeometryReader { geo in
+            VStack(spacing: 0) {
+                List {
                 Section {
                     if let user = model.user {
                         NavigationLink {
@@ -43,6 +45,14 @@ struct MeView: View {
                         }
                     }
                 }
+            }
+            .scrollContentBackground(.hidden)
+            .background(GG.canvas)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentMargins(.bottom, 12, for: .scrollContent)
+            .padding(.bottom, 86)
+            }
+            .background(GG.canvas)
             }
             .navigationTitle("我的")
         }

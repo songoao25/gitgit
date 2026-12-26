@@ -59,15 +59,30 @@ struct RemoteImage: View {
     var maxPixel: CGFloat = 1400
     var contentMode: ContentMode = .fill
     @State private var image: UIImage?
+    @State private var finished = false
 
     var body: some View {
         GeometryReader { geo in
-            FillImageView(image: image, fill: contentMode == .fill)
-                .frame(width: geo.size.width, height: geo.size.height)
+            ZStack {
+                FillImageView(image: image, fill: contentMode == .fill)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
+                if image == nil && !finished {
+                    ProgressView()
+                        .tint(.white)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .task(id: url?.absoluteString) {
-                guard let url else { return }
+                finished = false
+                image = nil
+                guard let url else {
+                    finished = true
+                    return
+                }
                 image = await ImageStore.shared.image(for: url, maxPixel: maxPixel)
+                finished = true
             }
     }
 }

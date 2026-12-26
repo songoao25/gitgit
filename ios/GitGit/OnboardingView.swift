@@ -2,10 +2,22 @@ import SwiftUI
 
 struct OnboardingView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack {
-            GG.brandGradient.ignoresSafeArea()
+            if scheme == .dark {
+                Color(hex: 0x07080C).ignoresSafeArea()
+                RadialGradient(
+                    colors: [GG.brandMid.opacity(0.22), Color.clear],
+                    center: .top,
+                    startRadius: 8,
+                    endRadius: 280
+                )
+                .ignoresSafeArea()
+            } else {
+                GG.brandGradient.ignoresSafeArea()
+            }
             VStack(spacing: 0) {
                 Spacer()
                 Text("gitgit")
@@ -18,7 +30,7 @@ struct OnboardingView: View {
                     .padding(.top, 10)
                 VStack(alignment: .leading, spacing: 16) {
                     row("rectangle.stack", "一屏一个仓库", "先看它能做什么，再看演示图和星标。")
-                    row("star", "星标", "喜欢就星标，和 GitHub 同步。")
+                    row("star", "星标", "点一下即可星标，并与 GitHub 同步。")
                     row("tuningfork", "复刻", "想改代码，一键复刻到自己的账号。")
                 }
                 .padding(22)

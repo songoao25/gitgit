@@ -12,8 +12,11 @@ enum NewsParser {
         guard !title.isEmpty, let url = URL(string: item.url), url.scheme == "https" else { return nil }
         var next = item
         next.title = title
-        if let image = item.image, !image.isEmpty, URL(string: image)?.scheme != "https" {
+        let image = item.image?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if image.isEmpty || URL(string: image)?.scheme != "https" {
             next.image = nil
+        } else {
+            next.image = image
         }
         return next
     }

@@ -12,48 +12,8 @@ struct SearchView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Section("热门项目") {
-                        ForEach(hot.prefix(12)) { item in
-                            Button {
-                                model.selected = item
-                            } label: {
-                                repoRow(title: item.repoName, sub: item.displayHook(chinese: model.chinese), meta: "\(item.ownerLogin) · \(Formatters.compact(item.stars)) 星标")
-                            }
-                        }
-                    }
-                } else if loading {
-                    ProgressView("正在搜索")
-                } else if let errorText {
-                    Text(errorText).foregroundStyle(GG.danger)
-                } else if mode == 0 || mode == 2 {
-                    if repos.isEmpty { Text(mode == 2 ? "没有找到代码" : "没有找到仓库").foregroundStyle(GG.muted) }
-                    ForEach(repos) { repo in
-                        Button { model.selected = repo.asFeedItem() } label: {
-                            repoRow(title: repo.name, sub: repo.description ?? "", meta: "\(repo.owner?.login ?? "") · \(Formatters.compact(repo.stargazersCount)) 星标")
-                        }
-                    }
-                } else {
-                    if users.isEmpty { Text("没有找到用户").foregroundStyle(GG.muted) }
-                    ForEach(users) { user in
-                        Button { model.profileLogin = user.login } label: {
-                            HStack {
-                                AsyncImage(url: URL(string: user.avatarUrl ?? "")) { img in
-                                    img.resizable().scaledToFill()
-                                } placeholder: { Circle().fill(GG.card2) }
-                                .frame(width: 36, height: 36)
-                                .clipShape(Circle())
-                                Text(user.login).foregroundStyle(GG.text)
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("发现")
-            .searchable(text: $query, prompt: "搜索仓库、用户或代码")
-            .accessibilityIdentifier("search.screen")
-            .safeAreaInset(edge: .top) {
+            GeometryReader { geo in
+            VStack(spacing: 0) {
                 Picker("类型", selection: $mode) {
                     Text("仓库").tag(0)
                     Text("用户").tag(1)
@@ -61,8 +21,59 @@ struct SearchView: View {
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+                .padding(.top, 6)
+                .padding(.bottom, 10)
+                .background(GG.canvas)
+                List {
+                    if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Section("热门项目") {
+                            ForEach(hot.prefix(12)) { item in
+                                Button {
+                                    model.selected = item
+                                } label: {
+                                    repoRow(title: item.repoName, sub: item.displayHook(chinese: model.chinese), meta: "\(item.ownerLogin) · \(Formatters.compact(item.stars)) 星标")
+                                }
+                            }
+                        }
+                    } else if loading {
+                        ProgressView("正在搜索")
+                    } else if let errorText {
+                        Text(errorText).foregroundStyle(GG.danger)
+                    } else if mode == 0 || mode == 2 {
+                        if repos.isEmpty { Text(mode == 2 ? "没有找到代码" : "没有找到仓库").foregroundStyle(GG.muted) }
+                        ForEach(repos) { repo in
+                            Button { model.selected = repo.asFeedItem() } label: {
+                                repoRow(title: repo.name, sub: repo.description ?? "", meta: "\(repo.owner?.login ?? "") · \(Formatters.compact(repo.stargazersCount)) 星标")
+                            }
+                        }
+                    } else {
+                        if users.isEmpty { Text("没有找到用户").foregroundStyle(GG.muted) }
+                        ForEach(users) { user in
+                            Button { model.profileLogin = user.login } label: {
+                                HStack {
+                                    AsyncImage(url: URL(string: user.avatarUrl ?? "")) { img in
+                                        img.resizable().scaledToFill()
+                                    } placeholder: { Circle().fill(GG.card2) }
+                                    .frame(width: 36, height: 36)
+                                    .clipShape(Circle())
+                                    Text(user.login).foregroundStyle(GG.text)
+                                }
+                            }
+                        }
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(GG.canvas)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentMargins(.bottom, geo.size.width < 390 ? 28 : 12, for: .scrollContent)
+                .padding(.bottom, geo.size.width < 390 ? 92 : 34)
             }
+            .background(GG.canvas)
+            }
+            .navigationTitle("发现")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索仓库、用户或代码")
+            .accessibilityIdentifier("search.screen")
             .onChange(of: query) { _, _ in
                 Task { await runSearch() }
             }

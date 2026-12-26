@@ -78,12 +78,27 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(thread.comments.first?.body, "hello")
     }
 
+    func testReadmeRewritesRelativeImages() {
+        let html = #"<img src="docs/assets/rea-logo.png"><img src="https://camo.githubusercontent.com/x">"#
+        let out = ReadmeHTML.rewrite(html, rawBase: "https://raw.githubusercontent.com/morluto/rea/main/")
+        XCTAssertTrue(out.contains("https://raw.githubusercontent.com/morluto/rea/main/docs/assets/rea-logo.png"))
+        XCTAssertTrue(out.contains("https://camo.githubusercontent.com/x"))
+        let rooted = ReadmeHTML.rewrite(#"<img src="/morluto/rea/raw/main/docs/assets/rea-logo.png">"#, rawBase: "https://raw.githubusercontent.com/morluto/rea/main/")
+        XCTAssertTrue(rooted.contains("https://raw.githubusercontent.com/morluto/rea/main/docs/assets/rea-logo.png"))
+        let quoted = ReadmeHTML.rewrite("<img src='docs/assets/rea-logo.png'>", rawBase: "https://raw.githubusercontent.com/morluto/rea/main/")
+        XCTAssertTrue(quoted.contains("https://raw.githubusercontent.com/morluto/rea/main/docs/assets/rea-logo.png"))
+    }
+
     func testNewsParserDropsBadURLs() throws {
         let json = """
         {"items":[{"title":"Ok","url":"https://example.com/a","source":"HN","published":1},{"title":"Bad","url":"http://example.com/b","source":"HN"}]}
         """.data(using: .utf8)!
         let doc = try NewsParser.decode(json)
         XCTAssertEqual(doc.items.map(\.title), ["Ok"])
+        let emptyImage = """
+        {"items":[{"title":"Ok","url":"https://example.com/a","source":"HN","image":""}]}
+        """.data(using: .utf8)!
+        XCTAssertNil(try NewsParser.decode(emptyImage).items.first?.image)
     }
 
     func testWatchLaterRoundTrip() {

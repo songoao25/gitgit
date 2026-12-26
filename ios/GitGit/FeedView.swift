@@ -6,37 +6,42 @@ struct FeedView: View {
     @State private var newsID: String?
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .top) {
-                Color.black.ignoresSafeArea()
-                if model.channel == .news {
-                    newsPager(size: geo.size)
-                } else if model.loading && model.visibleItems.isEmpty {
-                    FeedSkeleton()
-                } else if model.visibleItems.isEmpty {
-                    empty
-                } else {
-                    ScrollView(.vertical) {
-                        LazyVStack(spacing: 0) {
-                            ForEach(model.visibleItems) { item in
-                                FeedCard(item: item, size: geo.size)
-                                    .frame(width: geo.size.width, height: geo.size.height)
-                                    .id(item.fullName)
+        ZStack(alignment: .top) {
+            GeometryReader { geo in
+                ZStack {
+                    Color.black
+                    if model.channel == .news {
+                        newsPager(size: geo.size)
+                    } else if model.loading && model.visibleItems.isEmpty {
+                        FeedSkeleton()
+                    } else if model.visibleItems.isEmpty {
+                        empty
+                    } else {
+                        ScrollView(.vertical) {
+                            LazyVStack(spacing: 0) {
+                                ForEach(model.visibleItems) { item in
+                                    FeedCard(item: item, size: geo.size)
+                                        .frame(width: geo.size.width, height: geo.size.height)
+                                        .clipped()
+                                        .id(item.fullName)
+                                }
                             }
+                            .scrollTargetLayout()
                         }
-                        .scrollTargetLayout()
+                        .scrollTargetBehavior(.paging)
+                        .scrollIndicators(.hidden)
+                        .scrollPosition(id: $currentID)
+                        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                        .refreshable { await model.refreshFeed() }
+                        .accessibilityIdentifier("feed.pager")
                     }
-                    .scrollTargetBehavior(.paging)
-                    .scrollIndicators(.hidden)
-                    .scrollPosition(id: $currentID)
-                    .ignoresSafeArea()
-                    .refreshable { await model.refreshFeed() }
-                    .accessibilityIdentifier("feed.pager")
                 }
-                topBar
             }
+            .ignoresSafeArea()
+            topBar
         }
-        .ignoresSafeArea(edges: .bottom)
         .onChange(of: currentID) { _, _ in model.prefetchCovers() }
         .onAppear {
             let ms = Int(Date().timeIntervalSince(model.launchStarted) * 1000)
@@ -59,6 +64,7 @@ struct FeedView: View {
                         ForEach(model.news) { item in
                             NewsCard(item: item, size: size)
                                 .frame(width: size.width, height: size.height)
+                                .clipped()
                                 .id(item.url)
                         }
                     }
@@ -67,6 +73,8 @@ struct FeedView: View {
                 .scrollTargetBehavior(.paging)
                 .scrollIndicators(.hidden)
                 .scrollPosition(id: $newsID)
+                .frame(width: size.width, height: size.height)
+                .clipped()
                 .ignoresSafeArea()
                 .refreshable { await model.refreshNews() }
                 .accessibilityIdentifier("news.pager")
@@ -96,29 +104,48 @@ struct FeedView: View {
                 }
                 .accessibilityLabel(model.user == nil ? "登录" : "我的主页")
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Channel.allCases) { ch in
-                        Button {
-                            model.channel = ch
-                            if ch == .news && model.news.isEmpty {
-                                Task { await model.refreshNews() }
+            .padding(.horizontal, 16)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Channel.allCases) { ch in
+                            Button {
+                                model.channel = ch
+                                if ch == .news && model.news.isEmpty {
+                                    Task { await model.refreshNews() }
+                                }
+                            } label: {
+                                Text(ch.title)
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(model.channel == ch ? Color.white : Color.white.opacity(0.16), in: Capsule())
+                                    .foregroundStyle(model.channel == ch ? Color.black : Color.white)
                             }
-                        } label: {
-                            Text(ch.title)
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(model.channel == ch ? Color.white : Color.white.opacity(0.16), in: Capsule())
-                                .foregroundStyle(model.channel == ch ? Color.black : Color.white)
+                            .id(ch.id)
+                            .accessibilityIdentifier("channel.\(ch.rawValue)")
                         }
-                        .accessibilityIdentifier("channel.\(ch.rawValue)")
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 2)
                 }
-                .padding(.trailing, 16)
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black, location: 0.04),
+                            .init(color: .black, location: 0.96),
+                            .init(color: .clear, location: 1),
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .onChange(of: model.channel) { _, ch in
+                    withAnimation(.snappy) { proxy.scrollTo(ch.id, anchor: .center) }
+                }
             }
         }
-        .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 10)
         .background(
@@ -170,10 +197,17 @@ struct FeedCard: View {
 
     private var cover: some View {
         ZStack {
-            languageColor(item.language).opacity(0.85)
-            RemoteImage(url: FeedParser.coverURL(for: item), maxPixel: 1600)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
+            languageColor(item.language)
+            RemoteImage(url: FeedParser.coverURL(for: item), maxPixel: 900, contentMode: .fill)
+                .frame(width: size.width, height: size.height)
+                .blur(radius: 28)
+                .scaleEffect(1.12)
+                .opacity(0.9)
+            RemoteImage(url: FeedParser.coverURL(for: item), maxPixel: 1600, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .padding(.horizontal, size.width < 390 ? 70 : 78)
+                .padding(.top, size.height < 700 ? 112 : 124)
+                .padding(.bottom, size.height < 700 ? 214 : 236)
         }
         .frame(width: size.width, height: size.height)
         .clipped()
@@ -269,38 +303,85 @@ struct NewsCard: View {
     let size: CGSize
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            Color(hex: 0x111827)
-            if let image = item.image, let url = URL(string: image) {
-                RemoteImage(url: url, maxPixel: 1600)
-                    .frame(width: size.width, height: size.height)
-                    .clipped()
-            }
-            LinearGradient(colors: [.clear, .black.opacity(0.82)], startPoint: .center, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(item.source)
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(.ultraThinMaterial, in: Capsule())
-                Text(item.title)
-                    .font(.title2.weight(.bold))
-                    .lineLimit(4)
-                if let summary = item.summary, !summary.isEmpty {
-                    Text(summary).font(.body).lineLimit(3).foregroundStyle(.white.opacity(0.88))
-                }
-                Text(NewsParser.relative(item.published))
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.75))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 100)
+        let compact = size.height < 700
+        let imageURL = item.image.flatMap { raw -> URL? in
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let url = URL(string: trimmed), url.scheme == "https" else { return nil }
+            return url
         }
+        Group {
+            if let imageURL {
+                VStack(spacing: 0) {
+                    ZStack {
+                        LinearGradient(colors: [Color(hex: 0x1B2433), Color(hex: 0x0B1220)], startPoint: .top, endPoint: .bottom)
+                        RemoteImage(url: imageURL, maxPixel: 900, contentMode: .fill)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .blur(radius: 28)
+                            .scaleEffect(1.12)
+                        RemoteImage(url: imageURL, maxPixel: 1600, contentMode: .fit)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                            .padding(.horizontal, 16)
+                            .padding(.top, compact ? 108 : 124)
+                            .padding(.bottom, 12)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    newsMeta(compact: compact)
+                }
+            } else {
+                ZStack {
+                    LinearGradient(colors: [Color(hex: 0x1B2433), Color(hex: 0x0B1220), Color.black], startPoint: .top, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Image(systemName: "newspaper")
+                            .font(.system(size: 36, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                        newsMeta(compact: compact, padded: false)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, compact ? 88 : 108)
+                    .padding(.bottom, compact ? 108 : 120)
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
         .contentShape(Rectangle())
         .onTapGesture { model.selectedNews = item }
         .accessibilityIdentifier("news.card")
         .accessibilityLabel(item.title)
+    }
+
+    private func newsMeta(compact: Bool, padded: Bool = true) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(item.source)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.ultraThinMaterial, in: Capsule())
+            Text(item.title)
+                .font(.title2.weight(.bold))
+                .lineLimit(compact ? 3 : 4)
+                .fixedSize(horizontal: false, vertical: true)
+            if let summary = item.summary, !summary.isEmpty {
+                Text(summary)
+                    .font(.body)
+                    .lineLimit(compact ? 2 : 3)
+                    .foregroundStyle(.white.opacity(0.88))
+            }
+            Text(NewsParser.relative(item.published))
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.75))
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, padded ? 20 : 0)
+        .padding(.top, padded ? 14 : 0)
+        .padding(.bottom, padded ? (compact ? 96 : 104) : 0)
+        .background {
+            if padded {
+                LinearGradient(colors: [Color(hex: 0x0B1220), Color.black], startPoint: .top, endPoint: .bottom)
+            }
+        }
     }
 }
 
