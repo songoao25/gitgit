@@ -208,9 +208,10 @@ enum WatchAction {
 }
 
 /// Exact generated error page this watchdog attempted, bound to the navigation
-/// generation that requested it. A data: callback only counts when it matches
-/// this generation and URL, so a different data: page or a stale generation is
-/// never mistaken for the generated error page.
+/// generation that requested it. The URL itself embeds the generation, and a
+/// data: callback only counts when it matches this generation and URL, so a
+/// different data: page or a stale generation is never mistaken for the
+/// generated error page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ErrorPageAttempt {
     generation: u64,
@@ -254,7 +255,9 @@ struct LoadWatch {
     error_page_attempted: Option<ErrorPageAttempt>,
     /// Exact data: URL generated for the next error-page navigation. Only
     /// that exact URL is allowed once by `on_navigation`; any other data: URL
-    /// is refused. Cleared by any new navigation.
+    /// is refused. The URL embeds the generation, so an older generation's URL
+    /// can neither consume a newer permission nor match a newer attempt.
+    /// Cleared by any new navigation.
     error_page: Option<String>,
     /// Error-page navigation in flight (or awaiting bounded retry).
     error_load: Option<ErrorLoad>,
@@ -401,8 +404,10 @@ impl LoadWatch {
 
     /// True only for the exact generated error page URL of the current
     /// generation. Both `error_load` and `error_page_attempted` carry the
-    /// generation they belong to; the one-shot `error_page` permission is set
-    /// together with those records and cleared by any new navigation.
+    /// generation they belong to, and the generated URL embeds that generation,
+    /// so a late callback for an older generation's error page cannot match
+    /// the current one. The one-shot `error_page` permission is set together
+    /// with those records and cleared by any new navigation.
     fn error_page_matches(&self, url: &str) -> bool {
         let current = |generation: u64, expected: &str| {
             generation == self.generation && expected == url
@@ -716,9 +721,17 @@ fn percent_encode(input: &str) -> String {
 /// blank document left by a failed provisional navigation, so the watchdog
 /// navigates to this data: URL instead.) Its retry button navigates back to
 /// `home`; a retry that also fails is caught by the watchdog again.
-fn load_error_page_url(home: &Url) -> String {
+///
+/// The page embeds the navigation `generation` it was generated for, so two
+/// generations never produce the same internal error-page URL. Page-load
+/// callbacks only carry a URL, so this is what lets the state machine prove a
+/// late `Started` or `on_navigation` belongs to the current generation rather
+/// than clearing or consuming a newer generation's error page. A retry within
+/// the same generation reuses the same URL and keeps the original two-attempt
+/// bound. Only the numeric generation is added; no credentials or user data.
+fn load_error_page_url(home: &Url, generation: u64) -> String {
     let home_html = home.as_str().replace('&', "&amp;").replace('"', "&quot;");
-    let page = format!(r#"<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>gitgit — 无法连接</title><style>
+    let page = format!(r#"<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="gitgit-error-generation" content="{generation}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>gitgit — 无法连接</title><style>
 html,body{{height:100%;margin:0}}
 body{{display:flex;align-items:center;justify-content:center;background:#0f172a;color:#e2e8f0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}}
 main{{max-width:420px;padding:32px;text-align:center}}
@@ -809,7 +822,7 @@ fn spawn_load_watchdog(state: Arc<Mutex<LoadWatch>>, handle: AppHandle, home: Ur
                 let main_handle = handle.clone();
                 let home = home.clone();
                 let _ = handle.run_on_main_thread(move || {
-                    let Ok(error_url) = Url::parse(&load_error_page_url(&home)) else {
+                    let Ok(error_url) = Url::parse(&load_error_page_url(&home, generation)) else {
                         eprintln!("gitgit: generated retry page URL is invalid");
                         let failed = state
                             .lock()
@@ -1065,8 +1078,8 @@ mod load_watch_tests {
     fn retry_ms() -> u64 {
         ERROR_PAGE_RETRY_AFTER.as_millis() as u64
     }
-    fn error_url() -> Url {
-        Url::parse(&load_error_page_url(&Url::parse(APP).unwrap())).unwrap()
+    fn error_url(generation: u64) -> Url {
+        Url::parse(&load_error_page_url(&Url::parse(APP).unwrap(), generation)).unwrap()
     }
     fn blank_timeout(generation: u64, url: &str) -> WatchAction {
         WatchAction::BlankTimeout {
@@ -1101,7 +1114,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(
             w.note_error_page_result(1, true, at(t, budget_ms())),
@@ -1132,7 +1145,7 @@ mod load_watch_tests {
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms() - 1)), WatchAction::None);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(w.visible, None);
         assert!(w.take_error_page(&err), "exact generated URL allowed once");
@@ -1187,7 +1200,7 @@ mod load_watch_tests {
             }
         );
         assert!(
-            !w.confirm_error(2, at(t, 1_000 + budget_ms()), error_url().as_str().to_string()),
+            !w.confirm_error(2, at(t, 1_000 + budget_ms()), error_url(2).as_str().to_string()),
             "visible page must never be replaced by the error page"
         );
         assert_eq!(
@@ -1216,7 +1229,7 @@ mod load_watch_tests {
                 url: FORM.to_string()
             }
         );
-        assert!(!w.confirm_error(2, at(t, 60_000), error_url().as_str().to_string()));
+        assert!(!w.confirm_error(2, at(t, 60_000), error_url(2).as_str().to_string()));
         assert_eq!(w.visible.as_deref(), Some(APP), "form page stays on screen");
         assert_eq!(w.pending.as_ref().map(|p| p.kind), Some(PendingKind::Visible));
         // A genuinely slow OAuth response commits after 12s; the title is restored.
@@ -1244,7 +1257,7 @@ mod load_watch_tests {
                 url: APP.to_string()
             }
         );
-        assert!(!w.confirm_error(2, at(t, 1_000 + budget_ms()), error_url().as_str().to_string()));
+        assert!(!w.confirm_error(2, at(t, 1_000 + budget_ms()), error_url(2).as_str().to_string()));
         // A late Started for the same URL is indistinguishable from a new
         // commit. It is treated as a commit, but the visible A page is still
         // never torn down by the watchdog.
@@ -1254,7 +1267,13 @@ mod load_watch_tests {
         assert_eq!(w.pending, None);
         assert_eq!(w.hint, LoadHint::None);
         assert_eq!(w.poll(at(t, 100_000)), WatchAction::None);
-        assert!(!w.confirm_error(w.generation, at(t, 100_000), error_url().as_str().to_string()));
+        assert!(
+            !w.confirm_error(
+                w.generation,
+                at(t, 100_000),
+                error_url(w.generation).as_str().to_string()
+            )
+        );
     }
 
     #[test]
@@ -1274,7 +1293,7 @@ mod load_watch_tests {
                 url: APP.to_string()
             }
         );
-        assert!(!w.confirm_error(3, at(t, 1_100 + budget_ms()), error_url().as_str().to_string()));
+        assert!(!w.confirm_error(3, at(t, 1_100 + budget_ms()), error_url(3).as_str().to_string()));
 
         // A -> B -> A where all three commits happen.
         let mut w2 = LoadWatch::default();
@@ -1315,7 +1334,7 @@ mod load_watch_tests {
                 url: APP2.to_string()
             }
         );
-        assert!(!w.confirm_error(3, at(t, 10_000 + budget_ms()), error_url().as_str().to_string()));
+        assert!(!w.confirm_error(3, at(t, 10_000 + budget_ms()), error_url(3).as_str().to_string()));
     }
 
     #[test]
@@ -1382,7 +1401,7 @@ mod load_watch_tests {
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
         w.note_started(APP);
-        assert!(!w.confirm_error(1, at(t, budget_ms()), error_url().as_str().to_string()));
+        assert!(!w.confirm_error(1, at(t, budget_ms()), error_url(1).as_str().to_string()));
         assert_eq!(w.visible.as_deref(), Some(APP));
     }
 
@@ -1392,7 +1411,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(!w.take_error_page(&err), "not allowed before the watchdog confirms");
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         for forged in [
@@ -1424,7 +1443,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(w.note_started(err.as_str()), Some(TITLE_ERROR));
         assert_eq!(w.note_finished(err.as_str()), None);
@@ -1489,7 +1508,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(w.note_started(err.as_str()), Some(TITLE_ERROR));
         w.note_navigation(APP, at(t, 20_000));
@@ -1519,7 +1538,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         let g = 1;
         assert!(w.confirm_error(g, at(t, budget_ms()), err.as_str().to_string()));
         // navigate(...) returned Err on the first attempt.
@@ -1551,7 +1570,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         let g = 1;
         assert!(w.confirm_error(g, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(w.note_error_page_result(g, true, at(t, budget_ms())), Some(TITLE_ERROR));
@@ -1578,7 +1597,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(w.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
         assert_eq!(w.note_started(err.as_str()), None);
@@ -1596,7 +1615,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         // The slow original navigation commits before the error page's
         // on_navigation callback runs.
@@ -1617,7 +1636,7 @@ mod load_watch_tests {
         let mut w2 = LoadWatch::default();
         w2.note_navigation(APP, t);
         assert_eq!(w2.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err2 = error_url();
+        let err2 = error_url(1);
         assert!(w2.confirm_error(1, at(t, budget_ms()), err2.as_str().to_string()));
         assert_eq!(w2.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
         let retry_at = at(t, budget_ms() + retry_ms());
@@ -1700,7 +1719,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(w.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
         let queued = w.poll(at(t, budget_ms() + retry_ms()));
@@ -1728,7 +1747,7 @@ mod load_watch_tests {
         let mut w2 = LoadWatch::default();
         w2.note_navigation(APP, t);
         assert_eq!(w2.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err2 = error_url();
+        let err2 = error_url(1);
         assert!(w2.confirm_error(1, at(t, budget_ms()), err2.as_str().to_string()));
         assert_eq!(w2.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
         let queued2 = w2.poll(at(t, budget_ms() + retry_ms()));
@@ -1750,42 +1769,61 @@ mod load_watch_tests {
         assert_eq!(w2.error_page, None);
         assert_eq!(w2.pending.as_ref().map(|p| p.kind), Some(PendingKind::Blank));
 
-        // Race 3: a new generation reaches its own error-page retry using the
-        // same deterministic data URL. The old generation is still refused.
+        // Race 3: a new generation reaches its own error-page retry. The
+        // generated internal error-page URL embeds the generation, so two
+        // generations have distinct URLs; the old queued retry and old URL are
+        // still refused and cannot consume the new generation's permission.
         let mut w3 = LoadWatch::default();
         w3.note_navigation(APP, t);
         assert_eq!(w3.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err3 = error_url();
+        let err3 = error_url(1);
         assert!(w3.confirm_error(1, at(t, budget_ms()), err3.as_str().to_string()));
         assert_eq!(w3.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
         let queued3 = w3.poll(at(t, budget_ms() + retry_ms()));
         assert!(matches!(queued3, WatchAction::RetryErrorPage { generation: 1, .. }));
         w3.note_navigation(APP2, at(t, 30_000));
         assert_eq!(w3.poll(at(t, 30_000 + budget_ms())), blank_timeout(2, APP2));
-        assert!(w3.confirm_error(2, at(t, 30_000 + budget_ms()), err3.as_str().to_string()));
+        let err3_b = error_url(2);
+        assert_ne!(
+            err3, err3_b,
+            "different generations must generate distinct internal error-page URLs"
+        );
+        assert!(w3.confirm_error(2, at(t, 30_000 + budget_ms()), err3_b.as_str().to_string()));
         let (navigations, outcome, mut w3) = queued_retry_attempt(w3, &queued3);
         assert_eq!(
             navigations, 0,
-            "an old generation must be refused even when the new error URL is identical"
+            "an old generation must be refused after the new generation generated its own error URL"
         );
         assert_eq!(outcome, RetryOutcome::Stale);
-        // The current generation's own retry is still allowed exactly once.
+        assert!(
+            !w3.take_error_page(&err3),
+            "an old generation URL must not consume the new generation's permission"
+        );
+        assert_eq!(w3.error_page.as_deref(), Some(err3_b.as_str()));
+        assert!(
+            !w3.confirm_error_retry(2, err3.as_str()),
+            "an old generation URL must not confirm the current retry"
+        );
+        // The current generation's own retry is still allowed exactly once,
+        // reusing its own per-generation URL.
         let retry2 = at(t, 30_000 + budget_ms() + retry_ms());
         assert_eq!(
             w3.poll(retry2),
             WatchAction::RetryErrorPage {
                 generation: 2,
-                url: err3.as_str().to_string()
+                url: err3_b.as_str().to_string()
             }
         );
-        assert!(w3.confirm_error_retry(2, err3.as_str()));
+        assert!(w3.confirm_error_retry(2, err3_b.as_str()));
+        assert!(w3.take_error_page(&err3_b));
+        assert!(!w3.take_error_page(&err3_b), "permission stays one-shot");
 
         // Race 4: the error page finally commits (late Started) after the
         // retry was queued; the queued retry must be skipped.
         let mut w4 = LoadWatch::default();
         w4.note_navigation(APP, t);
         assert_eq!(w4.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err4 = error_url();
+        let err4 = error_url(1);
         assert!(w4.confirm_error(1, at(t, budget_ms()), err4.as_str().to_string()));
         assert_eq!(w4.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
         let queued4 = w4.poll(at(t, budget_ms() + retry_ms()));
@@ -1804,7 +1842,7 @@ mod load_watch_tests {
         let mut w5 = LoadWatch::default();
         w5.note_navigation(APP, t);
         assert_eq!(w5.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err5 = error_url();
+        let err5 = error_url(1);
         assert!(w5.confirm_error(1, at(t, budget_ms()), err5.as_str().to_string()));
         assert_eq!(w5.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
         let queued5 = w5.poll(at(t, budget_ms() + retry_ms()));
@@ -1830,7 +1868,7 @@ mod load_watch_tests {
         let mut w6 = LoadWatch::default();
         w6.note_navigation(APP, t);
         assert_eq!(w6.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err6 = error_url();
+        let err6 = error_url(1);
         assert!(w6.confirm_error(1, at(t, budget_ms()), err6.as_str().to_string()));
         assert_eq!(w6.note_error_page_result(1, true, at(t, budget_ms())), Some(TITLE_ERROR));
         let queued6 = w6.poll(at(t, budget_ms() + retry_ms()));
@@ -1912,7 +1950,7 @@ mod load_watch_tests {
         let mut w2 = LoadWatch::default();
         w2.note_navigation(APP, t);
         assert_eq!(w2.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w2.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         w2.note_navigation(APP2, at(t, budget_ms() + 50));
         assert_eq!(w2.note_started(err.as_str()), None);
@@ -1930,7 +1968,7 @@ mod load_watch_tests {
         let mut w3 = LoadWatch::default();
         w3.note_navigation(APP, t);
         assert_eq!(w3.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err3 = error_url();
+        let err3 = error_url(1);
         assert!(w3.confirm_error(1, at(t, budget_ms()), err3.as_str().to_string()));
         assert_eq!(w3.note_started(err3.as_str()), Some(TITLE_ERROR));
         w3.note_navigation(APP, at(t, 100_000));
@@ -1947,7 +1985,7 @@ mod load_watch_tests {
         let mut w4 = LoadWatch::default();
         w4.note_navigation(APP, t);
         assert_eq!(w4.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err4 = error_url();
+        let err4 = error_url(1);
         assert!(w4.confirm_error(1, at(t, budget_ms()), err4.as_str().to_string()));
         assert_eq!(w4.note_started(err4.as_str()), Some(TITLE_ERROR));
         w4.note_navigation(APP, at(t, 100_000));
@@ -1977,7 +2015,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(
             w.note_error_page_result(1, false, at(t, budget_ms())),
@@ -2016,7 +2054,7 @@ mod load_watch_tests {
         let mut w = LoadWatch::default();
         w.note_navigation(APP, t);
         assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(
             w.note_error_page_result(1, false, at(t, budget_ms())),
@@ -2080,7 +2118,7 @@ mod load_watch_tests {
     #[test]
     fn error_page_callbacks_require_exact_generated_url_and_generation() {
         let t = base();
-        let err = error_url();
+        let err = error_url(1);
         let forged = "data:text/html;charset=utf-8,%3Ch1%3EATTACK%3C%2Fh1%3E";
 
         // While the generated error page is in flight, another data: URL's
@@ -2144,6 +2182,162 @@ mod load_watch_tests {
     }
 
     #[test]
+    fn stale_generation_error_page_url_cannot_clear_or_consume_a_newer_generation() {
+        let t = base();
+        let url_a = error_url(1);
+        let url_b = error_url(2);
+        assert_ne!(
+            url_a, url_b,
+            "the generated internal error-page URL must differ per generation"
+        );
+        assert_eq!(error_url(1), url_a, "same generation generates a stable URL");
+        assert_eq!(error_url(2), url_b, "same generation generates a stable URL");
+
+        // Both failure modes for A (generation 1): navigate returned Err twice,
+        // or navigate returned Ok twice without ever committing. Either way A's
+        // attempted URL stays recorded as the last error-page attempt.
+        for navigate_errors in [true, false] {
+            let mut w = LoadWatch::default();
+            w.note_navigation(APP, t);
+            assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
+            assert!(w.confirm_error(1, at(t, budget_ms()), url_a.as_str().to_string()));
+            if navigate_errors {
+                assert_eq!(
+                    w.note_error_page_result(1, false, at(t, budget_ms())),
+                    Some(TITLE_ERROR_RETRYING)
+                );
+            } else {
+                assert_eq!(
+                    w.note_error_page_result(1, true, at(t, budget_ms())),
+                    Some(TITLE_ERROR)
+                );
+            }
+            let retry_a = at(t, budget_ms() + retry_ms());
+            assert_eq!(
+                w.poll(retry_a),
+                WatchAction::RetryErrorPage {
+                    generation: 1,
+                    url: url_a.as_str().to_string()
+                }
+            );
+            assert!(w.take_error_page(&url_a));
+            let a_failed_at = if navigate_errors {
+                assert_eq!(
+                    w.note_error_page_result(1, false, retry_a),
+                    Some(TITLE_ERROR_FAILED)
+                );
+                retry_a
+            } else {
+                assert_eq!(w.note_error_page_result(1, true, retry_a), Some(TITLE_ERROR));
+                let give_up = at(t, budget_ms() + 2 * retry_ms());
+                assert_eq!(w.poll(give_up), WatchAction::ErrorPageFailed { generation: 1 });
+                give_up
+            };
+            assert_eq!(w.error_load, None);
+            assert_eq!(w.error_page, None);
+            assert!(!w.error_page_visible);
+
+            // B starts a new blank navigation (generation 2), times out, and
+            // confirms its own error page. A and B have distinct URLs.
+            let b_nav = a_failed_at + Duration::from_millis(100);
+            w.note_navigation(APP2, b_nav);
+            let b_timeout = at(b_nav, budget_ms());
+            assert_eq!(w.poll(b_timeout), blank_timeout(2, APP2));
+            assert!(w.confirm_error(2, b_timeout, url_b.as_str().to_string()));
+
+            // A's late Started must not clear B's error load, mark the error
+            // page visible, or apply the error-page title.
+            assert_eq!(w.note_started(url_a.as_str()), None);
+            assert!(!w.error_page_visible);
+            assert_eq!(
+                w.error_load
+                    .as_ref()
+                    .map(|load| (load.generation, load.url.as_str())),
+                Some((2, url_b.as_str())),
+                "B's error load must survive A's late Started"
+            );
+            assert_eq!(w.error_page.as_deref(), Some(url_b.as_str()));
+            assert_ne!(w.hint, LoadHint::ErrorPageLoading);
+
+            // A's late permission request must not consume B's one-shot grant.
+            assert!(
+                !w.take_error_page(&url_a),
+                "A's old URL must not consume B's permission"
+            );
+            assert_eq!(
+                w.error_page.as_deref(),
+                Some(url_b.as_str()),
+                "B's permission must stay armed after A's old URL"
+            );
+
+            // B's own permission and normal Started pass.
+            assert!(w.take_error_page(&url_b), "B's exact new URL is allowed once");
+            assert_eq!(w.note_started(url_b.as_str()), Some(TITLE_ERROR));
+            assert!(w.error_page_visible);
+            assert_eq!(w.error_load, None);
+            assert_eq!(w.hint, LoadHint::ErrorPageLoading);
+            // Another late A Started after B is visible is still ignored.
+            assert_eq!(w.note_started(url_a.as_str()), None);
+            assert!(w.error_page_visible);
+            assert_eq!(w.hint, LoadHint::ErrorPageLoading);
+            assert_eq!(w.poll(at(t, 1_000_000)), WatchAction::None);
+        }
+    }
+
+    #[test]
+    fn error_page_url_is_per_generation_and_current_generation_retry_stays_bounded() {
+        let t = base();
+        let url_a = error_url(1);
+        let url_b = error_url(2);
+        assert_ne!(url_a, url_b);
+        // Same generation always generates the same URL, so the bounded retry
+        // within a generation keeps using that generation's URL.
+        assert_eq!(error_url(2), url_b);
+
+        let mut w = LoadWatch::default();
+        // A (generation 1) times out and confirms its error page, but B starts
+        // before A's retry commits.
+        w.note_navigation(APP, t);
+        assert_eq!(w.poll(at(t, budget_ms())), blank_timeout(1, APP));
+        assert!(w.confirm_error(1, at(t, budget_ms()), url_a.as_str().to_string()));
+        let b_nav = at(t, budget_ms() + 100);
+        w.note_navigation(APP2, b_nav);
+        let b_timeout = at(b_nav, budget_ms());
+        assert_eq!(w.poll(b_timeout), blank_timeout(2, APP2));
+        assert!(w.confirm_error(2, b_timeout, url_b.as_str().to_string()));
+        assert_eq!(w.note_error_page_result(2, true, b_timeout), Some(TITLE_ERROR));
+
+        // First bounded retry: generation 2's URL is used; A's old URL cannot
+        // consume B's re-armed permission.
+        let b_retry = at(b_nav, budget_ms() + retry_ms());
+        assert_eq!(
+            w.poll(b_retry),
+            WatchAction::RetryErrorPage {
+                generation: 2,
+                url: url_b.as_str().to_string()
+            }
+        );
+        assert!(!w.take_error_page(&url_a));
+        assert!(w.take_error_page(&url_b));
+        assert_eq!(w.note_error_page_result(2, true, b_retry), Some(TITLE_ERROR));
+
+        // The second attempt also never commits; the bound (2 attempts total)
+        // is exhausted and no third retry is scheduled.
+        let b_give_up = at(b_nav, budget_ms() + 2 * retry_ms());
+        assert_eq!(w.poll(b_give_up), WatchAction::ErrorPageFailed { generation: 2 });
+        assert_eq!(w.hint, LoadHint::ErrorPageFailed { generation: 2 });
+        assert_eq!(w.error_load, None);
+        assert_eq!(w.error_page, None);
+        assert_eq!(w.poll(at(t, 1_000_000)), WatchAction::None);
+        assert!(w.error_failed_hint_active(2));
+        assert!(!w.error_failed_hint_active(1));
+        // A's stale URL still cannot impersonate B's error page.
+        assert_eq!(w.note_started(url_a.as_str()), None);
+        assert!(!w.error_page_visible);
+        assert_eq!(w.hint, LoadHint::ErrorPageFailed { generation: 2 });
+    }
+
+    #[test]
     fn stale_slow_and_retry_title_rechecks_require_the_current_pending_generation() {
         let t = base();
         // Visible-page slow navigation: the background poll queued the slow
@@ -2198,7 +2392,7 @@ mod load_watch_tests {
         let mut w3 = LoadWatch::default();
         w3.note_navigation(APP, t);
         assert_eq!(w3.poll(at(t, budget_ms())), blank_timeout(1, APP));
-        let err = error_url();
+        let err = error_url(1);
         assert!(w3.confirm_error(1, at(t, budget_ms()), err.as_str().to_string()));
         assert_eq!(w3.note_started(err.as_str()), Some(TITLE_ERROR));
         w3.note_navigation(APP, at(t, 100_000));
@@ -2233,7 +2427,7 @@ mod load_watch_tests {
         let t = base();
         // Positive control: while the window is still in the failed state, the
         // queued failure title applies.
-        let (mut w, err, give_up) = poll_error_page_failure(t);
+        let (mut w, _, give_up) = poll_error_page_failure(t);
         assert!(w.error_failed_hint_active(1));
 
         // A new navigation starts before the queued main-thread closure runs.
@@ -2270,7 +2464,8 @@ mod load_watch_tests {
         let t2 = t + Duration::from_secs(100);
         w4.note_navigation(APP2, t2);
         assert_eq!(w4.poll(at(t2, budget_ms())), blank_timeout(2, APP2));
-        assert!(w4.confirm_error(2, at(t2, budget_ms()), err.as_str().to_string()));
+        let err2 = error_url(2);
+        assert!(w4.confirm_error(2, at(t2, budget_ms()), err2.as_str().to_string()));
         assert_eq!(
             w4.note_error_page_result(2, true, at(t2, budget_ms())),
             Some(TITLE_ERROR)
@@ -2280,10 +2475,10 @@ mod load_watch_tests {
             w4.poll(retry2),
             WatchAction::RetryErrorPage {
                 generation: 2,
-                url: err.as_str().to_string()
+                url: err2.as_str().to_string()
             }
         );
-        assert!(w4.take_error_page(&err));
+        assert!(w4.take_error_page(&err2));
         assert_eq!(w4.note_error_page_result(2, true, retry2), Some(TITLE_ERROR));
         assert_eq!(
             w4.poll(at(t2, budget_ms() + 2 * retry_ms())),

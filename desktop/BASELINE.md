@@ -57,7 +57,7 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
   Rust 侧再用精确 URL + Rust 时钟新鲜度 + 安全外链策略判定，匹配才经 opener 打开。所有外链（含 `target=_blank`）由桥接 click `preventDefault()` 后 `window.open` 走同一校验（macOS 默认 _blank 行为没走 on_new_window，Grok QA 报告后改正）；站内页与 GitHub 登录走 InApp 导航，不经系统浏览器。
   桥接脚本在 document start 捕获原生 `window.open`/`URL`/`Date.now` 与 `Event`/`Node`/`Element`/`HTMLAnchorElement` 的 getter/方法，页面后续改原型不能伪造被点击链接。
   仅 http/https（含 host、无 credentials）；file:/data:/javascript:/自定义 scheme、带 credentials 的 URL、自动 window.open 全部拒绝。
-  例外：`on_navigation` 只额外放行带 `gitgit-load-error` 标记的 data: 错误页（本应用生成的静态页，opaque origin、无 Tauri 命令）。
+  例外：`on_navigation` 只额外放行看门狗在超时那一刻写入的精确 data: 错误页 URL（本应用生成的静态页，opaque origin、无 Tauri 命令；该 URL 从 779eb6e 后的修正起按导航代际区分，见下文）。
 - 日志只打 origin（或 scheme），不打印 path/query/fragment；更新 / 下载失败也先 redact URL。
 - `tauri.conf.json` 没有 capability，`withGlobalTauri` 默认关：远程页面没有 Tauri 命令权限，插件只在 Rust 侧用。
 - 更新：失败有 Error 日志（redact 后）；成功安装后不自动重启，只改窗口标题提示「update ready, restart to apply」；
@@ -138,6 +138,15 @@ macOS 实测过，Windows 待 Windows 环境验证。这个分支修的是同一
 - **测试/构建**：新增 3 条 LoadWatch 单测（`late_finished_after_exhausted_error_page_attempts_is_not_commit_evidence`、`error_page_callbacks_require_exact_generated_url_and_generation`、`queued_error_page_failed_title_requires_the_current_generation_and_failed_state`）；`cargo test --locked` **40 passed**（policy 10 + LoadWatch 30）；`node --test desktop/tests/link_bridge.test.mjs` 14 passed；`cargo build --locked` 与 test-origin build 过；`git diff --check` 过。
 - **真实窗口冷启动冒烟（沙箱 macOS 15.7.1 arm64，test-origin loopback `http://127.0.0.1:8791`，无 server，最终 test-origin 二进制 sha256 `71305782…`）**：8s 后出现错误页，日志 `trace navigation gen=2`、`blank-window navigation did not commit in 8s`、`trace error-page-allowed / started / finished data: (redacted)`；错误页出现约 8s 后（远超 2s 重试窗口）`winlist` 原生标题仍为 `gitgit — 无法连接`，无 `retrying retry page` 或失败标题日志，说明精确生成 URL 的 `Started` 匹配成功、`error_load` 已清、未触发额外重试。本机未做真实点击：持续断网重试→恢复、错误页失败注入未在真实窗口验证，仍由 #39 Grok 对最终 SHA 验收。
 - **未验**：持续断网重试→恢复、错误页失败注入的真实窗口验收（留给 #39 Grok；失败注入做不了就明确未验，不拿单测冒充窗口实测）；WebView2 失败回调语义、Windows、登录全链路、签名更新、#38 当前 SHA Cue 证据、共享 CI 仍待验。
+
+## GPT-REVIEW 779eb6e 后的修正（2026-12-26，沙箱）
+
+- **生成的内部错误页 URL 按导航 generation 区分**：`load_error_page_url(home, generation)` 在静态错误页 `<head>` 写入 `<meta name="gitgit-error-generation" content="{generation}">` 后再 percent-encode；`BlankTimeout { generation }` 的生产闭包用该超时代际生成 URL（`main.rs`）。同一代际每次生成同一 URL，重试沿用 `error_load.url` 且仍保持 `ERROR_PAGE_MAX_ATTEMPTS = 2`；新增内容只有数字代际，不含凭证/用户信息，日志仍经 `log_url`/`safe_target` 记为 `data: (redacted)`。
+- **关闭跨代 URL 重用反例**：旧实现同 home 任意两代生成相同 URL，A 两次错误页失败后、B 新导航再次超时并 `confirm_error`，A 迟到的 `Started`/`on_navigation` 会清掉/消费 B 的代际记录。现在 A、B URL 不同：A 迟到的 `Started` 不匹配 B 的 `error_load`/`error_page_attempted`，不清 B 的加载、不把错误页标为可见；A 旧 URL 也不能消费 B 的一次性许可或确认 B 的重试；只有 B 自己的精确新 URL 与正常 `Started` 才通过。没有重做已关闭的外链/慢页等无关功能。
+- **测试/构建**：新增 2 条 LoadWatch 单测（`stale_generation_error_page_url_cannot_clear_or_consume_a_newer_generation` 覆盖 A 的两种失败路径 Err×2 / Ok×2 不提交后再走 B；`error_page_url_is_per_generation_and_current_generation_retry_stays_bounded` 覆盖同代 URL 复用与两次上限），均调用生产 `load_error_page_url` 与真实状态机；Race 3 改为按代际生成不同 URL 并额外断言旧 URL 不消费/不确认新代权限。`cargo test --locked` **42 passed**（policy 10 + LoadWatch 32）；`node --test desktop/tests/link_bridge.test.mjs` 14 passed；`cargo build --locked` 与 test-origin 构建过；`git diff --check` 过。共享 CI guards 失败（`tests/static-sentinels.mjs` MODULE_NOT_FOUND，server-behavior/feed 后续跳过）属 Muse/#30 共享 CI，本轮未改。
+- **独立只读核验**：1 名只读队友按 task-1 复核生产/测试 diff，结论 PASS：无法构造残留跨代 URL 冲突或迟到回调路径；单测非循环论证，代际稳定/不同与旧 URL 拒绝由生产生成函数和状态机断言约束；未发现越界或凭证泄漏。
+- **真实窗口冷启断网冒烟（沙箱 macOS 15.7.1 arm64，test-origin loopback `http://127.0.0.1:8791`，无 server，最终 test-origin 二进制 sha256 `26549164b5df212b…`，会话未锁 `IOConsoleLocked=No`）**：启动 `target/debug/gitgit`；约 13s/18s 原生标题均为 `gitgit — 无法连接`；日志 `trace navigation gen=2`、`blank-window navigation did not commit in 8s; showing retry page (http://127.0.0.1:8791)`、`navigation did not commit in time; showing retry page`、`trace error-page-allowed data: (redacted)`、`trace started data: (redacted)`、`trace finished data: (redacted)`；18s 前无 `retrying retry page`/失败标题日志（超过 2×2s 重试窗口），说明新代际 URL 仍被 `on_navigation` 与 `Started` 精确匹配、`error_load` 已清且未触发额外重试。本轮未再截屏；错误页 HTML 只加不可见 meta，画面文本/按钮未改。
+- **未验（不冒充已验）**：A/B 跨代迟到回调竞态无法在真实窗口注入，仅由状态机单测覆盖；持续断网真实点击重试→恢复、error-page navigate 失败/不 commit 注入本轮未实跑（留给 #39 Grok 对最终 SHA 验收）；Windows/WebView2 失败回调语义、登录全链路、签名更新、共享 CI、真机验收仍未完成。
 
 ## 已知阻断（不是这条分支的代码）
 
