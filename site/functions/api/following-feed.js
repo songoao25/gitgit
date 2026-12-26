@@ -7,6 +7,9 @@ import {
 } from "../_lib/session.js";
 import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
 import { filterSensitiveItems } from "../_lib/sensitive.js";
+import { GITHUB_SEARCH_MAX_USER_TERMS, userSearchQueries } from "../_lib/github-search.js";
+
+const FOLLOWING_AUTHOR_LIMIT = 30;
 
 /* v183 private expensive GET: same-origin proof, single-flight +
    20s uid-keyed cache, unified GitHub error contract. */
@@ -17,7 +20,7 @@ export async function onRequestGet({ request, env }) {
   if (gate.response) return gate.response;
   return attachGate(await coalescePrivate(`following:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => followingFeed(gate.sess),
-    { uid: gate.sess.uid, charges: [["read", 1], ["search", 3]] }), gate); /* v203 core=1 list call, was overcharged 4 */
+    { uid: gate.sess.uid, charges: [["read", 1], ["search", Math.ceil(FOLLOWING_AUTHOR_LIMIT / GITHUB_SEARCH_MAX_USER_TERMS)]] }), gate); /* v203 core=1 list call, was overcharged 4 */
 }
 
 async function followingFeed(sess) {
@@ -38,18 +41,12 @@ async function followingFeed(sess) {
       rate_limited: false, retry_after: null });
   }
 
-  const chunks = [];
-  for (let i = 0; i < Math.min(following.length, 30); i += 10) {
-    chunks.push(following.slice(i, i + 10));
-  }
+  const queries = userSearchQueries(following, FOLLOWING_AUTHOR_LIMIT);
   const byName = new Map();
-  /* v179: chunks in parallel — serial 1+3 upstream calls could take
-     ~32s worst case, past the client's 9s timeout, burning search
-     quota on results nobody receives. */
+  /* Run chunks in parallel within the shared handler deadline. */
   let chunksOk = 0; let incomplete = false; /* v186 */
   const failures = [];
-  await Promise.all(chunks.map(async (chunk) => {
-    const q = chunk.map((login) => `user:${login}`).join(" OR ");
+  await Promise.all(queries.map(async (q) => {
     const params = new URLSearchParams({ q, sort: "updated", order: "desc", per_page: "30" });
     /* v161: search goes through ghFetch too — one upstream system,
        network failure is a 502 branch, never a throw */
@@ -88,7 +85,7 @@ async function followingFeed(sess) {
     /* v200 following count removed: per_page=50 sample reported as
        total; truncated is the true signal */
     items,
-    partial: incomplete || chunksOk < chunks.length, truncated: following.length > 30,
+    partial: incomplete || chunksOk < queries.length, truncated: following.length > FOLLOWING_AUTHOR_LIMIT,
     rate_limited: !!rate,
     retry_after: maxRetryAfter(failures), /* v203 */
   });
