@@ -82,8 +82,8 @@ struct ProfileView: View {
                 .padding(16)
             }
             .ggBackground()
-            .navigationTitle(Copy.me)
-            .toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)
+            .navigationTitle(login == nil ? Copy.me : (user?.name ?? target))
+            .ggMinimizeNavigationBar()
             .toolbar {
                 if login == nil {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -91,7 +91,7 @@ struct ProfileView: View {
                     }
                 }
             }
-            .task { await load() }
+            .task(id: target) { await load() }
         }
     }
 

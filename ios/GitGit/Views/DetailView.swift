@@ -59,7 +59,7 @@ struct DetailView: View {
             .ggBackground()
             .navigationTitle(item.repoName)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)
+            .ggMinimizeNavigationBar()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(Copy.t("关闭", "Close")) { dismiss() } } }
             .sheet(isPresented: $showComments) { CommentsView(repo: item.full_name) }
             .sheet(isPresented: $showIssues) { IssueListView(repo: item.full_name) }

@@ -60,10 +60,16 @@ struct SearchView: View {
             }
             .ggBackground()
             .navigationTitle(Copy.search)
-            .toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)
+            .ggMinimizeNavigationBar()
             .searchable(text: $query, prompt: Copy.searchHint)
             .onSubmit(of: .search) { Task { await run() } }
             .onChange(of: tab) { _, _ in Task { await run() } }
+            .task {
+                if ProcessInfo.processInfo.arguments.contains("-gitgitSearch"), query.isEmpty {
+                    query = "swift"
+                    await run()
+                }
+            }
         }
     }
 

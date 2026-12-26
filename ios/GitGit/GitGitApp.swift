@@ -7,6 +7,16 @@ struct GitGitApp: App {
     @StateObject private var model = AppModel()
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
+    init() {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-gitgitZh") {
+            UserDefaults.standard.set("zh", forKey: "gg.lang")
+        }
+        if args.contains("-gitgitEn") {
+            UserDefaults.standard.set("en", forKey: "gg.lang")
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             ScreenshotHost()

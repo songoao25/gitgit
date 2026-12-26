@@ -67,4 +67,18 @@ extension View {
     func ggGlassCapsule() -> some View {
         glassEffect(.regular.interactive(), in: Capsule())
     }
+
+    func ggMinimizeNavigationBar() -> some View {
+        modifier(GGMinimizeNavigationBar())
+    }
+}
+
+private struct GGMinimizeNavigationBar: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 27.0, *) {
+            content.toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
+        } else {
+            content
+        }
+    }
 }

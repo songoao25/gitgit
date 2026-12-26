@@ -58,6 +58,8 @@ struct ScreenshotHost: View {
                 NavigationStack {
                     PullReviewView(repo: screenshotRepo, number: screenshotPR)
                 }
+            } else if args.contains("-gitgitProfile") {
+                ProfileView(login: screenshotProfile)
             } else {
                 RootView()
             }
@@ -73,6 +75,14 @@ struct ScreenshotHost: View {
             return ProcessInfo.processInfo.arguments[idx + 1]
         }
         return "apple/swift"
+    }
+
+    private var screenshotProfile: String {
+        if let idx = ProcessInfo.processInfo.arguments.firstIndex(of: "-gitgitProfileLogin"),
+           ProcessInfo.processInfo.arguments.indices.contains(idx + 1) {
+            return ProcessInfo.processInfo.arguments[idx + 1]
+        }
+        return model.current?.ownerLogin ?? model.items.first?.ownerLogin ?? "apple"
     }
 
     private var screenshotPR: Int {

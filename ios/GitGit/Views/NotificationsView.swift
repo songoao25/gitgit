@@ -28,7 +28,7 @@ struct NotificationsView: View {
             }
             .ggBackground()
             .navigationTitle(Copy.notices)
-            .toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)
+            .ggMinimizeNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(Copy.t("全部已读", "Mark all read")) { Task { await markAll() } }

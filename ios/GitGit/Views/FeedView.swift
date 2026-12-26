@@ -20,6 +20,7 @@ struct FeedView: View {
                     }
                 } else if let item = model.current {
                     card(item, size: geo.size)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                         .offset(y: drag)
                         .gesture(swipe)
                 } else {
@@ -69,6 +70,7 @@ struct FeedView: View {
                 rail(item)
                     .padding(10)
             }
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
 
             VStack(alignment: .leading, spacing: 8) {

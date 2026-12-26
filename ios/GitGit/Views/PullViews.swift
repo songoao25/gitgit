@@ -74,23 +74,37 @@ struct PullReviewView: View {
                     .padding(10)
                     .background(GGTheme.card(scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                TextField(Copy.t("写下评审意见", "Write a review"), text: $reviewBody, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                HStack {
-                    Button(Copy.approve) { Task { await submit("APPROVE") } }
-                        .buttonStyle(.glassProminent)
-                    Button(Copy.requestChanges) { Task { await submit("REQUEST_CHANGES") } }
-                        .buttonStyle(.glass)
-                    Button(Copy.commentReview) { Task { await submit("COMMENT") } }
-                        .buttonStyle(.glass)
-                }
-                if let message { Text(message).font(.footnote) }
             }
             .padding(16)
         }
         .ggBackground()
         .navigationTitle(Copy.t("审 PR", "Review"))
         .navigationBarTitleDisplayMode(.inline)
+        .ggMinimizeNavigationBar()
+        .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .leading, spacing: 10) {
+                TextField(Copy.t("写下评审意见", "Write a review"), text: $reviewBody, axis: .vertical)
+                    .textFieldStyle(.roundedBorder)
+                GlassEffectContainer(spacing: 10) {
+                    HStack {
+                        Button(Copy.approve) { Task { await submit("APPROVE") } }
+                            .buttonStyle(.glassProminent)
+                        Button(Copy.requestChanges) { Task { await submit("REQUEST_CHANGES") } }
+                            .buttonStyle(.glass)
+                        Button(Copy.commentReview) { Task { await submit("COMMENT") } }
+                            .buttonStyle(.glass)
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                }
+                if let message { Text(message).font(.footnote) }
+            }
+            .padding(12)
+            .ggGlass(cornerRadius: 22)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+        }
         .task { await load() }
     }
 
