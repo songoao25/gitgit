@@ -5565,7 +5565,7 @@ async function loadFeed(reset, opts = {}) {
          reshuffling the pool; winners head the batch via the
          drain below, latecomers wait for the next refresh. */
       /* v360 Feed v1 explicit refresh: await the real delta (up to 5s)
-         before reporting; a failure/timeout never reads "No new projects yet".
+         before reporting; a failure/timeout never claims there is nothing new.
          The v300 legacy fresh/live chain remains as a fallback when v1 is
          unavailable. */
       let v1Mode = false, v1New = [], v1Failed = false;
@@ -5585,18 +5585,24 @@ async function loadFeed(reset, opts = {}) {
       if (v1Mode) {
         const loadedNews = newsP ? await raceMs(newsP, 900, []) : [];
         if (bailIfStale()) return;
-        if (v1New.length) {
-          const head = v1FilterForChannel(v1New, chan).slice(0, NEW_DRAIN_MAX);
-          if (head.length) {
-            v1HeadCount = head.length;
-            const names = new Set(head.map((it) => it.full_name));
-            items = [...head, ...items.filter((it) => !names.has(it.full_name))];
-          }
-          const rest = v1New.filter((it) => !head.some((h) => h.full_name === it.full_name));
-          for (const it of rest) {
-            if (it?.full_name && !v1PendingItems.some((p) => p.full_name === it.full_name))
-              v1PendingItems.push(it);
-          }
+        /* Keep already-delivered fresh projects at the head too: a pull after
+           the initial auto-merge must not make them vanish, and the receipt
+           only counts arrivals since the previous sync. */
+        const freshKnown = [...new Set((feedPool?.byName?.values?.() || []))]
+          .filter((it) => it?.full_name && it.source_label === "fresh");
+        const latest = v1New.filter((it) => it?.full_name);
+        const head = v1FilterForChannel([...latest, ...freshKnown], chan)
+          .slice(0, NEW_DRAIN_MAX);
+        if (head.length) {
+          const newNames = new Set(latest.map((it) => it.full_name));
+          v1HeadCount = head.filter((it) => newNames.has(it.full_name)).length;
+          const names = new Set(head.map((it) => it.full_name));
+          items = [...head, ...items.filter((it) => !names.has(it.full_name))];
+        }
+        const rest = latest.filter((it) => !head.some((h) => h.full_name === it.full_name));
+        for (const it of rest) {
+          if (it?.full_name && !v1PendingItems.some((p) => p.full_name === it.full_name))
+            v1PendingItems.push(it);
         }
         /* small news share mixed into Hot, ratio adapts to dwell */
         if (chan === "recommend") {
@@ -12280,7 +12286,7 @@ function showRefreshNotice(count, mode) {
   el.querySelector(".refresh-notice-text").textContent = count > 0
     ? (LANG === "zh" ? `为你更新了 ${count} 个新项目`
        : `${count} new project${count === 1 ? "" : "s"} for you`)
-    : (LANG === "zh" ? "暂无新项目" : "No new projects yet");
+    : (LANG === "zh" ? "已是最新" : "You're up to date");
   el.hidden = false;
   requestAnimationFrame(() => el.classList.add("show"));
   clearTimeout(refreshNoticeTimer); clearTimeout(refreshNoticeHideTimer);

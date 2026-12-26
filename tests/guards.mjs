@@ -78,7 +78,7 @@ check("zh no 收藏/喜欢", !/收藏|喜欢/.test(zh));
 // silent queue + refresh receipt (never browsing pill over topbar)
 check("smart card hairline kept", /\.info-slide/.test(css) && css.includes("corner-shape: squircle") || css.includes("corner-shape:squircle"));
 check("loading breathing wordmark", app.includes("gitgit") && /breath|loading-brand|brand.*breath/i.test(app + css));
-check("refresh receipt copy", app.includes("为你更新了") && app.includes("暂无新项目"));
+check("refresh receipt copy", app.includes("为你更新了") && app.includes("已是最新"));
 check("no browsing new-items pill", !app.includes("有 ${") || !/newPill|freshPill/.test(app));
 
 // feed fallback valid + fresh enough to ship

@@ -4,10 +4,10 @@
 
 ## 网页版 / Web
 
-### v364 · 2026-12-26
+### v365 · 2026-12-26
 
-一、实时刷新项目：新项目自动进入未读区，无需下拉；刷新回执只在真正检查完成后显示，实时源失败不再误报「暂无新项目」。
-二、Live project updates: new arrivals join the unread area automatically, no pull needed; refresh receipts wait for the real result and a failed source no longer reports no new projects.
+一、实时刷新项目：新项目自动进入未读区，无需下拉；已看到的实时新项目刷新后保留；没有更新时提示「已是最新」，实时源失败不再误报。
+二、Live project updates: new arrivals join the unread area automatically, no pull needed; already-delivered fresh projects stay put on refresh; an up-to-date receipt replaces the old empty message and a failed source never claims there is nothing new.
 
 ### v363 · 2026-12-26
 

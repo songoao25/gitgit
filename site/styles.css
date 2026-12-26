@@ -8373,3 +8373,5 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 /* v363: propagation gate in deploy-serial; CSS content unchanged from v362. */
 
 /* v364 Feed v1 realtime updates: truthful refresh receipts, auto-merged new projects. */
+
+/* v365 Feed v1 refresh UX: already-delivered fresh projects stay at head; up-to-date copy. */
