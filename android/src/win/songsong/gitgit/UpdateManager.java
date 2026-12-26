@@ -96,6 +96,16 @@ public final class UpdateManager {
      */
     public static void check(final Activity activity, final boolean manual,
                              final boolean en, final Callback cb) {
+        if (BuildMode.TEST) {
+            /* Test builds have no production network; check/download are
+               fail closed even if a caller forgets to gate. */
+            TestGuard.log("blockedUpdate check manual=" + manual);
+            if (cb != null) {
+                cb.onChecking();
+                cb.onResult(false, false);
+            }
+            return;
+        }
         if (checkInFlight) {
             /* v288 P2 A21: a manual tap during the auto-check must
                still answer (检查中…), never swallow the tap. */
@@ -151,6 +161,7 @@ public final class UpdateManager {
     }
 
     static JSONObject fetchVersionJson(String base) {
+        if (BuildMode.TEST) return null;
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(
                     base + "app-version.json?t=" + System.currentTimeMillis())
@@ -181,6 +192,13 @@ public final class UpdateManager {
      *  (unknown-sources grant screen first when needed). */
     public static void download(final Activity activity, String apk,
                                 String versionName, final boolean en) {
+        if (BuildMode.TEST) {
+            TestGuard.log("blockedUpdate download " + apk);
+            Toast.makeText(activity, en
+                    ? "Test build: updates are disabled"
+                    : "测试构建：已禁用更新下载。", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (downloadInFlight) return;
         downloadInFlight = true;
         final DownloadManager dm;
