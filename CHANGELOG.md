@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v384 · 2026-12-27
+
+一、卡片标签清理，去掉重复的实时与更新标签；实时项目恢复 README 演示媒体；右上角头像与搜索同大。
+二、Card labels cleaned up; live repos restore README demo media; avatar and search circles match.
+
 ### v381 · 2026-12-26
 
 一、浅色主题下个人主页「关注」按钮文字恢复可见；320px 窄屏「GitHub 主页」按钮不再折成两行。
