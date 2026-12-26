@@ -17,6 +17,9 @@
   var QUEUE_CAP = 300;
   var SEEN_CAP = 6000;
   var SEEN_KEY = "gitgit:liveSeenV1";
+  var CURSOR_KEY = "gitgit:liveCursorV2";
+  var QUEUE_KEY = "gitgit:liveQueueV1";
+  var CHANNEL_CAP = 32;
   var DEFAULT_TIMEOUT = 5000;
 
   var AI_TOPICS = new Set(["ai", "llm", "llms", "machine-learning", "deep-learning", "artificial-intelligence", "ai-agent", "ai-agents", "agents", "chatgpt", "openai", "generative-ai", "nlp", "computer-vision", "stable-diffusion", "rag", "mcp", "ollama", "transformers", "neural-network"]);
@@ -138,8 +141,13 @@
   /* Deterministic rotating query/page cursor. A step is one search query; its
      pages 1..10 walk up to 1,000 live GitHub results. After 4 phases the date
      window moves further back, so the sequence keeps producing unseen slices. */
+  function windowQualifier(field, width, round, anchor) {
+    if (!round) return field + ":>" + isoDaysAgo(anchor, width);
+    /* Closed, non-overlapping historical windows for each query phase. */
+    return field + ":" + isoDaysAgo(anchor, (round + 1) * width - 1) + ".." + isoDaysAgo(anchor, round * width);
+  }
   function buildQuerySpec(channel, st, nowMs) {
-    nowMs = nowMs || Date.now();
+    nowMs = (st && st.anchor) || nowMs || Date.now();
     var base = specBase(channel);
     var quals = base.quals;
     var qn = quals.length;
@@ -154,19 +162,19 @@
        instead of freshly-pushed link farms (sort=updated on low floors). */
     if (base.mode === "new") {
       var nw = [1, 3, 7, 14][phase], ns = [30, 50, 100, 50][phase];
-      q = qual + " created:>" + isoDaysAgo(nowMs, nw + round * 14) + " stars:>" + ns;
+      q = qual + " " + windowQualifier("created", nw, round, nowMs) + " stars:>" + ns;
       sort = "stars";
     } else if (base.mode === "today") {
       var tw = [1, 2, 3, 7][phase], ts = [100, 200, 300, 100][phase];
-      q = qual + " pushed:>" + isoDaysAgo(nowMs, tw + round * 14) + " stars:>" + ts;
+      q = qual + " " + windowQualifier("pushed", tw, round, nowMs) + " stars:>" + ts;
       sort = "stars";
     } else {
       if (phase === 1 || phase === 3) {
         var cw = phase === 1 ? 3 : 14, cs = phase === 1 ? 30 : 50;
-        q = qual + " created:>" + isoDaysAgo(nowMs, cw + round * 14) + " stars:>" + cs;
+        q = qual + " " + windowQualifier("created", cw, round, nowMs) + " stars:>" + cs;
       } else {
         var pw = phase === 0 ? 1 : 7, ps = phase === 0 ? 100 : 300;
-        q = qual + " pushed:>" + isoDaysAgo(nowMs, pw + round * 30) + " stars:>" + ps;
+        q = qual + " " + windowQualifier("pushed", pw, round, nowMs) + " stars:>" + ps;
       }
       sort = "stars";
     }
@@ -187,7 +195,7 @@
     var proxyBase = options.proxyBase != null ? options.proxyBase : "";
     var store = options.storage !== undefined ? options.storage : (typeof localStorage !== "undefined" ? localStorage : null);
     var defaultProxyFirst = !!options.proxyFirst;
-    var state = { channels: {}, seen: [], seenSet: new Set(), queue: [], queueNames: new Set(), cooldownUntil: 0 };
+    var state = { channels: Object.create(null), seen: [], seenSet: new Set(), buffers: new Map(), cooldownUntil: 0 };
 
     function loadSeen() {
       if (!store || typeof store.getItem !== "function") return [];
@@ -202,47 +210,139 @@
       state.seenSet = new Set(state.seen);
     })();
     function persistSeen() {
-      if (!store || typeof store.setItem !== "function") return;
+      if (!store || typeof store.setItem !== "function") return true;
       try {
         while (state.seen.length > SEEN_CAP) {
           var drop = state.seen.shift();
           state.seenSet.delete(drop);
         }
         store.setItem(SEEN_KEY, JSON.stringify(state.seen));
-      } catch (e) { /* private mode / quota: in-memory only */ }
+        return true;
+      } catch (e) { return false; /* private mode / quota: in-memory only */ }
+    }
+    function validCursor(v) {
+      return v && Number.isSafeInteger(v.step) && v.step >= 0 && v.step < 1000000 &&
+        Number.isInteger(v.page) && v.page >= 1 && v.page <= 10 &&
+        Number.isFinite(v.anchor) && v.anchor > 0 && v.anchor <= now() + 60000;
+    }
+    (function loadCursors() {
+      if (store && typeof store.getItem === "function") {
+        try {
+          var data = JSON.parse(store.getItem(CURSOR_KEY) || "{}");
+          for (var k of Object.keys(data).slice(-CHANNEL_CAP)) {
+            if (validCursor(data[k])) state.channels[k] = data[k];
+          }
+        } catch (e) { /* private mode or invalid cursor */ }
+      }
+      /* Last cursor JSON known durable; a failed queue write rolls the
+         persisted cursor back to exactly this snapshot. */
+      state.persistedCursors = JSON.stringify(state.channels);
+    })();
+    (function loadQueues() {
+      if (!store || typeof store.getItem !== "function") return;
+      try {
+        var data = JSON.parse(store.getItem(QUEUE_KEY) || "{}");
+        for (var k of Object.keys(data).slice(-CHANNEL_CAP)) {
+          var arr = Array.isArray(data[k]) ? data[k].filter(function (x) { return x && validFullName(x.full_name) && !state.seenSet.has(x.full_name); }).slice(0, QUEUE_CAP) : [];
+          if (arr.length) state.buffers.set(k, { queue: arr, names: new Set(arr.map(function (x) { return x.full_name; })) });
+        }
+      } catch (e) { /* invalid persisted queue */ }
+    })();
+    function persistQueues() {
+      if (!store || typeof store.setItem !== "function") return true;
+      try {
+        var out = {};
+        state.buffers.forEach(function (buf, k) { if (buf.queue.length) out[k] = buf.queue.slice(0, QUEUE_CAP); });
+        store.setItem(QUEUE_KEY, JSON.stringify(out));
+        return true;
+      } catch (e) { return false; /* quota: caller must not commit the cursor */ }
+    }
+    function persistCursors() {
+      if (!store || typeof store.setItem !== "function") return true;
+      try {
+        var keys = Object.keys(state.channels);
+        while (keys.length > CHANNEL_CAP) delete state.channels[keys.shift()];
+        var json = JSON.stringify(state.channels);
+        store.setItem(CURSOR_KEY, json);
+        state.persistedCursors = json;
+        return true;
+      } catch (e) { return false; /* in-memory fallback; reload re-checks the page */ }
+    }
+    function rollbackPersistedCursors(snapshot) {
+      state.persistedCursors = snapshot;
+      if (!store || typeof store.setItem !== "function") return;
+      try { store.setItem(CURSOR_KEY, snapshot || "{}"); } catch (e) { /* already the durable value */ }
     }
     function channelState(chan) {
-      if (!state.channels[chan]) state.channels[chan] = { step: 0, page: 1 };
-      return state.channels[chan];
+      var st = state.channels[chan];
+      if (!validCursor(st)) {
+        st = state.channels[chan] = { step: 0, page: 1, anchor: now() };
+      }
+      return st;
     }
-    function advance(chan, gotCount) {
+    function channelBuffer(chan) {
+      var buf = state.buffers.get(chan);
+      if (buf) { state.buffers.delete(chan); state.buffers.set(chan, buf); return buf; }
+      buf = { queue: [], names: new Set() };
+      state.buffers.set(chan, buf);
+      while (state.buffers.size > CHANNEL_CAP) state.buffers.delete(state.buffers.keys().next().value);
+      return buf;
+    }
+    /* Explicit refresh walks its own cursor over the current latest
+       (round-0, open) windows only, anchored today. It never reads or
+       moves the scroll cursor, which may be deep in closed historical
+       windows; repeated refreshes advance this cursor incrementally
+       and wrap back to the latest window instead of entering history. */
+    function refreshState(chan) {
       var st = channelState(chan);
+      var qn = specBase(chan).quals.length;
+      var ok = Number.isSafeInteger(st.rStep) && st.rStep >= 0 && st.rStep < qn * 4 &&
+        Number.isInteger(st.rPage) && st.rPage >= 1 && st.rPage <= 10 &&
+        Number.isFinite(st.rAnchor) && st.rAnchor > 0 &&
+        isoDaysAgo(st.rAnchor, 0) === isoDaysAgo(now(), 0);
+      if (!ok) { st.rStep = 0; st.rPage = 1; }
+      st.rAnchor = now();
+      return st;
+    }
+    function advance(chan, gotCount, refresh) {
+      var st = channelState(chan);
+      if (refresh) {
+        st.rPage = (st.rPage || 1) + 1;
+        if (st.rPage > 10 || gotCount < PAGE_SIZE) {
+          st.rPage = 1;
+          st.rStep = (st.rStep || 0) + 1;
+          if (st.rStep >= specBase(chan).quals.length * 4) st.rStep = 0;
+        }
+        return;
+      }
       st.page = (st.page || 1) + 1;
       if (st.page > 10 || gotCount < PAGE_SIZE) { st.page = 1; st.step = (st.step || 0) + 1; }
     }
     function ingest(rawItems, chan) {
+      var buf = channelBuffer(chan);
       var incoming = [];
       var localNames = new Set();
       for (var i = 0; i < (rawItems || []).length; i++) {
         var it = normalizeLiveRepo(rawItems[i], chan, now());
         if (!it) continue;
-        if (state.seenSet.has(it.full_name) || state.queueNames.has(it.full_name) || localNames.has(it.full_name)) continue;
+        if (state.seenSet.has(it.full_name) || buf.names.has(it.full_name) || localNames.has(it.full_name)) continue;
         localNames.add(it.full_name);
         incoming.push(it);
       }
-      if (!incoming.length) return 0;
-      var next = incoming.concat(state.queue);
+      if (!incoming.length) return [];
+      var next = incoming.concat(buf.queue);
       var nextNames = new Set();
       for (var j = 0; j < incoming.length; j++) nextNames.add(incoming[j].full_name);
-      for (var k = 0; k < state.queue.length && next.length < QUEUE_CAP; k++) {
-        var q = state.queue[k];
+      for (var k = 0; k < buf.queue.length && next.length < QUEUE_CAP; k++) {
+        var q = buf.queue[k];
         if (nextNames.has(q.full_name)) continue;
         nextNames.add(q.full_name);
         next.push(q);
       }
-      state.queue = next.slice(0, QUEUE_CAP);
-      state.queueNames = new Set(state.queue.map(function (x) { return x.full_name; }));
-      return incoming.length;
+      buf.queue = next.slice(0, QUEUE_CAP);
+      buf.names = new Set(buf.queue.map(function (x) { return x.full_name; }));
+      /* Queue is persisted once, at pull commit, before the cursor. */
+      return incoming.map(function (x) { return x.full_name; });
     }
     function fetchWithTimeout(url, headers, timeoutMs) {
       if (!fetchImpl) return Promise.reject(Object.assign(new Error("no fetch"), { code: "unavailable" }));
@@ -302,24 +402,31 @@
       var timeoutMs = Math.max(800, Number(opts.timeoutMs) || DEFAULT_TIMEOUT);
       var proxyFirst = opts.proxyFirst != null ? !!opts.proxyFirst : defaultProxyFirst;
       var queueFirst = !!opts.queueFirst;
+      var buf = channelBuffer(channel);
+      var cursorSnapshot = state.persistedCursors;
+      if (!queueFirst) refreshState(channel);
+      var freshNames = new Set();
       var attempts = 0, hadLive = false, rateLimited = false, retryAfterSec = 0, lastSource = null, err = null, lastRate = null;
       var maxReq = opts.maxRequests || (queueFirst ? 1 : 3);
-      if (queueFirst && state.queue.length >= limit && now() >= state.cooldownUntil) {
+      if (queueFirst && buf.queue.length >= limit) { 
+        if (now() < state.cooldownUntil) { rateLimited = true; retryAfterSec = Math.ceil((state.cooldownUntil - now()) / 1000); }
         // enough freshly fetched leftovers for topping up while swiping
       } else {
         while (attempts < maxReq) {
           if (now() < state.cooldownUntil) { rateLimited = true; retryAfterSec = Math.ceil((state.cooldownUntil - now()) / 1000); break; }
           attempts++;
           var st = channelState(channel);
-          var spec = buildQuerySpec(channel, st, now());
+          var spec = queueFirst
+            ? buildQuerySpec(channel, st, now())
+            : buildQuerySpec(channel, { step: st.rStep, page: st.rPage, anchor: st.rAnchor }, now());
           var r = await fetchSpec(spec, timeoutMs, proxyFirst);
           if (r && r.ok) {
             hadLive = true;
             lastSource = r.source;
-            advance(channel, r.items.length);
-            ingest(r.items, channel);
+            advance(channel, r.items.length, !queueFirst);
+            ingest(r.items, channel).forEach(function (name) { freshNames.add(name); });
             if (queueFirst) break;
-            if (state.queue.length >= limit) break;
+            if (freshNames.size >= limit) break;
             continue; // not enough unseen yet: next page / next live query
           }
           if (r && r.rateLimited) {
@@ -333,29 +440,42 @@
       }
       var items = [];
       var newlySeen = [];
-      while (items.length < limit && state.queue.length) {
-        var it = state.queue.shift();
-        state.queueNames.delete(it.full_name);
-        if (state.seenSet.has(it.full_name)) continue;
-        state.seenSet.add(it.full_name);
-        state.seen.push(it.full_name);
-        newlySeen.push(it.full_name);
-        items.push(it);
+      var kept = [];
+      // A deliberate refresh may only report projects fetched during this pull.
+      // Scroll-ahead may use that channel's previously fetched leftovers.
+      for (var q of buf.queue) {
+        if (state.seenSet.has(q.full_name)) continue;
+        if (items.length >= limit || (!queueFirst && !freshNames.has(q.full_name))) {
+          kept.push(q); continue;
+        }
+        state.seenSet.add(q.full_name);
+        state.seen.push(q.full_name);
+        newlySeen.push(q.full_name);
+        items.push(q);
       }
+      buf.queue = kept;
+      buf.names = new Set(kept.map(function (x) { return x.full_name; }));
+      /* Consistent commit: pending queue first, seen for shown items,
+         cursor last. If the queue write fails, the durable cursor stays
+         on the previous recoverable page, so a reload re-checks it and
+         seen dedupes the shown items instead of skipping the rest. */
+      var queueOk = persistQueues();
       if (newlySeen.length) persistSeen();
+      if (queueOk) persistCursors();
+      else rollbackPersistedCursors(cursorSnapshot);
       if (items.length) {
-        return { ok: true, items: items, source: lastSource || (rateLimited ? "queue" : "live"), rateLimited: !!rateLimited, retryAfterSec: rateLimited ? Math.max(5, Math.ceil((state.cooldownUntil - now()) / 1000)) : 0, attempts: attempts, seenSize: state.seenSet.size };
+        return { ok: true, items: items, source: lastSource || "queue", rateLimited: !!rateLimited, retryAfterSec: rateLimited ? Math.max(5, Math.ceil((state.cooldownUntil - now()) / 1000)) : 0, attempts: attempts, seenSize: state.seenSet.size };
       }
       if (rateLimited) {
         return { ok: false, rateLimited: true, error: "rate_limited", retryAfterSec: Math.max(5, Math.ceil((state.cooldownUntil - now()) / 1000)), attempts: attempts, items: [] };
       }
-      return { ok: false, rateLimited: false, error: err || "empty", attempts: attempts, items: [] };
+      return { ok: false, rateLimited: false, error: err || (hadLive ? "no_unseen" : "empty"), attempts: attempts, items: [] };
     }
     function getStats() {
-      return { seen: state.seenSet.size, queue: state.queue.length, channels: JSON.parse(JSON.stringify(state.channels)), cooldownUntil: state.cooldownUntil };
+      return { seen: state.seenSet.size, queue: Array.from(state.buffers.values()).reduce(function (n,b) { return n+b.queue.length; }, 0), channels: JSON.parse(JSON.stringify(state.channels)), cooldownUntil: state.cooldownUntil };
     }
     function reset() {
-      state.channels = {}; state.queue = []; state.queueNames = new Set(); state.cooldownUntil = 0;
+      state.channels = Object.create(null); state.buffers.clear(); state.cooldownUntil = 0; persistQueues(); persistCursors();
     }
     return { pull: pull, getStats: getStats, _reset: reset };
   }
