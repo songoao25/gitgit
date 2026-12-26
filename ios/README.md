@@ -50,7 +50,7 @@ ios/
 │   └── Resources/
 │       ├── Assets.xcassets       AppIcon（占位）、AccentColor
 │       └── seed-feed.json        site/feed.json 的 420 条字段快照（首屏兜底）
-└── gitgitTests/                  XCTest：解码/URL/信息流/会话/搜索/详情/限流/隔离/QA fixture（130 条）
+└── gitgitTests/                  XCTest：解码/URL/信息流/会话/搜索/详情/限流/隔离/QA fixture（137 条）
 ```
 
 `seed-feed.json` 是 `site/feed.json` 当时的 420 条快照，只保留
@@ -171,7 +171,35 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 
 已做：
 
-- 2026-12-26 GPT-REVIEW bcfacda 后（本轮）：
+- 2026-12-26 GPT-REVIEW f6b20b3 后（本轮）：
+  - **文件失效兜底绑定实际快照**：`CookieVault` 的 fallback 不再复用既有摘要 marker；
+    Keychain 删除与同账号标记写入都失败后，先探测实际仍存储的快照——已知且与待失效值一致
+    时写该值摘要，读取失败/不匹配/未知时写“当前 origin 全阻断”（摘要为 nil），并回读确认
+    origin 与摘要后才算写入成功；写不进去或回读不符返回 `.failed`，不冒充已确认失效。
+    `SessionGate` 在服务端已清除会话 cookie 的入口（普通 API 清除、identity/设备码确认响应
+    清空）把实际失效值传给 vault，失败时保持 jar 清空、不再回滚恢复旧凭证；`logout` 明确
+    失败（连持久失效都写不了）仍按现有契约保留登录态与 jar 以便重试登出。
+  - **当前进程失效保护与重试**：无法写任何持久失效标记时，`CookieVault` 记录进程内失效
+    集合，同进程 `restoreIfNeeded` 拒绝从 Keychain 复活该快照；清除/持久化确认成功后解除。
+    `SessionStore` 保留待清理失败态与显式重试入口；`SessionMarkerFileStore` 可注入读/写/删
+    故障，便于稳定复现组合故障。
+  - **组合故障注入测试**：新增 `CookieVaultTests` 4 条（未知 jar 绑定实际 Keychain 快照、
+    Keychain 不可读时全阻断、全 fallback 失败返回 `.failed` 且同进程不还原、全阻断 marker
+    删除失败时保存必须失败）与 `SessionStoreTests` 2 条（旧 A marker 删不掉→B 持久化→普通
+    API 清除响应+Keychain delete/write 失败→冷启动实际请求不发送 B；全 fallback 失败时同进程
+    不恢复已失效凭证且故障恢复后可重试清理）。合成 token、内存 Keychain/marker 存储与 mock
+    transport，不访问生产、不含真实凭证。
+  - 测试：macOS SwiftPM **137 tests / 0 failures**，全量连续 3 轮通过（30.8–32.1s/轮）；
+    并发轮换 `testConcurrentRotationsFirstCommittedWinsAndStaysConsistent` 连续 10 轮通过。
+  - 编译验证：App 源码与 `ios/gitgitTests` 在 iPhoneSimulator 26.2 SDK 下 Swift 6 类型检查
+    通过（`TYPECHECK_APP_EXIT=0`、`TYPECHECK_TESTS_EXIT=0`）。`xcodebuild` 诊断构建（排除
+    Assets）仍在本沙箱因 clang module cache
+    `/var/folders/.../org.llvm.clang/ModuleCache.noindex/Session.modulevalidation`
+    写入被拒而失败（未绕过）；含 Assets 完整构建、iOS Simulator runtime 实跑、真实
+    Keychain/FileManager 故障组合（权限/锁屏/磁盘满/强杀窗口）、真实账号/签名/真机、
+    iOS 26.5 runtime 与深链仍需 #39/CUE 在本次新 SHA 上执行。全部持久失效写入都失败的
+    最坏情形跨进程仍无法凭空阻断 Keychain 残留，只能明确返回失败并在同进程禁止还原。
+- 2026-12-26 GPT-REVIEW bcfacda 后（上一轮）：
   - **Keychain I/O 失败不再冒充成功**：`KeychainStore` 返回结果并区分 `notFound` 与 I/O 失败；
     `CookieVault` 保存/还原/清除返回确认结果。清除时删除失败会写入同账号持久失效标记覆盖旧快照，
     冷启动 `restoreIfNeeded` 遇到标记/非法快照/读取失败均不还原、不发送旧凭证；删除与失效标记
@@ -288,7 +316,7 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 - [x] bundle id `win.songsong.gitgit`，显示名 `gitgit`，部署目标 iOS 17.0，Swift 6。
 - [x] App 源码在 iPhoneSimulator 26.2 SDK 下 Swift 6 类型检查通过。
 - [x] 排除资源目录后，iphonesimulator SDK 的目标构建编译 + 链接成功（诊断用）。
-- [x] 解码 / URL 构造 / 信息流 / 会话 / 搜索 / 详情 / 限流 / 隔离 / QA fixture XCTest 共 130 条通过（macOS SwiftPM 跑同一份逻辑源码）。
+- [x] 解码 / URL 构造 / 信息流 / 会话 / 搜索 / 详情 / 限流 / 隔离 / QA fixture XCTest 共 137 条通过（macOS SwiftPM 跑同一份逻辑源码）。
 - [x] 用同一 `APIClient` 实跑线上 fresh / feed / 搜索 / 详情 / identity / device start / logout 解码通过。
 - [x] `ios/README.md` 记录了 API 契约来源、验证边界与上架缺口。
 
@@ -296,7 +324,7 @@ Base URL：`https://gitgit.songsong.win`。所有请求都带 `x-gitgit-fetch: 1
 
 - [ ] 标准命令 `xcodebuild ... -scheme gitgit -destination 'generic/platform=iOS Simulator' build`
       （含 Assets）成功。
-- [ ] `xcodebuild test` 的 iOS XCTest target 130 条全过（缺 simulator runtime；目前是 macOS SwiftPM 跑同一逻辑源码）。
+- [ ] `xcodebuild test` 的 iOS XCTest target 137 条全过（缺 simulator runtime；目前是 macOS SwiftPM 跑同一逻辑源码）。
 - [ ] iOS Simulator 启动 App：首屏非空白（seed 有内容），下拉刷新成功，失败时有可重试错误态。
 - [ ] 点 repo 卡进详情，显示 repo 信息，`在 GitHub 打开` 能跳转并返回。
 - [ ] 搜索页：输入关键词有结果，空态、错误态和重试正确。

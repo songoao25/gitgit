@@ -108,6 +108,75 @@ struct SecurityKeychainStore: KeychainStore {
     }
 }
 
+/// 文件失效标记的存储抽象：生产用 FileManager，测试可注入删除/写入/读取故障。
+protocol SessionMarkerFileStore: Sendable {
+    func exists(at url: URL) -> Bool
+    func read(_ url: URL) -> Data?
+    func write(_ data: Data, to url: URL) -> Bool
+    func remove(_ url: URL) -> Bool
+}
+
+struct FileManagerSessionMarkerFileStore: SessionMarkerFileStore {
+    func exists(at url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
+    }
+
+    func read(_ url: URL) -> Data? {
+        try? Data(contentsOf: url)
+    }
+
+    func write(_ data: Data, to url: URL) -> Bool {
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func remove(_ url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return true }
+        do {
+            try FileManager.default.removeItem(at: url)
+            return true
+        } catch {
+            return false
+        }
+    }
+}
+
+/// 当前进程内的失效集合：持久失效写盘/写 Keychain 都失败时兜底，防止同一进程
+/// 再从 Keychain 还原已被权威判定失效的快照。所有访问由内部锁串行化。
+private final class ProcessInvalidationGuard: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: Set<String> = []
+    private var blocksAll = false
+
+    func record(values: [String], blockAll: Bool) {
+        lock.lock()
+        if blockAll { blocksAll = true }
+        self.values.formUnion(values.filter { !$0.isEmpty })
+        lock.unlock()
+    }
+
+    func blocks(_ value: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return blocksAll || values.contains(value)
+    }
+
+    func clear() {
+        lock.lock()
+        values.removeAll()
+        blocksAll = false
+        lock.unlock()
+    }
+}
+
 /// 删除失败后覆盖写入同一 Keychain account 的持久失效标记。它必须能覆盖旧快照，
 /// 且 `restoreIfNeeded` 解码到它时拒绝还原，从而失败清除不会在冷启动复活旧凭证。
 struct InvalidatedSessionMarker: Codable, Equatable, Sendable {
@@ -170,19 +239,25 @@ final class CookieVault: Sendable {
     private let jar: CookieJar
     /// Keychain 删除与同账号标记写入都失败时的文件级失效兜底位置；nil 表示不启用。
     private let invalidatedMarkerURL: URL?
+    /// 文件失效标记的读写实现；测试可注入组合 I/O 故障。
+    private let markerFiles: any SessionMarkerFileStore
+    /// 当前进程内已被权威判定失效的快照值/全阻断状态；持久失效写盘失败时兜底。
+    private let processInvalidation = ProcessInvalidationGuard()
 
     init(
         origin: Origin,
         namespace: String,
         keychain: any KeychainStore = SecurityKeychainStore(),
         jar: CookieJar,
-        invalidatedMarkerURL: URL? = nil
+        invalidatedMarkerURL: URL? = nil,
+        markerFiles: any SessionMarkerFileStore = FileManagerSessionMarkerFileStore()
     ) {
         self.origin = origin
         self.namespace = namespace
         self.keychain = keychain
         self.jar = jar
         self.invalidatedMarkerURL = invalidatedMarkerURL
+        self.markerFiles = markerFiles
     }
 
     /// keychain account 按 origin 区分，不同环境再用 service namespace 隔离。
@@ -200,7 +275,7 @@ final class CookieVault: Sendable {
 
     private func readFileMarker() -> InvalidatedSessionFileMarker? {
         guard let url = invalidatedMarkerURL,
-              let data = try? Data(contentsOf: url)
+              let data = markerFiles.read(url)
         else { return nil }
         return try? JSONDecoder().decode(InvalidatedSessionFileMarker.self, from: data)
     }
@@ -208,7 +283,7 @@ final class CookieVault: Sendable {
     /// 文件失效标记是否存在且阻止该快照还原；不可读/来源不符时 fail closed。
     private func fileMarkerBlocks(snapshotValue: String) -> Bool {
         guard let url = invalidatedMarkerURL,
-              FileManager.default.fileExists(atPath: url.path)
+              markerFiles.exists(at: url)
         else { return false }
         guard let marker = readFileMarker(),
               marker.invalidatedOrigin == origin.description
@@ -217,51 +292,72 @@ final class CookieVault: Sendable {
         return digest == Self.valueDigest(snapshotValue)
     }
 
-    private func writeFileMarker(invalidatedValue: String?) -> Bool {
+    /// 写入并确认文件失效标记：`targetValue` 非 nil 时只绑定该快照值摘要；
+    /// nil 表示“当前 origin 全阻断”。旧摘要标记不能被当作当前快照已失效的证明。
+    private func writeFileMarker(targetValue: String?) -> Bool {
         guard let url = invalidatedMarkerURL else { return false }
-        // 重试清理时 jar 已空（nil）：若已有带具体值摘要的标记，保留它而不是覆盖成全量阻断。
-        if invalidatedValue == nil,
-           let existing = readFileMarker(),
-           existing.invalidatedValueDigest != nil {
-            return true
-        }
         let marker = InvalidatedSessionFileMarker(
             invalidatedOrigin: origin.description,
-            invalidatedValueDigest: invalidatedValue.map(Self.valueDigest)
+            invalidatedValueDigest: targetValue.map(Self.valueDigest)
         )
         guard let data = try? JSONEncoder().encode(marker) else { return false }
-        do {
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try data.write(to: url, options: .atomic)
-            return true
-        } catch {
-            return false
+        guard markerFiles.write(data, to: url) else { return false }
+        // 写入后回读确认落盘内容确实绑定目标值或为全阻断；内容不符按失败处理。
+        guard let written = readFileMarker(),
+              written.invalidatedOrigin == origin.description
+        else { return false }
+        if let targetValue {
+            return written.invalidatedValueDigest == Self.valueDigest(targetValue)
         }
+        return written.invalidatedValueDigest == nil
     }
 
-    private func removeFileMarker() {
+    @discardableResult
+    private func removeFileMarker() -> Bool {
         guard let url = invalidatedMarkerURL,
-              FileManager.default.fileExists(atPath: url.path)
-        else { return }
-        try? FileManager.default.removeItem(at: url)
+              markerFiles.exists(at: url)
+        else { return true }
+        return markerFiles.remove(url)
+    }
+
+    /// 探测当前 Keychain 实际存着的快照值；读失败/格式未知/不是快照时不猜测。
+    private enum StoredSnapshotProbe {
+        case value(String)
+        case none
+        case unknown
+    }
+
+    private func probeStoredSnapshotValue() -> StoredSnapshotProbe {
+        switch keychain.read(service: namespace, account: account) {
+        case .failure:
+            return .unknown
+        case .notFound:
+            return .none
+        case .found(let data):
+            if (try? JSONDecoder().decode(InvalidatedSessionMarker.self, from: data)) != nil {
+                return .unknown
+            }
+            guard let snapshot = try? JSONDecoder().decode(StoredSessionCookie.self, from: data),
+                  !snapshot.value.isEmpty
+            else { return .unknown }
+            return .value(snapshot.value)
+        }
     }
 
     /// 新快照已确认写入后清理旧文件标记；若旧标记仍会阻断这个新快照（例如删除失败），
     /// 则返回 failed，绝不把冷启动仍会拒绝还原的状态报告成持久化成功。
     private func finalizePersistedSnapshot(_ snapshot: StoredSessionCookie) -> SessionPersistResult {
         guard let url = invalidatedMarkerURL,
-              FileManager.default.fileExists(atPath: url.path)
-        else { return .persisted }
-        let blocked = fileMarkerBlocks(snapshotValue: snapshot.value)
-        try? FileManager.default.removeItem(at: url)
-        if blocked,
-           FileManager.default.fileExists(atPath: url.path),
-           fileMarkerBlocks(snapshotValue: snapshot.value) {
+              markerFiles.exists(at: url)
+        else {
+            processInvalidation.clear()
+            return .persisted
+        }
+        _ = markerFiles.remove(url)
+        if markerFiles.exists(at: url), fileMarkerBlocks(snapshotValue: snapshot.value) {
             return .failed(.writeFailed(errSecInternalError))
         }
+        processInvalidation.clear()
         return .persisted
     }
 
@@ -302,12 +398,16 @@ final class CookieVault: Sendable {
                 _ = keychain.delete(service: namespace, account: account)
                 return .invalidated
             }
+            if processInvalidation.blocks(snapshot.value) {
+                // 当前进程内已被权威判定失效、但持久失效未能确认：不从 Keychain 复活它。
+                return .invalidated
+            }
             if fileMarkerBlocks(snapshotValue: snapshot.value) {
                 // Keychain 删除/写标记都失败后留下的文件兜底标记：旧值禁止还原。
                 return .invalidated
             }
             // 文件标记存在但摘要不同（例如新登录写入了新值）：清理陈旧标记后还原。
-            removeFileMarker()
+            _ = removeFileMarker()
             jar.set(
                 StoredCookie(
                     name: snapshot.name,
@@ -367,12 +467,14 @@ final class CookieVault: Sendable {
     }
 
     /// 清除当前 origin 的 Keychain 快照。删除失败时用失效标记覆盖旧快照；Keychain
-    /// 标记也写失败时退回私有文件失效标记（只存摘要）；全部失败才返回 `.failed`，绝不冒充成功。
-    func clearStoredCredential() -> CredentialClearResult {
-        let currentValue = jar.sessionCookie(for: origin)?.value
+    /// 标记也写失败时退回私有文件失效标记：已知实际存储快照值时绑定其摘要，未知时写入
+    /// 当前 origin 全阻断标记并确认写入成功；全部失败才返回 `.failed`，绝不冒充成功。
+    func clearStoredCredential(invalidatingValue: String? = nil) -> CredentialClearResult {
+        let preferredValue = invalidatingValue ?? jar.sessionCookie(for: origin)?.value
         switch keychain.delete(service: namespace, account: account) {
         case .deleted, .notFound:
-            removeFileMarker()
+            _ = removeFileMarker()
+            processInvalidation.clear()
             return .cleared
         case .failure(let deleteError):
             let marker = InvalidatedSessionMarker(
@@ -381,11 +483,52 @@ final class CookieVault: Sendable {
             )
             if let markerData = try? JSONEncoder().encode(marker),
                case .written = keychain.write(markerData, service: namespace, account: account) {
-                removeFileMarker()
+                _ = removeFileMarker()
+                if let preferredValue {
+                    processInvalidation.record(values: [preferredValue], blockAll: false)
+                } else {
+                    processInvalidation.record(values: [], blockAll: true)
+                }
                 return .invalidatedPendingDeletion(deleteError)
             }
-            if writeFileMarker(invalidatedValue: currentValue) {
+            // Keychain 删除与同账号标记写入都失败：文件 fallback 必须绑定实际仍存储的
+            // 快照；读不到/不匹配/未知时写当前 origin 全阻断标记，不能复用旧摘要标记。
+            let probe = probeStoredSnapshotValue()
+            let targetValue: String?
+            switch probe {
+            case .value(let stored):
+                if let preferredValue {
+                    targetValue = preferredValue == stored ? stored : nil
+                } else {
+                    targetValue = stored
+                }
+            case .none, .unknown:
+                targetValue = nil
+            }
+            if writeFileMarker(targetValue: targetValue) {
+                if let targetValue {
+                    processInvalidation.record(values: [targetValue], blockAll: false)
+                } else {
+                    processInvalidation.record(values: [], blockAll: true)
+                }
                 return .invalidatedPendingDeletion(deleteError)
+            }
+            // 文件兜底也失败：明确返回失败；同时记录进程内失效，避免当前进程把已被
+            // 权威判定失效的凭证再从 Keychain 还原出来。
+            switch probe {
+            case .value(let stored):
+                processInvalidation.record(
+                    values: [stored] + (preferredValue.map { $0 == stored ? [] : [$0] } ?? []),
+                    blockAll: false
+                )
+            case .none:
+                if let preferredValue {
+                    processInvalidation.record(values: [preferredValue], blockAll: false)
+                } else {
+                    processInvalidation.record(values: [], blockAll: true)
+                }
+            case .unknown:
+                processInvalidation.record(values: [], blockAll: true)
             }
             return .failed(deleteError)
         }
@@ -394,8 +537,9 @@ final class CookieVault: Sendable {
     /// 权威匿名/登出：只有在确认清除或写入持久失效标记后才清空 jar；
     /// 彻底失败时保留 jar，调用方不得把 UI 切到已退出而冷启动又能还原旧凭证。
     @discardableResult
-    func clear() -> CredentialClearResult {
-        let result = clearStoredCredential()
+    func clear(invalidatingValue: String? = nil) -> CredentialClearResult {
+        let candidate = invalidatingValue ?? jar.sessionCookie(for: origin)?.value
+        let result = clearStoredCredential(invalidatingValue: candidate)
         switch result {
         case .cleared, .invalidatedPendingDeletion:
             jar.clear(origin: origin)
@@ -420,8 +564,8 @@ final class CookieVault: Sendable {
             guard let snapshot = try? JSONDecoder().decode(StoredSessionCookie.self, from: data) else {
                 return .mismatch
             }
-            if fileMarkerBlocks(snapshotValue: snapshot.value) {
-                // 旧快照已被文件标记阻断，冷启动不可还原；只有 jar 也为空时才一致。
+            if processInvalidation.blocks(snapshot.value) || fileMarkerBlocks(snapshotValue: snapshot.value) {
+                // 旧快照已被文件标记/进程内失效判定阻断，冷启动不可还原；只有 jar 也为空时才一致。
                 return jarSession == nil ? .matches : .mismatch
             }
             guard let jarSession else { return .mismatch }

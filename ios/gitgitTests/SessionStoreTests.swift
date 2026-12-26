@@ -1,11 +1,17 @@
 import XCTest
+import CryptoKit
 @testable import gitgit
+
+private func sha256Hex(_ value: String) -> String {
+    SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+}
 
 private struct SessionHarness {
     let store: SessionStore
     let api: APIClient
     let transport: MockTransport
     let keychain: InMemoryKeychainStore
+    let markerFiles: InMemoryMarkerFileStore?
     let sleeper: ManualSleeper
     let clock: TestClock
     let config: AppConfiguration
@@ -24,6 +30,7 @@ final class SessionStoreTests: XCTestCase {
     private func makeHarness(
         keychain: InMemoryKeychainStore = InMemoryKeychainStore(),
         cacheRoot: URL? = nil,
+        markerFiles: InMemoryMarkerFileStore? = nil,
         handler: @escaping MockTransport.Handler
     ) throws -> SessionHarness {
         let transport = MockTransport(handler: handler)
@@ -33,6 +40,7 @@ final class SessionStoreTests: XCTestCase {
         let store = SessionStore(
             api: api,
             keychain: keychain,
+            markerFiles: markerFiles ?? FileManagerSessionMarkerFileStore(),
             sleep: sleeper.closure,
             now: clock.dateProvider
         )
@@ -41,6 +49,7 @@ final class SessionStoreTests: XCTestCase {
             api: api,
             transport: transport,
             keychain: keychain,
+            markerFiles: markerFiles,
             sleeper: sleeper,
             clock: clock,
             config: config,
@@ -76,6 +85,7 @@ final class SessionStoreTests: XCTestCase {
         let store = SessionStore(
             api: api,
             keychain: keychain ?? h.keychain,
+            markerFiles: h.markerFiles ?? FileManagerSessionMarkerFileStore(),
             sleep: { _ in },
             now: h.clock.dateProvider
         )
@@ -1237,5 +1247,161 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertFalse(second.store.localCredentialCleanupPending)
         XCTAssertNil(second.store.logoutError)
         XCTAssertNil(keychainSnapshot(h.config, h.keychain))
+    }
+
+    // MARK: - Combined file-marker fault injection (old A marker cannot be removed)
+
+    func testOldDigestMarkerCannotSurviveOrdinaryClearFailureAndColdStartDoesNotSendNewSession() async throws {
+        let oldToken = "old-A-token"
+        let newToken = "new-B-token"
+        let markerFiles = InMemoryMarkerFileStore()
+        let h = try makeHarness(markerFiles: markerFiles) { request in
+            switch (request.method, request.path) {
+            case ("GET", "/api/auth/me"):
+                if request.cookieHeader?.contains(oldToken) == true {
+                    return .json(TestSupport.identityJSON(user: (7, "alice")))
+                }
+                if request.cookieHeader?.contains(newToken) == true {
+                    return .json(TestSupport.identityJSON(user: (8, "bob")))
+                }
+                return .json(TestSupport.identityJSON(user: nil))
+            case ("POST", "/api/auth/logout"):
+                return .json(
+                    #"{"ok":true,"revoked":true,"revoke_failed":false}"#,
+                    headers: ["Set-Cookie": "__Host-gg_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"]
+                )
+            case ("GET", "/api/gh"):
+                // 普通 API 返回清除会话 cookie。
+                return .json(
+                    TestSupport.repoDetailJSON(fullName: "a/b"),
+                    headers: ["Set-Cookie": "__Host-gg_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"]
+                )
+            case ("POST", "/api/auth/device"):
+                if request.bodyJSON["action"] as? String == "start" {
+                    return .json(TestSupport.deviceStartJSON(deviceCode: "device-bob-000001"))
+                }
+                return .json(
+                    #"{"ok":true,"user":{"id":8,"login":"bob"}}"#,
+                    headers: ["Set-Cookie": "__Host-gg_session=\(newToken); Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600"]
+                )
+            default:
+                return .json(#"{"error":"bad path"}"#, status: 404)
+            }
+        }
+        defer { TestSupport.cleanup(h.dir) }
+        let markerURL = invalidationMarkerURL(h.config)
+
+        // 1) 预置 A 并退出：Keychain delete/write 都失败，写旧 A 摘要文件 marker。
+        preloadCredential(h, value: oldToken)
+        await h.store.loadIdentity()
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+        h.keychain.setFailures(write: true, delete: true)
+        await h.store.logout()
+        XCTAssertEqual(h.store.phase, .anonymous)
+        XCTAssertTrue(h.store.localCredentialCleanupPending)
+        let oldMarker = try XCTUnwrap(markerFiles.marker(at: markerURL))
+        XCTAssertEqual(oldMarker.invalidatedValueDigest, sha256Hex(oldToken))
+        XCTAssertEqual(keychainSnapshot(h)?.value, oldToken, "Keychain 删除失败，旧 A 物理残留")
+
+        // 2) 旧 A marker 无法删除，但 B 登录可写入 Keychain（旧摘要不匹配 B，不被阻断）。
+        h.keychain.clearFailures()
+        markerFiles.setFailures(remove: true)
+        await h.store.startDeviceLogin()
+        await TestSupport.waitUntilAsync { h.sleeper.sleepCount >= 1 }
+        h.sleeper.resumeNext()
+        await TestSupport.waitUntil { h.store.phase == .signedIn(authUser(8, "bob")) }
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(8, "bob")))
+        XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, newToken)
+        XCTAssertEqual(keychainSnapshot(h)?.value, newToken)
+        XCTAssertTrue(markerFiles.exists(at: markerURL), "旧 A marker 删除失败仍残留")
+
+        // 3) 普通 API 清除会话 cookie + Keychain delete/write 失败：不得复用旧 A 摘要标记。
+        h.keychain.setFailures(write: true, delete: true)
+        do {
+            _ = try await h.api.repoDetail(fullName: "a/b")
+            XCTFail("清除未确认必须返回 sessionPersistence")
+        } catch let error as APIError {
+            XCTAssertEqual(error, .sessionPersistence)
+        } catch {
+            XCTFail("应抛出 APIError.sessionPersistence，实际 \(error)")
+        }
+        XCTAssertNil(h.api.cookieJar.sessionCookie(for: h.config.origin))
+        let updatedMarker = try XCTUnwrap(markerFiles.marker(at: markerURL))
+        XCTAssertEqual(updatedMarker.invalidatedValueDigest, sha256Hex(newToken),
+                       "fallback 必须绑定实际仍存储的 B，而不是复用旧 A 摘要")
+        XCTAssertNotEqual(updatedMarker.invalidatedValueDigest, oldMarker.invalidatedValueDigest)
+
+        // 4) 冷启动：B 被绑定标记阻断，实际请求不发送 B。
+        h.keychain.clearFailures()
+        markerFiles.clearFailures()
+        let beforeCold = h.transport.requests.count
+        let second = restartedStore(h)
+        await second.store.loadIdentity()
+        let coldRequests = Array(h.transport.requests.dropFirst(beforeCold))
+        XCTAssertFalse(coldRequests.contains { ($0.cookieHeader ?? "").contains(newToken) },
+                       "冷启动不得发送已被权威判定失效的 B")
+        XCTAssertTrue(coldRequests.allSatisfy { ($0.cookieHeader ?? "").isEmpty })
+        XCTAssertNil(second.api.cookieJar.sessionCookie(for: h.config.origin))
+        XCTAssertEqual(second.store.phase, .anonymous)
+        XCTAssertEqual(h.transport.productionRequestCount, 0)
+    }
+
+    func testOrdinaryClearAllFallbacksFailDoesNotRestoreInvalidatedSessionInSameProcess() async throws {
+        let token = "same-process-invalidated-token"
+        let markerFiles = InMemoryMarkerFileStore()
+        let h = try makeHarness(markerFiles: markerFiles) { request in
+            switch (request.method, request.path) {
+            case ("GET", "/api/auth/me"):
+                if request.cookieHeader?.contains(token) == true {
+                    return .json(TestSupport.identityJSON(user: (7, "alice")))
+                }
+                return .json(TestSupport.identityJSON(user: nil))
+            case ("GET", "/api/gh"):
+                return .json(
+                    TestSupport.repoDetailJSON(fullName: "a/b"),
+                    headers: ["Set-Cookie": "__Host-gg_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"]
+                )
+            default:
+                return .json(#"{"error":"bad path"}"#, status: 404)
+            }
+        }
+        defer { TestSupport.cleanup(h.dir) }
+
+        preloadCredential(h, value: token)
+        await h.store.loadIdentity()
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+
+        // 普通 API 清除会话 + Keychain delete/write 失败 + 文件兜底写入失败。
+        h.keychain.setFailures(write: true, delete: true)
+        markerFiles.setFailures(write: true)
+        do {
+            _ = try await h.api.repoDetail(fullName: "a/b")
+            XCTFail("持久失效完全失败时必须返回 sessionPersistence")
+        } catch let error as APIError {
+            XCTAssertEqual(error, .sessionPersistence)
+        } catch {
+            XCTFail("应抛出 APIError.sessionPersistence，实际 \(error)")
+        }
+        XCTAssertNil(h.api.cookieJar.sessionCookie(for: h.config.origin))
+        XCTAssertNil(markerFiles.marker(at: invalidationMarkerURL(h.config)))
+
+        // 同一进程再次 loadIdentity：不得从 Keychain 把已失效的 B 还原并发出。
+        let beforeIdentity = h.transport.requests.count
+        await h.store.loadIdentity()
+        let requests = Array(h.transport.requests.dropFirst(beforeIdentity))
+        XCTAssertFalse(requests.contains { ($0.cookieHeader ?? "").contains(token) },
+                       "当前进程不得恢复已失效凭证并发送")
+        XCTAssertTrue(requests.allSatisfy { ($0.cookieHeader ?? "").isEmpty })
+        XCTAssertEqual(h.store.phase, .anonymous)
+        XCTAssertTrue(h.store.localCredentialCleanupPending, "持久失效未确认必须露出可重试清理失败态")
+        XCTAssertNotNil(h.store.logoutError)
+
+        // 故障恢复后显式重试清理成功。
+        h.keychain.clearFailures()
+        markerFiles.clearFailures()
+        h.store.retryLocalCredentialCleanup()
+        XCTAssertFalse(h.store.localCredentialCleanupPending)
+        XCTAssertNil(keychainSnapshot(h))
+        XCTAssertNil(h.store.logoutError)
     }
 }

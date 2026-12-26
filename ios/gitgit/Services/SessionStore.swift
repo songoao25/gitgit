@@ -67,6 +67,7 @@ final class SessionStore {
     init(
         api: APIClient,
         keychain: any KeychainStore = SecurityKeychainStore(),
+        markerFiles: any SessionMarkerFileStore = FileManagerSessionMarkerFileStore(),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
@@ -78,7 +79,8 @@ final class SessionStore {
             keychain: keychain,
             jar: api.cookieJar,
             invalidatedMarkerURL: api.configuration.cacheDirectory
-                .appending(path: "session-invalidated.marker")
+                .appending(path: "session-invalidated.marker"),
+            markerFiles: markerFiles
         )
         self.sleep = sleep
         self.now = now

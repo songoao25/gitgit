@@ -13,7 +13,8 @@ enum CookieCommitResult: Equatable, Sendable {
     case noCookies
     case rejectedStaleGeneration
     case rejectedCredentialMismatch
-    /// Keychain 写入失败：jar 已回滚到旧会话，Keychain 保持旧快照，两者一致；调用方不得当成功。
+    /// 持久化或清除未确认：轮换写入失败时 jar 回滚到旧会话；服务端已清除会话而本地
+    /// 清理/失效标记也失败时 jar 保持清空，绝不回滚已失效凭证；调用方不得当成功。
     case persistenceFailed(KeychainError)
 }
 
@@ -54,8 +55,9 @@ enum ClearSessionResult: Equatable, Sendable {
 /// 6. 已登录用户的轮换 cookie 提交后同步 keychain 快照；provisional/未确认 cookie
 ///    不进 jar，因此不会被普通请求携带，也不会落盘；
 /// 7. Keychain I/O 失败不得冒充成功：写入失败时回滚 jar 到旧会话（保持 jar/Keychain 一致）
-///    并返回 `.persistenceFailed`；清除失败时先写持久失效标记，仍无法确认时保留会话并返回
-///    `.failed`，由 SessionStore 露出可重试失败态。
+///    并返回 `.persistenceFailed`；清除失败时先写持久失效标记，仍无法确认时返回
+///    `.failed`（登出保留会话由 SessionStore 露出可重试失败态；服务端已清除会话时 jar
+///    保持清空且进程内禁止还原旧凭证）。
 final class SessionGate: @unchecked Sendable {
     private let lock = NSLock()
     private let jar: CookieJar
@@ -152,12 +154,13 @@ final class SessionGate: @unchecked Sendable {
 
     /// 调用方必须已持有 `lock`。清除当前 origin 的 jar 与 Keychain 凭证；
     /// 只有 Keychain 确认清除/失效（或本来没有凭证）才清空 jar，失败时保留 jar。
-    private func clearSessionLocked() -> CredentialClearResult {
+    /// `invalidatingValue` 用于服务端已清除会话 cookie 时把实际失效值绑定到文件失效标记。
+    private func clearSessionLocked(invalidatingValue: String? = nil) -> CredentialClearResult {
         guard let vault else {
             jar.clear(origin: origin)
             return .cleared
         }
-        return vault.clear()
+        return vault.clear(invalidatingValue: invalidatingValue)
     }
 
     // MARK: - Ordinary API commits
@@ -167,7 +170,8 @@ final class SessionGate: @unchecked Sendable {
     /// - 代际不匹配：整份响应丢弃，零副作用；
     /// - 代际匹配但请求发出时没带会话 cookie：忽略会话语义 cookie，避免匿名响应把用户登录；
     /// - 代际匹配且当前 jar 会话值仍等于发出值：提交会话 cookie（及旧名清除等非会话 cookie），
-    ///   并在同一临界区内同步 Keychain；持久化失败时回滚 jar 会话并返回 `.persistenceFailed`；
+    ///   并在同一临界区内同步 Keychain；轮换持久化失败时回滚 jar 会话并返回
+    ///   `.persistenceFailed`，服务端清除会话而本地清理失败时 jar 保持清空并返回失败；
     /// - 代际匹配但 jar 会话值已被同一代际的其他响应轮换/清除：保留 jar 里较新的值，
     ///   只提交非会话 cookie（如旧名清除），不把会话回退到旧值。
     @discardableResult
@@ -216,14 +220,14 @@ final class SessionGate: @unchecked Sendable {
             guard let vault else {
                 return .applied(sessionChanged: true, persistencePending: nil)
             }
-            switch vault.clearStoredCredential() {
+            switch vault.clearStoredCredential(invalidatingValue: sentValue) {
             case .cleared:
                 return .applied(sessionChanged: true, persistencePending: nil)
             case .invalidatedPendingDeletion(let error):
                 return .applied(sessionChanged: true, persistencePending: error)
             case .failed(let error):
-                // Keychain 无法确认失效：回滚 jar，保持 jar/Keychain 一致并报告失败。
-                jar.setSessionCookie(previousSession, for: origin)
+                // 服务端已清除会话、本地也未能写入持久失效标记：jar 保持清空，绝不回滚
+                // 恢复已被权威判定失效的凭证；vault 已记录进程内失效，调用方收到明确失败。
                 return .persistenceFailed(error)
             }
         }
@@ -281,11 +285,11 @@ final class SessionGate: @unchecked Sendable {
                     }
                 }
             } else if previousSession != nil, let vault {
-                switch vault.clearStoredCredential() {
+                switch vault.clearStoredCredential(invalidatingValue: current) {
                 case .cleared, .invalidatedPendingDeletion:
                     break
                 case .failed:
-                    jar.setSessionCookie(previousSession, for: origin)
+                    // 服务端响应已清除会话：保持 jar 清空，不回滚旧凭证。
                     return false
                 }
             }
@@ -300,7 +304,7 @@ final class SessionGate: @unchecked Sendable {
     /// identity 返回已登录时的提交：只在代际仍匹配且 jar 当前会话仍等于请求发出时
     /// 那一份时，才应用响应附带的续期/轮换 cookie 并落盘；随后要求 jar 确有有效会话。
     /// 迟到响应或截断/空会话返回 `.missingSession`/`.rejectedStaleGeneration`；
-    /// 持久化失败时回滚 jar，绝不无确认地报告已提交。
+    /// 未确认持久化/清除时返回失败，绝不无确认地报告已提交。
     @discardableResult
     func commitIdentitySignedIn(
         sent: RequestCredentials,
@@ -346,12 +350,14 @@ final class SessionGate: @unchecked Sendable {
                 }
             } else {
                 // 响应清掉了会话（或本来就没有）：同一临界区内清掉 jar/Keychain 残留。
-                let clearResult = clearSessionLocked()
+                let clearResult = clearSessionLocked(
+                    invalidatingValue: sent.sessionCookieValue ?? previousSession?.value
+                )
                 switch clearResult {
                 case .cleared, .invalidatedPendingDeletion:
                     return .missingSession
                 case .failed(let error):
-                    jar.setSessionCookie(previousSession, for: origin)
+                    // 响应已清除会话：保持 jar 清空，不回滚旧凭证。
                     return .persistenceFailed(error)
                 }
             }
@@ -375,7 +381,7 @@ final class SessionGate: @unchecked Sendable {
         guard currentSessionValueLocked() == sent.sessionCookieValue else { return .rejected }
         let result: ClearSessionResult
         if let vault {
-            switch vault.clearStoredCredential() {
+            switch vault.clearStoredCredential(invalidatingValue: sent.sessionCookieValue) {
             case .cleared:
                 result = .cleared
             case .invalidatedPendingDeletion(let error):
@@ -453,12 +459,12 @@ final class SessionGate: @unchecked Sendable {
         guard let committed = jar.sessionCookie(for: origin, now: now),
               !(committed.expiresAt.map { $0 <= now } ?? false)
         else {
-            let clearResult = clearSessionLocked()
+            let clearResult = clearSessionLocked(invalidatingValue: previousSession?.value)
             switch clearResult {
             case .cleared, .invalidatedPendingDeletion:
                 return .missingSession
             case .failed(let error):
-                jar.setSessionCookie(previousSession, for: origin)
+                // 响应已清除会话：保持 jar 清空，不回滚旧凭证。
                 return .persistenceFailed(error)
             }
         }

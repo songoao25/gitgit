@@ -439,6 +439,75 @@ final class InMemoryKeychainStore: KeychainStore, @unchecked Sendable {
     }
 }
 
+/// 测试用内存文件失效标记存储：可注入 read/write/remove 故障，并允许「删除失败但覆盖写入
+/// 成功」的组合状态，用于复现旧摘要 marker 残留后新登录持久化、随后清除失败再冷启动的路径。
+final class InMemoryMarkerFileStore: SessionMarkerFileStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var files: [String: Data] = [:]
+    private var failingRead = false
+    private var failingWrite = false
+    private var failingRemove = false
+
+    func setFailures(read: Bool = false, write: Bool = false, remove: Bool = false) {
+        lock.lock()
+        failingRead = read
+        failingWrite = write
+        failingRemove = remove
+        lock.unlock()
+    }
+
+    func clearFailures() {
+        setFailures()
+    }
+
+    private func key(_ url: URL) -> String {
+        url.standardizedFileURL.path
+    }
+
+    func exists(at url: URL) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return files[key(url)] != nil
+    }
+
+    func read(_ url: URL) -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        if failingRead { return nil }
+        return files[key(url)]
+    }
+
+    func write(_ data: Data, to url: URL) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if failingWrite { return false }
+        files[key(url)] = data
+        return true
+    }
+
+    func remove(_ url: URL) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if failingRemove { return false }
+        let key = key(url)
+        if files[key] == nil { return true }
+        files.removeValue(forKey: key)
+        return true
+    }
+
+    func marker(at url: URL) -> InvalidatedSessionFileMarker? {
+        guard let data = read(url) else { return nil }
+        return try? JSONDecoder().decode(InvalidatedSessionFileMarker.self, from: data)
+    }
+
+    func store(_ marker: InvalidatedSessionFileMarker, at url: URL) {
+        let data = try! JSONEncoder().encode(marker)
+        lock.lock()
+        files[key(url)] = data
+        lock.unlock()
+    }
+}
+
 /// 可在写入指定会话值之前暂停的 fake Keychain：用于在「读取/构造快照」与「实际落盘」
 /// 之间插入登出、新登录或另一轮会话轮换，验证旧代际/旧快照不会晚写覆盖新状态。
 /// 每次暂停都在 `pauseWrite` 时（发起暂停任务之前）布防有界 watchdog：到期自动放行并置

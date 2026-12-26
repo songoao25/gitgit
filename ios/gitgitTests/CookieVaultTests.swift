@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import gitgit
 
 final class CookieVaultTests: XCTestCase {
@@ -12,6 +13,37 @@ final class CookieVaultTests: XCTestCase {
         let jar = CookieJar()
         let vault = CookieVault(origin: config.origin, namespace: config.keychainNamespace, keychain: keychain, jar: jar)
         return (config, jar, vault, keychain, dir)
+    }
+
+    private func makeMarkerFixture(
+        namespace: String = UUID().uuidString,
+        keychain: InMemoryKeychainStore = InMemoryKeychainStore(),
+        markerFiles: InMemoryMarkerFileStore = InMemoryMarkerFileStore()
+    ) throws -> (
+        config: AppConfiguration,
+        jar: CookieJar,
+        vault: CookieVault,
+        keychain: InMemoryKeychainStore,
+        markerFiles: InMemoryMarkerFileStore,
+        markerURL: URL,
+        dir: URL
+    ) {
+        let (config, dir) = try TestSupport.makeConfiguration(namespace: namespace)
+        let jar = CookieJar()
+        let markerURL = config.cacheDirectory.appending(path: "session-invalidated.marker")
+        let vault = CookieVault(
+            origin: config.origin,
+            namespace: config.keychainNamespace,
+            keychain: keychain,
+            jar: jar,
+            invalidatedMarkerURL: markerURL,
+            markerFiles: markerFiles
+        )
+        return (config, jar, vault, keychain, markerFiles, markerURL, dir)
+    }
+
+    private func digest(_ value: String) -> String {
+        SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     private func sessionResponse(cookieHeader: String, url: URL = TestSupport.fixtureBaseURL) -> HTTPURLResponse {
@@ -326,5 +358,166 @@ final class CookieVaultTests: XCTestCase {
         // vault 本身不滚动 jar；回滚由 SessionGate 负责。Keychain 仍是旧快照。
         XCTAssertEqual(f.keychain.snapshot(service: f.config.keychainNamespace, account: f.vault.account)?.value,
                        "session-token-abc123")
+    }
+
+    // MARK: - File invalidation fallback binding & full-origin block
+
+    func testClearWithUnknownJarBindsFileMarkerToActuallyStoredSnapshot() throws {
+        let f = try makeMarkerFixture()
+        defer { TestSupport.cleanup(f.dir) }
+
+        // 先制造旧 A 的文件摘要标记，再让 Keychain 中实际存着新 B，同时 jar 为空。
+        f.jar.ingest(response: sessionResponse(
+            cookieHeader: "__Host-gg_session=old-A-token; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600"
+        ))
+        XCTAssertEqual(f.vault.saveFromJar(), .persisted)
+        f.keychain.setFailures(write: true, delete: true)
+        guard case .invalidatedPendingDeletion = f.vault.clear() else {
+            return XCTFail("旧 A 清除应写失效标记")
+        }
+        let oldMarker = try XCTUnwrap(f.markerFiles.marker(at: f.markerURL))
+        XCTAssertEqual(oldMarker.invalidatedValueDigest, digest("old-A-token"))
+
+        f.keychain.clearFailures()
+        f.markerFiles.setFailures(remove: true) // 旧 A marker 无法删除，但允许覆盖写
+        f.keychain.write(
+            snapshot: goodSnapshot(for: f.config, value: "new-B-token"),
+            service: f.config.keychainNamespace,
+            account: f.vault.account
+        )
+        XCTAssertNil(f.jar.sessionCookie(for: f.config.origin), "jar 为空，模拟服务端清除后调用")
+
+        // jar 无凭证时，fallback 必须读取实际快照并绑定 B，而不是复用旧 A 摘要。
+        f.keychain.setFailures(write: true, delete: true)
+        guard case .invalidatedPendingDeletion = f.vault.clearStoredCredential() else {
+            return XCTFail("应绑定实际快照并写入失效标记")
+        }
+        let newMarker = try XCTUnwrap(f.markerFiles.marker(at: f.markerURL))
+        XCTAssertEqual(newMarker.invalidatedValueDigest, digest("new-B-token"))
+        XCTAssertNotEqual(newMarker.invalidatedValueDigest, oldMarker.invalidatedValueDigest)
+
+        // 冷启动：B 被新标记阻断，不能还原/发送。
+        let coldJar = CookieJar()
+        let coldVault = CookieVault(
+            origin: f.config.origin,
+            namespace: f.config.keychainNamespace,
+            keychain: f.keychain,
+            jar: coldJar,
+            invalidatedMarkerURL: f.markerURL,
+            markerFiles: f.markerFiles
+        )
+        XCTAssertEqual(coldVault.restoreIfNeeded(), .invalidated)
+        XCTAssertNil(coldJar.sessionCookie(for: f.config.origin))
+    }
+
+    func testClearWithUnreadableKeychainWritesFullOriginBlockMarker() throws {
+        let f = try makeMarkerFixture()
+        defer { TestSupport.cleanup(f.dir) }
+
+        f.jar.ingest(response: sessionResponse(
+            cookieHeader: "__Host-gg_session=old-A-token; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600"
+        ))
+        XCTAssertEqual(f.vault.saveFromJar(), .persisted)
+        f.keychain.setFailures(write: true, delete: true)
+        guard case .invalidatedPendingDeletion = f.vault.clear() else {
+            return XCTFail("旧 A 清除应写失效标记")
+        }
+
+        f.keychain.clearFailures()
+        f.keychain.write(
+            snapshot: goodSnapshot(for: f.config, value: "new-B-token"),
+            service: f.config.keychainNamespace,
+            account: f.vault.account
+        )
+        f.jar.clear(origin: f.config.origin)
+        f.markerFiles.setFailures(remove: true) // 旧 A marker 无法删除，但可覆盖
+        // Keychain 删除/写入/读取都失败：无法知道实际快照，必须写当前 origin 全阻断。
+        f.keychain.setFailures(read: true, write: true, delete: true)
+
+        guard case .invalidatedPendingDeletion = f.vault.clearStoredCredential() else {
+            return XCTFail("未知快照应写全阻断并报告待删除")
+        }
+        let marker = try XCTUnwrap(f.markerFiles.marker(at: f.markerURL))
+        XCTAssertNil(marker.invalidatedValueDigest, "未知实际快照时必须全阻断，不能复用旧摘要")
+        XCTAssertEqual(marker.invalidatedOrigin, f.config.origin.description)
+
+        // 读取恢复后冷启动：Keychain 中 B 仍被全阻断标记拒绝还原。
+        f.keychain.clearFailures()
+        let coldJar = CookieJar()
+        let coldVault = CookieVault(
+            origin: f.config.origin,
+            namespace: f.config.keychainNamespace,
+            keychain: f.keychain,
+            jar: coldJar,
+            invalidatedMarkerURL: f.markerURL,
+            markerFiles: f.markerFiles
+        )
+        XCTAssertEqual(coldVault.restoreIfNeeded(), .invalidated)
+        XCTAssertNil(coldJar.sessionCookie(for: f.config.origin))
+    }
+
+    func testClearAllFallbacksFailReturnsFailedAndBlocksSameProcessRestore() throws {
+        let f = try makeMarkerFixture()
+        defer { TestSupport.cleanup(f.dir) }
+
+        f.jar.ingest(response: sessionResponse(
+            cookieHeader: "__Host-gg_session=old-A-token; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600"
+        ))
+        XCTAssertEqual(f.vault.saveFromJar(), .persisted)
+        f.keychain.setFailures(write: true, delete: true)
+        guard case .invalidatedPendingDeletion = f.vault.clear() else {
+            return XCTFail("旧 A 清除应写失效标记")
+        }
+
+        f.keychain.clearFailures()
+        f.keychain.write(
+            snapshot: goodSnapshot(for: f.config, value: "new-B-token"),
+            service: f.config.keychainNamespace,
+            account: f.vault.account
+        )
+        f.jar.clear(origin: f.config.origin)
+        f.markerFiles.setFailures(write: true) // 文件兜底也写不进去
+        f.keychain.setFailures(write: true, delete: true)
+
+        guard case .failed = f.vault.clearStoredCredential() else {
+            return XCTFail("Keychain 标记与文件标记都失败时必须明确 failed")
+        }
+        // 当前进程内不得从 Keychain 把 B 还原出来（旧 A marker 不阻断 B）。
+        XCTAssertEqual(f.vault.restoreIfNeeded(), .invalidated)
+        XCTAssertNil(f.jar.sessionCookie(for: f.config.origin))
+    }
+
+    func testSaveFailsWhenFullOriginBlockMarkerCannotBeRemoved() throws {
+        let f = try makeMarkerFixture()
+        defer { TestSupport.cleanup(f.dir) }
+
+        f.markerFiles.store(
+            InvalidatedSessionFileMarker(
+                invalidatedOrigin: f.config.origin.description,
+                invalidatedValueDigest: nil
+            ),
+            at: f.markerURL
+        )
+        f.markerFiles.setFailures(remove: true) // 全阻断标记删不掉
+
+        f.jar.ingest(response: sessionResponse(
+            cookieHeader: "__Host-gg_session=new-B-token; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600"
+        ))
+        guard case .failed = f.vault.saveFromJar() else {
+            return XCTFail("冷启动仍被全阻断标记拒绝时必须报告持久化失败，不能冒充成功")
+        }
+
+        // 冷启动确认：Keychain 里的 B 被全阻断标记拒绝还原。
+        let coldJar = CookieJar()
+        let coldVault = CookieVault(
+            origin: f.config.origin,
+            namespace: f.config.keychainNamespace,
+            keychain: f.keychain,
+            jar: coldJar,
+            invalidatedMarkerURL: f.markerURL,
+            markerFiles: f.markerFiles
+        )
+        XCTAssertEqual(coldVault.restoreIfNeeded(), .invalidated)
+        XCTAssertNil(coldJar.sessionCookie(for: f.config.origin))
     }
 }
