@@ -1333,15 +1333,39 @@ function clearPending() {
 /* #28 held pending: once an intent waits behind retry/confirm, its
    persisted form loses auto-execute eligibility. A refresh or a
    second page must surface the same confirm, never replay it. */
+const pendingIntentKey = (p) => p ?
+  [p.type, p.full_name || "", p.login || "", p.ts || ""].join("|") : "";
+/* Ownership: a page may only clear/consume the intent it owns.
+   A newer intent saved by another page is never overwritten or
+   deleted by this page's late cancel/leave/consume paths. */
+function clearPendingIfOwner(p) {
+  if (!p) return false;
+  const current = store.get("pendingAction", null);
+  if (current && pendingIntentKey(current) === pendingIntentKey(p)) {
+    clearPending();
+    return true;
+  }
+  return !current && !!p.heldInMemoryOnly; /* nothing stored to clear */
+}
 function holdPending(p, hintLogin) {
   if (!p) return p;
   const held = { ...p, held: true, holdHint: p.holdHint || hintLogin || null };
-  store.set("pendingAction", held);
-  return held;
+  const current = store.get("pendingAction", null);
+  if (!current || pendingIntentKey(current) !== pendingIntentKey(p))
+    return { ...held, superseded: true }; /* cancelled/replaced elsewhere */
+  if (store.set("pendingAction", held)) return held;
+  /* Persisting held failed (e.g. quota): the old auto-execute
+     record must not survive for a refresh to replay. Remove it
+     while it is still this intent; the prompt then lives in
+     memory only. If removal cannot be verified, stop recovery
+     for this intent instead of risking an unconfirmed replay. */
+  clearPending();
+  const after = store.get("pendingAction", null);
+  if (!after || pendingIntentKey(after) !== pendingIntentKey(p))
+    return { ...held, heldInMemoryOnly: true };
+  return { ...held, heldUnsafe: true };
 }
 const pendingNeedsConfirm = (p, gated) => !!(p?.held && gated);
-const pendingIntentKey = (p) => p ?
-  [p.type, p.full_name || "", p.login || "", p.ts || ""].join("|") : "";
 /* #28 retry/confirm decision, pure so behaviour tests can run it:
    only a fresh ok verdict from this click's own identity request
    may execute, and only for the account the prompt named. */
@@ -11590,6 +11614,15 @@ async function resumePending(pending, execute) {
     try {
       it = { ...it, ...(await fetchRepoDetail(pending.full_name)) };
     } catch { /* fall back to the remembered snapshot */ }
+    /* Late detail return for a held (non-executing) intent: if the
+       user cancelled or another page saved a newer intent while
+       the detail hung, do not insert/scroll for the stale one. */
+    if (!execute) {
+      const current = readPending();
+      const stillOwns = current &&
+        pendingIntentKey(current) === pendingIntentKey(pending);
+      if (!stillOwns && !(!current && pending.heldInMemoryOnly)) return;
+    }
     if (!it || !it.full_name) return;
     rendered.add(it.full_name);
     itemByFull.set(it.full_name, it);
@@ -11943,7 +11976,17 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
   let authNoticeShown = false;
   function showAuthRetryNotice(p) {
     authNoticeShown = true;
-    if (p) p = holdPending(p, authHint?.login || null); /* refresh cannot bypass */
+    let ownedIntent = null;
+    if (p) {
+      /* Synchronous, before any detail fetch: revoke auto-execute
+         eligibility in storage first; the prompt never waits on
+         the target card/detail returning. */
+      p = holdPending(p, authHint?.login || null);
+      if (p.superseded) { authNoticeShown = false; return null; }
+      ownedIntent = p;
+      if (p.heldUnsafe) p = null; /* cannot make storage safe: no recovery,
+         but cancel/leave may still clear this page's own record */
+    }
     document.querySelector(".auth-retry-notice")?.remove();
     const el = document.createElement("div");
     el.className = "auth-retry-notice";
@@ -11969,7 +12012,7 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
     }
     cancelBtn.addEventListener("click", () => {
       if (done) return;
-      cancelled = true; clearPending(); el.remove();
+      cancelled = true; clearPendingIfOwner(ownedIntent); el.remove();
     });
     retryBtn.addEventListener("click", async () => {
       if (busy || done) return; /* double-tap never double-executes */
@@ -11982,13 +12025,18 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
       busy = false; retryBtn.disabled = false; retryBtn.removeAttribute("aria-busy");
       if (cancelled || done) return;
       if (userMoved()) { /* left/channel-switched: late verdict must not hijack or write */
-        done = true; clearPending(); el.remove(); return;
+        done = true; clearPendingIfOwner(ownedIntent); el.remove(); return;
       }
       if (document.hidden) return; /* background late result: wait for a foreground retry */
       /* Intent superseded/cleared elsewhere (another page): this
-         prompt no longer owns it; write nothing, keep the newer one. */
-      if (p && pendingIntentKey(readPending()) !== intentKey) {
-        done = true; el.remove(); return;
+         prompt no longer owns it; write nothing, keep the newer one.
+         A held-in-memory intent owns the empty slot only. */
+      if (p) {
+        const storedNow = readPending();
+        const stillOwns = storedNow && pendingIntentKey(storedNow) === intentKey;
+        if (!stillOwns && !(!storedNow && p.heldInMemoryOnly)) {
+          done = true; el.remove(); return;
+        }
       }
       const me = confirmedUser();
       const verdict = auth.verdict;
@@ -12002,7 +12050,7 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
       });
       if (decision === "hold") return; /* this request did not confirm: keep intent + notice */
       if (decision === "signed-out") { /* fresh verdict: signed out, not a failure */
-        done = true; clearPending(); el.remove(); toast(T.authErr); return;
+        done = true; clearPendingIfOwner(ownedIntent); el.remove(); toast(T.authErr); return;
       }
       if (decision === "reconfirm") { /* account differs from hint or
          from the account this prompt named: re-prompt, zero writes */
@@ -12011,11 +12059,12 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
         retryBtn.textContent = T.authConfirmAction;
         return;
       }
-      done = true; clearPending(); el.remove(); /* consumed before executing: at most once */
+      done = true; clearPendingIfOwner(ownedIntent); el.remove(); /* consumed before executing: at most once */
       canExecute = authParam !== "error" && authParam !== "soon";
       if (p) { if (routeMatchesPending(p)) await PENDING_RESUME[p.type](p); }
       else toast(T.authOk);
     });
+    return p;
   }
   const identityUnknown = auth.state !== "ready" && authParam !== "error" && authParam !== "soon";
   if (pending && PENDING_RESUME[pending.type]) {
@@ -12023,17 +12072,21 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
          pendingNeedsConfirm(pending, AUTH_GATED.includes(pending.type))) &&
         AUTH_GATED.includes(pending.type) &&
         !userMoved() && routeMatchesPending(pending)) {
-      /* keep the list/card, hold the intent, say it has not run */
-      if (pending.type === "star" || pending.type === "fork")
-        await resumePending(pending, false);
-      showAuthRetryNotice(pending);
+      /* Hold + prompt synchronously first: a hanging detail fetch
+         must not leave the intent auto-executable for a refresh.
+         Card restore follows without blocking the prompt. */
+      const held = showAuthRetryNotice(pending);
+      if (held && (held.type === "star" || held.type === "fork"))
+        resumePending(held, false).catch(() => {});
     } else {
       /* user navigated away while auth/feed resolved: pending dies
-         here instead of hijacking their new view (or a future boot) */
-      clearPending();
+         here instead of hijacking their new view (or a future boot);
+         only this page's own intent dies, never a newer one */
+      const ownedPending = clearPendingIfOwner(pending);
       /* v183 deep link wins: on a non-home route only a pending whose
-         destination IS that route resumes; the rest die here. */
-      if (!userMoved() && routeMatchesPending(pending))
+         destination IS that route resumes; the rest die here. A
+         superseded/cancelled intent never auto-executes late. */
+      if (ownedPending && !userMoved() && routeMatchesPending(pending))
         await PENDING_RESUME[pending.type](pending);
       if (authParam === "ok" && auth.state === "ready" && !confirmedUser() && !userMoved())
         toast(T.authErr); /* returned signed out: say so, never authOk */

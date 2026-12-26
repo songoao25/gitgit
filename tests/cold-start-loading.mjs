@@ -50,59 +50,103 @@ check("unknown identity keeps pending behind retry/cancel notice",
   app.includes('class="btn auth-retry-cancel"'));
 check("retry force-revalidates identity (bypasses failure cooldown)",
   app.includes("await loadAuth(true).catch(() => {});"));
-check("retry executes at most once and clears pending first",
+check("retry executes at most once and clears own pending first",
   app.includes("if (busy || done) return;") &&
-  app.includes("done = true; clearPending();"));
-check("cancel drops intent without executing",
-  app.includes("cancelled = true; clearPending();"));
+  app.includes("done = true; clearPendingIfOwner(ownedIntent);"));
+check("cancel drops only own intent without executing",
+  app.includes("cancelled = true; clearPendingIfOwner(ownedIntent);"));
 check("account switch needs explicit confirm before replay",
   app.includes("authAccountChanged") && app.includes("confirmAccount"));
 check("notice styled", css.includes(".auth-retry-notice{"));
 
-// #28 behaviour regression (GPT-REVIEW on 20e67fa): run the actual
-// hold/decision code from app.js, not substring checks. Three
-// counterexamples must hold/reconfirm (zero writes in the handler,
-// which only executes on "execute"); controls must still execute.
+// #28 behaviour regression (GPT-REVIEW on 20e67fa + 276fca0): run
+// the actual hold/ownership/decision code from app.js against a
+// shared-storage harness with fault injection, not substrings.
 {
   const grab = (start, end) => {
     const a = app.indexOf(start), b = app.indexOf(end, a);
     if (a === -1 || b === -1) throw new Error("extract " + start);
     return app.slice(a, b);
   };
-  const stored = {};
-  const store = { set: (k, v) => { stored[k] = v; return true; } };
-  const src =
-    grab("function holdPending", "/* Empty state component") ;
-  const api = new Function("store", src +
-    "; return { holdPending, pendingNeedsConfirm, pendingIntentKey, authRetryDecision };")(store);
+  const src = grab("function clearPending()", "/* Empty state component");
+  // One shared storage, as two pages/refresh would see it.
+  const makeApi = ({ failSet = false, failRemove = false } = {}) => {
+    const map = new Map();
+    const localStorage = {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, String(v)),
+      removeItem: (k) => { if (!failRemove) map.delete(k); },
+    };
+    const store = {
+      get: (k, fb) => { try { return JSON.parse(localStorage.getItem("gitgit:" + k)) ?? fb; } catch { return fb; } },
+      set: (k, v) => { if (failSet) return false; localStorage.setItem("gitgit:" + k, JSON.stringify(v)); return true; },
+    };
+    const api = new Function("store", "localStorage", src +
+      "; return { clearPending, clearPendingIfOwner, holdPending, pendingNeedsConfirm, pendingIntentKey, authRetryDecision };")(store, localStorage);
+    const seed = (p) => map.set("gitgit:pendingAction", JSON.stringify(p));
+    const read = () => { const raw = map.get("gitgit:pendingAction"); return raw ? JSON.parse(raw) : null; };
+    return { api, seed, read };
+  };
   const pending = { type: "star", full_name: "a/b", ts: 123 };
-  // 1. entering wait-retry revokes persisted auto-execute: a refresh
-  //    reads held=true and must confirm instead of replaying.
-  const held = api.holdPending(pending, "user-a");
-  check("held pending persisted without auto-execute",
-    held.held === true && stored.pendingAction.held === true &&
-    stored.pendingAction.holdHint === "user-a" &&
-    api.pendingNeedsConfirm(stored.pendingAction, true) === true &&
-    api.pendingNeedsConfirm(pending, true) === false);
-  check("intent key binds type/target/ts",
-    api.pendingIntentKey(held) === "star|a/b||123" &&
-    api.pendingIntentKey({ ...held, ts: 124 }) !== api.pendingIntentKey(held));
+  const newer = { type: "star", full_name: "c/d", ts: 456 };
+  // Entering wait-retry revokes persisted auto-execute: a refresh
+  // reads held=true and must confirm instead of replaying.
+  {
+    const { api, seed, read } = makeApi(); seed(pending);
+    const held = api.holdPending(pending, "user-a");
+    check("held pending persisted without auto-execute",
+      held.held === true && read().held === true &&
+      read().holdHint === "user-a" &&
+      api.pendingNeedsConfirm(read(), true) === true &&
+      api.pendingNeedsConfirm(pending, true) === false);
+    check("intent key binds type/target/ts",
+      api.pendingIntentKey(held) === "star|a/b||123" &&
+      api.pendingIntentKey({ ...held, ts: 124 }) !== api.pendingIntentKey(held));
+  }
+  // 276fca0 #2: expanding to held throws quota (store.set false).
+  // The old auto-execute record must be removed, not left for a
+  // refresh under another account to replay; prompt lives in memory.
+  {
+    const { api, seed, read } = makeApi({ failSet: true }); seed(pending);
+    const held = api.holdPending(pending, "user-a");
+    check("quota hold removes old auto record, memory-only prompt",
+      held.heldInMemoryOnly === true && read() === null &&
+      api.clearPendingIfOwner(held) === true);
+  }
+  // Quota + removal unverifiable: recovery stops (heldUnsafe),
+  // never a silent auto-execute path in this page.
+  {
+    const { api, seed, read } = makeApi({ failSet: true, failRemove: true }); seed(pending);
+    const held = api.holdPending(pending, "user-a");
+    check("unverifiable removal stops recovery",
+      held.heldUnsafe === true && read().ts === 123);
+  }
+  // 276fca0 #3: another page saved a newer intent. Holding,
+  // cancelling or consuming the stale one must preserve the newer.
+  {
+    const { api, seed, read } = makeApi(); seed(newer);
+    const held = api.holdPending(pending, "user-a");
+    check("stale hold does not overwrite newer intent",
+      held.superseded === true && read().full_name === "c/d" && !read().held);
+    check("stale cancel preserves newer intent",
+      api.clearPendingIfOwner(pending) === false && read().full_name === "c/d");
+    check("owner cancel clears own intent",
+      api.clearPendingIfOwner(newer) === true && read() === null);
+    const again = api.holdPending(pending, "user-a");
+    check("cancelled elsewhere is not resurrected",
+      again.superseded === true && read() === null);
+  }
+  const { api } = makeApi();
   const D = api.authRetryDecision;
-  // 2. confirm click whose own identity request fails (503): stale
-  //    ready session must not execute.
   check("confirm with failed revalidation holds",
     D({ fresh: false, verdictLogin: null, meLogin: "user-b",
         expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "hold");
   check("verdict for another account holds",
     D({ fresh: true, verdictLogin: "user-c", meLogin: "user-b",
         expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "hold");
-  // 3. prompt named B, confirm verdict returns A: re-prompt, no write.
   check("prompt B but verdict A reconfirms",
     D({ fresh: true, verdictLogin: "user-a", meLogin: "user-a",
         expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "reconfirm");
-  // Controls: same-account recovery and confirmed prompt execute;
-  // first retry landing on a different account reconfirms; a fresh
-  // signed-out verdict is signed-out, not a hold.
   check("same-account fresh verdict executes",
     D({ fresh: true, verdictLogin: "user-a", meLogin: "user-a",
         expectedAccount: null, hintLogin: "user-a", writeType: true }) === "execute");
@@ -115,11 +159,23 @@ check("notice styled", css.includes(".auth-retry-notice{"));
   check("fresh signed-out verdict",
     D({ fresh: true, verdictLogin: null, meLogin: null,
         expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "signed-out");
+  // 276fca0 #1 wiring: hold+prompt synchronously before any detail
+  // wait; card restore is non-blocking and late returns re-check
+  // ownership. Leave/signed-out/consume clear only the owned intent.
+  check("boot holds and prompts before detail restore",
+    app.indexOf("const held = showAuthRetryNotice(pending);") !== -1 &&
+    app.indexOf("const held = showAuthRetryNotice(pending);") <
+      app.indexOf("resumePending(held, false)") &&
+    !app.includes("await resumePending(pending, false)"));
+  check("late detail return re-checks ownership",
+    app.includes("pendingIntentKey(current) === pendingIntentKey(pending)"));
+  check("leave and consume clear only owned intent",
+    app.includes("done = true; clearPendingIfOwner(ownedIntent); el.remove(); return;") &&
+    app.includes("const ownedPending = clearPendingIfOwner(pending);"));
   check("boot dispatch routes held pending to confirm notice",
     app.includes("pendingNeedsConfirm(pending, AUTH_GATED.includes(pending.type))") &&
     app.includes("p = holdPending(p, authHint?.login || null)"));
   check("retry only accepts fresh ok verdict",
     app.includes("verdict.seq > verdictSeqBefore && verdict.ok"));
 }
-
 process.exit(fails ? 1 : 0);
