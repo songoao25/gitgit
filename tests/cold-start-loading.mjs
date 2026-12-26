@@ -50,9 +50,9 @@ check("unknown identity keeps pending behind retry/cancel notice",
   app.includes('class="btn auth-retry-cancel"'));
 check("retry force-revalidates identity (bypasses failure cooldown)",
   app.includes("await loadAuth(true).catch(() => {});"));
-check("retry executes at most once and clears own pending first",
+check("retry executes at most once and consumes own pending first",
   app.includes("if (busy || done) return;") &&
-  app.includes("done = true; clearPendingIfOwner(ownedIntent);"));
+  app.includes("if (p && !consumePending(ownedIntent)) return;"));
 check("cancel drops only own intent without executing",
   app.includes("cancelled = true; clearPendingIfOwner(ownedIntent);"));
 check("account switch needs explicit confirm before replay",
@@ -82,7 +82,7 @@ check("notice styled", css.includes(".auth-retry-notice{"));
       set: (k, v) => { if (failSet) return false; localStorage.setItem("gitgit:" + k, JSON.stringify(v)); return true; },
     };
     const api = new Function("store", "localStorage", src +
-      "; return { clearPending, clearPendingIfOwner, holdPending, pendingNeedsConfirm, pendingIntentKey, authRetryDecision };")(store, localStorage);
+      "; return { clearPending, clearPendingIfOwner, holdPending, consumePending, pendingIsWrite, pendingNeedsConfirm, pendingIntentKey, authRetryDecision };")(store, localStorage);
     const seed = (p) => map.set("gitgit:pendingAction", JSON.stringify(p));
     const read = () => { const raw = map.get("gitgit:pendingAction"); return raw ? JSON.parse(raw) : null; };
     return { api, seed, read };
@@ -98,7 +98,10 @@ check("notice styled", css.includes(".auth-retry-notice{"));
       held.held === true && read().held === true &&
       read().holdHint === "user-a" &&
       api.pendingNeedsConfirm(read(), true) === true &&
-      api.pendingNeedsConfirm(pending, true) === false);
+      api.pendingNeedsConfirm(pending, true) === true &&
+      api.pendingNeedsConfirm({ type: "following", ts: 1 }, true) === false &&
+      api.pendingIsWrite(pending) === true &&
+      api.pendingIsWrite({ type: "fork", full_name: "a/b" }) === false);
     check("intent key binds type/target/ts",
       api.pendingIntentKey(held) === "star|a/b||123" &&
       api.pendingIntentKey({ ...held, ts: 124 }) !== api.pendingIntentKey(held));
@@ -175,6 +178,55 @@ check("notice styled", css.includes(".auth-retry-notice{"));
   check("boot dispatch routes held pending to confirm notice",
     app.includes("pendingNeedsConfirm(pending, AUTH_GATED.includes(pending.type))") &&
     app.includes("p = holdPending(p, authHint?.login || null)"));
+  // 82079ef blocker: the persisted record itself must never
+  // authorize a write. Two pages: A snapshots the unheld record,
+  // B claims/holds it; A's stale snapshot still needs confirm,
+  // and only a verified consume lets the confirmed intent run.
+  {
+    const { api, seed, read } = makeApi(); seed(pending);
+    const snapshotA = { ...pending };
+    const heldB = api.holdPending(pending, "user-a");
+    check("concurrent claim: stale snapshot cannot auto-execute",
+      heldB.held === true && read().held === true &&
+      api.pendingNeedsConfirm(snapshotA, true) === true);
+    check("verified consume runs at most once",
+      api.consumePending(heldB) === true && read() === null &&
+      api.consumePending(heldB) === false);
+  }
+  {
+    const { api, seed, read } = makeApi({ failRemove: true }); seed({ ...pending, held: true });
+    check("unremovable record cannot be consumed or executed",
+      api.consumePending({ ...pending, held: true }) === false &&
+      read().held === true);
+  }
+  {
+    const { api, seed, read } = makeApi(); seed(newer);
+    check("consume of stale intent preserves newer",
+      api.consumePending(pending) === false && read().full_name === "c/d");
+  }
+  {
+    const { api, seed, read } = makeApi({ failSet: true }); seed(pending);
+    const held = api.holdPending(pending, "user-a");
+    const again = api.holdPending(held, "user-a");
+    check("memory-only claim re-holds without superseding itself",
+      held.heldInMemoryOnly === true && !again.superseded &&
+      again.heldInMemoryOnly === true && read() === null &&
+      api.consumePending(again) === true);
+  }
+  check("boot claims write intent before auth/feed waits",
+    app.indexOf("const claimed = holdPending(pending") !== -1 &&
+    app.indexOf("const claimed = holdPending(pending") <
+      app.indexOf("const authP = loadAuth()") &&
+    app.indexOf("const claimed = holdPending(pending") <
+      app.indexOf("await Promise.race([feedP"));
+  check("write execution needs explicit-confirm authorization key",
+    app.includes("authorizedKey !== pendingIntentKey(pending)") &&
+    app.includes("authorizedIntentKey === pendingIntentKey(p)") &&
+    app.includes("let authorizedIntentKey = null;"));
+  check("login copy no longer promises automatic write",
+    !app.includes("会自动帮你星标") && !app.includes("会自动帮你关注") &&
+    !app.includes("automatically — no second tap") &&
+    !app.includes("we'll follow @${n} for you automatically"));
   check("retry only accepts fresh ok verdict",
     app.includes("verdict.seq > verdictSeqBefore && verdict.ok"));
 }

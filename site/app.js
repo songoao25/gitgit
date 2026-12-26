@@ -23,7 +23,7 @@ const STR = {
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
     loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。申请的权限用于星标/复刻公开仓库、关注作者和处理你的 GitHub 通知；不申请私有仓库权限。登录凭证加密保存在你浏览器里，你随时可以在 GitHub 设置里撤销授权。",
-    pendingStar: (n) => `登录回来会自动帮你星标 ${n}，不用再点一次。`,
+    pendingStar: (n) => `登录回来会回到这张卡片，确认后帮你星标 ${n}。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
     loginBtn: "用 GitHub 登录", loginLater: "以后再说",
     loginInApp: "你现在在应用内浏览器里，跳转授权很容易丢登录状态。推荐复制链接到系统浏览器打开再登录，或者用验证码登录。",
@@ -63,7 +63,7 @@ const STR = {
     navHome: "首页", navDiscover: "发现", navMe: "个人主页", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知", notifEmptyUnread: "没有未读通知", notifEmptyMention: "没有提及你的通知", notifEmptyParticipating: "没有你参与的通知", notifMore: "只显示最近一批", notifEmptyBatch: "这一批里没有，更早的可能有", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
     works: "作品", liked: "星标", forksTab: "复刻", followers: "粉丝", followingCount: "关注", likesCount: "获星", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
-    pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
+    pendingFollow: (n) => `登录回来确认后帮你关注 @${n}。`,
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "GitHub 限流了，过一会儿再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库", profileSectionFail: "这一栏没刷出来，先看其他的", profileTruncated: ()=>"还有更多，去 GitHub 看全部",
     backToProfile: "主页", hotAuthors: "近期高星项目作者", browseChannels: "刷频道",
@@ -104,7 +104,7 @@ const STR = {
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
     loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Scopes are used to star/fork public repos, follow authors, and handle your GitHub notifications. No private-repo scope. Your credential is stored encrypted in your browser; revoke anytime in GitHub settings.",
-    pendingStar: (n) => `When you come back, we'll star ${n} for you automatically — no second tap.`,
+    pendingStar: (n) => `When you come back, you'll land on this card to confirm starring ${n}.`,
     pendingFork: (n) => `When you come back, you'll land on this card to confirm forking ${n}.`,
     loginBtn: "Sign in with GitHub", loginLater: "Later",
     loginInApp: "You're in an in-app browser, where redirect sign-in often loses its state. Copy the link into your system browser, or use a device code.",
@@ -144,7 +144,7 @@ const STR = {
     navHome: "Home", navDiscover: "Discover", navMe: "Profile", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications", notifEmptyUnread: "No unread notifications", notifEmptyMention: "No mentions", notifEmptyParticipating: "Nothing you're participating in", notifMore: "Showing the latest batch", notifEmptyBatch: "None in this batch — older ones may exist", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
     works: "Works", liked: "Starred", forksTab: "Forks", followers: "Followers", followingCount: "Following", likesCount: "Stars", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
-    pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
+    pendingFollow: (n) => `When you come back, you'll confirm following @${n}.`,
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "Showing what we have for now — refresh to complete", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — try again in a bit",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet", profileSectionFail: "This tab did not load — showing what we have", profileTruncated: ()=>"More on GitHub",
     backToProfile: "Profile", hotAuthors: "Authors of recent top-starred projects", browseChannels: "Browse channels",
@@ -1351,6 +1351,7 @@ function holdPending(p, hintLogin) {
   if (!p) return p;
   const held = { ...p, held: true, holdHint: p.holdHint || hintLogin || null };
   const current = store.get("pendingAction", null);
+  if (!current && p.heldInMemoryOnly) return held; /* already claimed */
   if (!current || pendingIntentKey(current) !== pendingIntentKey(p))
     return { ...held, superseded: true }; /* cancelled/replaced elsewhere */
   if (store.set("pendingAction", held)) return held;
@@ -1365,7 +1366,26 @@ function holdPending(p, hintLogin) {
     return { ...held, heldInMemoryOnly: true };
   return { ...held, heldUnsafe: true };
 }
-const pendingNeedsConfirm = (p, gated) => !!(p?.held && gated);
+/* #28: a persisted write intent never authorizes a write by
+   itself. Ordinary startup and an unverifiable login return
+   (the ?auth=ok marker is forgeable, not bound to this intent)
+   only restore the card and ask; execution needs the explicit
+   confirm click plus a fresh identity verdict for that account. */
+const pendingIsWrite = (p) => p?.type === "star" || p?.type === "follow";
+const pendingNeedsConfirm = (p, gated) =>
+  !!(gated && (p?.held || pendingIsWrite(p)));
+/* Consume only the owned intent and verify the record is gone:
+   a paused/superseded/unremovable record must not execute. */
+function consumePending(p) {
+  if (!p) return false;
+  const current = store.get("pendingAction", null);
+  if (current && pendingIntentKey(current) === pendingIntentKey(p)) {
+    clearPending();
+    const after = store.get("pendingAction", null);
+    return !after || pendingIntentKey(after) !== pendingIntentKey(p);
+  }
+  return !current && !!p.heldInMemoryOnly;
+}
 /* #28 retry/confirm decision, pure so behaviour tests can run it:
    only a fresh ok verdict from this click's own identity request
    may execute, and only for the account the prompt named. */
@@ -11606,7 +11626,7 @@ window.addEventListener("popstate", () => {
   routeFromLocation(true);
 });
 
-async function resumePending(pending, execute) {
+async function resumePending(pending, execute, authorizedKey = null) {
   /* Restore the exact card the user left from, then run the remembered */
   let it = itemByFull.get(pending.full_name) || pending.item;
   let card = feedEl.querySelector(`.card[data-full="${CSS.escape(pending.full_name)}"]`);
@@ -11635,6 +11655,13 @@ async function resumePending(pending, execute) {
   refreshStarBtn(card);
   if (!execute) return;
   if (pending.type === "star") {
+    /* Latest-state check at write time: only the intent the user
+       just confirmed (and already consumed) may write; a record
+       still stored is paused/unconsumed and never replays. */
+    const current = readPending();
+    if (authorizedKey !== pendingIntentKey(pending) ||
+        (current && pendingIntentKey(current) === pendingIntentKey(pending)))
+      return;
     /* v200 unknown echo: delta 0, never guess-increment */
     if (!auth.starred.has(it.full_name))
       await setStar(it, card, true, auth.starredUnknown ? 0 : 1);
@@ -11858,7 +11885,14 @@ function renderNotifList() {
    these timers; they must initialize before boot runs, not after. */
 let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
 (async function boot() {
-  const pending = readPending();
+  let pending = readPending();
+  /* Claim write intents synchronously, before auth/feed waits:
+     a concurrent page or refresh then sees held=true and can
+     only prompt, never replay the stored record as a write. */
+  if (pending && pendingIsWrite(pending)) {
+    const claimed = holdPending(pending, authHint?.login || null);
+    pending = claimed.superseded ? null : claimed;
+  }
   if (pending && CHANNEL_IDS.includes(pending.channel)) channel = pending.channel;
   setNavLabels();
   renderChannels();
@@ -11935,12 +11969,16 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
      keeps the intent behind an explicit retry/cancel notice. */
   const confirmedUser = () => auth.state === "ready" && auth.user ? auth.user : null;
   let canExecute = !!confirmedUser() && authParam !== "error" && authParam !== "soon";
+  let authorizedIntentKey = null; /* set only by explicit confirm */
   Object.assign(PENDING_RESUME, {
-    star: (p) => resumePending(p, canExecute),
+    star: (p) => resumePending(p, canExecute, authorizedIntentKey),
     fork: (p) => resumePending(p, canExecute),
     follow: async (p) => {
       if (profileCtx?.login !== p.login) await openProfile(p.login, false);
-      if (canExecute && !userMoved() && profileCtx?.data && !profileCtx.data.is_following)
+      const storedFollow = readPending();
+      if (canExecute && authorizedIntentKey === pendingIntentKey(p) &&
+          !(storedFollow && pendingIntentKey(storedFollow) === pendingIntentKey(p)) &&
+          !userMoved() && profileCtx?.data && !profileCtx.data.is_following)
         await toggleFollow(p.login);
     },
     following: async () => {
@@ -12059,8 +12097,14 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
         retryBtn.textContent = T.authConfirmAction;
         return;
       }
-      done = true; clearPendingIfOwner(ownedIntent); el.remove(); /* consumed before executing: at most once */
-      canExecute = authParam !== "error" && authParam !== "soon";
+      done = true; el.remove();
+      /* Consume-and-verify before executing: paused, superseded
+         or unremovable records write nothing. At most once. */
+      if (p && !consumePending(ownedIntent)) return;
+      authorizedIntentKey = intentKey;
+      /* Explicit confirm + this click's fresh verdict is the
+         authorization; a stale ?auth= marker no longer vetoes. */
+      canExecute = true;
       if (p) { if (routeMatchesPending(p)) await PENDING_RESUME[p.type](p); }
       else toast(T.authOk);
     });
