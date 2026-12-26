@@ -1492,8 +1492,12 @@ const GestureArbiter = {
   heldBy(name) { return this.owner === name; },
   /* horizontal lock steals from a not-yet-committed ptr claim */
   steal(name, id) {
-    if (this.owner === "ptr" && this.pointerId === id) {
-      this.owner = name; return true;
+    /* v386 PTR is tentative until vertical lock; a horizontal
+       lock from the same physical touch (Pointer id, while PTR
+       still listens on Touch for native overscroll) wins. */
+    if (this.owner === "ptr" && (this.rank[name] || 0) > this.rank.ptr) {
+      this.owner = name; this.pointerId = id;
+      this.claimedAt = Date.now(); return true;
     }
     return this.claim(name, id);
   },
@@ -1509,6 +1513,19 @@ const GestureArbiter = {
     /* v179: held-still release is not a fling — stale velocity decays */
     if (performance.now() - b.t > 80) return 0;
     return (b.y - a.y) / Math.max(1, b.t - a.t) * 1000;
+  },
+  /* v386 least-squares x velocity (px/s): endpoint-only velocity
+     twitches on coalesced-event jitter at release. */
+  velocityX(samples) {
+    if (!samples || samples.length < 2) return 0;
+    const last = samples[samples.length - 1];
+    if (performance.now() - last.t > 80) return 0;
+    let mt = 0, mx = 0;
+    for (const q of samples) { mt += q.t; mx += q.x; }
+    mt /= samples.length; mx /= samples.length;
+    let num = 0, den = 0;
+    for (const q of samples) { num += (q.t - mt) * (q.x - mx); den += (q.t - mt) ** 2; }
+    return den ? num / den * 1000 : 0;
   },
 };
 window.__gesture = GestureArbiter;
@@ -2837,7 +2854,7 @@ function qrBlock(showTitle = true) {
     ${showTitle ? `<div class="qr-head"><h3 class="qr-title">${esc(T.qrTitle)}</h3><p class="qr-save">${esc(T.qrSave)}</p></div>` : `<p class="qr-save qr-save-top">${esc(T.qrSave)}</p>`}
     <div class="qr-grid">
       ${item("/qr-douyin-group.jpg", T.qrDouyin, validLabel, true)}
-      ${item("/qr-wechat-group.jpg?v=386", T.qrWechatGroup, validLabel, true)}
+      ${item("/qr-wechat-group.jpg", T.qrWechatGroup, validLabel, true)}
       <svg class="qr-outline" aria-hidden="true"><path d=""/></svg>
     </div>
   </div>`;
@@ -3524,19 +3541,16 @@ function wireCarousel(card, it) {
   kickCarousel();
   /* v127 manual carousel drag (维护者: 图片滑不动): native h-scroll was */
   let drag = null;
-  track.addEventListener("touchstart", (e) => {
-    if (drag) return; /* v189 second finger never hijacks */
-    /* v232 zone map: screen-edge touches belong to channel swipe,
-       carousel must not also track them (mutual exclusion) */
-    const ex = e.touches[0].clientX;
+  track.addEventListener("pointerdown", (e) => {
+    if (drag || e.pointerType === "mouse") return;
+    const ex = e.clientX;
     if (ex < 28 || ex > innerWidth - 28) return;
     pauseUntil = Date.now() + 7000;
-    const t = e.touches[0];
-    drag = { id: t.identifier, x: t.clientX, y: t.clientY, sl: track.scrollLeft, horiz: false, t0: performance.now(), lx: t.clientX, vel: 0 };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: track.scrollLeft, horiz: false, t0: performance.now(), lx: e.clientX, vel: 0, samples: [{x:e.clientX,t:performance.now()}] };
   }, { passive: true });
-  track.addEventListener("touchmove", (e) => {
-    if (!drag) return;
-    const t = [...e.touches].find((x) => x.identifier === drag.id); if (!t) return;
+  track.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const t = e;
     let dx = t.clientX - drag.x; const dy = t.clientY - drag.y;
     if (!drag.horiz) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
@@ -3555,7 +3569,9 @@ function wireCarousel(card, it) {
     }
     e.preventDefault();
     const now = performance.now();
-    if (now > drag.t0) drag.vel = (t.clientX - drag.lx) / Math.max(1, now - drag.t0);
+    drag.samples.push({x:t.clientX,t:now});
+    while (drag.samples.length>2 && now-drag.samples[0].t>100) drag.samples.shift();
+    drag.vel = GestureArbiter.velocityX(drag.samples)/1000;
     drag.lx = t.clientX; drag.t0 = now;
     let target = drag.sl - dx;
     const max = (slides.length - 1) * track.clientWidth;
@@ -3565,7 +3581,7 @@ function wireCarousel(card, it) {
   }, { passive: false });
   const endDrag = (e) => {
     if (!drag) return;
-    if (e && ![...e.changedTouches].some((x) => x.identifier === drag.id)) return; /* v189 */
+    if (e && e.pointerId !== drag.id) return;
     /* v179: held still then released must not fling on stale velocity */
     GestureArbiter.release("carousel", drag.id); const was = drag.horiz, vel = performance.now() - drag.t0 > 80 ? 0 : drag.vel; drag = null;
     track.classList.remove("dragging");
@@ -3574,21 +3590,24 @@ function wireCarousel(card, it) {
     let idx = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
     if (Math.abs(vel) > 0.45) idx += vel < 0 ? 1 : -1;
     idx = Math.max(0, Math.min(slides.length - 1, idx));
-    /* v136 spring snap (snappy): velocity-carrying, interruptible, */
-    const from = track.scrollLeft, to = idx * track.clientWidth, t0 = performance.now();
+    /* v386 apple-motion snappy, release velocity inherited
+       (scrollLeft moves opposite the finger), interruptible. */
+    const from = track.scrollLeft, to = idx * track.clientWidth;
+    const step = springStepper("snappy", from, to,
+      Math.max(-2500, Math.min(2500, -vel * 1000)));
+    let last = performance.now(); const t0 = last;
     track.classList.add("snapping");
     const tick = (now) => {
       if (drag) { track.classList.remove("snapping"); return; }
-      const k = Math.min(1, (now - t0) / 380);
-      const e = 1 - Math.pow(1 - k, 3);
-      track.scrollLeft = from + (to - from) * e;
-      if (k < 1) requestAnimationFrame(tick);
+      const dt = Math.min(0.032, (now-last)/1000); last = now;
+      const {x, v} = step(dt); track.scrollLeft = x;
+      if ((Math.abs(x-to)>0.5 || Math.abs(v)>8) && now-t0<900) requestAnimationFrame(tick);
       else { track.scrollLeft = to; track.classList.remove("snapping"); }
     };
     requestAnimationFrame(tick);
   };
-  track.addEventListener("touchend", endDrag, { passive: true });
-  track.addEventListener("touchcancel", endDrag, { passive: true });
+  track.addEventListener("pointerup", endDrag, { passive: true });
+  track.addEventListener("pointercancel", endDrag, { passive: true });
   track.addEventListener("wheel", () => { pauseUntil = Date.now() + 7000; }, { passive: true });
 }
 function skeletonCard(hint) {
@@ -8206,22 +8225,26 @@ function renderChannels() {
    residue. Geometry is cached at grab; paint writes transforms
    only, zero layout reads per frame. */
 (function wireChannelSwipe() {
-  let sx = 0, sy = 0, dx = 0, tracking = false, horizontal = false,
-      vel = 0, chanId = null, preview = null, previewFor = null,
-      previewItem = null, settleAnim = 0, geo = null, samples = [],
-      committing = false, paintRaf = 0, paintPending = 0;
-  const topbarEl = $("#topbar");
-  /* v315 topbar stays still; only the feed page translates */
-  const pageEls = [feedEl].filter(Boolean);
+  /* v386 pager rewrite (真机: 横滑卡死/标签抽搐/硬切):
+     Pointer Events unified with sheet/carousel/scrub through
+     GestureArbiter; 1:1 follow after an 8px lock (slop consumed
+     once, no catch-up debt); paint is synchronous in the move
+     handler (no rAF lag) and writes transforms only; neighbour
+     pages are prebuilt at idle, never constructed mid-gesture;
+     underline, label emphasis and strip scroll interpolate in
+     the same paint; settle is apple-motion snappy inheriting
+     release velocity and is grab-interruptible with its
+     velocity carried into the new drag. */
+  let sx = 0, sy = 0, lockX = 0, baseOffset = 0, offset = 0,
+      tracking = false, horizontal = false, chanId = null,
+      preview = null, previewFor = null, previewItem = null,
+      settleAnim = 0, settleVel = 0, geo = null, samples = [],
+      committing = false, lastAmb = "";
   const W = () => innerWidth;
   const neighbour = (dir) => {
     const vis = visibleChannels(), idx = vis.indexOf(channel);
     return idx < 0 ? null : (vis[idx + dir] || null);
   };
-  const dropPreview = () => { preview?.remove(); preview = null;
-    previewFor = null; previewItem = null; }; /* v358 no per-frame querySelectorAll */
-  /* the neighbour's actual first item: scored head for pool
-     channels (MMR's first pick), cached news head for news */
   const headCache = new Map();
   const headItemFor = (next) => {
     if (next === "news") return newsCache?.[0] || null;
@@ -8235,30 +8258,27 @@ function renderChannels() {
     }
     return headCache.get(key);
   };
-  const ensurePreview = (dir) => {
-    const next = neighbour(dir);
-    if (!next) { dropPreview(); return null; }
-    if (previewFor === next) return preview;
-    dropPreview();
-    previewFor = next;
-    previewItem = headItemFor(next);
-    preview = document.createElement("div");
-    preview.className = "chan-preview";
-    preview.setAttribute("aria-hidden", "true");
-    preview.inert = true;
-    /* real neighbour page: its feed card (or B1 while it loads) */
+  /* prebuilt neighbour pages: construction (cardHTML, image
+     decode kickoff) happens at idle, gesture only appends. */
+  const previewCache = new Map();
+  const buildPreview = (next) => {
+    const item = headItemFor(next);
+    const el = document.createElement("div");
+    el.className = "chan-preview";
+    el.setAttribute("aria-hidden", "true");
+    el.inert = true;
     const feed = document.createElement("div");
     feed.className = "chan-preview-feed";
-    if (previewItem) {
+    if (item) {
       const card = document.createElement("section");
-      card.className = "card " + densityClass(previewItem)
-        + ((previewItem.kind === "news" ? !previewItem.image
-          : !mediaListOf(previewItem).length) ? " cover-typo" : "");
-      card.dataset.full = previewItem.full_name;
+      card.className = "card " + densityClass(item)
+        + ((item.kind === "news" ? !item.image
+          : !mediaListOf(item).length) ? " cover-typo" : "");
+      card.dataset.full = item.full_name;
       card.style.setProperty("--lang",
-        LANG_COLORS[previewItem.language] || "#2f81f7");
-      card.innerHTML = previewItem.kind === "news"
-        ? newsCardHTML(previewItem) : cardHTML(previewItem);
+        LANG_COLORS[item.language] || "#2f81f7");
+      card.innerHTML = item.kind === "news"
+        ? newsCardHTML(item) : cardHTML(item);
       feed.appendChild(card);
     } else {
       feed.innerHTML = `<section class="card skeleton load-b-card">`
@@ -8267,13 +8287,40 @@ function renderChannels() {
         + `<span class="load-b-hint">${esc(next === "news" ? T.loadingNews : next === "following" ? T.loadingFollowing : T.loading)}</span>`
         + `<span class="load-b-arc"></span></div></section>`;
     }
-    preview.appendChild(feed);
-    /* v315 no preview topbar: the real topbar stays still,
-       only the feed page translates under it */
+    el.appendChild(feed);
+    return { el, item, key: next + ":" + sessionSeed };
+  };
+  const prewarm = () => {
+    if (tracking || committing || feedMode !== "home") return;
+    for (const dir of [-1, 1]) {
+      const next = neighbour(dir);
+      if (!next) continue;
+      const hit = previewCache.get(next);
+      if (!hit || hit.key !== next + ":" + sessionSeed)
+        previewCache.set(next, buildPreview(next));
+    }
+    for (const k of [...previewCache.keys()])
+      if (k !== neighbour(-1) && k !== neighbour(1))
+        previewCache.delete(k);
+  };
+  const schedulePrewarm = () => {
+    if (window.requestIdleCallback)
+      requestIdleCallback(prewarm, { timeout: 800 });
+    else setTimeout(prewarm, 300);
+  };
+  const dropPreview = () => { preview?.remove(); preview = null;
+    previewFor = null; previewItem = null; };
+  const ensurePreview = (dir) => {
+    const next = neighbour(dir);
+    if (!next) { dropPreview(); return null; }
+    if (previewFor === next && preview) return preview;
+    dropPreview();
+    let hit = previewCache.get(next);
+    if (!hit) { hit = buildPreview(next); previewCache.set(next, hit); }
+    preview = hit.el; previewFor = next; previewItem = hit.item;
     document.body.appendChild(preview);
     return preview;
   };
-  /* cache chip geometry once per grab; paint never reads layout */
   const cacheGeo = () => {
     const nav = $("#channels");
     const ind = nav?.querySelector(".chip-indicator");
@@ -8281,179 +8328,183 @@ function renderChannels() {
     if (!nav || !ind || !cur || isDesktop()) { geo = null; return; }
     const box = (id) => {
       const c = id && nav.querySelector(`.chip[data-channel="${id}"]`);
-      return c ? { x: c.offsetLeft + 4, w: Math.max(16, c.offsetWidth - 8),
-        y: cur.offsetTop + cur.offsetHeight - 8 } : null;
+      if (!c) return null;
+      /* strip scroll needed for this chip to rest fully visible */
+      const lo = c.offsetLeft - 6;
+      const hi = c.offsetLeft + c.offsetWidth + 60 - nav.clientWidth;
+      const scroll = nav.scrollLeft > lo ? Math.max(0, lo)
+        : nav.scrollLeft < hi ? Math.max(0, hi) : nav.scrollLeft;
+      return { el: c, x: c.offsetLeft + 4,
+        w: Math.max(16, c.offsetWidth - 8),
+        y: cur.offsetTop + cur.offsetHeight - 8, scroll };
     };
-    geo = { ind, cur: box(channel), prev: box(neighbour(-1)),
-      next: box(neighbour(1)) };
-    if (geo.cur) { ind.style.width = geo.cur.w + "px";
-      ind.style.transformOrigin = "0 50%"; } /* v358 scaleX from left edge */
+    geo = { nav, ind, cur: box(channel), prev: box(neighbour(-1)),
+      next: box(neighbour(1)), scrollFrom: nav.scrollLeft };
+    if (geo.cur) {
+      ind.style.transition = "none";
+      ind.style.width = geo.cur.w + "px";
+      ind.style.transformOrigin = "0 50%";
+    }
   };
-  /* 1:1 follow: whole page offset == finger offset (rubber-band
-     only when there is no neighbour page to reveal). */
-  const paint = (offset) => {
-    const tr = `translate3d(${offset}px,0,0)`;
-    /* v312 page seam: each page is clipped to its own column, so
-       the outgoing topbar/feed never paint over the incoming
-       page and the incoming page never paints under the seam. */
-    for (const el of pageEls) { el.style.transform = tr; el.style.clipPath = ""; }
-    const dir = offset < 0 ? 1 : -1;
-    /* v304 residue: crossing back through zero drops the old
-       direction preview, never leaves its edge on screen */
-    if (Math.abs(offset) <= 2) dropPreview();
-    const pv = Math.abs(offset) > 2 ? ensurePreview(dir) : null;
-    if (pv) { pv.style.transform =
-      `translate3d(${offset + dir * W()}px,0,0)`;
-      pv.style.clipPath = ""; }
-    /* v320 tab strip itself never translates (that twitched
-       against scrollLeft + indicator); underline + label
-       emphasis interpolate with the finger instead */
-    /* v358 nav cached in geo; no per-frame DOM query */
+  const paint = (off) => {
+    offset = off;
+    feedEl.style.transform = `translate3d(${off}px,0,0)`;
+    const dir = off < 0 ? 1 : -1;
+    if (Math.abs(off) <= 2) dropPreview();
+    const pv = Math.abs(off) > 2 ? ensurePreview(dir) : null;
+    if (pv) pv.style.transform =
+      `translate3d(${off + dir * W()}px,0,0)`;
     if (geo?.cur) {
       const nxt = dir > 0 ? geo.next : geo.prev;
+      const k = Math.min(1, Math.abs(off) / W());
       if (nxt) {
-        const k = Math.min(1, Math.abs(offset) / W());
-        geo.ind.style.transition = "none";
         geo.ind.style.transform =
           `translate(${geo.cur.x + (nxt.x - geo.cur.x) * k}px,${geo.cur.y}px)`
           + ` scaleX(${(geo.cur.w + (nxt.w - geo.cur.w) * k) / geo.cur.w})`;
-        /* ambient ground lerps with the swipe: no hard flash
-           when the new page lands */
-        const pal = previewItem && ambCardPalette.get(previewItem.full_name);
-        if (pal && ambLast) ambLerpApply(ambLast, pal, k);
+        geo.cur.el.style.opacity = String(1 - 0.45 * k);
+        nxt.el.style.opacity = String(0.55 + 0.45 * k);
+        const other = dir > 0 ? geo.prev : geo.next;
+        if (other) other.el.style.opacity = "";
+        if (Math.abs(nxt.scroll - geo.scrollFrom) > 0.5)
+          geo.nav.scrollLeft =
+            geo.scrollFrom + (nxt.scroll - geo.scrollFrom) * k;
+        /* ambient ground lerps in 2% steps: CSS-var writes repaint
+           the gradient; quantising keeps the blend without a
+           full repaint on every coalesced move. */
+        const ambKey = dir + ":" + Math.round(k * 50);
+        if (ambKey !== lastAmb) {
+          lastAmb = ambKey;
+          const pal = previewItem &&
+            ambCardPalette.get(previewItem.full_name);
+          if (pal && ambLast) ambLerpApply(ambLast, pal, k);
+        }
+      } else {
+        geo.cur.el.style.opacity = "";
       }
     }
   };
   const settle = (target, velocity, done) => {
     const gen = ++settleAnim;
-    const from = parseFloat(/translate3d\(([\-\d.]+)px/
-      .exec(feedEl.style.transform || "")?.[1] || 0);
-    if (reducedMotion) { paint(target); done?.(); return; }
-    const step = springStepper("snappy", from, target, /* v319 */
-      Math.max(-2500, Math.min(2500, velocity * 1000)));
+    if (reducedMotion) { settleVel = 0; paint(target); done?.(); return; }
+    const step = springStepper("snappy", offset, target,
+      Math.max(-3000, Math.min(3000, velocity)));
     let last = performance.now(); const t0 = last;
     const frame = (now) => {
-      if (gen !== settleAnim) return; /* grabbed: interruptible */
+      if (gen !== settleAnim) return;
       const dt = Math.min(0.032, (now - last) / 1000); last = now;
       const { x, v } = step(dt);
+      settleVel = v;
       paint(x);
-      if ((Math.abs(x - target) > 0.5 || Math.abs(v) > 8) && now - t0 < 900)
-        requestAnimationFrame(frame);
-      else { paint(target); done?.(); }
+      if ((Math.abs(x - target) > 0.5 || Math.abs(v) > 8) &&
+          now - t0 < 900) requestAnimationFrame(frame);
+      else { settleVel = 0; paint(target); done?.(); }
     };
     requestAnimationFrame(frame);
   };
   const cleanup = (keepPreview = false) => {
-    settleAnim++; /* v304 kill any in-flight settle: no late paint */
+    settleAnim++; settleVel = 0;
     if (!keepPreview) dropPreview();
     document.body.classList.remove("pager-active");
-    for (const el of pageEls) {
-      el.classList.remove("pager-active");
-      el.style.transform = ""; el.style.transition = ""; el.style.clipPath = "";
+    feedEl.classList.remove("pager-active");
+    feedEl.style.transform = ""; feedEl.style.transition = "";
+    offset = 0; lastAmb = "";
+    const nav = $("#channels");
+    if (nav) {
+      nav.querySelectorAll(".chip").forEach((c) => c.style.opacity = "");
+      const ind = nav.querySelector(".chip-indicator");
+      if (ind) { ind.style.transition = ""; ind.style.width = ""; }
+      /* commit: underline already rests on the target chip; the
+         chip click animates from there. Resetting to the old
+         channel here was the label twitch on landing. */
+      if (!keepPreview) moveChipIndicator(nav, false);
     }
     geo = null;
-    const nav = $("#channels");
-    if (nav) { nav.style.transform = ""; nav.style.transition = "";
-      moveChipIndicator(nav, false);
-      requestAnimationFrame(() => moveChipIndicator(nav, false)); }
+    schedulePrewarm();
   };
-  document.addEventListener("touchstart", (e) => {
-    if (feedMode !== "home") return; /* v319 swipe works from every view */
-    if (sheetOpen || sheetState !== "closed") return; /* v311 */
-    const x = e.touches[0].clientX, edge = x < 28 || x > innerWidth - 28;
-    /* v308 whole page is the swipe surface (Douyin calibre): the
-       media plate no longer swallows the gesture. Multi-slide
-       carousels still win mid-track via the arbiter; at their
-       boundary (or single slide) they decline and the page moves.
-       Only true controls are excluded. */
+  document.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" || tracking) return;
+    if (feedMode !== "home") return;
+    if (sheetOpen || sheetState !== "closed") return;
+    const x = e.clientX, edge = x < 28 || x > innerWidth - 28;
     if (!edge && e.target.closest(".topic-row, .rail-actions, button, a, input, textarea, select, #topbar, #sheet, [data-no-swipe]")) return;
-    if (tracking) return;
     if (GestureArbiter.owner && GestureArbiter.owner !== "ptr") return;
-    settleAnim++; /* grab mid-settle: finger takes over from here */
-    chanId = e.touches[0].identifier;
-    sx = x; sy = e.touches[0].clientY;
-    samples = [{ x, t: performance.now() }]; vel = 0;
-    dx = parseFloat(/translate3d\(([\-\d.]+)px/
-      .exec(feedEl.style.transform || "")?.[1] || 0);
-    sx -= dx; /* resume from current offset, zero jump */
-    tracking = true; horizontal = Math.abs(dx) > 2;
+    settleAnim++; /* grab mid-settle: offset+velocity carry over */
+    chanId = e.pointerId;
+    sx = x; sy = e.clientY; lockX = x; baseOffset = offset;
+    samples = [{ x, t: performance.now() }];
+    tracking = true; horizontal = Math.abs(offset) > 2;
+    if (horizontal) GestureArbiter.steal("channel", chanId);
     cacheGeo();
     document.body.classList.add("pager-active");
-    for (const el of pageEls) {
-      el.classList.add("pager-active");
-      el.style.transition = "none";
-    }
+    feedEl.classList.add("pager-active");
+    feedEl.style.transition = "none";
   }, { passive: true });
-  document.addEventListener("touchmove", (e) => {
-    if (!tracking) return;
-    const t = [...e.touches].find((v) => v.identifier === chanId); if (!t) return;
-    const x = t.clientX, mx = x - sx, my = t.clientY - sy;
-    const now = performance.now();
-    samples.push({ x, t: now });
-    while (samples.length > 2 && now - samples[0].t > 100) samples.shift();
-    const s0 = samples[0];
-    vel = now > s0.t ? (x - s0.x) / (now - s0.t) : 0;
+  document.addEventListener("pointermove", (e) => {
+    if (!tracking || e.pointerId !== chanId) return;
+    const evs = e.getCoalescedEvents?.() || [e];
+    for (const ev of evs)
+      samples.push({ x: ev.clientX, t: ev.timeStamp || performance.now() });
+    while (samples.length > 2 &&
+        samples.at(-1).t - samples[0].t > 100) samples.shift();
+    const mx = e.clientX - sx, my = e.clientY - sy;
     if (!horizontal) {
       const lock = GestureArbiter.lock(mx, my);
-      if (lock === "y" && Math.abs(my) > 24 && Math.abs(my) > Math.abs(mx) * 1.5) {
+      if (lock === "y" && Math.abs(my) > 24 &&
+          Math.abs(my) > Math.abs(mx) * 1.5) {
         tracking = false; cleanup(); return;
       }
-      if (lock === "x" && Math.abs(mx) > 10) {
-        if (!GestureArbiter.steal("channel", chanId)) { tracking = false; return; }
-        /* slop compensation: page starts at 0 and follows every
-           further pixel — no 10px dead jump on lock */
-        horizontal = true; sx = x; dx = 0; paint(0); return;
-      } else return;
+      if (lock === "x" && Math.abs(mx) > 8) {
+        if (!GestureArbiter.steal("channel", chanId)) {
+          tracking = false; cleanup(); return;
+        }
+        horizontal = true; lockX = e.clientX; baseOffset = offset;
+        paint(offset);
+      }
+      return;
     }
     e.preventDefault();
-    /* v319 slop debt decays to zero: page catches up to the
-       finger instead of trailing it by a constant 10px */
-    dx = mx - Math.sign(mx) * 10 * Math.max(0, 1 - Math.abs(mx) / W());
+    /* 1:1: page offset moves exactly with the finger from lock */
+    let dx = baseOffset + (e.clientX - lockX);
     const dir = dx < 0 ? 1 : -1;
-    const off = neighbour(dir) ? dx : dx * 0.25;
-    paintPending = off;
-    if (!paintRaf) paintRaf = requestAnimationFrame(() => {
-      paintRaf = 0; if (tracking && horizontal) paint(paintPending); });
+    if (!neighbour(dir)) {
+      const a = Math.abs(dx), cap = W() * 0.25;
+      dx = Math.sign(dx) * cap * (1 - Math.exp(-a / cap));
+    } else {
+      dx = Math.max(-W(), Math.min(W(), dx));
+    }
+    paint(dx);
   }, { passive: false });
   const end = (cancelled, e) => {
-    if (!tracking) return;
-    if (e && ![...e.changedTouches].some((v) => v.identifier === chanId)) return;
+    if (!tracking || (e && e.pointerId !== chanId)) return;
     tracking = false;
     GestureArbiter.release("channel", chanId); chanId = null;
     if (horizontal) window.__chanSwipedAt = performance.now();
     if (cancelled || !horizontal) { settle(0, 0, cleanup); return; }
-    if (samples.length && performance.now() - samples.at(-1).t > 80) vel = 0;
-    const dir = dx < 0 ? 1 : -1;
+    const vel = GestureArbiter.velocityX(samples);
+    const dir = offset < 0 ? 1 : -1;
     const next = neighbour(dir);
-    /* commit: past 1/3 page, or a fling toward the neighbour */
-    const projected = dx + vel * 160;
+    const projected = offset + vel * 0.16;
     const commit = next && (Math.abs(projected) > W() / 4 ||
-      (Math.abs(vel) > 0.35 && Math.sign(vel) === Math.sign(dx) &&
-       Math.abs(dx) > 16));
+      (Math.abs(vel) > 350 && Math.sign(vel) === Math.sign(offset) &&
+       Math.abs(offset) > 16));
     if (!commit) { settle(0, vel, cleanup); return; }
     settle(-dir * W(), vel, () => {
-      /* v308 seamless commit: the preview page the finger just
-         landed IS the next page. Keep it pinned at 0 while the
-         switch renders underneath (its first card is forced to
-         the preview item), then drop it in the same frame the
-         real card exists — no B1 skeleton flash, no residue. */
       const pv = preview, item = previewItem;
       committing = true;
       if (pv) { pv.classList.add("chan-preview-committed");
-        pv.querySelector(".chan-preview-topbar")?.remove();
-        pv.style.clipPath = "";
         pv.style.transform = "translate3d(0,0,0)"; }
       window.__pagerHeadItem = item || null;
       if (currentView !== "home") showView("home");
       cleanup(true);
       document.querySelector(
         `#channels .chip[data-channel="${next}"]`)?.click();
-      if (!pv) { committing = false; return; }
+      previewCache.delete(next);
+      if (!pv) { committing = false; schedulePrewarm(); return; }
       const drop = () => { committing = false; pv.remove();
+        pv.classList.remove("chan-preview-committed");
         if (preview === pv) { preview = null; previewFor = null;
-          previewItem = null; } };
-      /* v319 any rendered state (card, empty, error, login)
-         replaces the preview; never pin it waiting on network */
+          previewItem = null; }
+        schedulePrewarm(); };
       const rendered = () => feedEl.querySelector(
         ".card[data-full], .empty-state, .feed-error, .login-prompt");
       if (rendered()) { drop(); return; }
@@ -8464,28 +8515,27 @@ function renderChannels() {
       setTimeout(() => { mo.disconnect(); drop(); }, 500);
     });
   };
-  document.addEventListener("touchend", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(false, e); }, { passive: true });
-  document.addEventListener("touchcancel", (e) => { GestureArbiter.release("carousel", e.changedTouches[0]?.identifier); end(true, e); }, { passive: true });
-  /* v304 derived-bug sweep: any interruption (blur/hide/resize/
-     chip tap) while not tracking clears preview+transform residue */
-  /* v311: a sheet opening mid-pager cancels preview, transforms
-     and any pinned commit page in the same frame. The old path
-     left the preview alive under the sheet and the compositor
-     painted stale menu tiles at the top-left on real devices. */
+  document.addEventListener("pointerup", (e) => end(false, e),
+    { passive: true });
+  document.addEventListener("pointercancel", (e) => end(true, e),
+    { passive: true });
   window.__cancelChannelPager = () => {
     tracking = false; horizontal = false; committing = false;
     window.__pagerHeadItem = null;
     cleanup();
   };
   const sweep = () => { if (!tracking && !committing) cleanup(); };
-  /* v358 watchdog: a missed touchend must never pin the page */
-  setInterval(() => { if (!tracking && !committing &&
-    feedEl.style.transform && feedEl.style.transform !== "translate3d(0px, 0px, 0px)")
-    cleanup(); }, 1200);
+  setInterval(() => {
+    if (!tracking && !committing && offset !== 0) cleanup();
+    else schedulePrewarm();
+  }, 1500);
   addEventListener("blur", sweep);
   addEventListener("resize", sweep);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) sweep(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) sweep();
+  });
   $("#channels")?.addEventListener("click", sweep, true);
+  schedulePrewarm();
 })();
 $("#searchBtn")?.addEventListener("click", () => openSearch()); /* v264 topbar search button */
 /* v351 home download pill: every platform lands on the

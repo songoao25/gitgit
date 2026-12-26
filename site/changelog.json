@@ -8,10 +8,10 @@
           "version": "v386",
           "items": {
             "zh": [
-              "群码与捐赠码地址加版本号，避免浏览器缓存旧码。"
+              "左右滑切换频道重做：手指跟到哪页面到哪，松手速度带进回弹，标签下划线同步滑动，相邻频道提前备好不再滑动中途卡顿或硬切。"
             ],
             "en": [
-              "Versioned the group and donation QR URLs so browsers do not cache the old codes."
+              "Channel swipe rebuilt: the page follows your finger 1:1, release velocity carries into the spring, the tab underline tracks in the same frame, and neighbour channels are prebuilt so swipes no longer stutter or hard-cut."
             ]
           }
         },

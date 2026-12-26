@@ -4045,8 +4045,11 @@ body {
   white-space: nowrap; overflow: visible;
 }
 /* v119 gesture zones + uniform ambient halo (维护者三点): */
-#feed { touch-action: pan-x pan-y; }
-.card .media, .carousel, .carousel .slide { touch-action: pan-x pan-y; }
+/* v386 pan-y only: browser owns vertical scroll, horizontal
+   Pointer moves stay with the pager/carousel (pan-x let the
+   browser steal the gesture -> pointercancel mid-swipe). */
+#feed { touch-action: pan-y; }
+.card .media, .carousel, .carousel .slide { touch-action: pan-y; }
 .topic-row { touch-action: pan-x pan-y; }
 .card .media, .news-media {
   box-shadow: var(--edge-hl),
@@ -8448,6 +8451,8 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 @media (min-width: 700px) { .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .work-tile, .work-info, .profile-bio, .profile-name, .profile-login { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
 
+/* v386 channel pager: Pointer 1:1 follow, prebuilt neighbour
+   pages, underline/label/strip in one paint (app.js). */
 /* v383 following error/empty states (copy lives in app.js). */
 /* v384 community and donation QR codes updated. */
 /* v385 topbar circles equal: search box 40, avatar photo fills
@@ -8459,4 +8464,3 @@ body:not(.is-android) #apkTopBtn{display:none!important}
   .topbar-shell #authBtn img,.topbar-shell #authBtn .avatar-fallback{
     width:40px;height:40px;min-width:40px;min-height:40px}
 }
-/* v386 QR cache bust. */
