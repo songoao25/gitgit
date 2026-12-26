@@ -8419,3 +8419,18 @@ body:not(.is-android) #apkTopBtn{display:none!important}
    never clipped; topic chips are Primer labels, no float shadow. */
 
 /* v374 desktop sidebar search circle = 40x40 account circle. */
+
+/* v380 profile horizontal overflow: secondary pages never scroll
+   sideways; flex/grid children may shrink below content size. */
+#profile, #discover, #settings, #search, #library, #notifications {
+  overflow-x: hidden; max-width: 100%; box-sizing: border-box;
+}
+.profile-head, .profile-tabs, .work-grid, .profile-topbar, .page-msg {
+  max-width: 100%; box-sizing: border-box;
+}
+.profile-row, .profile-actions, .profile-counts { min-width: 0; max-width: 100%; }
+.profile-actions .follow-btn { flex: 1 1 0; min-width: 0; }
+.profile-counts { flex: 1 1 auto; min-width: 0; }
+.work-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.work-tile, .work-info, .profile-bio, .profile-name, .profile-login { min-width: 0; max-width: 100%; overflow-wrap: break-word; }

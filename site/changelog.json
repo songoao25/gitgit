@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v380",
+          "items": {
+            "zh": [
+              "个人主页不再横向溢出，卡片和按钮完整显示。"
+            ],
+            "en": [
+              "Profile page no longer overflows horizontally; cards and buttons fit the screen."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v379",
           "items": {
             "zh": [
