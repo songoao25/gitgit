@@ -80,6 +80,28 @@ GitHub sign-in needs `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` set as
 Pages production secrets (OAuth App callback:
 `https://gitgit.songsong.win/api/auth/callback`).
 
+## Support & Community
+
+gitgit is free on the web. If it helps you, donations are welcome —
+they go toward the Apple Developer account and running costs. When the
+app launches, donations convert to membership by amount.
+
+- WeChat Pay: scan the code below.
+- Alipay: send a password red packet (口令红包) to
+  [eason@songsong.win](mailto:eason@songsong.win) with your contact
+  details in the note.
+
+<img src="site/qr-wechat-pay.jpg" alt="WeChat Pay donation QR code" width="220">
+
+Join the community:
+
+- WeChat group "GitGit 先遣队" (code valid until Jan 4, 2027;
+  refreshed after expiry)
+- Douyin group (code valid until Jan 1, 2027; refreshed after expiry)
+
+<img src="site/qr-wechat-group.jpg" alt="WeChat group QR code" width="220">
+<img src="site/qr-douyin-group.jpg" alt="Douyin group QR code" width="220">
+
 ## Acknowledgements
 
 - [@6guazi](https://github.com/6guazi) — gitgit's first user. They joined
