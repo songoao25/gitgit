@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v385 · 2026-12-27
+
+一、群码与捐赠码地址加版本号，避免浏览器缓存旧码。
+二、Versioned the group and donation QR URLs so browsers do not cache the old codes.
+
 ### v384 · 2026-12-27
 
 一、更新微信群二维码（1月3日前有效），下载页新增微信支付捐赠码；支付宝口令捐赠发邮件到 eason@songsong.win。
