@@ -808,7 +808,7 @@ const mediaSrc = (u) => {
   } catch {}
   return out;
 };
-const cssMediaUrl = (u) => { const v = safeMedia(u); return v ? `url(${JSON.stringify(v)})` : "none"; };
+const cssMediaUrl = (u) => { const v = mediaSrc(u); return v && v !== MEDIA_FALLBACK ? `url(${JSON.stringify(v)})` : "none"; }; /* v359 CN: CSS media via same proxy route */
 /* v168 deep-link/history system: client mirrors of the server v167
    validLogin/validFullName — one calibre both sides. The old
    ?repo= regex /^[\w.-]+\/[\w.-]+$/ accepted dot segments, so
@@ -4879,6 +4879,11 @@ const FEED_URLS = [
   "https://raw.githubusercontent.com/songoao25/gitgit/main/site/feed.json",
 ];
 let feedPool = null;       // {generated_at, items, byName}
+/* v359 pool self-heal: tab left open across hourly builds must
+   not pin a stale pool; >90min old + visible -> force reload. */
+setInterval(() => { if (feedPool && !document.hidden &&
+  Date.now() - Date.parse(feedPool.generated_at) > 90 * 60000)
+  loadFeedPool(true).then(() => { if (feedMode === "home") loadFeed(true, { keep: true }); }).catch(() => {}); }, 10 * 60000);
 let feedPoolPromise = null, feedPoolForceQueued = false;
 async function loadFeedPool(force = false) {
   if (feedPool && !force &&
@@ -8070,7 +8075,7 @@ function renderChannels() {
   let sx = 0, sy = 0, dx = 0, tracking = false, horizontal = false,
       vel = 0, chanId = null, preview = null, previewFor = null,
       previewItem = null, settleAnim = 0, geo = null, samples = [],
-      committing = false;
+      committing = false, paintRaf = 0, paintPending = 0;
   const topbarEl = $("#topbar");
   /* v315 topbar stays still; only the feed page translates */
   const pageEls = [feedEl].filter(Boolean);
@@ -8080,8 +8085,7 @@ function renderChannels() {
     return idx < 0 ? null : (vis[idx + dir] || null);
   };
   const dropPreview = () => { preview?.remove(); preview = null;
-    previewFor = null; previewItem = null;
-    document.querySelectorAll(".chan-preview").forEach((x) => x.remove()); };
+    previewFor = null; previewItem = null; }; /* v358 no per-frame querySelectorAll */
   /* the neighbour's actual first item: scored head for pool
      channels (MMR's first pick), cached news head for news */
   const headCache = new Map();
@@ -8148,7 +8152,8 @@ function renderChannels() {
     };
     geo = { ind, cur: box(channel), prev: box(neighbour(-1)),
       next: box(neighbour(1)) };
-    if (geo.cur) ind.style.width = geo.cur.w + "px";
+    if (geo.cur) { ind.style.width = geo.cur.w + "px";
+      ind.style.transformOrigin = "0 50%"; } /* v358 scaleX from left edge */
   };
   /* 1:1 follow: whole page offset == finger offset (rubber-band
      only when there is no neighbour page to reveal). */
@@ -8169,8 +8174,7 @@ function renderChannels() {
     /* v320 tab strip itself never translates (that twitched
        against scrollLeft + indicator); underline + label
        emphasis interpolate with the finger instead */
-    const navEl = $("#channels");
-    if (navEl) { navEl.style.transform = ""; }
+    /* v358 nav cached in geo; no per-frame DOM query */
     if (geo?.cur) {
       const nxt = dir > 0 ? geo.next : geo.prev;
       if (nxt) {
@@ -8272,7 +8276,10 @@ function renderChannels() {
        finger instead of trailing it by a constant 10px */
     dx = mx - Math.sign(mx) * 10 * Math.max(0, 1 - Math.abs(mx) / W());
     const dir = dx < 0 ? 1 : -1;
-    paint(neighbour(dir) ? dx : dx * 0.25);
+    const off = neighbour(dir) ? dx : dx * 0.25;
+    paintPending = off;
+    if (!paintRaf) paintRaf = requestAnimationFrame(() => {
+      paintRaf = 0; if (tracking && horizontal) paint(paintPending); });
   }, { passive: false });
   const end = (cancelled, e) => {
     if (!tracking) return;
@@ -8337,6 +8344,10 @@ function renderChannels() {
     cleanup();
   };
   const sweep = () => { if (!tracking && !committing) cleanup(); };
+  /* v358 watchdog: a missed touchend must never pin the page */
+  setInterval(() => { if (!tracking && !committing &&
+    feedEl.style.transform && feedEl.style.transform !== "translate3d(0px, 0px, 0px)")
+    cleanup(); }, 1200);
   addEventListener("blur", sweep);
   addEventListener("resize", sweep);
   document.addEventListener("visibilitychange", () => { if (document.hidden) sweep(); });
@@ -11513,7 +11524,7 @@ async function buildPosterBlob(it) {
         }, 8000);
         img.onload = () => { clearTimeout(timer); resolve(); };
         img.onerror = () => { clearTimeout(timer); reject(new Error("poster cover")); };
-        img.src = `https://opengraph.githubassets.com/1/${it.full_name}`;
+        img.src = mediaSrc(`https://opengraph.githubassets.com/1/${it.full_name}`); /* v359 CN direct */
       });
       ctx.drawImage(img, 72, 196, 936, 468);
     } catch { /* typographic fallback below still reads */
