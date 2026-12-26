@@ -2783,7 +2783,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
   -webkit-box-orient: vertical; overflow: hidden;
 }
 .hook { -webkit-line-clamp: 2; }
-.stats { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+.stats { flex-wrap: wrap; overflow: visible; white-space: normal; row-gap: var(--sp-2); }
 .topic-row {
   flex-wrap: nowrap; overflow: hidden; max-height: none;
   width: 100%;
@@ -7370,7 +7370,7 @@ body.view-switching .notif-row{animation:view-in 320ms var(--ease-smooth) both}
 
 /* v295 restore immersive frameless: no unauthorized rounded stroke frames */
 .card,.card-inner,.card .media,.media,.sheet-media,.sheet-cover{border:none!important;box-shadow:none!important;outline:none!important}
-.glass-btn,#authBtn,.rail-btn .circle,.chip,.topic,.topic-chip{border:none!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.glass-btn,#authBtn,.rail-btn .circle,.chip,.topic{border:none!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .chip.active{background:var(--card-2)!important}
 html[data-theme="dark"] .card::before{content:none!important;border:none!important;box-shadow:none!important;background:none!important}
 .card::before,.card::after{border:none!important;box-shadow:none!important}
@@ -7777,7 +7777,7 @@ html[data-theme="light"]{--float-edge:inset 0 1px 0 rgba(255,255,255,.65);
 .segmented button{border-radius:var(--r-pill);corner-shape:round}
 .segmented.lang-grid{border-radius:var(--r-xl);corner-shape:squircle}
 .segmented.lang-grid button{border-radius:calc(var(--r-xl) - var(--rad-3));corner-shape:squircle}
-.chip,.topic-chip,.partition-chip{background:var(--float-surface)!important;
+.chip,.partition-chip{background:var(--float-surface)!important;
   border:1px solid var(--glass-border)!important;box-shadow:var(--float-shadow)!important;
   backdrop-filter:var(--float-blur)!important;-webkit-backdrop-filter:var(--float-blur)!important}
 #channels .chip{box-shadow:none!important}
@@ -7798,7 +7798,7 @@ html[data-theme="light"]{--float-edge:inset 0 1px 0 rgba(255,255,255,.65);
   .chip:active,.topic-chip:active{transform:none}}
 @media (prefers-reduced-transparency:reduce){
   .topbar-shell,#searchBtn,#authBtn,.glass-btn,#backPill,.rail-btn .circle,#deskNav,
-  .sheet-close,.search-box input,.segmented,.profile-tabs,.chip,.topic-chip,
+  .sheet-close,.search-box input,.segmented,.profile-tabs,.chip,
   .partition-chip,#toast,#refreshNotice,#loading,.readme-tr-bar{
     background:var(--card)!important;backdrop-filter:none!important;
     -webkit-backdrop-filter:none!important}}
@@ -8127,7 +8127,7 @@ body.pager-active{overflow:hidden}
 }
 .topbar-shell,#searchBtn,#authBtn,.glass-btn,#backPill,
 .rail-btn .circle,#deskNav,.sheet-close,.search-box input,
-.segmented,.profile-tabs,.topic-chip,.partition-chip,
+.segmented,.profile-tabs,.partition-chip,
 .btn:not(.primary):not(.github),.follow-btn:not(.on),
 .settings-row-btn,.icon-btn,#toast,#refreshNotice,#loading,
 .readme-tr-bar,.page-shell-head>button.icon-btn,
@@ -8401,3 +8401,6 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 /* v370 loading ring: explicit rotation keyframes + click spinner state */
 
 /* v371 refresh loader carries .refresh-loader so its fixed top-center style applies */
+
+/* v372 narrow-card fix: stats row wraps so the translate toggle is
+   never clipped; topic chips are Primer labels, no float shadow. */

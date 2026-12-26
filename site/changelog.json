@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v372",
+          "items": {
+            "zh": [
+              "窄屏卡片修复：「已翻译」按钮不再被裁切，完整显示；主题标签去掉多余阴影和灰边，边缘与圆角一致。"
+            ],
+            "en": [
+              "Narrow-card fix: the translate toggle is no longer clipped and topic labels lose the stray shadow and grey edge."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v371",
           "items": {
             "zh": [
