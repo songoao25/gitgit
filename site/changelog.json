@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v374",
+          "items": {
+            "zh": [
+              "桌面左下角搜索按钮和账号头像按钮统一为 40×40：搜索按钮原来 44×44，比头像大 4px；现在两钮同大、同底线，搜索图标 19px 居中；手机端不变。"
+            ],
+            "en": [
+              "Desktop bottom-left search button now matches the account avatar at 40×40: the old 44×44 search circle was 4px larger; both share the same size and baseline with a centred 19px search icon. Mobile is unchanged."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v373",
           "items": {
             "zh": [

@@ -1,5 +1,11 @@
 #!/usr/bin/env node
-/* avatar-geometry.mjs — rendered-geometry guard for the account avatar.
+/* avatar-geometry.mjs — rendered-geometry guard for the bottom-left
+ * account avatar and its search-button neighbour.
+ *
+ * v374 bug: after v360 made the desktop account circle 40x40, the
+ * search button stayed 44x44, so the two bottom-left circles differed.
+ * The bottom-left pair block asserts equal boxes, baseline and icon
+ * centring at every breakpoint (desktop and mobile).
  *
  * v360 bug: on desktop the bottom-left account button was a 40x44 oval
  * (min/max-width:40!important pinned the width, but the older
@@ -187,6 +193,37 @@ try {
         near(box.x + box.w / 2, cx, 0.5) && near(box.y + box.h / 2, cy, 0.5),
         `centre offset ${(box.x + box.w / 2 - cx).toFixed(2)},${(box.y + box.h / 2 - cy).toFixed(2)}`);
     }
+  }
+
+  /* v374: bottom-left search circle must match the account circle and
+     share one baseline. The old 44px desktop search box against the
+     40px account circle was the mismatch (mobile both were 40). */
+  for (const w of [360, 390, 430, 768, 1024, 1280, 1440, 1600]) {
+    await pg.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });
+    await pg.waitForTimeout(200);
+    const g = await pg.evaluate(() => {
+      const rect = (sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height,
+          cx: r.x + r.width / 2, cy: r.y + r.height / 2, bottom: r.bottom };
+      };
+      return { s: rect("#searchBtn"), a: rect("#authBtn"), ic: rect("#searchBtn .ic") };
+    });
+    const tag = "bottom-left pair " + w + "px";
+    check(tag + ": search circle is 40x40",
+      near(g.s.w, 40, 0.01) && near(g.s.h, 40, 0.01),
+      g.s.w.toFixed(2) + "x" + g.s.h.toFixed(2));
+    check(tag + ": search box equals account box",
+      near(g.s.w, g.a.w, 0.01) && near(g.s.h, g.a.h, 0.01),
+      g.s.w.toFixed(2) + "x" + g.s.h.toFixed(2) + " vs " + g.a.w.toFixed(2) + "x" + g.a.h.toFixed(2));
+    check(tag + ": same vertical centre and bottom",
+      near(g.s.cy, g.a.cy, 0.5) && near(g.s.bottom, g.a.bottom, 0.5),
+      "cy " + g.s.cy.toFixed(2) + " vs " + g.a.cy.toFixed(2));
+    check(tag + ": search icon 19x19 centred",
+      near(g.ic.w, 19, 0.2) && near(g.ic.h, 19, 0.2) &&
+      near(g.ic.cx, g.s.cx, 0.5) && near(g.ic.cy, g.s.cy, 0.5),
+      g.ic.w.toFixed(1) + "x" + g.ic.h.toFixed(1) + " @ " +
+      g.ic.cx.toFixed(1) + "," + g.ic.cy.toFixed(1));
   }
 
   /* every avatar-ish surface: no ellipse anywhere (same class of bug) */

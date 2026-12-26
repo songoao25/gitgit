@@ -6436,8 +6436,8 @@ body:not(.view-switching) .settings-wrap{animation:none}
    padding (v232 underline clearance) centred chips in a 46px
    content box inside the 52px shell, lifting labels ~3px, and
    the brand's asymmetric 4/6 padding lifted it 1px. System: ONE
-   centre line for the whole bar. Every topbar item is a 44px
-   box flex-centred on the shell centre; the strip keeps no
+   centre line for the whole bar. Every topbar item is a flex-
+   centred box; the strip keeps no
    bottom padding (underline rests inside the chip box, 5px
    clear of its bottom, never clipped by the strip). */
 @media (max-width:1023px){
@@ -6448,13 +6448,16 @@ body:not(.view-switching) .settings-wrap{animation:none}
   #channels .chip{display:flex;align-items:center;height:44px}
   .topbar-shell .topbar-actions{align-items:center}
 }
-.topbar-shell #searchBtn{width:44px;height:44px;min-width:44px;min-height:44px;
-  max-width:44px;max-height:44px;aspect-ratio:1;flex:none;flex-shrink:0;padding:0;
+/* v374 desktop bottom-left search circle matches the 40x40 account
+   circle (v360) and the 40px mobile search: the old 44px desktop
+   box made the two bottom-left buttons differ by 4px. */
+.topbar-shell #searchBtn{width:40px;height:40px;min-width:40px;min-height:40px;
+  max-width:40px;max-height:40px;aspect-ratio:1;flex:none;flex-shrink:0;padding:0;
   border-radius:var(--r-circle);corner-shape:round;clip-path:none;
   display:grid;place-items:center;overflow:hidden;
   background:var(--glass);border:1px solid var(--glass-border);
   box-shadow:var(--edge-hl),var(--drop);color:var(--text)}
-.topbar-shell #searchBtn .ic{width:21px;height:21px;display:block}
+.topbar-shell #searchBtn .ic{width:19px;height:19px;display:block}
 @media (min-width:1024px){
   /* sidebar: brand ink left edge = channel label left edge */
   .topbar-shell .brand{padding-left:var(--sp-12);padding-right:var(--sp-12)}
@@ -8408,3 +8411,5 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 
 /* v372 narrow-card fix: stats row wraps so the translate toggle is
    never clipped; topic chips are Primer labels, no float shadow. */
+
+/* v374 desktop sidebar search circle = 40x40 account circle. */
