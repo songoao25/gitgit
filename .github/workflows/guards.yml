@@ -20,6 +20,7 @@ jobs:
       - run: node tests/feed-v1.mjs
       - run: node tests/feed-v1-client.mjs
       - run: node tests/live-feed.mjs
+      - run: node tests/env-isolation.mjs
       # v193 pool CI quality: the committed pool itself must satisfy
       # the same invariants build-feed claims (unique names/ids,
       # channel floors, enrich/media ratios, state fields present).

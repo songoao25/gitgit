@@ -1,0 +1,13 @@
+import { readFileSync } from "node:fs";
+const t = readFileSync(new URL("../site/wrangler.toml", import.meta.url), "utf8");
+let pass = 0, fail = 0;
+const ok = (name, cond) => { cond ? pass++ : fail++; console.log((cond ? "PASS " : "FAIL ") + name); };
+const preview = t.split("[env.preview]")[1] || "";
+ok("preview declares no D1", /d1_databases\s*=\s*\[\]/.test(preview));
+ok("preview declares no analytics", /analytics_engine_datasets\s*=\s*\[\]/.test(preview));
+ok("preview has no OAuth client id", !preview.includes("GITHUB_CLIENT_ID"));
+ok("preview APP_ENV=preview", preview.includes('APP_ENV = "preview"'));
+ok("production APP_ENV=production", t.includes('APP_ENV = "production"'));
+ok("production keeps comments D1", (t.match(/gitgit-comments/g) || []).length >= 2);
+console.log(`env-isolation ${pass}/${pass + fail}`);
+process.exit(fail ? 1 : 0);
