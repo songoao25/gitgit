@@ -11,7 +11,7 @@ struct NotificationsView: View {
                 if model.api.token == nil {
                     VStack(spacing: 12) {
                         Text(Copy.t("登录后看 GitHub 通知", "Sign in to see GitHub notifications"))
-                        Button(Copy.login) { model.showLogin = true }.buttonStyle(.borderedProminent)
+                        Button(Copy.login) { model.showLogin = true }.buttonStyle(.glassProminent)
                     }
                 } else {
                     List(notes) { note in
@@ -28,6 +28,7 @@ struct NotificationsView: View {
             }
             .ggBackground()
             .navigationTitle(Copy.notices)
+            .toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(Copy.t("全部已读", "Mark all read")) { Task { await markAll() } }

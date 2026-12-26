@@ -19,7 +19,7 @@ struct ProfileView: View {
                         VStack(spacing: 12) {
                             Text(Copy.t("登录后看自己的主页", "Sign in to see your profile"))
                             Button(Copy.login) { model.showLogin = true }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.glassProminent)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 40)
@@ -43,9 +43,9 @@ struct ProfileView: View {
                                 Button(following ? Copy.following : Copy.follow) {
                                     Task { following = await model.toggleFollow(user.login) }
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.glassProminent)
                                 Button(Copy.block) { model.blockUser(user.login) }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.glass)
                             }
                         } else {
                             NavigationLink(Copy.settings) { SettingsView() }
@@ -83,6 +83,7 @@ struct ProfileView: View {
             }
             .ggBackground()
             .navigationTitle(Copy.me)
+            .toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)
             .toolbar {
                 if login == nil {
                     ToolbarItem(placement: .topBarTrailing) {

@@ -30,17 +30,19 @@ struct DetailView: View {
                             }
                         }
                         .padding(12)
-                        .background(GGTheme.card2(scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .ggGlass(cornerRadius: 16)
                     }
+                    GlassEffectContainer(spacing: 12) {
                     HStack {
                         Button(model.starred.contains(item.ident) ? Copy.starred : Copy.star) {
                             Task { await model.toggleStar(item) }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         Button(Copy.fork) { Task { await model.fork(item) } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.glass)
                         Button(Copy.later) { model.toggleLater(item) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.glass)
+                    }
                     }
                     NavigationLink(Copy.t("作者主页", "Author")) { ProfileView(login: item.ownerLogin) }
                     Button(Copy.issues) { showIssues = true }
@@ -57,6 +59,7 @@ struct DetailView: View {
             .ggBackground()
             .navigationTitle(item.repoName)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(Copy.t("关闭", "Close")) { dismiss() } } }
             .sheet(isPresented: $showComments) { CommentsView(repo: item.full_name) }
             .sheet(isPresented: $showIssues) { IssueListView(repo: item.full_name) }

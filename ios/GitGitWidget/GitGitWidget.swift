@@ -43,7 +43,9 @@ struct FeedWidgetView: View {
             }
         }
         .padding()
-        .containerBackground(.fill.tertiary, for: .widget)
+        .containerBackground(for: .widget) {
+            ContainerRelativeShape().fill(.clear)
+        }
     }
 }
 

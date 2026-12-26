@@ -6,28 +6,31 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            FeedView()
-                .tabItem { Label(Copy.feed, systemImage: "rectangle.stack") }
-                .tag(0)
-            SearchView()
-                .tabItem { Label(Copy.search, systemImage: "magnifyingglass") }
-                .tag(1)
-            NotificationsView()
-                .tabItem { Label(Copy.notices, systemImage: "bell") }
-                .badge(model.unread)
-                .tag(2)
-            ProfileView()
-                .tabItem { Label(Copy.me, systemImage: "person") }
-                .tag(3)
+            Tab(Copy.feed, systemImage: "rectangle.stack", value: 0) {
+                FeedView()
+            }
+            Tab(value: 1, role: .search) {
+                SearchView()
+            } label: {
+                Label(Copy.search, systemImage: "magnifyingglass")
+            }
+            Tab(Copy.notices, systemImage: "bell", value: 2) {
+                NotificationsView()
+            }
+            .badge(model.unread)
+            Tab(Copy.me, systemImage: "person", value: 3) {
+                ProfileView()
+            }
         }
+        .tabBarMinimizeBehavior(.onScrollDown)
         .sheet(isPresented: $model.showLogin) { LoginView() }
         .overlay(alignment: .bottom) {
             if let toast = model.toast {
                 Text(toast)
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(.bottom, 64)
+                    .ggGlassCapsule()
+                    .padding(.bottom, 88)
                     .onAppear {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { model.toast = nil }
                     }

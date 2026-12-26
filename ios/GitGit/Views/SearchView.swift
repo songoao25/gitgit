@@ -60,6 +60,7 @@ struct SearchView: View {
             }
             .ggBackground()
             .navigationTitle(Copy.search)
+            .toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)
             .searchable(text: $query, prompt: Copy.searchHint)
             .onSubmit(of: .search) { Task { await run() } }
             .onChange(of: tab) { _, _ in Task { await run() } }

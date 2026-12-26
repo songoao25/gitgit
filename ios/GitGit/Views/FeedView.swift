@@ -91,7 +91,7 @@ struct FeedView: View {
                             Text(topic)
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(GGTheme.card2(scheme), in: Capsule())
+                                .ggGlassCapsule()
                         }
                     }
                 }
@@ -114,10 +114,12 @@ struct FeedView: View {
                 } else {
                     Button(Copy.login) { model.showLogin = true }
                         .font(.footnote.weight(.semibold))
+                        .buttonStyle(.glass)
                 }
             }
             .padding(.horizontal, 16)
             ScrollView(.horizontal, showsIndicators: false) {
+                GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 8) {
                     ForEach(FeedChannel.allCases) { ch in
                         Button(ch.title) {
@@ -126,9 +128,10 @@ struct FeedView: View {
                         }
                         .font(.subheadline.weight(model.channel == ch ? .bold : .semibold))
                         .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(model.channel == ch ? GGTheme.card2(scheme) : Color.clear, in: Capsule())
                         .foregroundStyle(GGTheme.text(scheme))
+                        .glassEffect(model.channel == ch ? .regular.tint(GGTheme.accent(scheme).opacity(0.35)).interactive() : .regular.interactive(), in: Capsule())
                     }
+                }
                 }
                 .padding(.horizontal, 16)
             }
@@ -136,6 +139,7 @@ struct FeedView: View {
     }
 
     private func rail(_ item: RepoItem) -> some View {
+        GlassEffectContainer(spacing: 12) {
         VStack(spacing: 14) {
             railBtn(model.starred.contains(item.ident) ? "star.fill" : "star",
                     compact(item.stars),
@@ -151,12 +155,13 @@ struct FeedView: View {
                     Image(systemName: "square.and.arrow.up").font(.title3)
                     Text(Copy.share).font(.caption2)
                 }
-                .foregroundStyle(.white)
-                .frame(width: 52)
+                .frame(width: 52, height: 48)
             }
+            .buttonStyle(.glass)
+        }
         }
         .padding(8)
-        .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .ggGlass(cornerRadius: 22)
     }
 
     private func railBtn(_ icon: String, _ label: String, _ color: Color, action: @escaping () -> Void) -> some View {
@@ -168,7 +173,7 @@ struct FeedView: View {
             .foregroundStyle(color)
             .frame(width: 52, height: 48)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.glass)
     }
 
     private func compact(_ n: Int?) -> String {

@@ -59,4 +59,12 @@ struct GGBackground: ViewModifier {
 
 extension View {
     func ggBackground() -> some View { modifier(GGBackground()) }
+
+    func ggGlass(cornerRadius: CGFloat = 22) -> some View {
+        glassEffect(.regular.interactive(), in: .rect(cornerRadius: cornerRadius))
+    }
+
+    func ggGlassCapsule() -> some View {
+        glassEffect(.regular.interactive(), in: Capsule())
+    }
 }

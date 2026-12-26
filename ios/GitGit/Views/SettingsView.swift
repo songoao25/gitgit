@@ -56,5 +56,6 @@ struct SettingsView: View {
             }
         }
         .navigationTitle(Copy.settings)
+        .toolbarMinimizeBehavior(.onScrollDown, for: .navigationBar)
     }
 }

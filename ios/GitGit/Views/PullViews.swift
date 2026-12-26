@@ -78,11 +78,11 @@ struct PullReviewView: View {
                     .textFieldStyle(.roundedBorder)
                 HStack {
                     Button(Copy.approve) { Task { await submit("APPROVE") } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                     Button(Copy.requestChanges) { Task { await submit("REQUEST_CHANGES") } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.glass)
                     Button(Copy.commentReview) { Task { await submit("COMMENT") } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.glass)
                 }
                 if let message { Text(message).font(.footnote) }
             }

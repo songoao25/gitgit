@@ -32,10 +32,10 @@ struct LoginView: View {
                             UIApplication.shared.open(url)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                 } else {
                     Button(Copy.login) { Task { await start() } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .disabled(busy)
                 }
                 if !status.isEmpty { Text(status).font(.footnote) }
