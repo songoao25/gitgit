@@ -1,4 +1,4 @@
-/* v377 download page design alignment */
+/* v378 centre the tablet topbar capsule */
 /* gitgit v6 — back to the clean v1 skeleton (centered 2:1 card, info below, */
 :root {
   /* Shared by all views. Components use semantic theme colors and the
@@ -7757,7 +7757,7 @@ html[data-theme="light"]{--float-edge:inset 0 1px 0 rgba(255,255,255,.65);
   --float-shadow:var(--float-edge),0 2px 8px rgba(31,35,40,.10),0 18px 38px rgba(31,35,40,.16)}
 .topbar-shell{background:var(--float-surface)!important;border:1px solid var(--glass-border)!important;
   border-radius:var(--r-pill)!important;corner-shape:squircle;box-shadow:var(--float-shadow)!important;
-  backdrop-filter:var(--float-blur)!important;-webkit-backdrop-filter:var(--float-blur)!important;margin:0 var(--sp-4)}
+  backdrop-filter:var(--float-blur)!important;-webkit-backdrop-filter:var(--float-blur)!important}
 #searchBtn,#authBtn,.glass-btn,#backPill{background:var(--float-surface)!important;
   border:1px solid var(--glass-border)!important;box-shadow:var(--float-shadow)!important;
   backdrop-filter:var(--float-blur)!important;-webkit-backdrop-filter:var(--float-blur)!important}
@@ -8081,8 +8081,12 @@ body.pager-active{overflow:hidden}
    inset 16 -> 12. The freed width goes to the channel strip
    (fitChannels spreads whole chips over it), so labels gain
    air instead of a dead hole. Desktop sidebar untouched. */
+   v378: the margin:0 that lived here (and v307 margin:0 4px) also wiped
+   the v31 700-1023px margin:0 auto centring; at 836-1023px the fixed
+   760px shell fell back to the left padding. Default margin 0 is already
+   the phone value, so both overrides are gone and the v31 auto stands. */
 @media (max-width:1023px){
-  .topbar-shell{height:54px;min-height:54px;margin:0}
+  .topbar-shell{height:54px;min-height:54px}
   .topbar-shell .topbar-actions{gap:var(--sp-6);padding-left:0}
   .topbar-shell .topbar-actions>*{position:relative}
   .topbar-shell .topbar-actions>*::after{content:"";position:absolute;
