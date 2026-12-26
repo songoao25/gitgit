@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v384 · 2026-12-27
+
+一、更新微信群二维码（1月3日前有效），下载页新增微信支付捐赠码；支付宝口令捐赠发邮件到 eason@songsong.win。
+二、Refreshed the WeChat group code (valid until Jan 3) and added a WeChat Pay donation code on the download page; Alipay passphrase donations go by email to eason@songsong.win.
+
 ### v381 · 2026-12-26
 
 一、浅色主题下个人主页「关注」按钮文字恢复可见；320px 窄屏「GitHub 主页」按钮不再折成两行。

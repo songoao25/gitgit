@@ -116,7 +116,7 @@ FILES = [
     "README.md", "README.zh-CN.md", "LICENSE", ".gitignore",
     "ALGORITHM.md", "ALGORITHM.zh-CN.md", "site/index.html", "site/styles.css",
     "site/app.js", "site/robots.txt", "site/favicon.svg", "site/manifest.webmanifest",
-    "site/sw.js", "site/qr.js", "site/qr-douyin-group.jpg", "site/qr-wechat-group.jpg",
+    "site/sw.js", "site/qr.js", "site/qr-douyin-group.jpg", "site/qr-wechat-group.jpg", "site/qr-wechat-pay.jpg",
     "site/qr-wechat-friend.jpg", "site/icon-192.png", "site/icon-512.png", "site/logo.png",
     "site/og.png", "site/icon-180.png", "site/icon-maskable-512.png", "site/favicon.ico",
     "site/apple-touch-icon.png", "site/apple-touch-icon-precomposed.png", "ICON.md", "scripts/make-icons.py",

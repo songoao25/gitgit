@@ -4,6 +4,18 @@
     {
       "entries": [
         {
+          "date": "2026-12-27",
+          "version": "v384",
+          "items": {
+            "zh": [
+              "更新微信群二维码（1月3日前有效），下载页新增微信支付捐赠码；支付宝口令捐赠发邮件到 eason@songsong.win。"
+            ],
+            "en": [
+              "Refreshed the WeChat group code (valid until Jan 3) and added a WeChat Pay donation code on the download page; Alipay passphrase donations go by email to eason@songsong.win."
+            ]
+          }
+        },
+        {
           "date": "2026-12-26",
           "version": "v383",
           "items": {

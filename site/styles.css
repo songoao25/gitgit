@@ -8449,3 +8449,4 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 .work-tile, .work-info, .profile-bio, .profile-name, .profile-login { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
 
 /* v383 following error/empty states (copy lives in app.js). */
+/* v384 community and donation QR codes updated. */
