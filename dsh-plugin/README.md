@@ -16,7 +16,7 @@ English | [简体中文](README.zh-CN.md)
   - **Browser** opens gitgit in the system default browser for a separate window or browser environment.
 - **Plugin settings page** — **Plugins → gitgit** owns the four entry switches, launch mode, shortcut recorder, network route (Auto / Domestic relay / Global direct), **Open gitgit now**, **Open in main view**, and **Restore defaults**. New DSH releases keep plugin configuration on the plugin's own page instead of adding an entry to system Settings.
 - **gitgit_search tool** — lets the agent search GitHub repositories through gitgit's server-side `/api/gh` endpoint. gitgit applies its own search filtering there, so the plugin neither copies nor bypasses that list.
-- **Plugin self-update** — when installed from npm into a DSH profile, the plugin checks npm about 30 seconds after startup and installs any strictly newer version (manual mode checks only). It replaces only the plugin's own distributed files after verifying sha512 integrity and package identity, rolls back on failure, never runs pnpm and never touches the dependency tree, profile config or chat history. The **Version and updates** settings card shows versions, checks for updates, installs after confirmation, switches between automatic and manual updates, and rolls back to the previous version; restart DSH to load the new code. Local link or source-checkout installs skip self-update.
+- **Updates (host-native first, automatic through the host API)** — on DSH 0.2.2-rc.1+ an npm-registry install is updated by DSH itself: about 30 seconds after startup (then on a periodic schedule) gitgit calls the shared kit's `autoUpdateThroughDshHost` → host `listVersions` / `updateBundle`, which automatically installs a newer compatible version. Dependencies, `engines.dsh` compatibility, cancellation and failure recovery stay with the host; gitgit never downloads or writes package files. The plugin settings page hides its second update card, and the DSH **Plugins** page also shows **Update available / Update to …** after a refresh for the same host flow. Only installs the host refuses to manage (older DSH without the update API, GitHub branch installs) use the `dsh-plugin-update-kit` fallback for check, auto/manual install and rollback; `link:` and source-checkout installs are never rewritten.
 
 The native sidebar tab and main view load the live `gitgit.songsong.win` site; no static copy is bundled. On a main-view load error it offers a retry through the `gitgit.pages.dev` mirror or opening a browser. If the right sidebar cannot be opened, Sidebar launch falls back to the system browser.
 
@@ -55,19 +55,22 @@ The package uses the standard DSH bundle layout: `cordis.patch.yml` inserts the 
 `full_name`, `url`, `stars`, `description`, `language`, `topics` and `updated_at` for
 each result. If the site returns no items, the tool reports zero matches.
 
-## Automated release and self-update
+## Automated release and updates (host-native first)
 
-- A push to `main` touching `dsh-plugin/**` runs `.github/workflows/publish-dsh-plugin.yml`: it runs the self-update tests, chooses the next version (`package.json` is used when it is newer than npm's `latest`; otherwise the patch number is bumped — manual `workflow_dispatch` can choose patch / minor / major, or `verify_only` to test without publishing), commits the new `package.json` version and `client.js` constant back, publishes `dsh-gitgit` through npm Trusted Publishing (OIDC, no long-lived token) and tags `dsh-gitgit-v<version>`. The version commit carries `[skip ci]`, so it cannot trigger a loop.
+- A push to `main` touching `dsh-plugin/**` runs `.github/workflows/publish-dsh-plugin.yml`: it runs the update tests, chooses the next version (`package.json` is used when it is newer than npm's `latest`; otherwise the patch number is bumped — manual `workflow_dispatch` can choose patch / minor / major, or `verify_only` to test without publishing), commits the new `package.json` version and `client.js` constant back, publishes `dsh-gitgit` through npm Trusted Publishing (OIDC, no long-lived token) and tags `dsh-gitgit-v<version>`. The version commit carries `[skip ci]`, so it cannot trigger a loop.
 - One-time npm prerequisite: the package owner configures GitHub Actions under `dsh-gitgit` → Settings → Trusted Publisher on npmjs.com with repository `songoao25/gitgit`, workflow `publish-dsh-plugin.yml`, empty environment, and `npm publish` allowed (CLI equivalent: `npm trust github dsh-gitgit --file publish-dsh-plugin.yml --repo songoao25/gitgit --allow-publish`).
-- A published higher version is installed by the self-updater about 30 seconds after DSH starts (not during a launch where the plugin settings page was opened; a manual **Check now** only checks and asks before installing). Restart DSH to load it.
+- **Host auto-update cycle:** about 30 seconds after startup, then periodically (default 6 hours; failed attempts retry after 15 minutes), gitgit runs `autoUpdateThroughDshHost`. It only handles installs the host marks as registry-updatable: it asks for the host's compatible version list and, when a newer compatible version exists, calls the host's `updateBundle` to install it automatically, regardless of whether the plugin settings page was opened (set `DSH_GITGIT_SELF_UPDATE=off` to disable the whole update schedule). The outcome is recorded in the data directory's `host-auto-update.json`. gitgit downloads, unpacks and replaces no package files itself and maintains no second update UI.
+- **Official Plugins-page flow:** after npm publishes a newer version, DSH **Plugins** → Refresh / **Check again** (or reopening the page) asks the host's `pluginManager.listVersions`. The gitgit card shows **Update available** and the detail adds **Update to …**. **Update** confirms installed and target versions plus the registry, and the host's `updateBundle` performs the install with dependency, compatibility, cancellation and failure-restore handling. Restart DSH when asked to load the new code. gitgit hides its fallback update card when the host manages the install (`getUpdateState` reports `managedByHost: true`), so the same page never shows two update entries and never bypasses the host.
+- **Fallback path:** only when the host refuses to manage the install (old DSH without the update API, GitHub branch specs) does gitgit run the shared `dsh-plugin-update-kit` fallback, exposed in its own **Version and updates** card for check, confirmed install, auto/manual mode, rollback and releasing a held version. Registry and pinned-Git commit installs managed by the host, as well as `link:` / checkout installs, never use the fallback. See [docs/UPDATE-KIT.md](docs/UPDATE-KIT.md).
 
 ## Verification and development
 
 - Real-host record and unverified limits: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) (Chinese).
-- `index.js` — Host half: `gitgit_search`, update scheduling and the `/_dsh/dsh-gitgit` RPC routes.
-- `lib/self-update.js`, `lib/version.js` — the self-update engine (semver compare, tarball verification, backup/replace/rollback) and package identity.
-- `client.js` — Client half: entries, launch modes, sidebar/main pages, plugin settings block (including **Version and updates**), shortcut recorder.
-- `tests/dsh-plugin-self-update.mjs` in the repository root covers the updater engine and host routes; `tests/dsh-plugin.mjs` is the older plugin manifest check.
+- `index.js` — Host half: `gitgit_search`, host update-route probing, fallback scheduling and the `/_dsh/dsh-gitgit` RPC routes.
+- `lib/update-kit.js` — vendored `dsh-plugin-update-kit` v0.1.1 shared engine (host route, SemVer, tar safety, locks and recovery, fallback self-updater).
+- `lib/self-update.js`, `lib/version.js` — gitgit's thin adapter (whitelist, package name, env variable names) and package identity.
+- `client.js` — Client half: entries, launch modes, sidebar/main pages, plugin settings block (the update card is hidden when the host manages updates), shortcut recorder.
+- `tests/dsh-plugin-self-update.mjs` in the repository root covers host routes, no-write isolation under host management, the fallback engine and package whitelist; `tests/dsh-plugin.mjs` is the older plugin manifest check.
 
 ## Limits
 
@@ -76,13 +79,15 @@ each result. If the site returns no items, the tool reports zero matches.
 - Sidebar resize, split, and fullscreen are provided by DSH's right sidebar; cookie storage in its built-in browser follows DSH's own browser documentation.
 - Shortcuts use DSH's native shortcut service. macOS / Windows Desktop record and dispatch through the native layer; accepted combinations on the web depend on the browser.
 - Search availability and rate limiting are governed by gitgit's server-side endpoint.
-- Self-update is enabled only when the package is installed as a real directory under the profile's `node_modules`; `link:` and local-directory installs resolve to the working checkout and skip it. Upgrade those with `git pull` or the original install command.
-- Self-update downloads the next version from the npm registry, so publishing a new version is required for it to do anything. The new code loads only after DSH restarts.
+- Official updates are owned by the DSH plugin manager, including dependency installation, compatibility checks, cancellation and failure recovery. gitgit only yields the update entry to the host for registry and pinned-Git commit installs and does not promise updates for unsupported install shapes.
+- The fallback runs only when the package is a real directory under the profile's `node_modules` and the host does not manage the install (for example older DSH or GitHub branch specs); `link:` and local-directory installs resolve to the working checkout and are never rewritten. Upgrade those with `git pull` or the original install command.
+- Neither host updates nor fallback replacement change the code already loaded in memory: restart DSH to load the new version. Publishing a newer version to npm is required for the official updater to see anything.
 
 ## Development
 
-- `lib/self-update.js`, `lib/version.js` — self-update engine and package identity.
+- `lib/update-kit.js` — vendored copy of the shared `dsh-plugin-update-kit` source; sync only after running the upstream tests.
+- `lib/self-update.js`, `lib/version.js` — gitgit whitelist/env adapter and package identity.
 - `.github/workflows/publish-dsh-plugin.yml` — tests, version commit, Trusted Publishing and tags.
-- `tests/dsh-plugin-self-update.mjs` — engine, host routes and package-whitelist checks.
+- `tests/dsh-plugin-self-update.mjs` — host routes, no-write isolation under host management, fallback updates, localized copy and package-whitelist checks.
 
 Licensed under [MITNC-1.0](LICENSE) (MIT + No Claude): MIT-style terms for everyone except Anthropic, PBC and its affiliates.

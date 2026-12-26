@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
     const NS = 'gitgit';
     const SITE_URL = 'https://gitgit.songsong.win/';
     const SITE_MIRROR = 'https://gitgit.pages.dev/';
-    const PLUGIN_VERSION = '0.2.2';
+    const PLUGIN_VERSION = '0.2.3';
     const CHANGELOG_URL = 'https://github.com/songoao25/gitgit/releases';
     const UPDATE_RPC_BASE = '/_dsh/dsh-gitgit';
     const PREFS_KEY = 'dsh-gitgit.prefs.v3';
@@ -1387,6 +1387,9 @@ window.__ModuleLoader__.load({
             return res;
           }));
         }
+        // DSH 0.2.2-rc.1+ 的插件管理器接管 registry / 固定 commit Git 安装时，
+        // 官方插件页负责更新与依赖/兼容检查；这里不再显示第二套更新入口或按钮。
+        if (state && state.managedByHost === true) return null;
         if (!state) {
           return h('section', { className: 'gg-card gg-update', 'data-gitgit-update': 'unavailable' },
             h('div', { className: 'gg-update-head' },

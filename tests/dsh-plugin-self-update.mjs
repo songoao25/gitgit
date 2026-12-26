@@ -22,6 +22,10 @@ import {
   resolveSafePath,
   rollbackPayload,
   selfUpdateDelayMs,
+  resolveDshUpdateRoute,
+  listDshVersions,
+  installDshUpdate,
+  autoUpdateThroughDshHost,
   verifyPayload,
 } from '../dsh-plugin/lib/self-update.js';
 
@@ -78,10 +82,11 @@ function bufferResponse(buffer) { return { ok: true, status: 200, json: async ()
 // ---------- payload and fixture ----------
 function makePayload(version) {
   const files = [
-    { path: 'package.json', data: Buffer.from(JSON.stringify({ name: PACKAGE_NAME, version }, null, 2) + '\n') },
+    { path: 'package.json', data: Buffer.from(JSON.stringify({ name: PACKAGE_NAME, version, dsh: { bundle: { patch: './cordis.patch.yml' } } }, null, 2) + '\n') },
     { path: 'index.js', data: Buffer.from('// host ' + version + '\n') },
     { path: 'client.js', data: Buffer.from('// client ' + version + '\n') },
     { path: 'lib/self-update.js', data: Buffer.from('// engine ' + version + '\n') },
+    { path: 'lib/update-kit.js', data: Buffer.from('// update kit ' + version + '\n') },
     { path: 'lib/version.js', data: Buffer.from('// version ' + version + '\n') },
     { path: 'icon.svg', data: Buffer.from('<svg/>\n') },
     { path: 'locale/en.json', data: Buffer.from('{}\n') },
@@ -505,11 +510,12 @@ await okAsync('installed profile plugin auto-updates through its routes and can 
     process.env.DSH_HOME = home;
     process.env.DSH_GITGIT_SELF_UPDATE = 'on';
     process.env.DSH_GITGIT_DATA_DIR = join(home, 'data');
-    const payload = makePayload('0.2.2');
+    const nextVersion = pluginVersion.replace(/(\d+)$/, (_, n) => String(Number(n) + 1));
+    const payload = makePayload(nextVersion);
     const requested = [];
     globalThis.fetch = async (url) => {
       requested.push(String(url));
-      if (String(url).endsWith('/latest')) return jsonResponse({ version: '0.2.2', dist: { integrity: payload.integrity } });
+      if (String(url).endsWith('/latest')) return jsonResponse({ version: nextVersion, dist: { integrity: payload.integrity } });
       return bufferResponse(payload.tarball);
     };
     const { apply } = await import(pathToFileURL(join(packageDir, 'index.js')).href + '?t=' + (Date.now() + 2));
@@ -537,25 +543,25 @@ await okAsync('installed profile plugin auto-updates through its routes and can 
     assert.equal(initial.status, 200);
     assert.notEqual(initial.body.disabled, true);
     assert.equal(initial.body.runningVersion, pluginVersion);
-    assert.equal(initial.body.latest, '0.2.2');
+    assert.equal(initial.body.latest, nextVersion);
     assert.equal(initial.body.available, true);
     assert.equal(initial.body.pendingRestart, false);
     const checked = await call('POST', '/_dsh/dsh-gitgit/checkUpdate', {});
-    assert.equal(checked.body.latest, '0.2.2');
+    assert.equal(checked.body.latest, nextVersion);
     assert.equal(checked.body.available, true);
     assert.equal(JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')).version, pluginVersion, 'check must not write files');
     const manual = await call('POST', '/_dsh/dsh-gitgit/setUpdateAuto', { enabled: false });
     assert.equal(manual.body.autoUpdate, false);
     const installed = await call('POST', '/_dsh/dsh-gitgit/installUpdate', {});
     assert.equal(installed.status, 200);
-    assert.equal(installed.body.pendingVersion, '0.2.2');
-    assert.equal(installed.body.diskVersion, '0.2.2');
+    assert.equal(installed.body.pendingVersion, nextVersion);
+    assert.equal(installed.body.diskVersion, nextVersion);
     assert.equal(installed.body.runningVersion, pluginVersion);
     assert.equal(installed.body.pendingRestart, true);
     assert.equal(installed.body.restartKind, 'update');
-    assert.equal(JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')).version, '0.2.2');
+    assert.equal(JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')).version, nextVersion);
     assert.ok(requested.some((url) => url.endsWith('/dsh-gitgit/latest')));
-    assert.ok(requested.some((url) => url.endsWith('/dsh-gitgit-0.2.2.tgz')));
+    assert.ok(requested.some((url) => url.endsWith('/dsh-gitgit-' + nextVersion + '.tgz')));
     const rolled = await call('POST', '/_dsh/dsh-gitgit/rollbackUpdate', {});
     assert.equal(rolled.status, 200);
     assert.equal(rolled.body.rollback.restored, true);
@@ -568,6 +574,203 @@ await okAsync('installed profile plugin auto-updates through its routes and can 
     if (savedHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = savedHome;
     if (savedData === undefined) delete process.env.DSH_GITGIT_DATA_DIR; else process.env.DSH_GITGIT_DATA_DIR = savedData;
     if (savedFlag === undefined) delete process.env.DSH_GITGIT_SELF_UPDATE; else process.env.DSH_GITGIT_SELF_UPDATE = savedFlag;
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// ---------- 7. host-managed installs: official pluginManager owns updates ----------
+await okAsync('registry install takes the host route and never runs fallback or writes package files', async () => {
+  const { cpSync } = await import('node:fs');
+  const home = mkdtempSync(join(tmpdir(), 'gitgit-dsh-host-update-'));
+  const savedHome = process.env.DSH_HOME;
+  const savedData = process.env.DSH_GITGIT_DATA_DIR;
+  const savedFlag = process.env.DSH_GITGIT_SELF_UPDATE;
+  const savedFetch = globalThis.fetch;
+  try {
+    const profileDir = join(home, 'profiles', 'desktop');
+    const packageDir = join(profileDir, 'node_modules', 'dsh-gitgit');
+    mkdirSync(join(profileDir, 'node_modules'), { recursive: true });
+    cpSync(pluginDir, packageDir, { recursive: true });
+    process.env.DSH_HOME = home;
+    process.env.DSH_GITGIT_SELF_UPDATE = 'on';
+    process.env.DSH_GITGIT_DATA_DIR = join(home, 'data');
+    const before = snapshot(packageDir);
+    const calls = [];
+    const manager = {
+      async listBundles(options) {
+        calls.push({ method: 'listBundles', options });
+        return [{ name: 'dsh-gitgit', installed: true, availability: 'profile', official: false, version: pluginVersion, source: pluginVersion, update: 'registry' }];
+      },
+      async listVersions(name, options) {
+        calls.push({ method: 'listVersions', name, options });
+        return { status: 'listed', installed: pluginVersion, versions: [{ version: '9.9.9', tags: ['latest'], bundle: true, prerelease: false }], omitted: 0, attempts: [] };
+      },
+      async updateBundle(name, version, options) {
+        calls.push({ method: 'updateBundle', name, version, options });
+        return { from: pluginVersion, to: version, step: 'enable', result: { application: 'restart-required' } };
+      },
+    };
+    const ctx = { get(name) { return name === 'pluginManager' ? manager : undefined; } };
+    const route = await resolveDshUpdateRoute(ctx, 'dsh-gitgit');
+    assert.deepEqual(route, { backend: 'host', strategy: 'registry', installed: pluginVersion, source: pluginVersion });
+    const listed = await listDshVersions(ctx, 'dsh-gitgit');
+    assert.equal(listed.status, 'listed');
+    assert.equal(listed.latest, '9.9.9');
+    const autoCheck = await autoUpdateThroughDshHost(ctx, 'dsh-gitgit', { autoInstall: false, runningVersion: pluginVersion });
+    assert.equal(autoCheck.handled, true);
+    assert.equal(autoCheck.available, true);
+    assert.equal(autoCheck.latest, '9.9.9');
+    assert.equal(autoCheck.installed, false);
+    assert.equal(calls.filter((call) => call.method === 'updateBundle').length, 0, 'check-only cycle must not install');
+    const autoRun = await autoUpdateThroughDshHost(ctx, 'dsh-gitgit', { runningVersion: pluginVersion, requestId: 'demo-auto-request' });
+    assert.equal(autoRun.handled, true);
+    assert.equal(autoRun.installed, true);
+    assert.equal(autoRun.latest, '9.9.9');
+    assert.equal(autoRun.result.ok, true);
+    let updateCall = calls.find((call) => call.method === 'updateBundle');
+    assert.deepEqual({ name: updateCall.name, version: updateCall.version, requestId: updateCall.options.requestId }, { name: 'dsh-gitgit', version: '9.9.9', requestId: 'demo-auto-request' });
+    const installed = await installDshUpdate(ctx, 'dsh-gitgit', '9.9.9', { requestId: 'demo-request' });
+    assert.equal(installed.ok, true);
+    assert.equal(installed.application, 'restart-required');
+    updateCall = calls.filter((call) => call.method === 'updateBundle')[1];
+    assert.deepEqual({ name: updateCall.name, version: updateCall.version, requestId: updateCall.options.requestId }, { name: 'dsh-gitgit', version: '9.9.9', requestId: 'demo-request' });
+    let fallbackFetches = 0;
+    globalThis.fetch = async () => { fallbackFetches += 1; throw new Error('fallback fetch must not run for host-managed installs'); };
+    const { apply } = await import(pathToFileURL(join(packageDir, 'index.js')).href + '?t=' + (Date.now() + 3));
+    const routes = [];
+    const cleanups = [];
+    const pluginCtx = {
+      get(name) { return name === 'pluginManager' ? manager : undefined; },
+      effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return () => {}; },
+      tools: { register() { return () => {}; } },
+      inject(deps, callback) {
+        callback({
+          webServer: { register(options) { routes.push(options); return () => {}; } },
+          effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); },
+        });
+      },
+    };
+    apply(pluginCtx);
+    async function call(method, path, body) {
+      const res = makeRes();
+      await routes[0].handler(makeReq(method, path, body === undefined ? undefined : JSON.stringify(body)), res);
+      return { status: res.status, body: res.body ? JSON.parse(res.body) : null };
+    }
+    const state = await call('GET', '/_dsh/dsh-gitgit/getUpdateState');
+    assert.equal(state.status, 200);
+    assert.equal(state.body.managedByHost, true);
+    assert.equal(state.body.disabled, true);
+    assert.equal(state.body.latest, null);
+    const checked = await call('POST', '/_dsh/dsh-gitgit/checkUpdate', {});
+    assert.equal(checked.body.managedByHost, true);
+    const installedRoute = await call('POST', '/_dsh/dsh-gitgit/installUpdate', {});
+    assert.equal(installedRoute.body.managedByHost, true);
+    const auto = await call('POST', '/_dsh/dsh-gitgit/setUpdateAuto', { enabled: false });
+    assert.equal(auto.body.autoUpdate, true, 'fallback update mode must not change under host management');
+    const rolled = await call('POST', '/_dsh/dsh-gitgit/rollbackUpdate', {});
+    assert.equal(rolled.body.rollback.restored, false);
+    assert.equal(rolled.body.rollback.reason, 'host-managed');
+    assert.equal(fallbackFetches, 0, 'plugin must not call npm registry when DSH owns the update');
+    assert.deepEqual(snapshot(packageDir), before, 'plugin must not write package files when DSH owns the update');
+    assert.equal(calls.filter((entry) => entry.method === 'updateBundle').length, 2, 'route actions never invoke host updateBundle; only explicit helper calls did');
+    for (const cleanup of cleanups) cleanup();
+  } finally {
+    globalThis.fetch = savedFetch;
+    if (savedHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = savedHome;
+    if (savedData === undefined) delete process.env.DSH_GITGIT_DATA_DIR; else process.env.DSH_GITGIT_DATA_DIR = savedData;
+    if (savedFlag === undefined) delete process.env.DSH_GITGIT_SELF_UPDATE; else process.env.DSH_GITGIT_SELF_UPDATE = savedFlag;
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+await okAsync('link and branch installs route to the fallback/none paths as documented by update-kit', async () => {
+  const ctxFor = (bundle) => ({ get(name) { return name === 'pluginManager' ? { async listBundles() { return [bundle]; } } : undefined; } });
+  const local = await resolveDshUpdateRoute(ctxFor({ name: 'dsh-gitgit', installed: true, availability: 'profile', official: false, version: pluginVersion, source: 'link:/tmp/checkout' }), 'dsh-gitgit');
+  assert.deepEqual(local, { backend: 'none', reason: 'local-install' });
+  const branch = await resolveDshUpdateRoute(ctxFor({ name: 'dsh-gitgit', installed: true, availability: 'profile', official: false, version: pluginVersion, source: 'github:songoao25/gitgit' }), 'dsh-gitgit');
+  assert.deepEqual(branch, { backend: 'self', reason: 'host-cannot-update' });
+});
+ok('client hides fallback update card when the host manages updates', () => {
+  const js = readFileSync(join(pluginDir, 'client.js'), 'utf8');
+  assert.ok(js.includes('state.managedByHost === true'));
+  const kit = readFileSync(join(pluginDir, 'lib', 'update-kit.js'), 'utf8');
+  assert.ok(kit.includes('dsh-plugin-update-kit'));
+  const host = readFileSync(join(pluginDir, 'index.js'), 'utf8');
+  assert.ok(host.includes('resolveDshUpdateRoute'));
+  assert.ok(host.includes('autoUpdateThroughDshHost'));
+});
+
+await okAsync('startup scheduler auto-updates a registry install through the official host and records status', async () => {
+  const { cpSync } = await import('node:fs');
+  const home = mkdtempSync(join(tmpdir(), 'gitgit-dsh-host-auto-'));
+  const saved = {};
+  for (const key of ['DSH_HOME', 'DSH_GITGIT_DATA_DIR', 'DSH_GITGIT_SELF_UPDATE', 'DSH_GITGIT_SELF_UPDATE_DELAY_MS', 'DSH_GITGIT_SELF_UPDATE_INTERVAL_MS']) saved[key] = process.env[key];
+  const savedFetch = globalThis.fetch;
+  try {
+    const profileDir = join(home, 'profiles', 'desktop');
+    const packageDir = join(profileDir, 'node_modules', 'dsh-gitgit');
+    const dataDir = join(home, 'data');
+    mkdirSync(join(profileDir, 'node_modules'), { recursive: true });
+    cpSync(pluginDir, packageDir, { recursive: true });
+    process.env.DSH_HOME = home;
+    process.env.DSH_GITGIT_SELF_UPDATE = 'on';
+    process.env.DSH_GITGIT_DATA_DIR = dataDir;
+    process.env.DSH_GITGIT_SELF_UPDATE_DELAY_MS = '0';
+    process.env.DSH_GITGIT_SELF_UPDATE_INTERVAL_MS = '0';
+    const before = snapshot(packageDir);
+    const calls = [];
+    const manager = {
+      async listBundles(options) { calls.push({ method: 'listBundles', options }); return [{ name: 'dsh-gitgit', installed: true, availability: 'profile', official: false, version: pluginVersion, source: pluginVersion, update: 'registry' }]; },
+      async listVersions(name, options) { calls.push({ method: 'listVersions', name, options }); return { status: 'listed', installed: pluginVersion, registry: 'https://registry.npmjs.org', versions: [{ version: '9.9.9', tags: ['latest'], bundle: true, prerelease: false }], omitted: 0, attempts: [] }; },
+      async updateBundle(name, version, options) { calls.push({ method: 'updateBundle', name, version, options }); return { from: pluginVersion, to: version, step: 'install', result: { changed: true, application: 'restart-required', stage: 'install', target: name } }; },
+    };
+    let fallbackFetches = 0;
+    globalThis.fetch = async () => { fallbackFetches += 1; throw new Error('fallback fetch must not run'); };
+    const { apply } = await import(pathToFileURL(join(packageDir, 'index.js')).href + '?t=' + (Date.now() + 4));
+    const cleanups = [];
+    const routes = [];
+    const ctx = {
+      get(name) { return name === 'pluginManager' ? manager : undefined; },
+      effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return () => {}; },
+      tools: { register() { return () => {}; } },
+      inject(deps, callback) {
+        callback({
+          webServer: { register(options) { routes.push(options); return () => {}; } },
+          effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); },
+        });
+      },
+    };
+    try {
+      apply(ctx);
+      const enteredRes = makeRes();
+      await routes[0].handler(makeReq('POST', '/_dsh/dsh-gitgit/enterUpdatePage', '{}'), enteredRes);
+      assert.equal(enteredRes.status, 200, 'opening plugin settings must be recorded');
+      const statusFile = join(dataDir, 'host-auto-update.json');
+      const deadline = Date.now() + 7000;
+      while (!existsSync(statusFile) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 40));
+      assert.ok(existsSync(statusFile), 'host auto-update status should be written after the startup tick');
+      const status = JSON.parse(readFileSync(statusFile, 'utf8'));
+      assert.equal(status.handled, true);
+      assert.equal(status.available, true);
+      assert.equal(status.installed, true);
+      assert.equal(status.latest, '9.9.9');
+      assert.equal(status.application, 'restart-required');
+      assert.equal(status.ok, true);
+      assert.equal(calls.filter((entry) => entry.method === 'listVersions').length, 1);
+      const updates = calls.filter((entry) => entry.method === 'updateBundle');
+      assert.equal(updates.length, 1);
+      assert.equal(updates[0].name, 'dsh-gitgit');
+      assert.equal(updates[0].version, '9.9.9');
+      assert.match(updates[0].options.requestId, /^dsh-gitgit-auto-/);
+      assert.equal(fallbackFetches, 0, 'host auto cycle never falls back to npm fetch');
+      assert.deepEqual(snapshot(packageDir), before, 'host auto cycle lets DSH updateBundle write files, not the plugin');
+    } finally {
+      for (const cleanup of cleanups) cleanup();
+    }
+  } finally {
+    globalThis.fetch = savedFetch;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
     rmSync(home, { recursive: true, force: true });
   }
 });
