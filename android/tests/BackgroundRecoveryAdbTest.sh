@@ -38,9 +38,26 @@
 #   --preflight-only   run all read-only safety checks and exit (no mutations)
 #   --setup-check-only run preflight + proxy/device isolation probes, restore
 #                      owned resources and exit (no APK launch/UI mutation)
-#   --fixture-only     run local fixture UI matrix without claiming OS-level
-#                      network default-deny (still uses local canary targets only)
+#   --fixture-only     explicit NON-SECURITY run for local fixture UI evidence
+#                      only; never claims OS-level network default-deny
+#                      (DNS/IPv4/IPv6/HTTPS/UDP) or a security-isolation pass.
+#                      Still uses only local canary/fixture targets.
 #   --affected-only    run only the new isolation/bridge/Back sections 11-15
+#
+# ISOLATION / CLEANUP CONTRACT
+#   - The device direct-canary probe is classified as reachable, blocked
+#     (explicit denial evidence only), or probe-failed (empty/aborted/nc error).
+#     Probe failure is never treated as a confirmed deny.
+#   - Only an actually started test APK is considered owned by this run; the
+#     EXIT/interrupt cleanup force-stops that owned test package and confirms
+#     it is gone BEFORE restoring the previous proxy or removing owned
+#     forward/reverse resources. If it cannot be confirmed stopped, cleanup
+#     stays BLOCKED, leaves the proxy/resources in place, and exits non-zero.
+#     A pre-existing/unowned app is never force-stopped.
+#   - Even a confirmed local IPv4 canary deny is not complete security
+#     acceptance: full acceptance needs an authorized controllable network
+#     layer validating DNS/IPv4/IPv6/HTTPS/UDP default-deny with fixture-only
+#     allow-list. The harness never prints an unqualified security pass.
 #
 # ENVIRONMENT / FLAGS (all optional except serial/avd/candidate/source-sha):
 #   --serial / GITGIT_TEST_SERIAL     explicit emulator serial (required)
@@ -57,6 +74,7 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/isolation_verdict.sh"
 ADB="${ADB:-adb}"
 NODE="${NODE:-node}"
 TEST_PACKAGE="win.songsong.gitgit.test"
@@ -127,15 +145,17 @@ FIXTURE_SERVER_STARTED_AT=""
 PREV_HTTP_PROXY=""
 PREV_PROXY_UNSET=0
 PROXY_OWNED=0
+APP_OWNED=0
+DIRECT_PROBE_STATE="not-run"
 CDP_FORWARD_CREATED=0
 CDP_FORWARD_PID=""
 REVERSES_CREATED=""
-NIC_IPV4_NETDENY=0
 PREFLIGHT_FAILED=0
 PASS_COUNT=0
 FAIL_COUNT=0
 BLOCKED_COUNT=0
 EXIT_OVERRIDE=0
+CLEANUP_FAILED=0
 
 adb_cmd() {
   "$ADB" -s "$SERIAL" "$@"
@@ -151,30 +171,95 @@ blocked() {
   printf 'BLOCKED  %s\n' "$*" >&2
 }
 
+stop_owned_test_app() {
+  # Only called when APP_OWNED=1 (this run actually launched the test APK).
+  # Confirm the process is gone before any proxy/resource restore.
+  local attempt=0 pid out err rc
+  while [ "$attempt" -lt 5 ]; do
+    adb_cmd shell am force-stop "$TEST_PACKAGE" >/dev/null 2>&1 || true
+    sleep 0.3
+    out="$WORK/cleanup-pidof.out"
+    err="$WORK/cleanup-pidof.err"
+    rc=0
+    adb_cmd shell pidof "$TEST_PACKAGE" >"$out" 2>"$err" || rc=$?
+    pid="$(tr -d '\r\n ' < "$out" 2>/dev/null || true)"
+    if [ -z "$pid" ] && [ ! -s "$err" ]; then
+      return 0
+    fi
+    attempt=$((attempt + 1))
+  done
+  echo "CLEANUP BLOCKED: owned $TEST_PACKAGE still running after force-stop (pid='${pid:-unknown}')" >&2
+  return 1
+}
+
 cleanup() {
+  # Order matters: stop ONLY the test package this run owned and confirm it is
+  # gone, then restore our proxy and remove resources we created. If stop
+  # confirmation fails, keep the proxy/resources in place and stay BLOCKED.
+  if [ "$APP_OWNED" = 1 ] && [ -n "$SERIAL" ]; then
+    if ! stop_owned_test_app; then
+      CLEANUP_FAILED=1
+      echo "CLEANUP BLOCKED: refusing to restore proxy/resources while $TEST_PACKAGE may still be running" >&2
+      if [ -n "$STARTED_FIXTURE_PID" ]; then
+        kill "$STARTED_FIXTURE_PID" 2>/dev/null || true
+      fi
+      return 1
+    fi
+    echo "cleanup: owned $TEST_PACKAGE confirmed stopped before proxy/resource restore"
+  fi
   # Only undo resources this run actually created/changed.
   if [ "$PROXY_OWNED" = 1 ] && [ -n "$SERIAL" ]; then
+    local want got
     if [ "$PREV_PROXY_UNSET" = 1 ]; then
+      want="null"
       adb_cmd shell settings delete global http_proxy >/dev/null 2>&1 \
         || adb_cmd shell settings put global http_proxy :0 >/dev/null 2>&1 || true
     else
+      want="$PREV_HTTP_PROXY"
       adb_cmd shell settings put global http_proxy "$PREV_HTTP_PROXY" >/dev/null 2>&1 || true
+    fi
+    got="$(adb_cmd shell settings get global http_proxy 2>/dev/null | tr -d '\r\n' || true)"
+    if [ "$PREV_PROXY_UNSET" = 1 ]; then
+      case "$got" in ''|null|:0) : ;; *) CLEANUP_FAILED=1; echo "CLEANUP BLOCKED: previous unset proxy not restored (readback='$got')" >&2 ;; esac
+    elif [ "$got" != "$want" ]; then
+      CLEANUP_FAILED=1
+      echo "CLEANUP BLOCKED: previous proxy '$want' not confirmed (readback='$got')" >&2
     fi
   fi
   if [ -f "$WORK/cdp-forward.owned" ] && [ -n "$SERIAL" ]; then
-    adb_cmd forward --remove "tcp:$CDP_PORT" >/dev/null 2>&1 || true
+    if ! adb_cmd forward --remove "tcp:$CDP_PORT" >/dev/null 2>&1; then
+      CLEANUP_FAILED=1
+      echo "CLEANUP BLOCKED: could not remove owned CDP forward tcp:$CDP_PORT" >&2
+    fi
   fi
   if [ -n "$REVERSES_CREATED" ] && [ -n "$SERIAL" ]; then
     for p in $REVERSES_CREATED; do
-      adb_cmd reverse --remove "tcp:$p" >/dev/null 2>&1 || true
+      if ! adb_cmd reverse --remove "tcp:$p" >/dev/null 2>&1; then
+        CLEANUP_FAILED=1
+        echo "CLEANUP BLOCKED: could not remove owned reverse tcp:$p" >&2
+      fi
     done
   fi
   if [ -n "$STARTED_FIXTURE_PID" ]; then
     kill "$STARTED_FIXTURE_PID" 2>/dev/null || true
   fi
   rm -rf "$WORK"
+  [ "$CLEANUP_FAILED" = 0 ]
 }
-trap cleanup EXIT
+
+on_exit() {
+  local rc=$?
+  trap - EXIT INT TERM HUP
+  if ! cleanup; then
+    echo "CLEANUP-RESULT: FAILED (original exit $rc); resources/proxy may remain on the device" >&2
+    [ "$rc" -eq 0 ] && rc=4
+  fi
+  exit "$rc"
+}
+trap on_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 sha256_file() {
   local file="$1" out hash
@@ -622,28 +707,71 @@ iso_canary_after="$(isolation_value canaryHitsTotal)" || {
   || setup_abort "local canary received a request during proxy probes ($iso_canary_before -> $iso_canary_after)"
 echo "  device proxy probes: fixture=200 canary=403 synthetic-host=403 canary-hits=0"
 
-# Direct egress probe: a non-fixture origin that bypasses the proxy. Full runs
-# require it to be blocked at the network layer; fixture-only runs record the
-# limitation explicitly and never claim security isolation.
-direct_resp="$(adb_cmd shell "(printf 'GET /__direct_canary_probe HTTP/1.0\r\nHost: $FIXTURE_HOST:$FIXTURE_CANARY_PORT\r\nConnection: close\r\n\r\n'; sleep 1) | nc -w 4 $FIXTURE_HOST $FIXTURE_CANARY_PORT" 2>/dev/null)" || true
+# Direct egress probe: a non-fixture origin that bypasses the allow-list proxy.
+# Classify into exactly three states:
+#   reachable    - canary hit or HTTP 200 evidence;
+#   blocked      - probe executed and returned explicit connection-denial
+#                  evidence while canary hits stayed unchanged;
+#   probe-failed - empty/inconclusive output, missing rc marker, nc/adb error,
+#                  or any other result we cannot attribute to network denial.
+# Probe failure is NEVER treated as a confirmed deny (old code swallowed nc
+# errors with || true). A lone local IPv4 probe also never proves DNS/IPv6/
+# HTTPS/UDP default-deny; see isolation_verdict_label.
+direct_out="$WORK/direct-probe.out"
+direct_err="$WORK/direct-probe.err"
+direct_adb_rc=0
+adb_cmd shell "exec 2>&1; (printf 'GET /__direct_canary_probe HTTP/1.0\r\nHost: $FIXTURE_HOST:$FIXTURE_CANARY_PORT\r\nConnection: close\r\n\r\n'; sleep 1) | nc -w 4 $FIXTURE_HOST $FIXTURE_CANARY_PORT; nc_rc=\$?; echo; echo __GITGIT_DIRECT_NC_RC=\$nc_rc" \
+  >"$direct_out" 2>"$direct_err" || direct_adb_rc=$?
 iso_canary_direct="$(isolation_value canaryHitsTotal)" || {
   blocked "isolation evidence query failed after direct egress probe"
   exit 3
 }
 CANARY_BASELINE="$iso_canary_direct"
-if [ "$iso_canary_direct" -gt "$iso_canary_after" ] || printf '%s' "$direct_resp" | grep -q 'canary reached'; then
-  NIC_IPV4_NETDENY=0
-  echo "  direct canary probe: REACHABLE (network layer is not deny-by-default)" >&2
-  if [ "$FIXTURE_ONLY" != 1 ]; then
-    setup_abort "direct local-canary egress succeeded; requires an isolated AVD network default-deny (or --fixture-only for local fixture evidence only)"
-  fi
+direct_resp="$(cat "$direct_out" 2>/dev/null || true)"
+direct_errtxt="$(cat "$direct_err" 2>/dev/null || true)"
+direct_marker="$(printf '%s\n' "$direct_resp" | sed -n 's/.*__GITGIT_DIRECT_NC_RC=\([0-9][0-9]*\).*/\1/p' | tail -n 1)"
+direct_reason=""
+if [ "$direct_adb_rc" != 0 ]; then
+  DIRECT_PROBE_STATE="probe-failed"
+  direct_reason="adb-shell-error rc=$direct_adb_rc"
+elif [ "$iso_canary_direct" -gt "$iso_canary_after" ] \
+    || printf '%s' "$direct_resp" | grep -qE 'canary reached|^HTTP/1\.[01] 200'; then
+  DIRECT_PROBE_STATE="reachable"
+elif [ -z "$direct_marker" ]; then
+  DIRECT_PROBE_STATE="probe-failed"
+  direct_reason="missing nc rc marker (empty or aborted response)"
+elif [ "$direct_marker" = "0" ]; then
+  DIRECT_PROBE_STATE="probe-failed"
+  direct_reason="nc rc=0 without canary evidence"
+elif printf '%s\n%s' "$direct_resp" "$direct_errtxt" \
+    | grep -qiE 'connection refused|network is unreachable|no route to host|host is unreachable|operation not permitted|permission denied|connect to .* failed|connection timed out|timed out'; then
+  DIRECT_PROBE_STATE="blocked"
 else
-  NIC_IPV4_NETDENY=1
-  echo "  direct canary probe: blocked"
+  DIRECT_PROBE_STATE="probe-failed"
+  direct_reason="nc rc=$direct_marker without explicit network-denial evidence"
 fi
+echo "  direct canary probe: state=$DIRECT_PROBE_STATE${direct_reason:+ ($direct_reason)} canary-hits=$iso_canary_direct"
+case "$DIRECT_PROBE_STATE" in
+  blocked)
+    ;;
+  reachable)
+    echo "  direct canary probe: REACHABLE (network layer is not deny-by-default)" >&2
+    if [ "$FIXTURE_ONLY" != 1 ]; then
+      setup_abort "direct local-canary egress succeeded; requires an isolated AVD network default-deny (or --fixture-only for local fixture evidence only)"
+    fi
+    echo "  WARNING: fixture-only mode; direct canary was reachable during setup probe — local fixture evidence only, not isolation" >&2
+    ;;
+  *)
+    echo "  direct canary probe: PROBE FAILED/INCONCLUSIVE ($direct_reason); not a confirmed deny" >&2
+    if [ "$FIXTURE_ONLY" != 1 ]; then
+      setup_abort "could not confirm direct local-canary egress denial ($direct_reason); probe failure/inconclusive is not a deny"
+    fi
+    echo "  WARNING: fixture-only mode; direct probe failed/inconclusive — local fixture evidence only, not isolation" >&2
+    ;;
+esac
 
 if [ "$SETUP_CHECK_ONLY" = 1 ]; then
-  echo "SETUP-CHECK-ONLY OK: proxy probed; no APK launch/UI mutation."
+  echo "SETUP-CHECK-ONLY OK: proxy probed; no APK launch/UI mutation. isolation=$(isolation_verdict_label "$FIXTURE_ONLY" "$DIRECT_PROBE_STATE")"
   exit 0
 fi
 
@@ -883,12 +1011,19 @@ wait_cdp_eval_eq() {
 }
 
 # launch_route <url> <wait-substring> [extra am args...]
+start_owned_app() {
+  APP_OWNED=1
+  adb_cmd shell am start "$@"
+}
+
 launch_route() {
   local url="$1" wait_sub="$2"; shift 2
+  # From here on this run owns the test package: it force-stops and starts it.
+  APP_OWNED=1
   adb_cmd shell am force-stop "$TEST_PACKAGE" >/dev/null 2>&1 || true
   logcat_clear
   fixture_reset
-  adb_cmd shell am start -W -n "$COMPONENT" \
+  start_owned_app -W -n "$COMPONENT" \
     --es gitgit.test.app "$APP_ORIGIN" \
     --es gitgit.test.oauth "$OAUTH_ORIGIN" \
     --es gitgit.test.external "$EXTERNAL_ORIGIN" \
@@ -945,7 +1080,7 @@ wait_until "HOME moves app to background" is_fg_other 10
 sleep 1
 check_eq "HOME: process still alive" "$PID0" "$(app_pid)"
 check_eq "HOME: task kept in recents" "$TASK0" "$(app_task_id)"
-adb_cmd shell am start -W -n "$COMPONENT" >/dev/null 2>&1 || true
+start_owned_app -W -n "$COMPONENT" >/dev/null 2>&1 || true
 wait_until "return from HOME reaches foreground" is_fg_app 10
 sleep 1
 check_eq "return from HOME: same pid" "$PID0" "$(app_pid)"
@@ -975,7 +1110,7 @@ sleep 1
 check_eq "root BACK: process alive" "$PID0" "$(app_pid)"
 check_eq "root BACK: task kept (not finished)" "$TASK0" "$(app_task_id)"
 check_eq "root BACK: app page handler called" "1" "$(fixture_events_count 'nativeBack.*view=home')"
-adb_cmd shell am start -W -n "$COMPONENT" >/dev/null 2>&1 || true
+start_owned_app -W -n "$COMPONENT" >/dev/null 2>&1 || true
 wait_until "return after root BACK reaches foreground" is_fg_app 10
 sleep 1
 check_eq "return after root BACK: same pid" "$PID0" "$(app_pid)"
@@ -1144,7 +1279,7 @@ while [ -n "$(app_pid)" ] && [ $((SECONDS - kill_start)) -lt "$TIMEOUT_SECONDS" 
 done
 check_eq "process death: pid gone" "" "$(app_pid)"
 check_eq "process death: task id retained" "$TASK_DEAD" "$(app_task_id)"
-adb_cmd shell am start -W -n "$COMPONENT" >/dev/null 2>&1 || true
+start_owned_app -W -n "$COMPONENT" >/dev/null 2>&1 || true
 wait_until "relaunch after process death" is_fg_app 15
 wait_cdp_url "relaunch loads fixture page" "$APP_ORIGIN" 15
 sleep 1
@@ -1184,7 +1319,7 @@ info "11b. main-frame JS redirect to local canary blocked by app policy"
 logcat_clear
 adb_cmd shell am force-stop "$TEST_PACKAGE" >/dev/null 2>&1 || true
 fixture_reset
-adb_cmd shell am start -W -n "$COMPONENT" \
+start_owned_app -W -n "$COMPONENT" \
   --es gitgit.test.app "$APP_ORIGIN" \
   --es gitgit.test.oauth "$OAUTH_ORIGIN" \
   --es gitgit.test.external "$EXTERNAL_ORIGIN" \
@@ -1224,7 +1359,7 @@ if [ "$SW_READY" = 1 ]; then
   adb_cmd shell am force-stop "$TEST_PACKAGE" >/dev/null 2>&1 || true
   logcat_clear
   fixture_reset
-  adb_cmd shell am start -W -n "$COMPONENT" \
+  start_owned_app -W -n "$COMPONENT" \
     --es gitgit.test.app "$SW_APP" \
     --es gitgit.test.oauth "$SW_OAUTH" \
     --es gitgit.test.external "$SW_EXT" \
@@ -1325,7 +1460,7 @@ info "13c. injected ServiceWorker interception failure fails closed"
 adb_cmd shell am force-stop "$TEST_PACKAGE" >/dev/null 2>&1 || true
 logcat_clear
 fixture_reset
-adb_cmd shell am start -W -n "$COMPONENT" \
+start_owned_app -W -n "$COMPONENT" \
   --es gitgit.test.app "$APP_ORIGIN" \
   --es gitgit.test.oauth "$OAUTH_ORIGIN" \
   --es gitgit.test.external "$EXTERNAL_ORIGIN" \
@@ -1367,17 +1502,14 @@ echo "final isolation evidence: $ISO_FINAL"
 echo "fixture events total: $(fixture_events_count '.*')"
 
 echo "----"
+VERDICT_LABEL="$(isolation_verdict_label "$FIXTURE_ONLY" "$DIRECT_PROBE_STATE")"
 if [ "$BLOCKED_COUNT" -gt 0 ]; then
-  echo "RESULT: ${PASS_COUNT} passed, ${FAIL_COUNT} failed, ${BLOCKED_COUNT} blocked (evidence collection failure)"
+  echo "RESULT: ${PASS_COUNT} passed, ${FAIL_COUNT} failed, ${BLOCKED_COUNT} blocked (evidence collection failure; $VERDICT_LABEL)"
   exit 3
 fi
 if [ "$FAIL_COUNT" -gt 0 ]; then
-  echo "RESULT: ${PASS_COUNT} passed, ${FAIL_COUNT} failed"
+  echo "RESULT: ${PASS_COUNT} passed, ${FAIL_COUNT} failed ($VERDICT_LABEL)"
   exit 1
 fi
-if [ "$NIC_IPV4_NETDENY" != 1 ]; then
-  echo "RESULT: ${PASS_COUNT} passed, 0 failed (fixture-only; OS network default-deny NOT verified, not a security isolation pass)"
-else
-  echo "RESULT: ${PASS_COUNT} passed, 0 failed"
-fi
+echo "RESULT: ${PASS_COUNT} passed, 0 failed ($VERDICT_LABEL)"
 exit 0

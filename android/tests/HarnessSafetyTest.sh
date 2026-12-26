@@ -8,6 +8,7 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/isolation_verdict.sh"
 ANDROID_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$ANDROID_DIR/.." && pwd)"
 HARNESS="$SCRIPT_DIR/BackgroundRecoveryAdbTest.sh"
@@ -115,7 +116,16 @@ case "$cmd" in
       "dumpsys activity recents")
         printf '  * Recent #0: Task{1 #1 type=standard A=win.songsong.gitgit.test}\n    mActivityComponent=win.songsong.gitgit.test/.MainActivity\n' ;;
       "dumpsys power") printf '  mWakefulness=Awake\n' ;;
-      "pidof "*) printf '4242\n' ;;
+      "pidof "*)
+        if [ "${FAKE_PIDOF_FAIL:-0}" = 1 ]; then
+          echo "error: device offline" >&2
+          exit 1
+        fi
+        if [ -f "${FAKE_APP_STATE_FILE:-/nonexistent}" ]; then
+          [ "$(cat "$FAKE_APP_STATE_FILE" 2>/dev/null)" = "running" ] && printf '4242\n'
+        elif [ "${FAKE_APP_PREEXISTING:-0}" = 1 ]; then
+          printf '4242\n'
+        fi ;;
       "logcat -c") : ;;
       "logcat -d") printf '%s\n' "${FAKE_LOGCAT:-}" ;;
       "run-as "*" id")
@@ -132,19 +142,32 @@ case "$cmd" in
           raw) printf '%s\n' "${FAKE_PREFS_RAW:-}" ;;
           *) echo "cat: shared_prefs/gitgit.xml: Permission denied" >&2; exit 1 ;;
         esac ;;
-      "am start "*|"am force-stop "*|"am kill "*|"input "*|"wm dismiss"*|"uiautomator"*)
+      "am start "*)
+        [ -n "${FAKE_APP_STATE_FILE:-}" ] && printf 'running\n' > "$FAKE_APP_STATE_FILE"
         : ;;
-      "(printf 'GET "*)
+      "am force-stop "*)
+        if [ "${FAKE_FORCE_STOP_STUCK:-0}" != 1 ] && [ -n "${FAKE_APP_STATE_FILE:-}" ]; then
+          printf 'stopped\n' > "$FAKE_APP_STATE_FILE"
+        fi ;;
+      "am kill "*|"input "*|"wm dismiss"*|"uiautomator"*) : ;;
+      *"printf 'GET "*)
         case "$line" in
           *__health*)
             if [ "${FAKE_PROBE_FIXTURE_FAIL:-0}" = 1 ]; then exit 1; fi
             printf 'HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\r\n{"ok":true,"role":"app"}\n' ;;
           *__direct_canary_probe*)
-            if [ "${FAKE_DIRECT_CANARY_LEAK:-0}" = 1 ]; then
-              printf 'HTTP/1.1 200 OK\r\n\r\ncanary reached\n'
-            else
-              exit 1
-            fi ;;
+            mode="${FAKE_DIRECT_PROBE_MODE:-}"
+            if [ -z "$mode" ]; then
+              if [ "${FAKE_DIRECT_CANARY_LEAK:-0}" = 1 ]; then mode=leak; else mode=blocked; fi
+            fi
+            case "$mode" in
+              leak) printf 'HTTP/1.1 200 OK\r\n\r\ncanary reached\n__GITGIT_DIRECT_NC_RC=0\n' ;;
+              empty) printf '\n__GITGIT_DIRECT_NC_RC=1\n' ;;
+              nc-fail) printf "nc: invalid option -- 'w'\n__GITGIT_DIRECT_NC_RC=1\n" ;;
+              no-marker) printf 'partial output without rc marker\n' ;;
+              adb-fail) echo "error: device offline" >&2; exit 1 ;;
+              *) printf 'nc: connect to 10.0.2.2 port 8898 failed: Connection refused\n__GITGIT_DIRECT_NC_RC=1\n' ;;
+            esac ;;
           *8898*|*canary.invalid*)
             if [ "${FAKE_PROXY_CANARY_LEAK:-0}" = 1 ]; then
               printf 'HTTP/1.1 200 OK\r\n\r\ncanary reached\n'
@@ -202,8 +225,9 @@ run_harness() {
     if [ "$reading_env" = 1 ]; then envs+=("$a"); else args+=("$a"); fi
   done
   local log="$WORK/$name.adb.log" out="$WORK/$name.out" proxy="$WORK/$name.proxy"
-  local fwd="$WORK/$name.fwd" rev="$WORK/$name.rev"
-  : > "$log"; : > "$fwd"; : > "$rev"; printf '%s\n' "${PROXY_SEED:-:0}" > "$proxy"
+  local fwd="$WORK/$name.fwd" rev="$WORK/$name.rev" state="$WORK/$name.appstate"
+  : > "$log"; : > "$fwd"; : > "$rev"; rm -f "$state"
+  printf '%s\n' "${PROXY_SEED:-:0}" > "$proxy"
   [ -n "${FWD_SEED:-}" ] && printf '%s\n' "$FWD_SEED" > "$fwd"
   [ -n "${REV_SEED:-}" ] && printf '%s\n' "$REV_SEED" > "$rev"
   env ADB="$WORK/fake-adb" FAKE_ADB_LOG="$log" \
@@ -211,10 +235,34 @@ run_harness() {
       GITGIT_CANDIDATE_APK="$CANDIDATE" \
       FAKE_INSTALLED_APK="$CANDIDATE" FAKE_INSTALLED_SHA="$CANDIDATE_SHA" \
       FAKE_PROXY_FILE="$proxy" FAKE_FWD_LIST="$fwd" FAKE_REV_LIST="$rev" \
+      FAKE_APP_STATE_FILE="$state" \
       ${EXTRA_SOURCE_ENV[@]+"${EXTRA_SOURCE_ENV[@]}"} ${envs[@]+"${envs[@]}"} \
       bash "$HARNESS" "${args[@]}" > "$out" 2>&1
   RC=$?
   OUT="$out"; LOG="$log"; PROXY_FILE="$proxy"; FWD_FILE="$fwd"; REV_FILE="$rev"
+}
+
+start_harness_bg() {
+  local name="$1"; shift
+  local args=() envs=() reading_env=0
+  for a in "$@"; do
+    if [ "$a" = "--env" ]; then reading_env=1; continue; fi
+    if [ "$reading_env" = 1 ]; then envs+=("$a"); else args+=("$a"); fi
+  done
+  local log="$WORK/$name.adb.log" out="$WORK/$name.out" proxy="$WORK/$name.proxy"
+  local fwd="$WORK/$name.fwd" rev="$WORK/$name.rev" state="$WORK/$name.appstate"
+  : > "$log"; : > "$fwd"; : > "$rev"; rm -f "$state"
+  printf '%s\n' "${PROXY_SEED:-:0}" > "$proxy"
+  env ADB="$WORK/fake-adb" FAKE_ADB_LOG="$log" \
+      GITGIT_FIXTURE_AUTOSTART=0 GITGIT_FIXTURE_ADMIN_TOKEN="$ADMIN_TOKEN" \
+      GITGIT_CANDIDATE_APK="$CANDIDATE" \
+      FAKE_INSTALLED_APK="$CANDIDATE" FAKE_INSTALLED_SHA="$CANDIDATE_SHA" \
+      FAKE_PROXY_FILE="$proxy" FAKE_FWD_LIST="$fwd" FAKE_REV_LIST="$rev" \
+      FAKE_APP_STATE_FILE="$state" \
+      ${EXTRA_SOURCE_ENV[@]+"${EXTRA_SOURCE_ENV[@]}"} ${envs[@]+"${envs[@]}"} \
+      bash "$HARNESS" "${args[@]}" > "$out" 2>&1 &
+  BG_PID=$!
+  BG_LOG="$log"; BG_OUT="$out"; BG_PROXY="$proxy"; BG_FWD="$fwd"; BG_REV="$rev"
 }
 
 assert_no_launch() {
@@ -312,6 +360,27 @@ setup_case proxy_readback_mismatch 1 --env FAKE_PROXY_IGNORE_PUT=1 --env FAKE_PR
 setup_case device_probe_fixture_fail 1 --env FAKE_PROBE_FIXTURE_FAIL=1
 setup_case device_probe_canary_leak 1 --env FAKE_PROXY_CANARY_LEAK=1
 setup_case direct_canary_leak 1 --env FAKE_DIRECT_CANARY_LEAK=1
+setup_case direct_probe_empty 1 --env FAKE_DIRECT_PROBE_MODE=empty
+setup_case direct_probe_nc_fail 1 --env FAKE_DIRECT_PROBE_MODE=nc-fail
+setup_case direct_probe_no_marker 1 --env FAKE_DIRECT_PROBE_MODE=no-marker
+setup_case direct_probe_adb_fail 1 --env FAKE_DIRECT_PROBE_MODE=adb-fail
+setup_case direct_probe_blocked_valid 0
+if grep -q 'state=blocked' "$OUT" && grep -q 'not a complete security-isolation pass' "$OUT"; then
+  pass "direct_probe_blocked_valid: explicit deny classified blocked but still not a complete security pass"
+else
+  fail "direct_probe_blocked_valid: missing blocked classification or caveat: $(tail -4 "$OUT")"
+fi
+setup_case unowned_app_probe_fail 1 --env FAKE_APP_PREEXISTING=1 --env FAKE_DIRECT_PROBE_MODE=empty
+if grep -qE 'am start|am force-stop' "$LOG"; then
+  fail "unowned_app_probe_fail: touched pre-existing/unowned test app (force-stop/start present)"
+else
+  pass "unowned_app_probe_fail: unowned pre-existing app not touched"
+fi
+if [ "$(cat "$PROXY_FILE")" = ":0" ]; then
+  pass "unowned_app_probe_fail: previous proxy restored after unowned app"
+else
+  fail "unowned_app_probe_fail: previous proxy not restored (got '$(cat "$PROXY_FILE")')"
+fi
 # valid setup run with a pre-existing unrelated forward/reverse + proxy, then
 # verify requirements are restored and unrelated mappings are untouched.
 PROXY_SEED="10.0.2.2:1234"
@@ -334,6 +403,116 @@ fi
 run_harness fixture_only_direct_leak --setup-check-only --fixture-only --serial emulator-5556 --avd gitgit_test_api35 --source-sha "$SOURCE_SHA" --candidate-apk "$CANDIDATE" --env FAKE_DIRECT_CANARY_LEAK=1
 [ "$RC" -eq 0 ] && pass "fixture_only_direct_leak: allowed in fixture-only mode (explicit non-isolation)" || fail "fixture_only_direct_leak: rc=$RC: $(tail -3 "$OUT")"
 assert_no_launch fixture_only_direct_leak
+if grep -q 'state=reachable' "$OUT" && grep -q 'fixture-only; NOT a security-isolation pass' "$OUT"; then
+  pass "fixture_only_direct_leak: reachable recorded and labelled non-security fixture-only"
+else
+  fail "fixture_only_direct_leak: missing reachable state or non-security label: $(tail -4 "$OUT")"
+fi
+for mode in empty nc-fail; do
+  run_harness "fixture_only_probe_${mode}" --setup-check-only --fixture-only --serial emulator-5556 --avd gitgit_test_api35 --source-sha "$SOURCE_SHA" --candidate-apk "$CANDIDATE" --env "FAKE_DIRECT_PROBE_MODE=$mode"
+  if [ "$RC" -eq 0 ] && grep -q 'state=probe-failed' "$OUT" \
+      && grep -q 'fixture-only; NOT a security-isolation pass' "$OUT"; then
+    pass "fixture_only_probe_${mode}: inconclusive probe kept fixture-only/non-security"
+  else
+    fail "fixture_only_probe_${mode}: rc=$RC or wrong state/label: $(tail -4 "$OUT")"
+  fi
+  assert_no_launch "fixture_only_probe_${mode}"
+done
+
+echo "== isolation verdict helper: fixture-only always non-security; IPv4 deny never complete"
+lbl="$(isolation_verdict_label 1 blocked)"
+case "$lbl" in *"fixture-only; NOT a security-isolation pass"*) pass "verdict: fixture-only blocked is non-security" ;; *) fail "verdict: fixture-only blocked label '$lbl'" ;; esac
+lbl="$(isolation_verdict_label 1 probe-failed)"
+case "$lbl" in *"fixture-only; NOT a security-isolation pass"*) pass "verdict: fixture-only probe-failed is non-security" ;; *) fail "verdict: fixture-only probe-failed label '$lbl'" ;; esac
+lbl="$(isolation_verdict_label 0 blocked)"
+if printf '%s' "$lbl" | grep -q 'not a complete security-isolation pass' \
+    && printf '%s' "$lbl" | grep -q 'DNS/IPv6/HTTPS/UDP'; then
+  pass "verdict: IPv4 blocked is caveated incomplete"
+else
+  fail "verdict: IPv4 blocked label '$lbl'"
+fi
+lbl="$(isolation_verdict_label 0 probe-failed)"
+case "$lbl" in *"not confirmed"*"NOT isolated"*) pass "verdict: probe failure not isolated" ;; *) fail "verdict: probe-failed label '$lbl'" ;; esac
+
+echo "== cleanup: owned app stopped+confirmed BEFORE proxy restore; stuck stop retains proxy"
+cleanup_signal_case() {
+  local name="$1" mode="$2"
+  local extra=()
+  case "$mode" in
+    stuck) extra=(--env FAKE_FORCE_STOP_STUCK=1) ;;
+    pidof-fail) extra=(--env FAKE_PIDOF_FAIL=1) ;;
+  esac
+  PROXY_SEED="10.0.2.2:1234"
+  start_harness_bg "$name" --fixture-only --affected-only \
+    --serial emulator-5556 --avd gitgit_test_api35 \
+    --source-sha "$SOURCE_SHA" --candidate-apk "$CANDIDATE" \
+    --env TIMEOUT_SECONDS=1 --env FAKE_FORWARD_FAIL=1 \
+    ${extra[@]+"${extra[@]}"}
+  local i=0
+  while [ "$i" -lt 100 ] && ! grep -q 'am start' "$BG_LOG" 2>/dev/null; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+  if ! grep -q 'am start' "$BG_LOG" 2>/dev/null; then
+    fail "$name: fake harness never reached APK launch: $(tail -5 "$BG_OUT")"
+    kill "$BG_PID" 2>/dev/null || true
+    wait "$BG_PID" 2>/dev/null || true
+    return
+  fi
+  kill -TERM "$BG_PID" 2>/dev/null || true
+  ( sleep 12; kill -KILL "$BG_PID" 2>/dev/null || true ) &
+  local killer=$!
+  wait "$BG_PID" 2>/dev/null
+  local rc=$?
+  kill "$killer" 2>/dev/null || true
+  wait "$killer" 2>/dev/null || true
+  local am_line fs_line ps_line
+  am_line="$(grep -n 'am start' "$BG_LOG" | head -n 1 | cut -d: -f1)"
+  fs_line="$(grep -n 'am force-stop' "$BG_LOG" | tail -n 1 | cut -d: -f1)"
+  ps_line="$(grep -n 'settings put global http_proxy 10.0.2.2:1234' "$BG_LOG" | tail -n 1 | cut -d: -f1)"
+  if [ "$rc" -ne 0 ]; then
+    pass "$name: abnormal-exit run ended non-zero (rc=$rc)"
+  else
+    fail "$name: abnormal-exit run unexpectedly succeeded"
+  fi
+  if [ "$mode" != normal ]; then
+    if grep -q 'CLEANUP BLOCKED: owned win.songsong.gitgit.test still running' "$BG_OUT"; then
+      pass "$name: stuck app stop reported CLEANUP BLOCKED"
+    else
+      fail "$name: missing CLEANUP BLOCKED output: $(tail -6 "$BG_OUT")"
+    fi
+    if [ "$(cat "$BG_PROXY")" = "10.0.2.2:8899" ]; then
+      pass "$name: proxy retained while app still running"
+    else
+      fail "$name: proxy was not retained (got '$(cat "$BG_PROXY")')"
+    fi
+    if grep -q 'settings put global http_proxy 10.0.2.2:1234' "$BG_LOG"; then
+      fail "$name: restored previous proxy despite unconfirmed app stop"
+    else
+      pass "$name: previous proxy not restored while app may be running"
+    fi
+  else
+    if grep -q 'owned win.songsong.gitgit.test confirmed stopped before proxy/resource restore' "$BG_OUT"; then
+      pass "$name: owned app stop confirmed before restore"
+    else
+      fail "$name: stop-before-restore log missing: $(tail -8 "$BG_OUT")"
+    fi
+    if [ -n "$am_line" ] && [ -n "$fs_line" ] && [ "$fs_line" -gt "$am_line" ] \
+        && [ -n "$ps_line" ] && [ "$ps_line" -gt "$fs_line" ]; then
+      pass "$name: force-stop/log order start < stop < previous-proxy restore"
+    else
+      fail "$name: wrong cleanup order (am=$am_line fs=$fs_line ps=$ps_line)"
+    fi
+    if [ "$(cat "$BG_PROXY")" = "10.0.2.2:1234" ]; then
+      pass "$name: previous proxy restored after confirmed stop"
+    else
+      fail "$name: previous proxy not restored (got '$(cat "$BG_PROXY")')"
+    fi
+  fi
+}
+cleanup_signal_case cleanup_owned_app normal
+cleanup_signal_case cleanup_app_force_stop_stuck stuck
+cleanup_signal_case cleanup_app_pidof_error pidof-fail
 
 echo "== preflight-only valid case (must not mutate device)"
 run_harness valid_preflight_only --preflight-only --serial emulator-5556 --avd gitgit_test_api35 --source-sha "$SOURCE_SHA" --candidate-apk "$CANDIDATE"

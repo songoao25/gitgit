@@ -88,6 +88,179 @@ public final class BridgePolicyTest {
                 "http://10.0.2.2:8801/api", apps, false,
                 headers("Accept", "application/json")), "json subresource allowed");
 
+        /* P0: outbound hand-off / rejected URLs must not revoke the live app
+           document's bridge; only an actual in-shell navigation does. */
+        check(BridgePolicy.mainFrameRoute("https://gitgit.songsong.win/feed",
+                prod, false) == BridgePolicy.MainFrameRoute.LOAD_IN_SHELL,
+                "prod app page loads in-shell");
+        check(BridgePolicy.mainFrameRoute("https://gitgit.pages.dev/feed",
+                prod, false) == BridgePolicy.MainFrameRoute.LOAD_IN_SHELL,
+                "prod mirror page loads in-shell");
+        check(BridgePolicy.mainFrameRoute(
+                        "https://github.com/login/oauth/authorize", prod, false)
+                        == BridgePolicy.MainFrameRoute.LOAD_IN_SHELL,
+                "OAuth path loads in-shell");
+        check(BridgePolicy.mainFrameRoute("https://github.com/user/repo",
+                prod, false) == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
+                "GitHub repo opens external browser");
+        check(BridgePolicy.mainFrameRoute("https://example.com/x", prod, false)
+                        == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
+                "other external https opens browser");
+        check(BridgePolicy.mainFrameRoute("http://example.com/x", prod, false)
+                        == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
+                "external http opens browser");
+        check(BridgePolicy.mainFrameRoute("tel:+123", prod, false)
+                        == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
+                "tel hands off");
+        check(BridgePolicy.mainFrameRoute("mailto:a@b.example", prod, false)
+                        == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
+                "mailto hands off");
+        check(BridgePolicy.mainFrameRoute("sms:+123", prod, false)
+                        == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
+                "sms hands off");
+        check(BridgePolicy.mainFrameRoute("market://details?id=x", prod, false)
+                        == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
+                "market hands off");
+        check(BridgePolicy.mainFrameRoute("javascript:alert(1)", prod, false)
+                        == BridgePolicy.MainFrameRoute.DROP,
+                "javascript scheme dropped");
+        check(BridgePolicy.mainFrameRoute("file:///sdcard/x", prod, false)
+                        == BridgePolicy.MainFrameRoute.DROP,
+                "file scheme dropped");
+        check(BridgePolicy.mainFrameRoute("data:text/html,x", prod, false)
+                        == BridgePolicy.MainFrameRoute.DROP,
+                "data scheme dropped");
+        check(BridgePolicy.mainFrameRoute("intent://x", prod, false)
+                        == BridgePolicy.MainFrameRoute.DROP,
+                "intent scheme dropped");
+        check(BridgePolicy.mainFrameRoute("not a url", prod, false)
+                        == BridgePolicy.MainFrameRoute.DROP,
+                "malformed target dropped");
+        check(BridgePolicy.mainFrameRoute(null, prod, false)
+                        == BridgePolicy.MainFrameRoute.DROP,
+                "null target dropped");
+        check(!BridgePolicy.revokesBridgeOnMainFrameOverride(
+                        "https://github.com/user/repo", prod, false),
+                "external repo link does not revoke bridge");
+        check(!BridgePolicy.revokesBridgeOnMainFrameOverride(
+                        "https://example.com/x", prod, false),
+                "external page link does not revoke bridge");
+        check(!BridgePolicy.revokesBridgeOnMainFrameOverride(
+                        "tel:+123", prod, false),
+                "tel hand-off does not revoke bridge");
+        check(!BridgePolicy.revokesBridgeOnMainFrameOverride(
+                        "javascript:alert(1)", prod, false),
+                "dropped scheme does not revoke bridge");
+        check(BridgePolicy.revokesBridgeOnMainFrameOverride(
+                        "https://gitgit.songsong.win/feed", prod, false),
+                "app page navigation revokes bridge");
+        check(BridgePolicy.revokesBridgeOnMainFrameOverride(
+                        "https://github.com/login/oauth/authorize", prod, false),
+                "OAuth in-shell navigation revokes bridge");
+
+        /* Test builds keep fixture external origins in-shell for fixture
+           scenarios, and drop everything else without revoking. */
+        check(BridgePolicy.mainFrameRoute("http://10.0.2.2:8799/spa",
+                        test, true) == BridgePolicy.MainFrameRoute.LOAD_IN_SHELL,
+                "test app fixture loads in-shell");
+        check(BridgePolicy.mainFrameRoute("http://10.0.2.2:8801/trap",
+                        test, true) == BridgePolicy.MainFrameRoute.LOAD_IN_SHELL,
+                "test external fixture loads in-shell");
+        check(BridgePolicy.mainFrameRoute("https://example.invalid/repo",
+                        test, true) == BridgePolicy.MainFrameRoute.DROP,
+                "test build drops non-fixture external URL");
+        check(!BridgePolicy.revokesBridgeOnMainFrameOverride(
+                        "https://example.invalid/repo", test, true),
+                "test blocked non-fixture URL does not revoke bridge");
+        check(BridgePolicy.mainFrameRoute("tel:+123", test, true)
+                        == BridgePolicy.MainFrameRoute.DROP,
+                "test build drops tel hand-off");
+        check(!BridgePolicy.revokesBridgeOnMainFrameOverride(
+                        "tel:+123", test, true),
+                "test dropped tel does not revoke bridge");
+
+        /* After a real in-shell navigation only the new document/token/epoch
+           may call; the previous document's token and epoch are rejected. */
+        long oldEpoch = 7L;
+        long newEpoch = 8L;
+        check(BridgePolicy.allowsCall("https://gitgit.songsong.win/feed",
+                        prod.appOrigins(), true, oldEpoch, oldEpoch),
+                "live external handoff keeps old app call valid");
+        check(!BridgePolicy.allowsCall("https://gitgit.songsong.win/feed",
+                        prod.appOrigins(), true, oldEpoch, newEpoch),
+                "old epoch rejected after in-shell navigation");
+        check(!BridgePolicy.allowsCall("https://github.com/login",
+                        prod.appOrigins(), true, newEpoch, newEpoch),
+                "OAuth document cannot call app bridge");
+        check(BridgePolicy.allowsCall("https://gitgit.songsong.win/feed",
+                        prod.appOrigins(), true, newEpoch, newEpoch),
+                "new document epoch allowed");
+        check(!BridgePolicy.tokensMatch("old-doc-token", "new-doc-token"),
+                "old token rejected after new facade install");
+
+        /* Facade install: idempotent per document, rejects other-doc / non-app. */
+        String appUrl = "http://10.0.2.2:8799/spa";
+        String otherUrl = "http://10.0.2.2:8799/new";
+        check(BridgePolicy.facadeInstallDecision(false, appUrl, appUrl, true)
+                        == BridgePolicy.FacadeInstall.INSTALL,
+                "first PageFinished installs facade");
+        check(BridgePolicy.facadeInstallDecision(true, appUrl, appUrl, true)
+                        == BridgePolicy.FacadeInstall.SKIP_ALREADY_INSTALLED,
+                "repeated PageFinished does not rotate facade");
+        check(BridgePolicy.facadeInstallDecision(false, appUrl, otherUrl, true)
+                        == BridgePolicy.FacadeInstall.REJECT_OTHER_DOCUMENT,
+                "late old PageFinished ignored for current doc");
+        check(BridgePolicy.facadeInstallDecision(false, "http://10.0.2.2:8800/login",
+                        "http://10.0.2.2:8800/login", false)
+                        == BridgePolicy.FacadeInstall.REJECT_NOT_APP,
+                "non-app document gets no facade");
+        check(BridgePolicy.facadeInstallDecision(false, appUrl, null, true)
+                        == BridgePolicy.FacadeInstall.REJECT_MISSING_URL,
+                "missing actual URL fails closed");
+        check(BridgePolicy.facadeInstallDecision(false, null, appUrl, true)
+                        == BridgePolicy.FacadeInstall.REJECT_MISSING_URL,
+                "missing callback URL fails closed");
+        check(BridgePolicy.facadeInstallDecision(false, appUrl,
+                        "http://10.0.2.2:8800/login", true)
+                        == BridgePolicy.FacadeInstall.REJECT_OTHER_DOCUMENT,
+                "old app callback cannot install on OAuth doc");
+
+        /* Async install results bind to the initiating document generation. */
+        check(BridgePolicy.facadeConfirmResult(true, 5L, 5L, 10L, 10L,
+                        appUrl, appUrl, true, "true")
+                        == BridgePolicy.FacadeConfirm.CONFIRMED,
+                "current document install callback confirmed");
+        check(BridgePolicy.facadeConfirmResult(true, 5L, 5L, 10L, 10L,
+                        appUrl, appUrl, true, "false")
+                        == BridgePolicy.FacadeConfirm.FAILED,
+                "install script failure reported");
+        check(BridgePolicy.facadeConfirmResult(true, 5L, 6L, 10L, 11L,
+                        appUrl, appUrl, true, "true")
+                        == BridgePolicy.FacadeConfirm.IGNORED_STALE,
+                "old epoch install callback ignored");
+        check(BridgePolicy.facadeConfirmResult(true, 5L, 5L, 10L, 10L,
+                        appUrl, otherUrl, true, "true")
+                        == BridgePolicy.FacadeConfirm.IGNORED_STALE,
+                "old URL install callback ignored");
+        check(BridgePolicy.facadeConfirmResult(false, 5L, 5L, 10L, 10L,
+                        appUrl, appUrl, true, "true")
+                        == BridgePolicy.FacadeConfirm.IGNORED_STALE,
+                "replaced WebView install callback ignored");
+        check(BridgePolicy.facadeConfirmResult(true, 5L, 5L, 10L, 10L,
+                        appUrl, "http://10.0.2.2:8800/login", false, "true")
+                        == BridgePolicy.FacadeConfirm.IGNORED_STALE,
+                "callback after navigating to OAuth ignored");
+
+        /* Tokenless theme/language window never reopens after install/pending. */
+        check(BridgePolicy.tokenlessAllowed(false, false),
+                "tokenless boot allowed before facade");
+        check(!BridgePolicy.tokenlessAllowed(true, false),
+                "tokenless rejected after facade installed");
+        check(!BridgePolicy.tokenlessAllowed(false, true),
+                "tokenless rejected during install");
+        check(!BridgePolicy.tokenlessAllowed(true, true),
+                "tokenless rejected when installed and pending");
+
         /* Unified Back busy gate: queue on in-flight, loading, or navPending. */
         check(BridgeNavigationQueueTest(), "back queue gate matrix");
 

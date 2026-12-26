@@ -41,7 +41,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONObject;
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -109,6 +108,8 @@ public class MainActivity extends Activity {
     private volatile boolean bridgeAttached = false;
     private volatile String bridgeToken = null;
     private volatile boolean bridgeFacadeInstalled = false;
+    private volatile long bridgeFacadeEpoch = -1;
+    private volatile long bridgeFacadePendingEpoch = -1;
     private long settingsOwnerInstance = 0;
     private long settingsEpoch = -1;
     private long fileChooserOwnerInstance = 0;
@@ -381,6 +382,8 @@ public class MainActivity extends Activity {
         bridgeEpoch++;
         bridgeToken = null;
         bridgeFacadeInstalled = false;
+        bridgeFacadeEpoch = -1;
+        bridgeFacadePendingEpoch = -1;
     }
 
     private String newBridgeToken() {
@@ -391,8 +394,12 @@ public class MainActivity extends Activity {
         if (requireToken) return BridgePolicy.tokensMatch(token, bridgeToken);
         /* Tokenless calls exist only for the app's boot theme/language sync
            before the main-frame facade is installed; sensitive methods always
-           require the token. */
-        return !bridgeFacadeInstalled;
+           require the token. The caller check below still only sees the main
+           document/epoch: Android's JavascriptInterface does not expose frame
+           provenance, so this boot window is not a frame-verified surface. */
+        boolean pending = bridgeFacadePendingEpoch >= 0
+                && bridgeFacadePendingEpoch == bridgeEpoch;
+        return BridgePolicy.tokenlessAllowed(bridgeFacadeInstalled, pending);
     }
 
     private boolean bridgeAllowedOnUi(WebView owner, long instanceId,
@@ -468,45 +475,67 @@ public class MainActivity extends Activity {
      * that a cross-origin iframe cannot read; the raw bridge object's
      * sensitive methods require that token, so exposing the object to all
      * frames does not let a nested untrusted frame trigger native actions.
+     *
+     * Installing is idempotent per document: a repeated or late PageFinished
+     * callback for an already-installed or other document never rotates the
+     * token or re-wraps the facade.
      */
     private void installBridgeFacade(WebView view, String url) {
-        if (view == null || view != web || policy == null
-                || !policy.isAppPage(url)) {
+        if (view == null || view != web || policy == null) return;
+        String actualUrl = currentUrlOrNull(view);
+        boolean callbackIsApp = url != null && policy.isAppPage(url);
+        BridgePolicy.FacadeInstall decision = BridgePolicy.facadeInstallDecision(
+                bridgeFacadeInstalled, url, actualUrl, callbackIsApp);
+        if (decision != BridgePolicy.FacadeInstall.INSTALL) {
+            TestGuard.log("bridgeFacadeSkipped reason=" + decision
+                    + " url=" + url + " current=" + actualUrl
+                    + " epoch=" + bridgeEpoch);
             return;
         }
         final String token = newBridgeToken();
         final long epoch = bridgeEpoch;
+        final long docEpoch = documentEpoch;
+        final String installUrl = actualUrl;
         bridgeToken = token;
         bridgeFacadeInstalled = true;
-        StringBuilder allowed = new StringBuilder("[");
-        List<String> origins = policy.appOriginUrls();
-        for (int i = 0; i < origins.size(); i++) {
-            if (i > 0) allowed.append(',');
-            allowed.append(JSONObject.quote(origins.get(i)));
+        bridgeFacadeEpoch = epoch;
+        bridgeFacadePendingEpoch = epoch;
+        String script = BridgePolicy.facadeScript(token, epoch,
+                policy.appOriginUrls());
+        TestGuard.log("bridgeFacadeInstall epoch=" + epoch
+                + " url=" + installUrl);
+        try {
+            view.evaluateJavascript(script, result ->
+                    onBridgeFacadeResult(view, epoch, docEpoch, installUrl,
+                            result));
+        } catch (Throwable t) {
+            bridgeFacadePendingEpoch = -1;
+            TestGuard.log("bridgeFacadeInstallError " + t);
         }
-        allowed.append(']');
-        String script = "(function(){try{"
-                + "if(!window.GitgitAndroid)return;"
-                + "var raw=window.GitgitAndroid;"
-                + "var token=" + JSONObject.quote(token) + ";"
-                + "var epoch=" + epoch + ";"
-                + "var allowed=" + allowed + ";"
-                + "function ok(){try{return allowed.indexOf(location.origin)>=0"
-                + "&&bridgeDocumentOk();}catch(e){return false;}}"
-                + "function bridgeDocumentOk(){return true;}"
-                + "var f={"
-                + "setTheme:function(d){if(!ok())return;return raw._setTheme(token,epoch,!!d);},"
-                + "setLanguage:function(l){if(!ok())return;return raw._setLanguage(token,epoch,String(l));},"
-                + "openExternal:function(u){if(!ok())return;return raw._openExternal(token,epoch,String(u));},"
-                + "openSettings:function(s){if(!ok())return;return raw._openSettings(token,epoch,String(s));},"
-                + "saveImage:function(d,n){if(!ok())return false;return raw._saveImage(token,epoch,String(d),String(n));}"
-                + "};"
-                + "window.GitgitAndroid=f;"
-                + "window.__gitgitBridgeEpoch=epoch;"
-                + "window.__gitgitBridgeReady=true;"
-                + "}catch(e){}})()";
-        view.evaluateJavascript(script, null);
-        TestGuard.log("bridgeFacadeInstalled epoch=" + epoch);
+    }
+
+    private void onBridgeFacadeResult(WebView owner, long epoch, long docEpoch,
+            String installUrl, String result) {
+        if (bridgeFacadePendingEpoch == epoch) {
+            bridgeFacadePendingEpoch = -1;
+        }
+        boolean currentIsApp = policy != null && isAppDocumentLive();
+        BridgePolicy.FacadeConfirm confirm = BridgePolicy.facadeConfirmResult(
+                owner == web, epoch, bridgeEpoch, docEpoch, documentEpoch,
+                installUrl, currentUrlOrNull(owner), currentIsApp, result);
+        if (confirm == BridgePolicy.FacadeConfirm.CONFIRMED) {
+            bridgeFacadeEpoch = epoch;
+            TestGuard.log("bridgeFacadeConfirmed epoch=" + epoch
+                    + " url=" + installUrl);
+        } else if (confirm == BridgePolicy.FacadeConfirm.FAILED) {
+            TestGuard.log("bridgeFacadeConfirmFailed epoch=" + epoch
+                    + " result=" + result);
+        } else {
+            TestGuard.log("bridgeFacadeResultIgnored epoch=" + epoch
+                    + " currentEpoch=" + bridgeEpoch
+                    + " docEpoch=" + documentEpoch
+                    + " current=" + currentUrlSafe());
+        }
     }
 
     private WebResourceResponse blockedResponse(String reason) {
@@ -894,21 +923,11 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 if (BuildMode.TEST) TestGuard.log("shouldOverride " + req.getUrl());
-                /* A main-frame navigation has started. Bump the document
-                   epoch now (before onPageStarted arrives) so an in-flight
-                   back callback from the old document cannot be trusted. */
-                if (req.isForMainFrame()) {
-                    documentEpoch++;
-                    invalidateBridgeDocument();
-                    String target = req.getUrl() == null ? null
-                            : req.getUrl().toString();
-                    if (policy != null && target != null
-                            && (policy.isAppPage(target)
-                                || policy.allowsInShell(target))) {
-                        mainFrameUrl = target;
-                        syncBridgeForUrl(view, target);
-                    }
-                }
+                /* routeUrl revokes the live document's bridge ONLY when the
+                   target becomes an actual in-shell navigation. External
+                   hand-offs and rejected URLs leave the current document (and
+                   its bridge) untouched; returning true without navigating
+                   means no onPageFinished will re-install anything. */
                 return routeUrl(req.getUrl(), false);
             }
 
@@ -1029,6 +1048,16 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (view == web) {
+                    String actualUrl = currentUrlOrNull(view);
+                    if (url != null && actualUrl != null
+                            && !url.equals(actualUrl)) {
+                        /* A late PageFinished for the document we already left:
+                           never let its URL/state mutate the current document. */
+                        TestGuard.log("pageFinishedIgnored url=" + url
+                                + " current=" + actualUrl
+                                + " epoch=" + documentEpoch);
+                        return;
+                    }
                     pageFinished = true;
                     mainFrameUrl = url;
                     syncBridgeForUrl(view, url);
@@ -1071,6 +1100,17 @@ public class MainActivity extends Activity {
                     boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
                 if (view == web) {
+                    String actualUrl = currentUrlOrNull(view);
+                    if (url != null && actualUrl != null
+                            && !url.equals(actualUrl)) {
+                        /* Stale history callback from a document we left:
+                           must not rewrite mainFrameUrl or re-attach the
+                           bridge for the current document. */
+                        TestGuard.log("historyUpdatedIgnored url=" + url
+                                + " current=" + actualUrl
+                                + " epoch=" + documentEpoch);
+                        return;
+                    }
                     mainFrameUrl = url;
                     syncBridgeForUrl(view, url);
                     /* While a main-frame load is still in flight, do not cancel
@@ -1108,55 +1148,38 @@ public class MainActivity extends Activity {
 
     /* One routing policy for clicks, new windows and deep links. */
     private boolean routeUrl(Uri url, boolean fromMain) {
-        String scheme = url.getScheme();
+        if (url == null) return true;
         String target = url.toString();
-        if (BuildMode.TEST) {
-            /* Test builds stay on the fixture origins or drop the navigation;
-               no browser, market, tel/mailto or other app hand-off is allowed. */
-            if (("https".equals(scheme) || "http".equals(scheme))
-                    && policy != null && policy.allowsInShell(target)) {
-                if (fromMain) return false;
-                if (web != null) {
-                    markNavPending();
-                    invalidateBridgeDocument();
-                    mainFrameUrl = target;
-                    syncBridgeForUrl(web, target);
-                    web.loadUrl(target);
-                }
-                return true;
+        OriginPolicy currentPolicy = policy;
+        BridgePolicy.MainFrameRoute action = BridgePolicy.mainFrameRoute(
+                target, currentPolicy, BuildMode.TEST);
+        if (action == BridgePolicy.MainFrameRoute.LOAD_IN_SHELL) {
+            if (fromMain) return false; /* let the WebView load it natively */
+            if (web != null) {
+                markNavPending();
+                revokeBridgeForNavigation(web, target);
+                web.loadUrl(target);
             }
-            TestGuard.log("blockedNavigation " + target);
             return true;
         }
-        if ("https".equals(scheme) || "http".equals(scheme)) {
-            // Stay in-app for gitgit itself and the GitHub OAuth pages
-            // (login redirect + authorize), so cookies/session survive.
-            /* v270: github.com stays in-shell ONLY for the OAuth
-               round-trip; repo/README/notification links open in the
-               real browser instead of trapping the user in a
-               chrome-less GitHub with no address bar. */
-            if (policy != null && policy.allowsInShell(target)) {
-                if (fromMain) return false; /* let the WebView load it natively */
-                if (web != null) {
-                    markNavPending();
-                    invalidateBridgeDocument();
-                    mainFrameUrl = target;
-                    syncBridgeForUrl(web, target);
-                    web.loadUrl(target);
-                }
-                return true;
-            }
+        if (action == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL) {
             openExternal(url);
             return true;
         }
-        /* v270 scheme whitelist: tel/mailto/etc. hand off, everything
-           else (file/content/javascript/data/blob/intent) is dropped
-           instead of being fired at the system as an intent. */
-        if ("tel".equals(scheme) || "mailto".equals(scheme) || "sms".equals(scheme)
-                || "market".equals(scheme)) {
-            openExternal(url);
-        }
+        if (BuildMode.TEST) TestGuard.log("blockedNavigation " + target);
         return true;
+    }
+
+    /**
+     * A main-frame navigation is actually replacing the current document:
+     * revoke its bridge token/epoch immediately, before the new document
+     * starts, so old tokens and in-flight back callbacks cannot survive.
+     */
+    private void revokeBridgeForNavigation(WebView target, String targetUrl) {
+        documentEpoch++;
+        invalidateBridgeDocument();
+        mainFrameUrl = targetUrl;
+        syncBridgeForUrl(target, targetUrl);
     }
 
     /* Production-only mirror fallback (test builds have no mirror and must
