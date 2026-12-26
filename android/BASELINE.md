@@ -103,6 +103,31 @@
 - 注意：默认 `node` 坏了（dyld 缺 simdjson），CDP 要用 `NODE=/opt/homebrew/opt/node@24/bin/node`；否则 86/68 是 CDP 崩溃不是产品失败。
 - 未验：正式签名升级保数据（不恢复/重置正式 key）、真实设备、其他 WebView 版本、Windows。
 
+## v309：隔离失败门、桥来源与返回队列收口（GPT-REVIEW 0c611429 后，2026-12-26）
+
+> 说明：v308 的「fail-closed / 零生产流量 / bridge 来源校验」是 304beb1/0c61142 的提交方沙箱报告，未关闭独立负向复现。本节按要求把「已跑通过项」与「已知反例 / 未证明项」分开；以下均为本机 sandbox 证据，不是独立审查或真机验收；#38 无本 SHA QA。
+
+### 本轮代码与 mock 收口（代码 SHA `177cf7cfa5de42e890fa755b7eb7f0c0fd944487`）
+- **隔离失败门**：`BackgroundRecoveryAdbTest.sh` 在任何 `am start/force-stop/input` 前强制 proxy 保存/设置/读回 + 设备内 `nc` 探针（fixture 200、本地 canary 与 `canary.invalid` 经 proxy 403、canary 累计命中不变）；失败即退出并只还原本轮拥有的 proxy/forward/reverse。默认要求设备内直连本地 canary 被网络层拒绝，否则拒绝启动 APK；`--fixture-only` 仅产出本地 fixture 证据，不声称安全隔离。
+- **配置与来源绑定**：`prefs_check.py` 严格解析 XML 键值（唯一键、精确 origin；缺键/错键/重复/互换/非法 XML/读取失败均拒）；`sha256_file`、aapt2、adb、logcat 读取以成功退出为前提；`build.sh --test` 内嵌 `assets/build-info.txt`（`source_sha`/`source_dirty`/`source_digest`），harness 校验 candidate 与源码提交/当前树一致。
+- **证据与清理**：`fixture-server.mjs` 控制端点需 admin token；新增不可 reset 的累计 `isolation` 与本地 canary 监听；设备套件移除生产域名负测目标，改用本地 canary/`.invalid`；统计查询失败返回 BLOCKED 哨兵（exit 3），不伪造 0；CDP forward 记录 ownership 并核对当前 pid/target；pre-existing forward/reverse 不删除。
+- **App 测试隔离**：`interceptTestRequest` 异常不再返回 null（构造 403 失败则抛错 fail-closed）；ServiceWorker 客户端在创建 WebView 前注册，失败则不加载并显示错误；TEST 禁用 file chooser、公共 Pictures `saveImage`、`openSettings`、`openExternal`；`setTheme/setLanguage` 只影响 test prefs。
+- **bridge 来源**：JS interface 仅 app 主文档挂载/非 app 卸载；main-frame facade 用每文档随机 token + WebView 实例 + bridgeEpoch 绑定，raw 敏感方法无 token 拒绝；app 主文档期间阻止跨 app 子 frame 文档（`blockedFrame`）；settings/file-chooser 结果绑定 owner/epoch；`onPageFinished` 状态更新加 `view == web` 保护。
+- **返回队列**：`handleNativeBack` 统一按 `inFlight || loadingMainFrame || navPending` 排队（`BackNavigation.shouldQueueBackPress`），先 `markNavPending` 再 `goBack/loadUrl`；`onPageFinished`/错误/SSL/HTTP 错误结算并释放队列，4s 安全阀同时清 loading；日志含 `backQueued/backQueuedDispatch`。
+
+### 本轮验证（提交方 sandbox）
+- `run-java-tests.sh`：BackNavigationTest **83 checks** + BridgePolicyTest **30 checks** passed。
+- `HarnessSafetyTest.sh`（纯 fake adb + 本地 fixture/canary）：**51 passed, 0 failed**；覆盖 reviewer 反例（错键/缺键/重复/互换/非法 XML/读取失败）、proxy 写入失败/读回错误、设备探针/canary 泄漏/direct egress 失败中止于 APK 启动前、旧 proxy 还原、无关 forward/reverse 保留、源码/APK 绑定、有效 preflight 零设备变更；设备套件无生产域名目标。
+- `build.sh --test`（clean tree）：`source_sha=177cf7cfa5de42e890fa755b7eb7f0c0fd944487`、`dirty=false`、source digest `5b7359c1…`、APK sha256 `d1c5e719bbe27871de59624c5b0ba09f8c87e73d71c87a67af641153937f5169`、debug cert `ed8d3123…`。
+- 隔离 AVD `gitgit_d09a6c0_api35` / emulator-5556（`--fixture-only --affected-only`，只打本地 fixture/canary；不重跑 1–10 正常路径）：**71 passed, 0 failed**。覆盖本地 canary fetch/XHR/img/script/redirect/SW 全拦、主 frame canary 重定向被 app 策略拦、bridge facade 与 raw tokenless 拒绝、嵌套外站 iframe 被 `blockedFrame` 拦、external/OAuth 顶层页 bridge 缺失或拒绝、慢 `LOAD_HOME` 双击第二键排队且仅加载/派发一次、注入 SW 注册失败时无页面加载并显示 error overlay、累计证据 pid/startedAt 不变、canary 命中仅 setup 直连探针 1 次、`productionHostBlockedTotal=0`、proxy allowed 仅 fixture 目标。
+- 环境注记：emulator-5556 为 user build 且无 root/网络防火墙，直连本地 canary 可达；全局 proxy 生效期间同机其他系统应用（如 tenor/googleapis）也会打到 proxy 被拒，因此 `--fixture-only` 只证明 app 白名单 + allow-list proxy + 本地 canary 的纵深拦截，**不是网络层默认拒绝/干净隔离 AVD 的安全通过**；默认模式在该 AVD 会在启动 APK 前拒绝。
+
+### 仍未关闭 / 不能声称通过
+- 设备/AVD 网络层默认拒绝（DNS/IPv4/IPv6/HTTPS/UDP）未实现；完整默认模式需在可控防火墙 AVD 上重跑。
+- 生产 bridge 5 项功能（boot 主题/语言、设备码外跳、设置回填、公共 Pictures 保存、文件选择）在 TEST 构建中被禁用或只走 token facade；生产构建/真机兼容性未验（boot `setTheme/setLanguage` 在 facade 安装前仍有 tokenless 窗口，只影响 shell 主题/语言；raw 对象仍在所有 frame 但敏感方法需 token）。
+- `Sec-Fetch-Dest`/`Accept` 子 frame 判定依赖 WebView 请求头；`data:/srcdoc` iframe 不走网络拦截（仍受 token 保护）；同源 iframe/XSS 视为 app 信任域。
+- 真机、Android 登录全流程、自动更新、正式签名升级保数据、API 26–34/37、弱网矩阵、其他 WebView 版本仍未验；正式 key 未恢复/重置，未合并/发布/部署，未改 site/共享 CI。
+
 ## 阻断 / 未验证
 
 - 深链落回主页不是 Android 壳的问题：2026-12-25 线上 site/app.js 里 `showView()` 调用 `hideRefreshNotice()` 时，
