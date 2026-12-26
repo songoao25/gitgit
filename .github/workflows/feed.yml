@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: feed
@@ -59,6 +60,8 @@ jobs:
       - name: Validate pool quality
         run: node scripts/check-feed-pool.mjs site/feed.json /tmp/prev-feed.json
       - name: Commit if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- site/feed.json; then
             echo "feed.json unchanged"
@@ -66,20 +69,14 @@ jobs:
           fi
           git config user.name "gitgit-feed[bot]"
           git config user.email "gitgit-feed@users.noreply.github.com"
+          # Issue #30 review: allow_auto_merge=false and GITHUB_TOKEN
+          # PR workflows need manual approval, so the feed-pool PR
+          # path cannot land unattended yet. Keep the original direct
+          # feed commit until branch protection + auto-merge are
+          # configured and two consecutive data PRs are verified.
           git add site/feed.json
           git commit -m "feed: hourly pool refresh"
-          # main moves often (deploy pushes); rebase+retry instead of
-          # failing the refresh on a non-fast-forward push.
-          # v185: exit inside ( ) only leaves the subshell — success
-          # used to loop 3x and still exit 1 (workflow恒红, real
-          # failures drowned). Break on success in the parent shell.
-          ok=0
-          for i in 1 2 3; do
-            if git pull --rebase origin main && git push; then ok=1; break; fi
-            git rebase --abort 2>/dev/null || true
-            sleep 10
-          done
-          [ "$ok" = 1 ] || exit 1
+          git push origin HEAD:main
       # v193 dead-man heartbeat: ping an external monitor (secret
       # FEED_HEARTBEAT_URL, e.g. healthchecks.io period 1h+grace 1h)
       # so a total GitHub-schedule death still alerts — no in-repo
