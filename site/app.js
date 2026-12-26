@@ -25,6 +25,7 @@ const STR = {
     reauthorize: "重新授权 GitHub",
     reauthLegacy: "你的 GitHub 授权还是旧的宽权限：请在 GitHub 设置中撤销旧授权，再点重新授权登录",
     loginBody: "绑定将向 GitHub 申请：公开仓库的星标、复刻、Issue、PR、评论与反应，读取个人资料，关注作者，通知，Gist，组织成员只读，协作邀请，项目看板，团队讨论和查看软件包。本次授权不申请私有仓库权限；此前已授予的旧权限不会自动消失，如需清除请先在 GitHub 设置中撤销旧授权再重新登录。以后若需要更多权限，会单独请你重新授权。请在 GitHub 核对授权范围，随时可在 GitHub 设置中撤销。",
+    pendingComment: "登录后回到评论区，确认草稿后再点发送。",
     pendingStar: (n) => `登录回来会回到这张卡片，确认后帮你星标 ${n}。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
     loginBtn: "用 GitHub 登录", loginLater: "以后再说",
@@ -108,6 +109,7 @@ const STR = {
     reauthorize: "Reauthorize GitHub",
     reauthLegacy: "Your GitHub grant still uses the old broad permissions — revoke it in GitHub settings, then reauthorize",
     loginBody: "Linking asks GitHub for: starring, forking, issues, pull requests, comments and reactions on public repositories; reading your profile; following authors; notifications; gists; read-only organization membership; collaboration invites; project boards; team discussions; and viewing packages. This authorization does not request private-repository access. Permissions granted earlier do not disappear automatically — to clear them, revoke the old authorization in GitHub settings, then sign in again. If more access is ever needed, you will be asked to authorize it separately. Review permissions on GitHub. Revoke access anytime in GitHub settings.",
+    pendingComment: "After signing in, review your draft in the discussion and tap Send.",
     pendingStar: (n) => `When you come back, you'll land on this card to confirm starring ${n}.`,
     pendingFork: (n) => `When you come back, you'll land on this card to confirm forking ${n}.`,
     loginBtn: "Sign in with GitHub", loginLater: "Later",
@@ -1311,14 +1313,15 @@ const PENDING_INTENTS = {
   home: { valid: () => true },
 };
 const PENDING_RESUME = {}; // type -> async (pending, ctx) => void
-function savePending(type, it) {
+function savePending(type, it, guestDraft = false) {
   if (!PENDING_INTENTS[type]) return;
   if (type === "star" || type === "fork" || type === "comment") {
     const cards = [...feedEl.querySelectorAll(".card[data-full]")];
     const index = Math.max(0, cards.findIndex((c) => c.dataset.full === it.full_name));
     store.set("pendingAction", {
       type, full_name: it.full_name, channel, index,
-      item: { full_name: it.full_name, name: it.name, owner: it.owner, avatar: it.avatar,
+      ...(type === "comment" && guestDraft ? { guestDraft: true } : {}),
+      item: { full_name: it.full_name, kind: it.kind, source: it.source, name: it.name, owner: it.owner, avatar: it.avatar,
         description: it.description, hook: it.hook, media: it.media, stars: it.stars,
         forks: it.forks, language: it.language, topics: it.topics, license: it.license,
         pushed_at: it.pushed_at, url: it.url },
@@ -6119,6 +6122,7 @@ function openLoginSheet(it, type) {
   const mirror = location.hostname === "gitgit.pages.dev";
   if (auth.user && !renewing) { closeSheet(); return; }
   const pendingText = !type || !it ? "" /* v203 null it must not crash sheet */
+    : type === "comment" ? T.pendingComment
     : type === "fork" ? T.pendingFork(it.full_name)
     : type === "follow" ? T.pendingFollow(it.login)
     : type === "star" ? T.pendingStar(it.full_name) : "";
@@ -6265,7 +6269,8 @@ async function openForkSheet(it, opts = {}) {
   $("#forkConfirm").addEventListener("click", async (e) => {
     const key = `fork:${it.full_name}`;
     if (!beginMutation(key)) return;
-    e.currentTarget.disabled = true;
+    const confirm = e.currentTarget;
+    confirm.disabled = true;
     try {
       const res = await mutationFetch("/api/fork",
         { full_name: it.full_name });
@@ -6290,13 +6295,14 @@ async function openForkSheet(it, opts = {}) {
       document.querySelectorAll("#drFork, #detailFork")
         .forEach((b) => { b.classList.add("forked"); fxPop(b); });
       fxCountTick(it.full_name, "fork-count"); haptic(12);
-      if (sheetGen === forkSheetGen) closeSheet(); /* v190 */
+      const active = sheetGen === forkSheetGen;
+      if (active) closeSheet();
       toast(data.already_forked ? T.forkAlready : T.forked);
-      if (sheetGen === forkSheetGen && safeHref(data.fork_url)) window.open(safeHref(data.fork_url), "_blank", "noopener");
+      if (active && safeHref(data.fork_url)) window.open(safeHref(data.fork_url), "_blank", "noopener");
     } catch (err) {
       toast(err.rateLimited ? T.rateLimited
         : err.message === "own_repo" ? T.ownRepo : T.forkFail);
-      if (sheetGen === forkSheetGen) closeSheet(); /* v190 */
+      if (sheetGen === forkSheetGen && err.message !== "own_repo") confirm.disabled = false;
     } finally { endMutation(key); }
   });
 }
@@ -6387,6 +6393,7 @@ function renderDetailRail(it) {
         <button class="btn" id="drFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="drShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="drLater">${ICONS.bookmark}${laterLabel(d)}</button>
+        <button class="btn" id="drComment">${ICONS.comment}${T.comments}</button>
         <button class="btn dr-star-lists" id="drStarLists">${ICONS.starOutline}${T.starLists}</button>
       </div>
       <div class="detail-rail-sec gallery-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
@@ -6415,6 +6422,7 @@ function renderDetailRail(it) {
     rail.querySelector("#drFork").addEventListener("click", () => openForkSheet(d));
     rail.querySelector("#drShare").addEventListener("click", () => shareRepo(d));
     rail.querySelector("#drLater").addEventListener("click", () => toggleLater(d));
+    rail.querySelector("#drComment").addEventListener("click", () => openComments(d));
     rail.querySelector("#drStarLists")?.addEventListener("click", () => openStarLists(d));
     rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     wireGalleryImages(rail); /* v287 A23 desktop rail */
@@ -10427,7 +10435,7 @@ function wireNewsCard(card, it) {
   /* v207 whole news info (title+summary+source) opens detail,
      same contract as project cards; buttons/tr-toggle excluded */
   card.querySelector(".news-info")?.addEventListener("click", (e) => {
-    if (e.target.closest("button, a, .tr-toggle")) return;
+    if (e.target.closest('button, a, .tr-toggle, [data-act="news"]')) return;
     if (performance.now() - (window.__chanSwipedAt || 0) < 350) return;
     openNewsPost(it);
   });
@@ -10588,8 +10596,20 @@ async function openComments(it, opts = {}) {
   await ensureAuth().catch(() => {});
   if (!authIntentCurrent(intent) ||
       (!opts.skipCardCheck && !authIntentCardCurrent(it))) return;
-  const draftKey = commentKey(it);
-  const draft = commentDraftLoad(draftKey);
+  // Never guess the owner of an older unscoped draft on a shared browser.
+  const owner = auth.user ? "user:" + (auth.user.id || auth.user.login) : "guest";
+  const thread = commentKey(it);
+  const draftKey = owner + ":" + thread;
+  let draft = commentDraftLoad(draftKey);
+  if (auth.user && opts.guestDraft && !draft) {
+    const all = commentDraftsAll();
+    const guestKey = "guest:" + thread;
+    if (all[guestKey] && all[guestKey].ts <= opts.guestDraft) {
+      draft = all[draftKey] = all[guestKey];
+      delete all[guestKey];
+      store.set("commentDrafts", all);
+    }
+  }
   let replyTo = draft?.replyTo || null;
   let replyLogin = draft?.replyLogin || "";
   /* audit P1: unknown auth must not paint as logged out — no
@@ -10610,7 +10630,7 @@ async function openComments(it, opts = {}) {
     "comments", () => openComments(it, { replace: true }), opts); /* v183 restore replaces, never re-stacks */
   $("#commentLoginBtn")?.addEventListener("click", () => {
     commentDraftSave(draftKey, $("#commentInput")?.value || "", replyTo, replyLogin);
-    savePending("comment", it); openLoginSheet(it, "comment"); });
+    savePending("comment", it, owner === "guest"); openLoginSheet(it, "comment"); });
   $("#commentInput")?.addEventListener("input", (e) =>
     commentDraftSave(draftKey, e.currentTarget.value, replyTo, replyLogin));
   $("#commentAuthRetry")?.addEventListener("click", async (e) => {
@@ -10704,7 +10724,7 @@ async function openComments(it, opts = {}) {
     }));
     qsa("[data-report-comment]").forEach((b) =>
       b.addEventListener("click", async () => {
-        if (!auth.user) { savePending("comment", it); openLoginSheet(it, "comment"); return; }
+        if (!auth.user) { savePending("comment", it, owner === "guest"); openLoginSheet(it, "comment"); return; }
         const key = `report:${b.dataset.reportComment}`;
         if (!beginMutation(key)) return;
         b.disabled = true;
@@ -10746,7 +10766,7 @@ async function openComments(it, opts = {}) {
        pending resume reopens this thread and the draft restores. */
     if (!auth.user) {
       commentDraftSave(draftKey, input.value, replyTo, replyLogin);
-      savePending("comment", it); openLoginSheet(it, "comment"); return;
+      savePending("comment", it, owner === "guest"); openLoginSheet(it, "comment"); return;
     }
     /* v160: Enter bypassed the disabled button and double-posted */
     const key = `comment:${it.full_name}`;
@@ -10758,13 +10778,16 @@ async function openComments(it, opts = {}) {
          weak-network retry is safe and cannot double-post */
       const res = await mutationFetch("/api/comments",
         { repo: commentKey(it), body: text, parent_id: sentReplyTo });
+      if (res.status === 401) {
+        sessionExpired(it, "comment");
+        return;
+      }
       const data = await res.json();
       if (res.status === 429) { /* v203 honest wait from contract */
         const s = Number.isFinite(data.retry_after) && data.retry_after > 0
           ? Math.ceil(data.retry_after) : null;
         toast(s ? T.commentRateWait(s) : T.commentRate); return;
       }
-      if (res.status === 401) { sessionExpired(it, null); return; }
       if (!res.ok) throw new Error(data.error || "failed");
       if (input.value.trim() === text) input.value = "";
       if (replyTo === sentReplyTo) { replyTo = null; replyLogin = ""; if (tag) tag.hidden = true; }
@@ -12195,7 +12218,10 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
         if (channel !== "following") { channel = "following"; renderChannels(); await loadFeed(true); }
       } else if (!sheetOpen) routeFromLocation();
     },
-    comment: async (p) => { const it = itemByFull.get(p.full_name) || p.item; if (it) openComments(it, { skipCardCheck: true }); },
+    comment: async (p) => {
+      const it = p.item?.kind === "news" || isGitcode(p.item) ? p.item : itemByFull.get(p.full_name) || p.item;
+      if (it) openComments(it, { skipCardCheck: true, guestDraft: p.guestDraft ? p.ts : 0 });
+    },
     notifications: async () => {
       if (confirmedUser()) openNotifications(false);
       else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
@@ -12798,7 +12824,10 @@ document.addEventListener("visibilitychange", () => {
     const inSheet = sheetOpen && (target === sheetBodyEl ||
       target.classList.contains("comment-list"));
     const desktop = matchMedia("(min-width: 1024px)").matches;
-    const insetTop = inSheet ? 4 : currentView === "home" ? 16 : 64;
+    // Reserve the full hit area of the close control, including during sheet motion.
+    const insetTop = inSheet
+      ? Math.max(4, Math.ceil($("#sheetClose").getBoundingClientRect().bottom - r.top) + 4)
+      : currentView === "home" ? 16 : 64;
     const insetBottom = inSheet ? 12 : desktop ? 20 : 96;
     const trackH = Math.max(80, r.height - insetTop - insetBottom);
     const thumbH = Math.min(trackH, Math.max(56, Math.min(180,

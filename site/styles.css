@@ -2925,8 +2925,10 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
 .topbar-shell { max-width: 760px; }
 .card-summary { -webkit-line-clamp: 5; }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
 .rail-actions { display: none; }
+}
+@media (min-width: 1024px) {
 .card-summary { -webkit-line-clamp: 5; }
 .hook { -webkit-line-clamp: 3; }
 }
@@ -3189,7 +3191,6 @@ input, textarea { font-size: 16px; }
 .star-list-row input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 .star-list-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .star-list-tag { flex: none; font-size: 12px; color: var(--muted); }
-.detail-rail-actions .dr-star-lists { grid-column: 1 / -1; }
 .sheet-actions .detail-not-interested {
   height: var(--sp-40); min-height: var(--sp-40);
   background: transparent; border: none; color: var(--muted);
@@ -7704,7 +7705,8 @@ body:not([data-view="home"]) #refreshNotice{display:none!important}
    capsules over scrolling content. Transform/opacity only. */
 .page-shell-head,.people-head{position:sticky;top:calc(var(--safe-top) + var(--sp-8));z-index:40;pointer-events:none}
 .people-head{top:calc(var(--safe-top) + var(--sp-60))}
-.page-shell-head>*{pointer-events:auto}
+/* v382 Sticky headers pass through gaps while their buttons stay interactive. */
+.page-shell-head>*, .people-head>button { pointer-events: auto; }
 .page-shell-head>button.icon-btn,.people-head>button.icon-btn{width:var(--sp-44);height:var(--sp-44);min-width:var(--sp-44);min-height:var(--sp-44);border-radius:var(--r-circle);corner-shape:round;background:var(--glass);border:1px solid var(--glass-border);color:var(--text);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:var(--shadow)}
 .page-shell-title,.people-title{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-8);min-height:var(--sp-44);padding:0 var(--sp-16);border-radius:var(--r-pill);corner-shape:round;background:var(--glass);border:1px solid var(--glass-border);color:var(--text);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:var(--shadow)}
 .profile-top-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-8)}

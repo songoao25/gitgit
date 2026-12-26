@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v382",
+          "items": {
+            "zh": [
+              "复刻失败时保留确认窗口，方便重试。恢复中等宽度窗口的卡片操作，宽屏侧栏新增评论入口。修复详情关闭、粉丝列表返回和资讯重复打开。评论草稿按账号隔离，登录失效后用原账号找回，嵌入卡片直达所选仓库。"
+            ],
+            "en": [
+              "Keep the confirmation open when a fork fails so you can retry. Restored card actions in medium windows and added comments to the desktop sidebar. Fixed detail dismissal, back navigation in follower lists and duplicate news sheets. New comment drafts stay with the account that wrote them. Widget cards open the selected repository."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v381",
           "items": {
             "zh": [

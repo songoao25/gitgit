@@ -19,6 +19,9 @@
   });
   feed.addEventListener('click', function (e) {
     var card = e.target.closest('.card');
-    if (card) window.open('https://gitgit.songsong.win/', '_blank', 'noopener');
+    if (!card || !card.dataset.name) return;
+    var target = new URL('https://gitgit.songsong.win/');
+    target.searchParams.set('repo', card.dataset.name);
+    window.open(target.href, '_blank', 'noopener');
   });
 })();
