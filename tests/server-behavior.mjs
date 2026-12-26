@@ -346,16 +346,19 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     body.rate_limited === false && body.retry_after === null);
 }
 
-/* GitHub Search rejects queries containing more than five boolean operators.
-   Both public feed handlers must still return works from the sampled follows. */
+/* #51 qualifier-only OR is a real GitHub 422: boolean operators apply
+   to text, not qualifiers. Space-separated repeated user: qualifiers
+   form the union; the fixture rejects any OR between qualifiers so a
+   regression to OR joining fails here, not only in production. */
 {
   const authors = Array.from({ length: 31 }, (_, i) => `fixture-author-${i + 1}`);
   const repo = (login, i) => ({ id: i + 1, full_name: `${login}/demo`, name: "demo",
     owner: { login }, description: "A software library", private: false,
     stargazers_count: 1, pushed_at: "2026-01-01T00:00:00Z" });
-  const response = (body, status = 200) => new Response(JSON.stringify(body), {
-    status, headers: { "Content-Type": "application/json" },
+  const response = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
+    status, headers: { "Content-Type": "application/json", ...headers },
   });
+  let searchStatus = 200;
   globalThis.fetch = async (input) => {
     const url = new URL(input);
     if (url.pathname === "/user/following") {
@@ -364,8 +367,13 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     }
     if (url.pathname === "/user/starred" || url.pathname === "/notifications") return response([]);
     if (url.pathname === "/search/repositories") {
-      const query = url.searchParams.get("q");
-      if ((query.match(/\b(?:AND|OR|NOT)\b/g) || []).length > 5) {
+      if (searchStatus !== 200) {
+        return response({ message: "fixture failure" }, searchStatus,
+          searchStatus === 429 ? { "Retry-After": "17" } : {});
+      }
+      const query = url.searchParams.get("q") || "";
+      if (/user:[\w-]+\s+(?:AND|OR|NOT)\s+user:/.test(query) ||
+          (query.match(/\b(?:AND|OR|NOT)\b/g) || []).length > 5) {
         return response({ message: "Validation Failed" }, 422);
       }
       const matches = [...query.matchAll(/user:([\w-]+)/g)];
@@ -388,18 +396,22 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     new Set(items.map(item => item.owner)).size === expected.length &&
     expected.every(login => items.some(item => item.owner === login));
   const following = await load(followingGet, "following-feed");
-  console.log("following search-limit reproduction", JSON.stringify({ status: following.status,
-    count: following.body.items?.length ?? 0, partial: following.body.partial ?? null,
-    truncated: following.body.truncated ?? null }));
-  check("following returns every sampled author despite GitHub search limit",
+  check("following returns every sampled author, no qualifier OR",
     following.status === 200 && exactAuthors(following.body.items, authors.slice(0, 30)) &&
     following.body.partial === false && following.body.truncated === true);
   const live = await load(liveGet, "live-feed");
   const followed = live.body.items?.filter(item => item.source_label === "following");
-  console.log("live search-limit reproduction", JSON.stringify({ status: live.status,
-    count: followed?.length ?? 0, partial: live.body.partial ?? null }));
-  check("live feed returns followed authors despite GitHub search limit",
-    live.status === 200 && exactAuthors(followed, authors.slice(0, 20)) && live.body.partial === false);
+  check("live feed returns followed authors, no qualifier OR",
+    live.status === 200 && exactAuthors(followed, authors.slice(0, 20)) &&
+    live.body.partial === false);
+  searchStatus = 401;
+  const dead = await load(followingGet, "following-feed");
+  check("following search 401 stays 401", dead.status === 401);
+  searchStatus = 429;
+  const limited = await load(followingGet, "following-feed");
+  check("following search 429 keeps retry_after",
+    limited.status === 429 && limited.body.rate_limited === true &&
+    limited.body.retry_after === 17);
 }
 
 /* audit 5 news future published clamped to now */

@@ -17,11 +17,9 @@ import {
   githubError, isRateLimited, maxRetryAfter,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
-import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
+import { isPublicRepository, cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
 import { filterSensitiveItems } from "../_lib/sensitive.js";
-import { GITHUB_SEARCH_MAX_USER_TERMS, userSearchQueries } from "../_lib/github-search.js";
 
-const FOLLOWING_AUTHOR_LIMIT = 20;
 const PRIORITY = { mentioned: 0, following: 1, related: 2, live_new: 3 };
 
 export async function onRequestGet({ request, env }) {
@@ -31,7 +29,7 @@ export async function onRequestGet({ request, env }) {
   if (gate.response) return gate.response;
   return attachGate(await coalescePrivate(`live:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => liveFeed(gate.sess),
-    { uid: gate.sess.uid, charges: [["read", 11], ["search", 2 + Math.ceil(FOLLOWING_AUTHOR_LIMIT / GITHUB_SEARCH_MAX_USER_TERMS)]] /* v200 worst-case core 11 */ }), gate);
+    { uid: gate.sess.uid, charges: [["read", 11], ["search", 6]] /* v200 worst-case core 11 */ }), gate);
 }
 
 async function liveFeed(sess) {
@@ -54,7 +52,7 @@ async function liveFeed(sess) {
   const byName = new Map();
   const add = (repos, source) => {
     for (const r of repos || []) {
-      if (!r?.full_name) continue;
+      if (!isPublicRepository(r) || !r.full_name) continue;
       const cur = byName.get(r.full_name);
       if (!cur || PRIORITY[source] < PRIORITY[cur.source]) {
         byName.set(r.full_name, { repo: r, source });
@@ -66,17 +64,18 @@ async function liveFeed(sess) {
     // realtime new projects
     search(`created:>${since} stars:>80`, "stars", 20)
       .then((rs) => add(rs, "live_new")).catch(() => {}),
-    // following authors' recent updates (first 20 follows)
+    // following authors' recent updates (first 20 follows, 4 chunks)
     (async () => {
-      const res = await ghFetch(sess.token, `/user/following?per_page=${FOLLOWING_AUTHOR_LIMIT}`, { deadline });
+      const res = await ghFetch(sess.token, "/user/following?per_page=20", { deadline });
       if (!res.ok) { note(res); return; } /* v186 direct source counts -> v190 aux list is not content */
       const rawFollowing = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawFollowing)) { failures.push(new Response(null,{status:502})); return; } const logins = rawFollowing
         .map((u) => u?.login).filter((l) => /^[\w-]+$/.test(l || ""));
       /* v179 parallel chunks, same deadline system as following-feed */
-      const queries = userSearchQueries(logins, FOLLOWING_AUTHOR_LIMIT);
-      await Promise.all(queries.map(async (q) =>
-        add(await search(q, "updated", 20), "following")));
+      const chunks = [];
+      for (let i = 0; i < logins.length; i += 5) chunks.push(logins.slice(i, i + 5));
+      await Promise.all(chunks.map(async (c) =>
+        add(await search(c.map((l) => `user:${l}`).join(" "), "updated", 20), "following")));
     })().catch(() => {}),
     // starred-related: top language/topic from recent stars
     (async () => {
@@ -86,6 +85,7 @@ async function liveFeed(sess) {
       if (!Array.isArray(rawStarred)) { failures.push(new Response(null,{status:502})); return; } const starred = rawStarred;
       const langs = {}, topics = {};
       for (const r of starred) {
+        if (!isPublicRepository(r)) continue;
         if (r.language) langs[r.language] = (langs[r.language] || 0) + 1;
         for (const t of Array.isArray(r.topics) ? r.topics : []) topics[t] = (topics[t] || 0) + 1;
       }
@@ -104,7 +104,7 @@ async function liveFeed(sess) {
       if (!res.ok) { if (isRateLimited(res) || (res.status !== 403 && res.status !== 404)) note(res); return; }
       const rawNotes = await res.json().catch(() => null); /* v159 shape guard */
       if (!Array.isArray(rawNotes)) { failures.push(new Response(null,{status:502})); return; } const notes = rawNotes;
-      const names = [...new Set(notes.map((n) => n.repository?.full_name).filter(Boolean))].slice(0, 8);
+      const names = [...new Set(notes.filter((n) => isPublicRepository(n?.repository)).map((n) => n.repository.full_name).filter(Boolean))].slice(0, 8);
       const repos = await Promise.all(names.map(async (full) => {
         const r = await ghFetch(sess.token, `/repos/${full}`, { deadline });
         if (!r.ok && r.status !== 404) note(r); /* deleted repo: skip */

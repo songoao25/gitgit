@@ -1,5 +1,15 @@
+/* v377 download page design alignment */
 /* gitgit v6 — back to the clean v1 skeleton (centered 2:1 card, info below, */
 :root {
+  /* Shared by all views. Components use semantic theme colors and the
+     spacing scale below. Keep wordmarks distinct from UI and code. */
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans", "Noto Sans CJK SC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-brand: ui-serif, "New York", Georgia, "Songti SC", serif;
+  --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --r-xs: 10px; --r-sm: 14px; --r-md: 18px; --r-lg: 24px;
+  --r-xl: 28px; --r-sheet: 32px; --r-pill: 999px;
+  --control-height: 48px;
+  --control-text: 16px;
   --bg: #0d1117;
   --bg-deep: #010409;
   --card: #161b22;
@@ -176,7 +186,7 @@ body {
      numbers render spaced out (v271 screenshot audit). Noto Sans /
      Noto Sans CJK SC give Linux/Android a deterministic fallback
      where SF/PingFang are absent; iOS still hits SF/PingFang first. */
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans", "Noto Sans CJK SC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  font-family: var(--font-ui);
   background: var(--bg-deep);
   color: var(--text);
   overflow: hidden;
@@ -193,7 +203,7 @@ a { color: var(--accent); text-decoration: none; }
 }
 #topbar > * { pointer-events: auto; }
 .brand {
-  font-family: ui-serif, "New York", Georgia, "Songti SC", serif;
+  font-family: var(--font-brand);
   font-weight: 800; font-size: 24px; letter-spacing: -0.5px;
   padding: var(--sp-4) var(--sp-2); flex: none;
 }
@@ -1022,7 +1032,7 @@ body[data-view="discover"] .discover-channels .chip { color: var(--text); }
   padding-bottom: calc(var(--nav-h) + var(--sp-40));
 }
 .sk-brand {
-  font-family: ui-serif, "New York", Georgia, "Songti SC", serif;
+  font-family: var(--font-brand);
   font-size: 44px; font-weight: 800; letter-spacing: -1px; color: var(--c-6aaa006d);
   animation: sk-breathe 1.8s ease-in-out infinite;
 }
@@ -1338,10 +1348,10 @@ html[data-theme="light"] {
 .topic-chip { min-height: 36px; display: inline-flex; align-items: center; }
 .meta-author { min-height: 40px; }
 .icon-btn { min-width: 40px; min-height: 40px; }
-.btn { min-height: 48px; }
+.btn { min-height: var(--control-height); }
 .follow-btn { min-height: 44px; }
 .profile-tabs button { min-height: 48px; }
-.settings-row-btn { min-height: 48px; }
+.settings-row-btn { min-height: var(--control-height); }
 .page-msg { color: var(--muted); }
 button:focus-visible, a:focus-visible, input:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
@@ -1423,8 +1433,6 @@ body.sheet-open #feed, body.sheet-open #profile, body.sheet-open #discover, body
 }
 /* v17 polish: radius tokens, press feedback, transitions ---------- */
 :root {
-  --r-xs: 8px; --r-sm: 12px; --r-md: 16px; --r-lg: 20px;
-  --r-xl: 24px; --r-sheet: 28px; --r-pill: 999px;
   --ease-smooth: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-snappy: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
@@ -1623,7 +1631,7 @@ body.squircle-fallback .card .media, body.squircle-fallback .work-tile { box-sha
 /* detail sheet: one primary (Fork), rest secondary — rail owns */
 .detail-links { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-top: var(--sp-14); }
 .detail-secondary { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-10); }
-.detail-secondary .btn { min-height: 48px; }
+.detail-secondary .btn { min-height: var(--control-height); }
 .readme-lang { color: var(--muted); font-size: 12.5px; margin-top: calc(var(--sp-6) * -1); }
 /* v20 smart media carousel + gallery + smart tags ---------- */
 .card .media { touch-action: pan-x pan-y; }
@@ -2224,11 +2232,6 @@ html, html[data-theme="light"] {
 .info-slide p { margin: 0; font-size: 20px; line-height: 1.5; font-weight: 700; }
 .info-install p { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 600; word-break: break-all; }
 .info-stats p { font-size: 24px; }
-/* v27 iOS27+GitHub large-radius ladder, one staircase site-wide */
-:root {
-  --r-xs: 10px; --r-sm: 14px; --r-md: 18px; --r-lg: 24px;
-  --r-xl: 28px; --r-sheet: 32px; --r-pill: 999px;
-}
 .menu-list, .settings-card, .work-tile, .author-row, .gallery-item { border-radius: var(--r-lg); corner-shape: squircle; }
 #sheet { border-radius: var(--r-sheet) var(--r-sheet) 0 0; corner-shape: squircle; }
 #sheet.full { border-radius: 0; }
@@ -2952,7 +2955,7 @@ body:not([data-view="home"]) .topbar-shell { justify-content: space-between; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .slide-fallback .fb-name {
-  font-family: ui-serif, "New York", Georgia, "Songti SC", serif;
+  font-family: var(--font-brand);
   font-size: clamp(26px, 6vw, 38px); font-weight: 800; line-height: 1.15;
   overflow-wrap: anywhere; max-width: 100%;
   display: -webkit-box; -webkit-line-clamp: 2;
@@ -3211,7 +3214,7 @@ input, textarea { font-size: 16px; }
 .info-label .ic { width: 15px; height: 15px; }
 .info-hook p { font-size: 22px; line-height: 1.45; font-weight: 700; letter-spacing: -0.2px; }
 .info-install code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-code);
   font-size: 15px; font-weight: 600; line-height: 1.6; word-break: break-all;
   background: var(--bg-deep); border: 1px solid var(--border);
   border-radius: var(--r-md); padding: var(--sp-16); width: 100%;
@@ -4648,7 +4651,7 @@ html[data-theme="dark"] .md-body img.md-pic-light { display: none; }
 .md-body .md-code[data-lang] { position: relative; }
 .md-body .md-code[data-lang]::before { content: attr(data-lang); position: absolute;
   top: var(--sp-6); right: var(--sp-10); font-size: 11px; color: var(--muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  font-family: var(--font-code); }
 
 /* v155 audit batch: README language follows UI, not OS language */
 .readme-lang[hidden] { display: none; }
@@ -6402,7 +6405,7 @@ body:not(.view-switching) .settings-wrap{animation:none}
    display middle, meta foot) instead of floating centred */
 .info-slide,.slide-fallback{justify-content:space-between}
 /* v262 install command row never translated, mono code text */
-.sum-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14.5px;user-select:text;-webkit-user-select:text}
+.sum-code{font-family:var(--font-code);font-size:14.5px;user-select:text;-webkit-user-select:text}
 /* v263 smart plate fits a short stage (audit: install/stats
    slide content clipped when media flexes down on short
    screens). Compact tiers by viewport height: whole blocks
@@ -6684,7 +6687,6 @@ body.view-switching .settings-card,body.view-switching .menu-list{
 .detail-rail-title{overflow-wrap:anywhere}
 .hook,.card-summary,.news-title,.news-summary,.profile-bio,.work-desc{overflow-wrap:break-word}
 .hook,.card-summary,.detail-rail-hook,.comment-body,.news-summary,.md-body p,.md-body li{unicode-bidi:plaintext}
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans","Noto Sans CJK SC",sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji"}
 @supports not (color:color-mix(in srgb,red,blue)){
   body{background:var(--bg-deep)}
   .card{background:var(--card)}
@@ -6907,7 +6909,7 @@ html[data-theme] .settings-card:has(> .qr-block) { padding: 0; border: 0; backgr
    people list + classification debt G2/G7/G8/G11/G12 (content surface,
    skeleton unchanged). G1/G3/G4/G5/G9/G10 registered, not half-done:
    see design/review-v287-fixlog.md. */
-.btn { font-size: 16px; } /* G11 Callout */
+.btn { font-size: var(--control-text); } /* G11 Callout */
 .author-main b { font-size: 16px; font-weight: 700; } /* G2 750->700 */
 .notif-main b { font-weight: 600; } /* G2 650->600 */
 .chev { font-size: 17px; font-weight: 600; color: var(--muted); } /* G7 one chevron */
@@ -6928,7 +6930,7 @@ html[data-theme] .settings-card:has(> .qr-block) { padding: 0; border: 0; backgr
 .notif-banner-main b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .notif-banner-link { flex: none; display: inline-flex; align-items: center; gap: var(--sp-6); color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none; }
 .notif-banner-link .ic { width: 16px; height: 16px; }
-.device-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 34px; font-weight: 700; letter-spacing: 4px; text-align: center; padding: var(--sp-16); margin: var(--sp-12) 0; background: var(--card-2); border: 1px solid var(--border); border-radius: var(--r-lg); user-select: text; -webkit-user-select: text; }
+.device-code { font-family: var(--font-code); font-size: 34px; font-weight: 700; letter-spacing: 4px; text-align: center; padding: var(--sp-16); margin: var(--sp-12) 0; background: var(--card-2); border: 1px solid var(--border); border-radius: var(--r-lg); user-select: text; -webkit-user-select: text; }
 .device-actions { display: flex; gap: var(--sp-12); }
 .device-actions .btn { flex: 1; }
 .device-actions .btn .ic { width: 18px; height: 18px; }
@@ -7388,7 +7390,7 @@ html[data-theme="dark"] .card::before{content:none!important;border:none!importa
    hairline frame stays, continuous-curvature large radius, clipped. */
 .load-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-24);text-align:center}
 .load-b-card{background:none!important;border:none!important;box-shadow:none!important;display:flex;align-items:center;justify-content:center;min-height:62dvh}
-.load-b-brand{font-family:ui-serif,"New York",Georgia,"Songti SC",serif;font-size:58px;font-weight:700;letter-spacing:-.02em;line-height:1;color:var(--text);animation:load-b-breathe 2.4s cubic-bezier(.32,.72,0,1) infinite;will-change:opacity,transform}
+.load-b-brand{font-family:var(--font-brand);font-size:58px;font-weight:700;letter-spacing:-.02em;line-height:1;color:var(--text);animation:load-b-breathe 2.4s cubic-bezier(.32,.72,0,1) infinite;will-change:opacity,transform}
 .load-b-brand-sm{font-size:19px}
 .load-b-arc{width:30px;height:30px;flex:none;border-radius:var(--r-circle);border:2.5px solid var(--border);border-top-color:var(--accent);animation:spin .9s linear infinite}
 .load-b-arc-sm{width:16px;height:16px;border-width:2px}
@@ -7396,7 +7398,7 @@ html[data-theme="dark"] .card::before{content:none!important;border:none!importa
 .page-msg.state-loading.load-b{padding:var(--sp-56) var(--sp-20)}
 .spinner{border-top-color:var(--accent)}
 .poster-skeleton{display:flex;align-items:center;justify-content:center}
-.poster-skeleton::before{content:"gitgit";font-family:ui-serif,"New York",Georgia,"Songti SC",serif;font-size:40px;font-weight:700;letter-spacing:-.02em;color:var(--text);animation:load-b-breathe 2.4s cubic-bezier(.32,.72,0,1) infinite}
+.poster-skeleton::before{content:"gitgit";font-family:var(--font-brand);font-size:40px;font-weight:700;letter-spacing:-.02em;color:var(--text);animation:load-b-breathe 2.4s cubic-bezier(.32,.72,0,1) infinite}
 /* auditA P1-4: all-media stroke deleted (photo/video/news
    media are frameless, v295); radius+clip only here */
 .card .media{border-radius:var(--r-xl);overflow:hidden}

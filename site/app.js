@@ -22,7 +22,8 @@ const STR = {
     loading: "正在为你挑仓库…", loadingFollowing: "正在看你关注作者的新作…", loadingNews: "正在为你整理资讯…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
-    loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。申请的权限用于星标/复刻公开仓库、关注作者和处理你的 GitHub 通知；不申请私有仓库权限。登录凭证加密保存在你浏览器里，你随时可以在 GitHub 设置里撤销授权。",
+    reauthorize: "重新授权 GitHub",
+    loginBody: "绑定将向 GitHub 申请完整访问权限，包括读写公开和私有仓库、删除仓库、修改工作流、管理组织、密钥和 Webhook，以及访问个人资料、通知、项目、Gist、软件包、Codespaces 和审计日志。请在 GitHub 核对授权范围，随时可在 GitHub 设置中撤销。",
     pendingStar: (n) => `登录回来会回到这张卡片，确认后帮你星标 ${n}。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
     loginBtn: "用 GitHub 登录", loginLater: "以后再说",
@@ -103,7 +104,8 @@ const STR = {
     loading: "Picking repos for you…", loadingFollowing: "Checking new work from authors you follow…", loadingNews: "Gathering the latest news for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
-    loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Scopes are used to star/fork public repos, follow authors, and handle your GitHub notifications. No private-repo scope. Your credential is stored encrypted in your browser; revoke anytime in GitHub settings.",
+    reauthorize: "Reauthorize GitHub",
+    loginBody: "Linking requests full access, including reading, writing and deleting public and private repositories, editing workflows, managing organizations, keys and webhooks, and accessing your profile, notifications, projects, gists, packages, Codespaces and audit logs. Review permissions on GitHub. Revoke access anytime in GitHub settings.",
     pendingStar: (n) => `When you come back, you'll land on this card to confirm starring ${n}.`,
     pendingFork: (n) => `When you come back, you'll land on this card to confirm forking ${n}.`,
     loginBtn: "Sign in with GitHub", loginLater: "Later",
@@ -6044,8 +6046,9 @@ async function openStarLists(it) {
     if (!box?.isConnected) return;
     box.removeAttribute("aria-busy");
     box.innerHTML = e?.data?.error === "needs_reauth"
-      ? `<p>${T.starListsReauth}</p><div class="sheet-actions"><a class="btn github" href="/api/auth/login">${T.loginBtn}</a></div>`
+      ? `<p>${T.starListsReauth}</p><div class="sheet-actions"><button class="btn github" data-reauthorize>${T.reauthorize}</button></div>`
       : `<p>${e?.status === 429 ? T.rateLimited : T.starListsLoadFail}</p>`;
+    box.querySelector("[data-reauthorize]")?.addEventListener("click", () => openLoginSheet(null, "reauthorize"));
     return;
   }
   if (!box?.isConnected) return;
@@ -6094,7 +6097,9 @@ async function openStarLists(it) {
 }
 openLoginSheet._gen = 0;
 function openLoginSheet(it, type) {
-  if (auth.user) { closeSheet(); return; } // logged-in: never a login sheet
+  const renewing = type === "reauthorize";
+  const mirror = location.hostname === "gitgit.pages.dev";
+  if (auth.user && !renewing) { closeSheet(); return; }
   const pendingText = !type || !it ? "" /* v203 null it must not crash sheet */
     : type === "fork" ? T.pendingFork(it.full_name)
     : type === "follow" ? T.pendingFollow(it.login)
@@ -6108,7 +6113,7 @@ function openLoginSheet(it, type) {
   const inAppBrowser = /micromessenger|aweme|douyin|toutiao|qq\/|weibo|alipayclient/i
     .test(navigator.userAgent);
   openSheet(`
-    <h2 data-login-sheet="${loginGen}">${T.loginTitle}</h2>
+    <h2 data-login-sheet="${loginGen}">${renewing ? T.reauthorize : T.loginTitle}</h2>
     ${pendingLine}
     <p>${T.loginBody}</p>
     ${inAppBrowser ? `<p class="sheet-strong">${T.loginInApp}</p>` : ""}
@@ -6117,10 +6122,10 @@ function openLoginSheet(it, type) {
       ${auth.state !== "ready"
         ? `<button class="btn github" id="loginRetry" aria-busy="true">${T.loginLoading}</button>`
         : auth.configured
-          ? `<a class="btn github" href="/api/auth/login">${T.loginBtn}</a>`
+          ? mirror ? "" : `<a class="btn github" href="/api/auth/login">${renewing ? T.reauthorize : T.loginBtn}</a>`
           : `<button class="btn github" id="loginRetry">${T.loginRetry}</button>`}
       ${auth.configured && auth.state === "ready"
-        ? `<button class="btn" id="loginDevice">${T.loginDevice}</button>` : ""}
+        ? `<button class="btn${mirror ? " github" : ""}" id="loginDevice">${T.loginDevice}</button>` : ""}
       ${inAppBrowser
         ? `<button class="btn" id="loginCopy">${T.loginCopyLink}</button>` : ""}
       ${location.hostname === "gitgit.songsong.win"
@@ -9794,6 +9799,7 @@ function renderSettings(section) {
     <div class="settings-card">
       ${auth.user
         ? `<div class="settings-row"><img class="settings-avatar" src="${esc(mediaSrc(auth.user.avatar))}" alt="" data-err="hide"><span>@${esc(auth.user.login)}</span></div>
+           <button class="settings-row-btn" id="settingsReauthorize">${T.reauthorize}</button>
            <button class="settings-row-btn row-danger" id="settingsLogout">${T.logout}</button>`
         : auth.state !== "ready"
           /* audit P1: unknown is not "未登录" — say checking, offer re-check */
@@ -9999,6 +10005,7 @@ function renderSettings(section) {
     notInterested.clear(); persistPrefs(); renderSettings();
     markFeedDirty(); /* v183 */
   });
+  $("#settingsReauthorize")?.addEventListener("click", () => openLoginSheet(null, "reauthorize"));
   $("#settingsLogout")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     if (btn.disabled) return;
@@ -12356,7 +12363,9 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
     if (hit && !userMoved() && currentView === "home") openNewsPost(hit);
     else if (!userMoved()) toast(T.searchEmpty);
   }
-  if (!repoParam && !newsParam && !pending && homePath) { maybeShowGuide(); maybeShowFirstLoginGuide(); }
+  if (authParam === "mirror" && location.hostname === "gitgit.pages.dev" && !userMoved()) {
+    openLoginSheet(null, auth.user ? "reauthorize" : "home");
+  } else if (!repoParam && !newsParam && !pending && homePath) { maybeShowGuide(); maybeShowFirstLoginGuide(); }
   if (authParam === "ok" && !pending && confirmedUser()) toast(T.authOk); /* v199 URL/hint alone is not proof */
   else if (authParam === "ok" && !pending && !authNoticeShown && auth.state === "ready") toast(T.authErr);
   else if (authParam === "soon") toast(T.authSoon);
