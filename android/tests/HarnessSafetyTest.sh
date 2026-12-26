@@ -85,15 +85,29 @@ case "$cmd" in
     line="$*"
     case "$line" in
       "settings get global http_proxy")
+        if [ -n "${FAKE_SETTINGS_GET_FAIL_ON:-}" ]; then
+          countfile="${FAKE_PROXY_FILE}.getcount"
+          n=0
+          [ -f "$countfile" ] && n="$(cat "$countfile" 2>/dev/null || echo 0)"
+          n=$((n + 1))
+          printf '%s\n' "$n" > "$countfile"
+          [ "$n" = "$FAKE_SETTINGS_GET_FAIL_ON" ] && exit 1
+        fi
         if [ -f "$FAKE_PROXY_FILE" ]; then cat "$FAKE_PROXY_FILE";
         else printf '%s\n' "${FAKE_PROXY_INITIAL:-:0}"; fi ;;
       "settings put global http_proxy "*)
         [ "${FAKE_PROXY_PUT_FAIL:-0}" = 1 ] && exit 1
         val="${line#settings put global http_proxy }"
+        if [ -n "${FAKE_PROXY_PUT_FAIL_VALUE:-}" ] && [ "$val" = "$FAKE_PROXY_PUT_FAIL_VALUE" ]; then
+          exit 1
+        fi
         if [ "${FAKE_PROXY_IGNORE_PUT:-0}" != 1 ]; then
           printf '%s\n' "$val" > "$FAKE_PROXY_FILE"
         fi ;;
       "settings delete global http_proxy") rm -f "$FAKE_PROXY_FILE" ;;
+      "echo __GITGIT_CLEANUP_PROBE__")
+        [ "${FAKE_SHELL_PROBE_FAIL:-0}" = 1 ] && exit 1
+        printf '__GITGIT_CLEANUP_PROBE__\n' ;;
       "getprop ro.kernel.qemu") printf '%s\n' "${FAKE_QEMU:-1}" ;;
       "getprop ro.boot.qemu.avd_name") printf '%s\n' "${FAKE_AVD_NAME:-gitgit_test_api35}" ;;
       "command -v nc") printf '/system/bin/nc\n' ;;
@@ -226,7 +240,7 @@ run_harness() {
   done
   local log="$WORK/$name.adb.log" out="$WORK/$name.out" proxy="$WORK/$name.proxy"
   local fwd="$WORK/$name.fwd" rev="$WORK/$name.rev" state="$WORK/$name.appstate"
-  : > "$log"; : > "$fwd"; : > "$rev"; rm -f "$state"
+  : > "$log"; : > "$fwd"; : > "$rev"; rm -f "$state" "$proxy.getcount"
   printf '%s\n' "${PROXY_SEED:-:0}" > "$proxy"
   [ -n "${FWD_SEED:-}" ] && printf '%s\n' "$FWD_SEED" > "$fwd"
   [ -n "${REV_SEED:-}" ] && printf '%s\n' "$REV_SEED" > "$rev"
@@ -251,7 +265,7 @@ start_harness_bg() {
   done
   local log="$WORK/$name.adb.log" out="$WORK/$name.out" proxy="$WORK/$name.proxy"
   local fwd="$WORK/$name.fwd" rev="$WORK/$name.rev" state="$WORK/$name.appstate"
-  : > "$log"; : > "$fwd"; : > "$rev"; rm -f "$state"
+  : > "$log"; : > "$fwd"; : > "$rev"; rm -f "$state" "$proxy.getcount"
   printf '%s\n' "${PROXY_SEED:-:0}" > "$proxy"
   env ADB="$WORK/fake-adb" FAKE_ADB_LOG="$log" \
       GITGIT_FIXTURE_AUTOSTART=0 GITGIT_FIXTURE_ADMIN_TOKEN="$ADMIN_TOKEN" \
@@ -441,6 +455,7 @@ cleanup_signal_case() {
   case "$mode" in
     stuck) extra=(--env FAKE_FORCE_STOP_STUCK=1) ;;
     pidof-fail) extra=(--env FAKE_PIDOF_FAIL=1) ;;
+    probe-fail) extra=(--env FAKE_SHELL_PROBE_FAIL=1) ;;
   esac
   PROXY_SEED="10.0.2.2:1234"
   start_harness_bg "$name" --fixture-only --affected-only \
@@ -513,6 +528,36 @@ cleanup_signal_case() {
 cleanup_signal_case cleanup_owned_app normal
 cleanup_signal_case cleanup_app_force_stop_stuck stuck
 cleanup_signal_case cleanup_app_pidof_error pidof-fail
+cleanup_signal_case cleanup_app_adb_probe_fail probe-fail
+
+echo "== cleanup: proxy restore command/readback failure is BLOCKED, not success"
+PROXY_SEED="10.0.2.2:1234"
+run_harness cleanup_proxy_readback_fail --setup-check-only --serial emulator-5556 --avd gitgit_test_api35 --source-sha "$SOURCE_SHA" --candidate-apk "$CANDIDATE" --env FAKE_SETTINGS_GET_FAIL_ON=3
+if [ "$RC" -ne 0 ] && grep -q 'CLEANUP BLOCKED: proxy restore readback failed' "$OUT" \
+    && [ "$(cat "$PROXY_FILE")" = "10.0.2.2:1234" ]; then
+  pass "cleanup_proxy_readback_fail: readback error blocks cleanup (rc=$RC)"
+else
+  fail "cleanup_proxy_readback_fail: rc=$RC proxy='$(cat "$PROXY_FILE")' out=$(tail -5 "$OUT")"
+fi
+assert_no_launch cleanup_proxy_readback_fail
+PROXY_SEED="null"
+run_harness cleanup_proxy_unset_readback_fail --setup-check-only --serial emulator-5556 --avd gitgit_test_api35 --source-sha "$SOURCE_SHA" --candidate-apk "$CANDIDATE" --env FAKE_SETTINGS_GET_FAIL_ON=3
+if [ "$RC" -ne 0 ] && grep -q 'CLEANUP BLOCKED: proxy restore readback failed' "$OUT"; then
+  pass "cleanup_proxy_unset_readback_fail: empty readback only accepted with rc=0 (rc=$RC)"
+else
+  fail "cleanup_proxy_unset_readback_fail: rc=$RC out=$(tail -5 "$OUT")"
+fi
+assert_no_launch cleanup_proxy_unset_readback_fail
+PROXY_SEED="10.0.2.2:1234"
+run_harness cleanup_proxy_put_fail --setup-check-only --serial emulator-5556 --avd gitgit_test_api35 --source-sha "$SOURCE_SHA" --candidate-apk "$CANDIDATE" --env FAKE_PROXY_PUT_FAIL_VALUE=10.0.2.2:1234
+if [ "$RC" -ne 0 ] && grep -q 'CLEANUP BLOCKED: proxy restore command failed' "$OUT" \
+    && [ "$(cat "$PROXY_FILE")" = "10.0.2.2:8899" ]; then
+  pass "cleanup_proxy_put_fail: failed previous-proxy write blocks cleanup (rc=$RC)"
+else
+  fail "cleanup_proxy_put_fail: rc=$RC proxy='$(cat "$PROXY_FILE")' out=$(tail -5 "$OUT")"
+fi
+assert_no_launch cleanup_proxy_put_fail
+unset PROXY_SEED
 
 echo "== preflight-only valid case (must not mutate device)"
 run_harness valid_preflight_only --preflight-only --serial emulator-5556 --avd gitgit_test_api35 --source-sha "$SOURCE_SHA" --candidate-apk "$CANDIDATE"

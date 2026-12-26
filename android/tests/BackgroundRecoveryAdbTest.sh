@@ -174,16 +174,29 @@ blocked() {
 stop_owned_test_app() {
   # Only called when APP_OWNED=1 (this run actually launched the test APK).
   # Confirm the process is gone before any proxy/resource restore.
-  local attempt=0 pid out err rc
+  local attempt=0 pid out err rc probe_out probe_err probe_rc
   while [ "$attempt" -lt 5 ]; do
     adb_cmd shell am force-stop "$TEST_PACKAGE" >/dev/null 2>&1 || true
     sleep 0.3
+    # First confirm the adb shell itself still responds; otherwise an empty
+    # pidof output could be a dead transport, not a stopped app.
+    probe_out="$WORK/cleanup-probe.out"
+    probe_err="$WORK/cleanup-probe.err"
+    probe_rc=0
+    adb_cmd shell "echo __GITGIT_CLEANUP_PROBE__" \
+      >"$probe_out" 2>"$probe_err" || probe_rc=$?
+    if [ "$probe_rc" != 0 ] || [ ! -s "$probe_out" ] \
+        || ! grep -q '__GITGIT_CLEANUP_PROBE__' "$probe_out" \
+        || [ -s "$probe_err" ]; then
+      attempt=$((attempt + 1))
+      continue
+    fi
     out="$WORK/cleanup-pidof.out"
     err="$WORK/cleanup-pidof.err"
     rc=0
     adb_cmd shell pidof "$TEST_PACKAGE" >"$out" 2>"$err" || rc=$?
     pid="$(tr -d '\r\n ' < "$out" 2>/dev/null || true)"
-    if [ -z "$pid" ] && [ ! -s "$err" ]; then
+    if [ -z "$pid" ] && [ ! -s "$err" ] && { [ "$rc" = 0 ] || [ "$rc" = 1 ]; }; then
       return 0
     fi
     attempt=$((attempt + 1))
@@ -209,17 +222,26 @@ cleanup() {
   fi
   # Only undo resources this run actually created/changed.
   if [ "$PROXY_OWNED" = 1 ] && [ -n "$SERIAL" ]; then
-    local want got
+    local want got got_rc restore_ok
+    restore_ok=1
     if [ "$PREV_PROXY_UNSET" = 1 ]; then
       want="null"
-      adb_cmd shell settings delete global http_proxy >/dev/null 2>&1 \
-        || adb_cmd shell settings put global http_proxy :0 >/dev/null 2>&1 || true
+      if ! adb_cmd shell settings delete global http_proxy >/dev/null 2>&1; then
+        adb_cmd shell settings put global http_proxy :0 >/dev/null 2>&1 || restore_ok=0
+      fi
     else
       want="$PREV_HTTP_PROXY"
-      adb_cmd shell settings put global http_proxy "$PREV_HTTP_PROXY" >/dev/null 2>&1 || true
+      adb_cmd shell settings put global http_proxy "$PREV_HTTP_PROXY" >/dev/null 2>&1 || restore_ok=0
     fi
-    got="$(adb_cmd shell settings get global http_proxy 2>/dev/null | tr -d '\r\n' || true)"
-    if [ "$PREV_PROXY_UNSET" = 1 ]; then
+    got_rc=0
+    got="$(adb_cmd shell settings get global http_proxy 2>/dev/null | tr -d '\r\n')" || got_rc=$?
+    if [ "$got_rc" != 0 ]; then
+      CLEANUP_FAILED=1
+      echo "CLEANUP BLOCKED: proxy restore readback failed (rc=$got_rc)" >&2
+    elif [ "$restore_ok" != 1 ]; then
+      CLEANUP_FAILED=1
+      echo "CLEANUP BLOCKED: proxy restore command failed (readback='$got')" >&2
+    elif [ "$PREV_PROXY_UNSET" = 1 ]; then
       case "$got" in ''|null|:0) : ;; *) CLEANUP_FAILED=1; echo "CLEANUP BLOCKED: previous unset proxy not restored (readback='$got')" >&2 ;; esac
     elif [ "$got" != "$want" ]; then
       CLEANUP_FAILED=1
