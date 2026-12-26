@@ -2837,7 +2837,7 @@ function qrBlock(showTitle = true) {
     ${showTitle ? `<div class="qr-head"><h3 class="qr-title">${esc(T.qrTitle)}</h3><p class="qr-save">${esc(T.qrSave)}</p></div>` : `<p class="qr-save qr-save-top">${esc(T.qrSave)}</p>`}
     <div class="qr-grid">
       ${item("/qr-douyin-group.jpg", T.qrDouyin, validLabel, true)}
-      ${item("/qr-wechat-group.jpg", T.qrWechatGroup, validLabel, true)}
+      ${item("/qr-wechat-group.jpg?v=386", T.qrWechatGroup, validLabel, true)}
       <svg class="qr-outline" aria-hidden="true"><path d=""/></svg>
     </div>
   </div>`;

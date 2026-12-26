@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-27",
+          "version": "v386",
+          "items": {
+            "zh": [
+              "群码与捐赠码地址加版本号，避免浏览器缓存旧码。"
+            ],
+            "en": [
+              "Versioned the group and donation QR URLs so browsers do not cache the old codes."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-27",
           "version": "v385",
           "items": {
             "zh": [

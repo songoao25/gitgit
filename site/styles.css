@@ -8459,3 +8459,4 @@ body:not(.is-android) #apkTopBtn{display:none!important}
   .topbar-shell #authBtn img,.topbar-shell #authBtn .avatar-fallback{
     width:40px;height:40px;min-width:40px;min-height:40px}
 }
+/* v386 QR cache bust. */

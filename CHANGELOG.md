@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v386 · 2026-12-27
+
+一、群码与捐赠码地址加版本号，避免浏览器缓存旧码。
+二、Versioned the group and donation QR URLs so browsers do not cache the old codes.
+
 ### v385 · 2026-12-27
 
 一、卡片标签清理，去掉重复的实时与更新标签；实时项目恢复 README 演示媒体；右上角头像与搜索同大。
