@@ -59,4 +59,67 @@ check("account switch needs explicit confirm before replay",
   app.includes("authAccountChanged") && app.includes("confirmAccount"));
 check("notice styled", css.includes(".auth-retry-notice{"));
 
+// #28 behaviour regression (GPT-REVIEW on 20e67fa): run the actual
+// hold/decision code from app.js, not substring checks. Three
+// counterexamples must hold/reconfirm (zero writes in the handler,
+// which only executes on "execute"); controls must still execute.
+{
+  const grab = (start, end) => {
+    const a = app.indexOf(start), b = app.indexOf(end, a);
+    if (a === -1 || b === -1) throw new Error("extract " + start);
+    return app.slice(a, b);
+  };
+  const stored = {};
+  const store = { set: (k, v) => { stored[k] = v; return true; } };
+  const src =
+    grab("function holdPending", "/* Empty state component") ;
+  const api = new Function("store", src +
+    "; return { holdPending, pendingNeedsConfirm, pendingIntentKey, authRetryDecision };")(store);
+  const pending = { type: "star", full_name: "a/b", ts: 123 };
+  // 1. entering wait-retry revokes persisted auto-execute: a refresh
+  //    reads held=true and must confirm instead of replaying.
+  const held = api.holdPending(pending, "user-a");
+  check("held pending persisted without auto-execute",
+    held.held === true && stored.pendingAction.held === true &&
+    stored.pendingAction.holdHint === "user-a" &&
+    api.pendingNeedsConfirm(stored.pendingAction, true) === true &&
+    api.pendingNeedsConfirm(pending, true) === false);
+  check("intent key binds type/target/ts",
+    api.pendingIntentKey(held) === "star|a/b||123" &&
+    api.pendingIntentKey({ ...held, ts: 124 }) !== api.pendingIntentKey(held));
+  const D = api.authRetryDecision;
+  // 2. confirm click whose own identity request fails (503): stale
+  //    ready session must not execute.
+  check("confirm with failed revalidation holds",
+    D({ fresh: false, verdictLogin: null, meLogin: "user-b",
+        expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "hold");
+  check("verdict for another account holds",
+    D({ fresh: true, verdictLogin: "user-c", meLogin: "user-b",
+        expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "hold");
+  // 3. prompt named B, confirm verdict returns A: re-prompt, no write.
+  check("prompt B but verdict A reconfirms",
+    D({ fresh: true, verdictLogin: "user-a", meLogin: "user-a",
+        expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "reconfirm");
+  // Controls: same-account recovery and confirmed prompt execute;
+  // first retry landing on a different account reconfirms; a fresh
+  // signed-out verdict is signed-out, not a hold.
+  check("same-account fresh verdict executes",
+    D({ fresh: true, verdictLogin: "user-a", meLogin: "user-a",
+        expectedAccount: null, hintLogin: "user-a", writeType: true }) === "execute");
+  check("confirmed prompt account executes",
+    D({ fresh: true, verdictLogin: "user-b", meLogin: "user-b",
+        expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "execute");
+  check("retry landing on new account reconfirms",
+    D({ fresh: true, verdictLogin: "user-b", meLogin: "user-b",
+        expectedAccount: null, hintLogin: "user-a", writeType: true }) === "reconfirm");
+  check("fresh signed-out verdict",
+    D({ fresh: true, verdictLogin: null, meLogin: null,
+        expectedAccount: "user-b", hintLogin: "user-a", writeType: true }) === "signed-out");
+  check("boot dispatch routes held pending to confirm notice",
+    app.includes("pendingNeedsConfirm(pending, AUTH_GATED.includes(pending.type))") &&
+    app.includes("p = holdPending(p, authHint?.login || null)"));
+  check("retry only accepts fresh ok verdict",
+    app.includes("verdict.seq > verdictSeqBefore && verdict.ok"));
+}
+
 process.exit(fails ? 1 : 0);

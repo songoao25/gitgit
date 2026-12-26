@@ -46,7 +46,7 @@ const STR = {
     forkTitle: (n) => `复刻 ${n}？`,
     forkBody: "复刻（Fork）会把这个仓库复制一份到你的 GitHub 账号下，随时可以在 GitHub 里删掉。",
     forkBtn: "确认复刻", cancel: "取消",
-    forked: "复刻成功", forkAlready: "你已经复刻过了", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库", refreshFail: "没刷出来，先看现在的，稍后再下拉试试", loginRetry: "重新确认登录状态", authUnconfirmed: "还没确认登录状态，刚才的操作还没完成", authUnconfirmedPlain: "还没确认登录状态", authAccountChanged: (u) => `登录账号已切换为 @${u}，刚才的操作还没完成`, authConfirmAction: "确认执行", commentRateWait: (s) => s > 90 ? `发太快了，约 ${Math.ceil(s / 60)} 分钟后再发` : `发太快了，${s} 秒后再发`,
+    forked: "复刻成功", forkAlready: "你已经复刻过了", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库", refreshFail: "没刷出来，先看现在的，稍后再下拉试试", loginRetry: "重新确认登录状态", authUnconfirmed: "还没确认登录状态，刚才的操作还没完成", authUnconfirmedPlain: "还没确认登录状态", authAccountChanged: (u) => `登录账号已切换为 @${u}，刚才的操作还没完成`, authHeldConfirm: (u) => `已登录 @${u}，刚才的操作还没完成`, authConfirmAction: "确认执行", commentRateWait: (s) => s > 90 ? `发太快了，约 ${Math.ceil(s / 60)} 分钟后再发` : `发太快了，${s} 秒后再发`,
     copied: "已复制", copyFail: "没复制上，长按选中手动复制", savedImage: "图片已保存", copy: "复制", install: "安装 / 使用",
     whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣",
     notInterestedDone: "好，以后少推这类",
@@ -127,7 +127,7 @@ const STR = {
     forkTitle: (n) => `Fork ${n}?`,
     forkBody: "This forks the repo to your GitHub account. You can delete it on GitHub anytime.",
     forkBtn: "Fork it", cancel: "Cancel",
-    forked: "Forked", forkAlready: "You already forked this", forkFail: "Fork failed, try again", ownRepo: "This is your own repo", refreshFail: "Refresh failed — showing what you have, pull again in a bit", loginRetry: "Check sign-in status again", authUnconfirmed: "Sign-in isn't confirmed yet — your last action hasn't run", authUnconfirmedPlain: "Sign-in isn't confirmed yet", authAccountChanged: (u) => `Signed in as @${u} now — your last action hasn't run`, authConfirmAction: "Do it", commentRateWait: (s) => s > 90 ? `Too fast — try again in about ${Math.ceil(s / 60)} min` : `Too fast — try again in ${s}s`,
+    forked: "Forked", forkAlready: "You already forked this", forkFail: "Fork failed, try again", ownRepo: "This is your own repo", refreshFail: "Refresh failed — showing what you have, pull again in a bit", loginRetry: "Check sign-in status again", authUnconfirmed: "Sign-in isn't confirmed yet — your last action hasn't run", authUnconfirmedPlain: "Sign-in isn't confirmed yet", authAccountChanged: (u) => `Signed in as @${u} now — your last action hasn't run`, authHeldConfirm: (u) => `Signed in as @${u} — your last action hasn't run`, authConfirmAction: "Do it", commentRateWait: (s) => s > 90 ? `Too fast — try again in about ${Math.ceil(s / 60)} min` : `Too fast — try again in ${s}s`,
     copied: "Copied", copyFail: "Copy failed — long-press to select and copy manually", savedImage: "Image saved", copy: "Copy", install: "Install / use",
     whoFor: "Who it's for", openGithub: "Open on GitHub", notInterested: "Not interested",
     notInterestedDone: "Got it, less like this",
@@ -1119,6 +1119,7 @@ const auth = { state: "unknown", configured: null, user: authHint?.login ? authH
 let authEpoch = 0, mutationEpoch = 0; /* v187 profile/auth race guard */
 let authPromise = null; let authFailAt = 0; /* v186 degraded negative cache */
 let authPromiseEpoch = -1; /* v190 in-flight loadAuth identity */
+let authVerdictSeq = 0; auth.verdict = null; auth.verdictSeq = 0; /* #28 explicit per-request identity verdict */
 /* v190 single auth repaint landing: every auth mutation (echo /
    logout / expired) repaints authBtn + stars + follow pills + rail +
    or the controls disagree with followingSet and a visible + unfollows. */
@@ -1143,6 +1144,7 @@ async function loadAuth(force = false, echo = false) { /* v252 identity first, e
   if (!force && auth.state !== "ready" && Date.now() - authFailAt < 60000) return auth;
   const epoch = authEpoch; authPromiseEpoch = epoch; /* v190 */
   authPromise = (async () => {
+    let flightOk = false; /* #28 this request's own verdict */
     const delays = echo ? [0] : [0, 400, 1200];
     for (const delay of delays) {
       if (delay) await new Promise((r) => setTimeout(r, delay));
@@ -1189,6 +1191,9 @@ async function loadAuth(force = false, echo = false) { /* v252 identity first, e
            维护者: 内部阈值/里程碑不得原样展示、为什么要提示. The flag
            stays for state logic; tapping star is idempotent. */
         auth.state = "ready"; authFailAt = 0;
+        flightOk = true;
+        auth.verdict = { seq: ++authVerdictSeq, ok: true, login: auth.user?.login || null };
+        auth.verdictSeq = authVerdictSeq;
         /* v252 signed-in identity paints now; starred/following
            echo revalidates behind without blocking any action */
         if (!echo && auth.user)
@@ -1197,6 +1202,10 @@ async function loadAuth(force = false, echo = false) { /* v252 identity first, e
       } catch { /* retry with backoff */ }
     }
     if (epoch !== authEpoch) return auth; /* v190 */
+    if (!flightOk) { /* #28 failed flight: explicit non-verdict,
+         even when a previous ready session stays painted */
+      auth.verdict = { seq: ++authVerdictSeq, ok: false, login: null };
+      auth.verdictSeq = authVerdictSeq; }
     if (auth.state !== "ready") { authFailAt = Date.now();
       /* v210 keep hint user painted; background retry on online/visible */
       setTimeout(() => { if (auth.state !== "ready") loadAuth(true).catch(() => {}); }, 15000); }
@@ -1320,6 +1329,33 @@ function readPending() {
 }
 function clearPending() {
   try { localStorage.removeItem("gitgit:pendingAction"); } catch { /* noop */ }
+}
+/* #28 held pending: once an intent waits behind retry/confirm, its
+   persisted form loses auto-execute eligibility. A refresh or a
+   second page must surface the same confirm, never replay it. */
+function holdPending(p, hintLogin) {
+  if (!p) return p;
+  const held = { ...p, held: true, holdHint: p.holdHint || hintLogin || null };
+  store.set("pendingAction", held);
+  return held;
+}
+const pendingNeedsConfirm = (p, gated) => !!(p?.held && gated);
+const pendingIntentKey = (p) => p ?
+  [p.type, p.full_name || "", p.login || "", p.ts || ""].join("|") : "";
+/* #28 retry/confirm decision, pure so behaviour tests can run it:
+   only a fresh ok verdict from this click's own identity request
+   may execute, and only for the account the prompt named. */
+function authRetryDecision(o) {
+  if (!o.fresh) return "hold";
+  if (!o.meLogin) return "signed-out";
+  if (o.verdictLogin &&
+      o.verdictLogin.toLowerCase() !== o.meLogin.toLowerCase()) return "hold";
+  if (o.expectedAccount)
+    return o.expectedAccount.toLowerCase() === o.meLogin.toLowerCase() ?
+      "execute" : "reconfirm";
+  if (o.writeType && o.hintLogin &&
+      o.hintLogin.toLowerCase() !== o.meLogin.toLowerCase()) return "reconfirm";
+  return "execute";
 }
 
 /* Empty state component: icon + human line + optional action. */
@@ -11907,6 +11943,7 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
   let authNoticeShown = false;
   function showAuthRetryNotice(p) {
     authNoticeShown = true;
+    if (p) p = holdPending(p, authHint?.login || null); /* refresh cannot bypass */
     document.querySelector(".auth-retry-notice")?.remove();
     const el = document.createElement("div");
     el.className = "auth-retry-notice";
@@ -11918,6 +11955,18 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
     const retryBtn = el.querySelector(".auth-retry-btn");
     const cancelBtn = el.querySelector(".auth-retry-cancel");
     let busy = false, done = false, cancelled = false, confirmAccount = null;
+    const intentKey = pendingIntentKey(p);
+    /* Held intent reopened with a confirmed session (refresh / new
+       page): prompt for that exact account, execute nothing yet. */
+    const bootMe = p ? confirmedUser() : null;
+    if (bootMe) {
+      confirmAccount = bootMe.login;
+      const hintLogin = p.holdHint || authHint?.login || null;
+      el.querySelector(".auth-retry-text").textContent =
+        hintLogin && hintLogin.toLowerCase() !== bootMe.login.toLowerCase() ?
+          T.authAccountChanged(bootMe.login) : T.authHeldConfirm(bootMe.login);
+      retryBtn.textContent = T.authConfirmAction;
+    }
     cancelBtn.addEventListener("click", () => {
       if (done) return;
       cancelled = true; clearPending(); el.remove();
@@ -11925,6 +11974,8 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
     retryBtn.addEventListener("click", async () => {
       if (busy || done) return; /* double-tap never double-executes */
       busy = true; retryBtn.disabled = true; retryBtn.setAttribute("aria-busy", "true");
+      const verdictSeqBefore = auth.verdictSeq || 0;
+      const expectedAccount = confirmAccount;
       /* force: manual retry revalidates now, never sits out the
          60s failure cooldown or a stale in-flight verdict */
       await loadAuth(true).catch(() => {});
@@ -11934,17 +11985,27 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
         done = true; clearPending(); el.remove(); return;
       }
       if (document.hidden) return; /* background late result: wait for a foreground retry */
+      /* Intent superseded/cleared elsewhere (another page): this
+         prompt no longer owns it; write nothing, keep the newer one. */
+      if (p && pendingIntentKey(readPending()) !== intentKey) {
+        done = true; el.remove(); return;
+      }
       const me = confirmedUser();
-      if (!me && auth.state !== "ready") return; /* still unknown: keep intent + notice */
-      if (!me) { /* confirmed signed out is a verdict, not a failure */
+      const verdict = auth.verdict;
+      const decision = authRetryDecision({
+        fresh: !!(verdict && verdict.seq > verdictSeqBefore && verdict.ok),
+        verdictLogin: verdict?.login || null,
+        meLogin: me?.login || null,
+        expectedAccount,
+        hintLogin: p?.holdHint || authHint?.login || null,
+        writeType: !!(p && (p.type === "star" || p.type === "follow")),
+      });
+      if (decision === "hold") return; /* this request did not confirm: keep intent + notice */
+      if (decision === "signed-out") { /* fresh verdict: signed out, not a failure */
         done = true; clearPending(); el.remove(); toast(T.authErr); return;
       }
-      /* account changed since the cached hint: never replay a
-         write under a different account without explicit confirm */
-      const hintLogin = authHint?.login || null;
-      if (p && (p.type === "star" || p.type === "follow") && hintLogin &&
-          hintLogin.toLowerCase() !== me.login.toLowerCase() &&
-          confirmAccount !== me.login) {
+      if (decision === "reconfirm") { /* account differs from hint or
+         from the account this prompt named: re-prompt, zero writes */
         confirmAccount = me.login;
         el.querySelector(".auth-retry-text").textContent = T.authAccountChanged(me.login);
         retryBtn.textContent = T.authConfirmAction;
@@ -11958,7 +12019,9 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
   }
   const identityUnknown = auth.state !== "ready" && authParam !== "error" && authParam !== "soon";
   if (pending && PENDING_RESUME[pending.type]) {
-    if (identityUnknown && AUTH_GATED.includes(pending.type) &&
+    if ((identityUnknown ||
+         pendingNeedsConfirm(pending, AUTH_GATED.includes(pending.type))) &&
+        AUTH_GATED.includes(pending.type) &&
         !userMoved() && routeMatchesPending(pending)) {
       /* keep the list/card, hold the intent, say it has not run */
       if (pending.type === "star" || pending.type === "fork")
