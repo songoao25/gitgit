@@ -11,17 +11,22 @@ name = "gitgit-feed"
 main = "src/index.js"
 compatibility_date = "2026-12-21"
 
+# Route only the /feed.json path of the Pages custom domain. Everything
+# else on gitgit.songsong.win keeps flowing to the Pages project, so a
+# Worker fault here can only affect the feed, never the site. Do NOT
+# touch other routes or any DNS record.
+# Trailing `*` is required so the pattern also matches URLs with a
+# query string (`/feed.json?_patrol=…`) — route matching covers the
+# full URL including the query, and a bare `feed.json` pattern does not
+# match `feed.json?x=1` (see Workers routing docs "Matching behavior").
+routes = [
+  { pattern = "gitgit.songsong.win/feed.json*", zone_name = "songsong.win" }
+]
+
 # KV namespace holding the published pool. Create once:
 #   wrangler kv namespace create gitgit-feed
 # then paste its id here AND set the same id as CF_FEED_KV_NAMESPACE_ID
 # for .github/workflows/feed.yml (publish step) / scripts/publish-feed-kv.mjs.
 [[kv_namespaces]]
 binding = "FEED_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
-
-# Route only the /feed.json path of the Pages custom domain. Everything
-# else on gitgit.songsong.win keeps flowing to the Pages project, so a
-# Worker fault here can only affect the feed, never the site.
-routes = [
-  { pattern = "gitgit.songsong.win/feed.json", zone_name = "songsong.win" }
-]
+id = "f8bff1911ade486eac4005a779c1ff4f"
