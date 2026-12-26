@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v385 · 2026-12-27
+
+一、卡片标签清理，去掉重复的实时与更新标签；实时项目恢复 README 演示媒体；右上角头像与搜索同大。
+二、Card labels cleaned up; live repos restore README demo media; avatar and search circles match.
+
 ### v384 · 2026-12-27
 
 一、更新微信群二维码（1月3日前有效），下载页新增微信支付捐赠码；支付宝口令捐赠发邮件到 eason@songsong.win。
