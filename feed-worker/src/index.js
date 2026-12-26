@@ -263,8 +263,8 @@ export async function harvestStep(env, meta, prevRows, now = Date.now()) {
     if (!it || it.id == null || !it.full_name) continue;
     /* quality gate: low-fork/empty-description new repos are mostly
        auto-generated noise; keep the pull-refresh stream worth reading */
-    if ((Number(it.stars) || 0) < 80 || (Number(it.forks) || 0) < 5 ||
-        !it.description || String(it.description).trim().length < 12) continue;
+    if ((Number(it.stars) || 0) < 300 || (Number(it.forks) || 0) < 20 ||
+        !it.description || String(it.description).trim().length < 20) continue;
     if (newItems.some((x) => String(x.id) === key || x.full_name === it.full_name)) continue;
     newItems.push(it);
   }
