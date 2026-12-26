@@ -1,0 +1,27 @@
+# gitgit-feed Worker — same-origin /feed.json publisher.
+
+# One-time deploy (code deploys manually, like the main site; the DATA
+# publishes automatically every 15min from .github/workflows/feed.yml):
+#   cd feed-worker && wrangler deploy
+# Requires CLOUDFLARE_API_TOKEN (Workers Scripts:Edit + Routes:Edit) or
+# an interactive `wrangler login`. Re-run only when this Worker code
+# changes — feed data does NOT redeploy through here.
+
+name = "gitgit-feed"
+main = "src/index.js"
+compatibility_date = "2026-12-21"
+
+# KV namespace holding the published pool. Create once:
+#   wrangler kv namespace create gitgit-feed
+# then paste its id here AND set the same id as CF_FEED_KV_NAMESPACE_ID
+# for .github/workflows/feed.yml (publish step) / scripts/publish-feed-kv.mjs.
+[[kv_namespaces]]
+binding = "FEED_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Route only the /feed.json path of the Pages custom domain. Everything
+# else on gitgit.songsong.win keeps flowing to the Pages project, so a
+# Worker fault here can only affect the feed, never the site.
+routes = [
+  { pattern = "gitgit.songsong.win/feed.json", zone_name = "songsong.win" }
+]
