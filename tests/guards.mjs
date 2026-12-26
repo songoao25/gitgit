@@ -40,7 +40,7 @@ check("android download entry visible", app.includes("apk-download") && app.incl
 // Single-process SourceTextModule when deploy passes
 // --experimental-vm-modules; parallel node --check fallback.
 {
-  const files = ["site/app.js", "site/sw.js", "site/qr.js", "site/core-worker.js"];
+  const files = ["site/app.js", "site/feed-v1.js", "site/sw.js", "site/qr.js", "site/core-worker.js"];
   const walk = (d) => { for (const e of readdirSync(new URL("../" + d, import.meta.url), { withFileTypes: true })) {
     if (e.isDirectory()) walk(d + "/" + e.name);
     else if (e.name.endsWith(".js")) files.push(d + "/" + e.name); } };
