@@ -5477,6 +5477,7 @@ async function loadFeed(reset, opts = {}) {
     let items;
     let v1HeadCount = 0;
     let supplementFailed = false;
+    let liveRateLimited = false, liveRetryAfter = 0;
     if (chan === "gitcode") {
       /* v304 GitCode channel is a swipe feed like every other
          partition (was a row list); cards are source-labelled
@@ -5545,10 +5546,10 @@ async function loadFeed(reset, opts = {}) {
         Promise.resolve(p).catch(() => fallback),
         new Promise((r) => setTimeout(() => r(fallback), ms))]);
       const newsP = chan === "recommend" ? loadNews() : null;
-      /* v371 initial/reload also draws the next discovery page, so a browser
-         refresh (F5) surfaces new projects instead of replaying the old pool. */
-      const bootDiscP = reset && !opts.refreshReceipt
-        ? discoveryBatch(chan, NEW_DRAIN_MAX, 1800) : null;
+      /* v367 internet mode: initial/reload pulls a live page straight from
+         GitHub, so F5 reflects GitHub's current state instead of a stock pool. */
+      const bootLiveP = reset && !opts.refreshReceipt
+        ? livePullBatch(chan, NEW_DRAIN_MAX, 3200, { proxyFirst: netRoutePref() === "cn" }) : null;
       await loadFeedPool();
       if (auth.state !== "ready")
         await raceMs(ensureAuth(), 1500, null);
@@ -5559,12 +5560,12 @@ async function loadFeed(reset, opts = {}) {
         items = [pagerHead,
           ...items.filter((x) => x.full_name !== pagerHead.full_name)];
       }
-      if (bootDiscP && !pagerHead) {
-        const bd = await bootDiscP;
+      if (bootLiveP && !pagerHead) {
+        const bl = await bootLiveP;
         if (bailIfStale()) return;
-        if (bd && bd.items && bd.items.length) {
-          v1MergeIntoPool(bd.items);
-          const head = bd.items.slice(0, NEW_DRAIN_MAX);
+        if (bl && bl.items && bl.items.length) {
+          v1MergeIntoPool(bl.items);
+          const head = bl.items.slice(0, NEW_DRAIN_MAX);
           const names = new Set(head.map((x) => x.full_name));
           items = [...head, ...items.filter((x) => !names.has(x.full_name))];
         }
@@ -5600,13 +5601,18 @@ async function loadFeed(reset, opts = {}) {
             const deltaN = v1FilterForChannel(v1New, chan).slice(0, NEW_DRAIN_MAX).length;
             const need = Math.max(0, NEW_DRAIN_MAX - deltaN);
             if (need > 0) {
-              const dr = await discoveryBatch(chan, need, 3500);
+              /* v367 internet mode: pull live from GitHub on every refresh;
+                 never replay a preloaded corpus as the refresh result. */
+              const dr = await livePullBatch(chan, need, 4800, { proxyFirst: netRoutePref() === "cn" });
               if (bailIfStale()) return;
               if (dr && dr.items && dr.items.length) {
                 v1Disc = dr.items;
                 v1MergeIntoPool(v1Disc);
               }
-              if (!dr || !dr.ok) v1DiscFailed = true;
+              if (!dr || !dr.ok || !(dr.items && dr.items.length)) {
+                v1DiscFailed = true;
+                if (dr && dr.rateLimited) { liveRateLimited = true; liveRetryAfter = dr.retryAfterSec || 30; }
+              }
             }
           }
         } else {
@@ -5725,10 +5731,10 @@ async function loadFeed(reset, opts = {}) {
           }
         }
       }
-      /* v371 infinite swipe: once the local pool queue runs low, append the
-         next discovery page so the feed never dead-ends at the static pool. */
+      /* v367 internet mode: at the end of the local pool, pull the next live
+         GitHub page; the stream never dead-ends in a static stock. */
       if (!reset && items.length < 12) {
-        const dr = await discoveryBatch(chan, 12 - items.length, 2200);
+        const dr = await livePullBatch(chan, 12 - items.length, 3600, { queueFirst: true, proxyFirst: netRoutePref() === "cn" });
         if (bailIfStale()) return;
         if (dr && dr.items && dr.items.length) {
           v1MergeIntoPool(dr.items);
@@ -5738,7 +5744,9 @@ async function loadFeed(reset, opts = {}) {
             have.add(it.full_name); items.push(it);
             if (items.length >= 12) break;
           }
-          if (dr.next != null) discHasMore = true;
+          discHasMore = true;
+        } else if (dr && dr.rateLimited) {
+          liveRateLimited = true; liveRetryAfter = dr.retryAfterSec || 30;
         }
       }
       page += 1;
@@ -5772,7 +5780,12 @@ async function loadFeed(reset, opts = {}) {
     /* v302 receipt only after a user refresh has rendered */
     if (reset && loadOk && opts.refreshReceipt && !stale()) {
       if (supplementFailed) {
-        if (opts.refreshReceipt === "always") toast(T.refreshFail);
+        if (opts.refreshReceipt === "always") {
+          if (liveRateLimited) toast(LANG === "zh"
+            ? `GitHub 搜索限流了，约 ${liveRetryAfter || 30} 秒后再拉一次`
+            : `GitHub search is rate-limited — pull again in ${liveRetryAfter || 30}s`);
+          else toast(T.refreshFail);
+        }
       } else {
         showRefreshNotice(drainedNew + v1HeadCount, opts.refreshReceipt);
       }
@@ -12235,65 +12248,31 @@ function v1FilterForChannel(items, chan) {
   }
   return out;
 }
-/* v371 pull-to-refresh / infinite-scroll discovery cursor. Each page comes
-   from the server's growing live GitHub discovery corpus; the cursor makes
-   repeated pulls walk to fresh projects and survives browser reloads. */
-const DISC_CURSOR_KEY = "gitgit:feedDiscoveryV1";
-function discCursorRead(chan) {
+/* v367 internet-mode bridge: the live engine fetches GitHub per user pull;
+   this helper applies feed filters/exclusions and reports rate-limit state. */
+async function livePullBatch(chan, limit, timeoutMs = 4800, opts = {}) {
+  const api = window.GitGitLiveFeed;
+  if (!api || typeof api.pull !== "function") return { ok: false, items: [], error: "unavailable" };
+  let r = null;
   try {
-    const raw = localStorage.getItem(DISC_CURSOR_KEY);
-    if (!raw) return null;
-    const m = JSON.parse(raw);
-    const v = m && m[String(chan)];
-    return Number.isSafeInteger(v) && v > 0 ? v : null;
-  } catch { return null; }
-}
-function discCursorWrite(chan, before) {
-  try {
-    const raw = localStorage.getItem(DISC_CURSOR_KEY);
-    let m = raw ? JSON.parse(raw) : {};
-    if (!m || typeof m !== "object" || Array.isArray(m)) m = {};
-    if (before == null) delete m[String(chan)];
-    else m[String(chan)] = before;
-    localStorage.setItem(DISC_CURSOR_KEY, JSON.stringify(m));
-  } catch { /* private mode: cursor lives for this page only */ }
-}
-async function discoveryBatch(chan, limit, timeoutMs = 2200) {
-  const api = window.GitGitFeedV1;
-  if (!api || typeof api.fetchMore !== "function" || !(limit > 0))
-    return { ok: false, items: [], next: null };
-  let before = discCursorRead(chan);
-  let wrapped = before == null;
-  let attempts = 0;
-  const out = [];
-  const seen = new Set();
-  while (out.length < limit && attempts < 5) {
-    attempts++;
-    let r = null;
+    r = await api.pull({ channel: chan, limit, timeoutMs,
+      queueFirst: !!opts.queueFirst, proxyFirst: !!opts.proxyFirst });
+  } catch { r = null; }
+  if (!r) return { ok: false, items: [], error: "network" };
+  let items = v1FilterForChannel(Array.isArray(r.items) ? r.items : [], chan);
+  if (!items.length && r.ok) {
+    /* everything in that page was already on screen: take one more live pull */
     try {
-      r = await api.fetchMore({ channel: chan, limit: Math.max(1, limit - out.length), before, timeoutMs });
-    } catch { r = null; }
-    if (!r || !r.ok) {
-      return { ok: out.length > 0, failed: out.length === 0, items: out, next: before };
-    }
-    const raw = Array.isArray(r.items) ? r.items : [];
-    const usable = v1FilterForChannel(raw, chan);
-    for (const it of usable) {
-      if (out.length >= limit) break;
-      if (seen.has(it.full_name)) continue;
-      seen.add(it.full_name); out.push(it);
-    }
-    const nb = Number.isSafeInteger(r.next_before) && r.next_before > 0 ? r.next_before : null;
-    if (nb == null) {
-      discCursorWrite(chan, null);
-      if (!wrapped) { wrapped = true; before = null; continue; }
-      before = null;
-      break;
-    }
-    before = nb;
-    discCursorWrite(chan, before);
+      const r2 = await api.pull({ channel: chan, limit, timeoutMs: Math.min(timeoutMs, 3400), proxyFirst: !!opts.proxyFirst });
+      if (r2 && r2.ok) {
+        items = v1FilterForChannel(r2.items || [], chan);
+        if (items.length) return { ok: true, items, rateLimited: !!r2.rateLimited, retryAfterSec: r2.retryAfterSec || 0, source: r2.source };
+        return { ok: false, items: [], rateLimited: !!r2.rateLimited, retryAfterSec: r2.retryAfterSec || 0, error: r2.error || "empty" };
+      }
+    } catch { /* fall through to r's error */ }
   }
-  return { ok: true, items: out, next: before };
+  if (items.length) return { ok: true, items, rateLimited: !!r.rateLimited, retryAfterSec: r.retryAfterSec || 0, source: r.source };
+  return { ok: false, items: [], rateLimited: !!r.rateLimited, retryAfterSec: r.retryAfterSec || 0, error: r.error || "empty" };
 }
 function v1InsertAfterCurrent(items, chan) {
   v1MergeIntoPool(items);
@@ -12399,7 +12378,7 @@ function showRefreshNotice(count, mode) {
   el.querySelector(".refresh-notice-text").textContent = count > 0
     ? (LANG === "zh" ? `为你更新了 ${count} 个新项目`
        : `${count} new project${count === 1 ? "" : "s"} for you`)
-    : (LANG === "zh" ? "已是最新" : "You're up to date");
+    : (LANG === "zh" ? "这次没拉到新项目，再刷一次" : "Nothing new this pull — pull again");
   el.hidden = false;
   requestAnimationFrame(() => el.classList.add("show"));
   clearTimeout(refreshNoticeTimer); clearTimeout(refreshNoticeHideTimer);

@@ -9,7 +9,7 @@
 # v244: Early Hints (103) preloads — CF sends these before the HTML
 # body on a slow link, so pool/app/css start one round trip earlier.
 /
-  Link: </feed.json>; rel=preload; as=fetch; crossorigin=anonymous, </app.js?v=366>; rel=preload; as=script, </styles.css?v=366>; rel=preload; as=style
+  Link: </feed.json>; rel=preload; as=fetch; crossorigin=anonymous, </app.js?v=367>; rel=preload; as=script, </styles.css?v=367>; rel=preload; as=style
 
 /styles.css
   Cache-Control: public, max-age=31536000, immutable

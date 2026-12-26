@@ -702,6 +702,60 @@ async function handleV1(request, env) {
   } });
 }
 
+/* On-demand GitHub search proxy for the client's live pull engine. The
+   browser calls api.github.com directly first (per-user quota); when that is
+   blocked or rate-limited it retries the same query here. No storage, no
+   preloaded corpus: every request fetches GitHub live. */
+export function parseLive(url) {
+  const allowed = new Set(["q", "sort", "order", "per_page", "page"]);
+  for (const k of url.searchParams.keys()) if (!allowed.has(k)) return { ok: false };
+  const q = String(url.searchParams.get("q") || "").trim();
+  if (!q || q.length > 300 || /[\u0000-\u001f\u007f]/.test(q)) return { ok: false };
+  const sort = url.searchParams.get("sort") || "stars";
+  if (!["stars", "forks", "updated"].includes(sort)) return { ok: false };
+  const order = url.searchParams.get("order") || "desc";
+  if (!["desc", "asc"].includes(order)) return { ok: false };
+  const perPage = Number(url.searchParams.get("per_page") || 50);
+  if (!Number.isInteger(perPage) || perPage < 1 || perPage > 100) return { ok: false };
+  const page = Number(url.searchParams.get("page") || 1);
+  if (!Number.isInteger(page) || page < 1 || page > 10) return { ok: false };
+  return { ok: true, q, sort, order, per_page: perPage, page };
+}
+
+async function handleLive(request, env) {
+  if (!sameOriginish(request)) return json({ error: "cross-origin" }, 403);
+  const parsed = parseLive(new URL(request.url));
+  if (!parsed.ok) return json({ error: "bad param" }, 400);
+  const headers = { "User-Agent": "gitgit-feed/1.0", "Accept": "application/vnd.github+json" };
+  if (env.GITHUB_TOKEN) headers.Authorization = "Bearer " + env.GITHUB_TOKEN;
+  let res;
+  try {
+    const params = new URLSearchParams({ q: parsed.q, sort: parsed.sort, order: parsed.order,
+      per_page: String(parsed.per_page), page: String(parsed.page) });
+    res = await fetch("https://api.github.com/search/repositories?" + params, {
+      headers, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+  } catch {
+    return json({ error: "upstream unreachable" }, 502);
+  }
+  if (!res.ok) {
+    if (res.status === 403 || res.status === 429) {
+      const extra = {};
+      for (const h of ["x-ratelimit-remaining", "x-ratelimit-reset", "retry-after"]) {
+        const v = res.headers.get(h);
+        if (v != null) extra[h] = v;
+      }
+      return json({ error: "rate_limited", status: res.status }, 429, extra);
+    }
+    return json({ error: "github upstream " + res.status }, 502);
+  }
+  let data = null;
+  try { data = await res.json(); } catch { data = null; }
+  if (!data || !Array.isArray(data.items)) return json({ error: "bad upstream payload" }, 502);
+  return json({ items: data.items, total_count: Number(data.total_count) || 0,
+    incomplete_results: !!data.incomplete_results }, 200, { "cache-control": "no-store" });
+}
+
 async function handleMore(url, env) {
   const parsed = parseMore(url);
   if (!parsed.ok) return json({ error: "bad param" }, 400);
@@ -808,6 +862,7 @@ export default {
     }
     if (url.pathname === "/feed.json") return handleFeed(request, env);
     if (url.pathname === "/api/fresh") return handleFresh(request, env);
+    if (url.pathname === "/api/feed/v1/live") return handleLive(request, env);
     if (url.pathname === "/api/feed/v1") {
       if (url.searchParams.get("more") === "1") return handleMore(url, env);
       return handleV1(request, env);

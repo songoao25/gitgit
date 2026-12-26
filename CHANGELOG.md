@@ -4,10 +4,10 @@
 
 ## 网页版 / Web
 
-### v366 · 2026-12-26
+### v367 · 2026-12-26
 
-一、刷新就能带回新项目：下拉或点当前频道会从实时发现池取下一批新项目，连续刷新每次都是新的；旧内容不再反复回放，刷到池尾会继续加载，不再停在 420 条静态池；新项目仍会自动进入未读区。
-二、Pull-to-refresh now brings new projects: each pull or active-channel tap loads the next batch from the live discovery corpus, so repeated refreshes keep surfacing new repos; old items are not replayed, and the feed keeps loading past the 420-item static pool; realtime arrivals still join automatically.
+一、互联网模式：下拉刷新、点当前频道或重载时，直接实时向 GitHub 搜索拉取下一批新项目；一批看完自动翻页/换查询，不是预先存好的有限库存，可以一直拉一直看；旧池只作失败/离线兜底，不再用「已是最新」挡刷新。
+二、Internet mode: pull-to-refresh, active-channel tap and reload fetch the next batch straight from GitHub search live; when a page is used up it advances pages/queries, so the stream is not a finite preloaded stock and keeps going; the old pool is only an offline/error fallback, never an "up to date" dead end.
 
 ### v363 · 2026-12-26
 

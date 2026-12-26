@@ -1,6 +1,6 @@
 // Feed v1 Worker contract + failure semantics (isolated D1/KV/upstream mocks).
 // Run: node tests/feed-v1.mjs
-import worker, { sync, parseSince, parseMore, hashStr, makeFreshItems, harvestStep, harvestQueriesFor } from "../feed-worker/src/index.js";
+import worker, { sync, parseSince, parseMore, parseLive, hashStr, makeFreshItems, harvestStep, harvestQueriesFor } from "../feed-worker/src/index.js";
 
 let pass = 0, fail = 0;
 const check = (name, ok, extra = "") => {
@@ -333,6 +333,19 @@ const impb = await imp2.json();
 check("discovery import inserts normalized item", imp2.status === 200 && impb.ok && impb.inserted === 1 && env._discovery.length === 2, JSON.stringify(impb));
 const more2 = await (await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1?more=1&channel=recommend&limit=1&before=999"), env)).json();
 check("?more&before pages to older discovery", more2.items.length === 1 && more2.items[0].id === 998, JSON.stringify(more2.items?.map((i) => i.id)));
+
+/* 15. on-demand live GitHub proxy (internet mode fallback / per-user pulls) */
+check("parseLive validates query params", parseLive(new URL("https://x/?q=stars:%3E10&sort=updated&page=2&per_page=100")).ok && !parseLive(new URL("https://x/?q=")).ok && !parseLive(new URL("https://x/?q=x&page=11")).ok && !parseLive(new URL("https://x/?q=x&bad=1")).ok && !parseLive(new URL("https://x/?q=x&sort=wat")).ok);
+state.failSearch = false; state.created = [{ ...rawRepo(777), forks_count: 20 }];
+const liveRes = await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1/live?q=created%3A%3E2026-12-25%20stars%3A%3E10&per_page=5&page=1"), env);
+const liveBody = await liveRes.json();
+check("live proxy fetches GitHub on demand", liveRes.status === 200 && Array.isArray(liveBody.items) && liveBody.items.some((x) => x.id === 777) && liveRes.headers.get("cache-control") === "no-store", JSON.stringify({ st: liveRes.status, n: liveBody.items?.length }));
+check("live proxy rejects missing/bad q with 400", (await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1/live?per_page=5"), env)).status === 400);
+state.failSearch = true;
+const live429 = await worker.fetch(new Request("https://gitgit.songsong.win/api/feed/v1/live?q=stars%3A%3E10"), env);
+const live429b = await live429.json();
+check("live proxy relays GitHub 429 without masking", live429.status === 429 && live429b.error === "rate_limited", JSON.stringify({ st: live429.status, b: live429b }));
+state.failSearch = false;
 
 console.log((fail ? "feed-v1: " + fail + " FAIL, " : "feed-v1: ") + pass + " PASS");
 process.exit(fail ? 1 : 0);

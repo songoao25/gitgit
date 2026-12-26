@@ -8377,3 +8377,5 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 /* v365 Feed v1 refresh UX: already-delivered fresh projects stay at head; up-to-date copy. */
 
 /* v366 pull-to-refresh discovery stream: each pull loads a new page of projects. */
+
+/* v367 internet mode: each pull fetches live GitHub search; no prestocked feed. */
