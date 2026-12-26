@@ -169,6 +169,16 @@ final class BackNavigation {
         return classify(url, null, oauthOrigins) == PageKind.OAUTH;
     }
 
+    /**
+     * Unified busy gate for a new Back press: queue whenever an async web
+     * handler is in flight OR a prior GO_BACK/LOAD_HOME/load is navigating.
+     * A press must never dispatch against the old or half-loaded document.
+     */
+    static boolean shouldQueueBackPress(boolean inFlight, boolean loadingMainFrame,
+            boolean navPending) {
+        return inFlight || loadingMainFrame || navPending;
+    }
+
     /** Initial decision for a back press, before any JavaScript runs. */
     static Decision decide(String currentUrl, List<Origin> appOrigins,
             List<Origin> oauthOrigins, boolean canGoBack, String previousUrl) {

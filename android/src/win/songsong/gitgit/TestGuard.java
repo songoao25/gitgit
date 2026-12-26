@@ -10,6 +10,8 @@ package win.songsong.gitgit;
  * branches are dead code.
  */
 final class TestGuard {
+    private static volatile boolean isolationFailed = false;
+
     private TestGuard() {}
 
     static boolean active() { return BuildMode.TEST; }
@@ -19,11 +21,30 @@ final class TestGuard {
         if (BuildMode.TEST) System.out.println("GITGITDBG " + message);
     }
 
+    /**
+     * Fail closed when a test-only isolation mechanism cannot be installed
+     * (for example ServiceWorker request interception failed to register, or
+     * a blocked response could not be constructed). No page may be loaded
+     * afterwards: without the guard the renderer could reach non-fixture hosts.
+     */
+    static void noteIsolationFailure(String reason) {
+        isolationFailed = true;
+        log("isolationFailed " + reason);
+    }
+
+    static boolean isolationFailed() { return isolationFailed; }
+
     /** Browser / market / mail / system-settings hand-offs are disabled. */
     static boolean blocksExternalIntents() { return BuildMode.TEST; }
 
     /** Update checks/downloads are disabled (all URLs point at production). */
     static boolean blocksUpdateAndDownloads() { return BuildMode.TEST; }
+
+    /** Test builds never open the system file chooser. */
+    static boolean blocksFileChooser() { return BuildMode.TEST; }
+
+    /** Test builds never write posters into public Pictures. */
+    static boolean blocksMediaSave() { return BuildMode.TEST; }
 
     /**
      * Network allow-list for a test build: only the explicitly configured

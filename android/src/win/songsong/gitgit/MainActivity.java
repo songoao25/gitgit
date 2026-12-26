@@ -40,7 +40,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONObject;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * gitgit Android shell: a fullscreen WebView over https://gitgit.songsong.win.
@@ -91,7 +93,8 @@ public class MainActivity extends Activity {
     /* v307: explicit origin policy + back-callback generation tracking.
        Test builds use isolated fixture origins only (see OriginPolicy). */
     private OriginPolicy policy;
-    private long documentEpoch = 0;
+    private volatile long documentEpoch = 0;
+    private volatile long bridgeEpoch = 0;
     private long backRequestSeq = 0;
     private long backRequestInFlight = 0; /* 0 = no async back pending */
     private boolean backRequestQueued = false;
@@ -99,6 +102,20 @@ public class MainActivity extends Activity {
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private Runnable pendingBackTimeout;
     private volatile boolean loadingMainFrame = false;
+    /* v309: bridge trust boundary. The JavascriptInterface is attached only
+       while the main document is an allow-listed app page; each bridge call is
+       bound to the WebView instance and bridge epoch that invoked it. */
+    private Object bridgeObject;
+    private volatile boolean bridgeAttached = false;
+    private volatile String bridgeToken = null;
+    private volatile boolean bridgeFacadeInstalled = false;
+    private long settingsOwnerInstance = 0;
+    private long settingsEpoch = -1;
+    private long fileChooserOwnerInstance = 0;
+    private long fileChooserEpoch = -1;
+    private long webInstanceSeq = 0;
+    private long currentWebInstanceId = 0;
+    private volatile String mainFrameUrl;
 
     private boolean systemDark() {
         return (getResources().getConfiguration().uiMode
@@ -186,10 +203,18 @@ public class MainActivity extends Activity {
         try {
             web = createWebView();
         } catch (Throwable e) {
+            if (TestGuard.isolationFailed()) {
+                /* Fail closed: without the test network guard no page may load. */
+                showError(t("内测构建隔离初始化失败，已停止加载。",
+                        "Test build isolation failed to initialise; loading stopped."));
+                web = null;
+                return;
+            }
             /* WebView provider disabled/updating/missing on some OEM
                builds: show the retry surface instead of flash-closing. */
             showError(t("这台手机的浏览器内核暂时不可用，更新 Android System WebView 后再打开 gitgit。",
                     "This phone's browser engine is unavailable. Update Android System WebView, then reopen gitgit."));
+            web = null;
             return;
         }
         root.addView(web, 0, new FrameLayout.LayoutParams(
@@ -220,10 +245,16 @@ public class MainActivity extends Activity {
             catch (Throwable ignored) { restored = false; }
         }
         if (start != null) {
+            mainFrameUrl = start;
+            syncBridgeForUrl(web, start);
+            invalidateBridgeDocument();
             web.loadUrl(start);
         } else if (!restored) {
             if (policy.isTest()) {
-                web.loadUrl(policy.homeUrl());
+                mainFrameUrl = policy.homeUrl();
+                syncBridgeForUrl(web, mainFrameUrl);
+                invalidateBridgeDocument();
+                web.loadUrl(mainFrameUrl);
             } else {
                 String origin = HOME;
                 try {
@@ -242,6 +273,9 @@ public class MainActivity extends Activity {
                             > 7L * 24 * 3600000) origin = HOME;
                 } catch (Throwable ignored) {}
                 if (MIRROR.equals(origin)) mirrorTried = true;
+                mainFrameUrl = origin;
+                syncBridgeForUrl(web, origin);
+                invalidateBridgeDocument();
                 web.loadUrl(origin);
                 /* v293: race both own origins in the background (public
                    app-version.json only, no cookies/tokens). First paint
@@ -251,6 +285,16 @@ public class MainActivity extends Activity {
                 final String loading = origin;
                 safeInit(() -> probeOrigins(loading));
             }
+        } else {
+            /* Restored WebView: never expose the bridge until the restored
+               main URL is known and verified as an app origin. */
+            String restoredUrl = null;
+            if (savedInstanceState != null) {
+                restoredUrl = savedInstanceState.getString("gitgit.mainUrl");
+            }
+            if (restoredUrl == null) restoredUrl = currentUrlOrNull(web);
+            mainFrameUrl = restoredUrl;
+            syncBridgeForUrl(web, restoredUrl);
         }
         /* Kernel prompt + update check run from onResume: showing a
            dialog before the activity is resumed is a BadToken crash
@@ -305,6 +349,7 @@ public class MainActivity extends Activity {
         if (w == null || policy == null) return false;
         try {
             String url = w.getUrl();
+            if (url == null) url = mainFrameUrl;
             return url != null && policy.isAppPage(url);
         } catch (Throwable t) {
             return false;
@@ -312,32 +357,177 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * JavascriptInterface methods are reachable from every page loaded in the
-     * WebView (including OAuth and external fixture pages). Verify the calling
-     * document's main-frame URL is an app origin before honoring a sensitive
-     * native action. Runs on the UI thread for UI actions; the synchronous
-     * saveImage bridge hops to the UI thread with a bounded wait.
+     * Attach/detach the bridge according to the main document URL. The
+     * interface is only present on allow-listed app documents; OAuth and
+     * external pages cannot call native methods at all.
      */
-    private boolean callerIsAppDocument(String method) {
+    private void syncBridgeForUrl(WebView target, String url) {
+        if (target == null || target != web || bridgeObject == null) return;
+        boolean want = policy != null
+                && BridgePolicy.shouldExpose(url, policy.appOrigins());
+        if (want && !bridgeAttached) {
+            target.addJavascriptInterface(bridgeObject, "GitgitAndroid");
+            bridgeAttached = true;
+            TestGuard.log("bridgeAttached url=" + url);
+        } else if (!want && bridgeAttached) {
+            target.removeJavascriptInterface("GitgitAndroid");
+            bridgeAttached = false;
+            TestGuard.log("bridgeDetached url=" + url);
+        }
+    }
+
+    /** Invalidate any token/facade from the document that is being left. */
+    private void invalidateBridgeDocument() {
+        bridgeEpoch++;
+        bridgeToken = null;
+        bridgeFacadeInstalled = false;
+    }
+
+    private String newBridgeToken() {
+        return java.util.UUID.randomUUID().toString().replace("-", "");
+    }
+
+    private boolean bridgeTokenAllowed(String token, boolean requireToken) {
+        if (requireToken) return BridgePolicy.tokensMatch(token, bridgeToken);
+        /* Tokenless calls exist only for the app's boot theme/language sync
+           before the main-frame facade is installed; sensitive methods always
+           require the token. */
+        return !bridgeFacadeInstalled;
+    }
+
+    private boolean bridgeAllowedOnUi(WebView owner, long instanceId,
+            long requestEpoch, String token, boolean requireToken) {
+        if (owner == null || owner != web || instanceId != currentWebInstanceId) {
+            return false;
+        }
+        if (requestEpoch != bridgeEpoch) return false;
+        if (!isLiveWebView(owner)) return false;
+        if (!isAppDocumentLive()) return false;
+        return bridgeTokenAllowed(token, requireToken);
+    }
+
+    private String bridgeRejectReason(WebView owner, long instanceId,
+            long requestEpoch, String token, boolean requireToken) {
+        if (owner == null || owner != web || instanceId != currentWebInstanceId) {
+            return "stale-webview";
+        }
+        if (requestEpoch != bridgeEpoch) return "stale-epoch";
+        if (!isLiveWebView(owner)) return "not-live";
+        if (!isAppDocumentLive()) return "not-app-document";
+        if (!bridgeTokenAllowed(token, requireToken)) {
+            return requireToken ? "bad-token" : "token-required";
+        }
+        return "ok";
+    }
+
+    /**
+    * Authorize a bridge call against the exact WebView instance and document
+     * generation that invoked it. The interface is removed from non-app
+     * documents, and this check additionally rejects a queued UI action that
+     * was initiated by an old document or a replaced WebView.
+     */
+    private boolean bridgeCallerAllowed(WebView owner, long instanceId,
+            String method, long requestEpoch, String token,
+            boolean requireToken) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            boolean ok = isAppDocumentLive();
-            if (!ok) TestGuard.log("bridgeRejected " + method + " url=" + currentUrlSafe());
+            boolean ok = bridgeAllowedOnUi(owner, instanceId, requestEpoch,
+                    token, requireToken);
+            if (!ok) {
+                TestGuard.log("bridgeRejected " + method + " url="
+                        + currentUrlSafe() + " reason="
+                        + bridgeRejectReason(owner, instanceId, requestEpoch,
+                                token, requireToken));
+            }
             return ok;
         }
         final boolean[] ok = {false};
-        final String[] url = {null};
+        final String[] reason = {"timeout"};
         final java.util.concurrent.CountDownLatch latch =
                 new java.util.concurrent.CountDownLatch(1);
         try {
             runOnUiThread(() -> {
-                ok[0] = isAppDocumentLive();
-                url[0] = currentUrlSafe();
+                ok[0] = bridgeAllowedOnUi(owner, instanceId, requestEpoch,
+                        token, requireToken);
+                reason[0] = ok[0] ? "ok"
+                        : bridgeRejectReason(owner, instanceId, requestEpoch,
+                                token, requireToken);
                 latch.countDown();
             });
             latch.await(500, java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (Throwable ignored) {}
-        if (!ok[0]) TestGuard.log("bridgeRejected " + method + " url=" + url[0]);
+        if (!ok[0]) {
+            TestGuard.log("bridgeRejected " + method + " url="
+                    + currentUrlSafe() + " reason=" + reason[0]);
+        }
         return ok[0];
+    }
+
+    /**
+     * Install the main-frame facade after an allow-listed app document has
+     * finished loading. The facade closes over a random per-document token
+     * that a cross-origin iframe cannot read; the raw bridge object's
+     * sensitive methods require that token, so exposing the object to all
+     * frames does not let a nested untrusted frame trigger native actions.
+     */
+    private void installBridgeFacade(WebView view, String url) {
+        if (view == null || view != web || policy == null
+                || !policy.isAppPage(url)) {
+            return;
+        }
+        final String token = newBridgeToken();
+        final long epoch = bridgeEpoch;
+        bridgeToken = token;
+        bridgeFacadeInstalled = true;
+        StringBuilder allowed = new StringBuilder("[");
+        List<String> origins = policy.appOriginUrls();
+        for (int i = 0; i < origins.size(); i++) {
+            if (i > 0) allowed.append(',');
+            allowed.append(JSONObject.quote(origins.get(i)));
+        }
+        allowed.append(']');
+        String script = "(function(){try{"
+                + "if(!window.GitgitAndroid)return;"
+                + "var raw=window.GitgitAndroid;"
+                + "var token=" + JSONObject.quote(token) + ";"
+                + "var epoch=" + epoch + ";"
+                + "var allowed=" + allowed + ";"
+                + "function ok(){try{return allowed.indexOf(location.origin)>=0"
+                + "&&bridgeDocumentOk();}catch(e){return false;}}"
+                + "function bridgeDocumentOk(){return true;}"
+                + "var f={"
+                + "setTheme:function(d){if(!ok())return;return raw._setTheme(token,epoch,!!d);},"
+                + "setLanguage:function(l){if(!ok())return;return raw._setLanguage(token,epoch,String(l));},"
+                + "openExternal:function(u){if(!ok())return;return raw._openExternal(token,epoch,String(u));},"
+                + "openSettings:function(s){if(!ok())return;return raw._openSettings(token,epoch,String(s));},"
+                + "saveImage:function(d,n){if(!ok())return false;return raw._saveImage(token,epoch,String(d),String(n));}"
+                + "};"
+                + "window.GitgitAndroid=f;"
+                + "window.__gitgitBridgeEpoch=epoch;"
+                + "window.__gitgitBridgeReady=true;"
+                + "}catch(e){}})()";
+        view.evaluateJavascript(script, null);
+        TestGuard.log("bridgeFacadeInstalled epoch=" + epoch);
+    }
+
+    private WebResourceResponse blockedResponse(String reason) {
+        try {
+            return new WebResourceResponse("text/plain", "utf-8", 403, reason,
+                    Collections.singletonMap("Cache-Control", "no-store"),
+                    new java.io.ByteArrayInputStream(new byte[0]));
+        } catch (Throwable t) {
+            TestGuard.log("interceptError " + reason + " " + t);
+            TestGuard.noteIsolationFailure("blockedResponse");
+            try {
+                return new WebResourceResponse("text/plain", "utf-8",
+                        new java.io.ByteArrayInputStream(new byte[0]));
+            } catch (Throwable second) {
+                TestGuard.log("interceptErrorFallback " + second);
+                /* Fail closed: never return null (which would let the request
+                   proceed) for a URL that must be blocked. */
+                throw new IllegalStateException("cannot construct blocking response",
+                        second);
+            }
+        }
     }
 
     /**
@@ -345,19 +535,78 @@ public class MainActivity extends Activity {
      * redirect target, subresource, XHR/fetch) reaches here before the
      * network stack; only configured fixture origins may pass. Production
      * builds never call this (BuildMode.TEST is a compile-time false).
+     * Any unexpected exception still returns a blocking response.
      */
     private WebResourceResponse interceptTestRequest(Uri uri) {
         if (!BuildMode.TEST) return null;
         String url = uri == null ? null : uri.toString();
         if (TestGuard.allowsNetworkUrl(policy, url)) return null;
         TestGuard.log("blockedRequest " + url);
-        try {
-            return new WebResourceResponse("text/plain", "utf-8", 403,
-                    "Blocked by test isolation",
-                    java.util.Collections.singletonMap("Cache-Control", "no-store"),
-                    new java.io.ByteArrayInputStream(new byte[0]));
-        } catch (Throwable t) {
+        return blockedResponse("Blocked by test isolation");
+    }
+
+    /**
+     * While the main document is an app page, the bridge is exposed to every
+     * frame in that WebView. Block non-app subframe document navigations so a
+     * cross-origin iframe cannot inherit the bridge. Cross-origin images,
+     * scripts and fetch/XHR subresources are not affected.
+     */
+    private WebResourceResponse interceptUntrustedFrame(WebView view,
+            WebResourceRequest req) {
+        if (req == null || req.isForMainFrame() || policy == null) return null;
+        String frameUrl = req.getUrl() == null ? null : req.getUrl().toString();
+        String currentMain = mainFrameUrl;
+        if (currentMain == null) currentMain = currentUrlOrNull(view);
+        Map<String, String> headers = null;
+        try { headers = req.getRequestHeaders(); } catch (Throwable ignored) {}
+        if (!BridgePolicy.blocksUntrustedFrame(currentMain, frameUrl,
+                policy.appOrigins(), false, headers)) {
             return null;
+        }
+        TestGuard.log("blockedFrame " + frameUrl + " main=" + currentMain);
+        return blockedResponse("Blocked untrusted frame");
+    }
+
+    /** Production poster save (release builds only; TEST is gated above). */
+    private boolean writePoster(String dataUrl, String name) {
+        try {
+            int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
+            if (comma < 0 || name == null || name.isEmpty()) return false;
+            String b64 = dataUrl.substring(comma + 1);
+            byte[] bytes = android.util.Base64.decode(b64,
+                    android.util.Base64.DEFAULT);
+            String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
+            if (!safe.toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
+                safe = safe + ".png";
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, safe);
+                cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+                cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                        "Pictures/gitgit");
+                Uri uri = getContentResolver().insert(
+                        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) return false;
+                try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+                    if (os == null) return false;
+                    os.write(bytes);
+                }
+                return true;
+            }
+            java.io.File dir = new java.io.File(
+                    android.os.Environment.getExternalStoragePublicDirectory(
+                            android.os.Environment.DIRECTORY_PICTURES), "gitgit");
+            if (!dir.exists() && !dir.mkdirs()) return false;
+            java.io.File out = new java.io.File(dir, safe);
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+                fos.write(bytes);
+            }
+            android.media.MediaScannerConnection.scanFile(
+                    MainActivity.this, new String[]{out.getAbsolutePath()}, null, null);
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -368,12 +617,15 @@ public class MainActivity extends Activity {
                geometry and scroll state and inject a renderer crash. */
             try { WebView.setWebContentsDebuggingEnabled(true); }
             catch (Throwable ignored) {}
-        }
-        WebView w = new WebView(this);
-        if (BuildMode.TEST) {
             /* Requests made by a service worker (fixture SWs included) must
-               go through the same allow-list as page requests. */
+               go through the same allow-list as page requests. Register the
+               client before creating the WebView; if it cannot be installed,
+               fail closed and let onCreate refuse to load any page. */
             try {
+                if (getIntent() != null
+                        && getIntent().getBooleanExtra("gitgit.test.fail.sw", false)) {
+                    throw new IllegalStateException("injected service worker failure");
+                }
                 ServiceWorkerController.getInstance().setServiceWorkerClient(
                         new ServiceWorkerClient() {
                             @Override
@@ -383,10 +635,17 @@ public class MainActivity extends Activity {
                                         request == null ? null : request.getUrl());
                             }
                         });
+                TestGuard.log("serviceWorkerClientRegistered");
             } catch (Throwable t) {
                 TestGuard.log("serviceWorkerClientFailed " + t);
+                TestGuard.noteIsolationFailure("serviceWorkerClient");
+                throw new IllegalStateException("test network isolation unavailable", t);
             }
         }
+        WebView w = new WebView(this);
+        final long ownerInstance = ++webInstanceSeq;
+        currentWebInstanceId = ownerInstance;
+        bridgeAttached = false;
         w.setBackgroundColor(Color.parseColor(shellDark ? "#010409" : "#ffffff"));
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
@@ -419,38 +678,90 @@ public class MainActivity extends Activity {
         String ua = s.getUserAgentString();
         if (ua != null && !ua.contains("gitgit-android"))
             s.setUserAgentString(ua + " gitgit-android");
-        /* v270 theme bridge: the web side reports its resolved theme so
-           the status/nav bars and root padding area match instead of
-           staying black around a light page. */
-        w.addJavascriptInterface(new Object() {
+        /* v309 bridge: attached only for allow-listed app documents (see
+           syncBridgeForUrl). Every call is bound to this WebView instance and
+           bridge epoch; sensitive methods additionally require the random
+           per-document token installed by the main-frame facade. */
+        final WebView owner = w;
+        bridgeObject = new Object() {
+            private boolean allowedBoot(String method, long requestEpoch) {
+                return bridgeCallerAllowed(owner, ownerInstance, method,
+                        requestEpoch, null, false);
+            }
+            private boolean allowedToken(String method, long requestEpoch,
+                    String token) {
+                return bridgeCallerAllowed(owner, ownerInstance, method,
+                        requestEpoch, token, true);
+            }
+            private void applyTheme(final boolean dark) {
+                shellDark = dark; saveShellPrefs(); /* v287 A16 */
+                applyShellTheme(dark);
+            }
+            private void applyLanguage(final String lang) {
+                if ("zh".equals(lang) || "en".equals(lang)
+                        || "system".equals(lang)) {
+                    shellLang = lang; saveShellPrefs();
+                }
+            }
+            /* Legacy/boot theme sync before the facade is installed. After the
+               facade exists, tokenless calls are rejected. */
             @JavascriptInterface
             public void setTheme(final boolean dark) {
+                final long requestEpoch = bridgeEpoch;
                 runOnUiThread(() -> {
-                    if (!callerIsAppDocument("setTheme")) return;
-                    shellDark = dark; saveShellPrefs(); /* v287 A16 */
-                    applyShellTheme(dark);
+                    if (!allowedBoot("setTheme", requestEpoch)) return;
+                    applyTheme(dark);
                 });
             }
-            /* v287 A10: web reports its interface language so shell
-               dialogs/toasts speak the same one. */
             @JavascriptInterface
             public void setLanguage(final String lang) {
+                final long requestEpoch = bridgeEpoch;
                 runOnUiThread(() -> {
-                    if (!callerIsAppDocument("setLanguage")) return;
-                    if ("zh".equals(lang) || "en".equals(lang)
-                            || "system".equals(lang)) {
-                        shellLang = lang; saveShellPrefs();
-                    }
+                    if (!allowedBoot("setLanguage", requestEpoch)) return;
+                    applyLanguage(lang);
                 });
             }
-            /* v287 A18: device-code authorization page must open in
-               the system browser (GitHub blocks embedded sign-in);
-               whitelist is exactly that one page, nothing else. */
+            @JavascriptInterface
+            public void _setTheme(String token, long requestEpoch, boolean dark) {
+                final long epoch = requestEpoch;
+                runOnUiThread(() -> {
+                    if (!allowedToken("setTheme", epoch, token)) return;
+                    applyTheme(dark);
+                });
+            }
+            @JavascriptInterface
+            public void _setLanguage(String token, long requestEpoch, String lang) {
+                final long epoch = requestEpoch;
+                runOnUiThread(() -> {
+                    if (!allowedToken("setLanguage", epoch, token)) return;
+                    applyLanguage(lang);
+                });
+            }
+            /* Tokenless raw methods stay callable only if the page cached an
+               old reference; they reject so untrusted frames cannot use them. */
             @JavascriptInterface
             public void openExternal(final String url) {
+                bridgeCallerAllowed(owner, ownerInstance, "openExternal",
+                        bridgeEpoch, null, true);
+            }
+            @JavascriptInterface
+            public void openSettings(final String stateJson) {
+                bridgeCallerAllowed(owner, ownerInstance, "openSettings",
+                        bridgeEpoch, null, true);
+            }
+            @JavascriptInterface
+            public boolean saveImage(String dataUrl, String name) {
+                bridgeCallerAllowed(owner, ownerInstance, "saveImage",
+                        bridgeEpoch, null, true);
+                return false;
+            }
+            @JavascriptInterface
+            public void _openExternal(String token, long requestEpoch,
+                    final String url) {
+                final long epoch = requestEpoch;
                 runOnUiThread(() -> {
                     try {
-                        if (!callerIsAppDocument("openExternal")) return;
+                        if (!allowedToken("openExternal", epoch, token)) return;
                         if (BuildMode.TEST) {
                             TestGuard.log("blockedExternal " + url);
                             return; /* isolated fixture only */
@@ -464,60 +775,36 @@ public class MainActivity extends Activity {
                     } catch (Throwable ignored) { /* not whitelisted: drop */ }
                 });
             }
-            /* v274: settings/about are a native Android page; the web
-               layer hands a prefs snapshot in and gets the edited
-               snapshot back (applied in onActivityResult). Content
-               surfaces stay the web product as-is. */
             @JavascriptInterface
-            public void openSettings(final String stateJson) {
+            public void _openSettings(String token, long requestEpoch,
+                    final String stateJson) {
+                final long epoch = requestEpoch;
                 runOnUiThread(() -> {
                     try {
-                        if (!callerIsAppDocument("openSettings")) return;
+                        if (!allowedToken("openSettings", epoch, token)) return;
+                        if (BuildMode.TEST) {
+                            TestGuard.log("blockedSettings");
+                            return; /* native settings entry disabled in test builds */
+                        }
+                        settingsOwnerInstance = ownerInstance;
+                        settingsEpoch = epoch;
                         Intent i = new Intent(MainActivity.this, SettingsActivity.class);
                         i.putExtra("state", stateJson);
                         startActivityForResult(i, REQ_SETTINGS);
                     } catch (Throwable ignored) { /* web settings fallback stays */ }
                 });
             }
-            /* v270: poster save. Blob downloads never land in a
-               WebView; the page hands us the PNG and we write it to
-               Pictures/gitgit, returning the truth to the toast. */
             @JavascriptInterface
-            public boolean saveImage(String dataUrl, String name) {
-                try {
-                    if (!callerIsAppDocument("saveImage")) return false;
-                    String b64 = dataUrl.substring(dataUrl.indexOf(',') + 1);
-                    byte[] bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
-                    String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
-                    if (Build.VERSION.SDK_INT >= 29) {
-                        android.content.ContentValues cv = new android.content.ContentValues();
-                        cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, safe);
-                        cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
-                        cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,
-                                "Pictures/gitgit");
-                        Uri uri = getContentResolver().insert(
-                                android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-                        if (uri == null) return false;
-                        try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
-                            if (os == null) return false;
-                            os.write(bytes);
-                        }
-                        return true;
-                    }
-                    java.io.File dir = new java.io.File(
-                            android.os.Environment.getExternalStoragePublicDirectory(
-                                    android.os.Environment.DIRECTORY_PICTURES), "gitgit");
-                    if (!dir.exists() && !dir.mkdirs()) return false;
-                    java.io.File out = new java.io.File(dir, safe);
-                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
-                        fos.write(bytes);
-                    }
-                    android.media.MediaScannerConnection.scanFile(
-                            MainActivity.this, new String[]{out.getAbsolutePath()}, null, null);
-                    return true;
-                } catch (Exception e) { return false; }
+            public boolean _saveImage(String token, long requestEpoch,
+                    String dataUrl, String name) {
+                if (!allowedToken("saveImage", requestEpoch, token)) return false;
+                if (TestGuard.blocksMediaSave()) {
+                    TestGuard.log("blockedSaveImage " + name);
+                    return false; /* never touch public Pictures in test builds */
+                }
+                return writePoster(dataUrl, name);
             }
-        }, "GitgitAndroid");
+        };
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
@@ -562,13 +849,22 @@ public class MainActivity extends Activity {
             @Override
             public boolean onShowFileChooser(WebView view,
                     ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (TestGuard.blocksFileChooser()) {
+                    TestGuard.log("blockedFileChooser");
+                    if (callback != null) callback.onReceiveValue(null);
+                    return true;
+                }
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
                 try {
+                    fileChooserOwnerInstance = currentWebInstanceId;
+                    fileChooserEpoch = bridgeEpoch;
                     startActivityForResult(params.createIntent(), REQ_FILE_CHOOSER);
                     return true;
                 } catch (Exception e) {
                     fileCallback = null;
+                    fileChooserOwnerInstance = 0;
+                    fileChooserEpoch = -1;
                     return false;
                 }
             }
@@ -577,6 +873,9 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(
                     WebView view, WebResourceRequest req) {
+                WebResourceResponse frameBlocked =
+                        interceptUntrustedFrame(view, req);
+                if (frameBlocked != null) return frameBlocked;
                 if (BuildMode.TEST) {
                     return interceptTestRequest(req == null ? null : req.getUrl());
                 }
@@ -598,7 +897,18 @@ public class MainActivity extends Activity {
                 /* A main-frame navigation has started. Bump the document
                    epoch now (before onPageStarted arrives) so an in-flight
                    back callback from the old document cannot be trusted. */
-                if (req.isForMainFrame()) documentEpoch++;
+                if (req.isForMainFrame()) {
+                    documentEpoch++;
+                    invalidateBridgeDocument();
+                    String target = req.getUrl() == null ? null
+                            : req.getUrl().toString();
+                    if (policy != null && target != null
+                            && (policy.isAppPage(target)
+                                || policy.allowsInShell(target))) {
+                        mainFrameUrl = target;
+                        syncBridgeForUrl(view, target);
+                    }
+                }
                 return routeUrl(req.getUrl(), false);
             }
 
@@ -607,9 +917,17 @@ public class MainActivity extends Activity {
                 super.onPageStarted(view, url, favicon);
                 if (view == web) {
                     documentEpoch++;
+                    invalidateBridgeDocument();
                     loadingMainFrame = true;
                     navPending = false;
                     uiHandler.removeCallbacks(clearNavPending);
+                    /* Bounded safety valve for a main-frame load that never
+                       reaches onPageFinished (cancelled/SSL/error/override). */
+                    uiHandler.postDelayed(clearNavPending, 4000);
+                    mainFrameUrl = url;
+                    syncBridgeForUrl(view, url);
+                    TestGuard.log("navStart url=" + url + " epoch="
+                            + documentEpoch);
                 }
                 if (BuildMode.TEST) TestGuard.log("onPageStarted " + url + " epoch=" + documentEpoch);
                 if (url != null && policy != null
@@ -634,6 +952,9 @@ public class MainActivity extends Activity {
                     mainFrameFailed = true;
                     showError(t("打不开 gitgit，检查一下网络再重试。", "Can't open gitgit. Check your connection and retry."));
                 }
+                TestGuard.log("navError code=" + err.getErrorCode()
+                        + " epoch=" + documentEpoch);
+                settleNavigation();
             }
 
             @Override
@@ -648,6 +969,9 @@ public class MainActivity extends Activity {
                     if (tryMirrorOrHome(view, req.getUrl())) return;
                     mainFrameFailed = true;
                     showError(t("服务器暂时没响应，过一会儿再重试。", "The server isn't responding. Try again in a bit."));
+                    TestGuard.log("navHttpError status=" + resp.getStatusCode()
+                            + " epoch=" + documentEpoch);
+                    settleNavigation();
                 }
             }
 
@@ -659,6 +983,8 @@ public class MainActivity extends Activity {
                     mainFrameFailed = true;
                     showError(t("连接不安全，已停止打开。换个网络再试。", "Insecure connection; stopped. Try another network."));
                 }
+                TestGuard.log("navSslError");
+                settleNavigation();
             }
 
             /* v270: a crashed/OOM-killed renderer used to take the
@@ -671,6 +997,7 @@ public class MainActivity extends Activity {
                     /* A pending back callback belongs to the dead renderer;
                        later stale callbacks must not touch the new WebView. */
                     documentEpoch++;
+                    invalidateBridgeDocument();
                     backRequestInFlight = 0;
                     backRequestQueued = false;
                     loadingMainFrame = false;
@@ -678,6 +1005,7 @@ public class MainActivity extends Activity {
                     uiHandler.removeCallbacks(clearNavPending);
                     cancelPendingBackTimeout();
                     mainFrameFailed = false;
+                    TestGuard.log("rendererGone epoch=" + documentEpoch);
                     web = null; /* detach before destroy: stale callbacks see mismatch */
                     root.removeView(view);
                     view.destroy();
@@ -685,7 +1013,11 @@ public class MainActivity extends Activity {
                     root.addView(web, 0, new FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT));
-                    web.loadUrl(resume != null ? resume : policy.homeUrl());
+                    String target = resume != null ? resume : policy.homeUrl();
+                    mainFrameUrl = target;
+                    syncBridgeForUrl(web, target);
+                    invalidateBridgeDocument();
+                    web.loadUrl(target);
                 } catch (Throwable e) {
                     web = null;
                     showError(t("页面暂时打不开，稍后再重试。", "This page can't open right now. Try again later."));
@@ -696,42 +1028,42 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                pageFinished = true;
                 if (view == web) {
-                    loadingMainFrame = false;
-                    navPending = false;
-                    uiHandler.removeCallbacks(clearNavPending);
-                }
-                if (!mainFrameFailed) hideError();
-                /* v270: native insets already pad the root; pin the CSS
-                   safe vars to 0 so a WebView that also reports cutout
-                   env() cannot double the padding. Remember the origin
-                   that worked so mirror users keep their login. */
-                if (url != null && policy != null && policy.isAppPage(url)) {
-                    /* Per-document token: an in-flight back script re-targeted
-                       to a newly committed app document sees a different
-                       token and refuses to run __gitgitNativeBack there. */
-                    view.evaluateJavascript(
-                            "window.__gitgitNativeBackEpoch=" + documentEpoch + ";",
-                            null);
-                    view.evaluateJavascript(
-                        "document.documentElement.style.setProperty('--safe-top','0px');" +
-                        "document.documentElement.style.setProperty('--safe-bottom','0px');" +
-                        "document.documentElement.style.setProperty('--safe-left','0px');" +
-                        "document.documentElement.style.setProperty('--safe-right','0px')", null);
-                    if (!policy.isTest()) {
-                        getSharedPreferences("gitgit", MODE_PRIVATE).edit()
-                            .putString("origin", url.startsWith(MIRROR) ? MIRROR : HOME)
-                            .putLong("originAt", System.currentTimeMillis()).apply();
+                    pageFinished = true;
+                    mainFrameUrl = url;
+                    syncBridgeForUrl(view, url);
+                    if (!mainFrameFailed) hideError();
+                    /* v270: native insets already pad the root; pin the CSS
+                       safe vars to 0 so a WebView that also reports cutout
+                       env() cannot double the padding. Remember the origin
+                       that worked so mirror users keep their login. */
+                    if (url != null && policy != null && policy.isAppPage(url)) {
+                        /* Per-document token: an in-flight back script re-targeted
+                           to a newly committed app document sees a different
+                           token and refuses to run __gitgitNativeBack there. */
+                        view.evaluateJavascript(
+                                "window.__gitgitNativeBackEpoch=" + documentEpoch + ";",
+                                null);
+                        view.evaluateJavascript(
+                            "document.documentElement.style.setProperty('--safe-top','0px');" +
+                            "document.documentElement.style.setProperty('--safe-bottom','0px');" +
+                            "document.documentElement.style.setProperty('--safe-left','0px');" +
+                            "document.documentElement.style.setProperty('--safe-right','0px')", null);
+                        installBridgeFacade(view, url);
+                        if (!policy.isTest()) {
+                            getSharedPreferences("gitgit", MODE_PRIVATE).edit()
+                                .putString("origin", url.startsWith(MIRROR) ? MIRROR : HOME)
+                                .putLong("originAt", System.currentTimeMillis()).apply();
+                        }
                     }
+                    // v238: persist cookies (OAuth state/session) to disk
+                    // immediately; flush only in onPause lost the session
+                    // when the process was killed right after login.
+                    CookieManager.getInstance().flush();
+                    /* A queued back press waits for the navigation it followed
+                       to commit instead of being replayed on the old document. */
+                    settleNavigation();
                 }
-                // v238: persist cookies (OAuth state/session) to disk
-                // immediately; flush only in onPause lost the session
-                // when the process was killed right after login.
-                CookieManager.getInstance().flush();
-                /* A queued back press waits for the navigation it followed
-                   to commit instead of being replayed on the old document. */
-                if (view == web) scheduleQueuedDispatch();
             }
 
             @Override
@@ -739,9 +1071,15 @@ public class MainActivity extends Activity {
                     boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
                 if (view == web) {
-                    navPending = false;
-                    uiHandler.removeCallbacks(clearNavPending);
-                    if (!loadingMainFrame) scheduleQueuedDispatch();
+                    mainFrameUrl = url;
+                    syncBridgeForUrl(view, url);
+                    /* While a main-frame load is still in flight, do not cancel
+                       its safety timer or release a queued Back early. */
+                    if (!loadingMainFrame) {
+                        navPending = false;
+                        uiHandler.removeCallbacks(clearNavPending);
+                        scheduleQueuedDispatch();
+                    }
                 }
             }
         });
@@ -779,8 +1117,11 @@ public class MainActivity extends Activity {
                     && policy != null && policy.allowsInShell(target)) {
                 if (fromMain) return false;
                 if (web != null) {
-                    web.loadUrl(target);
                     markNavPending();
+                    invalidateBridgeDocument();
+                    mainFrameUrl = target;
+                    syncBridgeForUrl(web, target);
+                    web.loadUrl(target);
                 }
                 return true;
             }
@@ -797,8 +1138,11 @@ public class MainActivity extends Activity {
             if (policy != null && policy.allowsInShell(target)) {
                 if (fromMain) return false; /* let the WebView load it natively */
                 if (web != null) {
-                    web.loadUrl(target);
                     markNavPending();
+                    invalidateBridgeDocument();
+                    mainFrameUrl = target;
+                    syncBridgeForUrl(web, target);
+                    web.loadUrl(target);
                 }
                 return true;
             }
@@ -825,6 +1169,10 @@ public class MainActivity extends Activity {
         if (!policy.isAppPage(target)) return false;
         if (!mirrorTried && HOST.equals(url.getHost())) {
             mirrorTried = true;
+            markNavPending();
+            invalidateBridgeDocument();
+            mainFrameUrl = mirrorUrl(url);
+            syncBridgeForUrl(view, mainFrameUrl);
             view.loadUrl(mirrorUrl(url));
             return true;
         }
@@ -832,6 +1180,10 @@ public class MainActivity extends Activity {
            instead of a dead end on the remembered line. */
         if (!homeTried && MIRROR_HOST.equals(url.getHost())) {
             homeTried = true;
+            markNavPending();
+            invalidateBridgeDocument();
+            mainFrameUrl = HOME;
+            syncBridgeForUrl(view, HOME);
             view.loadUrl(HOME);
             return true;
         }
@@ -895,6 +1247,10 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (!pageFinished && web != null) {
                         mainFrameFailed = false;
+                        markNavPending();
+                        invalidateBridgeDocument();
+                        mainFrameUrl = target;
+                        syncBridgeForUrl(web, target);
                         web.loadUrl(target);
                     }
                 });
@@ -964,7 +1320,12 @@ public class MainActivity extends Activity {
             hideError();
             mainFrameFailed = false;
             mirrorTried = false;
-            web.loadUrl(lastUrl != null ? lastUrl : policy.homeUrl());
+            String target = lastUrl != null ? lastUrl : policy.homeUrl();
+            markNavPending();
+            invalidateBridgeDocument();
+            mainFrameUrl = target;
+            syncBridgeForUrl(web, target);
+            web.loadUrl(target);
         });
         errorOverlay.addView(title);
         errorOverlay.addView(errorText);
@@ -1007,7 +1368,12 @@ public class MainActivity extends Activity {
                             hideError();
                             mainFrameFailed = false;
                             mirrorTried = false;
-                            web.loadUrl(lastUrl != null ? lastUrl : policy.homeUrl());
+                            String target = lastUrl != null ? lastUrl : policy.homeUrl();
+                            markNavPending();
+                            invalidateBridgeDocument();
+                            mainFrameUrl = target;
+                            syncBridgeForUrl(web, target);
+                            web.loadUrl(target);
                         }
                     });
                 }
@@ -1059,10 +1425,25 @@ public class MainActivity extends Activity {
     }
 
     private final Runnable clearNavPending = () -> {
+        boolean wasLoading = loadingMainFrame;
+        loadingMainFrame = false;
         navPending = false;
+        if (wasLoading || backRequestQueued) {
+            TestGuard.log("navSafetySettle epoch=" + documentEpoch
+                    + " loading=" + wasLoading
+                    + " queued=" + backRequestQueued);
+        }
         scheduleQueuedDispatch();
     };
     private boolean navPending = false;
+
+    /** A main-frame navigation has committed or terminally failed. */
+    private void settleNavigation() {
+        loadingMainFrame = false;
+        navPending = false;
+        uiHandler.removeCallbacks(clearNavPending);
+        scheduleQueuedDispatch();
+    }
 
     private void markNavPending() {
         navPending = true;
@@ -1085,8 +1466,10 @@ public class MainActivity extends Activity {
             if (backRequestInFlight != 0 || !backRequestQueued) return;
             if (loadingMainFrame || navPending) return;
             backRequestQueued = false;
+            TestGuard.log("backQueuedDispatch epoch=" + documentEpoch
+                    + " url=" + currentUrlSafe());
             dispatchNativeBack();
-        }, 100);
+        }, 50);
     }
 
     private String webBackJs(long expectedEpoch) {
@@ -1105,8 +1488,20 @@ public class MainActivity extends Activity {
             moveTaskToBack(true);
             return;
         }
-        if (backRequestInFlight != 0) {
+        /* One unified busy gate: a press while a JS answer is in flight OR
+           while a previous GO_BACK/LOAD_HOME/load is still navigating must
+           queue, never dispatch against the old/partially loaded document. */
+        if (BackNavigation.shouldQueueBackPress(backRequestInFlight != 0,
+                loadingMainFrame, navPending)) {
             backRequestQueued = true;
+            TestGuard.log("backQueued inFlight=" + backRequestInFlight
+                    + " loading=" + loadingMainFrame
+                    + " navPending=" + navPending
+                    + " epoch=" + documentEpoch);
+            if (loadingMainFrame || navPending) {
+                uiHandler.removeCallbacks(clearNavPending);
+                uiHandler.postDelayed(clearNavPending, 4000);
+            }
             return;
         }
         dispatchNativeBack();
@@ -1246,12 +1641,22 @@ public class MainActivity extends Activity {
             BackNavigation.Decision decision) {
         if (!isLiveWebView(current)) return false;
         if (decision == BackNavigation.Decision.GO_BACK) {
-            current.goBack();
+            String previous = previousPageUrl(current);
             markNavPending();
+            invalidateBridgeDocument();
+            if (previous != null) {
+                mainFrameUrl = previous;
+                syncBridgeForUrl(current, previous);
+            }
+            current.goBack();
             return true;
         } else if (decision == BackNavigation.Decision.LOAD_HOME) {
-            current.loadUrl(policy.homeUrl());
+            String home = policy.homeUrl();
             markNavPending();
+            invalidateBridgeDocument();
+            mainFrameUrl = home;
+            syncBridgeForUrl(current, home);
+            current.loadUrl(home);
             return true;
         } else if (decision == BackNavigation.Decision.ASK_WEB) {
             /* Only reachable if a caller passes ASK_WEB; never run a second
@@ -1407,8 +1812,11 @@ public class MainActivity extends Activity {
             String url = intentUrl(intent);
             if (url != null && web != null) {
                 mainFrameFailed = false;
-                web.loadUrl(url);
                 markNavPending();
+                invalidateBridgeDocument();
+                mainFrameUrl = url;
+                syncBridgeForUrl(web, url);
+                web.loadUrl(url);
             }
         } catch (Throwable ignored) {}
     }
@@ -1421,15 +1829,37 @@ public class MainActivity extends Activity {
                layer in place; feed position/state untouched. */
             try {
                 String json = (data != null) ? data.getStringExtra("state") : null;
-                if (json != null && web != null && isAppDocumentLive()) {
+                boolean sameOwner = web != null
+                        && currentWebInstanceId == settingsOwnerInstance
+                        && bridgeEpoch == settingsEpoch
+                        && isAppDocumentLive();
+                if (!sameOwner) {
+                    TestGuard.log("settingsResultDropped owner="
+                            + settingsOwnerInstance + " current="
+                            + currentWebInstanceId + " epoch="
+                            + settingsEpoch + " currentEpoch=" + bridgeEpoch);
+                } else if (json != null) {
                     web.evaluateJavascript("window.__gitgitApplyNativePrefs && "
                             + "window.__gitgitApplyNativePrefs("
                             + JSONObject.quote(json) + ")", null);
                 }
             } catch (Throwable ignored) {}
+            settingsOwnerInstance = 0;
+            settingsEpoch = -1;
             return;
         }
         if (requestCode == REQ_FILE_CHOOSER && fileCallback != null) {
+            boolean sameOwner = web != null
+                    && currentWebInstanceId == fileChooserOwnerInstance
+                    && bridgeEpoch == fileChooserEpoch;
+            if (!sameOwner) {
+                TestGuard.log("fileChooserResultDropped");
+                try { fileCallback.onReceiveValue(null); } catch (Throwable ignored) {}
+                fileCallback = null;
+                fileChooserOwnerInstance = 0;
+                fileChooserEpoch = -1;
+                return;
+            }
             Uri[] result = null;
             if (resultCode == RESULT_OK && data != null) {
                 if (data.getClipData() != null) {
@@ -1442,6 +1872,8 @@ public class MainActivity extends Activity {
             }
             fileCallback.onReceiveValue(result);
             fileCallback = null;
+            fileChooserOwnerInstance = 0;
+            fileChooserEpoch = -1;
         }
     }
 
@@ -1457,6 +1889,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        try {
+            outState.putString("gitgit.mainUrl", mainFrameUrl);
+        } catch (Throwable ignored) {}
         try { if (web != null) web.saveState(outState); } catch (Throwable ignored) {}
     }
 
@@ -1495,6 +1930,15 @@ public class MainActivity extends Activity {
         navPending = false;
         cancelPendingBackTimeout();
         uiHandler.removeCallbacks(clearNavPending);
+        if (fileCallback != null) {
+            try { fileCallback.onReceiveValue(null); } catch (Throwable ignored) {}
+            fileCallback = null;
+        }
+        fileChooserOwnerInstance = 0;
+        fileChooserEpoch = -1;
+        settingsOwnerInstance = 0;
+        settingsEpoch = -1;
+        invalidateBridgeDocument();
         if (netCallback != null) {
             try {
                 ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE))

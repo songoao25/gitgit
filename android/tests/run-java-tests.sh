@@ -17,8 +17,11 @@ final class BuildMode {
 EOF
 "$JAVAC" -encoding UTF-8 -d "$WORK/classes" \
   src/win/songsong/gitgit/BackNavigation.java \
+  src/win/songsong/gitgit/BridgePolicy.java \
   src/win/songsong/gitgit/OriginPolicy.java \
   src/win/songsong/gitgit/TestGuard.java \
   "$WORK/win/songsong/gitgit/BuildMode.java" \
-  tests/BackNavigationTest.java
+  tests/BackNavigationTest.java \
+  tests/BridgePolicyTest.java
 "$JAVA" -cp "$WORK/classes" win.songsong.gitgit.BackNavigationTest
+"$JAVA" -cp "$WORK/classes" win.songsong.gitgit.BridgePolicyTest

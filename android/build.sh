@@ -203,9 +203,30 @@ fi
 
 # 1) resources + manifest -> unsigned apk skeleton + R.java
 "$BT/aapt2" compile --dir res -o "$WORK/res.zip"
-"$BT/aapt2" link -o "$WORK/base.apk" -I "$PLATFORM" \
-  $LINK_EXTRA --custom-package win.songsong.gitgit \
-  --manifest "$MANIFEST" --java "$WORK/gen" "$WORK/res.zip"
+if [ "$MODE" = test ]; then
+  SOURCE_SHA="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+  if [ -n "$(git -C "$ROOT" status --porcelain -- android/src android/res android/tests android/build.sh android/AndroidManifest.xml 2>/dev/null || true)" ]; then
+    SOURCE_DIRTY=true
+  else
+    SOURCE_DIRTY=false
+  fi
+  SOURCE_DIGEST="$(python3 "$SCRIPT_DIR/tests/source_digest.py")"
+  mkdir -p "$WORK/assets"
+  cat > "$WORK/assets/build-info.txt" <<EOF
+source_sha=$SOURCE_SHA
+source_dirty=$SOURCE_DIRTY
+source_digest=$SOURCE_DIGEST
+version=$VERSION
+EOF
+  "$BT/aapt2" link -o "$WORK/base.apk" -I "$PLATFORM" \
+    $LINK_EXTRA --custom-package win.songsong.gitgit \
+    -A "$WORK/assets" \
+    --manifest "$MANIFEST" --java "$WORK/gen" "$WORK/res.zip"
+else
+  "$BT/aapt2" link -o "$WORK/base.apk" -I "$PLATFORM" \
+    $LINK_EXTRA --custom-package win.songsong.gitgit \
+    --manifest "$MANIFEST" --java "$WORK/gen" "$WORK/res.zip"
+fi
 
 # Compile-time build mode (test hooks are unreachable/false in release builds).
 mkdir -p "$WORK/gen/win/songsong/gitgit"
@@ -279,6 +300,8 @@ echo "$BADGING" | grep -q "targetSdkVersion:'35'" || { echo "FAIL targetSdk"; ex
 echo "density guard ok"
 if [ "$MODE" = test ]; then
   echo "test package: $TEST_PACKAGE"
+  echo "test build source sha: $SOURCE_SHA (dirty=$SOURCE_DIRTY)"
+  echo "test build source digest: $SOURCE_DIGEST"
   echo "test build cert sha256: $(apk_cert_sha256 "$OUT")"
   echo "test build apk sha256: $(sha256_file "$OUT")"
 fi

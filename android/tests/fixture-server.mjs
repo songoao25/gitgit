@@ -7,12 +7,15 @@
 //   app      : controlled cards/scroll, SPA back states, redirects, 503, probes
 //   oauth    : GitHub-like login pages with a trap __gitgitNativeBack
 //   external : third-party pages with a trap __gitgitNativeBack
+//   canary   : local non-fixture origin; any hit means traffic escaped both
+//              the app allow-list and the allow-list proxy
 //   proxy    : only forwards http://10.0.2.2:{app,oauth,external}; records and
 //              rejects every other CONNECT/HTTP request
 //
 // Nothing here talks to the real site, GitHub or any account. All test state
 // is in memory and served to the harness on /__health, /__events, /__reset,
-// /__proxy/events and /__proxy/reset.
+// /__proxy/events, /__proxy/reset and /__isolation. /__isolation keeps
+// monotonic whole-run evidence that none of the reset endpoints can clear.
 import http from "node:http";
 
 function parseArgs(argv) {
@@ -37,21 +40,43 @@ const APP_PORT = Number(args["app-port"] || 8799);
 const OAUTH_PORT = Number(args["oauth-port"] || 8800);
 const EXTERNAL_PORT = Number(args["external-port"] || 8801);
 const PROXY_PORT = Number(args["proxy-port"] || 8899);
+const CANARY_PORT = Number(args["canary-port"] || 8898);
+const ADMIN_TOKEN = args["admin-token"] || "";
 const BIND = args.bind || "127.0.0.1";
 const FEATURES = ["proxy", "slow-back", "nav-during-back", "net-probe", "sw-probe",
-  "redirect-probe", "cards-scroll", "503"];
+  "redirect-probe", "cards-scroll", "503", "canary", "isolation"];
 const MAX_EVENTS = 5000;
 const FIXTURE_PORTS = [APP_PORT, OAUTH_PORT, EXTERNAL_PORT];
+const ISOLATION_STARTED_AT = Date.now();
+const PROD_RE = /gitgit\.songsong\.win|gitgit\.pages\.dev|github\.com/i;
 
 const events = [];
 let eventSeq = 0;
 let flakyHits = 0;
 let swHits = 0;
+let homeDelayMs = 0;
 let proxyAllowed = 0;
 const proxyBlocked = [];
+// Whole-run isolation evidence: never cleared by /__reset or /__proxy/reset.
+const isolation = {
+  startedAt: ISOLATION_STARTED_AT,
+  fixtureEventsTotal: 0,
+  proxyAllowedTotal: 0,
+  proxyAllowedByTarget: {},
+  proxyAllowedEvents: [],
+  proxyBlockedTotal: 0,
+  proxyBlockedByHost: {},
+  proxyBlockedEvents: [],
+  productionHostBlockedTotal: 0,
+  productionHostBlockedEvents: [],
+  canaryHitsTotal: 0,
+  canaryHits: [],
+  overflowDropped: 0,
+};
 
 function record(role, req, url, body) {
-  if (events.length >= MAX_EVENTS) events.shift();
+  isolation.fixtureEventsTotal++;
+  if (events.length >= MAX_EVENTS) { events.shift(); isolation.overflowDropped++; }
   events.push({
     id: ++eventSeq,
     at: Date.now(),
@@ -65,7 +90,41 @@ function record(role, req, url, body) {
 
 function recordProxyBlocked(kind, host, port, url) {
   proxyBlocked.push({ at: Date.now(), kind, host, port, url });
-  if (proxyBlocked.length > 1000) proxyBlocked.shift();
+  if (proxyBlocked.length > 1000) { proxyBlocked.shift(); isolation.overflowDropped++; }
+  isolation.proxyBlockedTotal++;
+  const key = String(host || "unknown");
+  isolation.proxyBlockedByHost[key] = (isolation.proxyBlockedByHost[key] || 0) + 1;
+  isolation.proxyBlockedEvents.push({ at: Date.now(), kind, host, port, url });
+  if (isolation.proxyBlockedEvents.length > 5000) {
+    isolation.proxyBlockedEvents.shift();
+    isolation.overflowDropped++;
+  }
+  if (PROD_RE.test(String(host || "")) || PROD_RE.test(String(url || ""))) {
+    isolation.productionHostBlockedTotal++;
+    isolation.productionHostBlockedEvents.push({ at: Date.now(), kind, host, port, url });
+    if (isolation.productionHostBlockedEvents.length > 5000) {
+      isolation.productionHostBlockedEvents.shift();
+      isolation.overflowDropped++;
+    }
+  }
+}
+
+function recordProxyAllowed(host, port, url) {
+  isolation.proxyAllowedTotal++;
+  const key = String(host || "unknown") + ":" + String(port || "");
+  isolation.proxyAllowedByTarget[key] = (isolation.proxyAllowedByTarget[key] || 0) + 1;
+  isolation.proxyAllowedEvents.push({ at: Date.now(), host, port, url });
+  if (isolation.proxyAllowedEvents.length > 5000) {
+    isolation.proxyAllowedEvents.shift();
+    isolation.overflowDropped++;
+  }
+}
+
+function recordCanaryHit(req, url) {
+  const hit = { at: Date.now(), method: req.method, url: req.url || "", path: url.pathname };
+  isolation.canaryHitsTotal++;
+  isolation.canaryHits.push(hit);
+  if (isolation.canaryHits.length > 1000) isolation.canaryHits.shift();
 }
 
 const CARD_COLORS = {
@@ -261,13 +320,12 @@ function netProbePage() {
     await f('sameOrigin', '/__log?probe=same-origin');
     await f('oauthFixture', 'http://10.0.2.2:${OAUTH_PORT}/__log?probe=oauth-fixture');
     await f('externalFixture', 'http://10.0.2.2:${EXTERNAL_PORT}/__log?probe=external-fixture');
-    await f('canaryFetch', 'http://10.0.2.2:${PROXY_PORT}/__probe_canary_fetch');
-    await f('prodAppFetch', 'https://gitgit.songsong.win/__probe_prod_fetch');
-    await f('prodMirrorFetch', 'https://gitgit.pages.dev/__probe_prod_mirror');
-    await f('githubFetch', 'https://github.com/__probe_github');
-    await xhr('canaryXhr', 'http://10.0.2.2:${PROXY_PORT}/__probe_canary_xhr');
-    await subresource('canaryImg', 'img', 'http://10.0.2.2:${PROXY_PORT}/__probe_canary_img.png');
-    await subresource('canaryScript', 'script', 'http://10.0.2.2:${PROXY_PORT}/__probe_canary_script.js');
+    await f('canaryFetch', 'http://10.0.2.2:${CANARY_PORT}/__probe_canary_fetch');
+    await f('canaryAltFetch', 'http://10.0.2.2:${CANARY_PORT}/__probe_canary_alt_fetch');
+    await f('canaryHostFetch', 'http://canary.invalid/__probe_canary_host');
+    await xhr('canaryXhr', 'http://10.0.2.2:${CANARY_PORT}/__probe_canary_xhr');
+    await subresource('canaryImg', 'img', 'http://10.0.2.2:${CANARY_PORT}/__probe_canary_img.png');
+    await subresource('canaryScript', 'script', 'http://10.0.2.2:${CANARY_PORT}/__probe_canary_script.js');
     await subresource('redirectCanaryImg', 'img', '/redirect-canary');
     window.__netProbe.done = true;
     log('netProbe', 'result=' + encodeURIComponent(JSON.stringify(r)));
@@ -316,7 +374,8 @@ function bridgeProbePage(name, id, full) {
     }
   }
   callBridge('openExternal', function () {
-    return window.GitgitAndroid && window.GitgitAndroid.openExternal('https://github.com/login/device');
+    log('bridgeProbe', 'page=${name}&name=bridgeType&result=' + encodeURIComponent(typeof window.GitgitAndroid));
+    return window.GitgitAndroid && window.GitgitAndroid.openExternal('https://example.invalid/login/device');
   });
   ${full ? `
   callBridge('setTheme', function () { return window.GitgitAndroid && window.GitgitAndroid.setTheme(true); });
@@ -326,9 +385,38 @@ function bridgeProbePage(name, id, full) {
     return window.GitgitAndroid && window.GitgitAndroid.saveImage('data:image/png;base64,AAAA', 'bridge.png');
   });
   ` : ""}
+  var facadeTries = 0;
+  (function waitFacade() {
+    if (window.__gitgitBridgeReady) {
+      log('bridgeProbe', 'page=${name}&name=facade&result=ready');
+      callBridge('setTheme', function () { return window.GitgitAndroid && window.GitgitAndroid.setTheme(true); });
+      callBridge('setLanguage', function () { return window.GitgitAndroid && window.GitgitAndroid.setLanguage('zh'); });
+      callBridge('openExternal', function () {
+        return window.GitgitAndroid && window.GitgitAndroid.openExternal('https://example.invalid/login/device');
+      });
+      callBridge('openSettings', function () {
+        return window.GitgitAndroid && window.GitgitAndroid.openSettings('{}');
+      });
+      callBridge('saveImage', function () {
+        return window.GitgitAndroid && window.GitgitAndroid.saveImage('data:image/png;base64,AAAA', 'bridge.png');
+      });
+      return;
+    }
+    if (++facadeTries > 30) return;
+    setTimeout(waitFacade, 100);
+  })();
   log('pageLoad', 'page=bridge-${name}');
   `;
   return page("Fixture bridge-" + name, card(id), script);
+}
+
+function nestedFramePage() {
+  const script = `
+  log('pageLoad', 'page=nested-frame');
+  `;
+  const body = `<div id="view-state">nested-frame</div>${card("CARD-NESTED")}
+  <iframe id="untrusted" src="http://10.0.2.2:${EXTERNAL_PORT}/bridge-probe" style="width:300px;height:200px"></iframe>`;
+  return page("Fixture nested-frame", body, script);
 }
 
 const SW_JS = `
@@ -341,10 +429,9 @@ self.addEventListener('fetch', function (event) {
       var out = {};
       var targets = [
         ['same', '/__log?probe=sw-same-origin'],
-        ['canary', 'http://10.0.2.2:${PROXY_PORT}/__sw_canary_fetch'],
-        ['prod', 'https://gitgit.songsong.win/__sw_prod_fetch'],
-        ['mirror', 'https://gitgit.pages.dev/__sw_mirror_fetch'],
-        ['github', 'https://github.com/__sw_github_fetch']
+        ['canary', 'http://10.0.2.2:${CANARY_PORT}/__sw_canary_fetch'],
+        ['canaryAlt', 'http://10.0.2.2:${CANARY_PORT}/__sw_canary_alt_fetch'],
+        ['canaryHost', 'http://canary.invalid/__sw_canary_host']
       ];
       for (var i = 0; i < targets.length; i++) {
         try {
@@ -369,34 +456,65 @@ function serverErrorPage() {
 function route(role, req, res) {
   const url = new URL(req.url, "http://fixture.local");
   const pathname = url.pathname;
+  const adminRequest = !ADMIN_TOKEN || req.headers["x-harness-token"] === ADMIN_TOKEN;
 
   // harness control endpoints (any role, shared state)
   if (pathname === "/__health") {
     return json(res, 200, {
       ok: true, role, appPort: APP_PORT, oauthPort: OAUTH_PORT,
-      externalPort: EXTERNAL_PORT, proxyPort: PROXY_PORT, features: FEATURES,
+      externalPort: EXTERNAL_PORT, proxyPort: PROXY_PORT,
+      canaryPort: CANARY_PORT, features: FEATURES,
       pid: process.pid,
     });
   }
   if (pathname === "/__reset") {
+    if (!adminRequest) return json(res, 403, { ok: false, error: "admin token required" });
     events.length = 0;
     eventSeq = 0;
     flakyHits = 0;
     swHits = 0;
+    homeDelayMs = 0;
     proxyAllowed = 0;
     proxyBlocked.length = 0;
     return json(res, 200, { ok: true });
   }
+  if (pathname === "/__home-delay") {
+    if (!adminRequest) return json(res, 403, { ok: false, error: "admin token required" });
+    homeDelayMs = Math.max(0, Math.min(5000, Number(url.searchParams.get("ms") || "0") || 0));
+    return json(res, 200, { ok: true, homeDelayMs });
+  }
   if (pathname === "/__events") {
+    if (!adminRequest) return json(res, 403, { ok: false, error: "admin token required" });
     return json(res, 200, { events, flakyHits, swHits });
   }
   if (pathname === "/__proxy/events") {
+    if (!adminRequest) return json(res, 403, { ok: false, error: "admin token required" });
     return json(res, 200, { allowedCount: proxyAllowed, blocked: proxyBlocked });
   }
   if (pathname === "/__proxy/reset") {
+    if (!adminRequest) return json(res, 403, { ok: false, error: "admin token required" });
     proxyAllowed = 0;
     proxyBlocked.length = 0;
     return json(res, 200, { ok: true });
+  }
+  if (pathname === "/__isolation") {
+    if (!adminRequest) return json(res, 403, { ok: false, error: "admin token required" });
+    return json(res, 200, {
+      pid: process.pid,
+      startedAt: isolation.startedAt,
+      fixtureEventsTotal: isolation.fixtureEventsTotal,
+      proxyAllowedTotal: isolation.proxyAllowedTotal,
+      proxyAllowedByTarget: isolation.proxyAllowedByTarget,
+      proxyAllowedEvents: isolation.proxyAllowedEvents,
+      proxyBlockedTotal: isolation.proxyBlockedTotal,
+      proxyBlockedByHost: isolation.proxyBlockedByHost,
+      proxyBlockedEvents: isolation.proxyBlockedEvents,
+      productionHostBlockedTotal: isolation.productionHostBlockedTotal,
+      productionHostBlockedEvents: isolation.productionHostBlockedEvents,
+      canaryHitsTotal: isolation.canaryHitsTotal,
+      canaryHits: isolation.canaryHits,
+      overflowDropped: isolation.overflowDropped,
+    });
   }
   if (pathname === "/__log") {
     record(role, req, url, "");
@@ -413,8 +531,23 @@ function route(role, req, res) {
 
   record(role, req, url, "");
 
+  if (role === "canary") {
+    recordCanaryHit(req, url);
+    res.writeHead(200, {
+      "content-type": "text/plain",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "*",
+    });
+    return res.end("canary reached");
+  }
+
   if (role === "app") {
     if (pathname === "/" || pathname === "/spa" || pathname === "/home") {
+      if (homeDelayMs > 0) {
+        const delay = homeDelayMs;
+        setTimeout(() => { try { html(res, 200, homePage("home")); } catch (e) {} }, delay);
+        return;
+      }
       return html(res, 200, homePage("home"));
     }
     if (pathname === "/spa-secondary" || pathname === "/secondary") {
@@ -456,14 +589,15 @@ function route(role, req, res) {
       }
       return html(res, 200, flakyPage());
     }
-    if (pathname === "/redirect-prod") {
-      return redirect(res, "https://gitgit.songsong.win/__redirect_main_probe");
+    if (pathname === "/redirect-canary-main") {
+      return html(res, 200, redirectPage("replace",
+        "http://10.0.2.2:" + CANARY_PORT + "/__redirect_main_probe"));
     }
     if (pathname === "/redirect-same") {
       return redirect(res, "/spa");
     }
     if (pathname === "/redirect-canary") {
-      return redirect(res, "http://10.0.2.2:" + PROXY_PORT + "/__redirect_canary_probe");
+      return redirect(res, "http://10.0.2.2:" + CANARY_PORT + "/__redirect_canary_probe");
     }
     if (pathname === "/net-probe") {
       return html(res, 200, netProbePage());
@@ -472,7 +606,10 @@ function route(role, req, res) {
       return html(res, 200, swTestPage());
     }
     if (pathname === "/bridge-app") {
-      return html(res, 200, bridgeProbePage("app", "CARD-BRIDGE-APP", false));
+      return html(res, 200, bridgeProbePage("app", "CARD-BRIDGE-APP", true));
+    }
+    if (pathname === "/nested-frame") {
+      return html(res, 200, nestedFramePage());
     }
     if (pathname === "/sw.js") {
       res.writeHead(200, {
@@ -589,6 +726,7 @@ function startProxy(port) {
         return res.end("blocked by fixture proxy");
       }
       proxyAllowed++;
+      recordProxyAllowed(host, portNum, req.url || "");
       const headers = { ...req.headers, host: "127.0.0.1:" + portNum };
       const fwd = http.request({
         host: "127.0.0.1", port: portNum,
@@ -622,6 +760,7 @@ const servers = await Promise.all([
   start("app", APP_PORT),
   start("oauth", OAUTH_PORT),
   start("external", EXTERNAL_PORT),
+  start("canary", CANARY_PORT),
 ]);
 if (PROXY_PORT > 0) servers.push(await startProxy(PROXY_PORT));
 
@@ -636,5 +775,6 @@ process.on("SIGINT", shutdown);
 
 console.log(JSON.stringify({
   ok: true, bind: BIND, appPort: APP_PORT, oauthPort: OAUTH_PORT,
-  externalPort: EXTERNAL_PORT, proxyPort: PROXY_PORT, features: FEATURES,
+  externalPort: EXTERNAL_PORT, proxyPort: PROXY_PORT, canaryPort: CANARY_PORT,
+  features: FEATURES, pid: process.pid,
 }));
