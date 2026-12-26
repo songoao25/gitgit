@@ -46,7 +46,7 @@ const STR = {
     forkTitle: (n) => `复刻 ${n}？`,
     forkBody: "复刻（Fork）会把这个仓库复制一份到你的 GitHub 账号下，随时可以在 GitHub 里删掉。",
     forkBtn: "确认复刻", cancel: "取消",
-    forked: "复刻成功", forkAlready: "你已经复刻过了", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库", refreshFail: "没刷出来，先看现在的，稍后再下拉试试", loginRetry: "重新确认登录状态", commentRateWait: (s) => s > 90 ? `发太快了，约 ${Math.ceil(s / 60)} 分钟后再发` : `发太快了，${s} 秒后再发`,
+    forked: "复刻成功", forkAlready: "你已经复刻过了", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库", refreshFail: "没刷出来，先看现在的，稍后再下拉试试", loginRetry: "重新确认登录状态", authUnconfirmed: "还没确认登录状态，刚才的操作还没完成", authUnconfirmedPlain: "还没确认登录状态", authAccountChanged: (u) => `登录账号已切换为 @${u}，刚才的操作还没完成`, authConfirmAction: "确认执行", commentRateWait: (s) => s > 90 ? `发太快了，约 ${Math.ceil(s / 60)} 分钟后再发` : `发太快了，${s} 秒后再发`,
     copied: "已复制", copyFail: "没复制上，长按选中手动复制", savedImage: "图片已保存", copy: "复制", install: "安装 / 使用",
     whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣",
     notInterestedDone: "好，以后少推这类",
@@ -127,7 +127,7 @@ const STR = {
     forkTitle: (n) => `Fork ${n}?`,
     forkBody: "This forks the repo to your GitHub account. You can delete it on GitHub anytime.",
     forkBtn: "Fork it", cancel: "Cancel",
-    forked: "Forked", forkAlready: "You already forked this", forkFail: "Fork failed, try again", ownRepo: "This is your own repo", refreshFail: "Refresh failed — showing what you have, pull again in a bit", loginRetry: "Check sign-in status again", commentRateWait: (s) => s > 90 ? `Too fast — try again in about ${Math.ceil(s / 60)} min` : `Too fast — try again in ${s}s`,
+    forked: "Forked", forkAlready: "You already forked this", forkFail: "Fork failed, try again", ownRepo: "This is your own repo", refreshFail: "Refresh failed — showing what you have, pull again in a bit", loginRetry: "Check sign-in status again", authUnconfirmed: "Sign-in isn't confirmed yet — your last action hasn't run", authUnconfirmedPlain: "Sign-in isn't confirmed yet", authAccountChanged: (u) => `Signed in as @${u} now — your last action hasn't run`, authConfirmAction: "Do it", commentRateWait: (s) => s > 90 ? `Too fast — try again in about ${Math.ceil(s / 60)} min` : `Too fast — try again in ${s}s`,
     copied: "Copied", copyFail: "Copy failed — long-press to select and copy manually", savedImage: "Image saved", copy: "Copy", install: "Install / use",
     whoFor: "Who it's for", openGithub: "Open on GitHub", notInterested: "Not interested",
     notInterestedDone: "Got it, less like this",
@@ -11860,7 +11860,12 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
   if (currentView === "settings" && !userMoved())
     renderSettings(settingsSection === "review" ? "review" : undefined);
   /* resume dispatch through the pending-intent registry: */
-  const canExecute = !!auth.user && authParam !== "error" && authParam !== "soon";
+  /* #28 a cached avatar hint paints the button but is NOT a
+     confirmed session: only a ready identity verdict may execute
+     a pending write or claim sign-in success. Unknown identity
+     keeps the intent behind an explicit retry/cancel notice. */
+  const confirmedUser = () => auth.state === "ready" && auth.user ? auth.user : null;
+  let canExecute = !!confirmedUser() && authParam !== "error" && authParam !== "soon";
   Object.assign(PENDING_RESUME, {
     star: (p) => resumePending(p, canExecute),
     fork: (p) => resumePending(p, canExecute),
@@ -11870,39 +11875,108 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
         await toggleFollow(p.login);
     },
     following: async () => {
-      if (auth.user) {
+      if (confirmedUser()) {
         if (channel !== "following") { channel = "following"; renderChannels(); await loadFeed(true); }
       } else if (!sheetOpen) routeFromLocation();
     },
     comment: async (p) => { const it = itemByFull.get(p.full_name) || p.item; if (it) openComments(it, { skipCardCheck: true }); },
     notifications: async () => {
-      if (auth.user) openNotifications(false);
+      if (confirmedUser()) openNotifications(false);
       else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
     },
     settings: async () => { if (currentView !== "settings") openSettings(); },
-    stars: async () => { if (auth.user) renderLibrary("stars", null); },
+    stars: async () => { if (confirmedUser()) renderLibrary("stars", null); },
     home: async () => { showView("home"); },
     me: async () => {
-      if (auth.user) await openProfile(auth.user.login, false);
+      const me = confirmedUser();
+      if (me) await openProfile(me.login, false);
       else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
     },
   });
+  const routeMatchesPending = (p) => homePath ||
+    (p.type === "settings" && location.pathname === "/settings") ||
+    (p.type === "notifications" && location.pathname === "/notifications") ||
+    (p.type === "stars" && location.pathname === "/library") ||
+    (p.type === "follow" &&
+      location.pathname.toLowerCase() === "/@" + String(p.login || "").toLowerCase()) ||
+    (p.type === "me" && confirmedUser() &&
+      location.pathname.toLowerCase() === "/@" + confirmedUser().login.toLowerCase());
+  /* Intent types that write or open personal data; the rest
+     (comment/settings/home) never needed a session to resume. */
+  const AUTH_GATED = ["star", "fork", "follow", "following", "notifications", "stars", "me"];
+  let authNoticeShown = false;
+  function showAuthRetryNotice(p) {
+    authNoticeShown = true;
+    document.querySelector(".auth-retry-notice")?.remove();
+    const el = document.createElement("div");
+    el.className = "auth-retry-notice";
+    el.setAttribute("role", "alert");
+    el.innerHTML = `<span class="auth-retry-text">${esc(p ? T.authUnconfirmed : T.authUnconfirmedPlain)}</span>` +
+      `<button class="btn primary auth-retry-btn">${esc(T.loginRetry)}</button>` +
+      `<button class="btn auth-retry-cancel">${esc(T.cancel)}</button>`;
+    document.body.appendChild(el);
+    const retryBtn = el.querySelector(".auth-retry-btn");
+    const cancelBtn = el.querySelector(".auth-retry-cancel");
+    let busy = false, done = false, cancelled = false, confirmAccount = null;
+    cancelBtn.addEventListener("click", () => {
+      if (done) return;
+      cancelled = true; clearPending(); el.remove();
+    });
+    retryBtn.addEventListener("click", async () => {
+      if (busy || done) return; /* double-tap never double-executes */
+      busy = true; retryBtn.disabled = true; retryBtn.setAttribute("aria-busy", "true");
+      /* force: manual retry revalidates now, never sits out the
+         60s failure cooldown or a stale in-flight verdict */
+      await loadAuth(true).catch(() => {});
+      busy = false; retryBtn.disabled = false; retryBtn.removeAttribute("aria-busy");
+      if (cancelled || done) return;
+      if (userMoved()) { /* left/channel-switched: late verdict must not hijack or write */
+        done = true; clearPending(); el.remove(); return;
+      }
+      if (document.hidden) return; /* background late result: wait for a foreground retry */
+      const me = confirmedUser();
+      if (!me && auth.state !== "ready") return; /* still unknown: keep intent + notice */
+      if (!me) { /* confirmed signed out is a verdict, not a failure */
+        done = true; clearPending(); el.remove(); toast(T.authErr); return;
+      }
+      /* account changed since the cached hint: never replay a
+         write under a different account without explicit confirm */
+      const hintLogin = authHint?.login || null;
+      if (p && (p.type === "star" || p.type === "follow") && hintLogin &&
+          hintLogin.toLowerCase() !== me.login.toLowerCase() &&
+          confirmAccount !== me.login) {
+        confirmAccount = me.login;
+        el.querySelector(".auth-retry-text").textContent = T.authAccountChanged(me.login);
+        retryBtn.textContent = T.authConfirmAction;
+        return;
+      }
+      done = true; clearPending(); el.remove(); /* consumed before executing: at most once */
+      canExecute = authParam !== "error" && authParam !== "soon";
+      if (p) { if (routeMatchesPending(p)) await PENDING_RESUME[p.type](p); }
+      else toast(T.authOk);
+    });
+  }
+  const identityUnknown = auth.state !== "ready" && authParam !== "error" && authParam !== "soon";
   if (pending && PENDING_RESUME[pending.type]) {
-    /* user navigated away while auth/feed resolved: pending dies
-       here instead of hijacking their new view (or a future boot) */
-    clearPending();
-    /* v183 deep link wins: on a non-home route only a pending whose
-       destination IS that route resumes; the rest die here. */
-    const routeMatchesPending = homePath ||
-      (pending.type === "settings" && location.pathname === "/settings") ||
-      (pending.type === "notifications" && location.pathname === "/notifications") ||
-      (pending.type === "stars" && location.pathname === "/library") ||
-      (pending.type === "follow" &&
-        location.pathname.toLowerCase() === "/@" + String(pending.login || "").toLowerCase()) ||
-      (pending.type === "me" && auth.user &&
-        location.pathname.toLowerCase() === "/@" + auth.user.login.toLowerCase());
-    if (!userMoved() && routeMatchesPending)
-      await PENDING_RESUME[pending.type](pending);
+    if (identityUnknown && AUTH_GATED.includes(pending.type) &&
+        !userMoved() && routeMatchesPending(pending)) {
+      /* keep the list/card, hold the intent, say it has not run */
+      if (pending.type === "star" || pending.type === "fork")
+        await resumePending(pending, false);
+      showAuthRetryNotice(pending);
+    } else {
+      /* user navigated away while auth/feed resolved: pending dies
+         here instead of hijacking their new view (or a future boot) */
+      clearPending();
+      /* v183 deep link wins: on a non-home route only a pending whose
+         destination IS that route resumes; the rest die here. */
+      if (!userMoved() && routeMatchesPending(pending))
+        await PENDING_RESUME[pending.type](pending);
+      if (authParam === "ok" && auth.state === "ready" && !confirmedUser() && !userMoved())
+        toast(T.authErr); /* returned signed out: say so, never authOk */
+    }
+  } else if (authParam === "ok" && identityUnknown && !userMoved()) {
+    showAuthRetryNotice(null);
   }
   if (repoParam && homePath && validFullName(repoParam) &&
       !userMoved() && currentView === "home" && !sheetOpen) {
@@ -11929,7 +12003,8 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
     else if (!userMoved()) toast(T.searchEmpty);
   }
   if (!repoParam && !newsParam && !pending && homePath) { maybeShowGuide(); maybeShowFirstLoginGuide(); }
-  if (authParam === "ok" && !pending && auth.user) toast(T.authOk); /* v199 URL alone is not proof */
+  if (authParam === "ok" && !pending && confirmedUser()) toast(T.authOk); /* v199 URL/hint alone is not proof */
+  else if (authParam === "ok" && !pending && !authNoticeShown && auth.state === "ready") toast(T.authErr);
   else if (authParam === "soon") toast(T.authSoon);
   else if (authParam === "error") {
     toast(T.authReason[authReason] || T.authErr);

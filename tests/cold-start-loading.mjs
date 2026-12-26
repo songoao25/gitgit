@@ -36,4 +36,27 @@ check("notice timers init before boot",
 check("notice timers declared once",
   app.split("let refreshNoticeTimer").length === 2);
 
+// #28 auth-return failure: a cached avatar hint is not a confirmed
+// session. Unknown identity must not execute the pending write or
+// claim sign-in success; it keeps the intent behind retry/cancel.
+check("execute gate needs confirmed session, not hint user",
+  app.includes('const confirmedUser = () => auth.state === "ready" && auth.user ? auth.user : null;') &&
+  app.includes("let canExecute = !!confirmedUser()"));
+check("success toast needs confirmed session",
+  app.includes('if (authParam === "ok" && !pending && confirmedUser()) toast(T.authOk)'));
+check("unknown identity keeps pending behind retry/cancel notice",
+  app.includes("showAuthRetryNotice(pending)") &&
+  app.includes('class="btn primary auth-retry-btn"') &&
+  app.includes('class="btn auth-retry-cancel"'));
+check("retry force-revalidates identity (bypasses failure cooldown)",
+  app.includes("await loadAuth(true).catch(() => {});"));
+check("retry executes at most once and clears pending first",
+  app.includes("if (busy || done) return;") &&
+  app.includes("done = true; clearPending();"));
+check("cancel drops intent without executing",
+  app.includes("cancelled = true; clearPending();"));
+check("account switch needs explicit confirm before replay",
+  app.includes("authAccountChanged") && app.includes("confirmAccount"));
+check("notice styled", css.includes(".auth-retry-notice{"));
+
 process.exit(fails ? 1 : 0);
