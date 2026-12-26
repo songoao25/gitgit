@@ -8150,6 +8150,10 @@ body.pager-active{overflow:hidden}
   border:1px solid var(--border)!important;
   box-shadow:var(--float-shadow)!important;
   backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* v381 follow contrast: the float-surface override above replaces
+   the red --follow background, so the base rule's white text must
+   follow the theme text colour on that neutral surface. */
+.follow-btn:not(.on){color:var(--text)}
 #channels .chip,#channels .chip.active{background:transparent!important;
   border:none!important;box-shadow:none!important}
 #topbar::before{backdrop-filter:none!important;
@@ -8430,6 +8434,13 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 }
 .profile-row, .profile-actions, .profile-counts { min-width: 0; max-width: 100%; }
 .profile-actions .follow-btn { flex: 1 1 0; min-width: 0; }
+/* v381: at 320px the equal flex split left the GitHub button too
+   narrow for its label, wrapping it to two lines. Keep it on one
+   line and trim its inline padding on narrow screens. */
+.profile-actions .follow-btn.slim { white-space: nowrap; }
+@media (max-width: 359px) {
+  .profile-actions .follow-btn.slim { padding-inline: var(--sp-12); }
+}
 .profile-counts { flex: 1 1 auto; min-width: 0; }
 .work-grid { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 700px) { .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

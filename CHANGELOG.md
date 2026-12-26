@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v381 · 2026-12-26
+
+一、浅色主题下个人主页「关注」按钮文字恢复可见；320px 窄屏「GitHub 主页」按钮不再折成两行。
+二、Follow button text is visible again in the light theme; the GitHub button no longer wraps to two lines at 320px.
+
 ### v380 · 2026-12-26
 
 一、个人主页不再横向溢出，卡片和按钮完整显示。
