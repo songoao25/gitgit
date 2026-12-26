@@ -173,5 +173,50 @@ await dayEng.pull({ channel: "recommend", limit: 12 });
 const dayUrl = new URL(dayFetch.calls[0].url);
 check("cross-day explicit refresh queries current latest window page 1", dayUrl.searchParams.get("page") === "1" && /pushed:>/.test(dayUrl.searchParams.get("q") || "") && !/\.\./.test(dayUrl.searchParams.get("q") || ""), dayFetch.calls[0].url);
 
+/* 9. DOT 8092473700: same-day refresh is latest; queue/cursor commit is consistent */
+const histStore = memStore();
+histStore.setItem("gitgit:liveCursorV2", JSON.stringify({ recommend: { step: 48, page: 3, anchor: clock.t } }));
+let histBase = 600000;
+const histFetch = makeFetch(async () => { const b = histBase; histBase += 1000; return jsonRes({ items: Array.from({ length: 100 }, (_, i) => rawRepo(b + i)) }); });
+const histEng = live.createLiveFeed({ fetch: histFetch.f, now: () => clock.t, storage: histStore });
+const histRefresh = await histEng.pull({ channel: "recommend", limit: 12 });
+const histUrl = new URL(histFetch.calls[0].url);
+check("same-day explicit refresh from historical scroll cursor queries latest window", histRefresh.ok && histUrl.searchParams.get("page") === "1" && /pushed:>/.test(histUrl.searchParams.get("q") || "") && !/\.\./.test(histUrl.searchParams.get("q") || ""), histFetch.calls[0].url);
+check("explicit refresh leaves scroll cursor untouched", histEng.getStats().channels.recommend.step === 48 && histEng.getStats().channels.recommend.page === 3, JSON.stringify(histEng.getStats().channels));
+await histEng.pull({ channel: "recommend", limit: 24, queueFirst: true });
+await histEng.pull({ channel: "recommend", limit: 24, queueFirst: true });
+await histEng.pull({ channel: "recommend", limit: 24, queueFirst: true });
+const histCalls = histFetch.calls.length;
+await histEng.pull({ channel: "recommend", limit: 24, queueFirst: true });
+const scrollUrl = new URL(histFetch.calls[histCalls].url);
+check("scroll still continues its historical cursor after refresh", /\.\./.test(scrollUrl.searchParams.get("q") || "") && scrollUrl.searchParams.get("page") === "3", histFetch.calls[histCalls].url);
+const wrapStore = memStore();
+wrapStore.setItem("gitgit:liveCursorV2", JSON.stringify({ recommend: { step: 0, page: 1, anchor: clock.t, rStep: 47, rPage: 10, rAnchor: clock.t } }));
+let wrapBase = 650000;
+const wrapFetch = makeFetch(async () => { const b = wrapBase; wrapBase += 1000; return jsonRes({ items: Array.from({ length: 100 }, (_, i) => rawRepo(b + i)) }); });
+const wrapEng = live.createLiveFeed({ fetch: wrapFetch.f, now: () => clock.t, storage: wrapStore });
+const wrap1 = await wrapEng.pull({ channel: "recommend", limit: 12 });
+const wrap2 = await wrapEng.pull({ channel: "recommend", limit: 12 });
+const wrapUrl2 = new URL(wrapFetch.calls[1].url);
+check("refresh cursor wraps to latest window instead of entering history", wrap1.ok && wrap2.ok && wrapUrl2.searchParams.get("page") === "1" && /pushed:>/.test(wrapUrl2.searchParams.get("q") || "") && !/\.\./.test(wrapUrl2.searchParams.get("q") || "") && wrap2.items.every((x) => !wrap1.items.some((y) => y.full_name === x.full_name)), wrapFetch.calls[1].url);
+const failStore = memStore();
+let queueWriteFails = true;
+const flakyStore = {
+  getItem: (k) => failStore.getItem(k),
+  setItem: (k, v) => { if (queueWriteFails && k === "gitgit:liveQueueV1") throw new Error("quota"); failStore.setItem(k, v); },
+};
+const failFetch = makeFetch(async (url) => {
+  const pg = Number(new URL(url).searchParams.get("page") || 1);
+  return jsonRes({ items: Array.from({ length: 100 }, (_, i) => rawRepo(700000 + pg * 1000 + i)) });
+});
+const failEng = live.createLiveFeed({ fetch: failFetch.f, now: () => clock.t, storage: flakyStore });
+const failFirst = await failEng.pull({ channel: "recommend", limit: 12 });
+const durableCursor = JSON.parse(failStore.getItem("gitgit:liveCursorV2") || "{}");
+check("queue write failure keeps durable cursor on recoverable page", failFirst.ok && failFirst.items.length === 12 && !(durableCursor.recommend && (durableCursor.recommend.page > 1 || durableCursor.recommend.rPage > 1)), JSON.stringify(durableCursor));
+queueWriteFails = false;
+const recoveredEng = live.createLiveFeed({ fetch: failFetch.f, now: () => clock.t, storage: flakyStore });
+const recovered = await recoveredEng.pull({ channel: "recommend", limit: 24, queueFirst: true });
+check("reload after queue write failure recovers unconsumed page via seen dedupe", recovered.ok && recovered.items.length === 24 && recovered.items.every((x) => x.id >= 701000 && x.id < 701100 && !failFirst.items.some((y) => y.full_name === x.full_name)), JSON.stringify(recovered.items?.map((x) => x.id)));
+
 console.log((fail ? "live-feed: " + fail + " FAIL, " : "live-feed: ") + pass + " PASS");
 process.exit(fail ? 1 : 0);
