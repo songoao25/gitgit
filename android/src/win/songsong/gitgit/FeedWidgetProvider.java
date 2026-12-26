@@ -33,12 +33,14 @@ public class FeedWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
+        if (BuildMode.TEST) { TestGuard.log("blockedWidget update"); return; }
         refresh(ctx, mgr, ids, true);
     }
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
+        if (BuildMode.TEST) { TestGuard.log("blockedWidget receive"); return; }
         if (ACTION_NEXT.equals(intent.getAction())) {
             SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             int n = count(p);
@@ -55,6 +57,7 @@ public class FeedWidgetProvider extends AppWidgetProvider {
     }
 
     private void refresh(Context ctx, AppWidgetManager mgr, int[] ids, boolean fetch) {
+        if (BuildMode.TEST) return;
         render(ctx, mgr, ids);
         if (!fetch) return;
         final PendingResult pending = goAsync();

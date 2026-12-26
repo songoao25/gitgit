@@ -1734,6 +1734,10 @@ public class SettingsActivity extends Activity {
         }
         LinearLayout notif = navRow(sys, "bell", t("通知权限", "Notifications"), notifValue);
         notif.setOnClickListener(v -> {
+            if (BuildMode.TEST) {
+                TestGuard.log("blockedExternal settings-notifications");
+                return;
+            }
             try {
                 startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
@@ -1779,6 +1783,11 @@ public class SettingsActivity extends Activity {
         }
         LinearLayout fb = navRow(ver, "mail", t("反馈问题", "Send feedback"), null);
         fb.setOnClickListener(v -> {
+            if (BuildMode.TEST) {
+                TestGuard.log("blockedExternal settings-feedback");
+                toast(t("测试构建已禁用外跳", "Test build: external apps disabled"));
+                return;
+            }
             try {
                 startActivity(new Intent(Intent.ACTION_SENDTO,
                         Uri.parse("mailto:feedback@songsong.win?subject="
@@ -1862,6 +1871,11 @@ public class SettingsActivity extends Activity {
         }
     }
     private void checkUpdate() {
+        if (BuildMode.TEST) {
+            TestGuard.log("blockedUpdate settings");
+            setUpdateStatus(t("测试构建：已禁用", "Test build: disabled"));
+            return;
+        }
         UpdateManager.check(this, true, en, new UpdateManager.Callback() {
             @Override public void onChecking() {
                 setUpdateStatus(t("检查中…", "Checking…"));

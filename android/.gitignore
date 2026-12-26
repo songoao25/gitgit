@@ -1,0 +1,3 @@
+# local build outputs; the published APK lives in site/download/
+gitgit-*.apk
+*.apk.idsig
