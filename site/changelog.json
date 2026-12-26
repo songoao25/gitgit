@@ -5,13 +5,25 @@
       "entries": [
         {
           "date": "2026-12-26",
-          "version": "v376",
+          "version": "v377",
           "items": {
             "zh": [
               "下载页与站内设计统一：六个平台行补齐图标列，图标、文案和操作按钮对齐，深浅色和中英文都一致，按钮触控高度 44px。"
             ],
             "en": [
               "Download page now matches the site design: all six platform rows have aligned icon, text and action columns in both themes and languages, with 44px touch targets."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
+          "version": "v376",
+          "items": {
+            "zh": [
+              "备用入口使用验证码登录，星标列表可直接重新授权。"
+            ],
+            "en": [
+              "Use device sign-in on the mirror and reauthorize from star lists."
             ]
           }
         },
