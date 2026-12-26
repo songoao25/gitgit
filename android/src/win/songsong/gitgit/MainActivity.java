@@ -795,11 +795,8 @@ public class MainActivity extends Activity {
                             TestGuard.log("blockedExternal " + url);
                             return; /* isolated fixture only */
                         }
-                        Uri u = Uri.parse(url);
-                        if ("https".equals(u.getScheme())
-                                && "github.com".equals(u.getHost())
-                                && "/login/device".equals(u.getPath())) {
-                            MainActivity.this.openExternal(u);
+                        if (BridgePolicy.isDeviceAuthorizationUrl(url)) {
+                            MainActivity.this.openExternal(Uri.parse(url));
                         }
                     } catch (Throwable ignored) { /* not whitelisted: drop */ }
                 });

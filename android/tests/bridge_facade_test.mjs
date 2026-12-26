@@ -285,6 +285,30 @@ eq(r7.value, false, "missing raw interface refuses install");
 eq(noRawDoc.sandbox.__gitgitBridgeReady, undefined, "missing raw leaves no ready marker");
 
 // ---------------------------------------------------------------------------
+// 6. Device-code cancel/expiry retry: repeated external hand-offs on the same
+//    app document keep the polling page's bridge/token intact.
+// ---------------------------------------------------------------------------
+const retryWorld = createWorld();
+setState(retryWorld, "tok-device", 41, true);
+const retryDoc = makeDoc(retryWorld, APP_ORIGIN, "/spa", true);
+const r8 = run(retryDoc.ctx, actualScript("tok-device", 41));
+eq(r8.error, undefined, "device retry: install has no JS exception");
+eq(r8.value, true, "device retry: install returns true");
+const retryFacade = retryDoc.sandbox.GitgitAndroid;
+retryFacade.openExternal("https://github.com/login/device");
+retryFacade.openExternal("https://github.com/login/device");
+eq(retryWorld.actions.openExternal.length, 2,
+  "device retry: both authorization hand-offs delivered");
+eq(retryWorld.actions.openExternal[0].token, "tok-device",
+  "device retry: first hand-off uses current token");
+eq(retryWorld.actions.openExternal[1].token, "tok-device",
+  "device retry: second hand-off uses same token");
+eq(retryWorld.rejected.length, 0,
+  "device retry: no bridge rejection across cancel/expiry retries");
+eq(retryDoc.sandbox.__gitgitBridgeEpoch, 41,
+  "device retry: polling document epoch unchanged");
+
+// ---------------------------------------------------------------------------
 console.log("----");
 console.log("BridgeFacadeTest: " + PASS + " passed, " + FAIL + " failed");
 process.exit(FAIL === 0 ? 0 : 1);

@@ -3,6 +3,7 @@ package win.songsong.gitgit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
@@ -59,6 +60,13 @@ final class BridgePolicy {
         if (url == null || policy == null) return MainFrameRoute.DROP;
         String scheme = schemeOf(url);
         boolean http = "https".equals(scheme) || "http".equals(scheme);
+        /* GitHub's device-code authorization page is a standalone page the
+           user must visit in a browser. Loading it in-shell would replace
+           the app page that polls the device code, so cancellation or
+           expiry would leave no page to recover on. Always hand it off. */
+        if (http && !testBuild && isDeviceAuthorizationUrl(url)) {
+            return MainFrameRoute.HAND_OFF_EXTERNAL;
+        }
         if (http && policy.allowsInShell(url)) {
             return MainFrameRoute.LOAD_IN_SHELL;
         }
@@ -69,6 +77,26 @@ final class BridgePolicy {
             return MainFrameRoute.HAND_OFF_EXTERNAL;
         }
         return MainFrameRoute.DROP;
+    }
+
+    /**
+     * Exact GitHub device-flow authorization URL accepted for the native
+     * external-browser hand-off. Kept pure and shared by routeUrl() and the
+     * _openExternal() bridge so both paths enforce the same allow-list.
+     */
+    static boolean isDeviceAuthorizationUrl(String url) {
+        if (url == null || url.isEmpty()) return false;
+        try {
+            URI u = URI.create(url);
+            if (u.getRawUserInfo() != null) return false;
+            if (!"https".equalsIgnoreCase(u.getScheme())) return false;
+            if (!"github.com".equalsIgnoreCase(u.getHost())) return false;
+            int port = u.getPort();
+            if (port != -1 && port != 443) return false;
+            return "/login/device".equals(u.getRawPath());
+        } catch (IllegalArgumentException malformed) {
+            return false;
+        }
     }
 
     /**

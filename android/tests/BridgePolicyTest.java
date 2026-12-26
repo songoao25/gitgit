@@ -103,6 +103,38 @@ public final class BridgePolicyTest {
         check(BridgePolicy.mainFrameRoute("https://github.com/user/repo",
                 prod, false) == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
                 "GitHub repo opens external browser");
+        /* Device-code authorization must never replace the app page that
+           polls the code: the page needs to survive cancel/expiry/retry. */
+        check(BridgePolicy.isDeviceAuthorizationUrl(
+                "https://github.com/login/device"), "device auth URL allowed");
+        check(BridgePolicy.isDeviceAuthorizationUrl(
+                "https://github.com:443/login/device?x=1"),
+                "device auth URL default port/query allowed");
+        check(!BridgePolicy.isDeviceAuthorizationUrl(
+                "https://github.com/login/device/"), "device auth trailing slash rejected");
+        check(!BridgePolicy.isDeviceAuthorizationUrl(
+                "http://github.com/login/device"), "device auth http rejected");
+        check(!BridgePolicy.isDeviceAuthorizationUrl(
+                "https://github.com:8443/login/device"), "device auth other port rejected");
+        check(!BridgePolicy.isDeviceAuthorizationUrl(
+                "https://github.com.evil.com/login/device"), "device auth fake host rejected");
+        check(!BridgePolicy.isDeviceAuthorizationUrl(
+                "https://user@github.com/login/device"), "device auth userinfo rejected");
+        check(!BridgePolicy.isDeviceAuthorizationUrl(
+                "https://gitgit.songsong.win/login/device"), "device auth path on app host rejected");
+        check(!BridgePolicy.isDeviceAuthorizationUrl(null), "device auth null rejected");
+        check(BridgePolicy.mainFrameRoute("https://github.com/login/device",
+                prod, false) == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
+                "device auth page opens external browser, not in-shell");
+        check(BridgePolicy.mainFrameRoute("https://github.com/login/device?x=1",
+                prod, false) == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
+                "device auth page with query opens external browser");
+        check(!BridgePolicy.revokesBridgeOnMainFrameOverride(
+                        "https://github.com/login/device", prod, false),
+                "device auth hand-off keeps the polling page bridge alive");
+        check(BridgePolicy.mainFrameRoute("https://github.com/login/device",
+                        test, true) == BridgePolicy.MainFrameRoute.DROP,
+                "test build drops production device auth URL");
         check(BridgePolicy.mainFrameRoute("https://example.com/x", prod, false)
                         == BridgePolicy.MainFrameRoute.HAND_OFF_EXTERNAL,
                 "other external https opens browser");

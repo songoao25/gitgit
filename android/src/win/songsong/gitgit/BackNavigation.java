@@ -139,6 +139,11 @@ final class BackNavigation {
     /** GitHub OAuth/login paths that may stay in the WebView. */
     static boolean isOAuthPath(String path) {
         if (path == null || path.isEmpty()) return false;
+        /* Device-code authorization opens in the browser, not in-shell;
+           treating it as an OAuth page would replace the polling page. */
+        if ("/login/device".equals(path) || path.startsWith("/login/device/")) {
+            return false;
+        }
         return "/login".equals(path) || path.startsWith("/login/")
                 || "/session".equals(path) || path.startsWith("/session/")
                 || "/sessions".equals(path) || path.startsWith("/sessions/");

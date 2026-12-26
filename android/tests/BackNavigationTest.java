@@ -53,6 +53,10 @@ public final class BackNavigationTest {
         check(prod.isOAuthPage("https://github.com/login"), "login");
         check(prod.isOAuthPage("https://github.com/login/oauth/authorize?x=1"), "login child");
         check(prod.isOAuthPage("https://github.com/sessions/new"), "sessions");
+        check(!prod.isOAuthPage("https://github.com/login/device"),
+                "device authorization is not an in-shell OAuth page");
+        check(!prod.allowsInShell("https://github.com/login/device"),
+                "device authorization never loads in-shell");
         check(!prod.isOAuthPage("https://github.com/loginx"), "login prefix trick");
         check(!prod.isOAuthPage("https://github.com/pull/1"), "ordinary github page");
         check(!prod.isOAuthPage("https://github.com:8443/login"), "oauth other port");
@@ -96,6 +100,10 @@ public final class BackNavigationTest {
                 BackNavigation.Decision.LOAD_HOME, "cold oauth cancel -> home");
         eq(prod.decide("https://github.com/login", true, "https://evil.com/"),
                 BackNavigation.Decision.LOAD_HOME, "oauth with external prev -> home");
+        eq(prod.decide("https://github.com/login/device", true,
+                "https://gitgit.songsong.win/"),
+                BackNavigation.Decision.GO_BACK,
+                "device auth page (if ever in history) returns to app");
 
         /* Web-handler fallback: only app history is safe; never re-enter OAuth. */
         eq(prod.appFallback(true, "https://gitgit.songsong.win/"),
