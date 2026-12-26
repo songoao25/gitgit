@@ -76,7 +76,9 @@ final class SessionStore {
             origin: api.configuration.origin,
             namespace: api.configuration.keychainNamespace,
             keychain: keychain,
-            jar: api.cookieJar
+            jar: api.cookieJar,
+            invalidatedMarkerURL: api.configuration.cacheDirectory
+                .appending(path: "session-invalidated.marker")
         )
         self.sleep = sleep
         self.now = now

@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import CryptoKit
 
 /// 一份 `__Host-gg_session` 的 Keychain 快照。带 origin 与命名空间校验，
 /// 只有服务器确认会话有效时才写入；权威匿名/登出时只清当前 origin 的凭证。
@@ -114,6 +115,14 @@ struct InvalidatedSessionMarker: Codable, Equatable, Sendable {
     var invalidatedAt: Date
 }
 
+/// 文件级持久失效兜底标记：当 Keychain 删除与同账号标记写入都因 I/O 失败时，
+/// 在应用私有目录写入不含明文凭据的失效标记（只存旧 cookie 值的 SHA-256 摘要或空值），
+/// 冷启动若 Keychain 仍留着被失效的旧快照则拒绝还原；新登录写入不同新值时不受旧标记影响。
+struct InvalidatedSessionFileMarker: Codable, Equatable, Sendable {
+    var invalidatedOrigin: String
+    var invalidatedValueDigest: String?
+}
+
 enum SessionRestoreResult: Equatable, Sendable {
     case restored
     case nothingToRestore
@@ -159,22 +168,101 @@ final class CookieVault: Sendable {
     let namespace: String
     private let keychain: any KeychainStore
     private let jar: CookieJar
+    /// Keychain 删除与同账号标记写入都失败时的文件级失效兜底位置；nil 表示不启用。
+    private let invalidatedMarkerURL: URL?
 
     init(
         origin: Origin,
         namespace: String,
         keychain: any KeychainStore = SecurityKeychainStore(),
-        jar: CookieJar
+        jar: CookieJar,
+        invalidatedMarkerURL: URL? = nil
     ) {
         self.origin = origin
         self.namespace = namespace
         self.keychain = keychain
         self.jar = jar
+        self.invalidatedMarkerURL = invalidatedMarkerURL
     }
 
     /// keychain account 按 origin 区分，不同环境再用 service namespace 隔离。
     var account: String {
         "session|\(origin.description)"
+    }
+
+    // MARK: - File-level invalidation fallback (no plaintext credential stored)
+
+    private static func valueDigest(_ value: String) -> String {
+        SHA256.hash(data: Data(value.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
+
+    private func readFileMarker() -> InvalidatedSessionFileMarker? {
+        guard let url = invalidatedMarkerURL,
+              let data = try? Data(contentsOf: url)
+        else { return nil }
+        return try? JSONDecoder().decode(InvalidatedSessionFileMarker.self, from: data)
+    }
+
+    /// 文件失效标记是否存在且阻止该快照还原；不可读/来源不符时 fail closed。
+    private func fileMarkerBlocks(snapshotValue: String) -> Bool {
+        guard let url = invalidatedMarkerURL,
+              FileManager.default.fileExists(atPath: url.path)
+        else { return false }
+        guard let marker = readFileMarker(),
+              marker.invalidatedOrigin == origin.description
+        else { return true }
+        guard let digest = marker.invalidatedValueDigest else { return true }
+        return digest == Self.valueDigest(snapshotValue)
+    }
+
+    private func writeFileMarker(invalidatedValue: String?) -> Bool {
+        guard let url = invalidatedMarkerURL else { return false }
+        // 重试清理时 jar 已空（nil）：若已有带具体值摘要的标记，保留它而不是覆盖成全量阻断。
+        if invalidatedValue == nil,
+           let existing = readFileMarker(),
+           existing.invalidatedValueDigest != nil {
+            return true
+        }
+        let marker = InvalidatedSessionFileMarker(
+            invalidatedOrigin: origin.description,
+            invalidatedValueDigest: invalidatedValue.map(Self.valueDigest)
+        )
+        guard let data = try? JSONEncoder().encode(marker) else { return false }
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func removeFileMarker() {
+        guard let url = invalidatedMarkerURL,
+              FileManager.default.fileExists(atPath: url.path)
+        else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    /// 新快照已确认写入后清理旧文件标记；若旧标记仍会阻断这个新快照（例如删除失败），
+    /// 则返回 failed，绝不把冷启动仍会拒绝还原的状态报告成持久化成功。
+    private func finalizePersistedSnapshot(_ snapshot: StoredSessionCookie) -> SessionPersistResult {
+        guard let url = invalidatedMarkerURL,
+              FileManager.default.fileExists(atPath: url.path)
+        else { return .persisted }
+        let blocked = fileMarkerBlocks(snapshotValue: snapshot.value)
+        try? FileManager.default.removeItem(at: url)
+        if blocked,
+           FileManager.default.fileExists(atPath: url.path),
+           fileMarkerBlocks(snapshotValue: snapshot.value) {
+            return .failed(.writeFailed(errSecInternalError))
+        }
+        return .persisted
     }
 
     /// jar 里已经有当前 origin 的有效会话就直接用；否则从当前命名空间的 keychain
@@ -186,6 +274,7 @@ final class CookieVault: Sendable {
         case .failure(let error):
             return .failed(error)
         case .notFound:
+            removeFileMarker()
             return .nothingToRestore
         case .found(let data):
             if (try? JSONDecoder().decode(InvalidatedSessionMarker.self, from: data)) != nil {
@@ -213,6 +302,12 @@ final class CookieVault: Sendable {
                 _ = keychain.delete(service: namespace, account: account)
                 return .invalidated
             }
+            if fileMarkerBlocks(snapshotValue: snapshot.value) {
+                // Keychain 删除/写标记都失败后留下的文件兜底标记：旧值禁止还原。
+                return .invalidated
+            }
+            // 文件标记存在但摘要不同（例如新登录写入了新值）：清理陈旧标记后还原。
+            removeFileMarker()
             jar.set(
                 StoredCookie(
                     name: snapshot.name,
@@ -261,36 +356,38 @@ final class CookieVault: Sendable {
         if case .found(let existingData) = keychain.read(service: namespace, account: account),
            let existing = try? JSONDecoder().decode(StoredSessionCookie.self, from: existingData),
            existing == snapshot {
-            return .persisted
+            return finalizePersistedSnapshot(snapshot)
         }
         switch keychain.write(data, service: namespace, account: account) {
         case .written:
-            return .persisted
+            return finalizePersistedSnapshot(snapshot)
         case .failure(let error):
             return .failed(error)
         }
     }
 
-    /// 清除当前 origin 的 Keychain 快照。删除失败时用失效标记覆盖旧快照，
-    /// 保证随后冷启动不会还原旧会话；标记写入也失败时返回 `.failed`，绝不冒充成功。
+    /// 清除当前 origin 的 Keychain 快照。删除失败时用失效标记覆盖旧快照；Keychain
+    /// 标记也写失败时退回私有文件失效标记（只存摘要）；全部失败才返回 `.failed`，绝不冒充成功。
     func clearStoredCredential() -> CredentialClearResult {
+        let currentValue = jar.sessionCookie(for: origin)?.value
         switch keychain.delete(service: namespace, account: account) {
         case .deleted, .notFound:
+            removeFileMarker()
             return .cleared
         case .failure(let deleteError):
             let marker = InvalidatedSessionMarker(
                 invalidatedOrigin: origin.description,
                 invalidatedAt: Date()
             )
-            guard let markerData = try? JSONEncoder().encode(marker) else {
-                return .failed(deleteError)
-            }
-            switch keychain.write(markerData, service: namespace, account: account) {
-            case .written:
+            if let markerData = try? JSONEncoder().encode(marker),
+               case .written = keychain.write(markerData, service: namespace, account: account) {
+                removeFileMarker()
                 return .invalidatedPendingDeletion(deleteError)
-            case .failure:
-                return .failed(deleteError)
             }
+            if writeFileMarker(invalidatedValue: currentValue) {
+                return .invalidatedPendingDeletion(deleteError)
+            }
+            return .failed(deleteError)
         }
     }
 
@@ -320,9 +417,14 @@ final class CookieVault: Sendable {
             if (try? JSONDecoder().decode(InvalidatedSessionMarker.self, from: data)) != nil {
                 return jarSession == nil ? .matches : .mismatch
             }
-            guard let snapshot = try? JSONDecoder().decode(StoredSessionCookie.self, from: data),
-                  let jarSession
-            else { return .mismatch }
+            guard let snapshot = try? JSONDecoder().decode(StoredSessionCookie.self, from: data) else {
+                return .mismatch
+            }
+            if fileMarkerBlocks(snapshotValue: snapshot.value) {
+                // 旧快照已被文件标记阻断，冷启动不可还原；只有 jar 也为空时才一致。
+                return jarSession == nil ? .matches : .mismatch
+            }
+            guard let jarSession else { return .mismatch }
             let matches = snapshot.name == jarSession.name
                 && snapshot.value == jarSession.value
                 && snapshot.domain == jarSession.domain

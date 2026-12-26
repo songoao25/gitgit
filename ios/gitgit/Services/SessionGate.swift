@@ -332,6 +332,11 @@ final class SessionGate: @unchecked Sendable {
                     // 写入失败：回滚到请求前会话。若旧会话仍与 Keychain 一致，登录本身
                     // 仍成立但本次续期未落盘，返回 warning；否则不得把未确认持久化当成功。
                     jar.setSessionCookie(previousSession, for: origin)
+                    guard previousSession != nil else {
+                        // 请求前 jar 没有会话（匿名请求收到违约的 signedIn+cookie）：不能
+                        // 因“空+空一致”就报 committed，否则 UI 已登录但无任何可用凭证。
+                        return .persistenceFailed(error)
+                    }
                     switch vault.persistedStateMatchesJar() {
                     case .matches:
                         return .committed(persistenceWarning: error)

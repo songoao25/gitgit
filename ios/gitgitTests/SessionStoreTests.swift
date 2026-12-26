@@ -23,10 +23,11 @@ final class SessionStoreTests: XCTestCase {
 
     private func makeHarness(
         keychain: InMemoryKeychainStore = InMemoryKeychainStore(),
+        cacheRoot: URL? = nil,
         handler: @escaping MockTransport.Handler
     ) throws -> SessionHarness {
         let transport = MockTransport(handler: handler)
-        let (api, config, dir) = try TestSupport.makeAPI(transport: transport)
+        let (api, config, dir) = try TestSupport.makeAPI(transport: transport, cacheRoot: cacheRoot)
         let sleeper = ManualSleeper()
         let clock = TestClock(Date())
         let store = SessionStore(
@@ -60,6 +61,10 @@ final class SessionStoreTests: XCTestCase {
         _ keychain: InMemoryKeychainStore
     ) -> StoredSessionCookie? {
         keychain.snapshot(service: config.keychainNamespace, account: vaultAccount(config))
+    }
+
+    private func invalidationMarkerURL(_ config: AppConfiguration) -> URL {
+        config.cacheDirectory.appending(path: "session-invalidated.marker")
     }
 
     /// 模拟冷启动：同一配置/Keychain/传输层，全新 APIClient 与 SessionStore。
@@ -811,7 +816,7 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(third.store.phase, .anonymous)
     }
 
-    func testLogoutDeleteAndMarkerWriteFailurePreservesSessionConsistently() async throws {
+    func testLogoutKeychainDeleteAndWriteFailureFallsBackToFileInvalidationAndBlocksRestore() async throws {
         let token = "keep-session-token"
         let h = try makeHarness { request in
             switch (request.method, request.path) {
@@ -838,16 +843,88 @@ final class SessionStoreTests: XCTestCase {
         h.keychain.setFailures(write: true, delete: true)
         await h.store.logout()
 
-        // 删除与失效标记都失败：不得冒充已退出；UI/请求/Keychain 仍一致指向旧会话。
+        // Keychain 删除与同账号标记都失败：退回文件失效标记（只存摘要），jar 清空、
+        // 物理残留仍待重试，但冷启动已受保护；不冒充完全清理成功。
+        XCTAssertEqual(h.store.phase, .anonymous)
+        XCTAssertTrue(h.store.localCredentialCleanupPending)
+        XCTAssertNotNil(h.store.logoutError)
+        XCTAssertNil(h.store.logoutNotice)
+        XCTAssertTrue(h.api.cookieJar.cookies(for: h.config.origin).isEmpty)
+        XCTAssertEqual(keychainSnapshot(h)?.value, token, "Keychain 删除失败，旧快照物理残留")
+        XCTAssertFalse(h.keychain.hasInvalidationMarker(
+            service: h.config.keychainNamespace,
+            account: vaultAccount(h.config)
+        ))
+        let markerURL = invalidationMarkerURL(h.config)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: markerURL.path), "应写入文件级失效标记兜底")
+        let markerData = try Data(contentsOf: markerURL)
+        XCTAssertFalse(String(decoding: markerData, as: UTF8.self).contains(token),
+                       "文件失效标记不得包含明文 token")
+
+        // 冷启动：文件标记阻断旧快照还原，/me 不带旧 Cookie，仍可重试清理。
+        let beforeCold = h.transport.requests.count
+        let second = restartedStore(h)
+        await second.store.loadIdentity()
+        XCTAssertFalse(h.transport.requests.dropFirst(beforeCold).contains { ($0.cookieHeader ?? "").contains(token) })
+        XCTAssertEqual(second.store.phase, .anonymous)
+        XCTAssertTrue(second.store.localCredentialCleanupPending)
+        XCTAssertNil(second.api.cookieJar.sessionCookie(for: h.config.origin))
+
+        h.keychain.clearFailures()
+        second.store.retryLocalCredentialCleanup()
+        XCTAssertFalse(second.store.localCredentialCleanupPending)
+        XCTAssertNil(second.store.logoutError)
+        XCTAssertNil(keychainSnapshot(h.config, h.keychain))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: markerURL.path))
+
+        let beforeThird = h.transport.requests.count
+        let third = restartedStore(h)
+        await third.store.loadIdentity()
+        XCTAssertEqual(third.store.phase, .anonymous)
+        XCTAssertFalse(h.transport.requests.dropFirst(beforeThird).contains { ($0.cookieHeader ?? "").contains(token) })
+    }
+
+    func testLogoutAllCleanupPathsFailurePreservesSessionConsistently() async throws {
+        let token = "all-cleanup-fail-token"
+        let base = try TestSupport.makeTempDirectory("blocked-cache-root")
+        defer { TestSupport.cleanup(base) }
+        // 让 cacheDirectory 指向一个普通文件，使其下无法创建持久失效标记文件，
+        // 从而覆盖「Keychain 删除/写标记 + 文件兜底全部失败」的最坏路径。
+        let blocker = base.appending(path: "not-a-directory")
+        try Data("block".utf8).write(to: blocker)
+        let h = try makeHarness(cacheRoot: blocker) { request in
+            switch (request.method, request.path) {
+            case ("GET", "/api/auth/me"):
+                if request.cookieHeader?.contains(token) == true {
+                    return .json(TestSupport.identityJSON(user: (7, "alice")))
+                }
+                return .json(TestSupport.identityJSON(user: nil))
+            case ("POST", "/api/auth/logout"):
+                return .json(
+                    #"{"ok":true,"revoked":true,"revoke_failed":false}"#,
+                    headers: ["Set-Cookie": "__Host-gg_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"]
+                )
+            default:
+                return .json(#"{"error":"bad path"}"#, status: 404)
+            }
+        }
+
+        preloadCredential(h, value: token)
+        await h.store.loadIdentity()
+        XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
+
+        h.keychain.setFailures(write: true, delete: true)
+        await h.store.logout()
+
+        // 所有失效/清除路径都失败：不得冒充已退出；保留登录态、jar 与 Keychain 旧快照一致。
         XCTAssertEqual(h.store.phase, .signedIn(authUser(7, "alice")))
         XCTAssertNotNil(h.store.logoutError)
         XCTAssertNil(h.store.logoutNotice)
         XCTAssertFalse(h.store.localCredentialCleanupPending)
         XCTAssertEqual(h.api.cookieJar.sessionCookie(for: h.config.origin)?.value, token)
         XCTAssertEqual(keychainSnapshot(h)?.value, token)
-        XCTAssertFalse(h.keychain.hasInvalidationMarker(
-            service: h.config.keychainNamespace,
-            account: vaultAccount(h.config)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: invalidationMarkerURL(h.config).path
         ))
 
         // 重启后仍还原同一旧会话（与 UI 一致）；故障恢复后重试登出成功。

@@ -489,7 +489,14 @@ final class SessionGateTests: XCTestCase {
         await h.store.startDeviceLogin()
         await TestSupport.waitUntilAsync { h.sleeper.sleepCount >= 1 }
         h.sleeper.resumeNext()
-        await TestSupport.waitUntil { h.store.canRetryDeviceConfirmation }
+        // canRetryDeviceConfirmation 在 provisional 建立后立即为 true；必须等确认请求真正失败
+        // 进入 .failed 后再断言，避免与确认请求返回时序竞态（旧写法单跑 10 次约 6 次失败）。
+        await TestSupport.waitUntil {
+            if case .failed = h.store.deviceState {
+                return h.store.canRetryDeviceConfirmation
+            }
+            return false
+        }
 
         XCTAssertEqual(h.store.phase, .anonymous)
         XCTAssertTrue(h.api.cookieJar.cookies(for: h.config.origin).isEmpty, "临时失败时未确认 cookie 不能留在普通 jar")
