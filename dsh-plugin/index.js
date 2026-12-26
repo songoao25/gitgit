@@ -7,12 +7,12 @@
  * this plugin neither duplicates nor bypasses that list.
  */
 
-import { appendFileSync, mkdirSync, realpathSync } from 'node:fs';
+import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, sep } from 'node:path';
 
-import { createSelfUpdater, classifyRestart, selfUpdateDelayMs } from './lib/self-update.js';
-import { PACKAGE_DIR, UPDATE_REGISTRY_URL, compareSemver, packageVersion } from './lib/version.js';
+import { SELF_UPDATE_DEFAULT_RETRY_MS, autoUpdateThroughDshHost, createSelfUpdater, classifyRestart, resolveDshUpdateRoute, selfUpdateDelayMs, selfUpdateIntervalMs } from './lib/self-update.js';
+import { PACKAGE_DIR, PACKAGE_NAME, UPDATE_REGISTRY_URL, compareSemver, packageVersion } from './lib/version.js';
 
 const SEARCH_ENDPOINT = 'https://gitgit.songsong.win/api/gh';
 const DEFAULT_LIMIT = 6;
@@ -152,13 +152,47 @@ export const gitgitSearchTool = {
 export function apply(ctx) {
   ctx.effect(() => ctx.tools.register(gitgitSearchTool), 'dsh-gitgit: gitgit_search tool');
 
-  // ---------- 自更新（沿用底部信息栏插件的机制）----------
-  // 只替换 package.json files 声明的包内文件，不碰依赖树和 profile 配置。
-  // link: / 源码目录安装时关闭：自更新会改写用户的工作副本，那类安装用 git pull。
+  // ---------- 更新（宿主官方优先，共享 update-kit 兜底）----------
+  // DSH 0.2.2-rc.1+ 的 pluginManager 原生更新 registry / 固定 commit Git 安装：
+  // 启动后按调度直接调用 update-kit 的 autoUpdateThroughDshHost（listVersions + updateBundle），
+  // 依赖、engines 兼容、取消与失败恢复都由宿主负责；插件不下载、不写包文件。
+  // 只有宿主拒绝管理（旧宿主、GitHub 分支等）才走同一工具包的兜底自更新；link: 源码目录不改写。
   const SELF_UPDATE_ENABLED = process.env.DSH_GITGIT_SELF_UPDATE !== 'off' && isLoadedAsProfilePlugin();
   const DATA_DIR = process.env.DSH_GITGIT_DATA_DIR || join(dshHomeDir(), 'dsh-gitgit');
   let updatePageVisited = false;
   let selfUpdater = null;
+  let hostManagedUpdate = false;
+  let hostUpdateProbe = null;
+  let hostAutoUpdateStatus = null;
+  function recordHostAutoUpdate(outcome) {
+    const result = outcome && outcome.result ? outcome.result : null;
+    hostAutoUpdateStatus = {
+      checkedAt: Date.now(),
+      handled: !!(outcome && outcome.handled === true),
+      available: !!(outcome && outcome.available === true),
+      installed: !!(outcome && outcome.installed === true),
+      latest: outcome && typeof outcome.latest === 'string' ? outcome.latest : null,
+      application: result && typeof result.application === 'string' ? result.application : null,
+      ok: result ? result.ok === true : null,
+      reason: outcome && typeof outcome.reason === 'string' ? outcome.reason : null,
+    };
+    try {
+      mkdirSync(DATA_DIR, { recursive: true });
+      writeFileSync(join(DATA_DIR, 'host-auto-update.json'), JSON.stringify(hostAutoUpdateStatus, null, 2) + '\n');
+    } catch { /* best-effort status only; never breaks plugin startup */ }
+  }
+  function detectHostManagedUpdate() {
+    if (hostUpdateProbe) return hostUpdateProbe;
+    const probe = Promise.resolve().then(() => resolveDshUpdateRoute(ctx, PACKAGE_NAME)).then((route) => {
+      hostManagedUpdate = !!(route && route.backend === 'host');
+      const transient = route && route.backend === 'self'
+        && (route.reason === 'host-update-api-unavailable' || route.reason === 'host-inventory-failed' || route.reason === 'bundle-not-listed');
+      if (transient) hostUpdateProbe = null;
+      return hostManagedUpdate;
+    }).catch(() => { hostUpdateProbe = null; return false; });
+    hostUpdateProbe = probe;
+    return probe;
+  }
   if (SELF_UPDATE_ENABLED) {
     selfUpdater = createSelfUpdater({
       packageDir: PACKAGE_DIR,
@@ -168,13 +202,53 @@ export function apply(ctx) {
       log: (message) => { try { console.warn('[dsh-gitgit] ' + message); } catch (error) { /* 日志失败无害 */ } },
     });
     selfUpdater.loadState();
+    const SELF_UPDATE_INTERVAL_MS = selfUpdateIntervalMs(process.env);
     const scheduleSelfUpdate = () => {
-      const timer = setTimeout(() => {
-        if (updatePageVisited) return;
-        selfUpdater.run().catch(() => { /* 状态已落盘，无需上抛 */ });
-      }, selfUpdateDelayMs(process.env));
-      if (timer && typeof timer.unref === 'function') timer.unref();
-      return () => clearTimeout(timer);
+      let disposed = false;
+      let timer = null;
+      let hostAutoRun = null;
+      let hostAutoSeq = 0;
+      let hostManagedTick = false;
+      const arm = (delay) => {
+        if (disposed) return;
+        timer = setTimeout(tick, delay);
+        if (timer && typeof timer.unref === 'function') timer.unref();
+      };
+      const tick = () => {
+        if (disposed) return;
+        let failedCheck = false;
+        hostManagedTick = false;
+        detectHostManagedUpdate().then((managed) => {
+          if (disposed) return null;
+          if (managed) {
+            // 宿主官方更新不受插件设置页是否打开影响：它不替换插件自己的文件，由 DSH 管理。
+            hostManagedTick = true;
+            if (hostAutoRun) return hostAutoRun;
+            // 官方自动更新：只调用宿主的 listVersions / updateBundle；packageVersion() 读磁盘，
+            // 宿主已写入待重启的新版后下一轮不会重复调用。
+            hostAutoRun = autoUpdateThroughDshHost(ctx, PACKAGE_NAME, {
+              autoInstall: true,
+              runningVersion: packageVersion(),
+              requestId: 'dsh-gitgit-auto-' + Date.now() + '-' + (++hostAutoSeq),
+            }).then((outcome) => {
+              recordHostAutoUpdate(outcome);
+              if (!outcome || outcome.handled !== true) failedCheck = true;
+              else if (outcome.listed && outcome.listed.status !== 'listed') failedCheck = true;
+              else if (outcome.result && outcome.result.ok !== true) failedCheck = true;
+            }).finally(() => { hostAutoRun = null; });
+            return hostAutoRun;
+          }
+          if (updatePageVisited) return null;
+          return selfUpdater.run().then((state) => { if (state && state.latest === null) failedCheck = true; });
+        }).catch(() => { failedCheck = true; }).then(() => {
+          if (disposed) return;
+          if (updatePageVisited && !hostManagedTick) return;
+          if (SELF_UPDATE_INTERVAL_MS <= 0) return;
+          arm(failedCheck ? Math.min(SELF_UPDATE_DEFAULT_RETRY_MS, SELF_UPDATE_INTERVAL_MS) : SELF_UPDATE_INTERVAL_MS);
+        });
+      };
+      arm(selfUpdateDelayMs(process.env));
+      return () => { disposed = true; if (timer) clearTimeout(timer); };
     };
     if (typeof ctx.effect === 'function') ctx.effect(scheduleSelfUpdate, 'dsh-gitgit: self update');
     else scheduleSelfUpdate();
@@ -221,11 +295,15 @@ export function apply(ctx) {
 
   async function updateStatePayload() {
     const state = selfUpdateState();
-    const latest = selfUpdater ? await latestVersion() : null;
+    const managedByHost = await detectHostManagedUpdate();
+    const latest = !managedByHost && selfUpdater ? await latestVersion() : null;
     const disk = state.diskVersion || packageVersion();
     const delta = compareSemver(disk, state.runningVersion);
     return Object.assign({}, state, {
       latest,
+      managedByHost,
+      hostAutoUpdate: hostAutoUpdateStatus,
+      disabled: state.disabled === true || managedByHost,
       available: !!latest && compareSemver(latest, disk) > 0,
       pendingRestart: delta !== 0,
       restartDirection: delta > 0 ? 'update' : (delta < 0 ? 'rollback' : null),
@@ -237,7 +315,7 @@ export function apply(ctx) {
   const ROUTES = {
     getUpdateState: async () => updateStatePayload(),
     checkUpdate: async () => {
-      if (selfUpdater) {
+      if (selfUpdater && !(await detectHostManagedUpdate())) {
         const state = await selfUpdater.run({ mode: 'check', manual: true });
         if (state && typeof state.latest === 'string') {
           latestCache.value = state.latest;
@@ -251,7 +329,7 @@ export function apply(ctx) {
       return { deferredUntilRestart: true };
     },
     installUpdate: async (args) => {
-      if (selfUpdater) {
+      if (selfUpdater && !(await detectHostManagedUpdate())) {
         const force = !!(args && typeof args === 'object' && args.force === true);
         const state = await selfUpdater.run({ mode: 'install', manual: true, force });
         if (state && typeof state.latest === 'string') {
@@ -262,14 +340,15 @@ export function apply(ctx) {
       return updateStatePayload();
     },
     setUpdateAuto: async (args) => {
-      if (selfUpdater) {
+      if (selfUpdater && !(await detectHostManagedUpdate())) {
         const enabled = !(args && args.enabled === false);
         selfUpdater.setAutoUpdate(enabled);
       }
       return updateStatePayload();
     },
     rollbackUpdate: async () => {
-      const result = selfUpdater ? selfUpdater.rollback() : { restored: false, reason: 'disabled' };
+      const managed = await detectHostManagedUpdate();
+      const result = managed ? { restored: false, reason: 'host-managed' } : (selfUpdater ? selfUpdater.rollback() : { restored: false, reason: 'disabled' });
       return Object.assign({}, await updateStatePayload(), { rollback: result });
     },
   };
