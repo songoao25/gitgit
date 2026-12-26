@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v378",
+          "items": {
+            "zh": [
+              "顶栏位置修正：808–1023px 宽度（DSH 插件主区和侧栏里常见）下，悬浮顶栏此前偏左，现在和下方内容列一起水平居中；手机和桌面布局不变。"
+            ],
+            "en": [
+              "Topbar placement fix: at 808–1023px widths (common in the DSH plugin main area and sidebar) the floating topbar sat left-aligned; it is now centred over the feed column. Phone and desktop layouts are unchanged."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v377",
           "items": {
             "zh": [

@@ -16,6 +16,7 @@ import { onRequestPost as forkPost } from "../site/functions/api/fork.js";
 import { onRequestPost as followPost, onRequestGet as followGet } from "../site/functions/api/follow.js";
 import { onRequestGet as mediaGet } from "../site/functions/api/media.js";
 import { onRequestGet as followingGet } from "../site/functions/api/following-feed.js";
+import { onRequestGet as liveGet } from "../site/functions/api/live-feed.js";
 import { onRequestGet as callbackGet } from "../site/functions/api/auth/callback.js";
 import { sensitiveHit, sensitiveLevel, sensitiveItemDropped, sensitiveQueryHit }
   from "../site/functions/_lib/sensitive.js";
@@ -343,6 +344,74 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     res.status === 200 && Array.isArray(body.items) && body.items.length === 0 &&
     body.partial === false && body.truncated === false &&
     body.rate_limited === false && body.retry_after === null);
+}
+
+/* #51 qualifier-only OR is a real GitHub 422: boolean operators apply
+   to text, not qualifiers. Space-separated repeated user: qualifiers
+   form the union; the fixture rejects any OR between qualifiers so a
+   regression to OR joining fails here, not only in production. */
+{
+  const authors = Array.from({ length: 31 }, (_, i) => `fixture-author-${i + 1}`);
+  const repo = (login, i) => ({ id: i + 1, full_name: `${login}/demo`, name: "demo",
+    owner: { login }, description: "A software library", private: false,
+    stargazers_count: 1, pushed_at: "2026-01-01T00:00:00Z" });
+  const response = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
+    status, headers: { "Content-Type": "application/json", ...headers },
+  });
+  let searchStatus = 200;
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    if (url.pathname === "/user/following") {
+      return response(authors.slice(0, Number(url.searchParams.get("per_page")))
+        .map(login => ({ login })));
+    }
+    if (url.pathname === "/user/starred" || url.pathname === "/notifications") return response([]);
+    if (url.pathname === "/search/repositories") {
+      if (searchStatus !== 200) {
+        return response({ message: "fixture failure" }, searchStatus,
+          searchStatus === 429 ? { "Retry-After": "17" } : {});
+      }
+      const query = url.searchParams.get("q") || "";
+      if (/user:[\w-]+\s+(?:AND|OR|NOT)\s+user:/.test(query) ||
+          (query.match(/\b(?:AND|OR|NOT)\b/g) || []).length > 5) {
+        return response({ message: "Validation Failed" }, 422);
+      }
+      const matches = [...query.matchAll(/user:([\w-]+)/g)];
+      return response({ items: matches.map(([, login]) => repo(login, authors.indexOf(login))),
+        incomplete_results: false });
+    }
+    return response({ message: "Unexpected fixture route" }, 404);
+  };
+  const load = async (handler, endpoint) => {
+    const cookie = await makeSessionCookie(env, {
+      token: "test-token-0123456789", login: "someone", avatar: "", uid: uid(),
+    });
+    const res = await handler({ env, request: new Request(`https://gitgit.songsong.win/api/${endpoint}`, {
+      headers: { "Sec-Fetch-Site": "same-origin", Cookie: cookie.split(";")[0] },
+    }) });
+    return { status: res.status, body: await res.json() };
+  };
+  const exactAuthors = (items, expected) => Array.isArray(items) &&
+    items.length === expected.length &&
+    new Set(items.map(item => item.owner)).size === expected.length &&
+    expected.every(login => items.some(item => item.owner === login));
+  const following = await load(followingGet, "following-feed");
+  check("following returns every sampled author, no qualifier OR",
+    following.status === 200 && exactAuthors(following.body.items, authors.slice(0, 30)) &&
+    following.body.partial === false && following.body.truncated === true);
+  const live = await load(liveGet, "live-feed");
+  const followed = live.body.items?.filter(item => item.source_label === "following");
+  check("live feed returns followed authors, no qualifier OR",
+    live.status === 200 && exactAuthors(followed, authors.slice(0, 20)) &&
+    live.body.partial === false);
+  searchStatus = 401;
+  const dead = await load(followingGet, "following-feed");
+  check("following search 401 stays 401", dead.status === 401);
+  searchStatus = 429;
+  const limited = await load(followingGet, "following-feed");
+  check("following search 429 keeps retry_after",
+    limited.status === 429 && limited.body.rate_limited === true &&
+    limited.body.retry_after === 17);
 }
 
 /* audit 5 news future published clamped to now */
