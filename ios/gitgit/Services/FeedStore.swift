@@ -23,41 +23,168 @@ final class FeedStore {
     private(set) var errorMessage: String?
     private(set) var source: Source = .none
     private(set) var lastUpdatedAt: Date?
+    /// Feed v1 增量合入但尚未查看的新卡（保持当前卡不动）。
+    private(set) var unreadItems: [Repo] = []
+    private(set) var currentCardID: String?
+    private(set) var feedRevision = 0
+    private(set) var isAutoUpdating = false
 
     private let api: APIClient
     private let cacheURL: URL
     private let seedURL: URL?
     private let now: @Sendable () -> Date
+    private let feedV1Scheduler: (any FeedV1Scheduler)?
+    private let feedV1Options: FeedV1Options
     private var didStart = false
     /// 当前展示的主源快照时间（cache / seed / 上次成功的 pool），用于拒绝回退快照。
     private var adoptedGeneratedAt: Date?
     private var refreshGeneration = 0
+    private var repository: FeedRepository?
+    /// 服务端尚未部署 /api/feed/v1（404）时回退旧 /feed.json + /api/fresh 链。
+    private var legacyFallback = false
 
     typealias RawResult = Result<Data, APIError>
 
     init(
         api: APIClient,
         seedURL: URL? = Bundle.main.url(forResource: "seed-feed", withExtension: "json"),
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        feedV1Scheduler: (any FeedV1Scheduler)? = nil,
+        feedV1Options: FeedV1Options = FeedV1Options()
     ) {
         self.api = api
         self.cacheURL = api.configuration.feedCacheURL
         self.seedURL = seedURL
         self.now = now
+        self.feedV1Scheduler = feedV1Scheduler
+        self.feedV1Options = feedV1Options
     }
 
     /// 第一次出现时调用；后续 tab 切换重复调用也不会重复拉。
+    ///
+    /// 先用本地 seed / 旧缓存首绘，再试 Feed v1：
+    /// - v1 可用：按服务端 revision 合入并开启前台定时轮询；
+    /// - v1 返回 404（服务端尚未部署）：透明回退旧 `/feed.json` + `/api/fresh` 链。
     func start() async {
         guard !didStart else { return }
         didStart = true
         loadSnapshot()
-        await refresh()
+        let repo = makeRepository()
+        repository = repo
+        let hydrated = repo.boot()
+        if repo.state.healthy {
+            syncFromRepository()
+        } else if !hydrated.isEmpty {
+            items = hydrated
+        }
+        let result = await repo.check()
+        if result.ok {
+            legacyFallback = false
+            syncFromRepository()
+            repo.start()
+            isAutoUpdating = true
+        } else if repo.isSupported {
+            // v1 端点存在但本次失败（如弱网）：仍用旧链拿首屏数据，并保留 v1 后续恢复机会。
+            await refreshLegacy()
+            repo.start()
+            isAutoUpdating = true
+        } else {
+            legacyFallback = true
+            isAutoUpdating = false
+            await refreshLegacy()
+        }
         if Task.isCancelled { didStart = false }
     }
 
-    /// 下拉刷新。两条请求并行；主源无效/截断/未来时间/回退/失败时保留已有内容与真实
-    /// 更新时间并露出可重试错误。fresh 单独失败或结构非法静默忽略。
+    /// 手动刷新/重试：v1 模式下走 `?since=` 增量；旧链模式下行为不变。
     func refresh() async {
+        if let repository, !legacyFallback {
+            let result = await refreshV1(repository)
+            if !result.ok, !repository.isSupported {
+                legacyFallback = true
+                await refreshLegacy()
+            }
+            return
+        }
+        await refreshLegacy()
+    }
+
+    /// 前台/后台切换（由 SwiftUI scenePhase 驱动）；后台立即停止轮询。
+    func setForeground(_ foreground: Bool) {
+        repository?.setForeground(foreground)
+        isAutoUpdating = foreground && repository?.isForegroundPolling == true
+    }
+
+    /// 网络恢复/断开（由网络监视器驱动）；重连后在前台立即补拉一次。
+    func setOnline(_ online: Bool) {
+        repository?.setOnline(online)
+        isAutoUpdating = repository?.isForegroundPolling == true
+    }
+
+    func stopAutoUpdate() {
+        repository?.stop()
+        isAutoUpdating = false
+    }
+
+    func focusCard(_ cardID: String?) {
+        repository?.focusCard(cardID)
+        currentCardID = repository?.currentCardID
+    }
+
+    private func makeRepository() -> FeedRepository {
+        let repo = FeedRepository(
+            configuration: api.configuration,
+            transport: api.transport,
+            cache: FeedV1DiskCache(url: api.configuration.feedV1CacheURL),
+            seedItems: items,
+            scheduler: feedV1Scheduler,
+            now: { [now] in now() },
+            options: feedV1Options
+        )
+        repo.onStateChange = { [weak self] in
+            self?.syncFromRepository()
+        }
+        repo.onNewItems = { [weak self] _ in
+            self?.syncFromRepository()
+        }
+        return repo
+    }
+
+    private func refreshV1(_ repo: FeedRepository) async -> FeedV1CheckResult {
+        guard !isRefreshing else {
+            return FeedV1CheckResult.failure(.cancelled, state: repo.state)
+        }
+        isRefreshing = true
+        refreshGeneration += 1
+        let result = await repo.refreshNow()
+        isRefreshing = false
+        syncFromRepository()
+        return result
+    }
+
+    private func syncFromRepository() {
+        guard let repo = repository else { return }
+        if repo.state.healthy, !repo.items.isEmpty {
+            items = repo.items
+            if let updated = repo.lastUpdatedAt { lastUpdatedAt = updated }
+            if repo.lastError == nil, repo.lastCheckAt != nil {
+                source = .live
+                adoptedGeneratedAt = repo.lastUpdatedAt ?? adoptedGeneratedAt
+            } else if source != .live {
+                source = .cache
+            }
+        }
+        unreadItems = repo.unreadItems
+        currentCardID = repo.currentCardID
+        feedRevision = repo.state.revision
+        if !legacyFallback {
+            errorMessage = repo.errorMessage
+        }
+    }
+
+    /// 旧链刷新：两条请求并行；主源无效/截断/未来时间/回退/失败时保留已有内容与真实
+    /// 更新时间并露出可重试错误。fresh 单独失败或结构非法静默忽略。
+    private func refreshLegacy() async {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }

@@ -5,6 +5,8 @@ struct RootView: View {
     @State private var feed: FeedStore
     @State private var search: SearchStore
     @State private var session: SessionStore
+    @State private var networkMonitor = NetworkMonitor()
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appAppearance") private var appearanceRaw = AppAppearance.dark.rawValue
     private let api: APIClient
     private let configuration: AppConfiguration
@@ -34,6 +36,15 @@ struct RootView: View {
         .environment(\.gitgitConfiguration, configuration)
         .tint(GGColor.accent)
         .preferredColorScheme(AppAppearance(rawValue: appearanceRaw)?.colorScheme)
-        .task { await session.loadIdentity() }
+        .onChange(of: scenePhase) { _, phase in
+            feed.setForeground(phase == .active)
+        }
+        .task {
+            feed.setForeground(scenePhase == .active)
+            networkMonitor.start { online in
+                feed.setOnline(online)
+            }
+            await session.loadIdentity()
+        }
     }
 }

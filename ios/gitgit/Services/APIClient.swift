@@ -131,7 +131,7 @@ struct APIClient: Sendable {
     let cookieJar: CookieJar
     /// 与 SessionStore 共享的会话代际/凭证 CAS 协调器。
     let sessionGate: SessionGate
-    private let transport: any HTTPTransport
+    let transport: any HTTPTransport
 
     var baseURL: URL { configuration.baseURL }
 

@@ -104,6 +104,11 @@ struct AppConfiguration: Sendable {
         cacheDirectory.appending(path: "feed-cache.json")
     }
 
+    /// Feed v1 公开快照缓存（只含公开字段，不含凭据/账号数据）。
+    var feedV1CacheURL: URL {
+        cacheDirectory.appending(path: "feed-v1-cache.json")
+    }
+
     // MARK: - Factories
 
     static func production() -> AppConfiguration {

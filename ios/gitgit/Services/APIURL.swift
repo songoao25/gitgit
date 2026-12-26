@@ -35,6 +35,14 @@ enum APIURL {
 
     static func feedPoolURL(base: URL) -> URL { apiURL("feed.json", base: base) }
     static func freshURL(base: URL) -> URL { apiURL("api/fresh", base: base) }
+    /// Feed v1：无 since 取快照，有 since 取该 revision 之后的增量。
+    static func feedV1URL(base: URL, since: Int? = nil) -> URL {
+        let baseURL = apiURL("api/feed/v1", base: base)
+        guard let since else { return baseURL }
+        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "since", value: String(since))]
+        return components?.url ?? baseURL
+    }
     static func deviceURL(base: URL) -> URL { apiURL("api/auth/device", base: base) }
     static func logoutURL(base: URL) -> URL { apiURL("api/auth/logout", base: base) }
 

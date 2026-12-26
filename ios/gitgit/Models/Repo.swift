@@ -8,7 +8,7 @@ import Foundation
 ///   forks_count / html_url，license 也是对象。
 ///
 /// 两种都解码到这一个类型，列表和详情不用关心数据从哪条路来。
-struct Repo: Decodable, Sendable, Hashable, Identifiable {
+struct Repo: Codable, Sendable, Hashable, Identifiable {
     let fullName: String
     let name: String
     let owner: String
@@ -139,6 +139,31 @@ struct Repo: Decodable, Sendable, Hashable, Identifiable {
         self.summary = try? container.decode(String.self, forKey: .summary)
         self.score = try? container.decode(Double.self, forKey: .score)
         self.githubID = try? container.decode(Int.self, forKey: .id)
+    }
+
+    /// 缓存只写公开归一化字段（供 Feed v1 公开快照缓存使用），不携带任何凭据。
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(fullName, forKey: .fullName)
+        try container.encode(name, forKey: .name)
+        try container.encode(owner, forKey: .owner)
+        try container.encodeIfPresent(avatarURL?.absoluteString, forKey: .avatar)
+        try container.encodeIfPresent(descriptionText, forKey: .description)
+        try container.encode(stars, forKey: .stars)
+        try container.encode(forks, forKey: .forks)
+        try container.encodeIfPresent(language, forKey: .language)
+        try container.encode(topics, forKey: .topics)
+        try container.encodeIfPresent(license, forKey: .license)
+        try container.encodeIfPresent(createdAt, forKey: .createdAt)
+        try container.encodeIfPresent(pushedAt, forKey: .pushedAt)
+        try container.encodeIfPresent(defaultBranch, forKey: .defaultBranch)
+        try container.encodeIfPresent(webURL?.absoluteString, forKey: .url)
+        try container.encodeIfPresent(homepage?.absoluteString, forKey: .homepage)
+        try container.encode(channels, forKey: .channels)
+        try container.encodeIfPresent(hook, forKey: .hook)
+        try container.encodeIfPresent(summary, forKey: .summary)
+        try container.encodeIfPresent(score, forKey: .score)
+        try container.encodeIfPresent(githubID, forKey: .id)
     }
 }
 

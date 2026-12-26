@@ -43,7 +43,7 @@ struct FeedView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Text("共 \(store.items.count) 个仓库 · 更新于 \(GGFormat.updatedAt(store.lastUpdatedAt)) · 下拉刷新")
+                Text("共 \(store.items.count) 个仓库 · 更新于 \(GGFormat.updatedAt(store.lastUpdatedAt)) · 自动更新")
                     .font(.footnote)
                     .foregroundStyle(GGColor.muted)
                     .padding(.top, 8)
@@ -61,7 +61,7 @@ struct FeedView: View {
             Text("今天 GitHub 上最受关注的仓库")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(GGColor.text)
-            Text("像刷抖音一样刷 GitHub · 下拉刷新")
+            Text("像刷抖音一样刷 GitHub · 自动更新")
                 .font(.footnote)
                 .foregroundStyle(GGColor.muted)
         }

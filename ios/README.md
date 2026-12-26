@@ -24,6 +24,13 @@ GitGit 的原生 iOS 客户端（SwiftUI），最小可运行版本。
   origin/domain/path/Secure/HttpOnly/过期。
 - 目前只做浏览 / 详情 / 搜索 / 登录；星标、复刻、评论、频道、个人主页等尚未移植。
 
+## Feed v1 增量同步（#29 / #34 2026-12-26 协议）
+
+- 新增 `Models/FeedV1.swift`、`Services/FeedRepository.swift`：`GET /api/feed/v1` 快照与 `?since=<revision>` 增量，按稳定 repo id 合并；同版本不重排、低版本丢弃、基线错位补全量；失败/坏包不覆盖健康快照。
+- `seed 先绘`：打包 seed / 旧 `/feed.json` 缓存先渲染，再用校验通过的 v1 公开快照热启动；前台定时轮询、断网/后台停止、回前台与重连补拉（`RootView` 接 `scenePhase` 与 `NWPathMonitor`）。新卡进入未读区，`currentCardID` 保持当前卡不跳；无需下拉。
+- 公开读不携带 Cookie/Authorization；备用源只在显式 `allowedFallbackOrigins` 白名单内尝试（离线测试验证未列入域名不发请求、会话 Cookie 不被移动）；v1 返回 404 时透明回退旧 `/feed.json` + `/api/fresh` 链，不依赖服务端先部署。
+- 离线夹具与回归：`ios/gitgitTests/FeedV1TestSupport.swift`、`FeedRepositoryTests.swift`、`FeedStoreV1Tests.swift` 复放 snapshot 10(A/B) → delta 11(base 10, +C) → 迟到 10 → 重复 11 → 断网 → 错基线 13 全量，断言 A 不跳、C 仅一次、版本不倒退、退出后无私有残留。
+
 ## 目录
 
 ```
