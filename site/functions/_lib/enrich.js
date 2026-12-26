@@ -452,3 +452,9 @@ export function normalizeRepo(r, sourceChannel) {
     enriched_at: null, score: 0,
   };
 }
+
+// Discovery content can leave the signed-in view. Require affirmative visibility.
+export function isPublicRepository(repo) {
+  return repo?.private === false &&
+    (repo.visibility === undefined || repo.visibility === "public");
+}

@@ -43,6 +43,16 @@ check("avatar children never use percent width (WKWebView auto grid track)",
 check("avatar svg glyph stays 19px", /#authBtn > \.ic\{[^}]*width:19px!important;height:19px!important/.test(v360));
 check("avatar name hidden on desktop", /#authBtn > \.auth-name\{display:none!important\}/.test(v360));
 check("avatar pending bar stays a 34x14 pill", /#authBtn > \.auth-pending\{[^}]*width:34px!important;height:14px!important/.test(v360));
+
+// v374: desktop bottom-left search circle = 40x40 account circle.
+// Rendered proof in scripts/avatar-geometry.mjs (bottom-left pair checks:
+// equal boxes, same baseline, 19px centred icon at 360-1600).
+const searchBox = (css.match(/\n\.topbar-shell #searchBtn\{([^}]*)\}/) || [])[1] || "";
+check("search desktop circle 40x40 caps",
+  /width:40px;height:40px;min-width:40px;min-height:40px;/.test(searchBox) &&
+  /max-width:40px;max-height:40px;/.test(searchBox));
+const searchIc = (css.match(/\n\.topbar-shell #searchBtn \.ic\{([^}]*)\}/) || [])[1] || "";
+check("search glyph stays 19px", /width:19px;height:19px;/.test(searchIc));
 // 3 加载动画: spinner animation wins over reduced-motion kill
 check("spinner spins", /\.spinner,\.load-b-arc\{animation:spin [^}]*infinite!important\}/.test(css));
 check("spin keyframes", /@keyframes spin/.test(css));

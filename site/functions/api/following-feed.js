@@ -5,7 +5,7 @@ import {
   githubError, isRateLimited, maxRetryAfter,
   makeDeadline, HANDLER_BUDGET_MS,
 } from "../_lib/session.js";
-import { cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
+import { isPublicRepository, cleanDescription, scoreRepo, channelTags, normalizeRepo } from "../_lib/enrich.js";
 import { filterSensitiveItems } from "../_lib/sensitive.js";
 
 /* v183 private expensive GET: same-origin proof, single-flight +
@@ -17,7 +17,7 @@ export async function onRequestGet({ request, env }) {
   if (gate.response) return gate.response;
   return attachGate(await coalescePrivate(`following:${await tokenSlot(gate.sess)}`, 0 /* v185 single-flight only: cross-isolate replay after logout */,
     () => followingFeed(gate.sess),
-    { uid: gate.sess.uid, charges: [["read", 1], ["search", 3]] }), gate); /* v203 core=1 list call, was overcharged 4 */
+    { uid: gate.sess.uid, charges: [["read", 1], ["search", 6]] }), gate); /* v203 core=1 list call, was overcharged 4 */
 }
 
 async function followingFeed(sess) {
@@ -38,18 +38,19 @@ async function followingFeed(sess) {
       rate_limited: false, retry_after: null });
   }
 
+  /* Five 39-character logins fit GitHub search. Repeated user qualifiers form a union. */
   const chunks = [];
-  for (let i = 0; i < Math.min(following.length, 30); i += 10) {
-    chunks.push(following.slice(i, i + 10));
+  for (let i = 0; i < Math.min(following.length, 30); i += 5) {
+    chunks.push(following.slice(i, i + 5));
   }
   const byName = new Map();
-  /* v179: chunks in parallel — serial 1+3 upstream calls could take
+  /* v179: chunks in parallel — serial 1+6 upstream calls could take
      ~32s worst case, past the client's 9s timeout, burning search
      quota on results nobody receives. */
   let chunksOk = 0; let incomplete = false; /* v186 */
   const failures = [];
   await Promise.all(chunks.map(async (chunk) => {
-    const q = chunk.map((login) => `user:${login}`).join(" OR ");
+    const q = chunk.map((login) => `user:${login}`).join(" ");
     const params = new URLSearchParams({ q, sort: "updated", order: "desc", per_page: "30" });
     /* v161: search goes through ghFetch too — one upstream system,
        network failure is a 502 branch, never a throw */
@@ -60,7 +61,7 @@ async function followingFeed(sess) {
     else if (Array.isArray(data?.items)) { incomplete = true; chunksOk++; /* v186 keep items, partial — was discarded as 502 */ }
     else failures.push(new Response(null,{status:502}));
     for (const r of Array.isArray(data?.items) ? data.items : []) {
-      if (r?.full_name && !byName.has(r.full_name)) byName.set(r.full_name, r);
+      if (isPublicRepository(r) && r.full_name && !byName.has(r.full_name)) byName.set(r.full_name, r);
     }
   }));
 

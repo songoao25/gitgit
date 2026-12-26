@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v374 · 2026-12-26
+
+一、桌面左下角搜索按钮和账号头像按钮统一为 40×40：搜索按钮原来 44×44，比头像大 4px；现在两钮同大、同底线，搜索图标 19px 居中；手机端不变。
+二、Desktop bottom-left search button now matches the account avatar at 40×40: the old 44×44 search circle was 4px larger; both share the same size and baseline with a centred 19px search icon. Mobile is unchanged.
+
 ### v371 · 2026-12-26
 
 一、加载圆圈真的转起来了：修正关键帧只写终点导致起止都成单位矩阵、圆环静止的问题；点侧边栏当前频道会立刻在顶部显示旋转圆环并隐藏旧回执，连续点击合并进同一轮刷新、不再互相取消；切频道时中间的加载圆环也持续旋转。
