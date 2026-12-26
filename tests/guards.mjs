@@ -40,7 +40,7 @@ check("android download entry visible", app.includes("apk-download") && app.incl
 // Single-process SourceTextModule when deploy passes
 // --experimental-vm-modules; parallel node --check fallback.
 {
-  const files = ["site/app.js", "site/sw.js", "site/qr.js", "site/core-worker.js"];
+  const files = ["site/app.js", "site/feed-v1.js", "site/live-feed.js", "site/sw.js", "site/qr.js", "site/core-worker.js"];
   const walk = (d) => { for (const e of readdirSync(new URL("../" + d, import.meta.url), { withFileTypes: true })) {
     if (e.isDirectory()) walk(d + "/" + e.name);
     else if (e.name.endsWith(".js")) files.push(d + "/" + e.name); } };
@@ -78,8 +78,16 @@ check("zh no 收藏/喜欢", !/收藏|喜欢/.test(zh));
 // silent queue + refresh receipt (never browsing pill over topbar)
 check("smart card hairline kept", /\.info-slide/.test(css) && css.includes("corner-shape: squircle") || css.includes("corner-shape:squircle"));
 check("loading breathing wordmark", app.includes("gitgit") && /breath|loading-brand|brand.*breath/i.test(app + css));
-check("refresh receipt copy", app.includes("为你更新了") && app.includes("暂无新项目"));
+check("refresh receipt copy", app.includes("为你更新了") && app.includes("这次没拉到新项目"));
+check("refresh pulls live GitHub per user pull", app.includes("livePullBatch(chan, need") && app.includes("bootLiveP") && !app.includes("discoveryBatch(") && read("site/live-feed.js").includes("https://api.github.com/search/repositories") && read("feed-worker/src/index.js").includes("/api/feed/v1/live"));
 check("no browsing new-items pill", !app.includes("有 ${") || !/newPill|freshPill/.test(app));
+// card meta row must wrap, never clip the translate toggle; topic
+// chips are Primer labels, never floating-surface pills with shadow
+check("stats wraps, toggle never clipped", !/\.stats\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow:\s*hidden/.test(css));
+check("topic-chip not float surface", !/[^{}]*\.topic-chip[^{}]*\{[^}]*float-surface/.test(css));
+check("loading ring keyframes rotate 0->360 explicitly", /@keyframes spin\s*\{\s*from\s*\{\s*transform:\s*rotate\(0deg\);\s*\}\s*to\s*\{\s*transform:\s*rotate\(360deg\);\s*\}\s*\}/.test(css));
+check("spinner rotation wins for PTR and skeleton circles", css.includes(".spinner, .load-b-arc, .ptr-indicator .spinner") && css.includes("animation: spin .9s linear infinite !important"));
+check("click loader present + rapid same-channel clicks join in-flight refresh", index.includes('id="refreshLoader" class="refresh-loader"') && app.includes("showRefreshLoader") && app.includes("sameChanRefresh") && app.includes("currentLoadPromise") && app.includes("hideRefreshNotice(); /* old"));
 
 // feed fallback valid + fresh enough to ship
 {

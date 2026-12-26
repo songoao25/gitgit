@@ -1,6 +1,6 @@
 {
   "name": "dsh-gitgit",
-  "version": "0.2.1",
+  "version": "0.2.4",
   "description": "Quick access to the gitgit feed inside DSH.",
   "keywords": [
     "deepseek-harness",
@@ -31,6 +31,9 @@
   "files": [
     "index.js",
     "client.js",
+    "lib/self-update.js",
+    "lib/update-kit.js",
+    "lib/version.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
@@ -38,6 +41,7 @@
     "docs/DETAIL.zh.md",
     "docs/preview.png",
     "docs/ACCEPTANCE.md",
+    "docs/UPDATE-KIT.md",
     "docs/screenshots/10-native-sidebar-open.png",
     "README.md",
     "README.zh-CN.md",

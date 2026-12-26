@@ -96,7 +96,7 @@ const STR = {
     guideAuthor: "点头像看作者主页和 TA 的全部作品；英文简介会自动译成中文。",
     guideTerms: "仓库＝一个开源项目 · 星标 Star＝存进星标列表 · 复刻 Fork＝复制一份到自己账号",
     guideDismiss: "轻点任意处，开始刷", qrTitle: "进群一起聊", qrDouyin: "抖音群", qrWechatGroup: "微信群", qrPersonal: "个人微信", qrValid: (d) => `${d.getMonth() + 1}月${d.getDate()}日前有效`, qrSave: "长按保存图片，再扫码加入", qrExpired: "群码已过期，待更新", qrFail: "图片没加载出来，刷新试试",
-    srcMentioned: "与你相关", srcFollowing: "关注的人更新", srcRelated: "星标相关", srcLiveNew: "实时新项目",
+    srcMentioned: "与你相关", srcFollowing: "关注的人更新", srcRelated: "星标相关", srcLiveNew: "实时新项目", srcFresh: "实时新项目",
   },
   en: {
     channels: { following: "Following", recommend: "Hot", news: "News", today: "Recent hits", new: "New", ai: "AI", selfhosted: "Self-hosted", tools: "Dev Tools", fun: "Fun", gitcode: "GitCode", python: "Python", typescript: "TypeScript", rust: "Rust", go: "Go" },
@@ -177,7 +177,7 @@ const STR = {
     guideAuthor: "Tap an avatar for the author's page and all their works; tap Translate on hooks you can't read.",
     guideTerms: "Glossary: repo = one open-source project · Star = save it · Fork = copy it to your account",
     guideDismiss: "Tap anywhere to start swiping", qrTitle: "Join the community", qrDouyin: "Douyin group", qrWechatGroup: "WeChat group", qrPersonal: "Personal WeChat", qrValid: (d) => `Valid until ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, qrSave: "Long-press to save, then scan to join", qrExpired: "Group code expired, update pending", qrFail: "Image failed to load, try refreshing",
-    srcMentioned: "For you", srcFollowing: "From people you follow", srcRelated: "Starred-related", srcLiveNew: "Live new",
+    srcMentioned: "For you", srcFollowing: "From people you follow", srcRelated: "Starred-related", srcLiveNew: "Live new", srcFresh: "Fresh",
   },
 };
 const T = STR[LANG];
@@ -2854,6 +2854,8 @@ let feedMode = "home"; // home | author
 let page = 0;
 let hasMore = true;
 let loadingFeed = false;
+let loadingFeedChan = ""; /* v370 channel of the in-flight load */
+let currentLoadPromise = null; /* v370 resolves when the in-flight load finishes */
 /* v177 feed generation system: every home-feed load captures the
    generation + channel it started for. Entering an author/list feed
    (or a newer reset) bumps the generation, so a slow in-flight
@@ -3244,7 +3246,7 @@ function cardHTML(it) {
         return !s || sentOverlap(s, h) > 0.5
           ? "" : `<p class="card-summary">${esc(s)}</p>`; })()}
       <div class="stats">
-        ${isGitcode(it) ? `<span class="source-label">GitCode</span>` : it.source_label ? `<span class="source-label">${esc({ mentioned: T.srcMentioned, following: T.srcFollowing, related: T.srcRelated, live_new: T.srcLiveNew }[it.source_label] || "")}</span>` : ""}
+        ${isGitcode(it) ? `<span class="source-label">GitCode</span>` : (() => { const sl = { mentioned: T.srcMentioned, following: T.srcFollowing, related: T.srcRelated, live_new: T.srcLiveNew, fresh: T.srcFresh }[it.source_label] || ""; return it.source_label && sl ? `<span class="source-label">${esc(sl)}</span>` : ""; })()}
         <span class="stat-star">${ICONS.star}<span data-star-count="${esc(it.full_name)}">${fmt(it.stars)}</span></span>
         <span class="stat-fork">${ICONS.fork}<span data-fork-count="${esc(it.full_name)}">${fmt(it.forks)}</span></span>
         ${it.language ? `<span><span class="lang-dot"></span>${esc(it.language)}</span>` : ""}
@@ -4837,6 +4839,7 @@ const FEED_URLS = [
   "https://raw.githubusercontent.com/songoao25/gitgit/main/site/feed.json",
 ];
 let feedPool = null;       // {generated_at, items, byName}
+let v1PendingItems = [];   // v360 Feed v1 arrivals waiting for the unread area
 /* v359 pool self-heal: tab left open across hourly builds must
    not pin a stale pool; >90min old + visible -> force reload. */
 setInterval(() => { if (feedPool && !document.hidden &&
@@ -4944,6 +4947,19 @@ async function loadFeedPool(force = false) {
       "feed-jsd":
         "https://fastly.jsdelivr.net/gh/songoao25/gitgit@main/site/feed.json",
     };
+    /* v360 Feed v1: first paint prefers the last verified healthy snapshot
+       stored locally by the sync module; network revalidation still follows
+       through the sync loop. Falls through to the legacy pool on no cache. */
+    if (!force && window.GitGitFeedV1) {
+      try {
+        const v1st = window.GitGitFeedV1.getState();
+        if (v1st && v1st.healthy && Array.isArray(v1st.items) && v1st.items.length >= 20)
+          return applyPool({
+            generated_at: v1st.generated_at || new Date().toISOString(),
+            items: v1st.items.slice(),
+          }, "feed-site");
+      } catch { /* cache read never blocks the pool */ }
+    }
     const pref = netRoutePref();
     const order = pref === "global"
       ? ["feed-raw", "feed-site", "feed-mirror"]
@@ -5493,6 +5509,12 @@ async function loadFeed(reset, opts = {}) {
      instantly and the rerun cleared cards it meant to keep. */
   if (loadingFeed) {
     if (!reset) return;
+    /* v370: repeated taps on the active channel must not cancel or postpone
+       the live pull already in flight. Same-channel clicks join the current
+       load (spinner stays up until it lands the fresh batch); a real channel
+       change still invalidates the old load and queues the new channel. */
+    const sameChanRefresh = feedMode === "home" && channel === loadingFeedChan && !!opts.refreshReceipt;
+    if (sameChanRefresh && currentLoadPromise) return currentLoadPromise;
     feedGen++;
     if (!feedReloadQueued) {
       let resolve; const promise = new Promise((r) => { resolve = r; });
@@ -5507,6 +5529,9 @@ async function loadFeed(reset, opts = {}) {
     return feedReloadQueued.promise;
   }
   loadingFeed = true;
+  loadingFeedChan = channel;
+  let resolveCurrent = null;
+  currentLoadPromise = new Promise((r) => { resolveCurrent = r; });
   let loadOk = false; /* v203 PTR must know failure, not silence */
   const gen = reset ? ++feedGen : feedGen;
   const chan = channel;
@@ -5547,6 +5572,9 @@ async function loadFeed(reset, opts = {}) {
       loadOk = true; return true;
     }
     let items;
+    let v1HeadCount = 0;
+    let supplementFailed = false;
+    let liveRateLimited = false, liveRetryAfter = 0;
     if (chan === "gitcode") {
       /* v304 GitCode channel is a swipe feed like every other
          partition (was a row list); cards are source-labelled
@@ -5610,10 +5638,15 @@ async function loadFeed(reset, opts = {}) {
          short budget, in parallel. Late auth still repaints star
          controls via repaintAuthControls; late news fills the
          cache for the next batch. */
+      let discHasMore = false;
       const raceMs = (p, ms, fallback) => Promise.race([
         Promise.resolve(p).catch(() => fallback),
         new Promise((r) => setTimeout(() => r(fallback), ms))]);
       const newsP = chan === "recommend" ? loadNews() : null;
+      /* v367 internet mode: initial/reload pulls a live page straight from
+         GitHub, so F5 reflects GitHub's current state instead of a stock pool. */
+      const bootLiveP = reset && !opts.refreshReceipt
+        ? livePullBatch(chan, NEW_DRAIN_MAX, 3200, { proxyFirst: netRoutePref() === "cn" }) : null;
       await loadFeedPool();
       if (auth.state !== "ready")
         await raceMs(ensureAuth(), 1500, null);
@@ -5623,6 +5656,16 @@ async function loadFeed(reset, opts = {}) {
       if (pagerHead && pagerHead.kind !== "news") {
         items = [pagerHead,
           ...items.filter((x) => x.full_name !== pagerHead.full_name)];
+      }
+      if (bootLiveP && !pagerHead) {
+        const bl = await bootLiveP;
+        if (bailIfStale()) return;
+        if (bl && bl.items && bl.items.length) {
+          v1MergeIntoPool(bl.items);
+          const head = bl.items.slice(0, NEW_DRAIN_MAX);
+          const names = new Set(head.map((x) => x.full_name));
+          items = [...head, ...items.filter((x) => !names.has(x.full_name))];
+        }
       }
       // Signed-in realtime supplement on the user's own GitHub quota:
       // live items interleave 1:3 into the pool batch, source-labeled.
@@ -5634,68 +5677,177 @@ async function loadFeed(reset, opts = {}) {
          actually fetches new arrivals instead of only
          reshuffling the pool; winners head the batch via the
          drain below, latecomers wait for the next refresh. */
-      let liveConsumed = false;
-      const liveRawP = (reset &&
-        ["recommend", "today", "new"].includes(chan) &&
-        (auth.user || opts.refreshReceipt))
-        ? (async () => {
-            const res = await fetchTimeout(
-              auth.user ? "/api/live-feed" : "/api/fresh", {}, 6000);
-            if (!res.ok) return [];
-            const data = await res.json();
-            const all = (data.items || []).map(borrowFromPool);
-            return auth.user ? all
-              : all.filter((it) => !feedPool?.byName.has(it.full_name));
-          })().catch(() => [])
-        : Promise.resolve([]);
-      liveRawP.then((all) => {
-        if (!liveConsumed && all.length) queueNewItems(all);
-      });
-      const liveP = raceMs(liveRawP, 900, []).then((all) => {
-        if (all.length) liveConsumed = true;
-        return all;
-      });
-      const [liveAll, loadedNews] = await Promise.all([
-        liveP, newsP ? raceMs(newsP, 900, []) : Promise.resolve([])]);
-      if (bailIfStale()) return;
-      if (opts.refreshReceipt && liveAll.length)
-        queueNewItems(liveAll); /* v302 head via drain, no 1:3 mix */
-      else {
-        const live = liveAll.filter((it) =>
-          !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
-          !blockedAuthors.has(it.owner.toLowerCase()) &&
-          !auth.starred.has(it.full_name) &&
-          !items.some((x) => x.full_name === it.full_name));
-        if (live.length) {
-          const merged = [];
-          let li = 0;
-          items.forEach((it, i) => {
-            merged.push(it);
-            if (i % 3 === 2 && li < live.length) merged.push(live[li++]);
-          });
-          while (li < Math.min(live.length, 8)) merged.push(live[li++]);
-          items = merged;
+      /* v360 Feed v1 explicit refresh: await the real delta (up to 5s)
+         before reporting; a failure/timeout never claims there is nothing new.
+         The v300 legacy fresh/live chain remains as a fallback when v1 is
+         unavailable. */
+      let v1Mode = false, v1New = [], v1Failed = false, v1Disc = [], v1DiscFailed = false;
+      if (reset && opts.refreshReceipt && window.GitGitFeedV1) {
+        const knownIds = new Set((feedPool?.items || []).map((it) => String(it.id)));
+        const vr = await window.GitGitFeedV1.refreshNow({ timeoutMs: 5000, knownIds });
+        if (bailIfStale()) return;
+        if (vr && !vr.unavailable) {
+          v1Mode = true;
+          v1MergeIntoPool(vr.items || []);
+          v1New = Array.isArray(vr.newItems) ? vr.newItems : [];
+          if (!vr.ok) { v1Failed = true; supplementFailed = true; }
+          else {
+            /* v371 a refresh is a pull for NEW projects, not a rewind to the
+               already-delivered fresh set. Use any delta arrivals first and
+               fill the rest of the batch from the next discovery page. */
+            const deltaN = v1FilterForChannel(v1New, chan).slice(0, NEW_DRAIN_MAX).length;
+            const need = Math.max(0, NEW_DRAIN_MAX - deltaN);
+            if (need > 0) {
+              /* v367 internet mode: pull live from GitHub on every refresh;
+                 never replay a preloaded corpus as the refresh result. */
+              const dr = await livePullBatch(chan, need, 4800, { proxyFirst: netRoutePref() === "cn" });
+              if (bailIfStale()) return;
+              if (dr && dr.items && dr.items.length) {
+                v1Disc = dr.items;
+                v1MergeIntoPool(v1Disc);
+              }
+              if (!dr || !dr.ok || !(dr.items && dr.items.length)) {
+                v1DiscFailed = true;
+                if (dr && dr.rateLimited) { liveRateLimited = true; liveRetryAfter = dr.retryAfterSec || 30; }
+              }
+            }
+          }
+        } else {
+          supplementFailed = true; /* fall through to the legacy supplement */
         }
       }
-      /* small news share mixed into Hot, ratio adapts to dwell */
-      if (chan === "recommend") {
-        const news = loadedNews.filter((it) =>
-          !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
-          !items.some((x) => x.full_name === it.full_name)); /* v293 A20 */
-        if (news.length) {
-          const every = Math.max(3, Math.round(1 / newsRatio()));
-          const merged = [];
-          let ni = 0;
-          items.forEach((it, i) => {
-            merged.push(it);
-            if (i >= 2 && (i - 2) % every === every - 1 && ni < news.length)
-              merged.push(news[ni++]);
-          });
-          items = merged;
+      if (v1Mode) {
+        const loadedNews = newsP ? await raceMs(newsP, 900, []) : [];
+        if (bailIfStale()) return;
+        const latest = v1New.filter((it) => it?.full_name);
+        const deltaHead = v1FilterForChannel(latest, chan).slice(0, NEW_DRAIN_MAX);
+        const head = [];
+        const headNames = new Set();
+        for (const it of [...deltaHead, ...(v1Disc || [])]) {
+          if (head.length >= NEW_DRAIN_MAX) break;
+          if (!it?.full_name || headNames.has(it.full_name)) continue;
+          if (rendered.has(it.full_name) || notInterested.has(it.full_name) ||
+              blockedAuthors.has(String(it.owner || "").toLowerCase()) ||
+              (auth.user && auth.starred.has(it.full_name)) ||
+              (chan !== "recommend" && !(it.channels || []).includes(chan)) ||
+              matchesBlockedKeyword(it)) continue;
+          headNames.add(it.full_name); head.push(it);
+        }
+        v1HeadCount = head.length;
+        if (head.length) {
+          items = [...head, ...items.filter((it) => !headNames.has(it.full_name))];
+          v1PendingItems = v1PendingItems.filter((p) => !headNames.has(p.full_name));
+        }
+        if (v1DiscFailed && v1HeadCount === 0) supplementFailed = true;
+        const rest = latest.filter((it) => !headNames.has(it.full_name));
+        for (const it of rest) {
+          if (it?.full_name && !v1PendingItems.some((p) => p.full_name === it.full_name))
+            v1PendingItems.push(it);
+        }
+        /* small news share mixed into Hot, ratio adapts to dwell */
+        if (chan === "recommend") {
+          const news = loadedNews.filter((it) =>
+            !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
+            !items.some((x) => x.full_name === it.full_name));
+          if (news.length) {
+            const every = Math.max(3, Math.round(1 / newsRatio()));
+            const merged = [];
+            let ni = 0;
+            items.forEach((it, i) => {
+              merged.push(it);
+              if (i >= 2 && (i - 2) % every === every - 1 && ni < news.length)
+                merged.push(news[ni++]);
+            });
+            items = merged;
+          }
+        }
+      } else {
+        let liveConsumed = false, liveTimedOut = false;
+        const liveRawP = (reset &&
+          ["recommend", "today", "new"].includes(chan) &&
+          (auth.user || opts.refreshReceipt))
+          ? (async () => {
+              const res = await fetchTimeout(
+                auth.user ? "/api/live-feed" : "/api/fresh", {}, 6000);
+              if (!res.ok) return [];
+              const data = await res.json();
+              const all = (data.items || []).map(borrowFromPool);
+              return auth.user ? all
+                : all.filter((it) => !feedPool?.byName.has(it.full_name));
+            })().catch(() => [])
+          : Promise.resolve([]);
+        liveRawP.then((all) => {
+          if (!liveConsumed && all.length) queueNewItems(all);
+        });
+        const liveBudget = opts.refreshReceipt === "always" ? 4500
+          : opts.refreshReceipt ? 2500 : 900;
+        const liveP = Promise.race([
+          liveRawP.then((all) => { if (all.length) liveConsumed = true; return all; }),
+          new Promise((r) => setTimeout(() => { liveTimedOut = true; r([]); }, liveBudget)),
+        ]);
+        let liveAll, loadedNews;
+        [liveAll, loadedNews] = await Promise.all([
+          liveP, newsP ? raceMs(newsP, 900, []) : Promise.resolve([])]);
+        if (bailIfStale()) return;
+        if (opts.refreshReceipt && liveAll.length)
+          queueNewItems(liveAll); /* head via drain, no 1:3 mix */
+        else if (opts.refreshReceipt && liveTimedOut) {
+          supplementFailed = true;
+        } else {
+          const live = liveAll.filter((it) =>
+            !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
+            !blockedAuthors.has(it.owner.toLowerCase()) &&
+            !auth.starred.has(it.full_name) &&
+            !items.some((x) => x.full_name === it.full_name));
+          if (live.length) {
+            const merged = [];
+            let li = 0;
+            items.forEach((it, i) => {
+              merged.push(it);
+              if (i % 3 === 2 && li < live.length) merged.push(live[li++]);
+            });
+            while (li < Math.min(live.length, 8)) merged.push(live[li++]);
+            items = merged;
+          }
+        }
+        /* small news share mixed into Hot, ratio adapts to dwell */
+        if (chan === "recommend") {
+          const news = loadedNews.filter((it) =>
+            !rendered.has(it.full_name) && !notInterested.has(it.full_name) &&
+            !items.some((x) => x.full_name === it.full_name)); /* v293 A20 */
+          if (news.length) {
+            const every = Math.max(3, Math.round(1 / newsRatio()));
+            const merged = [];
+            let ni = 0;
+            items.forEach((it, i) => {
+              merged.push(it);
+              if (i >= 2 && (i - 2) % every === every - 1 && ni < news.length)
+                merged.push(news[ni++]);
+            });
+            items = merged;
+          }
+        }
+      }
+      /* v367 internet mode: at the end of the local pool, pull the next live
+         GitHub page; the stream never dead-ends in a static stock. */
+      if (!reset && items.length < 12) {
+        const dr = await livePullBatch(chan, 12 - items.length, 3600, { queueFirst: true, proxyFirst: netRoutePref() === "cn" });
+        if (bailIfStale()) return;
+        if (dr && dr.items && dr.items.length) {
+          v1MergeIntoPool(dr.items);
+          const have = new Set(items.map((x) => x.full_name));
+          for (const it of dr.items) {
+            if (have.has(it.full_name)) continue;
+            have.add(it.full_name); items.push(it);
+            if (items.length >= 12) break;
+          }
+          discHasMore = true;
+        } else if (dr && dr.rateLimited) {
+          liveRateLimited = true; liveRetryAfter = dr.retryAfterSec || 30;
         }
       }
       page += 1;
-      hasMore = localQueue.length > 0;
+      hasMore = localQueue.length > 0 || discHasMore;
       if (!items.length && reset) throw new Error("pool exhausted");
     }
     if (bailIfStale()) return;
@@ -5717,11 +5869,26 @@ async function loadFeed(reset, opts = {}) {
     }
     /* v260 dead rightRail removed (hidden, never shown) */
     if (!feedEl.querySelector(".card[data-full]")) feedEl.appendChild(skeletonCard($("#loadingText").textContent));
+    /* v360: arrivals that landed while the feed was still rendering wait here;
+       attach them after the current card now that a card exists. */
+    if (v1PendingItems.length && currentView === "home" && feedMode === "home")
+      v1InsertAfterCurrent([], chan);
     loadOk = items.length > 0; /* v203 */
     /* v302 receipt only after a user refresh has rendered */
-    if (reset && loadOk && opts.refreshReceipt && !stale())
-      showRefreshNotice(drainedNew, opts.refreshReceipt);
-  } catch {
+    if (reset && loadOk && opts.refreshReceipt && !stale()) {
+      if (supplementFailed) {
+        if (opts.refreshReceipt === "always") {
+          if (liveRateLimited) toast(LANG === "zh"
+            ? `GitHub 搜索限流了，约 ${liveRetryAfter || 30} 秒后再拉一次`
+            : `GitHub search is rate-limited — pull again in ${liveRetryAfter || 30}s`);
+          else toast(T.refreshFail);
+        }
+      } else {
+        showRefreshNotice(drainedNew + v1HeadCount, opts.refreshReceipt);
+      }
+    }
+  } catch (e) {
+    window.__feedLoadError = String((e && e.stack) || e).slice(0, 1200);
     if (!stale()) {
       /* v180 keep-cards refresh failed: rendered was cleared but old
          DOM stayed — rebuild rendered from DOM or next page dupes */
@@ -5732,6 +5899,7 @@ async function loadFeed(reset, opts = {}) {
     }
   } finally {
     loadingFeed = false;
+    loadingFeedChan = "";
     clearTimeout(loadingTimer);
     $("#loading").hidden = true;
     /* v177: a queued home reset never fires into an author/list feed */
@@ -5740,6 +5908,8 @@ async function loadFeed(reset, opts = {}) {
       if (feedMode === "home") loadFeed(true, q.opts).then(q.resolve, q.resolve);
       else q.resolve(false);
     }
+    currentLoadPromise = null;
+    if (resolveCurrent) resolveCurrent(loadOk);
   }
   return loadOk; /* v203 */
 }
@@ -7885,7 +8055,9 @@ function renderChannels() {
         /* v302 Douyin calibre: tap the active channel = refresh.
            Silent arrivals drain to the head, receipt after render. */
         freshSeed();
-        loadFeed(true, { keep: true, refreshReceipt: "always" });
+        showRefreshLoader();
+        Promise.resolve(loadFeed(true, { keep: true, refreshReceipt: "always" }))
+          .catch(() => {}).finally(hideRefreshLoader);
         return;
       }
       channel = chip.dataset.channel;
@@ -11896,6 +12068,7 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
     const claimed = holdPending(pending, authHint?.login || null);
     pending = claimed.superseded ? null : claimed;
   }
+  try { if (window.GitGitFeedV1) await window.GitGitFeedV1.init(); } catch { /* local snapshot optional */ }
   if (pending && CHANNEL_IDS.includes(pending.channel)) channel = pending.channel;
   setNavLabels();
   renderChannels();
@@ -11960,6 +12133,14 @@ let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
   else await Promise.race([authP, new Promise((r) => setTimeout(r, 6000))]);
   if (feedP) await Promise.race([feedP, new Promise((r) => setTimeout(r, 8000))]);
   if (profileP) await profileP.catch(() => {});
+  /* v360: start realtime sync only after the first feed batch is rendered */
+  if (window.GitGitFeedV1) {
+    window.__gitgitV1OnNew = v1OnNew;
+    window.__gitgitV1KnownIds = () => new Set((feedPool?.items || []).map((it) => String(it.id)));
+    Promise.resolve(window.GitGitFeedV1.init())
+      .then(() => window.GitGitFeedV1.start())
+      .catch(() => { /* fallback chain stays usable */ });
+  }
   /* v289 B2: auth landing re-renders settings; a review section
      kept through the unknown-identity window must now render its
      card and auto-load the queue (section arg = explicit entry). */
@@ -12319,6 +12500,99 @@ setTimeout(() => {
 const REALTIME_POLL_MS = 180000; /* v300 3min */
 const NEW_QUEUE_CAP = 30;   /* v302 long sessions cannot hoard */
 const NEW_DRAIN_MAX = 12;   /* one refresh batch worth at the head */
+/* v360 Feed v1 → UI bridge. New arrivals are merged into the unread area
+   directly after the current card; current card, scroll position and already
+   rendered cards stay put. No pull-to-refresh is required. */
+function v1MergeIntoPool(items) {
+  if (!feedPool || !Array.isArray(items)) return;
+  for (const it of items) {
+    if (!it || !it.full_name) continue;
+    const cur = feedPool.byName.get(it.full_name);
+    if (cur) Object.assign(cur, it);
+    else { feedPool.byName.set(it.full_name, it); feedPool.items.push(it); }
+  }
+}
+function v1FilterForChannel(items, chan) {
+  const out = [];
+  for (const it of items || []) {
+    if (!it?.full_name || rendered.has(it.full_name)) continue;
+    if (chan !== "recommend" && !(it.channels || []).includes(chan)) continue;
+    if (notInterested.has(it.full_name) ||
+        blockedAuthors.has(String(it.owner || "").toLowerCase()) ||
+        (auth.user && auth.starred.has(it.full_name)) ||
+        matchesBlockedKeyword(it)) continue;
+    out.push(it);
+  }
+  return out;
+}
+/* v367 internet-mode bridge: the live engine fetches GitHub per user pull;
+   this helper applies feed filters/exclusions and reports rate-limit state. */
+async function livePullBatch(chan, limit, timeoutMs = 4800, opts = {}) {
+  const api = window.GitGitLiveFeed;
+  if (!api || typeof api.pull !== "function") return { ok: false, items: [], error: "unavailable" };
+  let r = null;
+  try {
+    r = await api.pull({ channel: chan, limit, timeoutMs,
+      queueFirst: !!opts.queueFirst, proxyFirst: !!opts.proxyFirst });
+  } catch { r = null; }
+  if (!r) return { ok: false, items: [], error: "network" };
+  let items = v1FilterForChannel(Array.isArray(r.items) ? r.items : [], chan)
+    .filter((it) => !itemByFull.has(it.full_name));
+  if (!items.length && r.ok) {
+    /* everything in that page was already on screen: take one more live pull */
+    try {
+      const r2 = await api.pull({ channel: chan, limit, timeoutMs: Math.min(timeoutMs, 3400), proxyFirst: !!opts.proxyFirst });
+      if (r2 && r2.ok) {
+        items = v1FilterForChannel(r2.items || [], chan)
+          .filter((it) => !itemByFull.has(it.full_name));
+        if (items.length) return { ok: true, items, rateLimited: !!r2.rateLimited, retryAfterSec: r2.retryAfterSec || 0, source: r2.source };
+        return { ok: false, items: [], rateLimited: !!r2.rateLimited, retryAfterSec: r2.retryAfterSec || 0, error: r2.error || "empty" };
+      }
+    } catch { /* fall through to r's error */ }
+  }
+  if (items.length) return { ok: true, items, rateLimited: !!r.rateLimited, retryAfterSec: r.retryAfterSec || 0, source: r.source };
+  return { ok: false, items: [], rateLimited: !!r.rateLimited, retryAfterSec: r.retryAfterSec || 0, error: r.error || "empty" };
+}
+function v1InsertAfterCurrent(items, chan) {
+  v1MergeIntoPool(items);
+  for (const it of items || []) {
+    if (it?.full_name && !v1PendingItems.some((p) => p.full_name === it.full_name))
+      v1PendingItems.push(it);
+  }
+  if (currentView !== "home" || feedMode !== "home" || sheetOpen || document.hidden)
+    return 0;
+  const candidates = v1FilterForChannel(v1PendingItems, chan);
+  if (!candidates.length) return 0;
+  const cards = [...feedEl.querySelectorAll(".card[data-full]")];
+  if (!cards.length) return 0;
+  const anchor = cards.find((c) => c.classList.contains("settled")) ||
+    cards.find((c) => c.dataset.full === settledFull) || cards[0];
+  if (!anchor) return 0;
+  let ref = anchor, inserted = 0;
+  for (const it of candidates.slice(0, NEW_DRAIN_MAX)) {
+    if (rendered.has(it.full_name) || itemByFull.has(it.full_name)) continue;
+    rendered.add(it.full_name);
+    itemByFull.set(it.full_name, it);
+    const card = makeCard(it);
+    ref.insertAdjacentElement("afterend", card);
+    ref = card;
+    inserted++;
+    v1PendingItems = v1PendingItems.filter((p) => p.full_name !== it.full_name);
+  }
+  if (inserted) syncCardInert(); /* current card/scroll untouched; next swipe reaches the new card */
+  return inserted;
+}
+function v1OnNew(items) {
+  if (!Array.isArray(items) || !items.length) return;
+  v1InsertAfterCurrent(items, channel);
+}
+/* Pending v1 arrivals may have landed while a sheet (onboarding/detail) or
+   another view covered the feed. Attach them once the unread area is back. */
+setInterval(() => {
+  if (!v1PendingItems.length || currentView !== "home" || feedMode !== "home" ||
+      sheetOpen || document.hidden) return;
+  v1InsertAfterCurrent([], channel);
+}, 2000);
 const newQueue = new Map(); /* full_name -> item, unshown, silent */
 const newSeen = new Set();  /* already queued once */
 function queueNewItems(items) {
@@ -12360,6 +12634,23 @@ function drainNewQueue(chan, batch) {
   }
   return out;
 }
+/* v369: desktop clicks on the active channel keep the cards on screen while
+   the live GitHub pull runs, so show a spinning ring immediately (same visual
+   language as pull-to-refresh) and count overlapping clicks. */
+let refreshLoaderCount = 0;
+function showRefreshLoader() {
+  refreshLoaderCount++;
+  hideRefreshNotice(); /* old "N new projects" pill must not sit on top of the ring */
+  const el = document.getElementById("refreshLoader");
+  if (el) el.hidden = false;
+}
+function hideRefreshLoader() {
+  refreshLoaderCount = Math.max(0, refreshLoaderCount - 1);
+  if (refreshLoaderCount === 0) {
+    const el = document.getElementById("refreshLoader");
+    if (el) el.hidden = true;
+  }
+}
 function hideRefreshNotice() {
   /* v308: a feed receipt belongs to the home feed only. Leaving
      for History/any secondary page kills it instantly — it must
@@ -12382,7 +12673,7 @@ function showRefreshNotice(count, mode) {
   el.querySelector(".refresh-notice-text").textContent = count > 0
     ? (LANG === "zh" ? `为你更新了 ${count} 个新项目`
        : `${count} new project${count === 1 ? "" : "s"} for you`)
-    : (LANG === "zh" ? "暂无新项目" : "No new projects yet");
+    : (LANG === "zh" ? "这次没拉到新项目，再刷一次" : "Nothing new this pull — pull again");
   el.hidden = false;
   requestAnimationFrame(() => el.classList.add("show"));
   clearTimeout(refreshNoticeTimer); clearTimeout(refreshNoticeHideTimer);
@@ -12393,6 +12684,7 @@ function showRefreshNotice(count, mode) {
 }
 let realtimeBusy = false;
 async function realtimeTick() {
+  if (window.GitGitFeedV1) return; /* v360: Feed v1 sync owns realtime */
   if (realtimeBusy || document.hidden || !navigator.onLine ||
       weakNet() || feedMode !== "home") return;
   realtimeBusy = true;
@@ -12431,6 +12723,9 @@ setInterval(realtimeTick, REALTIME_POLL_MS);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) realtimeTick(); /* v302 silent, no pill */
 });
+/* v360: Feed v1 sync is started by boot after the first feed batch is on
+   screen (so the first snapshot is diffed against the real pool, not an
+   empty one and never mistakes the whole pool for new arrivals). */
 
 /* v306 right-edge scroll scrubber （流千川：右侧进度条特别难选，
    拖了半天也没选中）: the native thumb is a few px wide and every
@@ -12586,4 +12881,35 @@ document.addEventListener("visibilitychange", () => {
     attributeFilter: ["class", "hidden"] });
   paint(false);
   window.__scrubber = { paint, bar }; /* shot/guard probe */
+})();
+
+/* v368: auto-pick up a newer web build when one is deployed while this page
+   stays open (stale JS was why a reload kept showing the old feed). */
+(function watchWebBuildUpdate() {
+  const m = [...document.scripts].map((x) => x.src || "").join(" ").match(/\/app\.js\?v=(\d+)/);
+  const mine = m ? Number(m[1]) : 0;
+  if (!mine) return;
+  const K = "gitgit:autoReloadFor";
+  async function check() {
+    if (document.hidden || !navigator.onLine) return;
+    try {
+      const res = await fetch("/", { cache: "no-store", credentials: "omit" });
+      if (!res.ok) return;
+      const html = await res.text();
+      const mm = html.match(/\/app\.js\?v=(\d+)/);
+      if (!mm) return;
+      const remote = Number(mm[1]);
+      if (remote > mine) {
+        try {
+          if (sessionStorage.getItem(K) === String(remote)) return;
+          sessionStorage.setItem(K, String(remote));
+        } catch { /* private mode */ }
+        location.reload();
+      }
+    } catch { /* offline/flaky: try on next visibility */ }
+  }
+  setTimeout(check, 6000);
+  setInterval(check, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+  addEventListener("pageshow", () => setTimeout(check, 1500));
 })();

@@ -4,6 +4,31 @@
 
 ## 网页版 / Web
 
+### v371 · 2026-12-26
+
+一、加载圆圈真的转起来了：修正关键帧只写终点导致起止都成单位矩阵、圆环静止的问题；点侧边栏当前频道会立刻在顶部显示旋转圆环并隐藏旧回执，连续点击合并进同一轮刷新、不再互相取消；切频道时中间的加载圆环也持续旋转。
+二、The loading ring actually spins now: explicit 0°→360° keyframes replace the end-only frame that interpolated as identity; clicking the active sidebar channel immediately shows a spinning ring at the top, hides the old receipt, and rapid clicks join the in-flight refresh instead of cancelling; the loading ring on channel switches spins too.
+
+### v363 · 2026-12-26
+
+一、macOS 客户端首字母回退头像也是正圆了：头像图片加载失败时的 38×38 回退块在 WebKit 下不再缩成窄条。
+二、macOS client fallback avatar is a true circle too: the 38×38 initial block no longer collapses to a narrow strip in WebKit when the avatar image fails.
+
+### v360 · 2026-12-26
+
+一、桌面左下角账号头像恢复正圆：登录头像、未登录图标、加载占位统一 40×40，SVG 图标不再放大裁切。
+二、Desktop account avatar is a true circle again: avatar, sign-in icon and loading placeholder share one 40×40 box; the SVG icon no longer scales up or clips.
+
+### v359 · 2026-12-26
+
+一、推荐池停滞自愈、国内直连图片走同源代理、基础体验修复。
+二、Feed pool self-heal and CN direct media routing.
+
+### v358 · 2026-12-26
+
+一、横滑跟手更流畅：绘制合并到每帧一次、顶栏下划线从左缘跟随、不再偶发卡死钉住。
+二、Smoother channel swipe and topbar underline follow.
+
 ### v357 · 2026-12-25
 
 一、详情页可以把仓库存入 GitHub 星标列表；接口加限流和严格校验，只往列表里加、不会误删。

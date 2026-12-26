@@ -76,8 +76,49 @@ jobs:
           # configured and two consecutive data PRs are verified.
           git add site/feed.json
           git commit -m "feed: hourly pool refresh"
+          # main moves often (deploy pushes); rebase+retry instead of
+          # failing the refresh on a non-fast-forward push. c377cba
+          # dropped this loop for the Issue #30 PR path and froze the
+          # pool on "! [rejected] HEAD -> main (fetch first)"; restored
+          # now that the PR path is parked. The only file this job
+          # commits is site/feed.json, so a rebase conflict can only be
+          # there: resolve it by taking the feed.json just built (kept
+          # aside before rebase), never the stale remote copy.
+          cp site/feed.json /tmp/built-feed.json
+          ok=0
+          for i in 1 2 3; do
+            if git pull --rebase origin main; then
+              ok=1; break
+            fi
+            if git ls-files -u -- site/feed.json | grep -q .; then
+              cp /tmp/built-feed.json site/feed.json
+              git add site/feed.json
+              if GIT_EDITOR=true git rebase --continue; then
+                ok=1; break
+              fi
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep 10
+          done
+          [ "$ok" = 1 ] || exit 1
           git push origin HEAD:main
-      # v193 dead-man heartbeat: ping an external monitor (secret
+      # Independent same-origin publish (issue #28 2026-12-26): the live
+      # /feed.json used to refresh only when the whole Pages site was
+      # redeployed, so a paused manual deploy froze production on an old
+      # snapshot while main was fresh. This PUTs the just-built,
+      # quality-gated pool into the gitgit-feed KV namespace; the
+      # gitgit-feed Worker serves it on gitgit.songsong.win/feed.json
+      # with no whole-site redeploy. Runs only after the commit above
+      # succeeded (git = source of truth, KV = mirror). Unset secrets =
+      # no-op, so this workflow keeps working before the maintainer
+      # wires CF_API_TOKEN / CF_ACCOUNT_ID / CF_FEED_KV_NAMESPACE_ID.
+      - name: Publish feed to same-origin KV
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+          CF_FEED_KV_NAMESPACE_ID: ${{ vars.CF_FEED_KV_NAMESPACE_ID }}
+        run: node scripts/publish-feed-kv.mjs site/feed.json
+      # v301 dead-man heartbeat: ping an external monitor (secret
       # FEED_HEARTBEAT_URL, e.g. healthchecks.io period 1h+grace 1h)
       # so a total GitHub-schedule death still alerts — no in-repo
       # workflow can cover its own scheduler dying. Unset = skip;
