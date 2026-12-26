@@ -67,6 +67,25 @@ GitHub 登录需要把 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` 设为 Pages
 production secret（OAuth App 回调地址：
 `https://gitgit.songsong.win/api/auth/callback`）。
 
+## 捐赠与社群
+
+gitgit 网页版永远免费。如果它对你有帮助，欢迎捐赠——用于苹果
+开发者账号和运行成本；正式上架后按捐赠金额兑换会员。
+
+- 微信支付：扫下方二维码。
+- 支付宝：口令红包发到
+  [eason@songsong.win](mailto:eason@songsong.win)，备注联系方式。
+
+<img src="site/qr-wechat-pay.jpg" alt="微信支付捐赠二维码" width="220">
+
+加入社群：
+
+- 微信群「GitGit 先遣队」（群码 2027 年 1 月 4 日前有效，过期后更新）
+- 抖音群（群码 2027 年 1 月 1 日前有效，过期后更新）
+
+<img src="site/qr-wechat-group.jpg" alt="微信群二维码" width="220">
+<img src="site/qr-douyin-group.jpg" alt="抖音群二维码" width="220">
+
 ## 致谢
 
 - [@6guazi](https://github.com/6guazi) —— gitgit 的首位用户。很早就进群
