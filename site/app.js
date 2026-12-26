@@ -22,8 +22,9 @@ const STR = {
     loading: "正在为你挑仓库…", loadingFollowing: "正在看你关注作者的新作…", loadingNews: "正在为你整理资讯…", loadingShort: "加载中…", loadFail: "没连上 GitHub，检查一下网络", retry: "再试一次", star: "星标", fork: "复刻", share: "分享", detail: "详情",
     save: "星标", saved: "已星标", login: "登录", loginSoon: "登录即将开放", loginLoading: "正在确认登录状态…",
     loginTitle: "用 GitHub 登录",
-    loginBody: "在 GitHub 官方页面授权，gitgit 不碰你的密码。申请的权限用于星标/复刻公开仓库、关注作者和处理你的 GitHub 通知；不申请私有仓库权限。登录凭证加密保存在你浏览器里，你随时可以在 GitHub 设置里撤销授权。",
-    pendingStar: (n) => `登录回来会自动帮你星标 ${n}，不用再点一次。`,
+    reauthorize: "重新授权 GitHub",
+    loginBody: "绑定将向 GitHub 申请完整访问权限，包括读写公开和私有仓库、删除仓库、修改工作流、管理组织、密钥和 Webhook，以及访问个人资料、通知、项目、Gist、软件包、Codespaces 和审计日志。请在 GitHub 核对授权范围，随时可在 GitHub 设置中撤销。",
+    pendingStar: (n) => `登录回来会回到这张卡片，确认后帮你星标 ${n}。`,
     pendingFork: (n) => `登录回来会回到这张卡片，确认后帮你复刻 ${n}。`,
     loginBtn: "用 GitHub 登录", loginLater: "以后再说",
     loginInApp: "你现在在应用内浏览器里，跳转授权很容易丢登录状态。推荐复制链接到系统浏览器打开再登录，或者用验证码登录。",
@@ -46,7 +47,7 @@ const STR = {
     forkTitle: (n) => `复刻 ${n}？`,
     forkBody: "复刻（Fork）会把这个仓库复制一份到你的 GitHub 账号下，随时可以在 GitHub 里删掉。",
     forkBtn: "确认复刻", cancel: "取消",
-    forked: "复刻成功", forkAlready: "你已经复刻过了", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库", refreshFail: "没刷出来，先看现在的，稍后再下拉试试", loginRetry: "重新确认登录状态", commentRateWait: (s) => s > 90 ? `发太快了，约 ${Math.ceil(s / 60)} 分钟后再发` : `发太快了，${s} 秒后再发`,
+    forked: "复刻成功", forkAlready: "你已经复刻过了", forkFail: "复刻没成功，稍后再试", ownRepo: "这是你自己的仓库", refreshFail: "没刷出来，先看现在的，稍后再下拉试试", loginRetry: "重新确认登录状态", authUnconfirmed: "还没确认登录状态，刚才的操作还没完成", authUnconfirmedPlain: "还没确认登录状态", authAccountChanged: (u, d) => `登录账号已切换为 @${u}，刚才的操作还没完成${d ? `：${d}` : ""}`, authHeldConfirm: (u, d) => `已登录 @${u}，刚才的操作还没完成${d ? `：${d}` : ""}`, authStarTarget: (r) => `星标 ${r}`, authFollowTarget: (r) => `关注 @${r}`, authConfirmAction: "确认执行", commentRateWait: (s) => s > 90 ? `发太快了，约 ${Math.ceil(s / 60)} 分钟后再发` : `发太快了，${s} 秒后再发`,
     copied: "已复制", copyFail: "没复制上，长按选中手动复制", savedImage: "图片已保存", copy: "复制", install: "安装 / 使用",
     whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣",
     notInterestedDone: "好，以后少推这类",
@@ -63,7 +64,7 @@ const STR = {
     navHome: "首页", navDiscover: "发现", navMe: "个人主页", notifications: "通知", notifAll: "全部", notifUnread: "未读", notifMention: "提及我", notifParticipating: "我参与的", notifMarkAll: "全部标为已读", notifEmpty: "没有通知", notifEmptyUnread: "没有未读通知", notifEmptyMention: "没有提及你的通知", notifEmptyParticipating: "没有你参与的通知", notifMore: "只显示最近一批", notifEmptyBatch: "这一批里没有，更早的可能有", notifLogin: "登录后看 GitHub 通知", reasonMention: "提及", reasonParticipating: "参与", reasonSubscribed: "订阅", reasonAuthor: "作者", reasonComment: "评论", reasonReview: "评审", reasonCi: "CI", reasonAssign: "指派",
     works: "作品", liked: "星标", forksTab: "复刻", followers: "粉丝", followingCount: "关注", likesCount: "获星", githubHome: "GitHub 主页",
     follow: "关注", followingBtn: "已关注", followed: "已关注", unfollowed: "已取消关注", followFail: "关注没成功，稍后再试",
-    pendingFollow: (n) => `登录回来会自动帮你关注 @${n}，不用再点一次。`,
+    pendingFollow: (n) => `登录回来确认后帮你关注 @${n}。`,
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "GitHub 限流了，过一会儿再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库", profileSectionFail: "这一栏没刷出来，先看其他的", profileTruncated: ()=>"还有更多，去 GitHub 看全部",
     backToProfile: "主页", hotAuthors: "近期高星项目作者", browseChannels: "刷频道",
@@ -103,8 +104,9 @@ const STR = {
     loading: "Picking repos for you…", loadingFollowing: "Checking new work from authors you follow…", loadingNews: "Gathering the latest news for you…", loadingShort: "Loading…", loadFail: "Could not reach GitHub. Check your connection.", retry: "Try again", star: "Star", fork: "Fork", share: "Share", detail: "Detail",
     save: "Star", saved: "Starred", login: "Sign in", loginSoon: "Sign-in coming soon", loginLoading: "Checking sign-in status…",
     loginTitle: "Sign in with GitHub",
-    loginBody: "You authorize on GitHub's official page — gitgit never touches your password. Scopes are used to star/fork public repos, follow authors, and handle your GitHub notifications. No private-repo scope. Your credential is stored encrypted in your browser; revoke anytime in GitHub settings.",
-    pendingStar: (n) => `When you come back, we'll star ${n} for you automatically — no second tap.`,
+    reauthorize: "Reauthorize GitHub",
+    loginBody: "Linking requests full access, including reading, writing and deleting public and private repositories, editing workflows, managing organizations, keys and webhooks, and accessing your profile, notifications, projects, gists, packages, Codespaces and audit logs. Review permissions on GitHub. Revoke access anytime in GitHub settings.",
+    pendingStar: (n) => `When you come back, you'll land on this card to confirm starring ${n}.`,
     pendingFork: (n) => `When you come back, you'll land on this card to confirm forking ${n}.`,
     loginBtn: "Sign in with GitHub", loginLater: "Later",
     loginInApp: "You're in an in-app browser, where redirect sign-in often loses its state. Copy the link into your system browser, or use a device code.",
@@ -127,7 +129,7 @@ const STR = {
     forkTitle: (n) => `Fork ${n}?`,
     forkBody: "This forks the repo to your GitHub account. You can delete it on GitHub anytime.",
     forkBtn: "Fork it", cancel: "Cancel",
-    forked: "Forked", forkAlready: "You already forked this", forkFail: "Fork failed, try again", ownRepo: "This is your own repo", refreshFail: "Refresh failed — showing what you have, pull again in a bit", loginRetry: "Check sign-in status again", commentRateWait: (s) => s > 90 ? `Too fast — try again in about ${Math.ceil(s / 60)} min` : `Too fast — try again in ${s}s`,
+    forked: "Forked", forkAlready: "You already forked this", forkFail: "Fork failed, try again", ownRepo: "This is your own repo", refreshFail: "Refresh failed — showing what you have, pull again in a bit", loginRetry: "Check sign-in status again", authUnconfirmed: "Sign-in isn't confirmed yet — your last action hasn't run", authUnconfirmedPlain: "Sign-in isn't confirmed yet", authAccountChanged: (u, d) => `Signed in as @${u} now — your last action hasn't run${d ? `: ${d}` : ""}`, authHeldConfirm: (u, d) => `Signed in as @${u} — your last action hasn't run${d ? `: ${d}` : ""}`, authStarTarget: (r) => `star ${r}`, authFollowTarget: (r) => `follow @${r}`, authConfirmAction: "Do it", commentRateWait: (s) => s > 90 ? `Too fast — try again in about ${Math.ceil(s / 60)} min` : `Too fast — try again in ${s}s`,
     copied: "Copied", copyFail: "Copy failed — long-press to select and copy manually", savedImage: "Image saved", copy: "Copy", install: "Install / use",
     whoFor: "Who it's for", openGithub: "Open on GitHub", notInterested: "Not interested",
     notInterestedDone: "Got it, less like this",
@@ -144,7 +146,7 @@ const STR = {
     navHome: "Home", navDiscover: "Discover", navMe: "Profile", notifications: "Notifications", notifAll: "All", notifUnread: "Unread", notifMention: "Mentions", notifParticipating: "Participating", notifMarkAll: "Mark all read", notifEmpty: "No notifications", notifEmptyUnread: "No unread notifications", notifEmptyMention: "No mentions", notifEmptyParticipating: "Nothing you're participating in", notifMore: "Showing the latest batch", notifEmptyBatch: "None in this batch — older ones may exist", notifLogin: "Sign in to see GitHub notifications", reasonMention: "Mention", reasonParticipating: "Participating", reasonSubscribed: "Subscribed", reasonAuthor: "Author", reasonComment: "Comment", reasonReview: "Review", reasonCi: "CI", reasonAssign: "Assigned",
     works: "Works", liked: "Starred", forksTab: "Forks", followers: "Followers", followingCount: "Following", likesCount: "Stars", githubHome: "GitHub",
     follow: "Follow", followingBtn: "Following", followed: "Following", unfollowed: "Unfollowed", followFail: "Follow failed, try again",
-    pendingFollow: (n) => `When you come back, we'll follow @${n} for you automatically.`,
+    pendingFollow: (n) => `When you come back, you'll confirm following @${n}.`,
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "Showing what we have for now — refresh to complete", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — try again in a bit",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet", profileSectionFail: "This tab did not load — showing what we have", profileTruncated: ()=>"More on GitHub",
     backToProfile: "Profile", hotAuthors: "Authors of recent top-starred projects", browseChannels: "Browse channels",
@@ -1119,6 +1121,7 @@ const auth = { state: "unknown", configured: null, user: authHint?.login ? authH
 let authEpoch = 0, mutationEpoch = 0; /* v187 profile/auth race guard */
 let authPromise = null; let authFailAt = 0; /* v186 degraded negative cache */
 let authPromiseEpoch = -1; /* v190 in-flight loadAuth identity */
+let authVerdictSeq = 0; auth.verdict = null; auth.verdictSeq = 0; /* #28 explicit per-request identity verdict */
 /* v190 single auth repaint landing: every auth mutation (echo /
    logout / expired) repaints authBtn + stars + follow pills + rail +
    or the controls disagree with followingSet and a visible + unfollows. */
@@ -1143,6 +1146,7 @@ async function loadAuth(force = false, echo = false) { /* v252 identity first, e
   if (!force && auth.state !== "ready" && Date.now() - authFailAt < 60000) return auth;
   const epoch = authEpoch; authPromiseEpoch = epoch; /* v190 */
   authPromise = (async () => {
+    let flightOk = false; /* #28 this request's own verdict */
     const delays = echo ? [0] : [0, 400, 1200];
     for (const delay of delays) {
       if (delay) await new Promise((r) => setTimeout(r, delay));
@@ -1189,6 +1193,9 @@ async function loadAuth(force = false, echo = false) { /* v252 identity first, e
            维护者: 内部阈值/里程碑不得原样展示、为什么要提示. The flag
            stays for state logic; tapping star is idempotent. */
         auth.state = "ready"; authFailAt = 0;
+        flightOk = true;
+        auth.verdict = { seq: ++authVerdictSeq, ok: true, login: auth.user?.login || null };
+        auth.verdictSeq = authVerdictSeq;
         /* v252 signed-in identity paints now; starred/following
            echo revalidates behind without blocking any action */
         if (!echo && auth.user)
@@ -1197,6 +1204,10 @@ async function loadAuth(force = false, echo = false) { /* v252 identity first, e
       } catch { /* retry with backoff */ }
     }
     if (epoch !== authEpoch) return auth; /* v190 */
+    if (!flightOk) { /* #28 failed flight: explicit non-verdict,
+         even when a previous ready session stays painted */
+      auth.verdict = { seq: ++authVerdictSeq, ok: false, login: null };
+      auth.verdictSeq = authVerdictSeq; }
     if (auth.state !== "ready") { authFailAt = Date.now();
       /* v210 keep hint user painted; background retry on online/visible */
       setTimeout(() => { if (auth.state !== "ready") loadAuth(true).catch(() => {}); }, 15000); }
@@ -1320,6 +1331,80 @@ function readPending() {
 }
 function clearPending() {
   try { localStorage.removeItem("gitgit:pendingAction"); } catch { /* noop */ }
+}
+/* #28 held pending: once an intent waits behind retry/confirm, its
+   persisted form loses auto-execute eligibility. A refresh or a
+   second page must surface the same confirm, never replay it. */
+const pendingIntentKey = (p) => p ?
+  [p.type, p.full_name || "", p.login || "", p.ts || ""].join("|") : "";
+/* Ownership: a page may only clear/consume the intent it owns.
+   A newer intent saved by another page is never overwritten or
+   deleted by this page's late cancel/leave/consume paths. */
+function clearPendingIfOwner(p) {
+  if (!p) return false;
+  const current = store.get("pendingAction", null);
+  if (current && pendingIntentKey(current) === pendingIntentKey(p)) {
+    clearPending();
+    return true;
+  }
+  return !current && !!p.heldInMemoryOnly; /* nothing stored to clear */
+}
+function holdPending(p, hintLogin) {
+  if (!p) return p;
+  const held = { ...p, held: true, holdHint: p.holdHint || hintLogin || null };
+  const current = store.get("pendingAction", null);
+  if (!current && p.heldInMemoryOnly) return held; /* already claimed */
+  if (!current || pendingIntentKey(current) !== pendingIntentKey(p))
+    return { ...held, superseded: true }; /* cancelled/replaced elsewhere */
+  if (store.set("pendingAction", held)) return held;
+  /* Persisting held failed (e.g. quota): the old auto-execute
+     record must not survive for a refresh to replay. Remove it
+     while it is still this intent; the prompt then lives in
+     memory only. If removal cannot be verified, stop recovery
+     for this intent instead of risking an unconfirmed replay. */
+  clearPending();
+  const after = store.get("pendingAction", null);
+  if (!after || pendingIntentKey(after) !== pendingIntentKey(p))
+    return { ...held, heldInMemoryOnly: true };
+  return { ...held, heldUnsafe: true };
+}
+/* #28: a persisted write intent never authorizes a write by
+   itself. Ordinary startup and an unverifiable login return
+   (the ?auth=ok marker is forgeable, not bound to this intent)
+   only restore the card and ask; execution needs the explicit
+   confirm click plus a fresh identity verdict for that account. */
+const pendingIsWrite = (p) => p?.type === "star" || p?.type === "follow";
+const pendingNeedsConfirm = (p, gated) =>
+  !!(gated && (p?.held || pendingIsWrite(p)));
+/* Consume only the owned intent and verify the record is gone:
+   a paused/superseded/unremovable record must not execute. */
+function consumePending(p) {
+  if (!p) return false;
+  const current = store.get("pendingAction", null);
+  if (current && pendingIntentKey(current) === pendingIntentKey(p)) {
+    clearPending();
+    const after = store.get("pendingAction", null);
+    return !after || pendingIntentKey(after) !== pendingIntentKey(p);
+  }
+  return !current && !!p.heldInMemoryOnly;
+}
+/* #28 retry/confirm decision, pure so behaviour tests can run it:
+   only a fresh ok verdict from this click's own identity request
+   may execute, and only for the account the prompt named. */
+function authRetryDecision(o) {
+  if (!o.fresh) return "hold";
+  if (!o.meLogin) return "signed-out";
+  if (o.verdictLogin &&
+      o.verdictLogin.toLowerCase() !== o.meLogin.toLowerCase()) return "hold";
+  if (o.expectedAccount)
+    return o.expectedAccount.toLowerCase() === o.meLogin.toLowerCase() ?
+      "execute" : "reconfirm";
+  /* First identity reveal for a write never executes: the user
+     has not yet seen which account would act, or on what. Show
+     account + action + target and wait for the explicit confirm,
+     even when a cached hint happens to match. */
+  if (o.writeType) return "reconfirm";
+  return "execute";
 }
 
 /* Empty state component: icon + human line + optional action. */
@@ -3475,7 +3560,10 @@ function skeletonCard(hint) {
      existing clear-on-first-cards path keeps working. */
   const card = document.createElement("section");
   card.className = "card skeleton load-b-card";
-  card.setAttribute("aria-label", T.loading);
+  card.setAttribute("role", "status");
+  card.setAttribute("aria-live", "polite");
+  card.setAttribute("aria-busy", "true");
+  card.setAttribute("aria-label", hint || T.loading);
   card.innerHTML = `
     <div class="load-b" aria-hidden="true">
       <span class="load-b-brand">gitgit</span>
@@ -5958,8 +6046,9 @@ async function openStarLists(it) {
     if (!box?.isConnected) return;
     box.removeAttribute("aria-busy");
     box.innerHTML = e?.data?.error === "needs_reauth"
-      ? `<p>${T.starListsReauth}</p><div class="sheet-actions"><a class="btn github" href="/api/auth/login">${T.loginBtn}</a></div>`
+      ? `<p>${T.starListsReauth}</p><div class="sheet-actions"><button class="btn github" data-reauthorize>${T.reauthorize}</button></div>`
       : `<p>${e?.status === 429 ? T.rateLimited : T.starListsLoadFail}</p>`;
+    box.querySelector("[data-reauthorize]")?.addEventListener("click", () => openLoginSheet(null, "reauthorize"));
     return;
   }
   if (!box?.isConnected) return;
@@ -6008,7 +6097,9 @@ async function openStarLists(it) {
 }
 openLoginSheet._gen = 0;
 function openLoginSheet(it, type) {
-  if (auth.user) { closeSheet(); return; } // logged-in: never a login sheet
+  const renewing = type === "reauthorize";
+  const mirror = location.hostname === "gitgit.pages.dev";
+  if (auth.user && !renewing) { closeSheet(); return; }
   const pendingText = !type || !it ? "" /* v203 null it must not crash sheet */
     : type === "fork" ? T.pendingFork(it.full_name)
     : type === "follow" ? T.pendingFollow(it.login)
@@ -6022,7 +6113,7 @@ function openLoginSheet(it, type) {
   const inAppBrowser = /micromessenger|aweme|douyin|toutiao|qq\/|weibo|alipayclient/i
     .test(navigator.userAgent);
   openSheet(`
-    <h2 data-login-sheet="${loginGen}">${T.loginTitle}</h2>
+    <h2 data-login-sheet="${loginGen}">${renewing ? T.reauthorize : T.loginTitle}</h2>
     ${pendingLine}
     <p>${T.loginBody}</p>
     ${inAppBrowser ? `<p class="sheet-strong">${T.loginInApp}</p>` : ""}
@@ -6031,10 +6122,10 @@ function openLoginSheet(it, type) {
       ${auth.state !== "ready"
         ? `<button class="btn github" id="loginRetry" aria-busy="true">${T.loginLoading}</button>`
         : auth.configured
-          ? `<a class="btn github" href="/api/auth/login">${T.loginBtn}</a>`
+          ? mirror ? "" : `<a class="btn github" href="/api/auth/login">${renewing ? T.reauthorize : T.loginBtn}</a>`
           : `<button class="btn github" id="loginRetry">${T.loginRetry}</button>`}
       ${auth.configured && auth.state === "ready"
-        ? `<button class="btn" id="loginDevice">${T.loginDevice}</button>` : ""}
+        ? `<button class="btn${mirror ? " github" : ""}" id="loginDevice">${T.loginDevice}</button>` : ""}
       ${inAppBrowser
         ? `<button class="btn" id="loginCopy">${T.loginCopyLink}</button>` : ""}
       ${location.hostname === "gitgit.songsong.win"
@@ -9708,6 +9799,7 @@ function renderSettings(section) {
     <div class="settings-card">
       ${auth.user
         ? `<div class="settings-row"><img class="settings-avatar" src="${esc(mediaSrc(auth.user.avatar))}" alt="" data-err="hide"><span>@${esc(auth.user.login)}</span></div>
+           <button class="settings-row-btn" id="settingsReauthorize">${T.reauthorize}</button>
            <button class="settings-row-btn row-danger" id="settingsLogout">${T.logout}</button>`
         : auth.state !== "ready"
           /* audit P1: unknown is not "未登录" — say checking, offer re-check */
@@ -9913,6 +10005,7 @@ function renderSettings(section) {
     notInterested.clear(); persistPrefs(); renderSettings();
     markFeedDirty(); /* v183 */
   });
+  $("#settingsReauthorize")?.addEventListener("click", () => openLoginSheet(null, "reauthorize"));
   $("#settingsLogout")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     if (btn.disabled) return;
@@ -11715,7 +11808,7 @@ window.addEventListener("popstate", () => {
   routeFromLocation(true);
 });
 
-async function resumePending(pending, execute) {
+async function resumePending(pending, execute, authorizedKey = null) {
   /* Restore the exact card the user left from, then run the remembered */
   let it = itemByFull.get(pending.full_name) || pending.item;
   let card = feedEl.querySelector(`.card[data-full="${CSS.escape(pending.full_name)}"]`);
@@ -11723,6 +11816,15 @@ async function resumePending(pending, execute) {
     try {
       it = { ...it, ...(await fetchRepoDetail(pending.full_name)) };
     } catch { /* fall back to the remembered snapshot */ }
+    /* Late detail return for a held (non-executing) intent: if the
+       user cancelled or another page saved a newer intent while
+       the detail hung, do not insert/scroll for the stale one. */
+    if (!execute) {
+      const current = readPending();
+      const stillOwns = current &&
+        pendingIntentKey(current) === pendingIntentKey(pending);
+      if (!stillOwns && !(!current && pending.heldInMemoryOnly)) return;
+    }
     if (!it || !it.full_name) return;
     rendered.add(it.full_name);
     itemByFull.set(it.full_name, it);
@@ -11735,6 +11837,13 @@ async function resumePending(pending, execute) {
   refreshStarBtn(card);
   if (!execute) return;
   if (pending.type === "star") {
+    /* Latest-state check at write time: only the intent the user
+       just confirmed (and already consumed) may write; a record
+       still stored is paused/unconsumed and never replays. */
+    const current = readPending();
+    if (authorizedKey !== pendingIntentKey(pending) ||
+        (current && pendingIntentKey(current) === pendingIntentKey(pending)))
+      return;
     /* v200 unknown echo: delta 0, never guess-increment */
     if (!auth.starred.has(it.full_name))
       await setStar(it, card, true, auth.starredUnknown ? 0 : 1);
@@ -11953,9 +12062,20 @@ function renderNotifList() {
     }));
 }
 
+/* #28: boot routes synchronously (cold /settings, pending
+   notifications) into showView -> hideRefreshNotice, which reads
+   these timers; they must initialize before boot runs, not after. */
+let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
 (async function boot() {
+  let pending = readPending();
+  /* Claim write intents synchronously, before auth/feed waits:
+     a concurrent page or refresh then sees held=true and can
+     only prompt, never replay the stored record as a write. */
+  if (pending && pendingIsWrite(pending)) {
+    const claimed = holdPending(pending, authHint?.login || null);
+    pending = claimed.superseded ? null : claimed;
+  }
   try { if (window.GitGitFeedV1) await window.GitGitFeedV1.init(); } catch { /* local snapshot optional */ }
-  const pending = readPending();
   if (pending && CHANNEL_IDS.includes(pending.channel)) channel = pending.channel;
   setNavLabels();
   renderChannels();
@@ -12011,7 +12131,13 @@ function renderNotifList() {
   const userMoved = () => authIntentGen !== bootIntent &&
     !(pending?.type === "following" && sheetOpen); /* login sheet is ours */
   const authP = loadAuth();
-  await Promise.race([authP, new Promise((r) => setTimeout(r, 6000))]);
+  /* #28 login return: auth retries can take ~14s; the 6s race
+     dropped the resume/toast on slow networks. When returning
+     from sign-in (or resuming a pending action) wait for the
+     verdict; plain cold start keeps the race so first paint
+     never hangs on auth. */
+  if (authParam || pending) await authP.catch(() => {});
+  else await Promise.race([authP, new Promise((r) => setTimeout(r, 6000))]);
   if (feedP) await Promise.race([feedP, new Promise((r) => setTimeout(r, 8000))]);
   if (profileP) await profileP.catch(() => {});
   /* v360: start realtime sync only after the first feed batch is rendered */
@@ -12028,49 +12154,190 @@ function renderNotifList() {
   if (currentView === "settings" && !userMoved())
     renderSettings(settingsSection === "review" ? "review" : undefined);
   /* resume dispatch through the pending-intent registry: */
-  const canExecute = !!auth.user && authParam !== "error" && authParam !== "soon";
+  /* #28 a cached avatar hint paints the button but is NOT a
+     confirmed session: only a ready identity verdict may execute
+     a pending write or claim sign-in success. Unknown identity
+     keeps the intent behind an explicit retry/cancel notice. */
+  const confirmedUser = () => auth.state === "ready" && auth.user ? auth.user : null;
+  let canExecute = !!confirmedUser() && authParam !== "error" && authParam !== "soon";
+  let authorizedIntentKey = null; /* set only by explicit confirm */
   Object.assign(PENDING_RESUME, {
-    star: (p) => resumePending(p, canExecute),
+    star: (p) => resumePending(p, canExecute, authorizedIntentKey),
     fork: (p) => resumePending(p, canExecute),
     follow: async (p) => {
       if (profileCtx?.login !== p.login) await openProfile(p.login, false);
-      if (canExecute && !userMoved() && profileCtx?.data && !profileCtx.data.is_following)
+      const storedFollow = readPending();
+      if (canExecute && authorizedIntentKey === pendingIntentKey(p) &&
+          !(storedFollow && pendingIntentKey(storedFollow) === pendingIntentKey(p)) &&
+          !userMoved() && profileCtx?.data && !profileCtx.data.is_following)
         await toggleFollow(p.login);
     },
     following: async () => {
-      if (auth.user) {
+      if (confirmedUser()) {
         if (channel !== "following") { channel = "following"; renderChannels(); await loadFeed(true); }
       } else if (!sheetOpen) routeFromLocation();
     },
     comment: async (p) => { const it = itemByFull.get(p.full_name) || p.item; if (it) openComments(it, { skipCardCheck: true }); },
     notifications: async () => {
-      if (auth.user) openNotifications(false);
+      if (confirmedUser()) openNotifications(false);
       else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
     },
     settings: async () => { if (currentView !== "settings") openSettings(); },
-    stars: async () => { if (auth.user) renderLibrary("stars", null); },
+    stars: async () => { if (confirmedUser()) renderLibrary("stars", null); },
     home: async () => { showView("home"); },
     me: async () => {
-      if (auth.user) await openProfile(auth.user.login, false);
+      const me = confirmedUser();
+      if (me) await openProfile(me.login, false);
       else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
     },
   });
+  const routeMatchesPending = (p) => homePath ||
+    (p.type === "settings" && location.pathname === "/settings") ||
+    (p.type === "notifications" && location.pathname === "/notifications") ||
+    (p.type === "stars" && location.pathname === "/library") ||
+    (p.type === "follow" &&
+      location.pathname.toLowerCase() === "/@" + String(p.login || "").toLowerCase()) ||
+    (p.type === "me" && confirmedUser() &&
+      location.pathname.toLowerCase() === "/@" + confirmedUser().login.toLowerCase());
+  /* Intent types that write or open personal data; the rest
+     (comment/settings/home) never needed a session to resume. */
+  const AUTH_GATED = ["star", "fork", "follow", "following", "notifications", "stars", "me"];
+  let authNoticeShown = false;
+  function showAuthRetryNotice(p) {
+    authNoticeShown = true;
+    let ownedIntent = null;
+    if (p) {
+      /* Synchronous, before any detail fetch: revoke auto-execute
+         eligibility in storage first; the prompt never waits on
+         the target card/detail returning. */
+      p = holdPending(p, authHint?.login || null);
+      if (p.superseded) { authNoticeShown = false; return null; }
+      ownedIntent = p;
+      if (p.heldUnsafe) p = null; /* cannot make storage safe: no recovery,
+         but cancel/leave may still clear this page's own record */
+    }
+    document.querySelector(".auth-retry-notice")?.remove();
+    const el = document.createElement("div");
+    el.className = "auth-retry-notice";
+    el.setAttribute("role", "alert");
+    el.innerHTML = `<span class="auth-retry-text">${esc(p ? T.authUnconfirmed : T.authUnconfirmedPlain)}</span>` +
+      `<button class="btn primary auth-retry-btn">${esc(T.loginRetry)}</button>` +
+      `<button class="btn auth-retry-cancel">${esc(T.cancel)}</button>`;
+    document.body.appendChild(el);
+    const retryBtn = el.querySelector(".auth-retry-btn");
+    const cancelBtn = el.querySelector(".auth-retry-cancel");
+    let busy = false, done = false, cancelled = false, confirmAccount = null;
+    const intentKey = pendingIntentKey(p);
+    /* The confirm prompt names the exact write: action + target. */
+    const actionDetail = !p ? "" :
+      p.type === "star" ? T.authStarTarget(p.full_name) :
+      p.type === "follow" ? T.authFollowTarget(p.login) : "";
+    const confirmText = (login) => {
+      const hintLogin = p?.holdHint || authHint?.login || null;
+      return hintLogin && hintLogin.toLowerCase() !== login.toLowerCase() ?
+        T.authAccountChanged(login, actionDetail) :
+        T.authHeldConfirm(login, actionDetail);
+    };
+    /* Held intent reopened with a confirmed session (refresh / new
+       page): prompt for that exact account, execute nothing yet. */
+    const bootMe = p ? confirmedUser() : null;
+    if (bootMe) {
+      confirmAccount = bootMe.login;
+      el.querySelector(".auth-retry-text").textContent =
+        confirmText(bootMe.login);
+      retryBtn.textContent = T.authConfirmAction;
+    }
+    cancelBtn.addEventListener("click", () => {
+      if (done) return;
+      cancelled = true; clearPendingIfOwner(ownedIntent); el.remove();
+    });
+    retryBtn.addEventListener("click", async () => {
+      if (busy || done) return; /* double-tap never double-executes */
+      busy = true; retryBtn.disabled = true; retryBtn.setAttribute("aria-busy", "true");
+      const verdictSeqBefore = auth.verdictSeq || 0;
+      const expectedAccount = confirmAccount;
+      /* force: manual retry revalidates now, never sits out the
+         60s failure cooldown or a stale in-flight verdict */
+      await loadAuth(true).catch(() => {});
+      busy = false; retryBtn.disabled = false; retryBtn.removeAttribute("aria-busy");
+      if (cancelled || done) return;
+      if (userMoved()) { /* left/channel-switched: late verdict must not hijack or write */
+        done = true; clearPendingIfOwner(ownedIntent); el.remove(); return;
+      }
+      if (document.hidden) return; /* background late result: wait for a foreground retry */
+      /* Intent superseded/cleared elsewhere (another page): this
+         prompt no longer owns it; write nothing, keep the newer one.
+         A held-in-memory intent owns the empty slot only. */
+      if (p) {
+        const storedNow = readPending();
+        const stillOwns = storedNow && pendingIntentKey(storedNow) === intentKey;
+        if (!stillOwns && !(!storedNow && p.heldInMemoryOnly)) {
+          done = true; el.remove(); return;
+        }
+      }
+      const me = confirmedUser();
+      const verdict = auth.verdict;
+      const decision = authRetryDecision({
+        fresh: !!(verdict && verdict.seq > verdictSeqBefore && verdict.ok),
+        verdictLogin: verdict?.login || null,
+        meLogin: me?.login || null,
+        expectedAccount,
+        hintLogin: p?.holdHint || authHint?.login || null,
+        writeType: !!(p && (p.type === "star" || p.type === "follow")),
+      });
+      if (decision === "hold") return; /* this request did not confirm: keep intent + notice */
+      if (decision === "signed-out") { /* fresh verdict: signed out, not a failure */
+        done = true; clearPendingIfOwner(ownedIntent); el.remove(); toast(T.authErr); return;
+      }
+      if (decision === "reconfirm") { /* first reveal, or account
+         differs from the one this prompt named: show account +
+         action + target, keep the intent, zero writes */
+        confirmAccount = me.login;
+        el.querySelector(".auth-retry-text").textContent =
+          confirmText(me.login);
+        retryBtn.textContent = T.authConfirmAction;
+        return;
+      }
+      done = true; el.remove();
+      /* Consume-and-verify before executing: paused, superseded
+         or unremovable records write nothing. At most once. */
+      if (p && !consumePending(ownedIntent)) return;
+      authorizedIntentKey = intentKey;
+      /* Explicit confirm + this click's fresh verdict is the
+         authorization; a stale ?auth= marker no longer vetoes. */
+      canExecute = true;
+      if (p) { if (routeMatchesPending(p)) await PENDING_RESUME[p.type](p); }
+      else toast(T.authOk);
+    });
+    return p;
+  }
+  const identityUnknown = auth.state !== "ready" && authParam !== "error" && authParam !== "soon";
   if (pending && PENDING_RESUME[pending.type]) {
-    /* user navigated away while auth/feed resolved: pending dies
-       here instead of hijacking their new view (or a future boot) */
-    clearPending();
-    /* v183 deep link wins: on a non-home route only a pending whose
-       destination IS that route resumes; the rest die here. */
-    const routeMatchesPending = homePath ||
-      (pending.type === "settings" && location.pathname === "/settings") ||
-      (pending.type === "notifications" && location.pathname === "/notifications") ||
-      (pending.type === "stars" && location.pathname === "/library") ||
-      (pending.type === "follow" &&
-        location.pathname.toLowerCase() === "/@" + String(pending.login || "").toLowerCase()) ||
-      (pending.type === "me" && auth.user &&
-        location.pathname.toLowerCase() === "/@" + auth.user.login.toLowerCase());
-    if (!userMoved() && routeMatchesPending)
-      await PENDING_RESUME[pending.type](pending);
+    if ((identityUnknown ||
+         pendingNeedsConfirm(pending, AUTH_GATED.includes(pending.type))) &&
+        AUTH_GATED.includes(pending.type) &&
+        !userMoved() && routeMatchesPending(pending)) {
+      /* Hold + prompt synchronously first: a hanging detail fetch
+         must not leave the intent auto-executable for a refresh.
+         Card restore follows without blocking the prompt. */
+      const held = showAuthRetryNotice(pending);
+      if (held && (held.type === "star" || held.type === "fork"))
+        resumePending(held, false).catch(() => {});
+    } else {
+      /* user navigated away while auth/feed resolved: pending dies
+         here instead of hijacking their new view (or a future boot);
+         only this page's own intent dies, never a newer one */
+      const ownedPending = clearPendingIfOwner(pending);
+      /* v183 deep link wins: on a non-home route only a pending whose
+         destination IS that route resumes; the rest die here. A
+         superseded/cancelled intent never auto-executes late. */
+      if (ownedPending && !userMoved() && routeMatchesPending(pending))
+        await PENDING_RESUME[pending.type](pending);
+      if (authParam === "ok" && auth.state === "ready" && !confirmedUser() && !userMoved())
+        toast(T.authErr); /* returned signed out: say so, never authOk */
+    }
+  } else if (authParam === "ok" && identityUnknown && !userMoved()) {
+    showAuthRetryNotice(null);
   }
   if (repoParam && homePath && validFullName(repoParam) &&
       !userMoved() && currentView === "home" && !sheetOpen) {
@@ -12096,8 +12363,11 @@ function renderNotifList() {
     if (hit && !userMoved() && currentView === "home") openNewsPost(hit);
     else if (!userMoved()) toast(T.searchEmpty);
   }
-  if (!repoParam && !newsParam && !pending && homePath) { maybeShowGuide(); maybeShowFirstLoginGuide(); }
-  if (authParam === "ok" && !pending && auth.user) toast(T.authOk); /* v199 URL alone is not proof */
+  if (authParam === "mirror" && location.hostname === "gitgit.pages.dev" && !userMoved()) {
+    openLoginSheet(null, auth.user ? "reauthorize" : "home");
+  } else if (!repoParam && !newsParam && !pending && homePath) { maybeShowGuide(); maybeShowFirstLoginGuide(); }
+  if (authParam === "ok" && !pending && confirmedUser()) toast(T.authOk); /* v199 URL/hint alone is not proof */
+  else if (authParam === "ok" && !pending && !authNoticeShown && auth.state === "ready") toast(T.authErr);
   else if (authParam === "soon") toast(T.authSoon);
   else if (authParam === "error") {
     toast(T.authReason[authReason] || T.authErr);
@@ -12390,7 +12660,6 @@ function hideRefreshLoader() {
     if (el) el.hidden = true;
   }
 }
-let refreshNoticeTimer = null, refreshNoticeHideTimer = null;
 function hideRefreshNotice() {
   /* v308: a feed receipt belongs to the home feed only. Leaving
      for History/any secondary page kills it instantly — it must

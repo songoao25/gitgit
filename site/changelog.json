@@ -5,6 +5,78 @@
       "entries": [
         {
           "date": "2026-12-26",
+          "version": "v378",
+          "items": {
+            "zh": [
+              "顶栏位置修正：808–1023px 宽度（DSH 插件主区和侧栏里常见）下，悬浮顶栏此前偏左，现在和下方内容列一起水平居中；手机和桌面布局不变。"
+            ],
+            "en": [
+              "Topbar placement fix: at 808–1023px widths (common in the DSH plugin main area and sidebar) the floating topbar sat left-aligned; it is now centred over the feed column. Phone and desktop layouts are unchanged."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
+          "version": "v377",
+          "items": {
+            "zh": [
+              "下载页与站内设计统一：六个平台行补齐图标列，图标、文案和操作按钮对齐，深浅色和中英文都一致，按钮触控高度 44px。"
+            ],
+            "en": [
+              "Download page now matches the site design: all six platform rows have aligned icon, text and action columns in both themes and languages, with 44px touch targets."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
+          "version": "v376",
+          "items": {
+            "zh": [
+              "备用入口使用验证码登录，星标列表可直接重新授权。"
+            ],
+            "en": [
+              "Use device sign-in on the mirror and reauthorize from star lists."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
+          "version": "v375",
+          "items": {
+            "zh": [
+              "绑定时申请完整 GitHub 权限，可在设置中重新授权。修复关注页搜索，推荐仅展示公开仓库。"
+            ],
+            "en": [
+              "Request full GitHub permissions when linking. Reauthorize in Settings. Fixed following searches and limited recommendations to public repositories."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
+          "version": "v374",
+          "items": {
+            "zh": [
+              "桌面左下角搜索按钮和账号头像按钮统一为 40×40：搜索按钮原来 44×44，比头像大 4px；现在两钮同大、同底线，搜索图标 19px 居中；手机端不变。"
+            ],
+            "en": [
+              "Desktop bottom-left search button now matches the account avatar at 40×40: the old 44×44 search circle was 4px larger; both share the same size and baseline with a centred 19px search icon. Mobile is unchanged."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
+          "version": "v373",
+          "items": {
+            "zh": [
+              "登录恢复更稳：网络慢或登录状态一时确认不了时，刚才点的星标/关注不会丢、也不会误执行；确认前会先写清账号、动作和目标，点「确认执行」才真正生效，取消就什么都不做。加载状态也补上了无障碍播报。"
+            ],
+            "en": [
+              "Steadier sign-in recovery: on a slow network or while sign-in state is still unconfirmed, a pending star/follow is neither lost nor fired by mistake; the prompt names the account, action and target first, and only an explicit confirm executes it — cancel does nothing. Loading state is now announced to assistive tech."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-26",
           "version": "v372",
           "items": {
             "zh": [

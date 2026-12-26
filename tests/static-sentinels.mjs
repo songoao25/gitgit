@@ -43,6 +43,26 @@ check("avatar children never use percent width (WKWebView auto grid track)",
 check("avatar svg glyph stays 19px", /#authBtn > \.ic\{[^}]*width:19px!important;height:19px!important/.test(v360));
 check("avatar name hidden on desktop", /#authBtn > \.auth-name\{display:none!important\}/.test(v360));
 check("avatar pending bar stays a 34x14 pill", /#authBtn > \.auth-pending\{[^}]*width:34px!important;height:14px!important/.test(v360));
+
+// v374: desktop bottom-left search circle = 40x40 account circle.
+// Rendered proof in scripts/avatar-geometry.mjs (bottom-left pair checks:
+// equal boxes, same baseline, 19px centred icon at 360-1600).
+const searchBox = (css.match(/\n\.topbar-shell #searchBtn\{([^}]*)\}/) || [])[1] || "";
+check("search desktop circle 40x40 caps",
+  /width:40px;height:40px;min-width:40px;min-height:40px;/.test(searchBox) &&
+  /max-width:40px;max-height:40px;/.test(searchBox));
+const searchIc = (css.match(/\n\.topbar-shell #searchBtn \.ic\{([^}]*)\}/) || [])[1] || "";
+check("search glyph stays 19px", /width:19px;height:19px;/.test(searchIc));
+// v378: tablet topbar centring (700–1023px). v307/v309 margin:0 wiped the
+// v31 margin:0 auto, leaving the fixed-760px shell flush left from 808px
+// up (the DSH plugin main area is ~999px wide). Rendered proof in
+// scripts/topbar-geometry.mjs (capsule centre == viewport/feed centre
+// within 1px at 700–1023, phone symmetric, desktop sidebar intact).
+// This sentinel only keeps the source contract from being dropped again.
+const tabletRule = css.match(/@media \(min-width: 700px\) and \(max-width: 1023px\) \{\s*#topbar \{[^\n]*\}\s*\.topbar-shell \{[^\n]*\}/);
+check("tablet topbar keeps its auto centring", !!tabletRule && /margin:\s*0 auto/.test(tabletRule[0]));
+check("v307 float topbar shell sets no margin", !/backdrop-filter:var\(--float-blur\)!important;-webkit-backdrop-filter:var\(--float-blur\)!important;margin:/.test(css));
+check("v309 topbar height rule sets no margin", !/\.topbar-shell\{height:54px;min-height:54px;margin:/.test(css));
 // 3 加载动画: spinner animation wins over reduced-motion kill
 check("spinner spins", /\.spinner,\.load-b-arc\{animation:spin [^}]*infinite!important\}/.test(css));
 check("spin keyframes", /@keyframes spin/.test(css));
