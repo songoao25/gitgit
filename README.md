@@ -99,7 +99,7 @@ overseas, with CNY and USD as matching tiers.
 | Founder crowdfunding (lifetime) | ¥29 / $4.99 | Before launch, limited to 200 |
 | Early bird (lifetime) | ¥49 / $7.99 | First 90 days after launch |
 | Standard (lifetime) | ¥88 / $12.99 | After the early-bird period |
-| Pro (monthly) | ¥12 / $1.99 per month | Monthly only, no quarterly or annual plan |
+| Monthly subscription | ¥12 / $1.99 per month | Monthly only, no quarterly or annual plan |
 
 Before launch, founder crowdfunding goes through the donation
 channels below: leave your contact details in the note, and access is
@@ -118,27 +118,36 @@ app launches, donations convert to membership by amount.
 
 <img src="site/qr-wechat-pay.jpg" alt="WeChat Pay donation QR code" width="220">
 
-Join the community — the two WeChat groups serve different purposes:
+Join the community. The invitations below are valid **before January 3, 2027 (China Standard Time)**. For current invitations, see the [official community and founder support page](https://gitgit.brand.songsong.win/#support).
 
-- **GitGit 用户群 (user group)**: the regular group for all users —
-  questions, bug reports, and update news. (Code valid until Jan 3,
-  2027; refreshed after expiry.)
-- **GitGit 先遣队 (pioneer team)**: for supporters joining the
-  crowdfunding, early development discussion, and all pre-release
-  testing. (Code valid until Jan 4, 2027; refreshed after expiry.)
-- Douyin group (code valid until Jan 1, 2027; refreshed after expiry)
+| Platform | Group | Purpose |
+| --- | --- | --- |
+| WeChat | GitGit 用户群 | User discussion, bug reports and updates |
+| WeChat | GitGit 先遣队 | Founding supporters and early testing |
+| Douyin | GitGit 用户群 | User discussion (group ID 793669913088) |
+| Douyin | GitGit 用户群群 | User discussion (group ID 496763808485) |
 
-GitGit 用户群 (user group):
+**WeChat · GitGit 用户群**
 
-<img src="site/qr-wechat-user-group.jpg" alt="GitGit user group WeChat QR code" width="220">
+<img src="site/qr-wechat-user-group.png" alt="GitGit user group WeChat invitation" width="220">
 
-GitGit 先遣队 (pioneer team):
+**WeChat · GitGit 先遣队**
 
-<img src="site/qr-wechat-group.jpg" alt="GitGit pioneer team WeChat QR code" width="220">
+<img src="site/qr-wechat-group.png" alt="GitGit pioneer group WeChat invitation" width="220">
 
-Douyin group:
+**Douyin · GitGit 用户群**
 
-<img src="site/qr-douyin-group.jpg" alt="Douyin group QR code" width="220">
+<img src="site/qr-douyin-group.jpg" alt="GitGit user group Douyin invitation" width="220">
+
+**Douyin · GitGit 用户群群**
+
+<img src="site/qr-douyin-group-2.jpg" alt="GitGit second user group Douyin invitation" width="220">
+
+### Founder crowdfunding
+
+The following campaign poster records information at publication. The lifetime purchase and monthly subscription are two payment options for the same set of software benefits. Buying a lifetime license requires no additional subscription. Unreleased standalone app features and activation remain subject to their official launches. For current invitations after the printed expiration date, visit the [official brand website](https://gitgit.brand.songsong.win/#support).
+
+<img src="site/crowdfunding-20261227.png" alt="GitGit founder crowdfunding pricing and community poster" width="420">
 
 ## Acknowledgements
 
