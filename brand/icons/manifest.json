@@ -1,0 +1,65 @@
+{
+  "version": "1.0.0",
+  "status": "approved by maintainer 2026-12-27",
+  "wordmark": "git",
+  "full_brand": "gitgit",
+  "font_family": "EB Garamond",
+  "font_weight": 600,
+  "letter_spacing_em": -0.04,
+  "canvas": 1024,
+  "ink_area": {
+    "approx_width_percent": 70,
+    "raster_bounds": [
+      151,
+      181,
+      873,
+      843
+    ]
+  },
+  "light": {
+    "background": "#FFFFFF",
+    "wordmark": "#000000"
+  },
+  "dark": {
+    "background": "#000000",
+    "wordmark": "#FFFFFF"
+  },
+  "assets": {
+    "git-adaptive.svg": {
+      "sha256": "9c3dc8a9e043bd8fc4cf714a2c7cb1fa05a0a7fc435873da7be1bb77ad472109"
+    },
+    "git-dark-1024.png": {
+      "sha256": "14b0c2f0c172fcbc1c9aad5fcf8e1bc53748deaa31f122f10c55c2bed9c94b69"
+    },
+    "git-dark-180.png": {
+      "sha256": "59290366a4af4f2192950243123310d1b1c68c74426aaa1618ad615bb9daf91a"
+    },
+    "git-dark-192.png": {
+      "sha256": "b5ed7d09764ced32493fccc9d328606f454835a8e14915db693d0974f5acab8c"
+    },
+    "git-dark-512.png": {
+      "sha256": "e9df22c3d7953fae77728da68f3bfcf7996ea4d8fdca8f904dfe020e8a26dd6f"
+    },
+    "git-dark.svg": {
+      "sha256": "93d576253b3cc61ef97cfc7165178b134444d0ad64ef8a56c6cd133f958b0f79"
+    },
+    "git-layer.svg": {
+      "sha256": "d95931eaeda34b3aa5c097ba6d75c9b43a66abe94546508826439c27fbeb0411"
+    },
+    "git-light-1024.png": {
+      "sha256": "ab947fa33061573b3c61e9ceacd597c08a1318f7913b924dd022bcb8be2617a5"
+    },
+    "git-light-180.png": {
+      "sha256": "b92d29976d01ea97417f6de6bcd6df2152d2380acc46c914cee65920c04a7403"
+    },
+    "git-light-192.png": {
+      "sha256": "eb6e7613d40113cebfa0766c752d137013ddced8b77f16a03e314304c5dfcb59"
+    },
+    "git-light-512.png": {
+      "sha256": "9dd4f6863a05c89915ed259de63e8e22d8656ace9d723d97aab33e7e0d902457"
+    },
+    "git-light.svg": {
+      "sha256": "9616a2e7c056aebbe3448c1038e3b8d871e0dab9a8be6cbebb8b1e3ad73acb12"
+    }
+  }
+}

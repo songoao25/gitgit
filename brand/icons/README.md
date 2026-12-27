@@ -1,0 +1,7 @@
+# GitGit official default app icon / 官方默认图标
+
+Maintainer approved the canonical mark on 2026-12-27. The single lowercase `git` is the exact brand-site navigation typeface: EB Garamond 600, -0.04em tracking. Full brand wordmark remains `gitgit`; do not substitute the app mark for the full wordmark.
+
+The default is one identity with two appearances: light (#FFFFFF background, #000000 glyphs), dark (#000000 background, #FFFFFF glyphs). Keep path geometry identical and use system appearance where actually supported. No gradients, synthetic fonts, decorative marks, or arbitrary resizing/distortion. The 1024-square master is not pre-rounded; system platforms apply their own masks. Derive maskable and adaptive foreground safety margins from each platform template. Use the transparent layer for Icon Composer and Android monochrome layers; apply tint only as a platform-required variant. `git-adaptive.svg` provides automatic media-query color switching for compatible web favicon clients; static fallbacks remain available. PNG 180/192/512/1024 are supplied for installation surfaces. Exact hashes are in manifest.json. All PNGs preserve aspect and visible ink center.
+
+Public brand/product default assets only. These files do not change any app build or release. Integrators must independently verify real platform assets, icon alignment, small-size legibility and published resource/version before announcing deployment.
