@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-27",
+          "version": "v395",
+          "items": {
+            "zh": [
+              "图标多色预案：默认黑白跟随深浅，设置里可切换浅色、深色或品牌紫并记住选择；网页、下载官网、安卓与 iOS 图标资产同步。"
+            ],
+            "en": [
+              "Icon colour variants: black-and-white by default following light/dark, with light, dark and brand-purple options in Settings that persist; web, download site, Android and iOS assets in sync."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-27",
           "version": "v394",
           "items": {
             "zh": [

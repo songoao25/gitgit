@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v395 · 2026-12-27
+
+一、图标多色预案：默认黑白跟随深浅（浅色白底黑字、深色黑底白字），设置里可切换浅色、深色或品牌紫并记住选择；网页、下载官网、安卓与 iOS 图标资产同步，衬线 git 字形不变。
+二、Icon colour variants: black-and-white by default following light/dark, with light, dark and brand-purple options in Settings that persist; web, download site, Android and iOS icon assets in sync, serif git unchanged.
+
 ### v394 · 2026-12-27
 
 一、刷新架构重构：每频道独立队列与位置，切频道不清空不串位，资讯慢不挡热门；前方少于八张停稳后后台补批，滑动中不发请求不建卡；新项目落在当前卡后至少隔三张或队尾，同作者不连排；静默刷新只换未看部分，下拉旧内容保留到新卡就绪、失败不清屏；GitHub 请求单一串行队列，搜索间隔至少两秒，额度低或限流只用静态池，未登录不发补流搜索；配图区内只切图、区外只切频道，方向锁定不转让。

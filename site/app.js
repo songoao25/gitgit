@@ -76,7 +76,7 @@ const STR = {
     profileLoading: "正在打开主页…", profileError: "主页没打开，GitHub 可能忙，稍后再试", profilePartial: "先显示能拿到的内容，稍后刷新补全", profileRate: "GitHub 限流了，等一会儿再试，或先刷推荐", rateLimited: "GitHub 限流了，过一会儿再试",
     emptyWorks: "还没有公开作品", emptyLiked: "还没有星标的仓库", emptyForks: "还没有复刻的仓库", profileSectionFail: "这一栏没刷出来，先看其他的", profileTruncated: ()=>"还有更多，去 GitHub 看全部",
     backToProfile: "主页", hotAuthors: "近期高星项目作者", browseChannels: "刷频道",
-    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", changelog: "更新日志", changelogLoading: "正在加载更新日志…", changelogFail: "更新日志没加载出来，检查网络后重开设置", changelogGithub: "在 GitHub 看完整日志", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchMore: "还有更多结果，换个更具体的关键词", searchIncomplete: "结果可能不完整，稍后再试", searchBlockedAll: "这一批结果都被你屏蔽了，换个关键词", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", laterEvicted: "已放进稍后看，最早一条已移出", blockedEvicted: "已屏蔽；最早屏蔽的一位将恢复显示", heldEvicted: "已提交审核；最早一条的撤回入口已移出", storeFail: "没存上，浏览器存储不可用", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "官方中文", readmeTranslated: "已翻译", readmeOrig: "原文 README", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", topicRank: "常见话题", langRank: "常见语言", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", historyNote: "只保留最近看过的一批", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注", feedEmpty: "这里刷完了，刷新看看新的",
+    editOnGithub: "在 GitHub 编辑资料", settings: "设置", appearance: "外观", iconPref: "应用图标", iconMono: "黑白", iconLight: "浅色", iconDark: "深色", iconBrand: "品牌紫", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色", account: "账号", about: "关于 gitgit", changelog: "更新日志", changelogLoading: "正在加载更新日志…", changelogFail: "更新日志没加载出来，检查网络后重开设置", changelogGithub: "在 GitHub 看完整日志", languageNote: "界面语言可在设置里手动切换", uiLanguage: "界面语言", refresh: "刷新", loadMore: "加载更多", clearHistory: "清除历史", clearLater: "清空稍后看", cleared: "已清除", notLoggedIn: "未登录", search: "搜索", searchHint: "搜仓库、用户、话题", searchEmpty: "没搜到，换个关键词试试", searchMore: "还有更多结果，换个更具体的关键词", searchIncomplete: "结果可能不完整，稍后再试", searchBlockedAll: "这一批结果都被你屏蔽了，换个关键词", searchRepos: "仓库", searchUsers: "用户", searchTopics: "话题", history: "历史", later: "稍后看", laterDone: "已放进稍后看", laterRemoved: "已移出稍后看", laterEvicted: "已放进稍后看，最早一条已移出", blockedEvicted: "已屏蔽；最早屏蔽的一位将恢复显示", heldEvicted: "已提交审核；最早一条的撤回入口已移出", storeFail: "没存上，浏览器存储不可用", blockAuthor: "屏蔽作者", blockedDone: "已屏蔽，以后不推 TA 的作品", blockedManage: "屏蔽与不感兴趣", blockedEmpty: "没有屏蔽任何作者，刷到不感兴趣的长按封面就能屏蔽", restore: "恢复", clearAll: "全部清除", poster: "生成分享海报", posterPreview: "分享海报", shareNow: "分享", saveImage: "保存图片", copyLink: "复制链接", posterMaking: "正在生成海报…", posterFail: "海报没生成出来，检查网络再试一次", readmeZh: "官方中文", readmeTranslated: "已翻译", readmeOrig: "原文 README", linkOfficial: "项目官网", linkDemo: "在线演示", linkDocs: "文档", linkDownload: "下载页", linkHome: "项目主页", demo: "在线演示", mediaDemo: "演示", mediaVideo: "视频", mediaGif: "动图", mediaShot: "截图", mediaImage: "配图", mediaInfo: "介绍", mediaArch: "架构图", mediaOg: "项目卡片", gallery: "项目图片", tagSelfHost: "可自托管", tagDemo: "有在线演示", tagDeploy: "一键部署", tagBeginner: "新手友好", tagActive: "活跃更新", topicRank: "常见话题", langRank: "常见语言", shortcuts: "快捷键：↑↓/空格 刷 · S 星标 · F 复刻", emptyHistory: "还没刷过，去首页刷两个", historyNote: "只保留最近看过的一批", emptyLater: "稍后看是空的，详情里点「稍后看」放进来", followingEmpty: "你还没关注作者，刷到想看的点头像旁的 + 关注", feedEmpty: "这里刷完了，刷新看看新的",
     evNew: (d) => `上线 ${d} 天`, evToday: "今天刚上线", evStars: (s) => `星标 ${s}`,
     evForks: (s) => `复刻 ${s}`, evPushedToday: "今天还在更新", evPushedYday: "昨天还在更新",
     evPushedDays: (d) => `${d} 天前更新`, evVelocity: (v) => `约每天 +${v} star`,
@@ -161,7 +161,7 @@ const STR = {
     profileLoading: "Opening profile…", profileError: "Couldn't open this profile — GitHub may be busy, try again", profilePartial: "Showing what we have for now — refresh to complete", profileRate: "GitHub rate limit hit — wait a bit, or keep swiping the feed", rateLimited: "GitHub rate limit hit — try again in a bit",
     emptyWorks: "No public works yet", emptyLiked: "Nothing starred yet", emptyForks: "Nothing forked yet", profileSectionFail: "This tab did not load — showing what we have", profileTruncated: ()=>"More on GitHub",
     backToProfile: "Profile", hotAuthors: "Authors of recent top-starred projects", browseChannels: "Browse channels",
-    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", changelog: "Changelog", changelogLoading: "Loading changelog…", changelogFail: "Changelog failed to load — check your connection and reopen Settings", changelogGithub: "Full changelog on GitHub", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchMore: "More results exist — try a more specific keyword", searchIncomplete: "Results may be incomplete — try again later", searchBlockedAll: "This batch is all blocked by you — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", laterEvicted: "Saved — the oldest entry was removed", blockedEvicted: "Blocked — your earliest block will show again", heldEvicted: "Submitted — the oldest withdraw entry was removed", storeFail: "Could not save — browser storage unavailable", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "Official English", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", topicRank: "Common topics", langRank: "Common languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", historyNote: "Only your recent viewing is kept", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author", feedEmpty: "Nothing left here — refresh for more",
+    editOnGithub: "Edit profile on GitHub", settings: "Settings", appearance: "Appearance", iconPref: "App icon", iconMono: "Mono", iconLight: "Light", iconDark: "Dark", iconBrand: "Brand", themeSystem: "System", themeLight: "Light", themeDark: "Dark", account: "Account", about: "About gitgit", changelog: "Changelog", changelogLoading: "Loading changelog…", changelogFail: "Changelog failed to load — check your connection and reopen Settings", changelogGithub: "Full changelog on GitHub", languageNote: "Interface language can be changed in Settings", uiLanguage: "Interface language", refresh: "Refresh", loadMore: "Load more", clearHistory: "Clear history", clearLater: "Clear watch later", cleared: "Cleared", notLoggedIn: "Not signed in", search: "Search", searchHint: "Search repos, users, topics", searchEmpty: "Nothing found — try another keyword", searchMore: "More results exist — try a more specific keyword", searchIncomplete: "Results may be incomplete — try again later", searchBlockedAll: "This batch is all blocked by you — try another keyword", searchRepos: "Repos", searchUsers: "Users", searchTopics: "Topics", history: "History", later: "Watch later", laterDone: "Saved to watch later", laterRemoved: "Removed from watch later", laterEvicted: "Saved — the oldest entry was removed", blockedEvicted: "Blocked — your earliest block will show again", heldEvicted: "Submitted — the oldest withdraw entry was removed", storeFail: "Could not save — browser storage unavailable", blockAuthor: "Block author", blockedDone: "Blocked — no more works from them", blockedManage: "Blocked & not interested", blockedEmpty: "No blocked authors — long-press a cover to block", restore: "Restore", clearAll: "Clear all", poster: "Share poster", posterPreview: "Share poster", shareNow: "Share", saveImage: "Save image", copyLink: "Copy link", posterMaking: "Making your poster…", posterFail: "Poster failed to generate — check your connection and retry", readmeZh: "Official English", readmeTranslated: "Translated", readmeOrig: "Original README", linkOfficial: "Official site", linkDemo: "Live demo", linkDocs: "Docs", linkDownload: "Download", linkHome: "Project homepage", demo: "Live demo", mediaDemo: "Demo", mediaVideo: "Video", mediaGif: "GIF", mediaShot: "Screenshot", mediaImage: "Image", mediaInfo: "Overview", mediaArch: "Diagram", mediaOg: "Project card", gallery: "Project images", tagSelfHost: "Self-hostable", tagDemo: "Live demo", tagDeploy: "One-click deploy", tagBeginner: "Beginner friendly", tagActive: "Actively updated", topicRank: "Common topics", langRank: "Common languages", shortcuts: "Keys: ↑↓/Space swipe · S star · F fork", emptyHistory: "Nothing watched yet", historyNote: "Only your recent viewing is kept", emptyLater: "Watch later is empty", followingEmpty: "You follow nobody yet — tap + on an author", feedEmpty: "Nothing left here — refresh for more",
     evNew: (d) => `${d}d old`, evToday: "launched today", evStars: (s) => `${s} stars`,
     evForks: (s) => `${s} forks`, evPushedToday: "updated today", evPushedYday: "updated yesterday",
     evPushedDays: (d) => `updated ${d}d ago`, evVelocity: (v) => `~+${v} stars/day`,
@@ -1796,7 +1796,7 @@ addEventListener("keydown", (e) => {
    identifying data-* pair, refocus the same control after wiring.
    Only fires when focus was inside the redrawn root, so navigation
    into a page never steals focus. */
-const FOCUS_KEYS = ["data-theme", "data-uilang", "data-trtarget",
+const FOCUS_KEYS = ["data-theme", "data-iconpref", "data-uilang", "data-trtarget",
   "data-rec", "data-unblock", "data-tab", "data-stab", "data-ltab", "data-f"];
 function captureFocus(root) {
   const ae = document.activeElement;
@@ -10340,15 +10340,46 @@ function applyTheme(pref) {
   e.style.backgroundColor = dark ? "#010409" : "#ffffff";
   e.style.colorScheme = dark ? "dark" : "light";
   syncThemeColor(); /* v171 chrome follows manual theme */
+  if (typeof applyIconPref === "function") applyIconPref(iconPref()); /* v395 mono icon follows theme */
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
   if (themePref() === "system") applyTheme("system");
 });
+/* v395 icon variants: black-and-white is the default and follows
+   light/dark; light/dark pin one mono tile; brand is the blue-purple
+   gradient. One pref (gitgit:iconPref) drives favicon, apple-touch
+   and the PWA manifest on web + download site; Android/iOS ship the
+   same tiles (ICON.md). Serif "git" (loading-B brand font) unchanged. */
+const ICON_PREFS = ["mono", "light", "dark", "brand"];
+function iconPref() {
+  const p = document.documentElement.dataset.iconPref;
+  return ICON_PREFS.includes(p) ? p : "mono";
+}
+function iconVariant(pref = iconPref()) {
+  if (pref === "brand") return "brand";
+  if (pref === "light") return "mono-light";
+  if (pref === "dark") return "mono-dark";
+  return document.documentElement.dataset.theme === "dark" ? "mono-dark" : "mono-light";
+}
+function applyIconPref(pref) {
+  if (!ICON_PREFS.includes(pref)) pref = "mono";
+  try { localStorage.setItem("gitgit:iconPref", pref); } catch { /* private mode */ }
+  document.documentElement.dataset.iconPref = pref;
+  const v = iconVariant(pref);
+  const set = (sel, href) => { const l = document.querySelector(sel); if (l) l.href = href; };
+  set('link[rel="icon"][type="image/svg+xml"]', `/icon-${v}.svg?v=395`);
+  set('link[rel="apple-touch-icon"]', `/icon-${v}-180.png`);
+  set('link[rel="manifest"]', v === "brand" ? "/manifest-brand.webmanifest?v=395"
+    : v === "mono-dark" ? "/manifest-mono-dark.webmanifest?v=395" : "/manifest.webmanifest?v=395");
+}
 /* v157 cross-tab sync: theme/language changed in another tab applies
    here too — theme instantly, language via reload (LANG is boot-time). */
 addEventListener("storage", (e) => {
   if (e.key === "gitgit:theme" && ["system", "light", "dark"].includes(e.newValue)) {
     applyTheme(e.newValue);
+    if (document.body.dataset.view === "settings") renderSettings();
+  } else if (e.key === "gitgit:iconPref" && ICON_PREFS.includes(e.newValue)) {
+    applyIconPref(e.newValue);
     if (document.body.dataset.view === "settings") renderSettings();
   } else if (e.key === "gitgit:langPref" && e.newValue !== LANG_PREF) {
     location.reload();
@@ -10397,6 +10428,7 @@ function nativeSettingsSnapshot(page) {
   return JSON.stringify({
     page: page || "settings",
     theme: themePref(),
+    icon: iconPref(),
     lang: LANG_PREF,
     login: auth.user?.login || "",
     isOwner: auth.user?.id === OWNER_UID, /* v287 A09 review row gate */
@@ -10421,6 +10453,7 @@ window.__gitgitApplyNativePrefs = (json) => {
   if (!st || typeof st !== "object") return;
   if (["system", "light", "dark"].includes(st.theme) && st.theme !== themePref())
     applyTheme(st.theme);
+  if (ICON_PREFS.includes(st.icon) && st.icon !== iconPref()) applyIconPref(st.icon);
   if (st.tr && typeof st.tr === "object") {
     const cur = trSettings();
     const next = { ...cur, ...st.tr };
@@ -10530,6 +10563,8 @@ function renderSettings(section) {
     <div class="settings-card settings-apk">${apkDownloadHTML()}</div>`}
     <h3 class="settings-title">${T.appearance}</h3>
     <div class="settings-card"><div class="segmented" role="group" aria-label="${T.appearance}">${[["system",T.themeSystem],["light",T.themeLight],["dark",T.themeDark]].map(([id,label])=>`<button data-theme="${id}" class="${themePref()===id?"active":""}" aria-pressed="${themePref()===id}">${label}</button>`).join("")}</div></div>
+    <h3 class="settings-title">${T.iconPref}</h3>
+    <div class="settings-card"><div class="segmented icon-pref" role="group" aria-label="${T.iconPref}">${[["mono",T.iconMono,"mono-light"],["light",T.iconLight,"mono-light"],["dark",T.iconDark,"mono-dark"],["brand",T.iconBrand,"brand"]].map(([id,label,img])=>`<button data-iconpref="${id}" class="${iconPref()===id?"active":""}" aria-pressed="${iconPref()===id}"><img src="/icon-${img}.svg?v=395" alt="" width="28" height="28"><span>${label}</span></button>`).join("")}</div></div>
     <h3 class="settings-title">${T.uiLanguage}</h3>
     <div class="settings-card"><div class="segmented" role="group" aria-label="${T.uiLanguage}">${[["system",T.trSystem],["zh","中文"],["en","English"]].map(([id,label])=>`<button data-uilang="${id}" class="${LANG_PREF===id?"active":""}" aria-pressed="${LANG_PREF===id}">${label}</button>`).join("")}</div></div>
     <h3 class="settings-title" data-sec="trTest">${T.trSettings}</h3>
@@ -10688,6 +10723,7 @@ function renderSettings(section) {
   loadChangelog(settingsEl); /* v298 changelog in place, all platforms */
   wireSegmented(settingsEl, "settings");
   settingsEl.querySelectorAll("[data-uilang]").forEach((b)=>b.addEventListener("click",()=>{try{localStorage.setItem("gitgit:langPref",b.dataset.uilang)}catch{} location.reload();}));
+  settingsEl.querySelectorAll("[data-iconpref]").forEach((b) => b.addEventListener("click", () => { applyIconPref(b.dataset.iconpref); renderSettings(); }));
   settingsEl.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => { applyTheme(b.dataset.theme); renderSettings(); }));
   $("#settingsBack")?.addEventListener("click", () => goBackInApp()); /* v287 A07 */
   $("#settingsLogin")?.addEventListener("click", () => { savePending("settings"); openLoginSheet(null, "settings"); });

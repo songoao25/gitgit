@@ -343,6 +343,24 @@ check("topbar avatar = search 40px", css.includes("width:40px;height:40px;min-wi
     ghProxy.includes("x-ratelimit-remaining"));
 }
 
+// v395 icon variants: mono default follows theme, brand alternate,
+// persisted pref drives favicon/apple-touch/manifest + download site.
+{
+  const dl = read("site/download.html");
+  check("icon pref default mono + persisted + settings picker",
+    app.includes('const ICON_PREFS = ["mono", "light", "dark", "brand"]') &&
+    app.includes('localStorage.setItem("gitgit:iconPref"') &&
+    app.includes('data-iconpref=') && index.includes('gitgit:iconPref'));
+  check("icon variant assets + manifests exist",
+    ["site/icon-mono-light.svg","site/icon-mono-dark.svg","site/icon-brand.svg",
+     "site/manifest-mono-dark.webmanifest","site/manifest-brand.webmanifest",
+     "site/icon-ios-mono-light-1024.png","site/icon-ios-brand-1024.png",
+     "android/res/drawable-night/ic_launcher_background.xml",
+     "android/res/mipmap-anydpi-v26/ic_launcher_brand.xml"]
+     .every((f) => { try { return read(f).length > 0; } catch { return false; } }));
+  check("download site syncs icon pref", dl.includes("gitgit:iconPref") && dl.includes("heroIcon"));
+}
+
 console.log(`guards: ${total - fails}/${total} PASS`);
 process.exit(fails ? 1 : 0);
 

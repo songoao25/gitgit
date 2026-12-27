@@ -1,4 +1,4 @@
-/* v394 refresh architecture; v393 type system tokens (web + download + Android ladder) */
+/* v395 icon variants (mono default, brand alternate); v394 refresh architecture; v393 type system tokens (web + download + Android ladder) */
 /* gitgit v6 — back to the clean v1 skeleton (centered 2:1 card, info below, */
 :root {
   /* Shared by all views. Components use semantic theme colors and the
@@ -8583,3 +8583,7 @@ body:not(.is-android) #apkTopBtn{display:none!important}
    immediately, media fills in after. */
 #feed>.card:first-of-type,#feed>.card.settled{content-visibility:visible}
 /* v392 login direct-first: primary GitHub button, code fallback on timeout. */
+
+/* v395 icon variant picker: preview tile + label, registered segmented */
+.segmented.icon-pref button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px}
+.segmented.icon-pref img{width:28px;height:28px;border-radius:8px;display:block}
