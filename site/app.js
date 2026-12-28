@@ -59,7 +59,7 @@ const STR = {
     copied: "已复制", copyFail: "没复制上，长按选中手动复制", savedImage: "图片已保存", copy: "复制", install: "安装 / 使用",
     whoFor: "适合谁", openGithub: "去 GitHub 看", notInterested: "不感兴趣",
     notInterestedDone: "好，以后少推这类",
-    detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，点下面去 GitHub 看原文。",
+    detailLoading: "正在拉详情…", noSummary: "这个仓库没写详细介绍，可打开原仓库查看。",
     shareCopied: "链接已复制",
     authOk: "登录成功，星标和复刻都是真的了", authErr: "登录没成功，再试一次", authReason: { state: "登录校验过期了，重新点一次登录就好", token: "GitHub 授权没完成，重新点一次登录", secret: "登录配置有问题，我们正在修，稍后再试", user: "没拿到你的 GitHub 资料，重新点一次登录", denied: "你取消了授权，想登录时再点一次", scope: "GitHub 返回的授权与当前权限范围不一致：请先在 GitHub 设置中撤销旧授权，再重新登录", rate: "登录的人有点多，稍等一分钟再点登录" }, authSoon: "GitHub 登录即将开放",
     logout: "退出登录", logoutFail: "退出没成功，还保持登录，再试一次", myStars: "我的星标", starsSearch: "搜我的星标", starsRecent: "最近星标", starsMost: "星标最多", starsUpdated: "最近更新", starsLogin: "登录后这里就是你在 GitHub 上的全部星标，能搜、能按语言筛、点开直接刷", starsCount: (n) => `共 ${n} 个`, starsTruncated: "只显示最近 300 个，更早的在 GitHub 上看", starsNoMatch: "没搜到，换个关键词", starLists: "存入星标列表", starListsTitle: "存入星标列表", starListsHint: "勾选要存入的列表。这里只往里加，移出列表去 GitHub 操作。", starListsEmpty: "你还没有星标列表，先去 GitHub 建一个，再回来存。", starListsCreate: "去 GitHub 建列表", starListsSave: "存入", starListsSaved: "已存入星标列表", starListsFail: "没存上，稍后再试", starListsLoadFail: "列表没加载出来，稍后再试", starListsReauth: "当前登录授权不够用星标列表，重新登录授权后再试。", starListsPrivate: "私有", starListsAlready: "已在列表里", loggedInAs: (u) => `已登录 @${u}`,
@@ -1457,9 +1457,9 @@ function errorState(text, retryId) {
 /* v125 PageShell: every secondary page (profile/settings/search/ */
 function pageShell({ title, backId, actions = "", body = "", wrap = true }) {
   const head = `<div class="profile-topbar page-shell-head">
-      ${backId ? `<button class="icon-btn" id="${backId}" aria-label="${T.back}">${ICONS.back}</button>` : `<span class="icon-btn" aria-hidden="true"></span>`}
+      ${backId ? `<button class="icon-btn" id="${backId}" aria-label="${T.back}">${ICONS.back}</button>` : `<span class="page-spacer" aria-hidden="true"></span>`}
       <span class="profile-top-name page-shell-title">${esc(title)}</span>
-      <span class="profile-top-actions">${actions || `<span class="icon-btn" aria-hidden="true"></span>`}</span>
+      <span class="profile-top-actions">${actions || `<span class="page-spacer" aria-hidden="true"></span>`}</span>
     </div>`;
   return wrap ? `<div class="settings-wrap page-shell">${head}${body}</div>` : head + body;
 }
@@ -1843,7 +1843,6 @@ function setSheetFull(full) {
   sheetEl.classList.toggle("full", full);
 }
 function openSheet(html, mode = "", reopen = null, opts = {}) {
-  window.__cancelChannelPager?.(); /* v311 sheet and pager never share a frame */
   sheetGen++; bumpAuthIntent(); /* v183 new sheet identity */
   pauseVideosOutside(sheetEl); /* v183 feed/rail video stops under sheet */
   if (sheetOpen && sheetState !== "closing" && !sheetRestoring && !opts.replace) {
@@ -2567,8 +2566,6 @@ function wireTranslate(textEl, original, onTranslated, prio = 3, opts = {}) {
      honest 正在翻译 placeholder, failure restores original */
   if (opts.pendingPlaceholder) textEl.textContent =
     LANG === "zh" ? "正在翻译…" : "Translating…";
-  /* v241 card summary: reserve its box, never flash English */
-  if (opts.pendingHide) textEl.style.visibility = "hidden";
   translateText(original, { prio,
     alive: () => textEl.isConnected && textEl.dataset.trGen === String(gen) })
     .then((out) => { if (textEl.dataset.trGen !== String(gen) || textEl.dataset.readmeLoaded) return;
@@ -3061,6 +3058,19 @@ function mediaListOf(it) {
   return [];
 }
 function isGitcode(it) { return it?.source === "gitcode"; } /* v304 partition feed */
+function repositoryURL(it) {
+  if (it.kind === "news") return "";
+  if (isGitcode(it)) return safeHref(it.url);
+  const parts=String(it.full_name || "").split("/");
+  if (parts.length!==2 || parts.some(x=>!x || /^\.{1,2}$/.test(x))) return "";
+  return "https://github.com/"+parts.map(encodeURIComponent).join("/");
+}
+function repositoryLink(it) {
+  const url=repositoryURL(it);
+  if (!url) return "";
+  const label=LANG==="zh"?"原仓库":"Repository";
+  return `<a class="repo-origin" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${label} · ${esc(it.full_name)}">${label}<span aria-hidden="true">↗</span></a>`;
+}
 function openGitcodeOriginal(it) {
   const u = safeHref(it?.url);
   if (u) window.open(u, "_blank", "noopener");
@@ -3318,6 +3328,7 @@ function authorRowHTML(it, cls = "", withFollow = true) {
     <button class="meta-author" data-author="${esc(it.owner)}"${isGitcode(it) ? ` data-gitcode-url="${esc(safeHref(it.url))}"` : ""} aria-label="${esc(it.owner)}">
       <span class="avatar-wrap"><span class="avatar-fallback">${esc((it.owner || "?")[0].toUpperCase())}</span><img src="${esc(mediaSrc(it.avatar))}" alt="" loading="lazy" data-err="remove"></span><span class="author-name">${esc(it.owner)}</span><span class="chev" aria-hidden="true">›</span>
     </button>
+    ${withFollow ? "" : repositoryLink(it)}
     ${!withFollow || self || isGitcode(it) ? "" : `<button class="follow-pill${following ? " on" : following === null ? " unknown" : ""}" data-follow="${esc(it.owner)}" aria-pressed="${following === null ? "mixed" : following}">${following ? T.followingBtn : T.follow}</button>`}
   </div>`;
 }
@@ -3783,21 +3794,8 @@ function wireCarousel(card, it) {
   track.addEventListener("wheel", () => { pauseUntil = Date.now() + 7000; }, { passive: true });
 }
 function skeletonCard(hint) {
-  /* v296 loading B fixed (维护者选定): serif gitgit breathing + thin arc,
-     no skeleton blocks, no page frame. Class stays .skeleton so every
-     existing clear-on-first-cards path keeps working. */
-  const card = document.createElement("section");
-  card.className = "card skeleton load-b-card";
-  card.setAttribute("role", "status");
-  card.setAttribute("aria-live", "polite");
-  card.setAttribute("aria-busy", "true");
-  card.setAttribute("aria-label", hint || T.loading);
-  card.innerHTML = `
-    <div class="load-b" aria-hidden="true">
-      <span class="load-b-brand">gitgit</span>
-      <span class="load-b-hint">${esc(hint || T.loading)}</span>
-      <span class="load-b-arc"></span>
-    </div>`;
+  const card=document.querySelector("#feedSkeleton").content.firstElementChild.cloneNode(true);
+  card.querySelector(".feed-status").textContent=hint || T.loading;
   return card;
 }
 /* v383 following states: one classifier for every following-feed
@@ -4345,8 +4343,7 @@ const observer = new IntersectionObserver((entries) => {
         if (itemByFull.get(full)?.kind === "news")
           wireNewsZh(el, el.dataset.trOriginal,
             el.classList.contains("news-summary"), i ? 1 : 0);
-        else wireTranslate(el, el.dataset.trOriginal, null, i ? 1 : 0,
-          { pendingHide: true });
+        else wireTranslate(el, el.dataset.trOriginal, null, i ? 1 : 0);
       }
     });
     /* v232 pre-translate adjacent cards at P1 (next first) and
@@ -4359,8 +4356,7 @@ const observer = new IntersectionObserver((entries) => {
           if (itemByFull.get(nFull)?.kind === "news")
             wireNewsZh(el, el.dataset.trOriginal,
               el.classList.contains("news-summary"), 1);
-          else wireTranslate(el, el.dataset.trOriginal, null, 1,
-            { pendingHide: true });
+          else wireTranslate(el, el.dataset.trOriginal, null, 1);
         }
       });
     /* v234 pre-translate detail hook/summary of settled+next into
@@ -6220,7 +6216,6 @@ async function loadFeed(reset, opts = {}) {
      channel is still loading in the background. */
   if (reset && opts.restore && feedMode === "home" &&
       tryRestoreChannel(chan, opts)) {
-    window.__pagerHeadItem = null;
     return true;
   }
   /* v177/v370 per channel: a reset for THIS channel joins or queues
@@ -6272,10 +6267,6 @@ async function loadFeed(reset, opts = {}) {
   let loadOk = false; /* v203 PTR must know failure, not silence */
   const gen = reset ? ++st.gen : st.gen;
   if (reset) feedGen++;
-  /* v308 pager commit: preview page's first card heads the batch,
-     so the page under the finger is the page that lands */
-  const pagerHead = reset ? window.__pagerHeadItem : null;
-  if (reset) window.__pagerHeadItem = null;
   let queueConsumed = false;
   const stale = () => gen !== st.gen || feedMode !== "home" || channel !== chan;
   const bailIfStale = (stashItems, stashMore) => {
@@ -6308,10 +6299,7 @@ async function loadFeed(reset, opts = {}) {
     if (!keepCards) {
       resetFeedWindow(); /* v183 */
       clearFeedCards(); /* v189 */
-      /* v391 held preview IS the loading surface; a second
-         full-screen skeleton arc behind it = 双转圈/整屏加载 */
-      if (!window.__pagerLoading)
-        feedEl.appendChild(skeletonCard($("#loadingText").textContent));
+      feedEl.appendChild(skeletonCard($("#loadingText").textContent));
     }
     feedEl.scrollTop = 0;
     /* v391 no whole-feed entrance fade: it started on the
@@ -6360,9 +6348,6 @@ async function loadFeed(reset, opts = {}) {
         !st.displayed.has(it.full_name) &&
         !notInterested.has(it.full_name)); /* v293 A20 NI news stays gone */
       items = remaining.slice(0, 16);
-      if (pagerHead?.kind === "news")
-        items = [pagerHead,
-          ...items.filter((x) => x.full_name !== pagerHead.full_name)];
       page = 1;
       hasMore = remaining.length > items.length; /* v180 was all>page: never false */
       if (bailIfStale(items, hasMore)) return;
@@ -6450,10 +6435,6 @@ async function loadFeed(reset, opts = {}) {
         : Math.max(10, Math.min(20, opts.prefetchBatch || 12));
       items = nextLocalBatch(chan, batchCount);
       queueConsumed = true;
-      if (pagerHead && pagerHead.kind !== "news") {
-        items = [pagerHead,
-          ...items.filter((x) => x.full_name !== pagerHead.full_name)];
-      }
       if (bootLiveP) {
         bootLiveP.then((late) => {
           if (!late?.items?.length) return;
@@ -7245,6 +7226,7 @@ function renderDetailRail(it) {
     rail.innerHTML = `<div class="detail-rail${railSwap ? " rail-enter" : ""}">
       ${authorRowHTML(d, "detail-rail-head")}
       <h2 class="detail-rail-title">${esc(d.owner)} / ${esc(d.name)}</h2>
+      ${repositoryLink(d)}
       <p class="detail-rail-hook">${esc(hookPaint(d))}</p>
       <div class="stats"><span class="stat-star">${ICONS.star}<span data-star-count="${esc(d.full_name)}">${fmt(d.stars)}</span></span>
         <span>${T.fork} <span data-fork-count="${esc(d.full_name)}">${fmt(d.forks)}</span></span>${d.language ? `<span><span class="lang-dot"></span>${esc(d.language)}</span>` : ""}
@@ -7267,7 +7249,6 @@ function renderDetailRail(it) {
       ${installCmd(d) ? `<div class="detail-rail-sec"><h4>${T.install}</h4>
         <div class="install-row"><code data-install-cmd>${cmdTokensHTML(installCmd(d))}</code>${copyBtnHTML('id="drCopy"')}</div></div>` : ""}
       <div class="detail-links">
-        <a class="topic topic-link" href="https://github.com/${esc(d.full_name)}" target="_blank" rel="noopener">${T.openGithub}</a>
         ${safeHref(d.homepage) ? `<a class="topic topic-link" href="${esc(safeHref(d.homepage))}" target="_blank" rel="noopener">${homepageLabel(d.homepage)}</a>` : ""}
         ${(d.deploy || []).filter((x) => safeHref(x.url)).map((x) => `<a class="topic topic-link" href="${esc(safeHref(x.url))}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join("")}
       </div>
@@ -7426,66 +7407,38 @@ for (const ev of ["pointerup", "pointercancel", "touchend", "touchcancel"])
       GestureArbiter.release(GestureArbiter.owner, id);
   }, { passive: true, capture: true });
 /* Channel tabs (v42 text tabs + sliding underline, free scroll; */
-function chanHint() { /* v127: no arrow, no fade mask — tabs plain */ }
-function fitChannels() {
-  const nav = $("#channels");
-  if (!nav) return;
-  nav.style.width = "";
-  const chips = [...nav.querySelectorAll(".chip")];
-  for (const c of chips) { c.style.width = ""; c.style.minWidth = ""; }
-  /* v236 resting strip never half-cuts a chip (next chip fully
-     hidden until swipe), all phone/tablet widths/locales.
-     v307 floating capsule: snapping the strip to the last whole
-     chip left a dead hole inside the glass shell (360px: strip
-     ended 202, search at 243, the hidden AI chip's layout box
-     sat 0.5px from the search circle). Instead the whole chips
-     grow proportionally to fill the capsule exactly — same
-     whole-chip rest state, no hole, no贴边. The visible count
-     is chosen so the scale stays in [0.9, 1.3] (a chip may
-     shrink a touch to rest whole instead of half-cut, v308
-     apk pill crowding); if no count fits that band, fall back
-     to the v236 snapped strip (never half-cut). */
-  if (innerWidth < 1024 && chips.length) {
-    const nr = nav.getBoundingClientRect();
-    const avail = nr.width;
-    const naturals = chips.map((c) => {
-      const r = c.getBoundingClientRect();
-      return { w: r.width, right: r.right - nr.left + nav.scrollLeft };
-    });
-    let whole = 0, wholeRight = 0;
-    for (const n of naturals) {
-      if (n.right <= avail + 1) { whole++; wholeRight = n.right; }
-      else break;
-    }
-    let best = null;
-    for (let k = Math.max(1, whole - 1); k <= Math.min(chips.length, whole + 1); k++) {
-      const sum = naturals.slice(0, k).reduce((s, n) => s + n.w, 0);
-      const fixed = naturals[k - 1].right - sum; /* padding + gaps */
-      const scale = (avail - fixed) / sum;
-      if (scale >= 0.9 && scale <= 1.3 &&
-          (!best || Math.abs(scale - 1) < Math.abs(best.scale - 1))) {
-        best = { k, scale };
-      }
-    }
-    if (best) {
-      chips.forEach((c, i) => {
-        const w = (naturals[i].w * best.scale).toFixed(2) + "px";
-        c.style.width = w;
-        c.style.minWidth = w; /* tier min-width must not block shrink-to-fit */
-      });
-    } else if (wholeRight > 0) {
-      nav.style.width = Math.ceil(wholeRight) + "px";
-    }
-  }
-  chanHint();
+function tabStep(dx,dy) {
+  return Math.abs(dx)>=32 && Math.abs(dx)>=1.5*Math.abs(dy) ? (dx<0?1:-1) : 0;
 }
-$("#channels")?.addEventListener("scroll", chanHint, { passive: true });
-/* v122 fade semantics: initial position shows tabs complete, no */
-for (const ev of ["touchmove", "wheel", "pointerdown"])
-  $("#channels")?.addEventListener(ev, (e) => {
-    if (ev === "pointerdown" && e.pointerType === "mouse" && e.button !== 0) return;
-    e.currentTarget.dataset.userScrolled = "1";
-  }, { passive: true });
+function channelWindow(width, widths, active, gap, picker) {
+  if (widths.reduce((a,b)=>a+b,0) + gap*(widths.length-1) <= width) return [0,widths.length];
+  let first=active, end=active+1, left=width-picker-gap-widths[active];
+  if (left<0) return [0,0];
+  while (end<widths.length && widths[end]+gap<=left) left-=widths[end++]+gap;
+  while (first>0 && widths[first-1]+gap<=left) left-=widths[--first]+gap;
+  return [first,end];
+}
+function fitChannels() {
+  const nav = $("#channels"), picker=nav?.querySelector(".channel-picker");
+  if (!picker) return;
+  const chips=Array.from(nav.querySelectorAll(".chip"));
+  const active=chips.findIndex(c=>c.classList.contains("active"));
+  if (active<0) return;
+  const hadFocus=picker.contains(document.activeElement);
+  picker.hidden=true;
+  chips.forEach(c=>c.hidden=false);
+  if (isDesktop() || !nav.clientWidth) return;
+  const style=getComputedStyle(nav);
+  const width=nav.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-2;
+  const [first,end]=channelWindow(width,chips.map(c=>Math.ceil(Math.max(c.scrollWidth,c.getBoundingClientRect().width))),
+    active,parseFloat(style.columnGap)||0,44);
+  chips.forEach((c,i)=>c.hidden=i<first || i>=end);
+  picker.hidden=end-first===chips.length;
+  picker.classList.toggle("single",end===first);
+  picker.querySelector("select").value=chips[active].dataset.channel;
+  nav.scrollLeft=0;
+  if (hadFocus) (picker.hidden?chips[active]:picker.querySelector("select")).focus({preventScroll:true});
+}
 let railResizeT = 0, lastFeedH = 0;
 addEventListener("resize", () => {
   fitChannels();
@@ -8694,7 +8647,8 @@ function renderDetail(detail, keepScroll = false, replace = false) {
   const scroll = keepScroll ? sheetBodyEl.scrollTop : 0;
   const focusCap = replace ? captureFocus(sheetBodyEl) : null; /* v185 */
   openSheet(`
-    <h2 class="detail-title" data-sheet-detail="${esc(detail.full_name)}">${esc(detail.name)}</h2>
+    <div class="repo-heading"><h2 class="detail-title" data-sheet-detail="${esc(detail.full_name)}">${esc(detail.name)}</h2>
+    ${repositoryLink(detail)}</div>
     <p class="detail-hook">${esc(hookPaint(detail))}</p>
     ${whyRecommended(detail) ? `<p class="why-rec">${esc(whyRecommended(detail))}</p>` : ""}
     <p class="detail-meta"><span class="detail-repo">${esc(detail.owner)} / ${esc(detail.name)}</span><span class="stat-star">${ICONS.star}<span data-star-count="${esc(detail.full_name)}">${fmt(detail.stars)}</span></span><span>${T.fork} <span data-fork-count="${esc(detail.full_name)}">${fmt(detail.forks)}</span></span>${detail.language ? `<span>${esc(detail.language)}</span>` : ""}${detail.license ? `<span>${esc(detail.license)}</span>` : ""}${trToggleHTML()}</p>
@@ -8853,13 +8807,11 @@ function wireCard(card, it) {
   });
   wireAuthorRow(card);
   if (!wirePretranslated(card.querySelector(".hook"), shortHook(it), poolZh(it, "hook_zh")))
-    wireTranslate(card.querySelector(".hook"), shortHook(it), null, 3,
-      { pendingHide: true }); /* reserve exact box, no English flash */
+    wireTranslate(card.querySelector(".hook"), shortHook(it), null, 3);
   if (!wirePretranslated(card.querySelector(".card-summary"),
         (() => { const c = summarySources(it).find((x) => x && textLang(String(x)) !== "zh"); return c ? cleanSummary(c).slice(0, 420) : cardSummary(it); })(),
         poolZh(it, "summary_zh") && textLang(cardSummary(it)) === "zh" ? cardSummary(it) : ""))
-    wireTranslate(card.querySelector(".card-summary"), cardSummary(it), null, 3,
-      { pendingHide: true });
+    wireTranslate(card.querySelector(".card-summary"), cardSummary(it), null, 3);
   /* v304 GitCode rail counts are the source's; taps open the
      original instead of firing GitHub star/fork on a namesake */
   card.querySelector(".act-star").addEventListener("click", () =>
@@ -8892,7 +8844,8 @@ function moveChipIndicator(nav, animate = true) {
   const ind = nav.querySelector(".chip-indicator");
   if (!active || !ind) return;
   const w = active.offsetWidth;
-  if (!w) { nav.classList.remove("indicator-ready"); return; }
+  if (!w) { ind.hidden=true; nav.classList.remove("indicator-ready"); return; }
+  ind.hidden=false;
   if (!animate) ind.style.transition = "none";
   if (isDesktop()) {
     ind.style.width = w + "px";
@@ -8915,49 +8868,56 @@ function renderChannels() {
   nav.innerHTML = `<span class="chip-indicator" aria-hidden="true"></span>` +
     ids.map((id) =>
     `<button class="chip${id === channel ? " active" : ""}" data-channel="${id}" aria-pressed="${id === channel}">${esc(T.channels[id] || id)}</button>`).join("");
-  /* Position synchronously first — rAF can be throttled on iOS when the */
-  /* v48 safe zone: the active label + underline must rest fully */
-  const activeChip = nav.querySelector(".chip.active");
-  if (activeChip && !isDesktop()) {
-    const lo = activeChip.offsetLeft - 6;
-    const hi = activeChip.offsetLeft + activeChip.offsetWidth + 60 - nav.clientWidth;
-    if (nav.scrollLeft > lo) nav.scrollLeft = Math.max(0, lo);
-    else if (nav.scrollLeft < hi) nav.scrollLeft = Math.max(0, hi);
-  }
-  fitChannels();
-  moveChipIndicator(nav, false);
-  requestAnimationFrame(() => { fitChannels(); moveChipIndicator(nav, false); });
-  document.fonts?.ready.then(() => moveChipIndicator(nav, false));
+  const picker=document.createElement("label");
+  picker.className="channel-picker";
+  const select=document.createElement("select");
+  select.setAttribute("aria-label",LANG==="zh"?"选择频道":"Choose channel");
+  for (const id of ids) select.add(new Option(T.channels[id] || id,id,false,id===channel));
+  picker.append(select);
+  nav.append(picker);
+  select.onchange=()=>{
+    const chip=Array.from(nav.querySelectorAll(".chip")).find(c=>c.dataset.channel===select.value);
+    if (chip) selectFeedChannel(nav,chip);
+  };
+  const layout=()=>{fitChannels();moveChipIndicator(nav,false);};
+  layout();
+  document.fonts?.ready.then(layout);
   if (!nav.dataset.indicatorWatch) {
-    nav.dataset.indicatorWatch = "1";
-    let indRaf = 0;
-    nav.addEventListener("scroll", () => {
-      /* F3: paint() scrolls the strip itself mid-swipe; this
-         listener used to reset the underline to the current chip
-         in the same gesture, so it stopped following the finger. */
-      if (document.body.classList.contains("pager-active")) return;
-      if (indRaf) return;
-      indRaf = requestAnimationFrame(() => {
-        indRaf = 0;
-        if (!document.body.classList.contains("pager-active")) moveChipIndicator(nav, false);
-      });
-    }, { passive: true });
-    addEventListener("resize", () => moveChipIndicator(nav, false));
-    addEventListener("orientationchange", () =>
-      setTimeout(() => moveChipIndicator(nav, false), 120));
+    nav.dataset.indicatorWatch="1";
+    if (typeof ResizeObserver==="function") new ResizeObserver(layout).observe(nav);
+    document.fonts?.addEventListener("loadingdone",layout);
+    let start=null;
+    nav.addEventListener("pointerdown", e=>{
+      if (!e.isPrimary || e.pointerType==="mouse" || e.target.closest("select")) return;
+      start={x:e.clientX,y:e.clientY,id:e.pointerId};
+      e.target.setPointerCapture?.(e.pointerId);
+    });
+    nav.addEventListener("pointercancel",()=>{start=null;});
+    nav.addEventListener("lostpointercapture",()=>{start=null;});
+    nav.addEventListener("pointerup",e=>{
+      const origin=start;
+      if (!origin || origin.id!==e.pointerId) return;
+      start=null;
+      const dx=e.clientX-origin.x;
+      const step=tabStep(dx,e.clientY-origin.y);
+      if (!step || sheetOpen || currentView!=="home" || feedMode!=="home") return;
+      window.__chanSwipedAt=performance.now();
+      const tabs=Array.from(nav.querySelectorAll(".chip"));
+      const idx=tabs.findIndex(c=>c.classList.contains("active"));
+      const next=tabs[idx+step];
+      if (next) selectFeedChannel(nav,next);
+    });
   }
-  requestAnimationFrame(fitChannels);
-  document.fonts?.ready.then(fitChannels);
   nav.querySelectorAll(".chip").forEach((chip) => {
     chip.addEventListener("click", (e) => {
       // Suppress only the compatibility click after a real drag.
       if (e.detail && window.__chanSwipedAt != null &&
           performance.now() - window.__chanSwipedAt < 350) return;
-      selectFeedChannel(nav, chip, false);
+      selectFeedChannel(nav, chip);
     });
   });
 }
-function selectFeedChannel(nav, chip, fromSwipe) {
+function selectFeedChannel(nav, chip) {
   if (chip.dataset.channel === channel && feedMode === "home" && currentView === "home") {
     /* v302 Douyin calibre: tap the active channel = refresh.
        Silent arrivals drain to the head, receipt after render. */
@@ -8984,492 +8944,10 @@ function selectFeedChannel(nav, chip, fromSwipe) {
     c.classList.toggle("active", on);
     c.setAttribute("aria-pressed", String(on)); /* v183 */
   });
-  moveChipIndicator(nav, !fromSwipe);
-  chanHint();
-  const sl = nav.scrollLeft, vw = nav.clientWidth;
-  const fullyVisible = chip.offsetLeft >= sl + 6 && chip.offsetLeft + chip.offsetWidth <= sl + vw - 60;
-  if (!fullyVisible && !fromSwipe) nav.scrollTo({
-    left: Math.max(0, chip.offsetLeft + chip.offsetWidth + 60 - vw),
-    behavior: reducedMotion ? "auto" : "smooth" });
+  fitChannels();
+  moveChipIndicator(nav,false);
   loadFeed(true, { restore: true, refreshReceipt: "newOnly" }); /* v302+v394 */
 }
-/* v308 whole-page pager (维护者真机: 手势体系有但画面没跟上, 只有
-   部分元素在动): the WHOLE page follows the finger as one sheet —
-   topbar (brand/channels/search/avatar) + feed translate together,
-   and the neighbour is a real full page (cloned topbar with its
-   channel active + its actual first card), never a name/hook plate.
-   Commit keeps that page on screen until the real first card (the
-   same item, forced to the head) renders — no skeleton flash, no
-   residue. Geometry is cached at grab; paint writes transforms
-   only, zero layout reads per frame. */
-(function wireChannelSwipe() {
-  /* v387 pager rewrite (真机: 横滑卡死/标签抽搐/硬切):
-     Pointer Events unified with sheet/carousel/scrub through
-     GestureArbiter; 1:1 follow after an 8px lock (slop consumed
-     once, no catch-up debt); paint is synchronous in the move
-     handler (no rAF lag) and writes transforms only; neighbour
-     pages are prebuilt at idle, never constructed mid-gesture;
-     underline, label emphasis and strip scroll interpolate in
-     the same paint; settle is apple-motion snappy inheriting
-     release velocity and is grab-interruptible with its
-     velocity carried into the new drag. */
-  let sx = 0, sy = 0, lockX = 0, baseOffset = 0, offset = 0,
-      tracking = false, horizontal = false, chanId = null,
-      preview = null, previewFor = null, previewItem = null,
-      settleAnim = 0, settleVel = 0, geo = null, samples = [],
-      committing = false, commitGen = 0, settling = false, settleSince = 0,
-      begun = false, mediaOrigin = false, /* v391 gesture partition */
-      lastAmb = "";
-  const W = () => innerWidth;
-  const neighbour = (dir) => {
-    const vis = visibleChannels(), idx = vis.indexOf(channel);
-    return idx < 0 ? null : (vis[idx + dir] || null);
-  };
-  const headCache = new Map();
-  const headItemFor = (next) => {
-    /* v394 a visited channel previews its restored anchor card —
-       the page under the finger is where that channel left off,
-       not a freshly scored head it will never land on. */
-    const st = channelQueues.peek(next);
-    if (st?.anchor && st.cursor > 0) {
-      const anchorItem = st.items.find((it) => it.full_name === st.anchor);
-      if (anchorItem) return anchorItem;
-    }
-    if (next === "news") return newsCache?.[0] || null;
-    if (["following", "gitcode"].includes(next) || !feedPool) return null;
-    const key = next + ":" + sessionSeed + ":" + feedPool.generated_at;
-    if (!headCache.has(key)) {
-      if (headCache.size > 24) headCache.clear();
-      headCache.set(key,
-        scoreLocalItems(localItemsFor(next), next, sessionSeed)
-          .scored[0]?.it || null);
-    }
-    return headCache.get(key);
-  };
-  /* prebuilt neighbour pages: construction (cardHTML, image
-     decode kickoff) happens at idle, gesture only appends. */
-  const previewCache = new Map();
-  const buildPreview = (next) => {
-    const item = headItemFor(next);
-    const el = document.createElement("div");
-    el.className = "chan-preview";
-    el.setAttribute("aria-hidden", "true");
-    el.inert = true;
-    const feed = document.createElement("div");
-    feed.className = "chan-preview-feed";
-    if (item) {
-      const card = document.createElement("section");
-      card.className = "card " + densityClass(item)
-        + ((item.kind === "news" ? !item.image
-          : !mediaListOf(item).length) ? " cover-typo" : "");
-      card.dataset.full = item.full_name;
-      card.style.setProperty("--lang",
-        LANG_COLORS[item.language] || "#2f81f7");
-      card.innerHTML = item.kind === "news"
-        ? newsCardHTML(item) : cardHTML(item);
-      feed.appendChild(card);
-      /* v390 prefetch the neighbour palette at build (idle), so
-         the ambient blend has its target endpoint before the
-         first drag frame instead of jumping after commit */
-      if (!ambCardPalette.has(item.full_name)) ambFromCard(card, true);
-    } else {
-      feed.innerHTML = `<section class="card skeleton load-b-card">`
-        + `<div class="load-b load-b-inline">`
-        + `<span class="load-b-brand">gitgit</span>`
-        + `<span class="load-b-hint">${esc(next === "news" ? T.loadingNews : next === "following" ? T.loadingFollowing : T.loading)}</span>`
-        + `<span class="load-b-arc"></span></div></section>`;
-    }
-    el.appendChild(feed);
-    return { el, item, key: previewKey(next) };
-  };
-  const previewKey = (next) => next + ":" + sessionSeed + ":" + (feedPool?.generated_at || "") + ":" +
-    (channelQueues.peek(next)?.anchor || "");
-  const prewarm = () => {
-    if (tracking || settling || committing || document.hidden || feedMode !== "home") return;
-    for (const dir of [-1, 1]) {
-      const next = neighbour(dir);
-      if (!next) continue;
-      const hit = previewCache.get(next);
-      if (!hit || hit.key !== previewKey(next))
-        previewCache.set(next, buildPreview(next));
-    }
-    for (const k of [...previewCache.keys()])
-      if (k !== neighbour(-1) && k !== neighbour(1))
-        previewCache.delete(k);
-  };
-  const schedulePrewarm = () => {
-    if (window.requestIdleCallback)
-      requestIdleCallback(prewarm, { timeout: 800 });
-    else setTimeout(prewarm, 300);
-  };
-  const dropPreview = () => { preview?.remove(); preview = null;
-    previewFor = null; previewItem = null; };
-  const ensurePreview = (dir) => {
-    const next = neighbour(dir);
-    if (!next) { dropPreview(); return null; }
-    if (previewFor === next && preview) return preview;
-    dropPreview();
-    let hit = previewCache.get(next);
-    if (!hit || hit.key !== previewKey(next)) { hit = buildPreview(next); previewCache.set(next, hit); }
-    preview = hit.el; previewFor = next; previewItem = hit.item;
-    document.body.appendChild(preview);
-    return preview;
-  };
-  const cacheGeo = () => {
-    const nav = $("#channels");
-    const ind = nav?.querySelector(".chip-indicator");
-    const cur = nav?.querySelector(".chip.active");
-    if (!nav || !ind || !cur || isDesktop()) { geo = null; return; }
-    const box = (id) => {
-      const c = id && nav.querySelector(`.chip[data-channel="${id}"]`);
-      if (!c) return null;
-      /* strip scroll needed for this chip to rest fully visible */
-      const lo = c.offsetLeft - 6;
-      const hi = c.offsetLeft + c.offsetWidth + 60 - nav.clientWidth;
-      const scroll = nav.scrollLeft > lo ? Math.max(0, lo)
-        : nav.scrollLeft < hi ? Math.max(0, hi) : nav.scrollLeft;
-      return { el: c, x: c.offsetLeft + 4,
-        w: Math.max(16, c.offsetWidth - 8),
-        y: cur.offsetTop + cur.offsetHeight - 8, scroll };
-    };
-    geo = { nav, ind, cur: box(channel), prev: box(neighbour(-1)),
-      next: box(neighbour(1)), scrollFrom: nav.scrollLeft };
-    if (geo.cur) {
-      ind.style.transition = "none";
-      ind.style.width = geo.cur.w + "px";
-      ind.style.transformOrigin = "0 50%";
-    }
-  };
-  const paint = (off) => {
-    offset = off;
-    /* v390 one progress drives page, preview, underline, label
-       emphasis, strip scroll and ambient blend — same value,
-       same frame, no second clock to drift against */
-    const progress = Math.max(-1, Math.min(1, off / W()));
-    /* v391 whole sheet moves as one: feed-only transform left
-       the topbar behind while the preview topbar slid in —
-       two misaligned topbars (滑动错位/重影). */
-    const sheet = `translate3d(${off}px,0,0)`;
-    feedEl.style.transform = sheet;
-    const tb = $("#topbar"), amb = $("#pageAmbient");
-    if (tb) tb.style.transform = sheet;
-    if (amb) amb.style.transform = sheet;
-    const dir = off < 0 ? 1 : -1;
-    if (Math.abs(off) <= 2) {
-      /* F2: blend back to the frozen origin before dropping the
-         preview clears ambTo, else the background stays tinted
-         toward the neighbour at progress 0. */
-      if (MotionState.ambTo) MotionState.blend(progress);
-      dropPreview(); lastAmb = "";
-    }
-    const pv = Math.abs(off) > 2 ? ensurePreview(dir) : null;
-    if (pv) pv.style.transform =
-      `translate3d(${off + dir * W()}px,0,0)`;
-    if (geo?.cur) {
-      const nxt = dir > 0 ? geo.next : geo.prev;
-      const k = Math.abs(progress);
-      if (nxt) {
-        geo.ind.style.transform =
-          `translate(${geo.cur.x + (nxt.x - geo.cur.x) * k}px,${geo.cur.y}px)`
-          + ` scaleX(${(geo.cur.w + (nxt.w - geo.cur.w) * k) / geo.cur.w})`;
-        geo.cur.el.style.opacity = String(1 - 0.45 * k);
-        nxt.el.style.opacity = String(0.55 + 0.45 * k);
-        const other = dir > 0 ? geo.prev : geo.next;
-        if (other) other.el.style.opacity = "";
-        if (Math.abs(nxt.scroll - geo.scrollFrom) > 0.5)
-          geo.nav.scrollLeft =
-            geo.scrollFrom + (nxt.scroll - geo.scrollFrom) * k;
-        /* ambient blend from the frozen endpoints, quantised to
-           2% steps so --amb-* writes don't repaint the gradient
-           on every coalesced move; direction flips re-target
-           ambTo and pass through progress 0, so the blend is
-           continuous instead of snapping between neighbours */
-        const ambKey = dir + ":" + Math.round(k * 50);
-        if (ambKey !== lastAmb) {
-          lastAmb = ambKey;
-          MotionState.ambTo = previewItem
-            ? ambCardPalette.get(previewItem.full_name) || null : null;
-          MotionState.blend(progress);
-        }
-      } else {
-        geo.cur.el.style.opacity = "";
-      }
-    }
-  };
-  const settle = (target, velocity, done) => {
-    if (MotionState.owner === "channel")
-      MotionState.phase = "settling";
-    const gen = ++settleAnim;
-    /* settling counts as active for the watchdog/sweep: tracking
-       is already false in this window, and a 1500ms tick landing
-       here used to cleanup() mid-settle, silently swallowing a
-       past-threshold channel commit (QAQ watchdog_tick_during_settle). */
-    settling = true; settleSince = performance.now();
-    const finish = () => { settling = false; done?.(); };
-    if (reducedMotion) { settleVel = 0; paint(target); finish(); return; }
-    const step = springStepper("snappy", offset, target,
-      Math.max(-3000, Math.min(3000, velocity)));
-    let last = performance.now(); const t0 = last;
-    const frame = (now) => {
-      if (gen !== settleAnim) return;
-      const dt = Math.min(0.032, (now - last) / 1000); last = now;
-      const { x, v } = step(dt);
-      settleVel = v;
-      paint(x);
-      if ((Math.abs(x - target) > 0.5 || Math.abs(v) > 8) &&
-          now - t0 < 900) requestAnimationFrame(frame);
-      else { settleVel = 0; paint(target); finish(); }
-    };
-    requestAnimationFrame(frame);
-  };
-  const cleanup = (keepPreview = false) => {
-    settleAnim++; settleVel = 0; settling = false; begun = false;
-    /* v390 cancel/settle-back: ambient returns to the frozen
-       origin endpoint exactly. Commit (keepPreview) keeps the
-       machine in loading until the real first card renders. */
-    if (!keepPreview && MotionState.owner === "channel")
-      MotionState.finish(false);
-    if (!keepPreview) dropPreview();
-    document.body.classList.remove("pager-active");
-    feedEl.classList.remove("pager-active");
-    feedEl.style.transform = ""; feedEl.style.transition = "";
-    for (const el of [$("#topbar"), $("#pageAmbient")])
-      if (el) { el.style.transform = ""; el.style.transition = "";
-        el.classList.remove("pager-active"); }
-    offset = 0; lastAmb = "";
-    const nav = $("#channels");
-    if (nav) {
-      nav.querySelectorAll(".chip").forEach((c) => c.style.opacity = "");
-      const ind = nav.querySelector(".chip-indicator");
-      if (ind) { ind.style.transition = ""; ind.style.width = ""; }
-      /* commit: underline already rests on the target chip; the
-         chip click animates from there. Resetting to the old
-         channel here was the label twitch on landing. */
-      if (!keepPreview) moveChipIndicator(nav, false);
-    }
-    geo = null;
-    schedulePrewarm();
-  };
-  document.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" || e.isPrimary === false || tracking) return;
-    if (feedMode !== "home") return;
-    if (sheetOpen || sheetState !== "closed") return;
-    const x = e.clientX, edge = x < 28 || x > innerWidth - 28;
-    /* Gesture partition by actual capability: a multi-slide
-       carousel switches images; everywhere else — tab strip,
-       single image, news cover, card text — a horizontal swipe
-       switches channel. Direction lock never transfers, so the
-       pager does not track a multi-slide-origin touch. A
-       mid-settle grab still belongs to the pager. */
-    const inTabs = !!e.target.closest("#channels");
-    /* Only an actually switchable multi-slide carousel owns the
-       horizontal swipe. A single project image and a news cover
-       (.media.news-media, no carousel track) belong to the channel
-       pager — excluding every .media made those areas a dead zone
-       where no swipe could leave AI/News (maintainer iOS report). */
-    const mediaEl = inTabs ? null : e.target.closest(".media");
-    mediaOrigin = !!mediaEl &&
-      mediaEl.querySelectorAll(".carousel > .slide").length > 1;
-    if (mediaOrigin || (settling && Math.abs(offset) <= 2)) return;
-    if (!edge && !inTabs && e.target.closest(".topic-row, .rail-actions, button, a, input, textarea, select, #sheet, [data-no-swipe]")) return;
-    if (GestureArbiter.owner && GestureArbiter.owner !== "ptr") return;
-    settleAnim++; settling = false; /* grab mid-settle: offset+velocity carry over */
-    /* v390 loading never steals the gesture: grabbing during a
-       commit-load drops the held preview and starts a fresh drag
-       from the channel already switched to. News (or any
-       channel) still loading swipes exactly the same way. */
-    if (committing) { committing = false; commitGen++;
-      window.__pagerLoading = false; dropPreview();
-      /* FAIL-1: grabbing mid commit-load orphaned the machine in
-         phase=loading (drop() exits on gen mismatch, a tap or
-         vertical scroll never begins, watchdog needs offset).
-         The channel already committed, so finish as commit:
-         target palette stands, carousel/ambient/deferred loads
-         resume; a following horizontal lock re-begins cleanly. */
-      if (MotionState.owner === "channel" &&
-          MotionState.phase === "loading") MotionState.finish(true); }
-    chanId = e.pointerId;
-    sx = x; sy = e.clientY; lockX = x; baseOffset = offset;
-    samples = [{ x, t: performance.now() }];
-    tracking = true; horizontal = Math.abs(offset) > 2;
-    begun = false;
-    if (horizontal) cacheGeo();
-    /* v391 tentative until horizontal lock: beginning the
-       motion machine on every touch froze carousel advance
-       and deferred loads even for image swipes and vertical
-       scrolls. Only a won lock (or a mid-settle grab) begins. */
-    if (horizontal) {
-      if (!GestureArbiter.steal("channel", chanId)) { tracking = false; return; }
-      begun = true;
-      MotionState.begin("channel");
-      MotionState.progress = Math.max(-1, Math.min(1, offset / W()));
-      document.body.classList.add("pager-active");
-      feedEl.classList.add("pager-active");
-      $("#topbar")?.classList.add("pager-active");
-      $("#pageAmbient")?.classList.add("pager-active");
-      feedEl.style.transition = "none";
-    }
-  }, { passive: true });
-  document.addEventListener("pointermove", (e) => {
-    if (!tracking || e.pointerId !== chanId) return;
-    const batch = e.getCoalescedEvents?.();
-    const evs = batch?.length ? batch : [e];
-    for (const ev of evs)
-      samples.push({ x: ev.clientX, t: ev.timeStamp || performance.now() });
-    while (samples.length > 2 &&
-        samples.at(-1).t - samples[0].t > 100) samples.shift();
-    const mx = e.clientX - sx, my = e.clientY - sy;
-    if (!horizontal) {
-      /* v391 partition: carousel claimed this touch first
-         (its handler runs before document) — channel yields
-         silently, no cleanup, no ambient restore, no load flush */
-      if (GestureArbiter.owner && GestureArbiter.owner !== "ptr" &&
-          GestureArbiter.owner !== "channel") { tracking = false; return; }
-      const lock = GestureArbiter.lock(mx, my);
-      if (lock === "y") {
-        tracking = false; if (begun) cleanup(); return;
-      }
-      if (lock === "x" && Math.abs(mx) > 8) {
-        if (!GestureArbiter.steal("channel", chanId)) {
-          tracking = false; if (begun) cleanup(); return;
-        }
-        horizontal = true; lockX = e.clientX; baseOffset = offset;
-        cacheGeo();
-        if (!begun) {
-          begun = true;
-          MotionState.begin("channel");
-          document.body.classList.add("pager-active");
-          feedEl.classList.add("pager-active");
-          feedEl.style.transition = "none";
-        }
-        paint(offset);
-      }
-      return;
-    }
-    e.preventDefault();
-    /* 1:1: page offset moves exactly with the finger from lock */
-    let dx = baseOffset + (e.clientX - lockX);
-    const dir = dx < 0 ? 1 : -1;
-    if (!neighbour(dir)) {
-      const a = Math.abs(dx), cap = W() * 0.25;
-      dx = Math.sign(dx) * cap * (1 - Math.exp(-a / cap));
-    } else {
-      dx = Math.max(-W(), Math.min(W(), dx));
-    }
-    paint(dx);
-  }, { passive: false });
-  const end = (cancelled, e) => {
-    if (!tracking || (e && e.pointerId !== chanId)) return;
-    tracking = false;
-    GestureArbiter.release("channel", chanId); chanId = null;
-    if (horizontal) window.__chanSwipedAt = performance.now();
-    if (cancelled || !horizontal) {
-      if (begun) settle(0, 0, cleanup); /* tentative touch: silent */
-      /* FAIL-1 belt: a tentative tap/vertical scroll that grabbed
-         a commit-load must not leave phase=loading behind. */
-      else if (MotionState.owner === "channel" &&
-          MotionState.phase === "loading") MotionState.finish(true);
-      return;
-    }
-    const vel = GestureArbiter.velocityX(samples);
-    const dir = offset < 0 ? 1 : -1;
-    const next = neighbour(dir);
-    const projected = offset + vel * 0.16;
-    const commit = next && Math.abs(offset) > 2 && (projected * -dir > W() / 4 ||
-      (Math.abs(vel) > 350 && Math.sign(vel) === Math.sign(offset) &&
-       Math.abs(offset) > 16));
-    if (!commit) { settle(0, vel, cleanup); return; }
-    settle(-dir * W(), vel, () => {
-      const pv = preview, item = previewItem;
-      committing = true;
-      /* v390 settling hands over to loading in the same machine:
-         progress rests at ±1, ambient rests at the target
-         endpoint, and loadFeed must not replay feed-enter or
-         flash a skeleton over the held preview */
-      MotionState.phase = "loading";
-      MotionState.progress = -dir;
-      window.__pagerLoading = true;
-      feedEl.classList.remove("feed-enter"); /* F1, see loadFeed */
-      if (pv) { pv.classList.add("chan-preview-committed");
-        pv.style.transform = "translate3d(0,0,0)"; }
-      window.__pagerHeadItem = item || null;
-      if (currentView !== "home") showView("home");
-      cleanup(true);
-      const nav = $("#channels");
-      const chip = nav?.querySelector(`.chip[data-channel="${next}"]`);
-      if (!chip) {
-        committing = false; window.__pagerLoading = false;
-        window.__pagerHeadItem = null;
-        MotionState.finish(false); dropPreview(); return;
-      }
-      selectFeedChannel(nav, chip, true);
-      previewCache.delete(next);
-      const gen = ++commitGen;
-      if (!pv) { committing = false; window.__pagerLoading = false;
-        MotionState.finish(true); schedulePrewarm(); return; }
-      const drop = () => {
-        if (gen !== commitGen) return; /* grabbed mid-load */
-        committing = false; window.__pagerLoading = false;
-        MotionState.finish(true);
-        pv.remove();
-        pv.classList.remove("chan-preview-committed");
-        if (preview === pv) { preview = null; previewFor = null;
-          previewItem = null; }
-        schedulePrewarm(); };
-      const rendered = () => feedEl.querySelector(
-        ".card[data-full], .empty-state, .feed-error, .login-prompt");
-      if (rendered()) { drop(); return; }
-      const mo = new MutationObserver(() => {
-        if (rendered()) { mo.disconnect(); drop(); }
-      });
-      mo.observe(feedEl, { childList: true, subtree: true });
-      /* v390 the held preview leaves when the load lands, not on
-         a 500ms timer: a slow channel used to drop the preview
-         onto a skeleton (hard cut), a fast one held a stale page
-         over real cards. Poll the load state; cap only as a
-         stuck-load escape. */
-      const t0 = Date.now();
-      const poll = () => {
-        if (gen !== commitGen) { mo.disconnect(); return; }
-        if (rendered() || (!loadingFeed && Date.now() - t0 > 600)
-            || Date.now() - t0 > 20000) { mo.disconnect(); drop(); return; }
-        setTimeout(poll, 200);
-      };
-      setTimeout(poll, 200);
-    });
-  };
-  document.addEventListener("pointerup", (e) => end(false, e),
-    { passive: true });
-  document.addEventListener("pointercancel", (e) => end(true, e),
-    { passive: true });
-  window.__cancelChannelPager = () => {
-    tracking = false; horizontal = false; committing = false;
-    if (chanId != null) GestureArbiter.release("channel", chanId);
-    chanId = null;
-    settling = false; commitGen++; window.__pagerLoading = false;
-    window.__pagerHeadItem = null;
-    cleanup();
-  };
-  const sweep = () => {
-    if (tracking) end(true);
-    else if (!committing && !settling && offset !== 0) cleanup();
-  };
-  setInterval(() => {
-    /* watchdog: only a settle stuck past its 900ms cap (plus
-       slack) is dead; a live settle must land untouched. */
-    if (settling && performance.now() - settleSince > 1500) cleanup();
-    else if (!tracking && !committing && !settling && offset !== 0)
-      cleanup();
-    else schedulePrewarm();
-  }, 1500);
-  addEventListener("blur", sweep);
-  addEventListener("resize", sweep);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) sweep();
-  });
-  $("#channels")?.addEventListener("click", sweep, true);
-  schedulePrewarm();
-})();
 $("#searchBtn")?.addEventListener("click", () => openSearch()); /* v264 topbar search button */
 /* v351 home download pill: every platform lands on the
    /download page; hidden only inside the Android shell. */
@@ -9609,7 +9087,7 @@ document.addEventListener("keydown", (e) => {
   if (k === "s" && it && it.kind !== "news") { toggleStar(it, card); return; }
   if (k === "f" && it && it.kind !== "news") { openForkSheet(it); return; }
   if (k === "l" && it) { toggleLater(it); return; }
-  if (k === "o" && it) { window.open(it.kind === "news" ? safeHref(it.url) : "https://github.com/" + it.full_name, "_blank", "noopener"); return; }
+  if (k === "o" && it) { const url=it.kind==="news"?safeHref(it.url):repositoryURL(it); if(url) window.open(url,"_blank","noopener"); return; }
   if (e.key === "/") { e.preventDefault(); openSearch(); return; }
   if (e.key === "?") { openGuide(); return; }
   if (!["ArrowDown", "ArrowUp", " ", "j", "k"].includes(e.key) && k !== "j" && k !== "k") return;
@@ -12079,6 +11557,11 @@ async function openGitcodeFeed(topic) {
 function paintSearchResults(data, tab, q) {
   const box = $("#searchResults");
   if (!box) return;
+  const editQuery=()=>emptyState(ICONS.search,T.searchEmpty,LANG==="zh"?"修改搜索词":"Edit search","editSearchQuery");
+  const wireEdit=()=>box.querySelector("#editSearchQuery")?.addEventListener("click",()=>{
+    const input=$("#searchInput");
+    input?.focus(); input?.select();
+  });
   const searchNote = (shown) => data.incomplete
     ? `<p class="list-note">${T.searchIncomplete}</p>`
     : Number.isFinite(data.total) && data.total > shown
@@ -12088,8 +11571,9 @@ function paintSearchResults(data, tab, q) {
       <button class="author-row" data-login="${esc(u.login)}">
         <img src="${esc(mediaSrc(u.avatar))}" alt="" loading="lazy" data-err="hide">
         <span class="author-main"><b>@${esc(u.login)}</b><small>${esc(u.type || "")}</small></span>
-      </button>`).join("") || emptyState(ICONS.search, T.searchEmpty)) +
+      </button>`).join("") || editQuery()) +
       searchNote((data.users || []).length);
+    wireEdit();
     box.querySelectorAll(".author-row").forEach((row) =>
       row.addEventListener("click", () => openProfile(row.dataset.login)));
     return;
@@ -12106,12 +11590,10 @@ function paintSearchResults(data, tab, q) {
     ${gc.has_more ? `<button class="btn ghost library-more" id="gitcodeMore">${T.loadMore}</button>` : ""}` : "";
   box.innerHTML = topicChips + (items.length
     ? `<div class="work-grid search-grid">${items.map(workTile).join("")}</div>`
-    : topicChips || gcHTML ? "" : emptyState(ICONS.search,
-        (data.items || []).length ? T.searchBlockedAll : T.searchEmpty) +
-        ((data.items || []).length ? "" : `<div class="discover-channels">${[...new Set(q.split(/[\s/:]+/).filter((t) => t.length > 1))].slice(0, 4).map((t) => `<button class="chip discover-chip" data-search-suggest="${esc(t)}">${esc(t)}</button>`).join("")}</div>`)) +
+    : topicChips || gcHTML ? "" : (data.items || []).length
+      ? emptyState(ICONS.search,T.searchBlockedAll) : editQuery()) +
     searchNote((data.items || []).length) + (allItems.length > shownN ? `<button class="btn ghost library-more" id="searchMoreLocal">${T.loadMore}</button>` : "") + gcHTML;
-  box.querySelectorAll("[data-search-suggest]").forEach((chip) =>
-    chip.addEventListener("click", () => { searchQuery = chip.dataset.searchSuggest; renderSearch(); runSearch(searchQuery); }));
+  wireEdit();
   box.querySelectorAll("[data-search-topic]").forEach((chip) =>
     chip.addEventListener("click", () => openTopicFeed(chip.dataset.searchTopic)));
   wireWorkTiles(box, items);

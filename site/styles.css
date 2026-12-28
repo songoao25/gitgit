@@ -3649,8 +3649,20 @@ body[data-view="discover"] #topbar, body[data-view="notifications"] #topbar { di
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .author-line .chev { color: var(--muted); } /* v288 G7 base owns weight */
+.repo-heading { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px; padding-inline-end:44px; }
+#sheetBody .repo-heading .detail-title { min-width:0; padding:0; margin:0; }
+.author-line .repo-origin { margin-inline-start:auto; }
+.repo-origin {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-height:44px; flex:none; gap:4px; white-space:nowrap;
+  color:var(--text); font-size:var(--fs-14); font-weight:600;
+  text-decoration:underline; text-underline-offset:3px;
+}
+.repo-origin:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .follow-pill {
-  flex: none; height: var(--sp-32); padding: 0 var(--sp-14);
+  display:inline-flex; align-items:center; justify-content:center;
+  text-align:center; white-space:nowrap; line-height:1.35;
+  flex:none; min-height:var(--sp-32); min-inline-size:7em; padding:4px 10px;
   border-radius: var(--r-pill); corner-shape: round;
   background: var(--accent); color: var(--c-6aaa006d);
   border: 1px solid transparent;
@@ -5563,7 +5575,44 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
 }
 /* title: break at _/- segment boundaries (wbr in markup), never
    mid-word; long names step down instead of towering */
-.repo-title { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+.card .repo-title {
+  flex: none;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: none;
+}
+.page-shell-head .page-spacer { display:block; width:44px; flex:none; }
+.page-shell-head .profile-top-actions:has(>.page-spacer) {
+  visibility:hidden; pointer-events:none;
+}
+.card.feed-placeholder {
+  display:flex; flex-direction:column; justify-content:center; align-items:stretch;
+  gap:1rem; padding-inline:clamp(16px,5vw,48px); background:none;
+}
+.feed-placeholder .placeholder-media,.feed-placeholder i {
+  display:block; background:currentColor; opacity:.1; border-radius:6px;
+}
+.placeholder-media { width:100%; aspect-ratio:1.24; max-height:45svh; }
+.placeholder-copy { display:grid; gap:.8rem; }
+.placeholder-copy i { width:38%; height:1em; }
+.placeholder-copy i:nth-child(2) { width:65%; height:2em; }
+.placeholder-copy i:last-child { width:80%; }
+.feed-status { color:var(--muted); font-size:.9rem; }
+#channels [hidden] { display:none!important; }
+@media (max-width:1023px) {
+  #channels .chip[data-channel] { width:max-content; flex:0 0 auto; line-height:1.4; min-height:44px; }
+  #channels .channel-picker { position:relative; flex:0 0 44px; height:44px; display:grid; place-items:center; }
+  #channels .channel-picker::before { content:""; width:8px; height:8px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
+  #channels .channel-picker select { position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; }
+  #channels .channel-picker:focus-within { outline:2px solid currentColor; outline-offset:-3px; }
+  #channels .channel-picker.single { flex:1; min-width:0; }
+  #channels .channel-picker.single::before { display:none; }
+  #channels .channel-picker.single select { opacity:1; color:inherit; background:transparent; border:0; text-overflow:ellipsis; }
+  .topbar-shell:has(#backPill:not([hidden])) .channels-wrap { display:none; }
+  .topbar-shell #backPill:not([hidden]) { min-width:0; flex:1 1 auto; }
+  .topbar-shell #backPill span { min-width:0; max-width:100%; white-space:nowrap; }
+}
 @media (max-width: 699px) {
   .repo-title-long { font-size: clamp(23px, 6.4vw, 27px); line-height: var(--lh-1-2); }
 }
@@ -5692,7 +5741,8 @@ html[lang^="en"] .news-actions { grid-template-columns: 1.25fr 1fr 1.25fr; }
    line box before translation lands; text swaps inside a fixed
    height, layout never moves. Empty summary keeps its box only
    while a translation is pending. */
-.card .hook { min-height: calc(var(--d-hook, 16.5px) * 1.45 * 2); }
+.card .hook { min-height: 0; }
+.card .hook:empty, .card .card-summary:empty { display:none; }
 .card .card-summary { min-height: calc(var(--d-sum, 15px) * 1.58 * 2); }
 .card .card-summary:empty { display: block; visibility: hidden; }
 .news-title { min-height: 2.6em; }
@@ -7450,11 +7500,6 @@ html[data-theme="dark"] .card::before {
 .rail-plus.on .fp-h{transform:translate(-78%,6%) rotate(48deg) scaleX(.58)}
 .rail-plus.on .fp-v{transform:translate(-16%,-58%) rotate(48deg) scaleY(.92)}
 .rail-plus{transition:transform 180ms var(--ease-snappy),background-color 240ms var(--ease-smooth),opacity 200ms var(--ease-smooth)}
-/* follow pill/button check slides in with state color */
-.follow-pill::before,.follow-btn::before{content:"✓";display:inline-block;width:0;opacity:0;
-  transform:scale(.4);overflow:hidden;vertical-align:-1px;
-  transition:width 260ms var(--ease-snappy),opacity 200ms var(--ease-smooth),transform 320ms var(--ease-snappy),margin 260ms var(--ease-snappy)}
-.follow-pill.on::before,.follow-btn.ghost::before{width:1em;opacity:1;transform:scale(1);margin-right:var(--sp-4)}
 /* icon pop / unpop / tap (snappy-bouncy spring, interruptible) */
 @keyframes fx-pop{0%{transform:scale(.72)}45%{transform:scale(1.32)}70%{transform:scale(.94)}100%{transform:scale(1)}}
 @keyframes fx-unpop{0%{transform:scale(1.18)}55%{transform:scale(.82)}100%{transform:scale(1)}}
@@ -7484,7 +7529,7 @@ body.view-switching .notif-row{animation:view-in 320ms var(--ease-smooth) both}
 @media (prefers-reduced-motion: reduce){
   .fx-pop,.fx-unpop,.fx-tap,.fx-count-tick,.view-enter-fwd,
   .view-enter-back,.sheet-swap{animation:none}
-  .rail-plus .fp-bar,.follow-pill::before,.follow-btn::before{transition:none}
+  .rail-plus .fp-bar{transition:none}
 }
 
 /* v295 restore immersive frameless: no unauthorized rounded stroke frames */
@@ -7624,11 +7669,11 @@ span.partition-chip:active{transform:none}
 /* v299 channel pager preview: neighbour page slides in 1:1 with the
    finger (维护者定版全站跟手). No frame lines; natural layered shadow
    only on the leading edge, apple-motion springs drive settle. */
-.chan-preview{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,var(--bg) 0%,var(--bg-deep) 100%);will-change:transform}
-.chan-preview-inner{height:100%;display:flex;flex-direction:column;justify-content:center;gap:var(--sp-14);padding:calc(var(--sp-60) + var(--safe-top)) var(--sp-28) calc(var(--sp-28) + var(--safe-bottom));max-width:600px;margin:0 auto}
-.chan-preview-name{font-family: var(--font-serif);font-size:var(--fs-44);font-weight:var(--fw-700);letter-spacing:var(--ls-n0-5);color:var(--text)}
-.chan-preview-hook{font-size:clamp(22px,6vw,27px);line-height:var(--lh-1-35);font-weight:var(--fw-700);color:var(--text);opacity:.92}
-.chan-preview-repo{font-size:var(--fs-14);color:var(--muted);font-variant-numeric:tabular-nums}
+
+
+
+
+
 #feed{position:relative;z-index:2}
 
 /* v302 refresh receipt (维护者: 胶囊提示不行业规范, 刷新后才提示):
@@ -7673,7 +7718,6 @@ body:not([data-view="home"]) #refreshNotice{display:none!important}
 #sheet{transition:transform 320ms var(--ease-snappy);will-change:transform}
 .card .media{transition:none}
 .card-inner,#profile,#discover,#settings,#search,#library{transition:none}
-.follow-pill::before,.follow-btn::before{width:1em;margin-right:var(--sp-4);transition:opacity 200ms var(--ease-smooth),transform 320ms var(--ease-snappy)}
 @keyframes load-b-breathe{50%{opacity:.45}}
 .load-b-brand{will-change:opacity;transform:translateZ(0);backface-visibility:hidden}
 .load-b-arc,.spinner{will-change:transform;transform:translateZ(0);backface-visibility:hidden}
@@ -7691,7 +7735,7 @@ body:not([data-view="home"]) #refreshNotice{display:none!important}
 .load-b-error-hint{color:var(--text);font-size:var(--fs-15)}
 .load-b-retry{order:4;margin-top:var(--sp-24);min-height:44px;padding:var(--sp-10) var(--sp-26);border-radius:var(--r-pill);border:1px solid var(--border);background:var(--card);color:var(--text);font-size:var(--fs-15);font-weight:var(--fw-700)}
 .load-b-retry:active{transform:scale(.96)}
-.chan-preview{background:var(--bg);box-shadow:none!important;border:none!important}
+
 #feed.pager-active{will-change:transform}
 #channels .chip-indicator{transform-origin:left center}
 
@@ -8136,7 +8180,7 @@ html[data-theme="light"]{--float-edge:inset 0 1px 0 rgba(255,255,255,.65);
    is a real full page (cloned topbar + actual first card) on the
    same ambient ground, so the seam is invisible. Transform-only,
    will-change only while paging. */
-body.pager-active{overflow:hidden}
+
 #feed.pager-active,#topbar.pager-active{will-change:transform;backface-visibility:hidden}
 .chan-preview{background:
   radial-gradient(130% 72% at 14% -10%,color-mix(in srgb,var(--amb-a) 92%,transparent),transparent 64%),
@@ -8144,10 +8188,10 @@ body.pager-active{overflow:hidden}
   radial-gradient(140% 84% at 50% 116%,color-mix(in srgb,var(--amb-c) 52%,transparent),transparent 66%),
   linear-gradient(180deg,color-mix(in srgb,var(--amb-b) 26%,transparent),transparent 42%),
   var(--bg-deep);box-shadow:none!important;border:none!important;overflow:hidden;contain:layout style paint}
-.chan-preview-feed{position:absolute;inset:0;overflow:hidden}
-.chan-preview-feed .card{height:100%;scroll-snap-align:none}
-.chan-preview-topbar{position:absolute;inset:0 0 auto 0;z-index:30;pointer-events:none}
-.chan-preview-committed{z-index:29}
+
+
+
+
 @media (prefers-reduced-motion:reduce){#feed.pager-active,#topbar.pager-active{will-change:auto}}
 
 /* v308 android download entry system: one accent component on
@@ -8300,18 +8344,17 @@ body.sheet-open .chan-preview{display:none!important}
 body:not([data-view="home"]) #pageAmbient{display:none}
 body[data-view="home"]::before{opacity:0}
 #pageAmbient.pager-active{will-change:transform;backface-visibility:hidden}
-.chan-preview{z-index:1;contain:layout style paint}
-.chan-preview-committed{z-index:29}
+
+
 .apk-top-btn[hidden]{display:none!important}
-body.pager-active #feed{background:radial-gradient(130% 72% at 14% -10%,color-mix(in srgb,var(--amb-a) 92%,transparent),transparent 64%),radial-gradient(115% 60% at 92% 8%,color-mix(in srgb,var(--amb-b) 70%,transparent),transparent 60%),radial-gradient(140% 84% at 50% 116%,color-mix(in srgb,var(--amb-c) 52%,transparent),transparent 66%),linear-gradient(180deg,color-mix(in srgb,var(--amb-b) 26%,transparent),transparent 42%),var(--bg-deep)}
-.chan-preview-topbar{display:flex;align-items:center;padding:calc(var(--sp-10) + var(--safe-top)) var(--sp-12) var(--sp-10)}
-.chan-preview-topbar .topbar-shell{width:100%;display:flex;align-items:center}
-.chan-preview-topbar .preview-channels{display:flex;gap:var(--sp-6);flex:1;min-width:0;overflow:hidden;padding:var(--sp-2)}
-.chan-preview-topbar .chip{background:transparent!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;position:relative}
-.chan-preview-topbar .chip.active{color:var(--text)}
-.chan-preview-topbar .chip.active::after{content:"";position:absolute;left:4px;right:4px;bottom:2px;height:3px;border-radius:var(--r-pill);background:var(--text)}
-.chan-preview-topbar .preview-action{width:40px;height:40px;min-width:40px;padding:0;display:grid;place-items:center;border-radius:var(--r-circle)}
-.chan-preview-topbar .preview-avatar img{width:36px;height:36px;border-radius:var(--r-circle);display:block}
+
+
+
+
+
+
+
+
 
 /* v313 visual audit fixes (independent audit 2026-12-25):
    topbar body still carried backdrop blur under the v310 layer;
@@ -8328,7 +8371,7 @@ html[data-theme="light"]{--float-shadow:0 1px 2px rgba(0,0,0,.11);--card-drop:0 
 .topic::after,.topic-link::after,.chip::after,.copy-btn::after,.tr-toggle::after,.comment-actions button::after{inset:-7px -4px}
 .segmented button{min-height:44px}
 #refreshNotice .refresh-notice-text{overflow:hidden;text-overflow:ellipsis}
-.chan-preview-topbar .preview-channels{mask-image:linear-gradient(90deg,var(--c-76a24952) 88%,transparent);-webkit-mask-image:linear-gradient(90deg,var(--c-76a24952) 88%,transparent)}
+
 .card .media{transition:transform 220ms var(--ease-smooth)}
 .card .media.pressing{transform:scale(.985)}
 #sheet[hidden]{will-change:auto}
@@ -8340,7 +8383,6 @@ html[data-theme="light"]{--float-shadow:0 1px 2px rgba(0,0,0,.11);--card-drop:0 
 
 /* v314 repository privacy cleanup */
 /* v315 feed-enter animation fill must not override pager transform */
-body.pager-active #feed{animation:none!important}
 
 /* v316 side rail: no disc behind icons */
 .rail-btn .circle{background:transparent!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -8358,7 +8400,6 @@ body.pager-active #feed{animation:none!important}
 /* v319 pager follow-through */
 
 /* v320 preview page carries its own ground, no transparent flash */
-.chan-preview{background:var(--bg-deep)}
 
 /* v321 audit batch: desktop rail solid, no blur; dead preview bar */
 @media (min-width:1024px){#detailRail{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--bg-deep)!important}#topbar{border-right:1px solid var(--border)}}
@@ -8411,8 +8452,8 @@ body.pager-active #feed{animation:none!important}
 /* v340 rail ambient */
 #backPill{position:relative;z-index:60;pointer-events:auto!important;min-width:44px;min-height:44px}
 /* v341 back pill tappable */
-.chan-preview{overflow:hidden!important;background:var(--bg,#fff)!important;contain:strict}
-body.pager-active #feed{will-change:transform}
+
+
 /* v342 pager preview opaque clipped */
 @media (display-mode:standalone){body{padding-bottom:env(safe-area-inset-bottom)}#feed{padding-bottom:env(safe-area-inset-bottom)}}
 body:not(.is-android) #apkTopBtn{display:none!important}
