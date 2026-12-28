@@ -66,8 +66,17 @@ export async function onRequestGet({ request, env }) {
 async function meResponse(env, sess, configured, refreshed) {
   const deadline = makeDeadline(HANDLER_BUDGET_MS.me);
   if (refreshed.state === "dead")
-    /* v254 #12: loser invalid_grant must not clear winner cookie */
-    return json({ configured, user: null, starred: [], starred_ok: false }, 200);
+    /* v254 #12: loser invalid_grant must not clear winner cookie.
+       v419 #121: mark it refresh_race/retryable like the mutation
+       gate. This user:null is NOT proof of logout -- a concurrent
+       winner may have just rotated the cookie -- so the client
+       re-checks identity before clearing state/hint. A truly dead
+       grant still ends at re-login: the client's one confirming
+       echo (or next mutation) sees dead again and clears. The
+       renewal-leg revocation path below stays unmarked: that one
+       is proof, and it clears the cookie here. */
+    return json({ configured, user: null, starred: [], starred_ok: false,
+      refresh_race: true, retryable: true }, 200);
   if (refreshed.state === "kept" && sess.token_exp &&
       sess.token_exp <= Math.floor(Date.now() / 1000))
     /* v254 #12 P0: transient refresh failure + expired access:
@@ -75,7 +84,8 @@ async function meResponse(env, sess, configured, refreshed) {
        discard the refresh token). 503 retryable, cookie kept. */
     return json({ configured, user: { id: sess.uid, login: sess.login,
       avatar: sess.avatar }, starred: [], starred_ok: false,
-      retryable: true }, 503);
+      retryable: true,
+      ...(refreshed.race ? { refresh_race: true } : {}) }, 503);
   const [starredPart, renewal, followingPart] = await Promise.all([
     starredEcho(sess, deadline),
     renewalIdentity(sess, deadline),

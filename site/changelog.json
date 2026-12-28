@@ -4,6 +4,18 @@
     {
       "entries": [
         {
+          "date": "2026-12-29",
+          "version": "v419",
+          "items": {
+            "zh": [
+              "修复偶发假登出：登录续期撞上并发刷新时，不再直接清掉登录状态弹登录框，而是先复核身份再重试一次；真正过期或被撤销时仍会要求重新登录。"
+            ],
+            "en": [
+              "Fixed occasional false sign-outs: when session renewal races a concurrent refresh, the app now re-checks identity and retries once instead of clearing your login; genuinely expired or revoked sessions still ask you to sign in again."
+            ]
+          }
+        },
+        {
           "date": "2026-12-28",
           "version": "v418",
           "items": {

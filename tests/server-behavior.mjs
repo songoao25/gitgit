@@ -1356,5 +1356,110 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
     okRes.status === 200);
 }
 
+/* #121 refresh-race contracts: dead-after-refresh echo is marked
+   retryable (client re-checks identity before clearing), and an
+   invalid_grant that only appears on the retry after an ambiguous
+   first failure (network throw / 5xx -- the first attempt may have
+   rotated at GitHub and lost its response) is race/retryable,
+   never dead. A first-attempt invalid_grant still proves death. */
+{
+  const clearOf = (res) => res.headers.getSetCookie().some((c) =>
+    c.startsWith("__Host-gg_session=;") ||
+    (c.startsWith("__Host-gg_session=") && /Max-Age=0/i.test(c)));
+  const expiredCookie = async (uidN, tag) => (await makeSessionCookie(env, {
+    token: "tok-" + tag + "-fixture", login: "someone", avatar: "",
+    uid: uidN, refresh: "refresh-" + tag + "-token",
+    token_exp: Math.floor(Date.now() / 1000) - 60,
+    scopes: ["public_repo", "read:user", "user:follow"] })).split(";")[0];
+  const meReq = (cookie, ip) => meGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/auth/me",
+    { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": ip,
+      Cookie: cookie } }) });
+  const invalidGrant = () => new Response(
+    JSON.stringify({ error: "invalid_grant" }),
+    { status: 400, headers: { "Content-Type": "application/json" } });
+
+  /* 1. first-attempt invalid_grant: dead, echo marked retryable */
+  globalThis.fetch = async (url) => String(url).includes("access_token")
+    ? invalidGrant()
+    : new Response("{}", { status: 401,
+        headers: { "Content-Type": "application/json" } });
+  const deadRes = await meReq(await expiredCookie(424290, "dead121"),
+    "198.51.110.1");
+  const deadBody = await deadRes.json();
+  check("#121 dead echo: user null + refresh_race/retryable, no clear",
+    deadRes.status === 200 && deadBody.user === null &&
+    deadBody.refresh_race === true && deadBody.retryable === true &&
+    !clearOf(deadRes));
+
+  /* 2. network throw, then invalid_grant on the retry: race, kept */
+  let tries = 0;
+  globalThis.fetch = async (url) => {
+    if (!String(url).includes("access_token"))
+      return new Response("{}", { status: 401,
+        headers: { "Content-Type": "application/json" } });
+    tries++;
+    if (tries === 1) throw new TypeError("response lost");
+    return invalidGrant();
+  };
+  const raceRes = await meReq(await expiredCookie(424291, "race121"),
+    "198.51.110.2");
+  const raceBody = await raceRes.json();
+  check("#121 ambiguous retry invalid_grant: 503 race, user kept",
+    raceRes.status === 503 && raceBody.retryable === true &&
+    raceBody.refresh_race === true &&
+    raceBody.user?.login === "someone" && !clearOf(raceRes) && tries === 2);
+
+  /* 3. 5xx, then invalid_grant: same race verdict at the star gate,
+     upstream mutation untouched */
+  let starCalls = 0; tries = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("access_token")) {
+      tries++;
+      return tries === 1
+        ? new Response("{}", { status: 502,
+            headers: { "Content-Type": "application/json" } })
+        : invalidGrant();
+    }
+    starCalls++;
+    return new Response(null, { status: 204 });
+  };
+  const starRace = await starPost({ env, request: new Request(
+    "https://gitgit.songsong.win/api/star", { method: "POST",
+      headers: { "Content-Type": "application/json",
+        Origin: "https://gitgit.songsong.win",
+        "cf-connecting-ip": "198.51.110.3",
+        Cookie: await expiredCookie(424292, "gate121") },
+      body: JSON.stringify({ full_name: "a/b", starred: true }) }) });
+  const starRaceBody = await starRace.json();
+  check("#121 ambiguous retry invalid_grant gate: 503 race, no upstream",
+    starRace.status === 503 && starRaceBody.retryable === true &&
+    starRaceBody.refresh_race === true && starCalls === 0 &&
+    !clearOf(starRace));
+
+  /* 4. direct: first-attempt invalid_grant after expiry stays dead;
+     ambiguous-then-invalid_grant is kept+race, never dead */
+  const sessFor = (uidN, tag) => ({ token: "tok-" + tag + "-fixture",
+    login: "someone", avatar: "", uid: uidN,
+    refresh: "refresh-" + tag + "-token",
+    token_exp: Math.floor(Date.now() / 1000) - 60,
+    scopes: ["public_repo", "read:user", "user:follow"] });
+  globalThis.fetch = async () => invalidGrant();
+  const directDead = await refreshSessionToken(env,
+    sessFor(424293, "directdead121"));
+  check("#121 first-attempt invalid_grant still dead (revocation)",
+    directDead.state === "dead");
+  tries = 0;
+  globalThis.fetch = async () => {
+    tries++;
+    if (tries === 1) throw new TypeError("response lost");
+    return invalidGrant();
+  };
+  const directRace = await refreshSessionToken(env,
+    sessFor(424294, "directrace121"));
+  check("#121 ambiguous retry invalid_grant kept+race, not dead",
+    directRace.state === "kept" && directRace.race === true);
+}
+
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
 process.exit(fails ? 1 : 0);

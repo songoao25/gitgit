@@ -1150,6 +1150,23 @@ function repaintAuthControls() {
      (and logout) instead of keeping the paint from open time */
   if (currentView === "settings") renderSettings();
 }
+/* v419 #121 refresh-race re-check: identity mode answers from the
+   sealed cookie in one hop, so after a refresh_race verdict it
+   tells us whether the browser still holds a session (the race
+   winner's rotated cookie may have just landed). Returns the user,
+   null only when identity confirms logged out, undefined when the
+   check itself failed (unknown is not a logout verdict). */
+async function fetchIdentityUser() {
+  try {
+    const res = await fetchTimeout("/api/auth/me?mode=identity",
+      { cache: "no-store" }, 4000);
+    if (!res.ok) return undefined;
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data.configured !== "boolean") return undefined;
+    return data.user || null;
+  } catch { return undefined; }
+}
+let authRaceDeferrals = 0; /* v419 #121: one deferred echo, then clear */
 async function loadAuth(force = false, echo = false) { /* v252 identity first, echo background */
   if (authPromise && authPromiseEpoch === authEpoch) return authPromise; /* v190 stale-epoch flight never reused */
   /* v186: total auth failure used to leave state unknown, so every
@@ -1173,8 +1190,37 @@ async function loadAuth(force = false, echo = false) { /* v252 identity first, e
         const data = await res.json();
         if (epoch !== authEpoch) return auth; /* v190 logout/expired mid-flight: late me must not resurrect */
         if (typeof data.configured !== "boolean") continue;
+        /* v419 #121: a full echo that lost the refresh race returns
+           user:null + retryable while identity already confirmed a
+           user. That null is not a logout verdict -- the winner's
+           rotated cookie may land a beat later -- so delay, re-check
+           identity once, and clear nothing (state, hint, following)
+           unless identity confirms logged out. Defer only ONCE: a
+           confirming echo is scheduled, and if it still reads dead
+           the grant is truly gone and the clear below runs. */
+        if (!data.user && (data.refresh_race || data.retryable) &&
+            auth.user && auth.state === "ready" && authRaceDeferrals < 1) {
+          authRaceDeferrals++;
+          await new Promise((r) => setTimeout(r, 800));
+          if (epoch !== authEpoch) return auth;
+          const idUser = await fetchIdentityUser();
+          if (epoch !== authEpoch) return auth;
+          if (idUser !== null) {
+            auth.configured = data.configured;
+            if (idUser) auth.user = idUser;
+            auth.state = "ready"; authFailAt = 0; flightOk = true;
+            auth.verdict = { seq: ++authVerdictSeq, ok: true,
+              login: auth.user?.login || null };
+            auth.verdictSeq = authVerdictSeq;
+            setTimeout(() => loadAuth(true, true).catch(() => {}), 2000);
+            break;
+          }
+          /* identity confirms logged out: fall through and clear */
+        }
+        if (data.user) authRaceDeferrals = 0;
         auth.configured = data.configured;
         auth.user = data.user || null;
+        if (!auth.user) authRaceDeferrals = 0; /* v419 next session defers afresh */
         /* Legacy broad grant: say so once per page load instead of
            claiming the minimal scope set already applies. */
         if (data.user && data.reauthorize_required && !reauthNoticeShown) {
@@ -4690,9 +4736,17 @@ async function fetchTimeout(url, opts = {}, ms = 9000) {
    fork POST are desired-state idempotent (re-fork returns the
    existing fork), so ONE retry after a network throw / timeout /
    502/503/504 is safe even when the first attempt may have landed
-   server-side. Never retry 401/403/429/422 — those are answers,
-   not connection failures. Weak-network users saw star/fork fail
-   on the first dropped packet with no second chance. */
+   server-side. Never retry 403/429/422 — those are answers, not
+   connection failures. Weak-network users saw star/fork fail on
+   the first dropped packet with no second chance.
+   v419 #121: the one 401 that is NOT an answer is the refresh-race
+   loser (refresh_race/retryable): a concurrent request rotated the
+   session and this one spent the old refresh token. Callers used
+   to send it straight to sessionExpired(), wiping a live login.
+   Re-check identity first; unless it confirms logged out, retry
+   the mutation ONCE (the winner's cookie rides along) and clear
+   nothing. A plain 401, an identity-confirmed logout, or a second
+   401 still reaches the caller and forces re-login as before. */
 async function mutationFetch(url, body) {
   const attempt = () => fetchTimeout(url, {
     method: "POST",
@@ -4710,6 +4764,17 @@ async function mutationFetch(url, body) {
         toast(T.reauthLegacy);
         openLoginSheet(null, "reauthorize");
       }
+    }
+    if (res.status === 401) {
+      const data = await res.clone().json().catch(() => null);
+      if (data?.refresh_race || data?.retryable) {
+        /* let the winner's Set-Cookie land before re-checking */
+        await new Promise((r) => setTimeout(r, 600));
+        const idUser = await fetchIdentityUser();
+        if (idUser !== null) return await attempt(); /* once only */
+        /* identity confirms logged out: original 401 to caller */
+      }
+      return res;
     }
     if (![502, 503, 504].includes(res.status)) return res;
     await new Promise((r) => setTimeout(r, 600));

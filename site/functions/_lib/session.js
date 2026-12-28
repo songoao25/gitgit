@@ -1000,7 +1000,16 @@ export async function refreshSessionToken(env, sess) {
         grant_type: "refresh_token", refresh_token: sess.refresh };
       payload["client_" + "secret"] = env.GITHUB_CLIENT_SECRET;
       /* v257: one retry on network/5xx (CN jitter at the 8h expiry
-         boundary must not read as 掉线); invalid_grant never retries. */
+         boundary must not read as 掉线); invalid_grant never retries.
+         v419 #121: that retry reuses the same refresh token. If the
+         first attempt rotated at GitHub but its response was lost
+         (network throw / 5xx), the retry's invalid_grant only proves
+         the token was already spent -- possibly by our own first
+         attempt -- not that the grant is revoked. Track the
+         ambiguous first failure so invalid_grant after it reads as
+         race/retryable ("kept" + race), never dead. A first-attempt
+         invalid_grant (no ambiguity) still proves death below. */
+      let ambiguous = false;
       for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const r = await fetch("https://github.com/login/oauth/access_token", {
@@ -1012,7 +1021,7 @@ export async function refreshSessionToken(env, sess) {
           signal: AbortSignal.timeout(4000),
         });
         const data = await r.json().catch(() => null);
-        if (r.status >= 500 && attempt === 0) continue;
+        if (r.status >= 500 && attempt === 0) { ambiguous = true; continue; }
         /* A refreshed grant must satisfy the FULL policy (core +
            allowlist), not just have no excess: a read:user-only
            refresh is not a usable grant. Missing/empty scope field
@@ -1045,12 +1054,14 @@ export async function refreshSessionToken(env, sess) {
         }
         console.log("oauth refresh failed:", r.status,
           String(data?.error || "").slice(0, 64).replace(/[^\w.-]/g, ""));
+        if (data?.error === "invalid_grant" && ambiguous)
+          return { state: "kept", race: true };
         if (data?.error === "invalid_grant" && sess.token_exp <= now)
           return { state: "dead" };
         return { state: "kept" };
       } catch (e) {
         console.log("oauth refresh network error:", String(e).slice(0, 80));
-        if (attempt === 0) continue;
+        if (attempt === 0) { ambiguous = true; continue; }
         return { state: "kept" };
       }
       }
@@ -1068,7 +1079,7 @@ export async function refreshSessionToken(env, sess) {
       ["Set-Cookie", await makeSessionCookie(env, sess)],
       ["Set-Cookie", legacySessionCookieClear()]] };
   }
-  return { state: got.state, headers: [] };
+  return { state: got.state, race: !!got.race, headers: [] };
 }
 /* Attach gate cookie headers (refreshed session) to any response. */
 export function attachGate(response, gate) {
@@ -1104,7 +1115,8 @@ export async function sessionGate(env, request, { privateGet = false } = {}) {
        contract as me (v254): 503 retryable, never spend a dead
        token on star/fork/follow/comment (401 read as 没生效/掉线). */
     return { response: json({ error: "refresh_unavailable",
-      retryable: true }, 503) };
+      retryable: true, ...(refreshed.race ? { refresh_race: true } : {}) },
+      503) };
   /* Migration gate: a session sealed before scopes were recorded,
      or with excess/missing-core grant, is identity-only. It must
      never read or mutate private resources with the old grant;

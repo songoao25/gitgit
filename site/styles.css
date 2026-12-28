@@ -8756,3 +8756,5 @@ body:not(.is-android) #apkTopBtn{display:none!important}
   .st-grid-4 { grid-template-columns: repeat(4, 1fr); }
   .st-stat strong { font-size: var(--fs-20); }
 }
+/* v419 #121 login refresh-race fix: client re-checks identity
+   before clearing a session; no visual change. */

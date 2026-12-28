@@ -108,7 +108,8 @@ export async function onRequestGet({ request, env }) {
     if (sessionNeedsReauthorize(sess)) tokenUsable = false;
     else if (refreshed.state === "kept" && sess.token_exp &&
         sess.token_exp <= Math.floor(Date.now() / 1000))
-      return json({ error: "refresh_unavailable", retryable: true }, 503,
+      return json({ error: "refresh_unavailable", retryable: true,
+        ...(refreshed.race ? { refresh_race: true } : {}) }, 503,
         [["Cache-Control", PRIVATE_CACHE], ["Vary", "Cookie"]]);
     if (tokenUsable && refreshed.state !== "dead") {
       const r = await ghFetch(sess.token, p,

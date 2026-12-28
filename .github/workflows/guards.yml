@@ -17,6 +17,8 @@ jobs:
       - run: node tests/icon-assets.mjs
       - run: node tests/static-sentinels.mjs
       - run: node tests/server-behavior.mjs
+      # #121 login refresh-race client guards (synthetic only)
+      - run: node tests/auth-refresh-race.mjs
       - run: node tests/star-lists.mjs
       - run: node tests/news-lkg.mjs
       - run: node tests/feed-logic.mjs
