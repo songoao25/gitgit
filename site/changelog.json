@@ -5,6 +5,18 @@
       "entries": [
         {
           "date": "2026-12-28",
+          "version": "v400",
+          "items": {
+            "zh": [
+              "进群方式更新：微信群码换成 QQ 用户群与 QQ 先遣队，群号在二维码下方，下载页同步更新。"
+            ],
+            "en": [
+              "Community groups moved: WeChat group codes are replaced by the QQ user group and QQ vanguard, with group numbers under each code; the download page matches."
+            ]
+          }
+        },
+        {
+          "date": "2026-12-28",
           "version": "v399",
           "items": {
             "zh": [

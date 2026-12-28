@@ -17,9 +17,9 @@ const check = (name, ok) => { total++; console.log((ok ? "PASS" : "FAIL") + " " 
 // version sync: index ?v= == css marker == sw shell == changelog web
 const ver = (index.match(/styles\.css\?v=(\d+)/) || [])[1];
 check("version in index", !!ver);
-check("index all assets same v", [...index.matchAll(/\?v=(\d+)/g)].every((m) => m[1] === ver));
+check("index all assets same v", [...index.matchAll(/\?v=([0-9a-z]+)/g)].every((m) => m[1] === ver));
 check("css version marker", css.includes("v" + ver));
-check("sw shell version", sw.includes("gitgit-shell-v" + ver));
+check("sw shell version", sw.includes('const CACHE = "gitgit-shell-v' + ver + '";') && sw.includes('"/app.js?v=' + ver + '"'));
 const changelog = JSON.parse(read("site/changelog.json"));
 const plat = Object.fromEntries(changelog.platforms.map((p) => [p.id, p.entries[0].version]));
 check("changelog web = index v", plat.web === "v" + ver);
@@ -165,13 +165,15 @@ check("topbar avatar = search 40px", css.includes("width:40px;height:40px;min-wi
     /display:block/.test(rule(".qr-row img")));
   check("download qr figure margin reset", /margin:0/.test(rule(".qr-row figure")));
   check("download qr expired dimming", /opacity:/.test(rule(".qr-row .qr-expired img")));
-  const wechat = (app.match(/QR_WECHAT_GROUP_EXPIRES = Date\.parse\("([^"]+)"\)/) || [])[1];
   const douyin = (app.match(/QR_DOUYIN_GROUP_EXPIRES = Date\.parse\("([^"]+)"\)/) || [])[1];
-  check("group expiries split per code", !!wechat && !!douyin && wechat !== douyin &&
-    app.includes("QR_DOUYIN_GROUP_EXPIRES)") && app.includes("QR_WECHAT_GROUP_EXPIRES)"));
-  check("download expiry matches wechat constant",
-    !!wechat && dlJs.includes('WECHAT_GROUP_EXPIRES = Date.parse("' + wechat + '")') &&
-    dlJs.includes("qr-expired") && dlJs.includes("群码已过期，待更新"));
+  check("group codes: douyin expiry, QQ groups permanent", !!douyin &&
+    app.includes("QR_DOUYIN_GROUP_EXPIRES)") &&
+    app.includes('item("/qr-qq-user-group.jpg", T.qrQqUser, null') &&
+    app.includes('item("/qr-qq-vanguard-group.jpg", T.qrQqVanguard, null') &&
+    !app.includes("QR_WECHAT_GROUP_EXPIRES"));
+  check("download QQ groups match app",
+    dl.includes("/qr-qq-user-group.jpg") && dl.includes("/qr-qq-vanguard-group.jpg") &&
+    !dl.includes("qr-wechat-group") && !dlJs.includes("WECHAT_GROUP_EXPIRES"));
   // Final pricing (2026-12-27): one price in China and overseas,
   // same benefits on every paid tier, Pro monthly only. The same
   // four tiers must appear on the download page and both READMEs,
