@@ -151,6 +151,18 @@ Douyin group:
   Automated commits by `gitgit-feed[bot]` (hourly pool refresh) and
   `dependabot[bot]` (dependency updates) are bots, not people.
 
+<!-- COMMUNITY-CREDITS:START -->
+
+Thank you to everyone who has helped through code, reports, testing, ideas and thoughtful questions. Useful work can be recognized even when the original PR was not merged; these are not Git commit-author statistics.
+
+<a href="https://github.com/xiaokai-linux"><img src="https://avatars.githubusercontent.com/u/326896919?s=80" width="40" height="40" alt="xiaokai-linux" title="xiaokai-linux"></a> <a href="https://github.com/6guazi"><img src="https://avatars.githubusercontent.com/u/164621770?s=80" width="40" height="40" alt="6guazi" title="6guazi"></a>
+
+**Feedback, ideas & testing** [xiaokai-linux](https://github.com/xiaokai-linux) · [6guazi](https://github.com/6guazi)
+
+[Contribution records & evidence](CONTRIBUTORS.md) · [Contributing guide](CONTRIBUTING.md)
+
+<!-- COMMUNITY-CREDITS:END -->
+
 ## License
 
 This project and all of the author's personal open-source projects are
