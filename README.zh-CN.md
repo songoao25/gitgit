@@ -128,6 +128,18 @@ GitGit 先遣队：
   `gitgit-feed[bot]`（每小时池刷新）与 `dependabot[bot]`（依赖更新）
   为自动化机器人提交，不计入真人贡献者。
 
+<!-- COMMUNITY-CREDITS:START -->
+
+感谢每一位通过代码、报告、测试、建议和有价值的问题帮助项目的人。未直接合并的 PR 也可以获得如实致谢；这不是 Git 提交作者统计。
+
+<a href="https://github.com/xiaokai-linux"><img src="https://avatars.githubusercontent.com/u/326896919?s=80" width="40" height="40" alt="xiaokai-linux" title="xiaokai-linux"></a> <a href="https://github.com/6guazi"><img src="https://avatars.githubusercontent.com/u/164621770?s=80" width="40" height="40" alt="6guazi" title="6guazi"></a>
+
+**反馈、建议与验证** [xiaokai-linux](https://github.com/xiaokai-linux) · [6guazi](https://github.com/6guazi)
+
+[贡献依据与记录](CONTRIBUTORS.md) · [贡献指南](CONTRIBUTING.md)
+
+<!-- COMMUNITY-CREDITS:END -->
+
 ## 许可证
 
 本项目及作者个人全部开源项目均采用 MITNC-1.0（MIT + No Claude）许可证。
