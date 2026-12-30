@@ -15,8 +15,20 @@ for n in ('git-light.svg','git-dark.svg','git-layer.svg','git-adaptive.svg'):
  assert [p.get('transform') for p in paths]==['translate(0.00000 0)','translate(458.00000 0)','translate(697.00000 0)']
  glyphs.append([p.get('d') for p in paths])
 assert all(v==glyphs[0] for v in glyphs)
+assert m['appearance']['direction']=='03' and m['appearance']['square_source'] is True
+ns='{http://www.w3.org/2000/svg}'
+for mode in ('light','dark'):
+ root=ET.parse(D/f'git-{mode}-appearance.svg').getroot()
+ assert root.get('viewBox')=='0 0 1024 1024'
+ assert not root.findall('.//'+ns+'clipPath') and not root.findall('.//'+ns+'mask')
+ g=root.find('.//'+ns+'g')
+ assert g.get('transform')=='translate(140.182069 635.939310) scale(0.7062069 -0.7062069)'
+ assert [p.get('d') for p in g]==glyphs[0]
+ assert [p.get('transform') for p in g]==['translate(0.00000 0)','translate(458.00000 0)','translate(697.00000 0)']
+ assert len(root.findall('.//'+ns+'use'))==2
+ assert root.find('.//'+ns+'filter') is not None
 for n,v in m['assets'].items():
  p=D/n;data=p.read_bytes();assert hashlib.sha256(data).hexdigest()==v['sha256'],n
  if p.suffix=='.png':
   size=int(p.stem.split('-')[-1]);assert struct.unpack('>II',data[16:24])==(size,size),n
-print('PASS: four exact equal glyph outline sources, pair positions, eight native-size PNGs, all manifest hashes.')
+print('PASS: six exact equal glyph outline sources and approved 03 appearance, pair positions, eight native-size PNGs, all manifest hashes.')

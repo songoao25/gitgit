@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "status": "owner approved optical direction 2026-12-30; integration requires independent QA",
+  "version": "1.2.0",
+  "status": "owner approved optical and appearance direction 2026-12-30; integration requires independent QA",
   "wordmark": "git",
   "full_brand": "gitgit",
   "font_family": "EB Garamond",
@@ -28,16 +28,16 @@
       "sha256": "e99889ac1456cda3e35d9b631ca4e4186c27399e58469b30bbe2016ab78d0778"
     },
     "git-dark-1024.png": {
-      "sha256": "b55d68e1c75c88b66f0603fc0237b62a5f6d236d7c0e5287f239cef110dfb45a"
+      "sha256": "1c86840af8853c631019d23dc98063a6b3a6b43fe46204d2b4b5fdfc79651e4e"
     },
     "git-dark-180.png": {
-      "sha256": "3c9200c504f151fbb3aaf6c1ce6d0adb74b01577ba044f308dd32defcd29bd40"
+      "sha256": "c7f2e50b138c8917ba3ceb84b13a3fb6fbcc81aa26b2a84b147f2f6905d997fa"
     },
     "git-dark-192.png": {
-      "sha256": "0c32588b879769e50777a5c661681771106109536436937070632d9ba5fdacfe"
+      "sha256": "512dbc68a1779f1627af3ae6da7721d9f1c7e185cf8daee963c6dda423929dca"
     },
     "git-dark-512.png": {
-      "sha256": "d0079ab2060cba8b699cc15de925164c82d965cab0c0b8e74260cff870f19237"
+      "sha256": "eb37fc7f0a7ed7959557bc12cfb5cc2b109fb35a10235b8c9105bf7e4eb81196"
     },
     "git-dark.svg": {
       "sha256": "09b78e02d1083ee41ebfc41a2dc65f4c0c047cbd8255b3707f355b1043689986"
@@ -46,24 +46,75 @@
       "sha256": "14fdfb89bfc84c4391950ba3fa94a7aeac9d38203799b62764fd95e728590601"
     },
     "git-light-1024.png": {
-      "sha256": "05a309d477830a585ef0b005a039905e80e0a25b26c4f1f14736dec2d79e7793"
+      "sha256": "27138331e0583679c1a82911c7e8f231c06995d411ef27bf3b86a738a4e04c2c"
     },
     "git-light-180.png": {
-      "sha256": "511c19d9191d3e3100b65a4413219face481d632c15eb66d4a1b79e68325cc89"
+      "sha256": "ca7c7bed494b0271930ad69eb7589177e6bede2c18f3dc48adfc6da8d3ee34af"
     },
     "git-light-192.png": {
-      "sha256": "3aa756152cfb3a40356e8130c391d1b80d7d104fd5b44c3107f83ef757cb5ab1"
+      "sha256": "03168a844cd9c290d32fc4ee42f282f528887f431213f3639a7ee2605fc30f90"
     },
     "git-light-512.png": {
-      "sha256": "b1b1462960b278257af757093ac55ccecdeece65185d045e9ccc6d7a458f9a32"
+      "sha256": "af19c8103d62fee6471ab8684298dfe00fefe4584366d062fb4973d6402412d4"
     },
     "git-light.svg": {
       "sha256": "124d58716bd0cfa73e06c21b5d2e72c6c06c9117dd763cecd79bd9e479536f25"
+    },
+    "git-light-appearance.svg": {
+      "sha256": "c408f4ba2d5b837d9fc5aa8507382b61bcbc582ffcd803e8ffa2bb3ffee55f84"
+    },
+    "git-dark-appearance.svg": {
+      "sha256": "12a9614e816d7515732d381e261b0306f84e1b64b6252b6f4fb38d5620942a3a"
     }
   },
   "pair_spacing_em": {
     "g-i": -0.02,
     "i-t": -0.04,
     "t-g": -0.015
+  },
+  "appearance": {
+    "direction": "03",
+    "source": "git-{light,dark}-appearance.svg",
+    "export": "git-{light,dark}-{180,192,512,1024}.png",
+    "light": {
+      "background": [
+        "#FFFFFF",
+        "#F8F8F8"
+      ],
+      "glyph": [
+        "#272727",
+        "#000000"
+      ],
+      "shadow": {
+        "opacity": 0.23,
+        "blur": 11,
+        "dx": 8,
+        "dy": 13
+      }
+    },
+    "dark": {
+      "background": [
+        "#101010",
+        "#000000"
+      ],
+      "glyph": [
+        "#FFFFFF",
+        "#DCDCDC"
+      ],
+      "shadow": {
+        "opacity": 0.5,
+        "blur": 12,
+        "dx": 8,
+        "dy": 14
+      }
+    },
+    "square_source": true,
+    "renderer": "librsvg",
+    "flat_platform_geometry": [
+      "git-light.svg",
+      "git-dark.svg",
+      "git-layer.svg",
+      "git-adaptive.svg"
+    ]
   }
 }
