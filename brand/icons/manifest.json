@@ -1,6 +1,6 @@
 {
   "version": "1.3.0",
-  "status": "approved optical/appearance; web silhouette direction requested, calibrated against native iOS 26.3; independent integration QA required",
+  "status": "approved brand wordmark and default appearance; native-calibrated web presentation requires independent integration QA",
   "wordmark": "git",
   "full_brand": "gitgit",
   "font_family": "EB Garamond",
@@ -109,7 +109,7 @@
     "t-g": -0.015
   },
   "appearance": {
-    "direction": "03",
+    "direction": "canonical-default",
     "source": "git-{light,dark}-appearance.svg",
     "export": "git-{light,dark}-{180,192,512,1024}.png",
     "light": {
