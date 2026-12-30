@@ -27,6 +27,14 @@ for mode in ('light','dark'):
  assert [p.get('transform') for p in g]==['translate(0.00000 0)','translate(458.00000 0)','translate(697.00000 0)']
  assert len(root.findall('.//'+ns+'use'))==2
  assert root.find('.//'+ns+'filter') is not None
+assert m['web_display']['radius_on_1024']==266
+for mode in ('light','dark'):
+ root=ET.parse(D/f'git-{mode}-web.svg').getroot()
+ mask=root.find('.//'+ns+'clipPath')
+ assert mask is not None and mask.get('id')=='web-mask'
+ assert mask.find(ns+'path').get('d')==(D/'web-mask-path.txt').read_text().strip()
+ g=root.find('.//'+ns+'g')
+ assert [p.get('d') for p in g]==glyphs[0]
 for n,v in m['assets'].items():
  p=D/n;data=p.read_bytes();assert hashlib.sha256(data).hexdigest()==v['sha256'],n
  if p.suffix=='.png':
