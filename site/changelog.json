@@ -4,6 +4,18 @@
     {
       "entries": [
         {
+          "date": "2027-01-01",
+          "version": "v458",
+          "items": {
+            "zh": [
+              "网页版回归基础版：普通浏览器不再显示评论、通知与自追踪入口，资讯操作区改为两列并把「阅读原文」提为主按钮。"
+            ],
+            "en": [
+              "The web edition returns to basics: ordinary browsers no longer show comments, notifications or self-tracking, and news actions move to two columns with the original link as the primary button."
+            ]
+          }
+        },
+        {
           "date": "2026-12-31",
           "version": "v457",
           "items": {

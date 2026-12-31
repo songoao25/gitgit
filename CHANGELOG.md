@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v458 · 2027-01-01
+
+一、网页版回归基础版：普通浏览器不再显示评论、通知与自追踪入口，资讯操作区改为两列并把「阅读原文」提为主按钮。
+二、The web edition returns to basics: ordinary browsers no longer show comments, notifications or self-tracking, and news actions move to two columns with the original link as the primary button.
+
 ### v457 · 2026-12-31
 
 一、网页版和 DSH 插件内嵌页按设计规范 1.0 重做控件体系：G2 圆角（面板 32、媒体 24、控件 14、输入 16、小元素 8、导航 20/12）配真实连续曲率，设置页、按钮、分段选择、开关、卡片和弹层全部换新；官方 IBM Plex Sans / EB Garamond / DM Mono 字体上线，深色底改为 #111111，焦点环改为群青 2px、外距 4px。
