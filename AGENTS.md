@@ -62,11 +62,15 @@ Issue/PR 标题用昵称到昵称：多多、小不点、QAQ，如 [多多→QAQ
 ## 网站发布检查
 自有站点和新增域名沿用维护者的访问政策。robots.txt 对 ClaudeBot、Claude-SearchBot、Claude-User、Claude-Agent、Claude-Web、anthropic-ai、Claude-Code 明确 Disallow /。边缘或服务端对相应明确标识返回 403，robots.txt 本身可读取。逐个验证生产、自定义域名、公开预览及直连入口，正常用户访问首页和静态文件应为 200，登录和主题不回归。不按地区或 ASN 扩大拦截。记录主机、版本、响应和未测项，异常回滚。此检查不适用于 GitHub 托管的源码。保留既有版权通知、MITNC-1.0 的适用范围与第三方原许可，变更许可须维护者批准。
 
-## 设计体系（2026-12-31 设计规范 1.0 现行）
+## 工作资料清理
+
+所有 Agent 在当前和未来项目中只保留最新有效的工作状态。内容被否决、被替代或失去用途后，及时删除相关旧表、废稿、重复副本、过期说明和无用缓存，并清除索引、引用和构建入口。清理前核对依赖与归属，保护仍在使用的源文件、未交接的修改和必要的验证与回滚依据。
+
+## 设计体系
 
 开发中、测试和交付样张一律使用设计体系的正式构建、品牌字体和已登记组件。非圆形、非胶囊的圆角采用 G2 连续曲率，计数徽标用胶囊。用真实组件状态审图，核对中英、深浅色和窄宽屏，调试界面仅用于内部排错。
 
-设计风格唯一正本是 gitgit 品牌官网正式域名 https://gitgit.brand.songsong.win/ 的现行样式；设计与令牌正本为 SongStack 设计规范 1.0（design/gitgit-system-v1：tokens.json、PRODUCT.md、components.css，2026-12-31 收口；2026-12-27 的实测表与其中“没有大圆角与连续曲率”的表述已过时）。现行 G2 形状：面板 32、媒体/卡片 24、控件 14、输入 16、小元素 8、导航容器 20 / 导航项 12、胶囊 100vmax，非胶囊非圆形一律真实连续曲率（C2 曲线 + 切线延伸 1.6，不能用普通圆弧或旧指数 4 超椭圆近似）。颜色：浅色 paper #ffffff、ink #0d0d0d、muted #555555、边框 15% 黑、焦点群青 #1d40b0；深色 paper #111111、ink #ffffff、muted #b5b5b5、card #242424、边框 20% 白、焦点 #a9beff（深色是同灰阶映射并标注，不是官网现成深色模式）。字体：IBM Plex Sans 正文与控件、EB Garamond 字标与人文标题、DM Mono 代码与编号；品牌官网自身仍用纸面 #f5f5f5、墨色 #0a0a0a。焦点 2px + 4px 外距；动效 press 120ms / hover 160ms / enter 280ms。网页、下载页、DSH 内嵌页、安卓、iOS、桌面、后台管理网站全部照此做平台映射，不另起风格；site/styles.css 是产品实现，不是设计正本，映射入口见 DESIGN.md 与 site/design-system.css。不套其他产品样式、众筹图文模板或对外图文卡片模板，图文模板不等于产品设计体系。改风格先对设计规范 1.0 与品牌官网现行样式，再同步各端。
+设计与令牌正本为 SongStack 的 GitGit Design System 1.0。Web 映射、字体、形状、交互与验收见 [DESIGN.md](DESIGN.md)，控件登记见 [COMPONENTS.md](COMPONENTS.md)。
 
 <!-- COMMUNITY-MAINTENANCE:START -->
 ## Public contribution review and recognition
