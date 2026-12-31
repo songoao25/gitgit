@@ -1,0 +1,12 @@
+{
+  "radius": 266,
+  "comparison_pixels": 36864,
+  "different_pixels": 40,
+  "reference_bbox": [
+    647,
+    571,
+    839,
+    763
+  ],
+  "method": "SwiftUI RoundedRectangle .continuous, independently fitted to observed iOS 26.3 actual icon on isolated simulator"
+}

@@ -1,0 +1,166 @@
+{
+  "version": "1.3.0",
+  "status": "approved brand wordmark and default appearance; native-calibrated web presentation requires independent integration QA",
+  "wordmark": "git",
+  "full_brand": "gitgit",
+  "font_family": "EB Garamond",
+  "font_weight": 600,
+  "canvas": 1024,
+  "ink_area": {
+    "approx_width_percent": 71.5,
+    "raster_bounds": [
+      146,
+      184,
+      878,
+      840
+    ]
+  },
+  "light": {
+    "background": "#FFFFFF",
+    "wordmark": "#000000"
+  },
+  "dark": {
+    "background": "#000000",
+    "wordmark": "#FFFFFF"
+  },
+  "assets": {
+    "git-adaptive.svg": {
+      "sha256": "e99889ac1456cda3e35d9b631ca4e4186c27399e58469b30bbe2016ab78d0778"
+    },
+    "git-dark-1024.png": {
+      "sha256": "1c86840af8853c631019d23dc98063a6b3a6b43fe46204d2b4b5fdfc79651e4e"
+    },
+    "git-dark-180.png": {
+      "sha256": "c7f2e50b138c8917ba3ceb84b13a3fb6fbcc81aa26b2a84b147f2f6905d997fa"
+    },
+    "git-dark-192.png": {
+      "sha256": "512dbc68a1779f1627af3ae6da7721d9f1c7e185cf8daee963c6dda423929dca"
+    },
+    "git-dark-512.png": {
+      "sha256": "eb37fc7f0a7ed7959557bc12cfb5cc2b109fb35a10235b8c9105bf7e4eb81196"
+    },
+    "git-dark.svg": {
+      "sha256": "09b78e02d1083ee41ebfc41a2dc65f4c0c047cbd8255b3707f355b1043689986"
+    },
+    "git-layer.svg": {
+      "sha256": "14fdfb89bfc84c4391950ba3fa94a7aeac9d38203799b62764fd95e728590601"
+    },
+    "git-light-1024.png": {
+      "sha256": "27138331e0583679c1a82911c7e8f231c06995d411ef27bf3b86a738a4e04c2c"
+    },
+    "git-light-180.png": {
+      "sha256": "ca7c7bed494b0271930ad69eb7589177e6bede2c18f3dc48adfc6da8d3ee34af"
+    },
+    "git-light-192.png": {
+      "sha256": "03168a844cd9c290d32fc4ee42f282f528887f431213f3639a7ee2605fc30f90"
+    },
+    "git-light-512.png": {
+      "sha256": "af19c8103d62fee6471ab8684298dfe00fefe4584366d062fb4973d6402412d4"
+    },
+    "git-light.svg": {
+      "sha256": "124d58716bd0cfa73e06c21b5d2e72c6c06c9117dd763cecd79bd9e479536f25"
+    },
+    "git-light-appearance.svg": {
+      "sha256": "c408f4ba2d5b837d9fc5aa8507382b61bcbc582ffcd803e8ffa2bb3ffee55f84"
+    },
+    "git-dark-appearance.svg": {
+      "sha256": "12a9614e816d7515732d381e261b0306f84e1b64b6252b6f4fb38d5620942a3a"
+    },
+    "web-mask-path.txt": {
+      "sha256": "cfd027fb14f29d07deda07bb0be80bbe668ead461a9a2dab8e8548d7215ed43b"
+    },
+    "web-mask-fit.json": {
+      "sha256": "511d17d6f2528a78254b82fc879d67010df2209fd6c286a91a0dd99618b3c83d"
+    },
+    "git-light-web.svg": {
+      "sha256": "be4af9a3522dcca9fe3621516df4ac2dc2b35c29295a0c4411efc76ebb66dd4e"
+    },
+    "git-dark-web.svg": {
+      "sha256": "8da4d7aa93d93722d2e0759cd11fda1b8ab8b0fa4d18e66f7eacce93c39f0e6b"
+    },
+    "git-light-web-180.png": {
+      "sha256": "aca1874d77ac54f128d4b80794362ca29ea0fc9c252aa3a71cea344a21780da0"
+    },
+    "git-light-web-192.png": {
+      "sha256": "52abce09f8b051275926150687104501c06fcc861f39da0991cd29cd1596df8d"
+    },
+    "git-light-web-512.png": {
+      "sha256": "88de0f52e2c0024bc2a8a40f4effe2180cd4f5da2acd666fe673e94fca53ac28"
+    },
+    "git-light-web-1024.png": {
+      "sha256": "7e10f8ac0580775a039d1c41445bfabc38bc4aa7ed1163858d3cf08d84d01193"
+    },
+    "git-dark-web-180.png": {
+      "sha256": "defc80f8cacb4dc1930a6be801ab389d746b44cd0dd5cbab038f0ed3f6d515c1"
+    },
+    "git-dark-web-192.png": {
+      "sha256": "26b895479304b12b856146bbf111ef24474f9e8ce1385d7fc958c984bc272719"
+    },
+    "git-dark-web-512.png": {
+      "sha256": "8b0f4e6ac3f02f875de454489f47bfc4cb71126ff7fd946fbb04f7cc68113b63"
+    },
+    "git-dark-web-1024.png": {
+      "sha256": "9ddfe19e22200430d1d826009408f69c55bb60ef7ecc68ae75bbe9640075b082"
+    }
+  },
+  "pair_spacing_em": {
+    "g-i": -0.02,
+    "i-t": -0.04,
+    "t-g": -0.015
+  },
+  "appearance": {
+    "direction": "canonical-default",
+    "source": "git-{light,dark}-appearance.svg",
+    "export": "git-{light,dark}-{180,192,512,1024}.png",
+    "light": {
+      "background": [
+        "#FFFFFF",
+        "#F8F8F8"
+      ],
+      "glyph": [
+        "#272727",
+        "#000000"
+      ],
+      "shadow": {
+        "opacity": 0.23,
+        "blur": 11,
+        "dx": 8,
+        "dy": 13
+      }
+    },
+    "dark": {
+      "background": [
+        "#101010",
+        "#000000"
+      ],
+      "glyph": [
+        "#FFFFFF",
+        "#DCDCDC"
+      ],
+      "shadow": {
+        "opacity": 0.5,
+        "blur": 12,
+        "dx": 8,
+        "dy": 14
+      }
+    },
+    "square_source": true,
+    "renderer": "librsvg",
+    "flat_platform_geometry": [
+      "git-light.svg",
+      "git-dark.svg",
+      "git-layer.svg",
+      "git-adaptive.svg"
+    ]
+  },
+  "web_display": {
+    "source": "git-{light,dark}-web.svg",
+    "raster": "git-{light,dark}-web-{180,192,512,1024}.png",
+    "mask_path": "web-mask-path.txt",
+    "evidence": "web-mask-fit.json",
+    "role": "transparent presentation assets for web and marketing, never App Store uploads",
+    "radius_on_1024": 266,
+    "native_reference": "iPhone 17 Pro simulator iOS 26.3, actual installation; 40 differing binary silhouette pixels of 36864 at 192px",
+    "method": "public SwiftUI continuous RoundedRectangle geometry calibrated from a visual rendering; not Apple proprietary template or claim of exact system mask"
+  }
+}

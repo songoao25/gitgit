@@ -1,0 +1,202 @@
+{
+  "checks": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.113",
+      "mode": "light",
+      "size": 48,
+      "contrast_extrema": [
+        14,
+        254
+      ],
+      "silhouette_xor": 8
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.113",
+      "mode": "light",
+      "size": 192,
+      "contrast_extrema": [
+        13,
+        254
+      ],
+      "silhouette_xor": 32
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.113",
+      "mode": "light",
+      "size": 512,
+      "contrast_extrema": [
+        13,
+        254
+      ],
+      "silhouette_xor": 292
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.113",
+      "mode": "dark",
+      "size": 48,
+      "contrast_extrema": [
+        3,
+        252
+      ],
+      "silhouette_xor": 8
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.113",
+      "mode": "dark",
+      "size": 192,
+      "contrast_extrema": [
+        3,
+        252
+      ],
+      "silhouette_xor": 32
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.113",
+      "mode": "dark",
+      "size": 512,
+      "contrast_extrema": [
+        2,
+        252
+      ],
+      "silhouette_xor": 292
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "light",
+      "size": 48,
+      "contrast_extrema": [
+        14,
+        254
+      ],
+      "silhouette_xor": 8
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "light",
+      "size": 192,
+      "contrast_extrema": [
+        14,
+        254
+      ],
+      "silhouette_xor": 72
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "light",
+      "size": 512,
+      "contrast_extrema": [
+        14,
+        254
+      ],
+      "silhouette_xor": 380
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "dark",
+      "size": 48,
+      "contrast_extrema": [
+        3,
+        251
+      ],
+      "silhouette_xor": 8
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "dark",
+      "size": 192,
+      "contrast_extrema": [
+        3,
+        252
+      ],
+      "silhouette_xor": 72
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "dark",
+      "size": 512,
+      "contrast_extrema": [
+        3,
+        252
+      ],
+      "silhouette_xor": 380
+    },
+    {
+      "engine": "firefox",
+      "version": "162.0.1",
+      "mode": "light",
+      "size": 48,
+      "contrast_extrema": [
+        14,
+        254
+      ],
+      "silhouette_xor": 6
+    },
+    {
+      "engine": "firefox",
+      "version": "162.0.1",
+      "mode": "light",
+      "size": 192,
+      "contrast_extrema": [
+        14,
+        254
+      ],
+      "silhouette_xor": 65
+    },
+    {
+      "engine": "firefox",
+      "version": "162.0.1",
+      "mode": "light",
+      "size": 512,
+      "contrast_extrema": [
+        14,
+        254
+      ],
+      "silhouette_xor": 374
+    },
+    {
+      "engine": "firefox",
+      "version": "162.0.1",
+      "mode": "dark",
+      "size": 48,
+      "contrast_extrema": [
+        4,
+        251
+      ],
+      "silhouette_xor": 6
+    },
+    {
+      "engine": "firefox",
+      "version": "162.0.1",
+      "mode": "dark",
+      "size": 192,
+      "contrast_extrema": [
+        3,
+        252
+      ],
+      "silhouette_xor": 65
+    },
+    {
+      "engine": "firefox",
+      "version": "162.0.1",
+      "mode": "dark",
+      "size": 512,
+      "contrast_extrema": [
+        3,
+        252
+      ],
+      "silhouette_xor": 374
+    }
+  ]
+}
