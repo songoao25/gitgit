@@ -8847,3 +8847,15 @@ body:not(.is-android) #apkTopBtn{display:none!important}
 @media (prefers-reduced-motion: reduce) {
   .skeleton-leaving, #loading { transition: none; }
 }
+
+/* Web basic edition: four equal rail targets, no blank slot from removed comments.
+   Legacy installed native shell retains its existing layouts. */
+html.web-basic .rail-actions { gap: clamp(8px, 3vw, 14px) !important; }
+html.web-basic .detail-rail-actions:not(.news-rail-actions) .btn:last-child {grid-column:auto;}
+html.web-basic .news-rail-actions {grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-12)}
+html.web-basic .news-rail-actions #nrOriginal {grid-column:1/-1;}
+html.web-basic .news-actions,html.web-basic[lang^="en"] .news-actions {grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-12)}
+html.web-basic .detail-actions4 {gap:var(--sp-12)}
+@media(min-width:700px) and (max-width:1023px){html.web-basic .rail-actions{gap:var(--sp-20)!important}}
+@media(orientation:landscape) and (max-height:500px){html.web-basic .rail-actions{gap:var(--sp-6)!important}}
+@media(min-width:1024px){html.web-basic .rail-btn{min-inline-size:44px;min-block-size:44px}html.web-basic #deskNav .desk-nav-btn{min-height:44px;}html.web-basic #deskNav{row-gap:var(--sp-6);}}
