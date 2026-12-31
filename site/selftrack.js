@@ -9,6 +9,8 @@
    keep-vs-clear. Detail rows older than 13 months fold into a
    monthly aggregate row in `daily` and are deleted. */
 (function () {
+  /* Basic web edition: do not read or write tracking storage. Preserve existing records. */
+  if (!window.GitgitAndroid) return;
   const DB_NAME = "gitgit-selftrack";
   const DB_VERSION = 1;
   const RETAIN_MONTHS = 13;

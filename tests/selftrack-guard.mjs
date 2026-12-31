@@ -4,6 +4,7 @@
    retention) must not silently drift. Static scan only. */
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 
 const src = readFileSync(new URL("../site/selftrack.js", import.meta.url), "utf8");
 const app = readFileSync(new URL("../site/app.js", import.meta.url), "utf8");
@@ -33,4 +34,16 @@ assert.equal(ver(index), ver(sw), "index/sw version must match");
 assert.ok(sw.includes(`/selftrack.js?v=${ver(index)}`),
   "selftrack.js version must match shell version");
 
-console.log("selftrack-guard ok");
+// Web removal must not touch IndexedDB or even read the old preferences.
+const web = {window:{},get indexedDB(){throw Error("web must not touch tracking DB");},
+  get localStorage(){throw Error("web must not touch tracking preferences");}};
+vm.runInNewContext(src,web);
+assert.equal(web.window.GitGitSelfTrack,undefined);
+assert.match(app,/const LEGACY_NATIVE_FEATURES = !!window.GitgitAndroid/);
+assert.match(app,/LEGACY_NATIVE_FEATURES \? \[\["notifications"/);
+assert.match(app,/LEGACY_NATIVE_FEATURES \? \["review", "selftrack"\] : \[\]/);
+assert.match(app,/!LEGACY_NATIVE_FEATURES && \(sec === "selftrack" \|\| sec === "review"\)/);
+assert.match(app,/async function openNotifications\(push = true\) \{\s*if \(!LEGACY_NATIVE_FEATURES\)/);
+assert.match(app,/async function openComments\(it, opts = \{\}\) \{\s*if \(!LEGACY_NATIVE_FEATURES\) return/);
+assert.match(app,/async function refreshCommentCounts\(\) \{\s*if \(!LEGACY_NATIVE_FEATURES\) return/);
+console.log("selftrack-guard ok; web edition does not initialize tracking");

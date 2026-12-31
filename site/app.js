@@ -13,6 +13,9 @@ const OWNER_UID = 269614376; /* songoao25 */
    watermark and the single serial GitHub gate live there so the
    property tests run the exact shipped invariants. */
 const RC = window.GitGitRefreshCore;
+/* Web basic edition: tracking and notifications remain only for an installed legacy native shell. */
+const LEGACY_NATIVE_FEATURES = !!window.GitgitAndroid;
+document.documentElement.classList.toggle("web-basic", !LEGACY_NATIVE_FEATURES);
 
 /* v137 manual language: system | zh | en, persisted, applies on reload */
 /* v243 DSH native host can pass its own UI language: ?gglang=zh|en (stored pref still wins) */
@@ -1347,8 +1350,8 @@ const PENDING_INTENTS = {
   follow: { valid: (p) => !!p.login },
   following: { valid: () => true },
   me: { valid: () => true },
-  comment: { valid: (p) => !!p.full_name },
-  notifications: { valid: () => true },
+  ...(LEGACY_NATIVE_FEATURES ? { comment: { valid: (p) => !!p.full_name } } : {}),
+  ...(LEGACY_NATIVE_FEATURES ? { notifications: { valid: () => true } } : {}),
   stars: { valid: () => true },
   settings: { valid: () => true },
   home: { valid: () => true },
@@ -3768,7 +3771,7 @@ function cardHTML(it) {
     ${railAuthorHTML(it)}
     <button class="rail-btn act-star" aria-label="${T.save}"><span class="circle"><span class="rail-icon">${ICONS.starOutline}</span></span><span class="label rail-count" data-star-count="${esc(it.full_name)}">${fmt(it.stars)}</span></button>
     <button class="rail-btn act-fork" aria-label="${T.fork}"><span class="circle"><span class="rail-icon">${ICONS.fork}</span></span><span class="label rail-count" data-fork-count="${esc(it.full_name)}">${fmt(it.forks)}</span></button>
-    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(commentKey(it))}">${T.comments}</span></button>
+    ${LEGACY_NATIVE_FEATURES ? `<button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(commentKey(it))}">${T.comments}</span></button>` : ""}
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
   </div>`;
 }
@@ -7628,7 +7631,7 @@ function renderDetailRail(it) {
         <button class="btn" id="drFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="drShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="drLater">${ICONS.bookmark}${laterLabel(d)}</button>
-        <button class="btn" id="drComment">${ICONS.comment}${T.comments}</button>
+        ${LEGACY_NATIVE_FEATURES ? `<button class="btn" id="drComment">${ICONS.comment}${T.comments}</button>` : ""}
       </div>
       <div class="detail-rail-sec gallery-sec"><h4>${T.gallery}</h4><div class="gallery">${slides.map((x) => `
         <figure class="gallery-item${x.k === "og" ? " slide-og" : ""}">
@@ -7654,7 +7657,7 @@ function renderDetailRail(it) {
     rail.querySelector("#drFork").addEventListener("click", () => openForkSheet(d));
     rail.querySelector("#drShare").addEventListener("click", () => shareRepo(d));
     rail.querySelector("#drLater").addEventListener("click", () => toggleLater(d));
-    rail.querySelector("#drComment").addEventListener("click", () => openComments(d));
+    rail.querySelector("#drComment")?.addEventListener("click", () => openComments(d));
     rail.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => openTopicFeed(b.dataset.topic)));
     wireGalleryImages(rail); /* v287 A23 desktop rail */
     if (keepReadme) rail.querySelector("#drReadme").replaceWith(keepReadme);
@@ -7698,10 +7701,10 @@ function renderNewsRail(it, rail) {
     <div class="detail-rail-head news-rail-head">${avatarHTML(it.source, "")}<span>${esc(it.source)}</span><span class="news-when">${esc(newsCatLabel(it))}${it.published ? " · " + esc(relTime(it.published)) : ""}</span>${trToggleHTML()}</div>
     <h2 class="detail-rail-title" id="nrTitle">${esc(it.title)}</h2>
     <div class="detail-rail-actions news-rail-actions">
-      <button class="btn primary" id="nrComment">${ICONS.comment}${T.comments}</button>
+      ${LEGACY_NATIVE_FEATURES ? `<button class="btn primary" id="nrComment">${ICONS.comment}${T.comments}</button>` : ""}
       <button class="btn" id="nrShare">${ICONS.share}${T.share}</button>
       <button class="btn" id="nrLater">${ICONS.bookmark}${laterLabel(it)}</button>
-      <a class="btn" id="nrOriginal" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">${T.readOriginal}</a>
+      <a class="btn${LEGACY_NATIVE_FEATURES ? "" : " primary"}" id="nrOriginal" href="${esc(safeHref(it.url))}" target="_blank" rel="noopener">${T.readOriginal}</a>
     </div>
     <div id="nrGallery">${cover}</div>
     <div class="detail-rail-sec"><h4 id="nrBodyLabel">${esc(LANG === "zh" ? "摘要" : "Summary")}</h4><div class="news-body" id="nrBody">
@@ -7715,7 +7718,7 @@ function renderNewsRail(it, rail) {
   rail.scrollTop = 0;
   wireNewsZh(rail.querySelector("#nrTitle"), it.title, false, 1);
   if (it.summary) wireNewsZh(rail.querySelector("#nrBody p"), it.summary, false, 1);
-  rail.querySelector("#nrComment").addEventListener("click", () => openComments(it));
+  rail.querySelector("#nrComment")?.addEventListener("click", () => openComments(it));
   rail.querySelector("#nrShare").addEventListener("click", () => openNewsSharePreview(it));
   rail.querySelector("#nrLater").addEventListener("click", () => toggleLater(it));
   wireGalleryImages(rail); /* v287 A23 news rail cover */
@@ -7769,8 +7772,8 @@ function renderDeskNav() {
     ["discover", ICONS.compass, T.navDiscover],
     ["stars", ICONS.star, T.myStars],
     ["library", ICONS.clock, `${T.history}`], ["later", ICONS.bookmark, T.later],
-    ["notifications", ICONS.bell, T.notifications], ["guide", ICONS.book, T.guide],
-    ["selftrack", ICONS.clock, LANG === "zh" ? "自我追踪" : "Self-tracking"],
+    ...(LEGACY_NATIVE_FEATURES ? [["notifications", ICONS.bell, T.notifications], ["selftrack", ICONS.clock, LANG === "zh" ? "自我追踪" : "Self-tracking"]] : []),
+    ["guide", ICONS.book, T.guide],
   ];
   nav.innerHTML = rows.map(([id, ic, label]) =>
     `<button class="desk-nav-btn" data-desk="${id}">${ic}<span>${esc(label)}</span></button>`).join("")
@@ -9064,7 +9067,7 @@ function renderDetail(detail, keepScroll = false, replace = false) {
         <button class="btn" id="detailFork">${ICONS.fork}${T.fork}</button>
         <button class="btn" id="detailShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="detailLater">${ICONS.bookmark}${laterLabel(detail)}</button>
-        <button class="btn detail-comment" id="detailComment">${ICONS.comment}${T.comments}</button>
+        ${LEGACY_NATIVE_FEATURES ? `<button class="btn detail-comment" id="detailComment">${ICONS.comment}${T.comments}</button>` : ""}
       </div>
       <button class="btn danger-ghost detail-not-interested" id="detailNotInterested">${ICONS.close}${T.notInterested}</button>
     </div>`, "detail", () => renderDetail(detail, true, true), { replace, keepFull: replace }); /* v183/v185 */
@@ -10024,10 +10027,10 @@ async function openMeMenu() {
       ${auth.user ? "" : `<button class="menu-row" id="infoLogin">${ICONS.person}<span>${T.login}</span><span class="chev" aria-hidden="true">›</span></button>`}
       <button class="menu-row" id="infoDiscover">${ICONS.compass}<span>${T.navDiscover}</span><span class="chev" aria-hidden="true">›</span></button>
       ${auth.user ? `<button class="menu-row" id="infoMe">${ICONS.person}<span>${T.navMe} · @${esc(auth.user.login)}</span><span class="chev" aria-hidden="true">›</span></button>` : ""}
-      <button class="menu-row" id="infoNotif">${ICONS.bell}<span>${T.notifications}</span><span class="chev" aria-hidden="true">›</span></button>
+      ${LEGACY_NATIVE_FEATURES ? `<button class="menu-row" id="infoNotif">${ICONS.bell}<span>${T.notifications}</span><span class="chev" aria-hidden="true">›</span></button>` : ""}
       <button class="menu-row" id="infoStars">${ICONS.star}<span>${T.myStars}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoLibrary">${ICONS.clock}<span>${T.history}</span><span class="chev" aria-hidden="true">›</span></button>
-      <button class="menu-row" id="infoSelfTrack">${ICONS.clock}<span>${LANG === "zh" ? "自我追踪" : "Self-tracking"}</span><span class="chev" aria-hidden="true">›</span></button>
+      ${LEGACY_NATIVE_FEATURES ? `<button class="menu-row" id="infoSelfTrack">${ICONS.clock}<span>${LANG === "zh" ? "自我追踪" : "Self-tracking"}</span><span class="chev" aria-hidden="true">›</span></button>` : ""}
     </div>
     <div class="menu-list">
       <button class="menu-row" id="infoSettings">${ICONS.gear}<span>${T.settings}</span><span class="chev" aria-hidden="true">›</span></button>
@@ -10045,11 +10048,11 @@ async function openMeMenu() {
     closeSheet();
     if (auth.user) openProfile(auth.user.login);
   });
-  $("#infoNotif").addEventListener("click", () => { closeSheet(); openNotifications(); });
+  $("#infoNotif")?.addEventListener("click", () => { closeSheet(); openNotifications(); });
   $("#infoLibrary").addEventListener("click", () => { closeSheet(); renderLibrary("history", null); });
   $("#infoStars").addEventListener("click", () => { closeSheet(); renderLibrary("stars", null); }); /* v274 was unbound: tap did nothing */
   $("#infoSettings").addEventListener("click", () => { closeSheet(); openSettings(); });
-  $("#infoSelfTrack").addEventListener("click", () => { closeSheet(); openSelfTrack(); });
+  $("#infoSelfTrack")?.addEventListener("click", () => { closeSheet(); openSelfTrack(); });
   $("#infoInstall")?.addEventListener("click", () => openInstallSheet());
   $("#infoGuide").addEventListener("click", () => openGuide());
   $("#infoAbout").addEventListener("click", () => openAbout());
@@ -10297,6 +10300,7 @@ function startViewExit(el) {
   }, 180)); /* v265 exit fade is 160ms; release the layer promptly */
 }
 function showView(name) {
+  if (!LEGACY_NATIVE_FEATURES && name === "notifications") name = "home";
   /* v394 leaving the home feed snapshots its channel queue so
      coming back restores position instead of reloading */
   if (name !== "home" && currentView === "home" && feedMode === "home")
@@ -11334,11 +11338,12 @@ function openSettings() {
 /* v288 B2 settings sub-page: null = full settings; qr / review /
    trTest / blocked render ONLY that block under its own title. */
 let settingsSection = null;
-const SETTINGS_SECTIONS = ["qr", "review", "trTest", "blocked", "selftrack"];
+const SETTINGS_SECTIONS = ["qr", "trTest", "blocked", ...(LEGACY_NATIVE_FEATURES ? ["review", "selftrack"] : [])];
 /* v418 self-tracking page: a Settings sub-page (same grouped-card
    system, works in the Android shell too since it is a content
    surface, not a native prefs page). Data lives in selftrack.js. */
 function openSelfTrack() {
+  if (!LEGACY_NATIVE_FEATURES) return openSettings();
   renderSettings("selftrack");
   showView("settings");
   pushRoute("/settings?section=selftrack");
@@ -11460,6 +11465,7 @@ function renderSettings(section) {
       <button class="settings-row-btn" id="settingsRecReset">${T.recReset}</button>
       <p class="legal rec-note">${T.recNote}</p>
     </div>
+    ${LEGACY_NATIVE_FEATURES ? `
     <h3 class="settings-title" data-sec="selftrack">${LANG === "zh" ? "自我追踪" : "Self-tracking"}</h3>
     <div class="settings-card" data-sec="selftrack">
       <div class="settings-row settings-switch-row"><span>${LANG === "zh" ? "自我追踪" : "Self-tracking"}</span>
@@ -11470,6 +11476,7 @@ function renderSettings(section) {
       ${sec === "selftrack" ? `<div id="selfTrackPage"></div>`
         : `<button class="settings-row-btn" id="settingsSelfTrack">${LANG === "zh" ? "查看我的追踪" : "View my tracking"}<span class="chev" aria-hidden="true">›</span></button>`}
     </div>
+    ` : ""}
     <h3 class="settings-title">${T.account}</h3>
     <div class="settings-card">
       ${auth.user
@@ -11498,7 +11505,7 @@ function renderSettings(section) {
     </div>
     <h3 class="settings-title" data-sec="qr">${T.qrTitle}</h3>
     <div class="settings-card" data-sec="qr">${qrBlock(false)}</div>
-    ${auth.user?.id === OWNER_UID ? `
+    ${LEGACY_NATIVE_FEATURES && auth.user?.id === OWNER_UID ? `
     <h3 class="settings-title" data-sec="review">${T.reviewTitle}</h3>
     <div class="settings-card" id="reviewCard" data-sec="review">
       <button class="settings-row-btn" id="settingsReview">${T.reviewLoad}</button>
@@ -11970,7 +11977,7 @@ function newsCardHTML(it) {
     </div>
   </div>
   <div class="rail-actions">
-    <button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(commentKey(it))}">${T.comments}</span></button>
+    ${LEGACY_NATIVE_FEATURES ? `<button class="rail-btn act-comment" aria-label="${T.comments}"><span class="circle"><span class="rail-icon">${ICONS.comment}</span></span><span class="label rail-count" data-comment-count="${esc(commentKey(it))}">${T.comments}</span></button>` : ""}
     <button class="rail-btn act-share" aria-label="${T.share}"><span class="circle"><span class="rail-icon">${ICONS.share}</span></span><span class="label">${T.share}</span></button>
   </div>`;
 }
@@ -11994,7 +12001,7 @@ function openNewsPost(it) {
     </div>
     <div class="sheet-actions">
       <div class="detail-actions4 news-actions">
-        <button class="btn primary" id="newsComment">${ICONS.comment}${T.comments}</button>
+        ${LEGACY_NATIVE_FEATURES ? `<button class="btn primary" id="newsComment">${ICONS.comment}${T.comments}</button>` : ""}
         <button class="btn" id="newsShare">${ICONS.share}${T.share}</button>
         <button class="btn" id="newsLater">${ICONS.bookmark}${laterLabel(it)}</button>
       </div>
@@ -12288,6 +12295,7 @@ function paintCommentCounts() {
 }
 let commentCountsBusy = false, commentCountsDirty = false;
 async function refreshCommentCounts() {
+  if (!LEGACY_NATIVE_FEATURES) return;
   paintCommentCounts();
   if (commentCountsBusy) { commentCountsDirty = true; return; } /* v198 rerun after */
   const now = Date.now();
@@ -12392,6 +12400,7 @@ function commentDraftClear(key, sentText) {
   }
 }
 async function openComments(it, opts = {}) {
+  if (!LEGACY_NATIVE_FEATURES) return;
   if (it.kind !== "news") learnTaste(it, 0.4);
   const intent = captureAuthIntent(); /* v183 */
   await ensureAuth().catch(() => {});
@@ -13573,6 +13582,7 @@ function routeFromLocation(fromPop = false) {
        sub-page (only that block); bare /settings in the shell is
        the native page. Review re-checks the owner gate here too. */
     const sec = new URLSearchParams(location.search).get("section");
+    if (!LEGACY_NATIVE_FEATURES && (sec === "selftrack" || sec === "review")) history.replaceState(history.state, "", "/settings");
     /* v289 B2: review on a cold deep link arrives before auth —
        unknown identity keeps the section (renderSettings gates
        non-owners once ready); dropping it here made the review
@@ -13591,7 +13601,10 @@ function routeFromLocation(fromPop = false) {
   }
   if (location.pathname === "/search") { renderSearch(); showView("search"); return true; }
   if (location.pathname === "/library") { const lt = new URLSearchParams(location.search).get("tab"); renderLibrary(["stars","later"].includes(lt) ? lt : "history", null); showView("library"); return true; }
-  if (location.pathname === "/notifications") { openNotifications(false); return true; }
+  if (location.pathname === "/notifications") {
+    if (!LEGACY_NATIVE_FEATURES) { history.replaceState(history.state, "", "/"); showView("home"); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); return false; }
+    openNotifications(false); return true;
+  }
   /* v180 Back to / must leave author/list feed state behind */
   if (feedMode !== "home") { feedMode = "home"; listBack = null; authorCtx = null;
     backPill.hidden = true; renderChannels(); showView("home");
@@ -13716,6 +13729,7 @@ function reasonLabel(r) {
     assign: T.reasonAssign, security_alert: LANG === "zh" ? "安全提醒" : "Security alert", state_change: LANG === "zh" ? "状态变更" : "State change" }[r] || (LANG === "zh" ? "通知" : "Notification");
 }
 async function openNotifications(push = true) {
+  if (!LEGACY_NATIVE_FEATURES) { showView("home"); return; }
   if (notifInflight) return notifInflight; /* v198 single-flight */
   notifInflight = openNotificationsOnce(push).finally(() => { notifInflight = null; });
   return notifInflight;
@@ -13967,7 +13981,7 @@ function renderNotifList() {
   } else if (pending?.type === "me") {
     profileEl.innerHTML = loadingState(T.profileLoading);
     showView("profile");
-  } else if (pending?.type === "notifications") {
+  } else if (LEGACY_NATIVE_FEATURES && pending?.type === "notifications") {
     notifEl.innerHTML = loadingState();
     showView("notifications");
   } else {
@@ -14028,7 +14042,7 @@ function renderNotifList() {
       if (it) openComments(it, { skipCardCheck: true, guestDraft: p.guestDraft ? p.ts : 0 });
     },
     notifications: async () => {
-      if (confirmedUser()) openNotifications(false);
+      if (LEGACY_NATIVE_FEATURES && confirmedUser()) openNotifications(false);
       else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
     },
     settings: async () => { if (currentView !== "settings") openSettings(); },
