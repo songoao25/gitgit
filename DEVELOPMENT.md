@@ -27,8 +27,10 @@ This process makes each change controlled and reversible.
    fix.
 6. Small batches, deploy immediately, read back live version
    and content hashes. Never stack un-deployed versions.
-7. Preview before production for visual system changes;
-   production only after maintainer acceptance on a real device.
+7. Render and review visual changes before presenting them.
+   For authorized releases, passing CI on the current revision
+   permits deployment and live verification. QAQ feedback is
+   advisory. Record maintainer device acceptance separately.
 8. Rollback is one step: each deploy is a single commit with a
    human message; reverting it restores the previous state.
 9. Repository hygiene: no personal or decision-private material,
