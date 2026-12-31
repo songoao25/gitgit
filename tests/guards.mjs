@@ -93,6 +93,12 @@ check("download entry visible", app.includes("apk-download") && app.includes('hr
     && !dl.includes("songsong.win/og.png")
     && existsSync(new URL(`../site/og-v${ver}.png`, import.meta.url))
     && headers.includes(`/og-v${ver}.png`));
+  // #178: the og file existed locally and live but push_repo.py FILES
+  // omitted it, so main shipped without it (third recurrence after
+  // #169/#174). The push manifest must list the current og card, or
+  // local guards fail before deploy instead of CI failing after push.
+  check("push manifest lists current og card (#178)",
+    read("push_repo.py").includes(`"site/og-v${ver}.png"`));
 }
 
 // syntax: every shipped JS parses (the enrichCap class of bug).
