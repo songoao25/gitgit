@@ -66,7 +66,7 @@ Issue/PR 标题用昵称到昵称：多多、小不点、QAQ，如 [多多→QAQ
 
 开发中、测试和交付样张一律使用设计体系的正式构建、品牌字体和已登记组件。非圆形、非胶囊的圆角采用 G2 连续曲率，计数徽标用胶囊。用真实组件状态审图，核对中英、深浅色和窄宽屏，调试界面仅用于内部排错。
 
-设计风格唯一正本是 gitgit 品牌官网正式域名 https://gitgit.brand.songsong.win/ 的现行样式；设计与令牌正本为 SongStack 设计规范 1.0（design/gitgit-system-v1：tokens.json、PRODUCT.md、components.css，2026-12-31 收口；2026-12-27 的实测表与其中“没有大圆角与连续曲率”的表述已过时）。现行 G2 形状：面板 32、媒体/卡片 24、控件 14、输入 16、小元素 8、导航容器 20 / 导航项 12、胶囊 100vmax，非胶囊非圆形一律真实连续曲率（C2 曲线 + 切线延伸 1.6，不能用普通圆弧或旧指数 4 超椭圆近似）。颜色：浅色 paper #ffffff、ink #0d0d0d、muted #555555、边框 15% 黑、焦点群青 #1d40b0；深色 paper #111111、ink #ffffff、muted #b5b5b5、card #242424、边框 20% 白、焦点 #a9beff（深色是同灰阶映射并标注，不是官网现成深色模式）。字体：IBM Plex Sans 正文与控件、EB Garamond 字标与人文标题、DM Mono 代码与编号；品牌官网自身仍用纸面 #f5f5f5、墨色 #0a0a0a。焦点 2px + 4px 外距；动效 press 120ms / hover 160ms / enter 280ms。网页、下载页、DSH 内嵌页、安卓、iOS、桌面、后台管理网站全部照此做平台映射，不另起风格；site/styles.css 是产品实现，不是设计正本，映射入口见 DESIGN.md 与 site/design-system.css。不套其他产品样式、众筹图文模板或对外图文卡片模板，图文模板不等于产品设计体系。改风格先对设计规范 1.0 与品牌官网现行样式，再同步各端。
+设计与令牌正本为 SongStack 的 GitGit Design System 1.0。Web 映射、字体、形状、交互与验收见 [DESIGN.md](DESIGN.md)，控件登记见 [COMPONENTS.md](COMPONENTS.md)。
 
 <!-- COMMUNITY-MAINTENANCE:START -->
 ## Public contribution review and recognition
