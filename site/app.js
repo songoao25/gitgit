@@ -13,6 +13,8 @@ const OWNER_UID = 269614376; /* songoao25 */
    watermark and the single serial GitHub gate live there so the
    property tests run the exact shipped invariants. */
 const RC = window.GitGitRefreshCore;
+/* Web basic edition: tracking and notifications remain only for an installed legacy native shell. */
+const LEGACY_NATIVE_FEATURES = !!window.GitgitAndroid;
 
 /* v137 manual language: system | zh | en, persisted, applies on reload */
 /* v243 DSH native host can pass its own UI language: ?gglang=zh|en (stored pref still wins) */
@@ -1348,7 +1350,7 @@ const PENDING_INTENTS = {
   following: { valid: () => true },
   me: { valid: () => true },
   comment: { valid: (p) => !!p.full_name },
-  notifications: { valid: () => true },
+  ...(LEGACY_NATIVE_FEATURES ? { notifications: { valid: () => true } } : {}),
   stars: { valid: () => true },
   settings: { valid: () => true },
   home: { valid: () => true },
@@ -7769,8 +7771,8 @@ function renderDeskNav() {
     ["discover", ICONS.compass, T.navDiscover],
     ["stars", ICONS.star, T.myStars],
     ["library", ICONS.clock, `${T.history}`], ["later", ICONS.bookmark, T.later],
-    ["notifications", ICONS.bell, T.notifications], ["guide", ICONS.book, T.guide],
-    ["selftrack", ICONS.clock, LANG === "zh" ? "自我追踪" : "Self-tracking"],
+    ...(LEGACY_NATIVE_FEATURES ? [["notifications", ICONS.bell, T.notifications], ["selftrack", ICONS.clock, LANG === "zh" ? "自我追踪" : "Self-tracking"]] : []),
+    ["guide", ICONS.book, T.guide],
   ];
   nav.innerHTML = rows.map(([id, ic, label]) =>
     `<button class="desk-nav-btn" data-desk="${id}">${ic}<span>${esc(label)}</span></button>`).join("")
@@ -10024,10 +10026,10 @@ async function openMeMenu() {
       ${auth.user ? "" : `<button class="menu-row" id="infoLogin">${ICONS.person}<span>${T.login}</span><span class="chev" aria-hidden="true">›</span></button>`}
       <button class="menu-row" id="infoDiscover">${ICONS.compass}<span>${T.navDiscover}</span><span class="chev" aria-hidden="true">›</span></button>
       ${auth.user ? `<button class="menu-row" id="infoMe">${ICONS.person}<span>${T.navMe} · @${esc(auth.user.login)}</span><span class="chev" aria-hidden="true">›</span></button>` : ""}
-      <button class="menu-row" id="infoNotif">${ICONS.bell}<span>${T.notifications}</span><span class="chev" aria-hidden="true">›</span></button>
+      ${LEGACY_NATIVE_FEATURES ? `<button class="menu-row" id="infoNotif">${ICONS.bell}<span>${T.notifications}</span><span class="chev" aria-hidden="true">›</span></button>` : ""}
       <button class="menu-row" id="infoStars">${ICONS.star}<span>${T.myStars}</span><span class="chev" aria-hidden="true">›</span></button>
       <button class="menu-row" id="infoLibrary">${ICONS.clock}<span>${T.history}</span><span class="chev" aria-hidden="true">›</span></button>
-      <button class="menu-row" id="infoSelfTrack">${ICONS.clock}<span>${LANG === "zh" ? "自我追踪" : "Self-tracking"}</span><span class="chev" aria-hidden="true">›</span></button>
+      ${LEGACY_NATIVE_FEATURES ? `<button class="menu-row" id="infoSelfTrack">${ICONS.clock}<span>${LANG === "zh" ? "自我追踪" : "Self-tracking"}</span><span class="chev" aria-hidden="true">›</span></button>` : ""}
     </div>
     <div class="menu-list">
       <button class="menu-row" id="infoSettings">${ICONS.gear}<span>${T.settings}</span><span class="chev" aria-hidden="true">›</span></button>
@@ -10045,11 +10047,11 @@ async function openMeMenu() {
     closeSheet();
     if (auth.user) openProfile(auth.user.login);
   });
-  $("#infoNotif").addEventListener("click", () => { closeSheet(); openNotifications(); });
+  $("#infoNotif")?.addEventListener("click", () => { closeSheet(); openNotifications(); });
   $("#infoLibrary").addEventListener("click", () => { closeSheet(); renderLibrary("history", null); });
   $("#infoStars").addEventListener("click", () => { closeSheet(); renderLibrary("stars", null); }); /* v274 was unbound: tap did nothing */
   $("#infoSettings").addEventListener("click", () => { closeSheet(); openSettings(); });
-  $("#infoSelfTrack").addEventListener("click", () => { closeSheet(); openSelfTrack(); });
+  $("#infoSelfTrack")?.addEventListener("click", () => { closeSheet(); openSelfTrack(); });
   $("#infoInstall")?.addEventListener("click", () => openInstallSheet());
   $("#infoGuide").addEventListener("click", () => openGuide());
   $("#infoAbout").addEventListener("click", () => openAbout());
@@ -10297,6 +10299,7 @@ function startViewExit(el) {
   }, 180)); /* v265 exit fade is 160ms; release the layer promptly */
 }
 function showView(name) {
+  if (!LEGACY_NATIVE_FEATURES && name === "notifications") name = "home";
   /* v394 leaving the home feed snapshots its channel queue so
      coming back restores position instead of reloading */
   if (name !== "home" && currentView === "home" && feedMode === "home")
@@ -11334,11 +11337,12 @@ function openSettings() {
 /* v288 B2 settings sub-page: null = full settings; qr / review /
    trTest / blocked render ONLY that block under its own title. */
 let settingsSection = null;
-const SETTINGS_SECTIONS = ["qr", "review", "trTest", "blocked", "selftrack"];
+const SETTINGS_SECTIONS = ["qr", "review", "trTest", "blocked", ...(LEGACY_NATIVE_FEATURES ? ["selftrack"] : [])];
 /* v418 self-tracking page: a Settings sub-page (same grouped-card
    system, works in the Android shell too since it is a content
    surface, not a native prefs page). Data lives in selftrack.js. */
 function openSelfTrack() {
+  if (!LEGACY_NATIVE_FEATURES) return openSettings();
   renderSettings("selftrack");
   showView("settings");
   pushRoute("/settings?section=selftrack");
@@ -11460,6 +11464,7 @@ function renderSettings(section) {
       <button class="settings-row-btn" id="settingsRecReset">${T.recReset}</button>
       <p class="legal rec-note">${T.recNote}</p>
     </div>
+    ${LEGACY_NATIVE_FEATURES ? `
     <h3 class="settings-title" data-sec="selftrack">${LANG === "zh" ? "自我追踪" : "Self-tracking"}</h3>
     <div class="settings-card" data-sec="selftrack">
       <div class="settings-row settings-switch-row"><span>${LANG === "zh" ? "自我追踪" : "Self-tracking"}</span>
@@ -11470,6 +11475,7 @@ function renderSettings(section) {
       ${sec === "selftrack" ? `<div id="selfTrackPage"></div>`
         : `<button class="settings-row-btn" id="settingsSelfTrack">${LANG === "zh" ? "查看我的追踪" : "View my tracking"}<span class="chev" aria-hidden="true">›</span></button>`}
     </div>
+    ` : ""}
     <h3 class="settings-title">${T.account}</h3>
     <div class="settings-card">
       ${auth.user
@@ -13573,6 +13579,7 @@ function routeFromLocation(fromPop = false) {
        sub-page (only that block); bare /settings in the shell is
        the native page. Review re-checks the owner gate here too. */
     const sec = new URLSearchParams(location.search).get("section");
+    if (!LEGACY_NATIVE_FEATURES && sec === "selftrack") history.replaceState(history.state, "", "/settings");
     /* v289 B2: review on a cold deep link arrives before auth —
        unknown identity keeps the section (renderSettings gates
        non-owners once ready); dropping it here made the review
@@ -13591,7 +13598,10 @@ function routeFromLocation(fromPop = false) {
   }
   if (location.pathname === "/search") { renderSearch(); showView("search"); return true; }
   if (location.pathname === "/library") { const lt = new URLSearchParams(location.search).get("tab"); renderLibrary(["stars","later"].includes(lt) ? lt : "history", null); showView("library"); return true; }
-  if (location.pathname === "/notifications") { openNotifications(false); return true; }
+  if (location.pathname === "/notifications") {
+    if (!LEGACY_NATIVE_FEATURES) { history.replaceState(history.state, "", "/"); showView("home"); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); return false; }
+    openNotifications(false); return true;
+  }
   /* v180 Back to / must leave author/list feed state behind */
   if (feedMode !== "home") { feedMode = "home"; listBack = null; authorCtx = null;
     backPill.hidden = true; renderChannels(); showView("home");
@@ -13716,6 +13726,7 @@ function reasonLabel(r) {
     assign: T.reasonAssign, security_alert: LANG === "zh" ? "安全提醒" : "Security alert", state_change: LANG === "zh" ? "状态变更" : "State change" }[r] || (LANG === "zh" ? "通知" : "Notification");
 }
 async function openNotifications(push = true) {
+  if (!LEGACY_NATIVE_FEATURES) { showView("home"); return; }
   if (notifInflight) return notifInflight; /* v198 single-flight */
   notifInflight = openNotificationsOnce(push).finally(() => { notifInflight = null; });
   return notifInflight;
@@ -13967,7 +13978,7 @@ function renderNotifList() {
   } else if (pending?.type === "me") {
     profileEl.innerHTML = loadingState(T.profileLoading);
     showView("profile");
-  } else if (pending?.type === "notifications") {
+  } else if (LEGACY_NATIVE_FEATURES && pending?.type === "notifications") {
     notifEl.innerHTML = loadingState();
     showView("notifications");
   } else {
@@ -14028,7 +14039,7 @@ function renderNotifList() {
       if (it) openComments(it, { skipCardCheck: true, guestDraft: p.guestDraft ? p.ts : 0 });
     },
     notifications: async () => {
-      if (confirmedUser()) openNotifications(false);
+      if (LEGACY_NATIVE_FEATURES && confirmedUser()) openNotifications(false);
       else { routeFromLocation(); if (!feedEl.querySelector(".card[data-full]")) loadFeed(true); }
     },
     settings: async () => { if (currentView !== "settings") openSettings(); },
