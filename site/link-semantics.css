@@ -1,0 +1,13 @@
+/* Site.Link (2027-01-01): persistent shape, never colour alone. Scope only explicitly marked destinations. */
+a[href].gg-link[data-gg-link-kind]{color:inherit;text-decoration:none!important;font-weight:var(--gg-link-label-weight,600);overflow-wrap:anywhere}
+a.gg-link .gg-link-direction{display:inline-block;width:var(--gg-link-arrow-size,12px);height:var(--gg-link-arrow-size,12px);margin-inline-start:var(--gg-link-arrow-gap,4px);vertical-align:-1px;flex:none;transition:transform 140ms ease}
+a.gg-link:is(:hover,:focus-visible) .gg-link-direction[data-gg-link-appearance="internal"]{transform:translateX(2px)}
+a.gg-link:is(:hover,:focus-visible) .gg-link-direction[data-gg-link-appearance="externalExplicit"]{transform:translate(1px,-1px)}
+a.gg-link[dir=rtl] .gg-link-direction[data-gg-link-appearance="internal"],:dir(rtl) a.gg-link .gg-link-direction[data-gg-link-appearance="internal"]{scale:-1 1}
+:dir(rtl) a.gg-link:is(:hover,:focus-visible) .gg-link-direction[data-gg-link-appearance="internal"],a.gg-link[dir=rtl]:is(:hover,:focus-visible) .gg-link-direction[data-gg-link-appearance="internal"]{transform:translateX(-2px)}
+a.gg-link:focus-visible{outline:2px solid currentColor!important;outline-offset:4px!important}
+@media(prefers-reduced-motion:reduce){a.gg-link .gg-link-direction{transition:none;transform:none!important}}
+@media(forced-colors:active){a.gg-link{color:LinkText!important}a.gg-link:focus-visible{outline-color:Highlight!important}}
+
+/* Narrow product/admin adoption: only owned presentation, no navigation or button behavior changes. */
+body[data-gg-link-policy=product] .repo-origin.gg-link .repo-origin-label{text-decoration:none}
