@@ -12,40 +12,58 @@ import { sensitiveQueryHit } from "../_lib/sensitive.js";
 const LANGS = new Set(["zh-CN", "zh-Hans", "en", "ja", "ko", "es", "fr", "de", "ru"]);
 let edgeToken = null, edgeTokenAt = 0;
 
-async function googleTr(text, src, to) {
+const providerSignal = (signal, ms) => AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+class ProviderError extends Error {
+  constructor(kind, status) {
+    super(kind);
+    this.kind = kind;
+    this.status = status;
+  }
+}
+function failureReason(error) {
+  if (error instanceof ProviderError)
+    return error.status ? { kind: error.kind, status: error.status } : { kind: error.kind };
+  if (error?.name === "TimeoutError") return { kind: "timeout" };
+  if (error?.name === "SyntaxError") return { kind: "invalid_response" };
+  if (error?.name === "AbortError") return { kind: "aborted" };
+  return { kind: "unreachable" };
+}
+
+async function googleTr(text, src, to, signal) {
   const r = await fetch(
     `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${to}&dt=t&q=${encodeURIComponent(text)}`,
-    { signal: AbortSignal.timeout(4500) }); /* v305 */
-  if (!r.ok) throw new Error("google http");
+    { signal: providerSignal(signal, 4500) }); /* v305 */
+  if (!r.ok) throw new ProviderError("http", r.status);
   const out = ((await r.json())?.[0] || []).map((s) => s?.[0] || "").join("");
-  if (!out) throw new Error("google empty");
+  if (!out) throw new ProviderError("empty");
   return out;
 }
-async function edgeTr(text, src, to) {
+async function edgeTr(text, src, to, signal) {
   if (!edgeToken || Date.now() - edgeTokenAt > 480000) {
     const a = await fetch("https://edge.microsoft.com/translate/auth",
-      { signal: AbortSignal.timeout(3500) }); /* v305 */
+      { signal: providerSignal(signal, 3500) }); /* v305 */
     if (a.ok) { edgeToken = (await a.text()).trim(); edgeTokenAt = Date.now(); }
+    else if (!edgeToken) throw new ProviderError("auth_http", a.status);
   }
-  if (!edgeToken) throw new Error("edge auth");
+  if (!edgeToken) throw new ProviderError("auth_empty");
   const r = await fetch(
     `https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=${src}&to=${to === "zh-CN" ? "zh-Hans" : to}`,
-    { method: "POST", signal: AbortSignal.timeout(4500), /* v305 */
+    { method: "POST", signal: providerSignal(signal, 4500), /* v305 */
       headers: { Authorization: "Bearer " + edgeToken, "Content-Type": "application/json" },
       body: JSON.stringify([{ Text: text }]) });
-  if (!r.ok) { if (r.status === 401 || r.status === 403) edgeToken = null; throw new Error("edge http"); }
+  if (!r.ok) { if (r.status === 401 || r.status === 403) edgeToken = null; throw new ProviderError("http", r.status); }
   const out = (await r.json())?.[0]?.translations?.[0]?.text;
-  if (!out) throw new Error("edge empty");
+  if (!out) throw new ProviderError("empty");
   return out;
 }
-async function myMemoryTr(text, src, to) {
+async function myMemoryTr(text, src, to, signal) {
   const r = await fetch(
     `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(src + "|" + to)}`,
-    { signal: AbortSignal.timeout(4500) }); /* v305 */
-  if (!r.ok) throw new Error("mymemory http");
+    { signal: providerSignal(signal, 4500) }); /* v305 */
+  if (!r.ok) throw new ProviderError("http", r.status);
   const out = (await r.json())?.responseData?.translatedText;
   if (!out || /QUERY LENGTH LIMIT|INVALID|NO QUERY|MYMEMORY WARNING/i.test(out))
-    throw new Error("mymemory empty");
+    throw new ProviderError("empty");
   return out;
 }
 
@@ -79,10 +97,17 @@ export async function onRequestPost({ request }) {
     if (to === "en") return !/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(s);
     return true;
   };
-  const attempt = async (fn) => {
-    const out = await fn(text, src, to);
-    if (!valid(out)) throw new Error("wrong script");
-    return out;
+  const ctl = new AbortController();
+  const reasons = {};
+  const attempt = async (name, fn) => {
+    try {
+      const out = await fn(text, src, to, ctl.signal);
+      if (!valid(out)) throw new ProviderError("wrong_script");
+      return out;
+    } catch (error) {
+      reasons[name] = failureReason(error);
+      throw error;
+    }
   };
   /* v305 half-stuck root fix: was 2 serial rounds of
      (google/edge 8s -> mymemory 8s) = up to 32s server-side,
@@ -92,8 +117,13 @@ export async function onRequestPost({ request }) {
   let out = null;
   try {
     out = await Promise.any(
-      [attempt(googleTr), attempt(edgeTr), attempt(myMemoryTr)]);
-  } catch { /* all engines failed fast; client hedges/retries */ }
+      [attempt("google", googleTr), attempt("edge", edgeTr), attempt("mymemory", myMemoryTr)]);
+  } catch {
+    // Fixed provider/error categories only; no input text, URL, token, IP or response body.
+    console.warn("translate_provider_failure", reasons);
+  } finally {
+    ctl.abort(); // Do not continue paying for losing requests after a valid result.
+  }
   if (!out) return json({ error: "translate failed" }, 502);
   const res = json({ text: out }, 200,
     { "Cache-Control": "public, max-age=86400, s-maxage=604800" });

@@ -2463,10 +2463,12 @@ async function translateChunk(text, src, target) {
     catch { /* fall back to built-in chain, never dead-end */ }
   }
   const server = serverTranslate(text, src, target);
+  let hedgeTimer;
   const hedged = new Promise((resolve, reject) => {
-    setTimeout(() => directTranslate(text, src, target).then(resolve, reject), 2000);
+    hedgeTimer = setTimeout(() => directTranslate(text, src, target).then(resolve, reject), 2000);
   });
-  return Promise.any([server, hedged]);
+  try { return await Promise.any([server, hedged]); }
+  finally { clearTimeout(hedgeTimer); } // A quick server/cache result needs no browser fallback.
 }
 /* v187 translation priority scheduler (one system): the old FIFO
    limiter queued settled/detail/news/README behind dozens of
