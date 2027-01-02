@@ -119,7 +119,7 @@ FILES = [
     "site/sw.js", "site/qr.js", "site/qr-qq-vanguard-group.jpg", "site/qr-qq-user-group.jpg",
     "site/qr-douyin-user-group-group-496763808485.jpg", "site/qr-douyin-user-group-793669913088.jpg", "site/qr-wechat-pay.jpg",
     "site/qr-wechat-friend.jpg", "site/icon-192.png", "site/icon-512.png", "site/logo.png",
-    "site/og.png", "site/og-v448.png", "site/og-v451.png", "site/og-v453.png", "site/og-v457.png", "site/og-v458.png", "site/icon-180.png", "site/icon-maskable-512.png", "site/favicon.ico",
+    "site/og.png", "site/og-v448.png", "site/og-v451.png", "site/og-v453.png", "site/og-v457.png", "site/og-v458.png", "site/og-v459.png", "site/icon-180.png", "site/icon-maskable-512.png", "site/favicon.ico",
     "site/apple-touch-icon.png", "site/apple-touch-icon-precomposed.png", "ICON.md", 
     ".github/dependabot.yml", "scripts/check-feed-pool.mjs", 
     "site/functions/_lib/enrich.js", "site/functions/_lib/session.js", "site/functions/api/star.js", "site/functions/api/fork.js",

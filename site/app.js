@@ -2383,7 +2383,12 @@ async function serverTranslate(text, src, target) {
     headers: { "Content-Type": "application/json", "x-gitgit-fetch": "1" },
     body: JSON.stringify({ text, src, to: target.code }) }, 6500); /* v305 */
   if (!r.ok) throw new Error("proxy http");
-  const out = (await r.json())?.text;
+  const body = await r.json().catch(() => null);
+  /* v459: server degraded to the original text — that is a
+     failure here, not a translation; throwing lets the hedged
+     direct engines run and keeps the original out of trCache. */
+  if (body?.degraded) throw new Error("proxy degraded");
+  const out = body?.text;
   if (!out) throw new Error("proxy empty");
   return out;
 }

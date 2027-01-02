@@ -91,10 +91,27 @@ export async function onRequestPost({ request }) {
      worst case ~4.5s, client retry covers transient loss. */
   let out = null;
   try {
-    out = await Promise.any(
-      [attempt(googleTr), attempt(edgeTr), attempt(myMemoryTr)]);
-  } catch { /* all engines failed fast; client hedges/retries */ }
-  if (!out) return json({ error: "translate failed" }, 502);
+    /* v459 whole-race deadline: the Edge leg is auth+translate
+       serial (3.5s+4.5s), so a slow Edge alone could outlast the
+       client's 6.5s budget even with the other engines dead. */
+    let deadlineTimer;
+    try {
+      out = await Promise.race([
+        Promise.any([attempt(googleTr), attempt(edgeTr), attempt(myMemoryTr)]),
+        new Promise((_, reject) => {
+          deadlineTimer = setTimeout(() => reject(new Error("deadline")), 5500);
+        }),
+      ]);
+    } finally { clearTimeout(deadlineTimer); }
+  } catch { /* all engines failed or deadline hit */ }
+  /* v459 degradation: return the original text, never a bare 502
+     that blanks the card. degraded:true is load-bearing — the
+     client must not cache the original as a translation, and it
+     still lets its hedged direct engines try. Never edge-cached:
+     a cached original would poison every later reader. */
+  if (!out) return json(
+    { text, degraded: true, fallback: "original" }, 200,
+    { "Cache-Control": "no-store", "X-GitGit-Degraded": "original" });
   const res = json({ text: out }, 200,
     { "Cache-Control": "public, max-age=86400, s-maxage=604800" });
   await cache.put(cacheKey, res.clone()).catch(() => {});

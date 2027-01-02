@@ -21,6 +21,7 @@ import { onRequestGet as callbackGet } from "../site/functions/api/auth/callback
 import { sensitiveHit, sensitiveLevel, sensitiveItemDropped, sensitiveQueryHit }
   from "../site/functions/_lib/sensitive.js";
 import { onRequestGet as ghGet } from "../site/functions/api/gh.js";
+import { onRequestPost as translatePost } from "../site/functions/api/translate.js";
 import { onRequestGet as gitcodeGet, normalizeGitcode }
   from "../site/functions/api/gitcode.js";
 import { onRequestGet as loginGet } from "../site/functions/api/auth/login.js";
@@ -1418,5 +1419,81 @@ check("v200 normalizeRepo derives url, gates homepage/avatar",
   check("#121 client echo race keeps identity, one re-check",
     app.includes("authRaceRechecked") && app.includes("data.retryable && auth.user"));
 }
+
+/* v459 timeout degradation: media placeholder/stale, translate
+   original, gh parallel hedge + stale. Local stubs only. */
+{
+  const mediaReq = (u, ip) => mediaGet({ request: new Request(
+    "https://gitgit.songsong.win/api/media?u=" + encodeURIComponent(u),
+    { headers: { "cf-connecting-ip": ip } }) });
+  globalThis.fetch = async () => { throw new TypeError("upstream hang"); };
+  const ph = await mediaReq("https://avatars.githubusercontent.com/u/1?v=4", "198.51.110.1");
+  check("v459 media image upstream down -> placeholder 200 short cache",
+    ph.status === 200 && ph.headers.get("x-gitgit-degraded") === "placeholder" &&
+    (ph.headers.get("content-type") || "").includes("image/png") &&
+    (ph.headers.get("cache-control") || "").includes("max-age=60"));
+  const txt = await mediaReq("https://raw.githubusercontent.com/a/b/main/README.md", "198.51.110.2");
+  check("v459 media text upstream down -> honest 502 (mirror race intact)",
+    txt.status === 502);
+  globalThis.fetch = async () => new Response("err", { status: 503 });
+  const ph2 = await mediaReq("https://raw.githubusercontent.com/a/b/main/x.png", "198.51.110.3");
+  check("v459 media image upstream 503 -> placeholder",
+    ph2.status === 200 && ph2.headers.get("x-gitgit-degraded") === "placeholder");
+  globalThis.fetch = async () => new Response("no", { status: 404 });
+  const nf = await mediaReq("https://avatars.githubusercontent.com/u/404?v=4", "198.51.110.4");
+  check("v459 media 404 stays 404", nf.status === 404);
+
+  globalThis.caches = { default: {
+    match: async () => null, put: async () => {} } };
+  globalThis.fetch = async () => { throw new TypeError("engines down"); };
+  const tr = await translatePost({ request: new Request(
+    "https://gitgit.songsong.win/api/translate", { method: "POST",
+      headers: { "Content-Type": "application/json", "x-gitgit-fetch": "1",
+        "cf-connecting-ip": "198.51.110.5" },
+      body: JSON.stringify({ text: "hello world", src: "en", to: "zh-CN" }) }) });
+  const trBody = await tr.json();
+  check("v459 translate all engines down -> original degraded no-store",
+    tr.status === 200 && trBody.text === "hello world" &&
+    trBody.degraded === true &&
+    (tr.headers.get("cache-control") || "").includes("no-store"));
+
+  /* gh hedge: token leg hangs, anon hedge wins before token ends */
+  const cookie = (await makeSessionCookie(env, {
+    token: "tok-v459-fixture", login: "someone", avatar: "", uid: 424300,
+    scopes: ["public_repo", "read:user", "user:follow"] })).split(";")[0];
+  globalThis.fetch = async (url, opts) => {
+    const authed = !!(opts?.headers?.Authorization || opts?.headers?.authorization);
+    if (authed) {
+      await new Promise((r) => setTimeout(r, 2600));
+      return new Response("{}", { status: 502 });
+    }
+    return new Response(JSON.stringify({ full_name: "a/b" }), { status: 200 });
+  };
+  const t0 = Date.now();
+  const hedged = await ghGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/gh?p=" + encodeURIComponent("/repos/a/b"),
+    { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": "198.51.110.6",
+        Cookie: cookie } }) });
+  const elapsed = Date.now() - t0;
+  check("v459 gh anon hedge wins while token leg hangs",
+    hedged.status === 200 && elapsed >= 1400 && elapsed < 2400 &&
+    (hedged.headers.get("cache-control") || "").includes("public"));
+
+  /* gh stale: every leg 502, cached public copy served degraded */
+  globalThis.caches = { default: {
+    match: async () => new Response(JSON.stringify({ full_name: "c/d" }),
+      { status: 200, headers: { "Content-Type": "application/json" } }),
+    put: async () => {} } };
+  globalThis.fetch = async () => new Response("{}", { status: 502 });
+  const stale = await ghGet({ env, request: new Request(
+    "https://gitgit.songsong.win/api/gh?p=" + encodeURIComponent("/repos/c/d"),
+    { headers: { "x-gitgit-fetch": "1", "cf-connecting-ip": "198.51.110.7" } }) });
+  const staleBody = await stale.json();
+  check("v459 gh all legs down -> stale public copy degraded",
+    stale.status === 200 && staleBody.full_name === "c/d" &&
+    stale.headers.get("x-gitgit-degraded") === "stale-cache");
+  delete globalThis.caches;
+}
+
 console.log(fails ? `${fails} FAIL` : "all behavior checks OK");
 process.exit(fails ? 1 : 0);

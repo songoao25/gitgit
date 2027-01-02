@@ -4,6 +4,11 @@
 
 ## 网页版 / Web
 
+### v459 · 2027-01-02
+
+一、图片、翻译与 GitHub 数据接口超时降级：上游卡住时图片回占位或旧缓存、翻译回原文、数据走并行线路与旧缓存，不再整片报错或空白。
+二、Timeout degradation for media, translation and GitHub data: a stuck upstream now yields a placeholder or cached copy, the original text, or a parallel line with a cached fallback instead of errors and blanks.
+
 ### v458 · 2027-01-01
 
 一、网页版回归基础版：普通浏览器不再显示评论、通知与自追踪入口，资讯操作区改为两列并把「阅读原文」提为主按钮。
